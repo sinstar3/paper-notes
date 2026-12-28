@@ -1,0 +1,30 @@
+===== 同名异内容组（保留全部，用 (1)(2) 区分）=====
+  [adaptive guidance for local training in heterogeneous federated learning]
+      3791277    联邦学习\Adaptive Guidance for Local Training in Heterogeneous Federated Learning.pdf
+      4020099    联邦学习\【2026-TPAMI】Adaptive Guidance for Local Training in Heterogeneous Federated Learning.pdf
+  [alternating distillation and resource-adaptive pruning for federated large model adaptation]
+      3781199    联邦学习\Alternating Distillation and Resource-Adaptive Pruning for Federated Large Model Adaptation(1).pdf
+      3781199    联邦学习\Alternating Distillation and Resource-Adaptive Pruning for Federated Large Model Adaptation.pdf
+      3086949    联邦学习\【2026-TPAMI】Alternating Distillation and Resource-Adaptive Pruning for Federated Large Model Adaptation.pdf
+  [efficient structure-aware discrete clustering via multi-order anchor graphs]
+      4819075    聚类\完整\单视图\锚点学习\【2026-TKDE】Efficient Structure-Aware Discrete Clustering via Multi-Order Anchor Graphs.pdf
+      45184989   聚类\完整\多视图\锚点学习\【2026-TKDE】Efficient Structure-Aware Discrete Clustering via Multi-Order Anchor Graphs.pdf
+  [gravitation and causality guided multi-view unsupervised feature selection]
+      2382988    特征提取\Gravitation and Causality Guided Multi-View Unsupervised Feature Selection.pdf
+      1304085    特征提取\【2026-TKDE】Gravitation and Causality Guided Multi-View Unsupervised Feature Selection.pdf
+  [non-negative tensor factorization based bi-clustering on anchor graphs]
+      5168372    聚类\Non-Negative Tensor Factorization Based Bi-Clustering on Anchor Graphs(1).pdf
+      5168395    聚类\完整\多视图\锚点学习\【2026-TPAMI】Non-Negative Tensor Factorization Based Bi-Clustering on Anchor Graphs.pdf
+  [scalable multi-view subspace clustering based on complementary consensus representation and tensorized constraint]
+      5781858    聚类\Scalable Multi-View Subspace Clustering Based on Complementary Consensus Representation and Tensorized Constraint.pdf
+      5782720    聚类\完整\多视图\张量低秩约束\【2027-Information Fusion】Scalable Multi-View Subspace Clustering Based on Complementary Consensus Representation and Tensorized Constraint.pdf
+      5781993    聚类\完整\多视图\锚点学习\【2027-Information Fusion】Scalable Multi-View Subspace Clustering Based on Complementary Consensus Representation and Tensorized Constraint.pdf
+  [spatially adaptive multi-frequency graph representation and evolution for hyperspectral image clustering]
+      7649256    聚类\Spatially Adaptive Multi-Frequency Graph Representation and Evolution for Hyperspectral Image Clustering(1).pdf
+      7649271    聚类\Spatially Adaptive Multi-Frequency Graph Representation and Evolution for Hyperspectral Image Clustering.pdf
+  [unsupervised feature selection via row-sparse local preserving projection]
+      3781411    特征提取\【2026-Neural Networks】Unsupervised Feature Selection via Row-Sparse Local Preserving Projection (1).pdf
+      3782127    特征提取\【2026-Neural Networks】Unsupervised Feature Selection via Row-Sparse Local Preserving Projection.pdf
+  [vertical federated fuzzy clustering via orthogonal semi-nonnegative tensor factorization]
+      6770887    联邦学习\Vertical Federated Fuzzy Clustering via Orthogonal Semi-Nonnegative Tensor Factorization.pdf
+      6770599    联邦学习\【2026-Information Fusion】Vertical Federated Fuzzy Clustering via Orthogonal Semi-Nonnegative Tensor Factorization.pdf
