@@ -2,7 +2,11 @@
 
 共 94 篇论文，其中 63 篇有阅读笔记（HTML）、42 篇已精读（√）、15 篇已复现。
 
-打开 [index.html](./index.html) 查看可搜索、可按主题筛选的导航页。
+打开可搜索、可按主题筛选的导航页：
+
+👉 [**在线导航页（GitHub Pages）**](https://sinstar3.github.io/paper-notes/)
+
+> 本地仓库的 [index.html](./index.html) 需用浏览器直接打开（GitHub 网页会把它当源码显示，不会渲染）。
 
 ## 2026
 
