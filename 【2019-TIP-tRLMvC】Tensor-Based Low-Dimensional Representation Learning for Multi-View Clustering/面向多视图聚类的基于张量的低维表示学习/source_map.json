@@ -1,0 +1,5501 @@
+{
+  "source": "Tensor-Based_Low-Dimensional_Representation_Learning_for_Multi-View_Clustering.pdf",
+  "page_count": 16,
+  "blocks": [
+    {
+      "id": "S001",
+      "page": 1,
+      "bbox": [
+        48.959999084472656,
+        30.85816192626953,
+        563.0651245117188,
+        37.83196258544922
+      ],
+      "original": "IEEE TRANSACTIONS ON IMAGE PROCESSING, VOL. 28, NO. 5, MAY 2019\n2399\n",
+      "type": "text",
+      "order": 0
+    },
+    {
+      "id": "S002",
+      "page": 1,
+      "bbox": [
+        73.91999816894531,
+        59.213985443115234,
+        537.9013061523438,
+        83.12438201904297
+      ],
+      "original": "Tensor-Based Low-Dimensional Representation\n",
+      "type": "text",
+      "order": 1
+    },
+    {
+      "id": "S003",
+      "page": 1,
+      "bbox": [
+        131.03955078125,
+        87.1748046875,
+        480.8702087402344,
+        111.08519744873047
+      ],
+      "original": "Learning for Multi-View Clustering\n",
+      "type": "text",
+      "order": 2
+    },
+    {
+      "id": "S004",
+      "page": 1,
+      "bbox": [
+        182.39999389648438,
+        124.77727508544922,
+        420.6492004394531,
+        135.73617553710938
+      ],
+      "original": "Miaomiao Cheng, Liping Jing\n, and Michael K. Ng\n",
+      "type": "text",
+      "order": 3
+    },
+    {
+      "id": "S005",
+      "page": 1,
+      "bbox": [
+        48.95923614501953,
+        167.96693420410156,
+        300.2391357421875,
+        415.9704895019531
+      ],
+      "original": "Abstract—With the development of data collection techniques,\nmulti-view clustering becomes an emerging research direction\nto improve the clustering performance. This paper has shown\nthat leveraging multi-view information is able to provide a rich\nand comprehensive description. One of the core problems is\nhow to sufﬁciently represent multi-view data in the analysis.\nIn this paper, we introduce a tensor-based representation learning\nmethod for multi-view clustering (tRLMvC) that can unify\nheterogeneous and high-dimensional multi-view feature spaces\nto a low-dimensional shared latent feature space and improve\nmulti-view clustering performance. To sufﬁciently capture plenty\nmulti-view information, the tRLMvC represents multi-view data\nas a third-order tensor, expresses each tensorial data point as a\nsparse t-linear combination of all data points with t-product, and\nconstructs a self-expressive tensor through reconstruction coefﬁ-\ncients. The low-dimensional multi-view data representation in the\nshared latent feature space can be obtained via Tucker decompo-\nsition on the self-expressive tensor. These two parts are iteratively\nperformed so that the interaction between self-expressive tensor\nlearning and its factorization can be enhanced and the new\nrepresentation can be effectively generated for clustering purpose.\nWe conduct extensive experiments on eight multi-view data\nsets and compare the proposed model with the state-of-the-\nart methods. Experimental results have shown that tRLMvC\noutperforms the baselines in terms of various evaluation metrics.\n",
+      "type": "text",
+      "order": 4
+    },
+    {
+      "id": "S006",
+      "page": 1,
+      "bbox": [
+        48.959232330322266,
+        422.4845886230469,
+        300.0687255859375,
+        441.531005859375
+      ],
+      "original": "Index Terms—Multi-view clustering, representation learning,\nthird-order tensor analysis, tensor decomposition.\n",
+      "type": "text",
+      "order": 5
+    },
+    {
+      "id": "S007",
+      "page": 1,
+      "bbox": [
+        48.959999084472656,
+        456.8575134277344,
+        213.23934936523438,
+        499.39019775390625
+      ],
+      "original": "I. INTRODUCTION\nW\n",
+      "type": "text",
+      "order": 6
+    },
+    {
+      "id": "S008",
+      "page": 1,
+      "bbox": [
+        48.9599723815918,
+        471.9775085449219,
+        300.4757385253906,
+        565.5810546875
+      ],
+      "original": "ITH increasing of advanced information technology,\nan object usually can be sufﬁciently described from\nmultiple views in real world applications. The views can be\ndifferent information extracted from the same source. For\nexample, an image can be characterized by color, edge, texture\nand etc; a web-page can be represented by both page-text\nand hyperlinks pointing to them. The views can be multi-\nple measurement modalities such as simultaneously recorded\n",
+      "type": "text",
+      "order": 7
+    },
+    {
+      "id": "S009",
+      "page": 1,
+      "bbox": [
+        48.95960998535156,
+        575.2579956054688,
+        300.0775146484375,
+        672.7870483398438
+      ],
+      "original": "Manuscript received December 13, 2017; revised July 13, 2018 and\nAugust 26, 2018; accepted October 11, 2018. Date of publication October 24,\n2018; date of current version February 13, 2019. This work was supported\nin part by the National Natural Science Foundation of China under Grant\n61822601, 61773050, 61632004, and 61702358, by the Beijing Natural\nScience Foundation under Grant Z180006, by the Beijing Municipal Science\n& Technology Commission under Grant Z181100008918012, and by HKRGC\nGRF 12302715, 12306616, 12200317, and 12300218 and HKBU RC-ICRS/\n16-17/03. The associate editor coordinating the review of this manuscript\nand approving it for publication was Prof. Jie Liang. (Corresponding author:\nLiping Jing).\n",
+      "type": "text",
+      "order": 8
+    },
+    {
+      "id": "S010",
+      "page": 1,
+      "bbox": [
+        48.959625244140625,
+        673.8975219726562,
+        299.99468994140625,
+        699.7477416992188
+      ],
+      "original": "M. Cheng and L. Jing are with the Beijing Key Laboratory of Trafﬁc Data\nAnalysis and Mining, Beijing Jiaotong University, Beijing 100044, China\n(e-mail: lpjing@bjtu.edu.cn).\n",
+      "type": "text",
+      "order": 9
+    },
+    {
+      "id": "S011",
+      "page": 1,
+      "bbox": [
+        48.959625244140625,
+        700.7775268554688,
+        299.8240661621094,
+        717.7474365234375
+      ],
+      "original": "M. K. Ng is with the Department of Mathematics, Hong Kong Baptist\nUniversity, Hong Kong.\n",
+      "type": "text",
+      "order": 10
+    },
+    {
+      "id": "S012",
+      "page": 1,
+      "bbox": [
+        55.680015563964844,
+        718.7771606445312,
+        223.45135498046875,
+        726.7472534179688
+      ],
+      "original": "Digital Object Identiﬁer 10.1109/TIP.2018.2877937\n",
+      "type": "text",
+      "order": 11
+    },
+    {
+      "id": "S013",
+      "page": 1,
+      "bbox": [
+        312.0,
+        167.2975616455078,
+        563.39013671875,
+        308.78125
+      ],
+      "original": "images, annotation tags or texts in different languages. Among\nthem, a same set of objects have different representation\nfeature spaces in different views. In other words, each view\ngenerates one kind of description about the same object, and\nvarious descriptions in different views usually characterize\ndifferent and partially information about the objects. Multi-\nview data is a popular resource to improve data analysis\nperformance such as clustering, classiﬁcation, retrieval and\netc [1]. In this work, we mainly focus on multi-view repre-\nsentation learning in clustering task, which is a challenging\ntask for lacking supervised information to guide the learning\nprocess.\n",
+      "type": "text",
+      "order": 12
+    },
+    {
+      "id": "S014",
+      "page": 1,
+      "bbox": [
+        312.0,
+        310.69903564453125,
+        563.389404296875,
+        559.8236694335938
+      ],
+      "original": "It is a challenging problem to learn a better representation\nby analyzing all the views simultaneously, especially when\nmulti-view data is heterogeneous, high-dimensional, incom-\nplete or noisy. As Xu et al. [2] pointed out, the multi-view\nlearning methods should sufﬁciently exploit the consensus\nand complementary principles to ensure their success. Among\nit, consensus principle aims to maximize the agreement on\nmultiple distinct views. To implement this, a typical strategy\nis subspace learning to obtain a latent subspace shared by\nmultiple views [3]. The complementary principle states that\neach view may contain some knowledge that other views do\nnot have. However, it is difﬁcult to determine what information\nor how much information should be used in each view.\nTaking image-text heterogeneous data as an example, text\nview usually plays a dominant role in text-image clustering\ntask because textual features contain much more semantic\ninformation than visual features [4]. Thus it is reasonable\nto enhance the contribution of text view while weaken the\ncontribution of image view. In this paper, we aim to design a\nnew framework to merge different contributions from different\nviews in multi-view representation learning.\n",
+      "type": "text",
+      "order": 13
+    },
+    {
+      "id": "S015",
+      "page": 1,
+      "bbox": [
+        312.0,
+        561.741455078125,
+        563.3525390625,
+        727.2252197265625
+      ],
+      "original": "Our work is motivated by tensor based self-representation\nlearning [5], where the original multi-view data is modeled\nvia a tensor, and the high-order structural information among\nall views can be effectively explored by using t-product\nbased on the circular convolution operation. While having\npromising clustering performance, the method [5] executes\nthe self-expressive tensor learning and uniﬁed/consensus rep-\nresentation learning in two separate phases without consid-\neration of the fact that these two pipelined steps highly\ndepend on each other. The uniﬁed representation via unfold-\ning the self-expressive tensor leads to vital information loss\nand performance degradation. Moreover, the relative impor-\ntance of each view is not considered in its multi-view\nrepresentation.\n",
+      "type": "text",
+      "order": 14
+    },
+    {
+      "id": "S016",
+      "page": 1,
+      "bbox": [
+        124.91999816894531,
+        733.2980346679688,
+        486.9617004394531,
+        750.2679443359375
+      ],
+      "original": "1057-7149 © 2018 IEEE. Personal use is permitted, but republication/redistribution requires IEEE permission.\nSee http://www.ieee.org/publications_standards/publications/rights/index.html for more information.\n",
+      "type": "text",
+      "order": 15
+    },
+    {
+      "id": "S017",
+      "page": 1,
+      "bbox": [
+        48.26348876953125,
+        762.5669555664062,
+        563.73681640625,
+        772.1849975585938
+      ],
+      "original": "Authorized licensed use limited to: SOUTHWEST JIAOTONG UNIVERSITY. Downloaded on October 04,2026 at 18:07:59 UTC from IEEE Xplore.  Restrictions apply. \n",
+      "type": "text",
+      "order": 16
+    },
+    {
+      "id": "S018",
+      "page": 2,
+      "bbox": [
+        48.959999084472656,
+        30.85816192626953,
+        563.1036376953125,
+        37.83196258544922
+      ],
+      "original": "2400\nIEEE TRANSACTIONS ON IMAGE PROCESSING, VOL. 28, NO. 5, MAY 2019\n",
+      "type": "text",
+      "order": 17
+    },
+    {
+      "id": "S019",
+      "page": 2,
+      "bbox": [
+        48.95916748046875,
+        183.64393615722656,
+        562.652099609375,
+        210.0281219482422
+      ],
+      "original": "Fig. 1.\nThe framework of tensor-based representation learning for multi-view clustering (tRLMvC). X is the multi-view data tensor, Z is the self-expressive\ntensor, {U, V, W} is obtained by Tucker decomposition on Z. Among them, W ∈R1×m shows the contributions of different views, U ∈Rn×k1 and V ∈Rn×k2\nindicate the representation of multi-view data in latent space from two aspects, and H = [UV] is the ﬁnal low-dimensional representation.\n",
+      "type": "text",
+      "order": 18
+    },
+    {
+      "id": "S020",
+      "page": 2,
+      "bbox": [
+        48.96038818359375,
+        234.6175079345703,
+        300.2928466796875,
+        411.86138916015625
+      ],
+      "original": "By contrast, the self-expressive tensor and uniﬁed represen-\ntation are jointly learned in our approach, by exploiting the\ndifferences among views. Our approach is based on the fact\nthat Tucker decomposition is a fundamental tool to ﬁnd the\nbest rank-(R1, R2, · · · , Rn) approximation of a tensor, where\nthe values of ranks can differ for each model. By applying\nTucker decomposition on self-expressive tensor, the low-rank\nstructure underlying multiple views can be revealed, and the\nlow-rank approximation self-expressive tensor is beneﬁcial to\nﬁnd no-trivial solution for the optimization problem. Mean-\nwhile, the uniﬁed representation and the importance of each\nview can be achieved. To the best of our knowledge, our work\nis the ﬁrst to simultaneously utilize the consistent and comple-\nmentary principles to learn the multi-view representation for\nclustering task with the aid of tensor analysis.\n",
+      "type": "text",
+      "order": 19
+    },
+    {
+      "id": "S021",
+      "page": 2,
+      "bbox": [
+        48.96043395996094,
+        413.8987121582031,
+        300.3456115722656,
+        651.0234375
+      ],
+      "original": "In this paper, we propose a novel tensor-based represen-\ntation learning model for multi-view clustering tRLMvC\nand its framework is shown in Fig.1. The model includes\ntwo parts: one is for learning multi-view data self-expressive\ntensor (as shown in the left dashed box of Fig.1), and\nthe other one is for factorizing self-expressive tensor via\nTucker decomposition (as shown in the middle solid box of\nFig.1). These two parts are iteratively performed so that the\ninteraction between self-expressive tensor and its factorization\ncan be enhanced. The ﬁnal output of tRLMvC (as shown\nin the right part of Fig.1) can be taken as input of the\ntraditional single-view clustering algorithm (e.g., k-means) to\ngenerate multi-view clustering results. Meanwhile, the view-\nspeciﬁc importance can be determined by comparing all the\nview-speciﬁc self-expressive matrices. We need to emphasize\nhere that our contributions are not meant as a simple combina-\ntion between [5], [6] and [7]. The proposed method tRLMvC\ncarefully considers the complicated structure of self-expressive\ntensor, so that the underlying structure within data can be\nrevealed.\n",
+      "type": "text",
+      "order": 20
+    },
+    {
+      "id": "S022",
+      "page": 2,
+      "bbox": [
+        48.960418701171875,
+        653.0608520507812,
+        300.3328552246094,
+        746.6644287109375
+      ],
+      "original": "The main advantages of the proposed method are sum-\nmarized as follows: (i) tRLMvC has ability to sufﬁciently\nexploit the multi-view information by taking the whole data\nset as a tensor; (ii) tRLMvC can seamlessly capture the\nhigh-order correlation among views and objects by repre-\nsenting the multi-view data as a sparse t-linear combination,\nwhere the re-construction coefﬁcients can be used to build\nthe self-expressive tensor; (iii) tRLMvC can determine each\n",
+      "type": "text",
+      "order": 21
+    },
+    {
+      "id": "S023",
+      "page": 2,
+      "bbox": [
+        312.0,
+        342.0979919433594,
+        563.0599975585938,
+        367.9482421875
+      ],
+      "original": "Fig. 2.\nDemonstration of the multi-view representation learning (MRL).\nGiven an object i with multiple views (a), MRL takes advantage of the\nmulti-view information (b) to learn the new representation of the object (c).\n",
+      "type": "text",
+      "order": 22
+    },
+    {
+      "id": "S024",
+      "page": 2,
+      "bbox": [
+        311.9999694824219,
+        386.77752685546875,
+        563.3155517578125,
+        456.5007629394531
+      ],
+      "original": "view’s importance and learn low-dimensional uniﬁed repre-\nsentation of objects by integrating multi-view information\nsuitably; (iv) tRLMvC model can be efﬁciently solved via\nalternative optimization technique. The experimental results on\nreal-world data sets demonstrate its superiority by comparing\nwith the state-of-the-art multi-view clustering methods.\n",
+      "type": "text",
+      "order": 23
+    },
+    {
+      "id": "S025",
+      "page": 2,
+      "bbox": [
+        312.00091552734375,
+        458.4185485839844,
+        563.2140502929688,
+        528.1417236328125
+      ],
+      "original": "The rest of this paper is organized as follows. Section II\nintroduces the related work. The proposed model and its\noptimization method are given in Section III and Section IV\nrespectively. In Section V, a series of experiments on\nreal-world multi-view data are conducted to verify the perfor-\nmance of tRLMvC. Finally, Section VI concludes our paper.\n",
+      "type": "text",
+      "order": 24
+    },
+    {
+      "id": "S026",
+      "page": 2,
+      "bbox": [
+        394.55999755859375,
+        542.5375366210938,
+        480.35723876953125,
+        552.5013427734375
+      ],
+      "original": "II. RELATED WORK\n",
+      "type": "text",
+      "order": 25
+    },
+    {
+      "id": "S027",
+      "page": 2,
+      "bbox": [
+        312.0003662109375,
+        557.6575317382812,
+        563.3399658203125,
+        591.50048828125
+      ],
+      "original": "In the literature, many approaches have been proposed for\nmulti-view data representation learning. They can be roughly\ndivided into two groups, as shown in Fig.2.\n",
+      "type": "text",
+      "order": 26
+    },
+    {
+      "id": "S028",
+      "page": 2,
+      "bbox": [
+        312.0003662109375,
+        593.4182739257812,
+        563.34912109375,
+        675.1414794921875
+      ],
+      "original": "The ﬁrst kind of methods takes advantage of graph-based\nlearning techniques. A common feature space is formed by\nobjects, and each object corresponds to one feature. The corre-\nsponding optimization problem involves the distance between\nthe original data and the common feature space and the\nsmoothness of the common feature space by keeping the\ncorrelation among different views.\n",
+      "type": "text",
+      "order": 27
+    },
+    {
+      "id": "S029",
+      "page": 2,
+      "bbox": [
+        312.0003356933594,
+        677.1788330078125,
+        563.4067993164062,
+        746.902099609375
+      ],
+      "original": "In order to characterize the consistent and complemen-\ntary information among views, Nie et al. [8], [9] assumed\nthat all views share a common nearest neighbor graph,\nwhere the cell value of the graph matrix was calculated\naccording to the corresponding objects’ similarities in all\nviews. However, this nearest neighbor-based method only\n",
+      "type": "text",
+      "order": 28
+    },
+    {
+      "id": "S030",
+      "page": 2,
+      "bbox": [
+        48.26348876953125,
+        762.5669555664062,
+        563.73681640625,
+        772.1849975585938
+      ],
+      "original": "Authorized licensed use limited to: SOUTHWEST JIAOTONG UNIVERSITY. Downloaded on October 04,2026 at 18:07:59 UTC from IEEE Xplore.  Restrictions apply. \n",
+      "type": "text",
+      "order": 29
+    },
+    {
+      "id": "S031",
+      "page": 3,
+      "bbox": [
+        48.959999084472656,
+        30.787517547607422,
+        563.081787109375,
+        37.83196258544922
+      ],
+      "original": "CHENG et al.: TENSOR-BASED LOW-DIMENSIONAL REPRESENTATION LEARNING FOR MULTI-VIEW CLUSTERING\n2401\n",
+      "type": "text",
+      "order": 30
+    },
+    {
+      "id": "S032",
+      "page": 3,
+      "bbox": [
+        48.95899963378906,
+        58.45741271972656,
+        300.2447204589844,
+        283.58197021484375
+      ],
+      "original": "focuses on the local manifold structure but ignores the\nglobal structure hidden in the data. Zhang et al. [10] intro-\nduced the self-representation learning technique to capture\nthe global structure and obtain the graph-based multi-view\nrepresentation. Cao et al. [11] proposed a model to com-\nbine both local and global structure, meanwhile, they intro-\nduced Hilbert-Schmidt independence criterion to explicitly\nexplore the complementary information across different views.\nRecently, Gao et al. [12], Wang et al. [13], and Li et al. [14]\nmerged the self-representation learning and object cluster\nstructure identiﬁcation together to denoise the imperfect sim-\nilarity metrics and further improve the ﬁnal clustering perfor-\nmance. All these methods essentially assume that the data in\ndifferent views are independent to each other, for example,\nthey take the data in different views as different matrices,\nwhich results in that the relationship among views cannot be\nsufﬁciently considered, e.g., only the pairwise correlation is\npreserved [11]. However, there are always high-order correla-\ntions among views, similar to objects [1], [6].\n",
+      "type": "text",
+      "order": 31
+    },
+    {
+      "id": "S033",
+      "page": 3,
+      "bbox": [
+        48.95899200439453,
+        285.6192932128906,
+        300.3174743652344,
+        427.10308837890625
+      ],
+      "original": "For the sake of using the high-order correlations, tensor\ncan be introduced to learn the graph-based representation of\nmulti-view data. Xie et al. [15] study the similarity matrices of\nall the views as a tensor, where each similarity matrix can be\nseen as a slice of the tensor, to discover the latent pattern\nby applying tensor-Singular Value Decomposition (t-SVD)\non such tensor. On the other hand, the multi-view data is\nmodeled as a three-way array (i.e., a tensor) [5] and used\nan afﬁnity tensor (or self-expressive tensor) to represent the\nsimilarity among data objects. Meanwhile, the researchers\nenforced sparse and low-rank constraints of such tensor for\nseeking more accurate representation.\n",
+      "type": "text",
+      "order": 32
+    },
+    {
+      "id": "S034",
+      "page": 3,
+      "bbox": [
+        48.9579963684082,
+        429.1404113769531,
+        300.38226318359375,
+        498.8636474609375
+      ],
+      "original": "The\nabove\ngraph-based\nrepresentation\nhave\nobtained\npromising performance in real applications, but they need\nto deal with n-by-n matrix for the representation. When the\nnumber n of objects is large-scale, the cost and storage would\nbe huge. Thus, it is better to determine the low-dimensional\nrepresentation for multi-view learning.\n",
+      "type": "text",
+      "order": 33
+    },
+    {
+      "id": "S035",
+      "page": 3,
+      "bbox": [
+        48.957000732421875,
+        500.6805419921875,
+        300.41497802734375,
+        726.02587890625
+      ],
+      "original": "Chaudhuri\net\nal. [3]\nexploited\ncanonical\ncorrelation\nanalysis (CCA) so that a low-dimensional representation is\nmaximally correlated between any two-views. However, in real\napplication, data usually has complex structure which is hard\nto capture via one feature [16]. One method making up for\nthis drawback is using the kernel CCA [17]. The other pos-\nsible solutions are to exploit matrix factorization techniques.\nKumar et al. [18] adopted the top-d eigenvectors of the graph\nLaplacian from each view, and enforced a representation\nconsistent across all the views via co-regularization scheme.\nIt is helpful to encode the pairwise correlation among views,\nbut it is time consuming to construct the graph Laplacian.\nLater, Liu et al. [19] applied non-negative matrix factorization\non each view’s data matrix, and constructed a consensus\nlow-dimensional representation from all the factor matrices.\nHowever, these methods only focus on the relationship among\nthe original features in different views, i.e., they only consider\nthe low-level relationship but do not capture the middle-level\nor high-level relations.\n",
+      "type": "text",
+      "order": 34
+    },
+    {
+      "id": "S036",
+      "page": 3,
+      "bbox": [
+        48.957008361816406,
+        727.8427734375,
+        300.46075439453125,
+        749.9061889648438
+      ],
+      "original": "Ngiam et al. [20] took advantage of the deep auto-encoder\nnetwork structure to mine middle-level correlations and form\n",
+      "type": "text",
+      "order": 35
+    },
+    {
+      "id": "S037",
+      "page": 3,
+      "bbox": [
+        311.99554443359375,
+        58.46589660644531,
+        563.4771728515625,
+        283.58056640625
+      ],
+      "original": "the new common representation, where the transformation fac-\ntor of each view consists of the parameters in neural networks.\nThe intuition for this model is that two views share a common\nhidden layer which can effectively characterize the consistency\nof multi-view data, while the reconstruction networks are\nseparate for each view. Later, Andrew et al. [21] proposed\na deep extension of CCA (DCCA) to mine the new represen-\ntation for each view by maximizing the canonical correlation\nbetween the extracted middle-level representations. This strat-\negy is helpful for exploiting the complementary information\namong views. Recently, Wang et al. [22] designed a new\nrepresentation learning model by merging deep auto-encoder\nnetwork and DCCA. It consists of two auto-encoders to learn\ntwo bottleneck representations and maximizes their canonical\ncorrelation. These deep network-based methods are limited to\ntwo-view data analysis. Zhao et al. [23] built a deep structure\nthrough semi-nonnegative matrix factorization to seek a com-\nmon representation for multi-view data which has ability to\nmaximize the mutual information among views.\n",
+      "type": "text",
+      "order": 36
+    },
+    {
+      "id": "S038",
+      "page": 3,
+      "bbox": [
+        312.0,
+        285.6178894042969,
+        563.5148315429688,
+        379.2214660644531
+      ],
+      "original": "Even though the aforementioned methods obtain promising\nresults in two-view or multi-view representation learning,\nthey assume that different views have same contribution to\ndetermine the hidden structure of data, which may not be valid\nin real applications. Liu et al. [24] made use of tenor analysis\nto automatically determine the importance of different views,\nhowever, the similarity tensor contains the views’ similarity\nmatrices which are constructed previously and independently.\n",
+      "type": "text",
+      "order": 37
+    },
+    {
+      "id": "S039",
+      "page": 3,
+      "bbox": [
+        330.2395324707031,
+        396.8575134277344,
+        544.6841430664062,
+        406.82086181640625
+      ],
+      "original": "III. TENSOR-BASED REPRESENTATION LEARNING\n",
+      "type": "text",
+      "order": 38
+    },
+    {
+      "id": "S040",
+      "page": 3,
+      "bbox": [
+        312.0,
+        413.1966247558594,
+        378.6756896972656,
+        423.1592102050781
+      ],
+      "original": "A. Preliminaries\n",
+      "type": "text",
+      "order": 39
+    },
+    {
+      "id": "S041",
+      "page": 3,
+      "bbox": [
+        311.9994812011719,
+        428.7694396972656,
+        563.4456176757812,
+        582.50048828125
+      ],
+      "original": "Tensors of order three are arrays indexed by three (i, j, k),\nwhich is a generalization of matrices. The bold calligraphy\nletters are for tensors, e.g., X. The bold upper case letters\nare for matrices, e.g., X. The bold lower case letters are\nfor vectors, e.g., x, and the lower case letters are for the\nentries, e.g., xij. Using the following notations, Xi = X(i, :, :)\ncorresponds to the i-th horizontal slice, X(:, j, :) corresponds\nto the j-th lateral slice, and X (k) = X(:, :, k) corresponds the\nk-th frontal slice. A tube ﬁber of a third-order tensor is deﬁned\nby holding the ﬁrst two indices ﬁxed and varying the third,\ne.g., X(i, j, :) is the i j-th tube of X. X(p) is the unfolding\nmatrix along the p-th mode of tensor X. The Frobenius (F)\nnorm of a matrix X is deﬁned as ∥X∥2\n",
+      "type": "text",
+      "order": 40
+    },
+    {
+      "id": "S042",
+      "page": 3,
+      "bbox": [
+        475.3200378417969,
+        564.7298583984375,
+        508.0504150390625,
+        585.3726806640625
+      ],
+      "original": "F = \u0002\n",
+      "type": "text",
+      "order": 41
+    },
+    {
+      "id": "S043",
+      "page": 3,
+      "bbox": [
+        312.0006103515625,
+        570.7620849609375,
+        563.1438598632812,
+        606.0128784179688
+      ],
+      "original": "i, j |xij|2. The\nFrobenius norm and FF1 norm of a tensor X is deﬁned as\n∥X∥2\n",
+      "type": "text",
+      "order": 42
+    },
+    {
+      "id": "S044",
+      "page": 3,
+      "bbox": [
+        330.84002685546875,
+        588.60986328125,
+        363.33087158203125,
+        609.252685546875
+      ],
+      "original": "F = \u0002\n",
+      "type": "text",
+      "order": 43
+    },
+    {
+      "id": "S045",
+      "page": 3,
+      "bbox": [
+        363.3599853515625,
+        588.60986328125,
+        507.33087158203125,
+        608.8925170898438
+      ],
+      "original": "i, j,k X(i, j, k)2 and ∥X∥FF1 = \u0002\n",
+      "type": "text",
+      "order": 44
+    },
+    {
+      "id": "S046",
+      "page": 3,
+      "bbox": [
+        312.0,
+        596.0499267578125,
+        561.6661987304688,
+        618.380126953125
+      ],
+      "original": "i ∥X(i, :, :)∥F\nrespectively.\n",
+      "type": "text",
+      "order": 45
+    },
+    {
+      "id": "S047",
+      "page": 3,
+      "bbox": [
+        311.99920654296875,
+        620.3165893554688,
+        563.4375,
+        749.9010009765625
+      ],
+      "original": "Given a set of n data objects in m views and each object (x)\nrepresented with d(v) features in the v-th view, we aim to\nﬁnd a common low-dimensional feature space to capture the\nmulti-view information and re-represent the object, denoted\nas \u0003x. In order to explore the correlations across multiple\nviews and objects, we propose a tensor-based multi-view\ndata representation learning model for multi-view clustering\n(tRLMvC). The model contains two parts: one for multi-view\ndata self-representation learning based on the data tensor (as\nshown in the left dashed box of Fig.1), and the other for\nlow-dimensional representation learning from self-expressive\n",
+      "type": "text",
+      "order": 46
+    },
+    {
+      "id": "S048",
+      "page": 3,
+      "bbox": [
+        48.26348876953125,
+        762.5669555664062,
+        563.73681640625,
+        772.1849975585938
+      ],
+      "original": "Authorized licensed use limited to: SOUTHWEST JIAOTONG UNIVERSITY. Downloaded on October 04,2026 at 18:07:59 UTC from IEEE Xplore.  Restrictions apply. \n",
+      "type": "text",
+      "order": 47
+    },
+    {
+      "id": "S049",
+      "page": 4,
+      "bbox": [
+        48.959999084472656,
+        30.85816192626953,
+        563.1036376953125,
+        37.83196258544922
+      ],
+      "original": "2402\nIEEE TRANSACTIONS ON IMAGE PROCESSING, VOL. 28, NO. 5, MAY 2019\n",
+      "type": "text",
+      "order": 48
+    },
+    {
+      "id": "S050",
+      "page": 4,
+      "bbox": [
+        159.24000549316406,
+        58.29789733886719,
+        189.73440551757812,
+        66.26799774169922
+      ],
+      "original": "TABLE I\n",
+      "type": "text",
+      "order": 49
+    },
+    {
+      "id": "S051",
+      "page": 4,
+      "bbox": [
+        118.08001708984375,
+        70.29765319824219,
+        231.2909393310547,
+        78.26811981201172
+      ],
+      "original": "NOTATIONS USED IN THIS PAPER\n",
+      "type": "text",
+      "order": 50
+    },
+    {
+      "id": "S052",
+      "page": 4,
+      "bbox": [
+        48.959991455078125,
+        219.4975128173828,
+        300.37115478515625,
+        301.22064208984375
+      ],
+      "original": "tensor (as shown in the middle solid box of Fig.1). These\ntwo parts are iteratively performed so that they are dependent\nuntil the whole model achieves its optimal state. After the new\nrepresentation is formed, the traditional clustering techniques\ncan be used to effectively divide n multi-view objects into c\nclusters. For ease of representation, key symbols used in this\npaper are shown in Table I.\n",
+      "type": "text",
+      "order": 51
+    },
+    {
+      "id": "S053",
+      "page": 4,
+      "bbox": [
+        48.959991455078125,
+        333.7572021484375,
+        192.57986450195312,
+        343.71978759765625
+      ],
+      "original": "B. Self-Expressive Tensor Learning\n",
+      "type": "text",
+      "order": 52
+    },
+    {
+      "id": "S054",
+      "page": 4,
+      "bbox": [
+        48.959991455078125,
+        354.0184020996094,
+        300.34033203125,
+        411.74169921875
+      ],
+      "original": "In order to capture the consistent and complementary infor-\nmation across multiple views, the multi-view data can be\nmodeled by tensor [5]. In this paper, we use a third-order\ntenor to represent both multi-view data and self-expressive\ninformation. Speciﬁcally, each object is represented via a\n",
+      "type": "text",
+      "order": 53
+    },
+    {
+      "id": "S055",
+      "page": 4,
+      "bbox": [
+        49.679290771484375,
+        405.8517761230469,
+        149.34669494628906,
+        423.74163818359375
+      ],
+      "original": "D × m matrix (D = \u0002m\n",
+      "type": "text",
+      "order": 54
+    },
+    {
+      "id": "S056",
+      "page": 4,
+      "bbox": [
+        48.95725631713867,
+        411.72271728515625,
+        300.3116760253906,
+        555.2603759765625
+      ],
+      "original": "v=1 d(v)), and its diagonal block refers\nto each view, i.e., the v-th column of object matrix consists\nof the features from the corresponding v-th view. This repre-\nsentation has ability to unify different views whilst respecting\neach individual view data. With twist manipulation, the i-th\nmulti-view data object can be transformed into a third-order\n(D×1×m) tensor. Then the multi-view data can be represented\nby collecting all objects’ tensors along the second mode to\nobtain a tensor X ∈RD×n×m, i.e., X(:, i, :) indicates the i-th\nobject containing all views’ information as shown in the left\npart of Fig.1. This data structure is helpful to sufﬁciently\nexploit the multi-view information.\n",
+      "type": "text",
+      "order": 55
+    },
+    {
+      "id": "S057",
+      "page": 4,
+      "bbox": [
+        48.95896911621094,
+        557.17822265625,
+        300.2495422363281,
+        626.9014892578125
+      ],
+      "original": "For\nthe\nsake\nof\ncapturing the\nglobal\nstructure and\nhigh-order\ncorrelations\nhidden\nin\nthe\nmulti-view\ndata,\nin the self-representation learning step, we adopt the idea\nof tensor-data self-representation learning [5], [6] (it is an\nextension to the single-view matrix-data self-representation\nlearning [25]), which can be formulated as\n",
+      "type": "text",
+      "order": 56
+    },
+    {
+      "id": "S058",
+      "page": 4,
+      "bbox": [
+        70.4393310546875,
+        644.5392456054688,
+        85.97999572753906,
+        654.5018310546875
+      ],
+      "original": "min\n",
+      "type": "text",
+      "order": 57
+    },
+    {
+      "id": "S059",
+      "page": 4,
+      "bbox": [
+        74.87999725341797,
+        644.169921875,
+        154.62071228027344,
+        661.5991821289062
+      ],
+      "original": "Z L1(Z|X) = min\n",
+      "type": "text",
+      "order": 58
+    },
+    {
+      "id": "S060",
+      "page": 4,
+      "bbox": [
+        143.52000427246094,
+        642.2821044921875,
+        217.0258026123047,
+        661.3324584960938
+      ],
+      "original": "Z ∥X −X ∗Z∥2\n",
+      "type": "text",
+      "order": 59
+    },
+    {
+      "id": "S061",
+      "page": 4,
+      "bbox": [
+        213.7200469970703,
+        644.169921875,
+        300.0779724121094,
+        656.8926391601562
+      ],
+      "original": "F + α∥Z∥FF1\n(1)\n",
+      "type": "text",
+      "order": 60
+    },
+    {
+      "id": "S062",
+      "page": 4,
+      "bbox": [
+        48.96055603027344,
+        672.8575439453125,
+        300.2002258300781,
+        722.3004150390625
+      ],
+      "original": "where Z ∈Rn×n×m is the self-expressive tensor indicating\nthe correlations among objects in multiple views. X ∗Z is\nthe t-product of two three-order tensors [26], which can be\ncalculated as\n",
+      "type": "text",
+      "order": 61
+    },
+    {
+      "id": "S063",
+      "page": 4,
+      "bbox": [
+        96.24008178710938,
+        739.5706176757812,
+        156.18202209472656,
+        749.7999267578125
+      ],
+      "original": "X ∗Z = f old\n",
+      "type": "text",
+      "order": 62
+    },
+    {
+      "id": "S064",
+      "page": 4,
+      "bbox": [
+        156.9601287841797,
+        731.53076171875,
+        160.9750518798828,
+        741.4933471679688
+      ],
+      "original": "\u0004\n",
+      "type": "text",
+      "order": 63
+    },
+    {
+      "id": "S065",
+      "page": 4,
+      "bbox": [
+        160.79971313476562,
+        739.5706176757812,
+        242.03575134277344,
+        749.7999267578125
+      ],
+      "original": "bcirc(X) · bvec(Z)\n",
+      "type": "text",
+      "order": 64
+    },
+    {
+      "id": "S066",
+      "page": 4,
+      "bbox": [
+        242.0387420654297,
+        731.53076171875,
+        246.0536651611328,
+        741.4933471679688
+      ],
+      "original": "\u0005\n",
+      "type": "text",
+      "order": 65
+    },
+    {
+      "id": "S067",
+      "page": 4,
+      "bbox": [
+        288.3588562011719,
+        739.938232421875,
+        300.07684326171875,
+        749.9008178710938
+      ],
+      "original": "(2)\n",
+      "type": "text",
+      "order": 66
+    },
+    {
+      "id": "S068",
+      "page": 4,
+      "bbox": [
+        311.9991149902344,
+        58.0929069519043,
+        562.4349365234375,
+        80.42306518554688
+      ],
+      "original": "here bcirc(X) is the block circulant matrix obtained from m\nfrontal slices of tensor X as\n",
+      "type": "text",
+      "order": 67
+    },
+    {
+      "id": "S069",
+      "page": 4,
+      "bbox": [
+        320.87969970703125,
+        108.25257873535156,
+        370.170654296875,
+        118.48187255859375
+      ],
+      "original": "bcirc(X) =\n",
+      "type": "text",
+      "order": 68
+    },
+    {
+      "id": "S070",
+      "page": 4,
+      "bbox": [
+        372.95916748046875,
+        79.33216857910156,
+        380.2218933105469,
+        89.29476928710938
+      ],
+      "original": "⎡\n",
+      "type": "text",
+      "order": 69
+    },
+    {
+      "id": "S071",
+      "page": 4,
+      "bbox": [
+        372.95916748046875,
+        96.85237121582031,
+        380.2218933105469,
+        125.17404174804688
+      ],
+      "original": "⎢⎢⎢⎣\n",
+      "type": "text",
+      "order": 70
+    },
+    {
+      "id": "S072",
+      "page": 4,
+      "bbox": [
+        383.6390686035156,
+        85.08273315429688,
+        534.5440063476562,
+        97.00048828125
+      ],
+      "original": "X(1)\nX(m)\nX(m−1)\n. . .\nX(2)\n",
+      "type": "text",
+      "order": 71
+    },
+    {
+      "id": "S073",
+      "page": 4,
+      "bbox": [
+        382.55682373046875,
+        97.44271850585938,
+        534.6640014648438,
+        140.31976318359375
+      ],
+      "original": "X(2)\nX(1)\nX(m)\n. . .\nX(3)\n...\n...\n...\n...\n...\nX(m)\nX(m−1)\nX(m−2)\n. . .\nX(1)\n",
+      "type": "text",
+      "order": 72
+    },
+    {
+      "id": "S074",
+      "page": 4,
+      "bbox": [
+        536.760009765625,
+        79.32984924316406,
+        544.0227661132812,
+        89.29244995117188
+      ],
+      "original": "⎤\n",
+      "type": "text",
+      "order": 73
+    },
+    {
+      "id": "S075",
+      "page": 4,
+      "bbox": [
+        536.760009765625,
+        96.85005187988281,
+        547.3771362304688,
+        125.17172241210938
+      ],
+      "original": "⎥⎥⎥⎦,\n",
+      "type": "text",
+      "order": 74
+    },
+    {
+      "id": "S076",
+      "page": 4,
+      "bbox": [
+        311.9997863769531,
+        148.32875061035156,
+        563.0164794921875,
+        170.65890502929688
+      ],
+      "original": "bvec(Z) is to vectorize the tensor Z along its frontal slices,\ni.e.,\n",
+      "type": "text",
+      "order": 75
+    },
+    {
+      "id": "S077",
+      "page": 4,
+      "bbox": [
+        389.6393127441406,
+        199.9290313720703,
+        435.209228515625,
+        210.1583251953125
+      ],
+      "original": "bvec(Z) =\n",
+      "type": "text",
+      "order": 76
+    },
+    {
+      "id": "S078",
+      "page": 4,
+      "bbox": [
+        437.9977722167969,
+        171.0095977783203,
+        445.260498046875,
+        180.97219848632812
+      ],
+      "original": "⎡\n",
+      "type": "text",
+      "order": 77
+    },
+    {
+      "id": "S079",
+      "page": 4,
+      "bbox": [
+        437.9977722167969,
+        188.4092559814453,
+        445.260498046875,
+        216.85043334960938
+      ],
+      "original": "⎢⎢⎢⎣\n",
+      "type": "text",
+      "order": 78
+    },
+    {
+      "id": "S080",
+      "page": 4,
+      "bbox": [
+        448.7972412109375,
+        176.64273071289062,
+        464.94403076171875,
+        188.55731201171875
+      ],
+      "original": "Z(1)\n",
+      "type": "text",
+      "order": 79
+    },
+    {
+      "id": "S081",
+      "page": 4,
+      "bbox": [
+        448.79998779296875,
+        189.12258911132812,
+        464.94403076171875,
+        201.03924560546875
+      ],
+      "original": "Z(2)\n",
+      "type": "text",
+      "order": 80
+    },
+    {
+      "id": "S082",
+      "page": 4,
+      "bbox": [
+        447.7203674316406,
+        201.3699493408203,
+        465.9045715332031,
+        231.99969482421875
+      ],
+      "original": "...\nZ(m)\n",
+      "type": "text",
+      "order": 81
+    },
+    {
+      "id": "S083",
+      "page": 4,
+      "bbox": [
+        468.0,
+        171.00990295410156,
+        475.2627258300781,
+        180.97250366210938
+      ],
+      "original": "⎤\n",
+      "type": "text",
+      "order": 82
+    },
+    {
+      "id": "S084",
+      "page": 4,
+      "bbox": [
+        468.0,
+        188.40956115722656,
+        478.61712646484375,
+        216.85073852539062
+      ],
+      "original": "⎥⎥⎥⎦,\n",
+      "type": "text",
+      "order": 83
+    },
+    {
+      "id": "S085",
+      "page": 4,
+      "bbox": [
+        311.9967346191406,
+        240.0077667236328,
+        563.4031982421875,
+        369.85919189453125
+      ],
+      "original": "and f old(bvec(Z)) = Z takes bvec(Z) back to tensor form.\nThe ﬁrst term of (1) is for representing each object with all\nobjects, i.e., X(:, i, :) = X ∗Z(:, i, :). Beneﬁt from t-product,\nthe obtained self-expressive tensor Z can characterize the\nglobal structure among the objects and high-order correlations\namong different views. It is able to convey the complementary\ninformation across multiple views without enforcing clustering\nagreement among distinct views. The second term is to enforce\nthe sparse constraint on the self-expressive tensor, so that the\nrelevant important data objects are selected. α is a parameter\nto trade off these two terms.\n",
+      "type": "text",
+      "order": 84
+    },
+    {
+      "id": "S086",
+      "page": 4,
+      "bbox": [
+        311.99774169921875,
+        371.7956237792969,
+        563.4021606445312,
+        489.012939453125
+      ],
+      "original": "It should be noted that, although tRLMvC and the recent\nderived approaches [5], [6] employ t-product based-on the\ncircular convolution operation to learn the self-expressive\ntensor, they are totally different. Firstly, SSmC [6] is a sparse\nsubmodule clustering method with the aid of third order tensor\nanalysis, however, it cannot exploit the consistent principle\nof multi-view learning [2]. To encourage the consensus clus-\ntering, LT-MSC [5] enforces all the lowest-rank coefﬁcients\nclose in all the views, i.e., the coefﬁcient matrices Z(v) in\n{Z(v)}m\n",
+      "type": "text",
+      "order": 85
+    },
+    {
+      "id": "S087",
+      "page": 4,
+      "bbox": [
+        311.9995422363281,
+        479.4175109863281,
+        563.2173461914062,
+        585.02099609375
+      ],
+      "original": "v=1 are close to each other. However, it cannot explicitly\nconsider the complementary knowledge from multiple distinct\nviews. Thus, in our work, we introduce the second part,\ni.e., Tucker decomposition on self-expressive tensor Z, to get\nthe common representation of multi-view objects and quantify\nthe contributions of different distinct views. Actually, Tucker\ndecomposition is a popular technique for tensor analysis. For\ninstance, Cao et al. [7] adopted it to ﬁnd the cluster structure\nof single-view data.\n",
+      "type": "text",
+      "order": 86
+    },
+    {
+      "id": "S088",
+      "page": 4,
+      "bbox": [
+        311.9995422363281,
+        604.5972900390625,
+        499.7558898925781,
+        614.5598754882812
+      ],
+      "original": "C. Low-Dimensional Representation Learning\n",
+      "type": "text",
+      "order": 87
+    },
+    {
+      "id": "S089",
+      "page": 4,
+      "bbox": [
+        311.9995422363281,
+        620.4181518554688,
+        563.3154296875,
+        749.9007568359375
+      ],
+      "original": "In\nmost\nexisting\nmulti-view\nlearning\nmethods [1],\nself-expressive tensor Z\nis\ndirectly\ntaken\nas the\nnew\nrepresentation\nof\nmulti-view\ndata,\nwhere\neach\nfrontal\nslice indicates the view-speciﬁc self-representation matrix.\nHowever, this suffers from two drawbacks. One is the storage\ncomplexity because each view requires O(n2) to store the\nself-expressive matrix. The other one is how to maximize\nthe consensus among multiple views while recognizing the\ncomplementary information contained in each view. Most\nmethods take the averaged self-representation matrix among\nall views as the consensus afﬁnity matrix to the subsequent\n",
+      "type": "text",
+      "order": 88
+    },
+    {
+      "id": "S090",
+      "page": 4,
+      "bbox": [
+        48.26348876953125,
+        762.5669555664062,
+        563.73681640625,
+        772.1849975585938
+      ],
+      "original": "Authorized licensed use limited to: SOUTHWEST JIAOTONG UNIVERSITY. Downloaded on October 04,2026 at 18:07:59 UTC from IEEE Xplore.  Restrictions apply. \n",
+      "type": "text",
+      "order": 89
+    },
+    {
+      "id": "S091",
+      "page": 5,
+      "bbox": [
+        48.959999084472656,
+        30.787517547607422,
+        563.081787109375,
+        37.83196258544922
+      ],
+      "original": "CHENG et al.: TENSOR-BASED LOW-DIMENSIONAL REPRESENTATION LEARNING FOR MULTI-VIEW CLUSTERING\n2403\n",
+      "type": "text",
+      "order": 90
+    },
+    {
+      "id": "S092",
+      "page": 5,
+      "bbox": [
+        48.959999084472656,
+        58.45741271972656,
+        300.30255126953125,
+        80.41995239257812
+      ],
+      "original": "clustering task, but ignore the differences and correlations\namong views.\n",
+      "type": "text",
+      "order": 91
+    },
+    {
+      "id": "S093",
+      "page": 5,
+      "bbox": [
+        48.959999084472656,
+        82.33772277832031,
+        300.3552551269531,
+        128.18057250976562
+      ],
+      "original": "To address these two issues, we apply Tucker decom-\nposition on the self-expressive tensor Z to determine the\nlow-dimensional representation by considering the differences\namong views. Mathematically, it can be written as\n",
+      "type": "text",
+      "order": 92
+    },
+    {
+      "id": "S094",
+      "page": 5,
+      "bbox": [
+        55.91999816894531,
+        137.28981018066406,
+        165.4751739501953,
+        154.71923828125
+      ],
+      "original": "min\nB,U,V,W L2(B, U, V, W|Z)\n",
+      "type": "text",
+      "order": 93
+    },
+    {
+      "id": "S095",
+      "page": 5,
+      "bbox": [
+        110.51848602294922,
+        156.882080078125,
+        270.3057861328125,
+        175.65689086914062
+      ],
+      "original": "=\nmin\nB,U,V,W∥Z −B ×1 U ×2 V ×3 W∥2\n",
+      "type": "text",
+      "order": 94
+    },
+    {
+      "id": "S096",
+      "page": 5,
+      "bbox": [
+        267.0000305175781,
+        159.1375274658203,
+        300.0779724121094,
+        171.33682250976562
+      ],
+      "original": "F\n(3)\n",
+      "type": "text",
+      "order": 95
+    },
+    {
+      "id": "S097",
+      "page": 5,
+      "bbox": [
+        48.959999084472656,
+        182.2975616455078,
+        300.41143798828125,
+        278.3003845214844
+      ],
+      "original": "where U ∈Rn×k1 and V ∈Rn×k2 can be taken as the new\nrepresentation of multi-view data in latent spaces with size k1\nand k2 respectively, which can essentially capture the object\ncluster structure and minimize the disagreement across views.\nW ∈Rm×1 is a column vector quantifying the contributions\nof different views, thus the core tensor B has size k1 ×k2 ×1.\nB ×1 U ×2 V ×3 W can be computed via 1-model, 2-model,\nand 3-model product between tensor and matrix as follows.\n",
+      "type": "text",
+      "order": 96
+    },
+    {
+      "id": "S098",
+      "page": 5,
+      "bbox": [
+        103.56021118164062,
+        278.2904052734375,
+        111.45059204101562,
+        300.1324157714844
+      ],
+      "original": "⎧\n⎪⎨\n",
+      "type": "text",
+      "order": 97
+    },
+    {
+      "id": "S099",
+      "page": 5,
+      "bbox": [
+        103.56021118164062,
+        308.17022705078125,
+        111.45059204101562,
+        321.0130310058594
+      ],
+      "original": "⎪⎩\n",
+      "type": "text",
+      "order": 98
+    },
+    {
+      "id": "S100",
+      "page": 5,
+      "bbox": [
+        111.47943115234375,
+        287.6502685546875,
+        229.8998565673828,
+        326.66082763671875
+      ],
+      "original": "B1(:, j, k) = U × B(:, j, k)\nB2(i, :, k) = V × B1(i, :, k)\nB3(i, j, :) = W × B2(i, j, :).\n",
+      "type": "text",
+      "order": 99
+    },
+    {
+      "id": "S101",
+      "page": 5,
+      "bbox": [
+        288.3583984375,
+        302.05816650390625,
+        300.0763854980469,
+        312.0207824707031
+      ],
+      "original": "(4)\n",
+      "type": "text",
+      "order": 100
+    },
+    {
+      "id": "S102",
+      "page": 5,
+      "bbox": [
+        48.95912170410156,
+        333.6175231933594,
+        300.06231689453125,
+        359.060546875
+      ],
+      "original": "where B1 ∈Rn×k2×1, B2 ∈Rn×n×1 and B3 ∈Rn×n×m which\nwill be used to approximate the self-expressive tensor Z.\n",
+      "type": "text",
+      "order": 101
+    },
+    {
+      "id": "S103",
+      "page": 5,
+      "bbox": [
+        48.96101379394531,
+        361.0978698730469,
+        300.1280517578125,
+        394.9408264160156
+      ],
+      "original": "To integrate (1) and (3) together, we can form a better\nlow-dimensional representation. The proposed model can be\nformulated as follows:\n",
+      "type": "text",
+      "order": 102
+    },
+    {
+      "id": "S104",
+      "page": 5,
+      "bbox": [
+        57.720001220703125,
+        404.0498962402344,
+        174.23463439941406,
+        421.4792175292969
+      ],
+      "original": "min\nZ,B,U,V,W L(Z, B, U, V, W)\n",
+      "type": "text",
+      "order": 103
+    },
+    {
+      "id": "S105",
+      "page": 5,
+      "bbox": [
+        88.31816864013672,
+        423.24981689453125,
+        300.07781982421875,
+        440.6792297363281
+      ],
+      "original": "=\nmin\nZ,B,U,V,W L1(Z|X) + L2(B, U, V, W|Z),\n(5)\n",
+      "type": "text",
+      "order": 104
+    },
+    {
+      "id": "S106",
+      "page": 5,
+      "bbox": [
+        48.959564208984375,
+        447.0176696777344,
+        73.41375732421875,
+        456.98028564453125
+      ],
+      "original": "where\n",
+      "type": "text",
+      "order": 105
+    },
+    {
+      "id": "S107",
+      "page": 5,
+      "bbox": [
+        54.959041595458984,
+        464.2021179199219,
+        203.22579956054688,
+        476.31939697265625
+      ],
+      "original": "L(Z, B, U, V, W) = ∥X −X ∗Z∥2\n",
+      "type": "text",
+      "order": 106
+    },
+    {
+      "id": "S108",
+      "page": 5,
+      "bbox": [
+        142.55999755859375,
+        466.08990478515625,
+        273.3057861328125,
+        492.75921630859375
+      ],
+      "original": "F + α∥Z∥FF1\n+ β∥Z −B ×1 U ×2 V ×3 W∥2\n",
+      "type": "text",
+      "order": 107
+    },
+    {
+      "id": "S109",
+      "page": 5,
+      "bbox": [
+        270.0000305175781,
+        481.08990478515625,
+        300.0781555175781,
+        493.53680419921875
+      ],
+      "original": "F,\n(6)\n",
+      "type": "text",
+      "order": 108
+    },
+    {
+      "id": "S110",
+      "page": 5,
+      "bbox": [
+        48.96089172363281,
+        500.40936279296875,
+        300.2225341796875,
+        666.2607421875
+      ],
+      "original": "β is a parameter to trade off self-representation learning and\nlow-dimensional representation learning. Obviously, the ﬁrst\nterm ﬁts the representation errors in third-order tensor space by\nt-product based on circular convolution operation. The second\nterm enforces the sparse constraint on self-expressive tensor\nto select the relevant important data objects. The third term is\nimposed to make the low-dimensional representation contain\nthe cluster structure and beneﬁt the later clustering task. This\nmodel constructs the new multi-view data representation which\nhas ability to exploit the consistent and complementary infor-\nmation among multiple views and simultaneously determine\neach view importance. Note that the computational cost of\nthis method can also be reduced when the number of objects\nis very large.\n",
+      "type": "text",
+      "order": 109
+    },
+    {
+      "id": "S111",
+      "page": 5,
+      "bbox": [
+        48.95991516113281,
+        668.1785278320312,
+        300.31732177734375,
+        749.9017333984375
+      ],
+      "original": "Comparing with the existing tensor-based multi-view repre-\nsentation [5], [10], [15], tRLMvC considers the differences\nof views and quantity their contributions, while the exist-\ning methods treat all views equally when generating the\nself-expressive tensor. Furthermore, tRLMvC aims to identify\nthe low-dimensional multi-view data representation, while the\nexisting methods are for learning the self-expressive tensor.\n",
+      "type": "text",
+      "order": 110
+    },
+    {
+      "id": "S112",
+      "page": 5,
+      "bbox": [
+        311.9974670410156,
+        58.46144104003906,
+        563.3896484375,
+        223.82540893554688
+      ],
+      "original": "The proposed iterative process on self-representation learning\nand low-dimensional representation learning can explicitly\ncapture the natural relationship between the self-expressive\ntensor and the hidden data structure by taking advantage\nof the Tucker decomposition, which is different from [24].\nTechnically speaking, tRLMvC can be taken as a combination\nof existing works (tensor self-representation learning [6] and\ntensor Tucker decomposition [7], both are for single-view\ndata). To the best of our knowledge, tRLMvC is the ﬁrst work\nto simultaneously utilize the consistent and complementary\nprinciples to learn the multi-view data representation for\nclustering task with the aid of three-order tensor analysis.\nThus, tRLMvC is expected to perform better for multi-view\nclustering.\n",
+      "type": "text",
+      "order": 111
+    },
+    {
+      "id": "S113",
+      "page": 5,
+      "bbox": [
+        311.9964904785156,
+        225.76182556152344,
+        563.3619995117188,
+        379.2268981933594
+      ],
+      "original": "tRLMvC aims to provide the multi-view data representa-\ntion, which can be subsequently used in any learning task,\nsuch as clustering, classiﬁcation and semi-supervised learning\nand etc. In this paper, we focus on clustering task. Comparing\nwith the joint models which integrate the self-representation\nlearning and cluster structure identiﬁcation into a uniﬁed\nframework [9], [12]–[14], tRLMvC has the following merits.\n1) Any traditional clustering method (e.g., k-means or spectral\nclustering) can be applied on the new representation to obtain\nthe multi-view data clustering result. 2) Instead of treating\neach view equally, the differences among views are sufﬁciently\nconsidered during learning process. 3) The new representation\ncan be applied in any other learning task except for clustering.\n",
+      "type": "text",
+      "order": 112
+    },
+    {
+      "id": "S114",
+      "page": 5,
+      "bbox": [
+        358.4361572265625,
+        391.0975341796875,
+        516.4902954101562,
+        401.06689453125
+      ],
+      "original": "IV. THE OPTIMIZATION ALGORITHM\n",
+      "type": "text",
+      "order": 113
+    },
+    {
+      "id": "S115",
+      "page": 5,
+      "bbox": [
+        312.0003662109375,
+        406.0975341796875,
+        563.3118896484375,
+        487.8205261230469
+      ],
+      "original": "Obviously, (5) is not a joint convex optimization problem.\nIn order to ﬁnd its optimal solution, we adopt the alternating\nminimization technique to implement the whole procedure via\nthe following two steps, solve Z by ﬁxing B, U, V, W, and\nsolve B, U, V, W by ﬁxing Z. When ﬁxing B, U, V, W and\nsetting Y = B ×1 U ×2 V ×3 W, the proposed optimization\nproblem (5) becomes\n",
+      "type": "text",
+      "order": 114
+    },
+    {
+      "id": "S116",
+      "page": 5,
+      "bbox": [
+        335.1606140136719,
+        495.4976806640625,
+        350.7012634277344,
+        505.4602966308594
+      ],
+      "original": "min\n",
+      "type": "text",
+      "order": 115
+    },
+    {
+      "id": "S117",
+      "page": 5,
+      "bbox": [
+        339.6000061035156,
+        493.1221008300781,
+        413.1058044433594,
+        512.29248046875
+      ],
+      "original": "Z ∥X −X ∗Z∥2\n",
+      "type": "text",
+      "order": 116
+    },
+    {
+      "id": "S118",
+      "page": 5,
+      "bbox": [
+        409.800048828125,
+        493.1221008300781,
+        527.705810546875,
+        507.8523254394531
+      ],
+      "original": "F + α∥Z∥FF1 + β∥Z −Y∥2\n",
+      "type": "text",
+      "order": 117
+    },
+    {
+      "id": "S119",
+      "page": 5,
+      "bbox": [
+        524.4000244140625,
+        495.1299133300781,
+        563.1177368164062,
+        507.5768127441406
+      ],
+      "original": "F.\n(7)\n",
+      "type": "text",
+      "order": 118
+    },
+    {
+      "id": "S120",
+      "page": 5,
+      "bbox": [
+        312.00042724609375,
+        516.0175170898438,
+        563.2285766601562,
+        549.8604125976562
+      ],
+      "original": "Solving (1) is a little bit complicated because the variable\nZ appears in three terms. Thus, we introduce an auxiliary\nvariable P = Z to decouple (1), and it can be re-written as\n",
+      "type": "text",
+      "order": 119
+    },
+    {
+      "id": "S121",
+      "page": 5,
+      "bbox": [
+        341.6400146484375,
+        555.2821044921875,
+        423.3057861328125,
+        574.3324584960938
+      ],
+      "original": "min\nP,Z ∥X −X ∗Z∥2\n",
+      "type": "text",
+      "order": 120
+    },
+    {
+      "id": "S122",
+      "page": 5,
+      "bbox": [
+        420.0000305175781,
+        555.2821044921875,
+        537.5458374023438,
+        569.8926391601562
+      ],
+      "original": "F + α∥P∥FF1 + β∥Z −Y∥2\n",
+      "type": "text",
+      "order": 121
+    },
+    {
+      "id": "S123",
+      "page": 5,
+      "bbox": [
+        534.2400512695312,
+        562.0455322265625,
+        538.8662719726562,
+        569.6171875
+      ],
+      "original": "F\n",
+      "type": "text",
+      "order": 122
+    },
+    {
+      "id": "S124",
+      "page": 5,
+      "bbox": [
+        341.6400146484375,
+        576.369873046875,
+        563.1175537109375,
+        586.7000732421875
+      ],
+      "original": "s.t P = Z.\n(8)\n",
+      "type": "text",
+      "order": 123
+    },
+    {
+      "id": "S125",
+      "page": 5,
+      "bbox": [
+        312.000244140625,
+        594.3772583007812,
+        563.138671875,
+        628.22021484375
+      ],
+      "original": "The above optimization problem with constraints can be\ntransformed to an optimization problem without constraint by\nintroducing the Augmented Lagrangian multiplier as follows.\n",
+      "type": "text",
+      "order": 124
+    },
+    {
+      "id": "S126",
+      "page": 5,
+      "bbox": [
+        316.55999755859375,
+        633.5220947265625,
+        398.2257995605469,
+        652.6925048828125
+      ],
+      "original": "min\nP,Z ∥X −X ∗Z∥2\n",
+      "type": "text",
+      "order": 125
+    },
+    {
+      "id": "S127",
+      "page": 5,
+      "bbox": [
+        394.9200439453125,
+        633.5220947265625,
+        512.4658203125,
+        648.2523193359375
+      ],
+      "original": "F + α∥P∥FF1 + β∥Z −Y∥2\n",
+      "type": "text",
+      "order": 126
+    },
+    {
+      "id": "S128",
+      "page": 5,
+      "bbox": [
+        509.1600341796875,
+        640.4052124023438,
+        513.7862548828125,
+        647.9768676757812
+      ],
+      "original": "F\n",
+      "type": "text",
+      "order": 127
+    },
+    {
+      "id": "S129",
+      "page": 5,
+      "bbox": [
+        407.8800048828125,
+        652.2100219726562,
+        497.7904968261719,
+        669.1325073242188
+      ],
+      "original": "+ < G, P −Z > +ρ\n",
+      "type": "text",
+      "order": 128
+    },
+    {
+      "id": "S130",
+      "page": 5,
+      "bbox": [
+        492.8399963378906,
+        657.2821044921875,
+        563.1180419921875,
+        676.580078125
+      ],
+      "original": "2 ∥P −Z∥2\nF\n(9)\n",
+      "type": "text",
+      "order": 129
+    },
+    {
+      "id": "S131",
+      "page": 5,
+      "bbox": [
+        312.000732421875,
+        678.7294921875,
+        563.2227172851562,
+        712.9400634765625
+      ],
+      "original": "where G is the Lagrange multiplier, and ρ > 0 is a penalty\nparameter. Then, Z can be solved by decomposing (9) into\ntwo subproblems:\n",
+      "type": "text",
+      "order": 130
+    },
+    {
+      "id": "S132",
+      "page": 5,
+      "bbox": [
+        321.9599914550781,
+        716.0499267578125,
+        435.14349365234375,
+        726.380126953125
+      ],
+      "original": "• Updating P with ﬁxed Z\n",
+      "type": "text",
+      "order": 131
+    },
+    {
+      "id": "S133",
+      "page": 5,
+      "bbox": [
+        356.88031005859375,
+        731.0499267578125,
+        424.8610534667969,
+        745.580078125
+      ],
+      "original": "Pτ+1 = arg min\n",
+      "type": "text",
+      "order": 132
+    },
+    {
+      "id": "S134",
+      "page": 5,
+      "bbox": [
+        413.8800048828125,
+        728.2900390625,
+        485.0697326660156,
+        752.4124755859375
+      ],
+      "original": "P α∥P∥FF1 + ρ\n",
+      "type": "text",
+      "order": 133
+    },
+    {
+      "id": "S135",
+      "page": 5,
+      "bbox": [
+        480.1199951171875,
+        733.2421264648438,
+        563.1220092773438,
+        752.6600952148438
+      ],
+      "original": "2 ∥P −A∥2\nF\n(10)\n",
+      "type": "text",
+      "order": 134
+    },
+    {
+      "id": "S136",
+      "page": 5,
+      "bbox": [
+        48.26348876953125,
+        762.5669555664062,
+        563.73681640625,
+        772.1849975585938
+      ],
+      "original": "Authorized licensed use limited to: SOUTHWEST JIAOTONG UNIVERSITY. Downloaded on October 04,2026 at 18:07:59 UTC from IEEE Xplore.  Restrictions apply. \n",
+      "type": "text",
+      "order": 135
+    },
+    {
+      "id": "S137",
+      "page": 6,
+      "bbox": [
+        48.959999084472656,
+        30.85816192626953,
+        563.1036376953125,
+        37.83196258544922
+      ],
+      "original": "2404\nIEEE TRANSACTIONS ON IMAGE PROCESSING, VOL. 28, NO. 5, MAY 2019\n",
+      "type": "text",
+      "order": 136
+    },
+    {
+      "id": "S138",
+      "page": 6,
+      "bbox": [
+        68.63999938964844,
+        54.48994064331055,
+        300.194091796875,
+        116.29989624023438
+      ],
+      "original": "where τ is the iteration and A = Zτ −Gτ/ρ. P could\nbe optimized slice-by-slice from the horizontal side\n(e.g., Pi = P(i, :, :) ∈Rn×m), with the aid of soft thresh-\nolding operator [27] which provides a unique solution as\nfollows.\n",
+      "type": "text",
+      "order": 137
+    },
+    {
+      "id": "S139",
+      "page": 6,
+      "bbox": [
+        131.64036560058594,
+        125.76260375976562,
+        153.30587768554688,
+        138.13192749023438
+      ],
+      "original": "Pτ+1\n",
+      "type": "text",
+      "order": 138
+    },
+    {
+      "id": "S140",
+      "page": 6,
+      "bbox": [
+        138.60032653808594,
+        128.16993713378906,
+        164.37083435058594,
+        141.09713745117188
+      ],
+      "original": "i\n=\n",
+      "type": "text",
+      "order": 139
+    },
+    {
+      "id": "S141",
+      "page": 6,
+      "bbox": [
+        168.35986328125,
+        117.00259399414062,
+        213.48338317871094,
+        130.57254028320312
+      ],
+      "original": "∥Ai∥F −α\n",
+      "type": "text",
+      "order": 140
+    },
+    {
+      "id": "S142",
+      "page": 6,
+      "bbox": [
+        178.32000732421875,
+        124.56271362304688,
+        213.28652954101562,
+        146.37698364257812
+      ],
+      "original": "ρ\n∥Ai∥F\n",
+      "type": "text",
+      "order": 141
+    },
+    {
+      "id": "S143",
+      "page": 6,
+      "bbox": [
+        216.24000549316406,
+        128.16993713378906,
+        300.2021484375,
+        139.29702758789062
+      ],
+      "original": "Ai.\n(11)\n",
+      "type": "text",
+      "order": 142
+    },
+    {
+      "id": "S144",
+      "page": 6,
+      "bbox": [
+        68.63937377929688,
+        149.88941955566406,
+        300.3166809082031,
+        219.98068237304688
+      ],
+      "original": "The horizontal slice Pi corresponds to the i-th data\nobject having ability to capture the correlative informa-\ntion and structure among different objects and across\ndifferent views. The soft thresholding operator (11) is\nhelpful to select the important objects to construct the\nself-expressive tensor in next step.\n",
+      "type": "text",
+      "order": 143
+    },
+    {
+      "id": "S145",
+      "page": 6,
+      "bbox": [
+        58.91999816894531,
+        221.52992248535156,
+        172.1742401123047,
+        231.86013793945312
+      ],
+      "original": "• Updating Z with ﬁxed P\n",
+      "type": "text",
+      "order": 144
+    },
+    {
+      "id": "S146",
+      "page": 6,
+      "bbox": [
+        73.43988800048828,
+        235.2097930908203,
+        142.9807891845703,
+        249.74002075195312
+      ],
+      "original": "Zτ+1 = arg min\n",
+      "type": "text",
+      "order": 145
+    },
+    {
+      "id": "S147",
+      "page": 6,
+      "bbox": [
+        131.8800048828125,
+        237.4019775390625,
+        205.38580322265625,
+        256.5725402832031
+      ],
+      "original": "Z ∥X −X ∗Z∥2\n",
+      "type": "text",
+      "order": 146
+    },
+    {
+      "id": "S148",
+      "page": 6,
+      "bbox": [
+        202.08004760742188,
+        237.4019775390625,
+        267.7857971191406,
+        252.13223266601562
+      ],
+      "original": "F + β∥Z −Y∥2\n",
+      "type": "text",
+      "order": 147
+    },
+    {
+      "id": "S149",
+      "page": 6,
+      "bbox": [
+        264.48004150390625,
+        244.28512573242188,
+        269.1062927246094,
+        251.85671997070312
+      ],
+      "original": "F\n",
+      "type": "text",
+      "order": 148
+    },
+    {
+      "id": "S150",
+      "page": 6,
+      "bbox": [
+        211.1999969482422,
+        255.0093536376953,
+        225.62982177734375,
+        272.0523986816406
+      ],
+      "original": "+ρ\n",
+      "type": "text",
+      "order": 149
+    },
+    {
+      "id": "S151",
+      "page": 6,
+      "bbox": [
+        220.67999267578125,
+        260.08209228515625,
+        300.08209228515625,
+        279.5001525878906
+      ],
+      "original": "2 ∥Z −Q∥2\nF\n(12)\n",
+      "type": "text",
+      "order": 150
+    },
+    {
+      "id": "S152",
+      "page": 6,
+      "bbox": [
+        68.64042663574219,
+        278.289794921875,
+        300.41729736328125,
+        340.100341796875
+      ],
+      "original": "where Q = Pτ + Gτ /ρ and Y = Yτ. The computations\ncan be carried out most efﬁciently in the Fourier domain\naccording to the convolution-multiplication properties\nof tensor [28]. Viewed in Fourier space, the learning\ntask (12) can be solved by\n",
+      "type": "text",
+      "order": 151
+    },
+    {
+      "id": "S153",
+      "page": 6,
+      "bbox": [
+        73.20030975341797,
+        343.4499206542969,
+        142.74078369140625,
+        357.8601379394531
+      ],
+      "original": "ˆZτ+1 = arg min\n",
+      "type": "text",
+      "order": 152
+    },
+    {
+      "id": "S154",
+      "page": 6,
+      "bbox": [
+        131.63999938964844,
+        356.8827209472656,
+        137.72915649414062,
+        366.57403564453125
+      ],
+      "original": "ˆZ\n",
+      "type": "text",
+      "order": 153
+    },
+    {
+      "id": "S155",
+      "page": 6,
+      "bbox": [
+        144.47999572753906,
+        345.3700256347656,
+        207.90579223632812,
+        357.4925231933594
+      ],
+      "original": "∥ˆX −ˆX ⊙ˆZ∥2\n",
+      "type": "text",
+      "order": 154
+    },
+    {
+      "id": "S156",
+      "page": 6,
+      "bbox": [
+        204.60003662109375,
+        352.4056091308594,
+        209.22628784179688,
+        359.9772033691406
+      ],
+      "original": "F\n",
+      "type": "text",
+      "order": 155
+    },
+    {
+      "id": "S157",
+      "page": 6,
+      "bbox": [
+        148.9199981689453,
+        370.21002197265625,
+        204.42579650878906,
+        382.33251953125
+      ],
+      "original": "+β∥ˆZ −ˆY∥2\n",
+      "type": "text",
+      "order": 156
+    },
+    {
+      "id": "S158",
+      "page": 6,
+      "bbox": [
+        201.1200408935547,
+        365.4100341796875,
+        225.86927795410156,
+        385.21234130859375
+      ],
+      "original": "F + ρ\n",
+      "type": "text",
+      "order": 157
+    },
+    {
+      "id": "S159",
+      "page": 6,
+      "bbox": [
+        220.9199981689453,
+        370.2096252441406,
+        300.20208740234375,
+        389.7801513671875
+      ],
+      "original": "2 ∥ˆZ −ˆQ∥2\nF\n(13)\n",
+      "type": "text",
+      "order": 158
+    },
+    {
+      "id": "S160",
+      "page": 6,
+      "bbox": [
+        68.64036560058594,
+        392.76934814453125,
+        300.2718505859375,
+        429.2603454589844
+      ],
+      "original": "where\nˆX is obtained via Fourier transformation on X,\ni.e., ˆX = fft(X, [], 3) with the same size as X, ⊙denotes\nthe point-wise multiplication. In this case, we can solve\n",
+      "type": "text",
+      "order": 159
+    },
+    {
+      "id": "S161",
+      "page": 6,
+      "bbox": [
+        68.640380859375,
+        428.6496276855469,
+        300.09454345703125,
+        453.14013671875
+      ],
+      "original": "ˆZ slice-by-slice from the frontal side (i.e., the 3-mode of\nˆZ for views like ˆZ(v) = ˆZ(:, :, v)) as follows.\n",
+      "type": "text",
+      "order": 160
+    },
+    {
+      "id": "S162",
+      "page": 6,
+      "bbox": [
+        71.4005355834961,
+        457.44268798828125,
+        103.38594055175781,
+        473.5325927734375
+      ],
+      "original": "ˆ\nZ(v)τ+1\n",
+      "type": "text",
+      "order": 161
+    },
+    {
+      "id": "S163",
+      "page": 6,
+      "bbox": [
+        107.27999877929688,
+        463.5699157714844,
+        151.1403350830078,
+        473.900146484375
+      ],
+      "original": "= arg min\n",
+      "type": "text",
+      "order": 162
+    },
+    {
+      "id": "S164",
+      "page": 6,
+      "bbox": [
+        135.9600067138672,
+        459.3699035644531,
+        234.30580139160156,
+        482.4940185546875
+      ],
+      "original": "ˆZ(v) ∥ˆX (v) −ˆX (v) ˆZ(v)∥2\n",
+      "type": "text",
+      "order": 163
+    },
+    {
+      "id": "S165",
+      "page": 6,
+      "bbox": [
+        231.0000457763672,
+        468.4452209472656,
+        235.6262969970703,
+        476.0168151855469
+      ],
+      "original": "F\n",
+      "type": "text",
+      "order": 164
+    },
+    {
+      "id": "S166",
+      "page": 6,
+      "bbox": [
+        118.55999755859375,
+        486.1294860839844,
+        192.54579162597656,
+        498.3725280761719
+      ],
+      "original": "+ β∥ˆZ(v)−ˆY(v)∥2\n",
+      "type": "text",
+      "order": 165
+    },
+    {
+      "id": "S167",
+      "page": 6,
+      "bbox": [
+        189.2400360107422,
+        481.4500427246094,
+        210.63002014160156,
+        501.1326904296875
+      ],
+      "original": "F + ρ\n",
+      "type": "text",
+      "order": 166
+    },
+    {
+      "id": "S168",
+      "page": 6,
+      "bbox": [
+        205.67999267578125,
+        486.1290588378906,
+        300.20208740234375,
+        505.82012939453125
+      ],
+      "original": "2 ∥ˆZ(v)−ˆQ(v)∥2\nF\n(14)\n",
+      "type": "text",
+      "order": 167
+    },
+    {
+      "id": "S169",
+      "page": 6,
+      "bbox": [
+        68.64036560058594,
+        507.73748779296875,
+        300.0938415527344,
+        536.1723022460938
+      ],
+      "original": "Taking derivation w.r.t\nˆZ(v) and letting it be zeros,\nˆ\nZ(v)τ+1\n",
+      "type": "text",
+      "order": 168
+    },
+    {
+      "id": "S170",
+      "page": 6,
+      "bbox": [
+        104.63999938964844,
+        526.5775146484375,
+        201.5471954345703,
+        536.5401000976562
+      ],
+      "original": "could be determined by\n",
+      "type": "text",
+      "order": 169
+    },
+    {
+      "id": "S171",
+      "page": 6,
+      "bbox": [
+        69.72008514404297,
+        541.2026977539062,
+        101.70594024658203,
+        557.2921752929688
+      ],
+      "original": "ˆ\nZ(v)τ+1\n",
+      "type": "text",
+      "order": 170
+    },
+    {
+      "id": "S172",
+      "page": 6,
+      "bbox": [
+        105.5999984741211,
+        547.3298950195312,
+        113.3708267211914,
+        557.29248046875
+      ],
+      "original": "=\n",
+      "type": "text",
+      "order": 171
+    },
+    {
+      "id": "S173",
+      "page": 6,
+      "bbox": [
+        116.87965393066406,
+        539.2901000976562,
+        120.89458465576172,
+        549.252685546875
+      ],
+      "original": "\u0004\n",
+      "type": "text",
+      "order": 172
+    },
+    {
+      "id": "S174",
+      "page": 6,
+      "bbox": [
+        120.83979034423828,
+        545.042724609375,
+        146.9960479736328,
+        557.2925415039062
+      ],
+      "original": "( ˆX (v))\n",
+      "type": "text",
+      "order": 173
+    },
+    {
+      "id": "S175",
+      "page": 6,
+      "bbox": [
+        147.1199951171875,
+        540.24951171875,
+        212.7889404296875,
+        557.2929077148438
+      ],
+      "original": "T ˆX (v) + (β + ρ\n",
+      "type": "text",
+      "order": 174
+    },
+    {
+      "id": "S176",
+      "page": 6,
+      "bbox": [
+        207.83999633789062,
+        539.2896728515625,
+        235.9859161376953,
+        564.7401123046875
+      ],
+      "original": "2 )I\n\u0005−1\n",
+      "type": "text",
+      "order": 175
+    },
+    {
+      "id": "S177",
+      "page": 6,
+      "bbox": [
+        132.36000061035156,
+        569.169921875,
+        140.17068481445312,
+        579.1325073242188
+      ],
+      "original": "×\n",
+      "type": "text",
+      "order": 176
+    },
+    {
+      "id": "S178",
+      "page": 6,
+      "bbox": [
+        141.8404083251953,
+        561.130126953125,
+        145.85533142089844,
+        571.0927124023438
+      ],
+      "original": "\u0004\n",
+      "type": "text",
+      "order": 177
+    },
+    {
+      "id": "S179",
+      "page": 6,
+      "bbox": [
+        145.800537109375,
+        567.0027465820312,
+        171.9560546875,
+        579.1325073242188
+      ],
+      "original": "( ˆX (v))\n",
+      "type": "text",
+      "order": 178
+    },
+    {
+      "id": "S180",
+      "page": 6,
+      "bbox": [
+        172.0800018310547,
+        562.2100219726562,
+        251.6697235107422,
+        579.1325073242188
+      ],
+      "original": "T ˆX (v) + β ˆY(v) + ρ\n",
+      "type": "text",
+      "order": 179
+    },
+    {
+      "id": "S181",
+      "page": 6,
+      "bbox": [
+        246.72000122070312,
+        561.1298828125,
+        275.6949157714844,
+        586.580078125
+      ],
+      "original": "2\nˆQ(v)\u0005\n",
+      "type": "text",
+      "order": 180
+    },
+    {
+      "id": "S182",
+      "page": 6,
+      "bbox": [
+        283.4398498535156,
+        569.537353515625,
+        300.2019348144531,
+        579.4999389648438
+      ],
+      "original": "(15)\n",
+      "type": "text",
+      "order": 181
+    },
+    {
+      "id": "S183",
+      "page": 6,
+      "bbox": [
+        48.96076965332031,
+        588.1298828125,
+        300.4908447265625,
+        675.380126953125
+      ],
+      "original": "where\nˆX (v) ∈RD×n shows the data representation in\nthe v-th view. I indicates an identity matrix with size\nn × n. After solving each frontal slice of ˆZ, we could\nget the solution of Z via inverse Fourier transformation,\ni.e., Zτ+1 = ifft( ˆZτ+1, [], 3).\nOnce having new Zτ+1 and Pτ+1, the Lagrange multiplier\nGτ+1 and penalty parameter ρτ+1 in (9) can be updated via\n",
+      "type": "text",
+      "order": 182
+    },
+    {
+      "id": "S184",
+      "page": 6,
+      "bbox": [
+        109.92027282714844,
+        678.7299194335938,
+        300.20196533203125,
+        708.14013671875
+      ],
+      "original": "ρτ+1 = min{γρτ, ρmax}\n(16)\nGτ+1 = Gτ + ρ(Pτ+1 −Zτ+1)\n(17)\n",
+      "type": "text",
+      "order": 183
+    },
+    {
+      "id": "S185",
+      "page": 6,
+      "bbox": [
+        48.96006774902344,
+        715.6897583007812,
+        300.07928466796875,
+        749.9000854492188
+      ],
+      "original": "where γ > 1 is a constant (e.g., γ = 1.9 in experiments) and\nρmax is the upper bound of ρ. The algorithm for solving Z is\nsummarized in Algorithm 1.\n",
+      "type": "text",
+      "order": 184
+    },
+    {
+      "id": "S186",
+      "page": 6,
+      "bbox": [
+        312.0,
+        59.7699089050293,
+        490.8773498535156,
+        70.10012817382812
+      ],
+      "original": "Algorithm 1 Solving Z via ADMM on (1)\n",
+      "type": "text",
+      "order": 185
+    },
+    {
+      "id": "S187",
+      "page": 6,
+      "bbox": [
+        311.9993591308594,
+        283.20989990234375,
+        563.11767578125,
+        305.4205322265625
+      ],
+      "original": "Since the main goal of Algorithm 1 is to solve Z, the stop-\nping condition is set by\n",
+      "type": "text",
+      "order": 186
+    },
+    {
+      "id": "S188",
+      "page": 6,
+      "bbox": [
+        340.9187927246094,
+        316.23663330078125,
+        358.66217041015625,
+        326.19921875
+      ],
+      "original": "max\n",
+      "type": "text",
+      "order": 187
+    },
+    {
+      "id": "S189",
+      "page": 6,
+      "bbox": [
+        361.19866943359375,
+        304.93035888671875,
+        366.63824462890625,
+        314.8929748535156
+      ],
+      "original": "\u0010\n",
+      "type": "text",
+      "order": 188
+    },
+    {
+      "id": "S190",
+      "page": 6,
+      "bbox": [
+        366.598388671875,
+        311.889892578125,
+        498.7857971191406,
+        326.19921875
+      ],
+      "original": "|objτ+1 −objτ|, ∥Zτ+1 −Zτ∥2\n",
+      "type": "text",
+      "order": 189
+    },
+    {
+      "id": "S191",
+      "page": 6,
+      "bbox": [
+        495.48004150390625,
+        320.8455810546875,
+        500.1062927246094,
+        328.41717529296875
+      ],
+      "original": "F\n",
+      "type": "text",
+      "order": 190
+    },
+    {
+      "id": "S192",
+      "page": 6,
+      "bbox": [
+        501.3599853515625,
+        304.9299011230469,
+        506.799560546875,
+        314.89251708984375
+      ],
+      "original": "\u0011\n",
+      "type": "text",
+      "order": 191
+    },
+    {
+      "id": "S193",
+      "page": 6,
+      "bbox": [
+        509.639892578125,
+        315.9694519042969,
+        563.2416381835938,
+        326.2996826171875
+      ],
+      "original": "≤ϵ.\n(18)\n",
+      "type": "text",
+      "order": 192
+    },
+    {
+      "id": "S194",
+      "page": 6,
+      "bbox": [
+        311.9998779296875,
+        333.3775329589844,
+        563.4058837890625,
+        376.45233154296875
+      ],
+      "original": "where objτ is the value of (9) and Zτ is the output of\nAlgorithm 1 at the τ-th iteration. The main computational\ncost for the above proposed algorithm is to inverse the matrix\n\u0004\n",
+      "type": "text",
+      "order": 193
+    },
+    {
+      "id": "S195",
+      "page": 6,
+      "bbox": [
+        315.9607238769531,
+        372.2491149902344,
+        342.1160583496094,
+        384.4925231933594
+      ],
+      "original": "( ˆX (v))\n",
+      "type": "text",
+      "order": 194
+    },
+    {
+      "id": "S196",
+      "page": 6,
+      "bbox": [
+        342.239990234375,
+        367.8099060058594,
+        408.5265197753906,
+        384.4929504394531
+      ],
+      "original": "T ˆX (v) + (β + ρ\n",
+      "type": "text",
+      "order": 195
+    },
+    {
+      "id": "S197",
+      "page": 6,
+      "bbox": [
+        404.760009765625,
+        366.4900817871094,
+        421.8551025390625,
+        387.9725341796875
+      ],
+      "original": "2 )I\n\u0005\n",
+      "type": "text",
+      "order": 196
+    },
+    {
+      "id": "S198",
+      "page": 6,
+      "bbox": [
+        312.0014953613281,
+        374.89752197265625,
+        563.1318359375,
+        408.740478515625
+      ],
+      "original": "in (15). We remark here that the\ncomputational cost can be reduced by utilizing the inexact ver-\nsion of ADMM [29] or the suitable surrogate functions [30].\n",
+      "type": "text",
+      "order": 197
+    },
+    {
+      "id": "S199",
+      "page": 6,
+      "bbox": [
+        312.00054931640625,
+        410.4101867675781,
+        563.221435546875,
+        432.6208190917969
+      ],
+      "original": "On the other hand, by ﬁxing Z , the proposed optimization\nproblem (5) becomes\n",
+      "type": "text",
+      "order": 198
+    },
+    {
+      "id": "S200",
+      "page": 6,
+      "bbox": [
+        354.9599914550781,
+        439.60211181640625,
+        510.6658020019531,
+        458.65252685546875
+      ],
+      "original": "min\nB,U,V,W ∥Z −B ×1 U ×2 V ×3 W∥2\n",
+      "type": "text",
+      "order": 199
+    },
+    {
+      "id": "S201",
+      "page": 6,
+      "bbox": [
+        507.36004638671875,
+        441.8575134277344,
+        563.2420043945312,
+        454.05682373046875
+      ],
+      "original": "F\n(19)\n",
+      "type": "text",
+      "order": 200
+    },
+    {
+      "id": "S202",
+      "page": 6,
+      "bbox": [
+        312.001220703125,
+        465.1371154785156,
+        563.0191040039062,
+        486.9801330566406
+      ],
+      "original": "This optimization problem has been proved to be equal to the\nfollowing maximization problem [31].\n",
+      "type": "text",
+      "order": 201
+    },
+    {
+      "id": "S203",
+      "page": 6,
+      "bbox": [
+        361.55999755859375,
+        491.7698974609375,
+        504.5458068847656,
+        512.6525268554688
+      ],
+      "original": "max\nU,V,W ∥Z ×1 UT ×2 VT ×3 WT ∥2\n",
+      "type": "text",
+      "order": 202
+    },
+    {
+      "id": "S204",
+      "page": 6,
+      "bbox": [
+        501.24005126953125,
+        500.7255859375,
+        505.8663024902344,
+        508.29718017578125
+      ],
+      "original": "F\n",
+      "type": "text",
+      "order": 203
+    },
+    {
+      "id": "S205",
+      "page": 6,
+      "bbox": [
+        361.55999755859375,
+        515.1253662109375,
+        563.1227416992188,
+        527.4201049804688
+      ],
+      "original": "s.t UTU = I,\nVTV = I,\nWTW = I.\n(20)\n",
+      "type": "text",
+      "order": 204
+    },
+    {
+      "id": "S206",
+      "page": 6,
+      "bbox": [
+        312.00152587890625,
+        536.289794921875,
+        563.4673461914062,
+        570.5003662109375
+      ],
+      "original": "Here U, V, W and B could be solved with three subproblems\nby higher-order orthogonal iteration (HOOI) algorithm [31].\nThe solutions of U ∈Rn×k1, V ∈Rn×k2 and W ∈Rm×1\n",
+      "type": "text",
+      "order": 205
+    },
+    {
+      "id": "S207",
+      "page": 6,
+      "bbox": [
+        312.0,
+        572.5375366210938,
+        563.73095703125,
+        702.0205078125
+      ],
+      "original": "are easily realized via applying single-vector-decomposition\n(SVD) on matrices Z(1) × (W ⊗V), Z(2) × (W ⊗U), and\nZ(3) × (V ⊗U) until the objective function converges, and\noutput the top k1, k2 and one eigenvector respectively to\ncapture the important components of multi-view data. Here,\nA ⊗B indicates the Kronecker product of matrices A ∈\nRI×J and B ∈RK×L and leads to a (I K) × (J L) matrix.\nFinally, the core tensor B ∈Rk1×k2×1 is constructed by\nB = Z ×1 UT ×2 VT ×3 WT . The low-rank approximation\nself-expressive tensor B×1U×2V ×3W is beneﬁcial to avoid\nthe trivial solution of the optimization problem (5).\n",
+      "type": "text",
+      "order": 206
+    },
+    {
+      "id": "S208",
+      "page": 6,
+      "bbox": [
+        312.00006103515625,
+        703.6902465820312,
+        563.3699951171875,
+        749.9004516601562
+      ],
+      "original": "Since each frontal slice of self-expressive tensor Z is not\nsymmetric, the SVD on Z(1)×(W⊗V) and Z(2)×(W⊗U) will\nbe totally different, which will lead to different left eigenvector\nsets, U and V. Thus, we concatenate U(i, :) and V(i, :) to\n",
+      "type": "text",
+      "order": 207
+    },
+    {
+      "id": "S209",
+      "page": 6,
+      "bbox": [
+        48.26348876953125,
+        762.5669555664062,
+        563.73681640625,
+        772.1849975585938
+      ],
+      "original": "Authorized licensed use limited to: SOUTHWEST JIAOTONG UNIVERSITY. Downloaded on October 04,2026 at 18:07:59 UTC from IEEE Xplore.  Restrictions apply. \n",
+      "type": "text",
+      "order": 208
+    },
+    {
+      "id": "S210",
+      "page": 7,
+      "bbox": [
+        48.959999084472656,
+        30.787517547607422,
+        563.081787109375,
+        37.83196258544922
+      ],
+      "original": "CHENG et al.: TENSOR-BASED LOW-DIMENSIONAL REPRESENTATION LEARNING FOR MULTI-VIEW CLUSTERING\n2405\n",
+      "type": "text",
+      "order": 209
+    },
+    {
+      "id": "S211",
+      "page": 7,
+      "bbox": [
+        48.959999084472656,
+        59.9166145324707,
+        300.1171569824219,
+        81.98007202148438
+      ],
+      "original": "Algorithm\n2 Tensor-Based Representation Learning for\nMulti-View Clustering (tRLMvC)\n",
+      "type": "text",
+      "order": 210
+    },
+    {
+      "id": "S212",
+      "page": 7,
+      "bbox": [
+        48.959014892578125,
+        340.23663330078125,
+        300.3037109375,
+        469.821044921875
+      ],
+      "original": "form the ﬁnal low-dimensional representation for the i-th\nmulti-view data object, i.e., H = [UV] ∈Rn×d with d = k1 +\nk2. For simpliﬁcation, we set k1 = k2 = k in experiments. Due\nto the principle of SVD, the new representation H has ability\nto characterize the hidden subspace structure among data, and\nthe vector W is able to quantify the contributions of different\nviews. Thus, any single-view clustering method, e.g., k-means\nand spectral clustering, is enough to do multi-view clustering.\nThe overall multi-view clustering algorithm with tensor-based\nrepresentation learning is summarized in Algorithm 2. Its\nstopping condition for while loop is set by\n",
+      "type": "text",
+      "order": 211
+    },
+    {
+      "id": "S213",
+      "page": 7,
+      "bbox": [
+        78.1207275390625,
+        478.8379211425781,
+        95.8641128540039,
+        488.8005065917969
+      ],
+      "original": "max\n",
+      "type": "text",
+      "order": 212
+    },
+    {
+      "id": "S214",
+      "page": 7,
+      "bbox": [
+        98.28104400634766,
+        467.65118408203125,
+        103.72062683105469,
+        477.6138000488281
+      ],
+      "original": "\u0010\n",
+      "type": "text",
+      "order": 213
+    },
+    {
+      "id": "S215",
+      "page": 7,
+      "bbox": [
+        103.80132293701172,
+        474.4898986816406,
+        235.62579345703125,
+        488.8005065917969
+      ],
+      "original": "|objτ+1 −objτ|, ∥Hτ+1 −Hτ∥2\n",
+      "type": "text",
+      "order": 214
+    },
+    {
+      "id": "S216",
+      "page": 7,
+      "bbox": [
+        232.32003784179688,
+        483.5652160644531,
+        236.9462890625,
+        491.1368103027344
+      ],
+      "original": "F\n",
+      "type": "text",
+      "order": 215
+    },
+    {
+      "id": "S217",
+      "page": 7,
+      "bbox": [
+        238.1999969482422,
+        467.64990234375,
+        243.6395721435547,
+        477.6125183105469
+      ],
+      "original": "\u0011\n",
+      "type": "text",
+      "order": 216
+    },
+    {
+      "id": "S218",
+      "page": 7,
+      "bbox": [
+        246.47991943359375,
+        478.5699157714844,
+        300.2012634277344,
+        488.900146484375
+      ],
+      "original": "≤ϵ.\n(21)\n",
+      "type": "text",
+      "order": 217
+    },
+    {
+      "id": "S219",
+      "page": 7,
+      "bbox": [
+        48.960418701171875,
+        493.9299011230469,
+        300.11334228515625,
+        519.8600463867188
+      ],
+      "original": "where objτ is the value of (6), and Hτ = [UτVτ] is the new\nrepresentation of multi-view data at the τ-th iteration.\n",
+      "type": "text",
+      "order": 218
+    },
+    {
+      "id": "S220",
+      "page": 7,
+      "bbox": [
+        48.961151123046875,
+        521.8973999023438,
+        300.30657958984375,
+        617.5413818359375
+      ],
+      "original": "The computational time of solving the proposed model is\nmainly taken by updating the Z and B, U, V, W. According\nto Algorithm 1, Z is obtained by an iterative process. In each\ninner-iteration, the computational complexity to compute each\nhorizontal slice of P by (11) is O(nm) (n is the number of\nmulti-view objects, and m is the number of views). Computing\neach frontal slice of Z via (15) requires calculating the\ninverse of matrix (( ˆX (v))\n",
+      "type": "text",
+      "order": 219
+    },
+    {
+      "id": "S221",
+      "page": 7,
+      "bbox": [
+        155.16000366210938,
+        600.4899291992188,
+        222.8865203857422,
+        617.1724853515625
+      ],
+      "original": "T ˆX (v) + (β + ρ\n",
+      "type": "text",
+      "order": 220
+    },
+    {
+      "id": "S222",
+      "page": 7,
+      "bbox": [
+        219.1199951171875,
+        599.1700439453125,
+        236.215087890625,
+        620.7725219726562
+      ],
+      "original": "2 )I\n\u0005\n",
+      "type": "text",
+      "order": 221
+    },
+    {
+      "id": "S223",
+      "page": 7,
+      "bbox": [
+        48.96080780029297,
+        607.5775146484375,
+        300.1228332519531,
+        653.6600341796875
+      ],
+      "original": ", which can be\napproximated with O(n2) [32]. These two operations can be\nimplemented in parallel. The truncated SVD is adopted to\nupdate B, U, V, W on the corresponding matrix, which costs\n",
+      "type": "text",
+      "order": 222
+    },
+    {
+      "id": "S224",
+      "page": 7,
+      "bbox": [
+        48.960304260253906,
+        653.8021240234375,
+        300.14739990234375,
+        690.9801025390625
+      ],
+      "original": "O(2m(k + 1)n2), here k is the number of selected singular\nvectors. Therefore, the overall computational complexity with\nτO iterations is O\n",
+      "type": "text",
+      "order": 223
+    },
+    {
+      "id": "S225",
+      "page": 7,
+      "bbox": [
+        119.51947784423828,
+        671.1701049804688,
+        123.53440856933594,
+        681.1326904296875
+      ],
+      "original": "\u0004\n",
+      "type": "text",
+      "order": 224
+    },
+    {
+      "id": "S226",
+      "page": 7,
+      "bbox": [
+        123.59915924072266,
+        677.68212890625,
+        229.55604553222656,
+        690.8792114257812
+      ],
+      "original": "τO(2τI mn2+2(k+1)mn2)\n",
+      "type": "text",
+      "order": 225
+    },
+    {
+      "id": "S227",
+      "page": 7,
+      "bbox": [
+        229.56002807617188,
+        671.1701049804688,
+        233.574951171875,
+        681.1326904296875
+      ],
+      "original": "\u0005\n",
+      "type": "text",
+      "order": 226
+    },
+    {
+      "id": "S228",
+      "page": 7,
+      "bbox": [
+        48.96099853515625,
+        679.5775146484375,
+        300.34332275390625,
+        702.4924926757812
+      ],
+      "original": ". In experiments,\nthe algorithm can be converged at τI ≤30 and τO ≤20.\n",
+      "type": "text",
+      "order": 227
+    },
+    {
+      "id": "S229",
+      "page": 7,
+      "bbox": [
+        74.76029968261719,
+        712.8173217773438,
+        274.0863952636719,
+        722.7800903320312
+      ],
+      "original": "V. EXPERIMENTAL RESULTS AND DISCUSSION\n",
+      "type": "text",
+      "order": 228
+    },
+    {
+      "id": "S230",
+      "page": 7,
+      "bbox": [
+        48.96038818359375,
+        727.9375,
+        300.2091979980469,
+        749.9000854492188
+      ],
+      "original": "In this section, a series of experiments on eight real-world\ndatasets will be conducted to demonstrate the performance of\n",
+      "type": "text",
+      "order": 229
+    },
+    {
+      "id": "S231",
+      "page": 7,
+      "bbox": [
+        420.9599914550781,
+        58.29789733886719,
+        453.9754333496094,
+        66.26799774169922
+      ],
+      "original": "TABLE II\n",
+      "type": "text",
+      "order": 230
+    },
+    {
+      "id": "S232",
+      "page": 7,
+      "bbox": [
+        372.4802551269531,
+        70.29765319824219,
+        502.98455810546875,
+        78.26811981201172
+      ],
+      "original": "DESCRIPTION OF THE TEST DATASETS\n",
+      "type": "text",
+      "order": 231
+    },
+    {
+      "id": "S233",
+      "page": 7,
+      "bbox": [
+        311.9990234375,
+        201.27659606933594,
+        563.22607421875,
+        223.22048950195312
+      ],
+      "original": "the proposed tRLMvC model by comparing with the-state-of-\nthe-art multi-view clustering methods.\n",
+      "type": "text",
+      "order": 232
+    },
+    {
+      "id": "S234",
+      "page": 7,
+      "bbox": [
+        311.9990234375,
+        239.6764373779297,
+        359.0853271484375,
+        249.6390380859375
+      ],
+      "original": "A. Datasets\n",
+      "type": "text",
+      "order": 233
+    },
+    {
+      "id": "S235",
+      "page": 7,
+      "bbox": [
+        311.9990234375,
+        254.89759826660156,
+        563.2638549804688,
+        360.5010986328125
+      ],
+      "original": "In experiments, two kinds of multi-view datasets are\nadopted to evaluate the clustering performance. They are\ntwo image-text two-view data sets including NUS-WIDE and\nBDGP, and six multi-view image sets including MSRC-v1\nand Scene-15 for natural scene, Yale and Extend YaleB for\nface, and Caltech101-7 and COIL for generic object. These\ndatasets are widely used as test datasets for multi-view\nclustering [5], [10], [12], [12], [33]. Their statistics are listed\nin Table II and the detailed information are shown as follows.\n",
+      "type": "text",
+      "order": 234
+    },
+    {
+      "id": "S236",
+      "page": 7,
+      "bbox": [
+        312.00030517578125,
+        360.6421203613281,
+        563.5291137695312,
+        456.14111328125
+      ],
+      "original": "BDGP1\nand\nNUS-WIDE-C52\nare\nimage-text\ntwo-\nview datasets. The object of BDGP is represented by\na 1750-dimensional visual feature vector and 79-dimensional\nannotation vector. NUS-WIDE-C5 contains 5 categories (bird,\nfood, sun, tower, toy) and each category covers 800 images.\nThe NUS-WIDE object is represented by a 500-dimensional\nvisual codeword vector and 1000-dimensional annotation\nvector.\n",
+      "type": "text",
+      "order": 235
+    },
+    {
+      "id": "S237",
+      "page": 7,
+      "bbox": [
+        312.0003662109375,
+        454.5775146484375,
+        563.1932373046875,
+        539.7811279296875
+      ],
+      "original": "MSRC-v13 and Scene-154 are scene image sets. MSRC-v1\ncontains 7 even classes (tree, building, airplane, cow, face, car,\nand bicycle) and each image is represented by six kinds of\nfeatures including 256 LBP, 100 HOG, 512 GIST, 1302 CEN-\nTRIST, 48 CMT and 200 SIFT. Three kinds of features\n(1800 PHOW, 1180 PRI-CoLBP, and 1240 CENTRIST) are\nused to represent Scene-15.\n",
+      "type": "text",
+      "order": 236
+    },
+    {
+      "id": "S238",
+      "page": 7,
+      "bbox": [
+        312.000244140625,
+        538.217529296875,
+        563.3650512695312,
+        659.42041015625
+      ],
+      "original": "Yale5 contains 165 gray scale images of 15 individu-\nals. Extend YaleB6 is an extended face database including\n38 individuals, where 10 individuals are used in experiments\nfollowing [10]. Three types of features are extracted including\nLBP, Gabor and Intensity. Their feature sizes are (3304, 6750,\n4096) and (3304, 6750, 2500) respectively.\nCOIL7 and Caltech101-78 are two datasets for object\ndetection. The former one contains 1440 images of 20 even\ncategories, and each image is represented by three kinds of\nfeatures (1024 Intensity, 3304 LBP, and 6750 Gabor). The later\n",
+      "type": "text",
+      "order": 237
+    },
+    {
+      "id": "S239",
+      "page": 7,
+      "bbox": [
+        318.1199951171875,
+        668.810302734375,
+        537.800048828125,
+        749.4281005859375
+      ],
+      "original": "1http://www.fruitﬂy.org/\n2http://lms.comp.nus.edu.sg/research/NUS-WIDE.htm\n3http://research.microsoft.com/en-us/projects/objectclassrecognition/\n4http://www-cvr.ai.uiuc.edu/ponce_grp/data/\n5http://cvc.yale.edu/projects/yalefaces/yalefaces.html\n6http://cvc.yale.edu/projects/yalefacesB/yalefacesB.html\n7http://www.cs.columbia.edu/CAVE/software/softlib/\n8http://www.vision.caltech.edu/Image_Datasets/Caltech101/\n",
+      "type": "text",
+      "order": 238
+    },
+    {
+      "id": "S240",
+      "page": 7,
+      "bbox": [
+        48.26348876953125,
+        762.5669555664062,
+        563.73681640625,
+        772.1849975585938
+      ],
+      "original": "Authorized licensed use limited to: SOUTHWEST JIAOTONG UNIVERSITY. Downloaded on October 04,2026 at 18:07:59 UTC from IEEE Xplore.  Restrictions apply. \n",
+      "type": "text",
+      "order": 239
+    },
+    {
+      "id": "S241",
+      "page": 8,
+      "bbox": [
+        48.959999084472656,
+        30.85816192626953,
+        563.1036376953125,
+        37.83196258544922
+      ],
+      "original": "2406\nIEEE TRANSACTIONS ON IMAGE PROCESSING, VOL. 28, NO. 5, MAY 2019\n",
+      "type": "text",
+      "order": 240
+    },
+    {
+      "id": "S242",
+      "page": 8,
+      "bbox": [
+        48.959999084472656,
+        58.45741271972656,
+        300.3453674316406,
+        140.18051147460938
+      ],
+      "original": "contain seven classes (DollaBill, Faces, Garﬁeld, Motorbikes,\nSnoopy, Stop-Sign and Windsor-Chair), and each image is\ndemonstrated by six types of features (256 LBP, 100 PHOG,\n512 GIST, 32 Gabor, 200 SURF and 200 SIFT).\nTo avoid the scale issue of multi-view data, we preprocess\nthe data for each view with the aid of min-max normalization,\nso that all elements of data tensor X are in [0, 1].\n",
+      "type": "text",
+      "order": 241
+    },
+    {
+      "id": "S243",
+      "page": 8,
+      "bbox": [
+        48.96202087402344,
+        161.55699157714844,
+        113.8573989868164,
+        171.51959228515625
+      ],
+      "original": "B. Methodology\n",
+      "type": "text",
+      "order": 242
+    },
+    {
+      "id": "S244",
+      "page": 8,
+      "bbox": [
+        48.96201705932617,
+        177.8767547607422,
+        300.40411376953125,
+        249.26016235351562
+      ],
+      "original": "Firstly, to demonstrate that tRLMvC as a multi-view\nrepresentation learning method can embody the advantage\nof multi-view over single view, we compared the results\nof tRLMvC with SSC [25] and LRR [33] which make use of\nthe most informative view to obtain the best spectral clustering\nresults, denoted SSCbest and LRRbest respectively.\n",
+      "type": "text",
+      "order": 243
+    },
+    {
+      "id": "S245",
+      "page": 8,
+      "bbox": [
+        48.96049499511719,
+        249.73793029785156,
+        300.2959899902344,
+        391.22076416015625
+      ],
+      "original": "Secondly, to show the signiﬁcant advantages of unify-\ning the tensor learning and representation learning into one\nframework, we compared with three baselines (LT-MSC [10],\nt-SVD-MSC [15] and SCMV-3DT [5]) which execute the\nself-expressive tensor learning and representation learning into\ntwo separate phases. Meanwhile, we separate the proposed\nmodel into two steps (denoted as tRLMvCsep), i.e., the\nself-expressive is learnt by setting the trade-off parameter\nβ = 0, and then Tucker-decomposition is applied on Z (which\nis obtained in the ﬁrst step) to get the new representation\n(H = [U V]). The ﬁnal clustering result is obtained by\napplying spectral clustering on H.\n",
+      "type": "text",
+      "order": 244
+    },
+    {
+      "id": "S246",
+      "page": 8,
+      "bbox": [
+        48.96049499511719,
+        393.2580871582031,
+        300.4364929199219,
+        606.3829345703125
+      ],
+      "original": "Besides, to emphasize the importance of the high-order\ncorrelations among multi-view data, we made comparison\nwith MVSC [12], ECMSC [13] and MLAN [9] which assume\nthat the data in different views are independent to each\nother and adopt one-step strategy, i.e., they integrate repre-\nsentation learning and spectral clustering into one model so\nthat the clustering results can be directly obtained. Finally,\ntwo state-of-the-art low-dimensional representation learning\nmethods are compared including DCCAE [22]and DSemi-\nNMF [23] to show the advantage of considering the impor-\ntance of each view. DSemi-NMF is an extension to joint\nsemi-NMF model by introducing multiple hidden layers to\ncharacterize the basis factor of matrix factorization. The\nexperimental results in [23] have shown that DSemi-NMF\noutperforms over the existing MF-type methods including\nco-Reg (SPC) [18], MultiNMF [19] and etc. Thus, we take\nDCCAE and DSemi-NMF as baselines rather than the previous\nCCA-type and MF-type methods.\n",
+      "type": "text",
+      "order": 245
+    },
+    {
+      "id": "S247",
+      "page": 8,
+      "bbox": [
+        48.95832824707031,
+        608.4202880859375,
+        300.332763671875,
+        749.901123046875
+      ],
+      "original": "For the proposed multi-view representation learning method\ntRLMvC, two traditional clustering algorithms (k-means and\nspectral clustering algorithms) are used to get the clustering\nresults from the new low-dimensional representation, which\nare denoted as tRLMvCK and tRLMvCS respectively. The\noptimal experimental settings for each method are deter-\nmined either by experiments or suggested by previous works.\nIn detail, for LT-MSC[10], the trade-off parameter λ is tuned\nfrom 0.05 to 100. In t-SVD-MSC [15], the trade-off parame-\nter λ is tuned in a certain range [0.1, 2]. For SCMV-3DT[5],\nwe use the default setting of parameters (λ = 0.001, α =\n0.1, β = 1.2). The parameters α and β in ECMSC [3] are\n",
+      "type": "text",
+      "order": 246
+    },
+    {
+      "id": "S248",
+      "page": 8,
+      "bbox": [
+        311.99786376953125,
+        58.09321212768555,
+        563.23681640625,
+        128.18399047851562
+      ],
+      "original": "chosen in a certain range (e.g. α ∈[0.1, 0.5], β ∈[0.2, 0.7])\nand η is set to be 1.2. For DCCAE [22], the setting of M is\nsearched in the range of [1000, 5000] with interval 1000 and\nother parameters are defaulted. For DSemi-NMF[23], the last\nlayer size is tuned in {[100 50], [500 50], [500 200]} and other\nparameters are defaulted.\n",
+      "type": "text",
+      "order": 247
+    },
+    {
+      "id": "S249",
+      "page": 8,
+      "bbox": [
+        311.99798583984375,
+        130.22132873535156,
+        563.2362060546875,
+        283.58538818359375
+      ],
+      "original": "In order to ensure the fairness of the experimental results,\nfor all methods, each variable is randomly initialized and the\nvariable shared in several methods are initialized with the\nsame value. It is a challenging task to evaluate the clustering\nresults. In experiments, the predicted cluster label is processed\nby the best permutation mapping function [34]. Six popular\nmetrics are adopted to evaluate the clustering result, including\naccuracy (ACC), F-score, Precision, Recall, normalized mutual\ninformation (NMI), and adjusted rand index (AR). For all these\nmetrics, the higher value indicates better clustering quality.\nEach metric penalizes or favors different properties in the\nclustering, hence we report results in terms of all the measures\nfor a comprehensive evaluation.\n",
+      "type": "text",
+      "order": 248
+    },
+    {
+      "id": "S250",
+      "page": 8,
+      "bbox": [
+        311.99798583984375,
+        304.84130859375,
+        419.0690002441406,
+        314.80389404296875
+      ],
+      "original": "C. Results and Discussion\n",
+      "type": "text",
+      "order": 249
+    },
+    {
+      "id": "S251",
+      "page": 8,
+      "bbox": [
+        311.99798583984375,
+        321.2619323730469,
+        563.313232421875,
+        402.9803466796875
+      ],
+      "original": "This subsection contains ﬁve parts. The ﬁrst one shows the\neffect of the parameters on the proposed method. The second\nand third part demonstrate the performance of tRLMvC on\ntwo-view datasets and multi-view datasets respectively. The\nforth one is used to further investigate why the proposed\nmethod performs well. The last part describes the results about\nthe computational time and the convergence property.\n",
+      "type": "text",
+      "order": 250
+    },
+    {
+      "id": "S252",
+      "page": 8,
+      "bbox": [
+        311.9996337890625,
+        405.0363464355469,
+        563.3232421875,
+        510.7407531738281
+      ],
+      "original": "1) Effect of Parameters: There are three important para-\nmeters (α, β, k) in the proposed model tRLMvC. Among\nit, k\ndetermines the size of latent space (d\n=\n2k).\nα controls the contribution of sparse constraint. β bal-\nances the two parts in tRLMvC, i.e., self-representation\nlearning and low-dimensional representation learning from\nself-expressive\ntensor.\nBoth\nα\nand\nβ\nare\ntuned\nin\n{0.001, 0.01, 0.1, 1, 10, 100, 1000} to ﬁnd the best clustering\nresults, and k is tuned from 3 to 15 with step 1.\n",
+      "type": "text",
+      "order": 251
+    },
+    {
+      "id": "S253",
+      "page": 8,
+      "bbox": [
+        311.99951171875,
+        512.6771850585938,
+        563.3978271484375,
+        749.9006958007812
+      ],
+      "original": "Two datasets BDGP and MSRC-v1 are taken as examples,\none for two-view and the other for multi-view data. The\neffect of α, β and k on tRLMvC with k-means and spectral\nclustering algorithms (tRLMvCK and tRLMvCS) for these two\ndata sets are shown in Fig.3 and Fig.4 respectively. From\nthese two ﬁgures Fig.3(a) and Fig.4(a), it can be seen that\nthe clustering performance becomes better and better as α\nincreases, which suggests that the sparse constraint is useful\nto select the relevant important data objects. The results reach\nthe best when α = 1 for both BDGP and MSRC-v1. After\nthat, the performance decreases because larger α enforces\nthe self-expressive tensor too sparse which may destroy the\nhidden structure among data. When ﬁxing α, the effect of β\non tRLMvC ( tRLMvCK and tRLMvCS) has the similar trend\nto α. The clustering performance increases with the increasing\nof β but decrease if β is too large. This result is reasonable\nbecause small β relaxes the approximation of self-expressive\ntensor (Z) which means that tensor decomposition does not\nplay an important role in model optimization process. Mean-\nwhile, larger β destroys the clustering performance, because it\n",
+      "type": "text",
+      "order": 252
+    },
+    {
+      "id": "S254",
+      "page": 8,
+      "bbox": [
+        48.26348876953125,
+        762.5669555664062,
+        563.73681640625,
+        772.1849975585938
+      ],
+      "original": "Authorized licensed use limited to: SOUTHWEST JIAOTONG UNIVERSITY. Downloaded on October 04,2026 at 18:07:59 UTC from IEEE Xplore.  Restrictions apply. \n",
+      "type": "text",
+      "order": 253
+    },
+    {
+      "id": "S255",
+      "page": 9,
+      "bbox": [
+        48.959999084472656,
+        30.787517547607422,
+        563.081787109375,
+        37.83196258544922
+      ],
+      "original": "CHENG et al.: TENSOR-BASED LOW-DIMENSIONAL REPRESENTATION LEARNING FOR MULTI-VIEW CLUSTERING\n2407\n",
+      "type": "text",
+      "order": 254
+    },
+    {
+      "id": "S256",
+      "page": 9,
+      "bbox": [
+        78.23999786376953,
+        181.72389221191406,
+        531.0932006835938,
+        189.9880828857422
+      ],
+      "original": "Fig. 3.\nEffect of parameters on tRLMvC for two-view data BDGP including (a) trade-off parameters α, β and (b) latent space size (k).\n",
+      "type": "text",
+      "order": 255
+    },
+    {
+      "id": "S257",
+      "page": 9,
+      "bbox": [
+        74.76000213623047,
+        330.283935546875,
+        534.5742797851562,
+        338.5481262207031
+      ],
+      "original": "Fig. 4.\nEffect of parameters on tRLMvC for six-view data MSRC-v1 including (a) trade-off parameters α, β and (b) latent space size (k).\n",
+      "type": "text",
+      "order": 256
+    },
+    {
+      "id": "S258",
+      "page": 9,
+      "bbox": [
+        288.11883544921875,
+        354.4580078125,
+        323.7706298828125,
+        362.4281311035156
+      ],
+      "original": "TABLE III\n",
+      "type": "text",
+      "order": 257
+    },
+    {
+      "id": "S259",
+      "page": 9,
+      "bbox": [
+        83.75909423828125,
+        366.1639404296875,
+        528.7293701171875,
+        374.4281311035156
+      ],
+      "original": "CLUSTERING RESULTS OBTAINED BY APPLYING THIRTEEN METHODS ON BDGP DATABASE (α = 1, β = 0.7, k = 7 FOR TRLMVC)\n",
+      "type": "text",
+      "order": 258
+    },
+    {
+      "id": "S260",
+      "page": 9,
+      "bbox": [
+        48.959999084472656,
+        560.4175415039062,
+        300.353271484375,
+        594.260498046875
+      ],
+      "original": "reduces the importance the self-expressive tensor construction,\nwhich will output bad data representation (U and V ) in latent\nspace and worse clustering performance.\n",
+      "type": "text",
+      "order": 259
+    },
+    {
+      "id": "S261",
+      "page": 9,
+      "bbox": [
+        48.96000671386719,
+        596.1969604492188,
+        300.486083984375,
+        749.6614379882812
+      ],
+      "original": "Similarly, latent space size k plays an important role in the\nproposed tRLMvC model. Fig.3(b) and Fig.4(b) indicate that\ntRLMvC (tRLMvCK and tRLMvCS) performs better as k\nincreases, reaches the best value at k = 7 and k = 12 for\ndatasets BDGP and MSRC-v1 respectively in terms of both\nACC and NMI metrics, and then decreases the performance\nas k grows larger. We believe this is because smaller k cannot\noptimally characterize the hidden structure of data, while\nlarger k may separate the structure into more dimensions until\nit is essentially similar to the original data, thus decreasing\nthe efﬁcacy of the representation. Other six data sets have\nthe similar trends and the following results are recorded at\nthe corresponding optimal settings. The detailed parameter\n",
+      "type": "text",
+      "order": 260
+    },
+    {
+      "id": "S262",
+      "page": 9,
+      "bbox": [
+        312.000732421875,
+        560.3189697265625,
+        563.10205078125,
+        582.260498046875
+      ],
+      "original": "settings for tRLMvC (tRLMvCK and tRLMvCS) on each\ndataset are reported in their corresponding Table (III-X).\n",
+      "type": "text",
+      "order": 261
+    },
+    {
+      "id": "S263",
+      "page": 9,
+      "bbox": [
+        311.999755859375,
+        584.4370727539062,
+        563.30419921875,
+        666.2611694335938
+      ],
+      "original": "2) Comparison of Bi-View Clustering Performance: In this\nsubsection, we will compare the proposed method with ten\nrecently public algorithms on two datasets with two modalities\n(text and visual information). For each method, we run it with\nten initializations and record the results’ mean and variance.\nFor each metric, the best result is in bold and the second one\nis underlined.\n",
+      "type": "text",
+      "order": 262
+    },
+    {
+      "id": "S264",
+      "page": 9,
+      "bbox": [
+        311.999755859375,
+        668.1790161132812,
+        563.3036499023438,
+        749.9004516601562
+      ],
+      "original": "From comparison results shown in Table III and IV, we have\nthe following observations: the proposed representation learn-\ning model by integrating with the spectral clustering algo-\nrithm tRLMvCS consistently outperforms the baselines. The\nimprovement that tRLMvCS achieves relative to baselines\non two datasets in terms of NMI are shown in Fig.5. The\nrelative improvement in terms of NMI between two methods\n",
+      "type": "text",
+      "order": 263
+    },
+    {
+      "id": "S265",
+      "page": 9,
+      "bbox": [
+        48.26348876953125,
+        762.5669555664062,
+        563.73681640625,
+        772.1849975585938
+      ],
+      "original": "Authorized licensed use limited to: SOUTHWEST JIAOTONG UNIVERSITY. Downloaded on October 04,2026 at 18:07:59 UTC from IEEE Xplore.  Restrictions apply. \n",
+      "type": "text",
+      "order": 264
+    },
+    {
+      "id": "S266",
+      "page": 10,
+      "bbox": [
+        48.959999084472656,
+        30.85816192626953,
+        563.1036376953125,
+        37.83196258544922
+      ],
+      "original": "2408\nIEEE TRANSACTIONS ON IMAGE PROCESSING, VOL. 28, NO. 5, MAY 2019\n",
+      "type": "text",
+      "order": 265
+    },
+    {
+      "id": "S267",
+      "page": 10,
+      "bbox": [
+        287.8800048828125,
+        58.29789733886719,
+        323.9958190917969,
+        66.26799774169922
+      ],
+      "original": "TABLE IV\n",
+      "type": "text",
+      "order": 266
+    },
+    {
+      "id": "S268",
+      "page": 10,
+      "bbox": [
+        65.28068542480469,
+        70.00392150878906,
+        547.0914916992188,
+        78.26811981201172
+      ],
+      "original": "CLUSTERING RESULTS OBTAINED BY APPLYING THIRTEEN METHODS ON NUS-WIDE-C5 DATABASE (α = 1, β = 0.05, k = 5 FOR TRLMVC)\n",
+      "type": "text",
+      "order": 267
+    },
+    {
+      "id": "S269",
+      "page": 10,
+      "bbox": [
+        48.959999084472656,
+        398.6180114746094,
+        299.90594482421875,
+        415.5879821777344
+      ],
+      "original": "Fig. 5.\nThe improvement percentage between the proposed tRLMvCS and\neight baselines on two bi-view datasets in terms of NMI.\n",
+      "type": "text",
+      "order": 268
+    },
+    {
+      "id": "S270",
+      "page": 10,
+      "bbox": [
+        48.959999084472656,
+        439.8175354003906,
+        112.98265075683594,
+        449.7801513671875
+      ],
+      "original": "is calculated by\n",
+      "type": "text",
+      "order": 269
+    },
+    {
+      "id": "S271",
+      "page": 10,
+      "bbox": [
+        61.79979705810547,
+        458.0498962402344,
+        300.0823669433594,
+        469.4525146484375
+      ],
+      "original": "Relative Improvement = (N M I1 −N M I2)/N M I2,\n(22)\n",
+      "type": "text",
+      "order": 270
+    },
+    {
+      "id": "S272",
+      "page": 10,
+      "bbox": [
+        48.96039581298828,
+        476.7962341308594,
+        300.26519775390625,
+        510.74053955078125
+      ],
+      "original": "here N M I1 indicates the NMI result obtained by our proposed\nmethod tRLMvCS and N M I2 refers to the result output by the\ncorresponding baseline.\n",
+      "type": "text",
+      "order": 271
+    },
+    {
+      "id": "S273",
+      "page": 10,
+      "bbox": [
+        48.96038818359375,
+        512.7778930664062,
+        300.42340087890625,
+        642.2608032226562
+      ],
+      "original": "In the ten baseline methods, only LT-MSC [10], t-SVD-\nMSC [15] and SCMV-3DT [5] obtain relatively good perfor-\nmance. The main reason is that they consider the high-order\nrelations among multiple views with the aid of data tensor\nor self-expressive tensor. But they execute the self-expressive\ntensor learning and representation learning into two separate\nphases, as well as tRLMvCsep does. The improvement of\ntRLMvC over the three tensor-based baseline methods (as\nshown in Fig. 5) veriﬁes that unifying tensor learning and\nrepresentation learning into one framework is indeed beneﬁ-\ncial.\n",
+      "type": "text",
+      "order": 272
+    },
+    {
+      "id": "S274",
+      "page": 10,
+      "bbox": [
+        48.960693359375,
+        644.197265625,
+        300.197998046875,
+        749.9004516601562
+      ],
+      "original": "To further illustrate the advantage of tRLMvC, Fig.6 shows\nsome NUS-WIDE images that tRLMvCS correctly clusters\nwhile the best existing method does not. Take the third image\nas an example, most baselines including t-SVD-MSC assign\nit to the group containing images with “bird” label, actually,\nthis image describes food which looks like a bird. As for\nSSCbest [25]and LRRbest [33], on these two datasets, it is\nobserved that they outperformed most other baselines. The\nmain reason is that the baseline methods treat each subspace\n",
+      "type": "text",
+      "order": 273
+    },
+    {
+      "id": "S275",
+      "page": 10,
+      "bbox": [
+        312.0,
+        340.6579895019531,
+        562.9478149414062,
+        366.5083923339844
+      ],
+      "original": "Fig. 6.\nThe image examples from bi-view NUS-WIDE-C5 dataset with right\nclustering results obtained by tRLMvCS, while the best baseline gives the\nwrong results.\n",
+      "type": "text",
+      "order": 274
+    },
+    {
+      "id": "S276",
+      "page": 10,
+      "bbox": [
+        312.0,
+        392.89752197265625,
+        563.4343872070312,
+        450.6208190917969
+      ],
+      "original": "representation independently and equally, i.e., they ignore the\ndifferences and relationship among different views. This result\nfurther conﬁrms that it is necessary to exploit the correlations\namong views and consider the fact that different views make\ndifferent contributions to learn the multi-view representation.\n",
+      "type": "text",
+      "order": 275
+    },
+    {
+      "id": "S277",
+      "page": 10,
+      "bbox": [
+        312.0,
+        452.9169006347656,
+        563.2875366210938,
+        558.6212768554688
+      ],
+      "original": "3) Comparison of Multi-View Clustering Performance:\nNext, we will compare the proposed method with nine recently\npublic algorithms on six datasets with more than two views.\nHere DCCAE is not used as baseline because it cannot deal\nwith data with more than two views. For each method, we run\nit with ten initializations and record the mean and variance\nof ten results. For each metric, the best result is in bold and\nthe second one is underlined. The results are divided into three\ngroups similar to the previous setting.\n",
+      "type": "text",
+      "order": 276
+    },
+    {
+      "id": "S278",
+      "page": 10,
+      "bbox": [
+        312.0000305175781,
+        560.438232421875,
+        563.432373046875,
+        654.2600708007812
+      ],
+      "original": "To be excited, tRLMvC outperforms the compared base-\nlines on six datasets in terms of all criteria even applying\nthe simple k-means algorithm on the new low-dimensional\nrepresentation, as illustrated by TableV-TableX. The relative\nimprovement in terms of NMI between our proposed methods\nand each baseline is calculated by (22). The noticeable perfor-\nmance gain that tRLMvCS achieves relative to all baselines is\nshown in Fig.7.\n",
+      "type": "text",
+      "order": 277
+    },
+    {
+      "id": "S279",
+      "page": 10,
+      "bbox": [
+        312.0000305175781,
+        656.2974243164062,
+        563.3644409179688,
+        749.9010009765625
+      ],
+      "original": "By checking the results, it can be seen that the graph-based\nrepresentation learning methods, especially the tensor-based\nLT-MSC [10], t-SVD-MSC [15] and SCMV-3DT [5] per-\nforms well in most cases, because they consider the high-order\nrelations of multiple views. It is interesting that the existing\none-stage multi-view clustering framework (MVSC [12] and\nECMSC [13]) do not perform good in most cases. The\nmain reason is that they treat the data in different views\n",
+      "type": "text",
+      "order": 278
+    },
+    {
+      "id": "S280",
+      "page": 10,
+      "bbox": [
+        48.26348876953125,
+        762.5669555664062,
+        563.73681640625,
+        772.1849975585938
+      ],
+      "original": "Authorized licensed use limited to: SOUTHWEST JIAOTONG UNIVERSITY. Downloaded on October 04,2026 at 18:07:59 UTC from IEEE Xplore.  Restrictions apply. \n",
+      "type": "text",
+      "order": 279
+    },
+    {
+      "id": "S281",
+      "page": 11,
+      "bbox": [
+        48.959999084472656,
+        30.787517547607422,
+        563.081787109375,
+        37.83196258544922
+      ],
+      "original": "CHENG et al.: TENSOR-BASED LOW-DIMENSIONAL REPRESENTATION LEARNING FOR MULTI-VIEW CLUSTERING\n2409\n",
+      "type": "text",
+      "order": 280
+    },
+    {
+      "id": "S282",
+      "page": 11,
+      "bbox": [
+        289.20001220703125,
+        58.29789733886719,
+        322.79486083984375,
+        66.26799774169922
+      ],
+      "original": "TABLE V\n",
+      "type": "text",
+      "order": 281
+    },
+    {
+      "id": "S283",
+      "page": 11,
+      "bbox": [
+        78.12068176269531,
+        70.00392150878906,
+        534.3700561523438,
+        78.26811981201172
+      ],
+      "original": "CLUSTERING RESULTS OBTAINED BY APPLYING TWELVE METHODS ON MSRC-V1 DATABASE (α = 1, β = 1.2, k = 12 FOR TRLMVC)\n",
+      "type": "text",
+      "order": 282
+    },
+    {
+      "id": "S284",
+      "page": 11,
+      "bbox": [
+        287.8800048828125,
+        245.61802673339844,
+        324.01495361328125,
+        253.58811950683594
+      ],
+      "original": "TABLE VI\n",
+      "type": "text",
+      "order": 283
+    },
+    {
+      "id": "S285",
+      "page": 11,
+      "bbox": [
+        82.5606689453125,
+        257.3239440917969,
+        529.9283447265625,
+        265.588134765625
+      ],
+      "original": "CLUSTERING RESULTS OBTAINED BY APPLYING TWELVE METHODS ON SCENE DATABASE(α = 0.8, β = 0.03, k = 8 FOR TRLMVC)\n",
+      "type": "text",
+      "order": 284
+    },
+    {
+      "id": "S286",
+      "page": 11,
+      "bbox": [
+        286.55999755859375,
+        432.93798828125,
+        325.33544921875,
+        440.9081115722656
+      ],
+      "original": "TABLE VII\n",
+      "type": "text",
+      "order": 285
+    },
+    {
+      "id": "S287",
+      "page": 11,
+      "bbox": [
+        79.68011474609375,
+        444.6439208984375,
+        532.8091430664062,
+        452.9081115722656
+      ],
+      "original": "CLUSTERING RESULTS OBTAINED BY APPLYING TWELVE METHODS ON YALE DATABASE (α = 1.1, β = 0.001, k = 14 FOR TRLMVC)\n",
+      "type": "text",
+      "order": 286
+    },
+    {
+      "id": "S288",
+      "page": 11,
+      "bbox": [
+        48.959999084472656,
+        628.8175048828125,
+        300.3702697753906,
+        746.4210205078125
+      ],
+      "original": "independently, ignoring the relationship among views, which\nresults in the similarity matrices learned from original data is\nunreliable. For MLAN, it performs well on MSRC-v1, COIL\nand CALTECH101-7, but not good on Yale, Extend YaleB\nand Scene-15. One possible reason is that MLAN focuses on\nthe local structure by automatically determining the nearest\nneighbors for each object. However, the later three datasets\nhave much more complicated structure such as variability,\nambiguity, a wide range of illumination and etc, in this case,\nthe local structure cannot capture the whole structure hidden\n",
+      "type": "text",
+      "order": 287
+    },
+    {
+      "id": "S289",
+      "page": 11,
+      "bbox": [
+        311.99853515625,
+        628.8185424804688,
+        563.3142700195312,
+        662.6614990234375
+      ],
+      "original": "in the data. Even though these one-stage methods integrate\nsubspace clustering and graph-based representation learning,\nthey do not consider the high-order relations among views.\n",
+      "type": "text",
+      "order": 288
+    },
+    {
+      "id": "S290",
+      "page": 11,
+      "bbox": [
+        311.99853515625,
+        664.6988525390625,
+        563.3362426757812,
+        746.4220581054688
+      ],
+      "original": "The deep network-based low-dimensional representation\nlearning method, DSemi-NMF, obtains better results on\nMSRC-v1 and COIL datasets by comparing other baselines,\nbut still worse than the proposed method. Meanwhile, these\nbaselines treat views equally, i.e., they ignore the differences\namong views. For face images, it is hard to detect their\nsubjects if they are taken in a poor light, as shown in the\n",
+      "type": "text",
+      "order": 289
+    },
+    {
+      "id": "S291",
+      "page": 11,
+      "bbox": [
+        48.26348876953125,
+        762.5669555664062,
+        563.73681640625,
+        772.1849975585938
+      ],
+      "original": "Authorized licensed use limited to: SOUTHWEST JIAOTONG UNIVERSITY. Downloaded on October 04,2026 at 18:07:59 UTC from IEEE Xplore.  Restrictions apply. \n",
+      "type": "text",
+      "order": 290
+    },
+    {
+      "id": "S292",
+      "page": 12,
+      "bbox": [
+        48.959999084472656,
+        30.85816192626953,
+        563.1036376953125,
+        37.83196258544922
+      ],
+      "original": "2410\nIEEE TRANSACTIONS ON IMAGE PROCESSING, VOL. 28, NO. 5, MAY 2019\n",
+      "type": "text",
+      "order": 291
+    },
+    {
+      "id": "S293",
+      "page": 12,
+      "bbox": [
+        285.239990234375,
+        58.29789733886719,
+        326.6517639160156,
+        66.26799774169922
+      ],
+      "original": "TABLE VIII\n",
+      "type": "text",
+      "order": 292
+    },
+    {
+      "id": "S294",
+      "page": 12,
+      "bbox": [
+        62.399993896484375,
+        70.00392150878906,
+        550.0885620117188,
+        78.26811981201172
+      ],
+      "original": "CLUSTERING RESULTS OBTAINED BY APPLYING TWELVE METHODS ON EXTEND YALEB DATABASE(α = 1.2, β = 0.005, k = 10 FOR TRLMVC)\n",
+      "type": "text",
+      "order": 293
+    },
+    {
+      "id": "S295",
+      "page": 12,
+      "bbox": [
+        287.8800048828125,
+        245.61802673339844,
+        323.9958190917969,
+        253.58811950683594
+      ],
+      "original": "TABLE IX\n",
+      "type": "text",
+      "order": 294
+    },
+    {
+      "id": "S296",
+      "page": 12,
+      "bbox": [
+        81.0001220703125,
+        257.3239440917969,
+        531.4903564453125,
+        265.588134765625
+      ],
+      "original": "CLUSTERING RESULTS OBTAINED BY APPLYING TWELVE METHODS ON COIL DATABASE (α = 0.8, β = 0.05, k = 25 FOR TRLMVC)\n",
+      "type": "text",
+      "order": 295
+    },
+    {
+      "id": "S297",
+      "page": 12,
+      "bbox": [
+        64.44001770019531,
+        458.9779968261719,
+        547.9293823242188,
+        478.8283386230469
+      ],
+      "original": "TABLE X\nCLUSTERING RESULTS OBTAINED BY APPLYING TWELVE METHODS ON CALTECH101-7 DATABASE (α = 0.2, β = 0.001, k = 5 FOR TRLMVC)\n",
+      "type": "text",
+      "order": 296
+    },
+    {
+      "id": "S298",
+      "page": 12,
+      "bbox": [
+        48.959999084472656,
+        680.7775268554688,
+        300.2463684082031,
+        740.0601196289062
+      ],
+      "original": "listed faces of Fig.8. In COIL dataset, it is hard to distinguish\ntwo objects if they have similar shape, such as two toy cars\nor two boxes, as shown in Fig.9. Fortunately, tRLMvCS can\ncorrectly cluster them, but the baselines cannot. We believe\nin that tRLMvCS beneﬁts from its merits including sufﬁcient\n",
+      "type": "text",
+      "order": 297
+    },
+    {
+      "id": "S299",
+      "page": 12,
+      "bbox": [
+        311.9993896484375,
+        680.7772827148438,
+        563.2900390625,
+        738.6201171875
+      ],
+      "original": "mining the high-order correlations among views and consid-\nering the differences among views. Next, we will investigate\nhow the proposed tRLMvC model has ability to detect the\ndifferences between views and then improve the clustering\nperformance.\n",
+      "type": "text",
+      "order": 298
+    },
+    {
+      "id": "S300",
+      "page": 12,
+      "bbox": [
+        48.26348876953125,
+        762.5669555664062,
+        563.73681640625,
+        772.1849975585938
+      ],
+      "original": "Authorized licensed use limited to: SOUTHWEST JIAOTONG UNIVERSITY. Downloaded on October 04,2026 at 18:07:59 UTC from IEEE Xplore.  Restrictions apply. \n",
+      "type": "text",
+      "order": 299
+    },
+    {
+      "id": "S301",
+      "page": 13,
+      "bbox": [
+        48.959999084472656,
+        30.787517547607422,
+        563.081787109375,
+        37.83196258544922
+      ],
+      "original": "CHENG et al.: TENSOR-BASED LOW-DIMENSIONAL REPRESENTATION LEARNING FOR MULTI-VIEW CLUSTERING\n2411\n",
+      "type": "text",
+      "order": 300
+    },
+    {
+      "id": "S302",
+      "page": 13,
+      "bbox": [
+        48.959999084472656,
+        215.0179901123047,
+        299.90594482421875,
+        231.86839294433594
+      ],
+      "original": "Fig. 7.\nThe improvement percentage between the proposed tRLMvCS and\nbaselines on six multi-view datasets in terms of NMI.\n",
+      "type": "text",
+      "order": 301
+    },
+    {
+      "id": "S303",
+      "page": 13,
+      "bbox": [
+        48.959999084472656,
+        315.2179870605469,
+        299.87469482421875,
+        341.0679626464844
+      ],
+      "original": "Fig. 8.\nThe image examples from multi-view Extended YaleB dataset\nwith right clustering results obtained by tRLMvCS, while the best base-\nline (ECMSC) gives the wrong results.\n",
+      "type": "text",
+      "order": 302
+    },
+    {
+      "id": "S304",
+      "page": 13,
+      "bbox": [
+        48.959999084472656,
+        434.01800537109375,
+        299.99383544921875,
+        459.98797607421875
+      ],
+      "original": "Fig. 9.\nThe image examples from multi-view COIL dataset with right\nclustering results obtained by tRLMvCS, while the best baseline (MLAN)\ngives the wrong results.\n",
+      "type": "text",
+      "order": 303
+    },
+    {
+      "id": "S305",
+      "page": 13,
+      "bbox": [
+        48.957427978515625,
+        486.7566223144531,
+        300.2450256347656,
+        604.8206787109375
+      ],
+      "original": "4) Investigating the Performance of TRLMvC: In this sub-\nsection, our aim is to investigate the learning process of the\nproposed tRLMvC. Take MRSC-v1 with six views as an\nexample, three kinds of middle information at each iteration\nare recorded including self-expressive tensor Z, the accuracy\nof clustering result, and the latent factor W indicating the\nview’s importance. As shown in Fig.10, for each iteration,\nthe self-expressive tensor (Z) learnt by tRLMvC on MSRC-v1\nare demonstrated along its frontal side, one slice for one view.\nThe element Z(v)\n",
+      "type": "text",
+      "order": 304
+    },
+    {
+      "id": "S306",
+      "page": 13,
+      "bbox": [
+        48.95979309082031,
+        594.7566528320312,
+        299.0499267578125,
+        618.3801879882812
+      ],
+      "original": "i, j indicates the relation between points i and j\nin the v-view. It can be seen that all elements of {Z(v)}m\n",
+      "type": "text",
+      "order": 305
+    },
+    {
+      "id": "S307",
+      "page": 13,
+      "bbox": [
+        48.96092224121094,
+        608.4175415039062,
+        300.4150695800781,
+        749.9013671875
+      ],
+      "original": "v=1 are\nin the same scale [−1, 1]. The clustering results obtained by\napplying spectral clustering algorithm on the low-dimensional\nrepresentation at the corresponding iteration are given in terms\nof accuracy (ACC). At the ﬁrst iteration, it can be seen that\nthe self-expressive matrix for each view is not block-diagonal,\nwhich leads to a degenerate clustering result with 0.781 accu-\nracy as shown in Fig. 10(a). In the later iterations, tRLMvC\nyields a much better self-expressive tensor, as shown in\nsubﬁgure (Fig. 10(b) in the 5-th iteration and Fig. 10(c) in the\n15-th iteration), and hence produces a signiﬁcantly improved\nclustering result. As expected, the improved self-expressive\n",
+      "type": "text",
+      "order": 306
+    },
+    {
+      "id": "S308",
+      "page": 13,
+      "bbox": [
+        311.99945068359375,
+        58.46107482910156,
+        563.1533813476562,
+        92.30398559570312
+      ],
+      "original": "tensor gives more accurate clustering results (from the initial\n0.781 to ﬁnal 0.963). Similar results can be obtained on other\ndatasets.\n",
+      "type": "text",
+      "order": 307
+    },
+    {
+      "id": "S309",
+      "page": 13,
+      "bbox": [
+        311.99945068359375,
+        94.34132385253906,
+        563.2982177734375,
+        403.2203674316406
+      ],
+      "original": "The comparison between the ranking of weighting coefﬁ-\ncients (i.e., the latent factor W) obtained by tRLMvC with\nthe ranking of clustering performance with sparse subspace\nclustering (SSC) [25] is shown in Table XI for MSRC-v1. Here\nsubspace clustering with SSC is adopted because tRLMvC\nalso introduces the sparse constraint on self-expressive tensor.\nTo investigate the optimization process, we list W at different\niterations. For SSC, the clustering accuracy on each view is\ngiven in the ﬁrst row of Table XI, and spectral clustering\nperformance on the averaged afﬁnity matrix for all views is\nlisted in the second row with column (AAvg). Meanwhile,\nthe spectral clustering accuracy on the weighted average\nafﬁnity matrix with the weighting coefﬁcients W f inal is given\nin the second row with column (AwAvg). From the ﬁrst row,\nwe can see that the performance of SSC has a big variance\namong different views (from 0.5952 to 0.7184), which indi-\ncates that different views may have different contributions\non determining the cluster structure hidden in the dataset. In\nthe second row, obviously, the simple averaging afﬁnity matrix\n(AAvg) cannot signiﬁcantly improve the ﬁnal subspace clus-\ntering performance. Fortunately, the weighted average afﬁnity\nmatrix with our learnt weighting coefﬁcients W f inal outputs\nbetter clustering result than that on each single view. This\nresult further conﬁrms that the view’s weight identiﬁed by our\nmodel is useful to measure the view’s contribution and further\nbeneﬁts the clustering task.\n",
+      "type": "text",
+      "order": 308
+    },
+    {
+      "id": "S310",
+      "page": 13,
+      "bbox": [
+        312.00006103515625,
+        405.1381530761719,
+        563.4879760742188,
+        474.86053466796875
+      ],
+      "original": "To evaluate whether the optimized weights assigned to\neach view are correlated with their clustering performance,\nwe compare the ranking of weighting coefﬁcients obtained\nby tRLMvC with the rank of the corresponding clustering\nperformance (RankSSC) in Table XI. These weighting values\nare denoted as Wτ (τ is the index of iteration) and W f inal\n",
+      "type": "text",
+      "order": 309
+    },
+    {
+      "id": "S311",
+      "page": 13,
+      "bbox": [
+        312.0,
+        476.89752197265625,
+        563.1926879882812,
+        498.8600769042969
+      ],
+      "original": "indicates the value when the alternative minimization process\nstops.\n",
+      "type": "text",
+      "order": 310
+    },
+    {
+      "id": "S312",
+      "page": 13,
+      "bbox": [
+        311.9999694824219,
+        500.77752685546875,
+        563.306396484375,
+        678.1404418945312
+      ],
+      "original": "It is interesting that RankW has a big difference from\nRankSSC after the ﬁrst iteration, but it is updated with the\nincreasing of iterations so that two ranks match well with\neach other and the views’ weights become more and more\nproper to integrate multi-view information. tRLMvC assigns\nCENTRIST, CMT, GIST, HOG, LBP and SIFT features\nwith weights 0.8938, 0.1008, 0.2721, 0.2702, 0.1067 and\n0.1805 respectively, which indicates that more information\nwill be used from CENTRIST than other features for object\nclustering. By investigating the object images, due to large\nvariation of illumination, other features present signiﬁcant\nlower capabilities of representation than the CENTRIST fea-\nture, thus, the output W f inal is reasonable and acceptable.\nThis is one main reason that tRLMvC performs better than\nthe existing multi-view clustering methods.\n",
+      "type": "text",
+      "order": 311
+    },
+    {
+      "id": "S313",
+      "page": 13,
+      "bbox": [
+        312.0009460449219,
+        680.076904296875,
+        563.2648315429688,
+        749.9010620117188
+      ],
+      "original": "5) Convergence of tRLMvC: In order to check how our\nproposed method efﬁciently represent the multi-view data,\nwe record the objective function value and the change of\nvariables in each iteration as shown in Fig. 11. Since the\nﬁnal goal of Algorithm 2 is to obtain the new multi-view\ndata\nrepresentation\nin\nlow-dimensional\nfeature\nspace,\n",
+      "type": "text",
+      "order": 312
+    },
+    {
+      "id": "S314",
+      "page": 13,
+      "bbox": [
+        48.26348876953125,
+        762.5669555664062,
+        563.73681640625,
+        772.1849975585938
+      ],
+      "original": "Authorized licensed use limited to: SOUTHWEST JIAOTONG UNIVERSITY. Downloaded on October 04,2026 at 18:07:59 UTC from IEEE Xplore.  Restrictions apply. \n",
+      "type": "text",
+      "order": 313
+    },
+    {
+      "id": "S315",
+      "page": 14,
+      "bbox": [
+        48.959999084472656,
+        30.85816192626953,
+        563.1036376953125,
+        37.83196258544922
+      ],
+      "original": "2412\nIEEE TRANSACTIONS ON IMAGE PROCESSING, VOL. 28, NO. 5, MAY 2019\n",
+      "type": "text",
+      "order": 314
+    },
+    {
+      "id": "S316",
+      "page": 14,
+      "bbox": [
+        48.959999084472656,
+        434.6803283691406,
+        438.3872985839844,
+        444.9881286621094
+      ],
+      "original": "Fig. 10.\nSelf-expressive tensor (each matrix corresponds to one frontal slice corresponding to one view, i.e., {Z(v)}6\n",
+      "type": "text",
+      "order": 315
+    },
+    {
+      "id": "S317",
+      "page": 14,
+      "bbox": [
+        48.960784912109375,
+        437.01800537109375,
+        563.0904541015625,
+        462.8682556152344
+      ],
+      "original": "v=1) and clustering accuracy (numbers\nin bracket) obtained by tRLMvC in different iterations for MSRC-v1 dataset with six views (CENTRIST, CMT, GIST, HOG, LBP and SIFT). (a) τ = 1\n(0.7810). (b) τ = 5 (0.8810). (c) τ = 15 (0.9381). (d) ﬁnal (0.9630).\n",
+      "type": "text",
+      "order": 316
+    },
+    {
+      "id": "S318",
+      "page": 14,
+      "bbox": [
+        287.87646484375,
+        478.5382385253906,
+        324.01141357421875,
+        486.50836181640625
+      ],
+      "original": "TABLE XI\n",
+      "type": "text",
+      "order": 317
+    },
+    {
+      "id": "S319",
+      "page": 14,
+      "bbox": [
+        135.71690368652344,
+        490.457275390625,
+        476.8110046386719,
+        498.5081481933594
+      ],
+      "original": "THE WEIGHTING COEFFICIENTS OF MULTIPLE VIEWS LEARNT BY TRLMVC ON MSRC-v1 DATASET\n",
+      "type": "text",
+      "order": 318
+    },
+    {
+      "id": "S320",
+      "page": 14,
+      "bbox": [
+        48.959999084472656,
+        634.0899047851562,
+        299.9427490234375,
+        656.300537109375
+      ],
+      "original": "i.e., H = [U V], we take the change of H between two\niterations as the stopping criterion, i.e., ∥Hτ+1 −Hτ∥2\n",
+      "type": "text",
+      "order": 319
+    },
+    {
+      "id": "S321",
+      "page": 14,
+      "bbox": [
+        48.959686279296875,
+        645.9699096679688,
+        300.15167236328125,
+        692.300048828125
+      ],
+      "original": "F <\n10−5. Take the six-view data, MSRC-v1 as example, the values\nof objection function (5) vs. ACC are listed in Fig. 11(a) lists,\nand Fig. 11(b) gives the change of H, Error = ∥Hτ+1 −Hτ∥2\n",
+      "type": "text",
+      "order": 320
+    },
+    {
+      "id": "S322",
+      "page": 14,
+      "bbox": [
+        48.959999084472656,
+        687.3251953125,
+        300.129150390625,
+        740.0604248046875
+      ],
+      "original": "F\nvs. ACC. It can be seen that the algorithm converges after\na few iterations (less than 25). It is interesting that when\nthe objective function value is stable after 15 iterations (as\nshown in subﬁgure 11(a)), the clustering performance still\n",
+      "type": "text",
+      "order": 321
+    },
+    {
+      "id": "S323",
+      "page": 14,
+      "bbox": [
+        311.99853515625,
+        634.3569946289062,
+        563.3509521484375,
+        740.0614013671875
+      ],
+      "original": "increases. The main reason is that the variables H (including\nU and V) is still changed as shown in subﬁgure 11(b), which\nwill update the new representation of multi-view data and\nthen effect the ﬁnal clustering performance. The clustering\nresult will be stable when H is not changed. The similar\nphenomena can be obtained on other datasets. Furthermore,\nwe compare the proposed tRLMvC with the baselines in\nterms of running time. All algorithms are implemented in\nMatlab at the server with Intel(R) Core(TM) i7-6700 CPU\n",
+      "type": "text",
+      "order": 322
+    },
+    {
+      "id": "S324",
+      "page": 14,
+      "bbox": [
+        48.26348876953125,
+        762.5669555664062,
+        563.73681640625,
+        772.1849975585938
+      ],
+      "original": "Authorized licensed use limited to: SOUTHWEST JIAOTONG UNIVERSITY. Downloaded on October 04,2026 at 18:07:59 UTC from IEEE Xplore.  Restrictions apply. \n",
+      "type": "text",
+      "order": 323
+    },
+    {
+      "id": "S325",
+      "page": 15,
+      "bbox": [
+        48.959999084472656,
+        30.787517547607422,
+        563.081787109375,
+        37.83196258544922
+      ],
+      "original": "CHENG et al.: TENSOR-BASED LOW-DIMENSIONAL REPRESENTATION LEARNING FOR MULTI-VIEW CLUSTERING\n2413\n",
+      "type": "text",
+      "order": 324
+    },
+    {
+      "id": "S326",
+      "page": 15,
+      "bbox": [
+        286.55999755859375,
+        58.29789733886719,
+        325.33544921875,
+        66.26799774169922
+      ],
+      "original": "TABLE XII\n",
+      "type": "text",
+      "order": 325
+    },
+    {
+      "id": "S327",
+      "page": 15,
+      "bbox": [
+        160.5598907470703,
+        70.29765319824219,
+        451.9819641113281,
+        78.26811981201172
+      ],
+      "original": "COMPARISON OF CPU TIME (SECONDS) OF DIFFERENT METHODS ON ALL DATASETS\n",
+      "type": "text",
+      "order": 326
+    },
+    {
+      "id": "S328",
+      "page": 15,
+      "bbox": [
+        48.959999084472656,
+        297.6172790527344,
+        300.0787048339844,
+        314.54840087890625
+      ],
+      "original": "Fig. 11.\nThe convergence curve of tRLMvC on MSRC-v1 dataset. (a) Obj\nand ACC vs. iteration. (b) Error and ACC vs. iteration.\n",
+      "type": "text",
+      "order": 327
+    },
+    {
+      "id": "S329",
+      "page": 15,
+      "bbox": [
+        48.959999084472656,
+        337.45751953125,
+        300.27655029296875,
+        395.30035400390625
+      ],
+      "original": "3.40GHz CPU having 24.0GB memory. The operating system\nis CentOS Linux 7. Table XII lists the averaged running time\nof ten times on eight datasets. As expected, the proposed\nmethod has competitive computational complexity and better\nperformance.\n",
+      "type": "text",
+      "order": 328
+    },
+    {
+      "id": "S330",
+      "page": 15,
+      "bbox": [
+        133.67996215820312,
+        408.8574523925781,
+        215.1585235595703,
+        418.820068359375
+      ],
+      "original": "VI. CONCLUSIONS\n",
+      "type": "text",
+      "order": 329
+    },
+    {
+      "id": "S331",
+      "page": 15,
+      "bbox": [
+        48.96038818359375,
+        423.8575134277344,
+        300.2690124511719,
+        541.4609375
+      ],
+      "original": "In this paper, we proposed a low-dimensional represen-\ntation learning method for multi-view data. It uniﬁes the\nself-expressive tensor learning and low-dimensional repre-\nsentation learning together, so that the essential structure\nhidden in the multi-view data can be mined. This strategy\ncan be formulated as a joint optimization model and efﬁciently\nimplemented by solving the model with alternating minimizing\ntechnique. The experiments on eight benchmark multi-view\ndata sets have shown that tRLMvC consistently and signiﬁ-\ncantly outperforms the popular existing methods.\n",
+      "type": "text",
+      "order": 330
+    },
+    {
+      "id": "S332",
+      "page": 15,
+      "bbox": [
+        48.96038818359375,
+        543.4983520507812,
+        300.3307800292969,
+        649.1018676757812
+      ],
+      "original": "In this work, we assume that each data object has informa-\ntion from all views. In real applications, however, there is an\nunderlying problem, data from one or more views are inacces-\nsible. Such kind of multi-view data are called as incomplete\ndata or partially-paired data. In the future, it is interesting\nto extend tRLMvC to handle incomplete multi-view data.\nFurthermore, we would integrate other available information\nsuch as few but precious objects’ label to design more effective\ntensor-based multi-view learning method.\n",
+      "type": "text",
+      "order": 331
+    },
+    {
+      "id": "S333",
+      "page": 15,
+      "bbox": [
+        146.64068603515625,
+        662.6589965820312,
+        202.43417358398438,
+        672.62158203125
+      ],
+      "original": "REFERENCES\n",
+      "type": "text",
+      "order": 332
+    },
+    {
+      "id": "S334",
+      "page": 15,
+      "bbox": [
+        52.91985321044922,
+        678.6979370117188,
+        299.7085266113281,
+        686.6680297851562
+      ],
+      "original": "[1] J. Zhao, X. Xie, X. Xu, and S. Sun, “Multi-view learning overview:\n",
+      "type": "text",
+      "order": 333
+    },
+    {
+      "id": "S335",
+      "page": 15,
+      "bbox": [
+        52.92063903808594,
+        687.6170654296875,
+        299.9697570800781,
+        713.5480346679688
+      ],
+      "original": "Recent progress and new challenges,” Inf. Fusion, vol. 38, pp. 43–54,\nNov. 2017.\n[2] C. Xu, D. Tal, and C. Xu. (2013). “A survey on multi-view learning.”\n",
+      "type": "text",
+      "order": 334
+    },
+    {
+      "id": "S336",
+      "page": 15,
+      "bbox": [
+        52.92063903808594,
+        714.5777587890625,
+        299.5123596191406,
+        731.4281616210938
+      ],
+      "original": "[Online]. Avaliable: https://arxiv.org/abs/1304.5634\n[3] K. Chaudhuri, S. Kakade, K. Livescu, and K. Sridharan, “Multi-view\n",
+      "type": "text",
+      "order": 335
+    },
+    {
+      "id": "S337",
+      "page": 15,
+      "bbox": [
+        67.20066833496094,
+        732.3771362304688,
+        299.865478515625,
+        749.4277954101562
+      ],
+      "original": "clustering via canonical correlation analysis,” in Proc. Int. Conf. Mach.\nLearn., 2009, pp. 129–136.\n",
+      "type": "text",
+      "order": 336
+    },
+    {
+      "id": "S338",
+      "page": 15,
+      "bbox": [
+        315.9602355957031,
+        205.65818786621094,
+        562.7966918945312,
+        213.62828063964844
+      ],
+      "original": "[4] L. Yang, L. Jing, J. Yu, and M. K. Ng, “Learning transferred weights\n",
+      "type": "text",
+      "order": 337
+    },
+    {
+      "id": "S339",
+      "page": 15,
+      "bbox": [
+        315.96026611328125,
+        214.5772705078125,
+        563.1219482421875,
+        250.8279266357422
+      ],
+      "original": "from co-occurrence data for heterogeneous transfer learning,” IEEE\nTrans. Neural Netw. Learn. Syst., vol. 27, no. 11, pp. 2187–2200,\nNov. 2016.\n[5] M. Yin, J. Gao, S. Xie, and Y. Guo. (Aug. 2016). “Low-rank\n",
+      "type": "text",
+      "order": 338
+    },
+    {
+      "id": "S340",
+      "page": 15,
+      "bbox": [
+        315.96026611328125,
+        251.85765075683594,
+        563.0980224609375,
+        279.02777099609375
+      ],
+      "original": "multi-view clustering in third-order tensor space.” [Online]. Avaliable:\nhttps://arxiv.org/abs/1608.08336\n[6] E. Kernfeld, S. Aeron, and M. Kilmer, “Clustering multi-way data: A\n",
+      "type": "text",
+      "order": 339
+    },
+    {
+      "id": "S341",
+      "page": 15,
+      "bbox": [
+        315.96026611328125,
+        279.9767761230469,
+        563.00390625,
+        307.2275695800781
+      ],
+      "original": "novel algebraic approach,” in Proc. Conf. Neural Inf. Process. Syst.,\n2014, pp. 586–594.\n[7] X. Cao, X. Wei, Y. Han, Y. Yang, and D. Lin, “Robust tensor clustering\n",
+      "type": "text",
+      "order": 340
+    },
+    {
+      "id": "S342",
+      "page": 15,
+      "bbox": [
+        315.9603271484375,
+        308.17657470703125,
+        562.8851928710938,
+        335.4273681640625
+      ],
+      "original": "with non-greedy maximization,” in Proc. Int. Joint Conf. Artiﬁcal Intell.,\n2013, pp. 1254–1259.\n[8] F. Nie, G. Cai, and X. Li, “Multi-view clustering and semi-supervised\n",
+      "type": "text",
+      "order": 341
+    },
+    {
+      "id": "S343",
+      "page": 15,
+      "bbox": [
+        315.96112060546875,
+        336.3763732910156,
+        562.9496459960938,
+        363.6271667480469
+      ],
+      "original": "classiﬁcation with adaptive neighbours,” in Proc. AAAI Conf. Artiﬁcial\nIntell., 2017, pp. 2408–2414.\n[9] F. Nie, G. Cai, J. Li, and X. Li, “Auto-weighted multi-view learning for\n",
+      "type": "text",
+      "order": 342
+    },
+    {
+      "id": "S344",
+      "page": 15,
+      "bbox": [
+        312.00079345703125,
+        364.576171875,
+        563.0143432617188,
+        391.82696533203125
+      ],
+      "original": "image clustering and semi-supervised classiﬁcation,” IEEE Trans. Image\nProcess., vol. 27, no. 3, pp. 1501–1511, Mar. 2018.\n[10] C. Zhang, H. Fu, S. Liu, G. Liu, and X. Cao, “Low-rank tensor\n",
+      "type": "text",
+      "order": 343
+    },
+    {
+      "id": "S345",
+      "page": 15,
+      "bbox": [
+        312.00079345703125,
+        392.7759704589844,
+        562.8853149414062,
+        420.0267639160156
+      ],
+      "original": "constrained multiview subspace clustering,” in Proc. IEEE Int. Conf.\nComput. Vis., Dec. 2015, pp. 1582–1590.\n[11] X. Cao, C. Zhang, H. Fu, S. Liu, and H. Zhang, “Diversity-induced\n",
+      "type": "text",
+      "order": 344
+    },
+    {
+      "id": "S346",
+      "page": 15,
+      "bbox": [
+        312.0015869140625,
+        420.97576904296875,
+        562.9927978515625,
+        448.2265625
+      ],
+      "original": "multi-view subspace clustering,” in Proc. IEEE Conf. Comput. Vis.\nPattern Recognit., Jun. 2015, pp. 586–594.\n[12] H. Gao, F. Nie, X. Li, and H. Huang, “Multi-view subspace clustering,”\n",
+      "type": "text",
+      "order": 345
+    },
+    {
+      "id": "S347",
+      "page": 15,
+      "bbox": [
+        312.00238037109375,
+        449.1755676269531,
+        562.6138916015625,
+        467.4265441894531
+      ],
+      "original": "in Proc. IEEE Int. Conf. Comput. Vis., Dec. 2015, pp. 4238–4246.\n[13] X. Wang, X. Guo, Z. Lei, C. Zhang, and S. Z. Li, “Exclusivity-\n",
+      "type": "text",
+      "order": 346
+    },
+    {
+      "id": "S348",
+      "page": 15,
+      "bbox": [
+        312.00238037109375,
+        468.37554931640625,
+        563.1242065429688,
+        495.6263732910156
+      ],
+      "original": "consistency regularized multi-view subspace clustering,” in Proc. IEEE\nConf. Comput. Vis. Pattern Recognit., Jul. 2017, pp. 1–9.\n[14] C.-G. Li, C. You, and R. Vidal, “Structured sparse subspace clustering: A\n",
+      "type": "text",
+      "order": 347
+    },
+    {
+      "id": "S349",
+      "page": 15,
+      "bbox": [
+        312.0023498535156,
+        496.57537841796875,
+        563.0071411132812,
+        523.8262329101562
+      ],
+      "original": "joint afﬁnity learning and subspace clustering framework,” IEEE Trans.\nImage Process., vol. 26, no. 6, pp. 2988–3001, Jun. 2017.\n[15] Y. Xie, D. Tao, W. Zhang, L. Zhang, and Y. Qu, “On unifying multi-view\n",
+      "type": "text",
+      "order": 348
+    },
+    {
+      "id": "S350",
+      "page": 15,
+      "bbox": [
+        312.0023193359375,
+        524.85595703125,
+        562.9730224609375,
+        552.0260009765625
+      ],
+      "original": "self-representations for clustering by tensor multi-rank minimization,”\nInt. J. Comput. Vis., vol. 126, no. 11, pp. 1157–1179, Nov. 2018.\n[16] P. Dhillon, D. P. Foster, and L. H. Ungar, “Multi-view learning of word\n",
+      "type": "text",
+      "order": 349
+    },
+    {
+      "id": "S351",
+      "page": 15,
+      "bbox": [
+        312.0023193359375,
+        552.9749755859375,
+        562.8875122070312,
+        580.225830078125
+      ],
+      "original": "embeddings via CCA,” in Proc. Conf. Neural Inf. Process. Syst., 2011,\npp. 199–207.\n[17] F. R. Bach and M. I. Jordan, “Kernel independent component analysis,”\n",
+      "type": "text",
+      "order": 350
+    },
+    {
+      "id": "S352",
+      "page": 15,
+      "bbox": [
+        312.0030822753906,
+        581.1748046875,
+        562.921630859375,
+        599.42578125
+      ],
+      "original": "J. Mach. Learn. Res., vol. 3, pp. 1–48, Jan. 2002.\n[18] A. Kumar, P. Rai, and H. Daume, “Co-regularized multi-view spec-\n",
+      "type": "text",
+      "order": 351
+    },
+    {
+      "id": "S353",
+      "page": 15,
+      "bbox": [
+        312.0030822753906,
+        600.374755859375,
+        562.9426879882812,
+        627.6255493164062
+      ],
+      "original": "tral clustering,” in Proc. Adv. neural Inf. Process. Syst. 24, 2011,\npp. 1413–1421.\n[19] J. Liu, C. Wang, J. Gao, and J. Han, “Multi-view clustering via joint\n",
+      "type": "text",
+      "order": 352
+    },
+    {
+      "id": "S354",
+      "page": 15,
+      "bbox": [
+        312.0030822753906,
+        628.5745849609375,
+        562.7679443359375,
+        655.8253784179688
+      ],
+      "original": "nonnegative matrix factorization,” in Proc. SIAM Int. Conf. Data Mining,\nMay 2013, pp. 252–260.\n[20] J. Ngiam, A. Khosla, M. Kim, J. Nam, H. Lee, and A. Ng, “Multimodal\n",
+      "type": "text",
+      "order": 353
+    },
+    {
+      "id": "S355",
+      "page": 15,
+      "bbox": [
+        312.0030517578125,
+        656.7743530273438,
+        562.8873901367188,
+        684.0252075195312
+      ],
+      "original": "deep learning,” in Proc. 28th Int. Conf. Mach. Learn. (ICML), 2011,\npp. 689–696.\n[21] G. Andrew, R. Arora, J. Bilmes, and K. Livescu, “Deep canoni-\n",
+      "type": "text",
+      "order": 354
+    },
+    {
+      "id": "S356",
+      "page": 15,
+      "bbox": [
+        312.0,
+        684.9741821289062,
+        562.9500122070312,
+        712.2280883789062
+      ],
+      "original": "cal correlation analysis,” in Proc. Int. Conf. Mach. Learn., 2013,\npp. 1247–1255.\n[22] W. Wang, R. Arora, K. Livescu, and J. Bilmes, “On deep multi-\n",
+      "type": "text",
+      "order": 355
+    },
+    {
+      "id": "S357",
+      "page": 15,
+      "bbox": [
+        312.0,
+        713.1771240234375,
+        562.9696655273438,
+        740.4279174804688
+      ],
+      "original": "view representation learning,” in Proc. Int. Conf. Mach. Learn., 2015,\npp. 1083–1092.\n[23] H. Zhao, Z. Ding, and Y. Fu, “Multi-view clustering via deep matrix\n",
+      "type": "text",
+      "order": 356
+    },
+    {
+      "id": "S358",
+      "page": 15,
+      "bbox": [
+        330.2403564453125,
+        741.376953125,
+        561.326171875,
+        749.4277954101562
+      ],
+      "original": "factorization,” in Proc. AAAI Conf. Artif. Intell., 2017, pp. 2921–2927.\n",
+      "type": "text",
+      "order": 357
+    },
+    {
+      "id": "S359",
+      "page": 15,
+      "bbox": [
+        48.26348876953125,
+        762.5669555664062,
+        563.73681640625,
+        772.1849975585938
+      ],
+      "original": "Authorized licensed use limited to: SOUTHWEST JIAOTONG UNIVERSITY. Downloaded on October 04,2026 at 18:07:59 UTC from IEEE Xplore.  Restrictions apply. \n",
+      "type": "text",
+      "order": 358
+    },
+    {
+      "id": "S360",
+      "page": 16,
+      "bbox": [
+        48.959999084472656,
+        30.85816192626953,
+        563.1036376953125,
+        37.83196258544922
+      ],
+      "original": "2414\nIEEE TRANSACTIONS ON IMAGE PROCESSING, VOL. 28, NO. 5, MAY 2019\n",
+      "type": "text",
+      "order": 359
+    },
+    {
+      "id": "S361",
+      "page": 16,
+      "bbox": [
+        48.959999084472656,
+        59.97789001464844,
+        299.6259460449219,
+        67.94799041748047
+      ],
+      "original": "[24] X. Liu, S. Ji, W. Glänzel, and B. De Moor, “Multiview partitioning\n",
+      "type": "text",
+      "order": 360
+    },
+    {
+      "id": "S362",
+      "page": 16,
+      "bbox": [
+        48.959991455078125,
+        68.89697265625,
+        299.9726867675781,
+        94.82793426513672
+      ],
+      "original": "via tensor methods,” IEEE Trans. Knowl. Data Eng., vol. 25, no. 5,\npp. 1056–1069, May 2013.\n[25] E. Elhamifar and R. Vidal, “Sparse subspace clustering: Algorithm,\n",
+      "type": "text",
+      "order": 361
+    },
+    {
+      "id": "S363",
+      "page": 16,
+      "bbox": [
+        48.959197998046875,
+        95.77691650390625,
+        299.8435974121094,
+        121.82738494873047
+      ],
+      "original": "theory, and applications,” IEEE Trans. Pattern Anal. Mach. Intell.,\nvol. 35, no. 11, pp. 2765–2781, Nov. 2013.\n[26] M. E. Kilmer, K. Braman, N. Hao, and R. C. Hoover, “Third-order\n",
+      "type": "text",
+      "order": 362
+    },
+    {
+      "id": "S364",
+      "page": 16,
+      "bbox": [
+        48.95841979980469,
+        122.73759460449219,
+        300.0140380859375,
+        158.8647918701172
+      ],
+      "original": "tensors as operators on matrices: A theoretical and computational\nframework with applications in imaging,” SIAM J. Matrix Anal. Appl.,\nvol. 34, no. 1, pp. 148–172, 2013.\n[27] E. T. Hale, W. Yin, and Y. Zhang, “Fixed-point continuation for ℓ1-\n",
+      "type": "text",
+      "order": 363
+    },
+    {
+      "id": "S365",
+      "page": 16,
+      "bbox": [
+        48.959869384765625,
+        158.537109375,
+        299.9710693359375,
+        184.5875701904297
+      ],
+      "original": "minimization: Methodology and convergence,” SIAM J. Optim., vol. 19,\nno. 3, pp. 1107–1130, 2008.\n[28] M. E. Kilmer and C. D. Martin, “Factorization strategies for third-order\n",
+      "type": "text",
+      "order": 364
+    },
+    {
+      "id": "S366",
+      "page": 16,
+      "bbox": [
+        48.959877014160156,
+        185.41705322265625,
+        300.0850524902344,
+        202.4676971435547
+      ],
+      "original": "tensors,” Linear Algebra Appl., vol. 435, no. 3, pp. 641–658, 2011.\n[29] M. Ng, F. Wang, and X. Yuan, “Inexact alternating direction methods for\n",
+      "type": "text",
+      "order": 365
+    },
+    {
+      "id": "S367",
+      "page": 16,
+      "bbox": [
+        48.959075927734375,
+        203.41668701171875,
+        299.8473815917969,
+        229.34764099121094
+      ],
+      "original": "image recovery,” SIAM J. Sci. Comput., vol. 34, no. 4, pp. 1643–1668,\n2011.\n[30] M. Razaviyayn, M. Hong, and Z.-Q. Luo, “A uniﬁed convergence\n",
+      "type": "text",
+      "order": 366
+    },
+    {
+      "id": "S368",
+      "page": 16,
+      "bbox": [
+        48.95988464355469,
+        230.3773651123047,
+        299.9565734863281,
+        256.22760009765625
+      ],
+      "original": "analysis of block successive minimization methods for nonsmooth\noptimization,” SIAM J. Optim., vol. 23, no. 2, pp. 1126–1153, 2013.\n[31] T. G. Kolda and B. W. Bader, “Tensor decompositions and applications,”\n",
+      "type": "text",
+      "order": 367
+    },
+    {
+      "id": "S369",
+      "page": 16,
+      "bbox": [
+        48.96067810058594,
+        257.17657470703125,
+        299.9702453613281,
+        274.22723388671875
+      ],
+      "original": "SIAM Rev., vol. 51, no. 3, pp. 455–500, 2009.\n[32] W. W. Hager, “Updating the inverse of a matrix,” SIAM Rev., vol. 31,\n",
+      "type": "text",
+      "order": 368
+    },
+    {
+      "id": "S370",
+      "page": 16,
+      "bbox": [
+        48.960662841796875,
+        275.13739013671875,
+        299.84033203125,
+        292.10736083984375
+      ],
+      "original": "no. 2, pp. 221–239, Jun. 1989.\n[33] G. Liu, Z. Lin, S. Yan, J. Sun, Y. Yu, and Y. Ma, “Robust recovery\n",
+      "type": "text",
+      "order": 369
+    },
+    {
+      "id": "S371",
+      "page": 16,
+      "bbox": [
+        48.961463928222656,
+        293.0563659667969,
+        299.93035888671875,
+        318.9873352050781
+      ],
+      "original": "of subspace structures by low-rank representation,” IEEE Trans. Pattern\nAnal. Mach. Intell., vol. 35, no. 1, pp. 171–184, Jan. 2013.\n[34] D. Cai, X. He, J. Han, and T. Huang, “Graph regularized nonnegative\n",
+      "type": "text",
+      "order": 370
+    },
+    {
+      "id": "S372",
+      "page": 16,
+      "bbox": [
+        67.20103454589844,
+        319.93634033203125,
+        299.9773864746094,
+        336.9870300292969
+      ],
+      "original": "matrix factorization for data representation,” IEEE Trans. Pattern Anal.\nMach. Intell., vol. 33, no. 8, pp. 1548–1560, Aug. 2011.\n",
+      "type": "text",
+      "order": 371
+    },
+    {
+      "id": "S373",
+      "page": 16,
+      "bbox": [
+        131.0399932861328,
+        351.8572692871094,
+        300.04437255859375,
+        422.66790771484375
+      ],
+      "original": "Miaomiao Cheng received the M.S. degree in com-\nputer science from the School of Information Engi-\nneering, Capital Normal University, China, in 2015.\nShe is currently pursuing the Ph.D. degree with the\nSchool of Computer and Information Technology,\nBeijing Jiaotong University, China. Her research\ninterests include multi-view learning, data mining,\nand machine learning.\n",
+      "type": "text",
+      "order": 372
+    },
+    {
+      "id": "S374",
+      "page": 16,
+      "bbox": [
+        311.9999084472656,
+        59.89715576171875,
+        563.0482788085938,
+        202.4672088623047
+      ],
+      "original": "Liping Jing received the Ph.D. degree in applied\nmathematics from The University of Hong Kong,\nHong Kong, in 2007. She was a Research Associate\nwith the Department of Computer Science, The Uni-\nversity of Texas at Dallas, Dallas, TX, USA, from\n2007 to 2008, and a Visiting Scholar with ICSI and\nthe AMPLab, University of California at Berkeley,\nBerkeley, CA, USA, from 2015 to 2016. She is\ncurrently a Professor with the Beijing Key Labo-\nratory of Trafﬁc Data Analysis and Mining, School\nof Computer and Information Technology, Beijing\nJiaotong University, Beijing, China. She has authored or co-authored over\n70 peer-reviewed research papers in various journals and conferences. Her\nresearch interests include high-dimensional subspace learning and machine\nlearning. She served as a regular reviewer and a program committee member\nfor a number of international journals and conferences.\n",
+      "type": "text",
+      "order": 373
+    },
+    {
+      "id": "S375",
+      "page": 16,
+      "bbox": [
+        394.0799865722656,
+        351.6172790527344,
+        563.1266479492188,
+        440.4276123046875
+      ],
+      "original": "Michael K. Ng received the B.Sc. and M.Phil.\ndegrees\nfrom\nThe\nUniversity\nof\nHong\nKong\nin 1990 and 1992, respectively, and the Ph.D.\ndegree from The Chinese University of Hong Kong\nin 1995. He is currently the Chair Professor with\nthe Department of Mathematics, Hong Kong Baptist\nUniversity. His research interests include bioinfor-\nmatics, image processing, scientiﬁc computing, and\ndata mining. He serves on the editorial boards of\ninternational journals.\n",
+      "type": "text",
+      "order": 374
+    },
+    {
+      "id": "S376",
+      "page": 16,
+      "bbox": [
+        48.26348876953125,
+        762.5669555664062,
+        563.73681640625,
+        772.1849975585938
+      ],
+      "original": "Authorized licensed use limited to: SOUTHWEST JIAOTONG UNIVERSITY. Downloaded on October 04,2026 at 18:07:59 UTC from IEEE Xplore.  Restrictions apply. \n",
+      "type": "text",
+      "order": 375
+    },
+    {
+      "id": "E001",
+      "type": "equation",
+      "page": 4,
+      "equation_number": "1",
+      "latex": "\\min_{\\mathcal Z}L_1(\\mathcal Z\\mid\\mathcal X)=\\min_{\\mathcal Z}\\|\\mathcal X-\\mathcal X*\\mathcal Z\\|_F^2+\\alpha\\|\\mathcal Z\\|_{\\mathrm{FF1}}.",
+      "confidence": "medium",
+      "source_file": "面向多视图聚类的基于张量的低维表示学习.tex",
+      "source_line": 89
+    },
+    {
+      "id": "E002",
+      "type": "equation",
+      "page": 4,
+      "equation_number": "2",
+      "latex": "\\mathcal X*\\mathcal Z=\\operatorname{fold}\\bigl(\\operatorname{bcirc}(\\mathcal X)\\cdot\\operatorname{bvec}(\\mathcal Z)\\bigr).",
+      "confidence": "medium",
+      "source_file": "面向多视图聚类的基于张量的低维表示学习.tex",
+      "source_line": 91
+    },
+    {
+      "id": "E003",
+      "type": "equation",
+      "page": 5,
+      "equation_number": "3",
+      "latex": "\\begin{aligned}&\\min_{\\mathcal B,U,V,W}L_2(\\mathcal B,U,V,W\\mid\\mathcal Z)\\\\&=\\min_{\\mathcal B,U,V,W}\\|\\mathcal Z-\\mathcal B\\times_1U\\times_2V\\times_3W\\|_F^2.\\end{aligned}",
+      "confidence": "medium",
+      "source_file": "面向多视图聚类的基于张量的低维表示学习.tex",
+      "source_line": 105
+    },
+    {
+      "id": "E004",
+      "type": "equation",
+      "page": 5,
+      "equation_number": "4",
+      "latex": "\\begin{cases}\\mathcal B_1(:,j,k)=U\\times\\mathcal B(:,j,k),\\\\\\mathcal B_2(i,:,k)=V\\times\\mathcal B_1(i,:,k),\\\\\\mathcal B_3(i,j,:)=W\\times\\mathcal B_2(i,j,:).\\end{cases}",
+      "confidence": "medium",
+      "source_file": "面向多视图聚类的基于张量的低维表示学习.tex",
+      "source_line": 107
+    },
+    {
+      "id": "E005",
+      "type": "equation",
+      "page": 5,
+      "equation_number": "5",
+      "latex": "\\begin{aligned}&\\min_{\\mathcal Z,\\mathcal B,U,V,W}L(\\mathcal Z,\\mathcal B,U,V,W)\\\\&=\\min_{\\mathcal Z,\\mathcal B,U,V,W}\\bigl[L_1(\\mathcal Z\\mid\\mathcal X)+L_2(\\mathcal B,U,V,W\\mid\\mathcal Z)\\bigr],\\end{aligned}",
+      "confidence": "medium",
+      "source_file": "面向多视图聚类的基于张量的低维表示学习.tex",
+      "source_line": 111
+    },
+    {
+      "id": "E006",
+      "type": "equation",
+      "page": 5,
+      "equation_number": "6",
+      "latex": "\\begin{aligned}L(\\mathcal Z,\\mathcal B,U,V,W)={}&\\|\\mathcal X-\\mathcal X*\\mathcal Z\\|_F^2+\\alpha\\|\\mathcal Z\\|_{\\mathrm{FF1}}\\\\&+\\beta\\|\\mathcal Z-\\mathcal B\\times_1U\\times_2V\\times_3W\\|_F^2.\\end{aligned}",
+      "confidence": "medium",
+      "source_file": "面向多视图聚类的基于张量的低维表示学习.tex",
+      "source_line": 113
+    },
+    {
+      "id": "E007",
+      "type": "equation",
+      "page": 5,
+      "equation_number": "7",
+      "latex": "\\min_{\\mathcal Z}\\|\\mathcal X-\\mathcal X*\\mathcal Z\\|_F^2+\\alpha\\|\\mathcal Z\\|_{\\mathrm{FF1}}+\\beta\\|\\mathcal Z-\\mathcal Y\\|_F^2.",
+      "confidence": "medium",
+      "source_file": "面向多视图聚类的基于张量的低维表示学习.tex",
+      "source_line": 122
+    },
+    {
+      "id": "E008",
+      "type": "equation",
+      "page": 5,
+      "equation_number": "8",
+      "latex": "\\begin{aligned}\\min_{\\mathcal P,\\mathcal Z}\\;&\\|\\mathcal X-\\mathcal X*\\mathcal Z\\|_F^2+\\alpha\\|\\mathcal P\\|_{\\mathrm{FF1}}+\\beta\\|\\mathcal Z-\\mathcal Y\\|_F^2\\\\\\text{s.t. }&\\mathcal P=\\mathcal Z.\\end{aligned}",
+      "confidence": "medium",
+      "source_file": "面向多视图聚类的基于张量的低维表示学习.tex",
+      "source_line": 124
+    },
+    {
+      "id": "E009",
+      "type": "equation",
+      "page": 5,
+      "equation_number": "9",
+      "latex": "\\begin{aligned}\\min_{\\mathcal P,\\mathcal Z}\\;&\\|\\mathcal X-\\mathcal X*\\mathcal Z\\|_F^2+\\alpha\\|\\mathcal P\\|_{\\mathrm{FF1}}+\\beta\\|\\mathcal Z-\\mathcal Y\\|_F^2\\\\&+\\langle\\mathcal G,\\mathcal P-\\mathcal Z\\rangle+\\frac\\rho2\\|\\mathcal P-\\mathcal Z\\|_F^2.\\end{aligned}",
+      "confidence": "medium",
+      "source_file": "面向多视图聚类的基于张量的低维表示学习.tex",
+      "source_line": 126
+    },
+    {
+      "id": "E010",
+      "type": "equation",
+      "page": 5,
+      "equation_number": "10",
+      "latex": "\\mathcal P^{\\tau+1}=\\arg\\min_{\\mathcal P}\\alpha\\|\\mathcal P\\|_{\\mathrm{FF1}}+\\frac\\rho2\\|\\mathcal P-\\mathcal A\\|_F^2.",
+      "confidence": "medium",
+      "source_file": "面向多视图聚类的基于张量的低维表示学习.tex",
+      "source_line": 130
+    },
+    {
+      "id": "E011",
+      "type": "equation",
+      "page": 6,
+      "equation_number": "11",
+      "latex": "P_i^{\\tau+1}=\\frac{\\|A_i\\|_F-\\alpha/\\rho}{\\|A_i\\|_F}A_i.",
+      "confidence": "medium",
+      "source_file": "面向多视图聚类的基于张量的低维表示学习.tex",
+      "source_line": 132
+    },
+    {
+      "id": "E012",
+      "type": "equation",
+      "page": 6,
+      "equation_number": "12",
+      "latex": "\\begin{aligned}\\mathcal Z^{\\tau+1}=\\arg\\min_{\\mathcal Z}\\;&\\|\\mathcal X-\\mathcal X*\\mathcal Z\\|_F^2+\\beta\\|\\mathcal Z-\\mathcal Y\\|_F^2\\\\&+\\frac\\rho2\\|\\mathcal Z-\\mathcal Q\\|_F^2.\\end{aligned}",
+      "confidence": "medium",
+      "source_file": "面向多视图聚类的基于张量的低维表示学习.tex",
+      "source_line": 136
+    },
+    {
+      "id": "E013",
+      "type": "equation",
+      "page": 6,
+      "equation_number": "13",
+      "latex": "\\begin{aligned}\\widehat{\\mathcal Z}^{\\tau+1}=\\arg\\min_{\\widehat{\\mathcal Z}}\\;&\\|\\widehat{\\mathcal X}-\\widehat{\\mathcal X}\\odot\\widehat{\\mathcal Z}\\|_F^2\\\\&+\\beta\\|\\widehat{\\mathcal Z}-\\widehat{\\mathcal Y}\\|_F^2+\\frac\\rho2\\|\\widehat{\\mathcal Z}-\\widehat{\\mathcal Q}\\|_F^2.\\end{aligned}",
+      "confidence": "medium",
+      "source_file": "面向多视图聚类的基于张量的低维表示学习.tex",
+      "source_line": 138
+    },
+    {
+      "id": "E014",
+      "type": "equation",
+      "page": 6,
+      "equation_number": "14",
+      "latex": "\\begin{aligned}\\widehat Z^{(v)}_{\\tau+1}=\\arg\\min_{\\widehat Z^{(v)}}\\;&\\|\\widehat X^{(v)}-\\widehat X^{(v)}\\widehat Z^{(v)}\\|_F^2\\\\&+\\beta\\|\\widehat Z^{(v)}-\\widehat Y^{(v)}\\|_F^2\\\\&+\\frac\\rho2\\|\\widehat Z^{(v)}-\\widehat Q^{(v)}\\|_F^2.\\end{aligned}",
+      "confidence": "medium",
+      "source_file": "面向多视图聚类的基于张量的低维表示学习.tex",
+      "source_line": 140
+    },
+    {
+      "id": "E015",
+      "type": "equation",
+      "page": 6,
+      "equation_number": "15",
+      "latex": "\\begin{aligned}\\widehat Z^{(v)}_{\\tau+1}={}&\\left[(\\widehat X^{(v)})^T\\widehat X^{(v)}+\\left(\\beta+\\frac\\rho2\\right)I\\right]^{-1}\\\\&\\cdot\\left[(\\widehat X^{(v)})^T\\widehat X^{(v)}+\\beta\\widehat Y^{(v)}+\\frac\\rho2\\widehat Q^{(v)}\\right].\\end{aligned}",
+      "confidence": "medium",
+      "source_file": "面向多视图聚类的基于张量的低维表示学习.tex",
+      "source_line": 142
+    },
+    {
+      "id": "E016",
+      "type": "equation",
+      "page": 6,
+      "equation_number": "16",
+      "latex": "\\rho^{\\tau+1}=\\min\\{\\gamma\\rho^\\tau,\\rho_{\\max}\\},",
+      "confidence": "medium",
+      "source_file": "面向多视图聚类的基于张量的低维表示学习.tex",
+      "source_line": 146
+    },
+    {
+      "id": "E017",
+      "type": "equation",
+      "page": 6,
+      "equation_number": "17",
+      "latex": "\\mathcal G^{\\tau+1}=\\mathcal G^\\tau+\\rho(\\mathcal P^{\\tau+1}-\\mathcal Z^{\\tau+1}).",
+      "confidence": "medium",
+      "source_file": "面向多视图聚类的基于张量的低维表示学习.tex",
+      "source_line": 147
+    },
+    {
+      "id": "E018",
+      "type": "equation",
+      "page": 6,
+      "equation_number": "18",
+      "latex": "\\max\\bigl\\{|\\mathrm{obj}^{\\tau+1}-\\mathrm{obj}^\\tau|,\\ \\|\\mathcal Z^{\\tau+1}-\\mathcal Z^\\tau\\|_F^2\\bigr\\}\\le\\epsilon.",
+      "confidence": "medium",
+      "source_file": "面向多视图聚类的基于张量的低维表示学习.tex",
+      "source_line": 165
+    },
+    {
+      "id": "E019",
+      "type": "equation",
+      "page": 6,
+      "equation_number": "19",
+      "latex": "\\min_{\\mathcal B,U,V,W}\\|\\mathcal Z-\\mathcal B\\times_1U\\times_2V\\times_3W\\|_F^2.",
+      "confidence": "medium",
+      "source_file": "面向多视图聚类的基于张量的低维表示学习.tex",
+      "source_line": 169
+    },
+    {
+      "id": "E020",
+      "type": "equation",
+      "page": 6,
+      "equation_number": "20",
+      "latex": "\\begin{aligned}\\max_{U,V,W}\\;&\\|\\mathcal Z\\times_1U^T\\times_2V^T\\times_3W^T\\|_F^2\\\\\\text{s.t. }&U^TU=I,\\quad V^TV=I,\\quad W^TW=I.\\end{aligned}",
+      "confidence": "medium",
+      "source_file": "面向多视图聚类的基于张量的低维表示学习.tex",
+      "source_line": 171
+    },
+    {
+      "id": "E021",
+      "type": "equation",
+      "page": 7,
+      "equation_number": "21",
+      "latex": "\\max\\bigl\\{|\\mathrm{obj}^{\\tau+1}-\\mathrm{obj}^\\tau|,\\ \\|H^{\\tau+1}-H^\\tau\\|_F^2\\bigr\\}\\le\\epsilon.",
+      "confidence": "medium",
+      "source_file": "面向多视图聚类的基于张量的低维表示学习.tex",
+      "source_line": 175
+    },
+    {
+      "id": "E022",
+      "type": "equation",
+      "page": 10,
+      "equation_number": "22",
+      "latex": "\\text{相对提升}=\\frac{\\mathrm{NMI}_1-\\mathrm{NMI}_2}{\\mathrm{NMI}_2}.",
+      "confidence": "medium",
+      "source_file": "面向多视图聚类的基于张量的低维表示学习.tex",
+      "source_line": 232
+    }
+  ],
+  "assets": [
+    {
+      "id": "fig1",
+      "type": "figure",
+      "page": 2,
+      "bbox": [
+        49,
+        58,
+        564,
+        178
+      ],
+      "image_path": "assets/fig1.png"
+    },
+    {
+      "id": "fig2",
+      "type": "figure",
+      "page": 2,
+      "bbox": [
+        312,
+        230,
+        564,
+        337
+      ],
+      "image_path": "assets/fig2.png"
+    },
+    {
+      "id": "fig3",
+      "type": "figure",
+      "page": 9,
+      "bbox": [
+        49,
+        58,
+        564,
+        177
+      ],
+      "image_path": "assets/fig3.png"
+    },
+    {
+      "id": "fig4",
+      "type": "figure",
+      "page": 9,
+      "bbox": [
+        49,
+        208,
+        564,
+        326
+      ],
+      "image_path": "assets/fig4.png"
+    },
+    {
+      "id": "fig5",
+      "type": "figure",
+      "page": 10,
+      "bbox": [
+        49,
+        265,
+        301,
+        393
+      ],
+      "image_path": "assets/fig5.png"
+    },
+    {
+      "id": "fig6",
+      "type": "figure",
+      "page": 10,
+      "bbox": [
+        312,
+        268,
+        564,
+        337
+      ],
+      "image_path": "assets/fig6.png"
+    },
+    {
+      "id": "fig7",
+      "type": "figure",
+      "page": 13,
+      "bbox": [
+        49,
+        58,
+        301,
+        211
+      ],
+      "image_path": "assets/fig7.png"
+    },
+    {
+      "id": "fig8",
+      "type": "figure",
+      "page": 13,
+      "bbox": [
+        49,
+        250,
+        301,
+        310
+      ],
+      "image_path": "assets/fig8.png"
+    },
+    {
+      "id": "fig9",
+      "type": "figure",
+      "page": 13,
+      "bbox": [
+        49,
+        368,
+        301,
+        430
+      ],
+      "image_path": "assets/fig9.png"
+    },
+    {
+      "id": "fig10",
+      "type": "figure",
+      "page": 14,
+      "bbox": [
+        49,
+        58,
+        564,
+        430
+      ],
+      "image_path": "assets/fig10.png"
+    },
+    {
+      "id": "fig11",
+      "type": "figure",
+      "page": 15,
+      "bbox": [
+        49,
+        201,
+        301,
+        292
+      ],
+      "image_path": "assets/fig11.png"
+    },
+    {
+      "id": "table2",
+      "type": "table",
+      "page": 7,
+      "bbox": [
+        311,
+        87,
+        564,
+        179
+      ],
+      "image_path": "assets/table2.png"
+    },
+    {
+      "id": "table3",
+      "type": "table",
+      "page": 9,
+      "bbox": [
+        84,
+        384,
+        527,
+        538
+      ],
+      "image_path": "assets/table3.png"
+    },
+    {
+      "id": "table4",
+      "type": "table",
+      "page": 10,
+      "bbox": [
+        77,
+        88,
+        532,
+        242
+      ],
+      "image_path": "assets/table4.png"
+    },
+    {
+      "id": "table5",
+      "type": "table",
+      "page": 11,
+      "bbox": [
+        84,
+        88,
+        527,
+        232
+      ],
+      "image_path": "assets/table5.png"
+    },
+    {
+      "id": "table6",
+      "type": "table",
+      "page": 11,
+      "bbox": [
+        83,
+        275,
+        526,
+        419
+      ],
+      "image_path": "assets/table6.png"
+    },
+    {
+      "id": "table7",
+      "type": "table",
+      "page": 11,
+      "bbox": [
+        81,
+        462,
+        527,
+        606
+      ],
+      "image_path": "assets/table7.png"
+    },
+    {
+      "id": "table8",
+      "type": "table",
+      "page": 12,
+      "bbox": [
+        82,
+        88,
+        528,
+        232
+      ],
+      "image_path": "assets/table8.png"
+    },
+    {
+      "id": "table9",
+      "type": "table",
+      "page": 12,
+      "bbox": [
+        67,
+        275,
+        545,
+        445
+      ],
+      "image_path": "assets/table9.png"
+    },
+    {
+      "id": "table10",
+      "type": "table",
+      "page": 12,
+      "bbox": [
+        64,
+        488,
+        546,
+        658
+      ],
+      "image_path": "assets/table10.png"
+    },
+    {
+      "id": "table11",
+      "type": "table",
+      "page": 14,
+      "bbox": [
+        144,
+        508,
+        468,
+        612
+      ],
+      "image_path": "assets/table11.png"
+    },
+    {
+      "id": "table12",
+      "type": "table",
+      "page": 15,
+      "bbox": [
+        80,
+        87,
+        530,
+        182
+      ],
+      "image_path": "assets/table12.png"
+    }
+  ],
+  "glossary": [
+    {
+      "english": "multi-view clustering",
+      "chinese": "多视图聚类"
+    },
+    {
+      "english": "subspace clustering",
+      "chinese": "子空间聚类"
+    },
+    {
+      "english": "affinity matrix",
+      "chinese": "亲和矩阵"
+    },
+    {
+      "english": "self-expressive tensor",
+      "chinese": "自表达张量"
+    },
+    {
+      "english": "representation tensor",
+      "chinese": "表示张量"
+    },
+    {
+      "english": "low-rank",
+      "chinese": "低秩"
+    },
+    {
+      "english": "Tucker decomposition",
+      "chinese": "Tucker 分解"
+    },
+    {
+      "english": "t-product",
+      "chinese": "t 积"
+    },
+    {
+      "english": "adaptive neighbor",
+      "chinese": "自适应邻居"
+    },
+    {
+      "english": "outlier",
+      "chinese": "离群点"
+    },
+    {
+      "english": "alternating direction method of multipliers",
+      "chinese": "交替方向乘子法（ADMM）"
+    },
+    {
+      "english": "higher-order orthogonal iteration",
+      "chinese": "高阶正交迭代（HOOI）"
+    },
+    {
+      "english": "consensus principle",
+      "chinese": "一致性原则"
+    },
+    {
+      "english": "complementary principle",
+      "chinese": "互补性原则"
+    },
+    {
+      "english": "adjusted Rand index",
+      "chinese": "调整兰德指数"
+    },
+    {
+      "english": "core tensor",
+      "chinese": "核心张量"
+    },
+    {
+      "english": "mode-m unfolding",
+      "chinese": "模 m 展开"
+    }
+  ],
+  "translation_file": "面向多视图聚类的基于张量的低维表示学习.tex",
+  "translation_sections": [
+    {
+      "title": "引言",
+      "line": 37
+    },
+    {
+      "title": "相关工作",
+      "line": 51
+    },
+    {
+      "title": "基于张量的表示学习",
+      "line": 68
+    },
+    {
+      "title": "预备知识",
+      "line": 69
+    },
+    {
+      "title": "自表达张量学习",
+      "line": 85
+    },
+    {
+      "title": "低维表示学习",
+      "line": 101
+    },
+    {
+      "title": "优化算法",
+      "line": 120
+    },
+    {
+      "title": "实验结果与讨论",
+      "line": 195
+    },
+    {
+      "title": "数据集",
+      "line": 197
+    },
+    {
+      "title": "实验方法",
+      "line": 209
+    },
+    {
+      "title": "结果与讨论",
+      "line": 219
+    },
+    {
+      "title": "结论",
+      "line": 269
+    }
+  ]
+}

@@ -1,0 +1,557 @@
+\documentclass[UTF8, twocolumn]{ctexart}
+\usepackage{amsmath, amssymb, amsfonts}
+\usepackage{graphicx}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{geometry}
+\usepackage{amsthm}
+\usepackage{algorithm}
+\usepackage{algorithmicx}
+\usepackage{algpseudocode}
+\usepackage{ulem}
+\usepackage{array}
+\usepackage{multirow}
+\usepackage{float}      % 若使用 [H] 表格位置参数
+\usepackage{rotating}   % 若使用 sidewaystable 环境（可选）
+\usepackage{amsmath,amssymb}
+\usepackage{amsthm}
+\usepackage{graphicx}
+\usepackage{amsmath}
+\usepackage{mathtools}
+
+% 定义定理类环境
+\newtheorem{definition}{定义}
+\newtheorem{theorem}{定理}
+\newtheorem{proposition}{命题}
+\newtheorem{corollary}{推论}
+
+% 定义 remark 环境（不带编号）
+\theoremstyle{remark}
+\newtheorem*{remark}{注}
+
+\usepackage{amsthm}
+
+\geometry{a4paper, margin=2.5cm}
+\DeclareMathOperator{\fold}{fold}
+\DeclareMathOperator{\bcirc}{bcirc}
+\DeclareMathOperator{\unfold}{unfold}
+
+
+\title{面向多视图子空间聚类的加权低秩张量表示}
+\date{}   % 清除日期
+\begin{document}
+	
+	\maketitle
+	
+	\begin{abstract}
+		多视图聚类已被深入探索，因为视图之间的兼容信息和互补信息能够被很好地捕获。近年来，基于低秩张量表示的方法通过挖掘多个视图之间的高阶相关性，有效提高了聚类性能。然而，大多数此类方法通常通过展开矩阵核范数之和来表示自表示张量的低秩结构，这可能导致张量结构中的信息损失。此外，所有视图中的有效信息量并不一致，将它们对聚类的贡献同等对待是不合理的。为了解决上述问题，我们提出了一种新的用于多视图子空间聚类的加权低秩张量表示（WLTRT）方法。该方法通过 Tucker 分解对表示张量的低秩结构进行编码，并对核心张量加权，以保留各视图的主要信息。在增广拉格朗日方法框架下，设计了一种迭代算法来求解 WLTRT 方法。在四个真实数据库上的数值研究证明，WLTRT 优于八种最先进的聚类方法。
+	\end{abstract}
+	
+	\noindent\textbf{关键词：}聚类；低秩张量表示；子空间聚类；Tucker 分解；多视图聚类
+	
+	\section{引言}
+	
+	信息技术的进步引发了多视图特征洪流，使得数据能够由多个视图来描述。例如，一篇文章可以用多种语言表达；一幅图像可以由颜色、边缘和纹理来表征。多视图特征不仅包含兼容信息，还提供互补信息，从而提升数据分析的性能。最近，[1] 应用多视图二值学习从多个视图中获取补充信息。[2] 提出了一种通过自加权学习的核化多视图子空间分析方法。由于缺乏标签，利用多个视图进行聚类已成为一个热门研究方向 [3]。
+	
+	过去几十年中，大量聚类方法被提出。最经典的聚类方法是 k-means 方法 [4-6]。然而，由于它基于原始特征的距离，并且容易受到离群点和噪声的影响，因此无法保证聚类准确性。许多研究者指出，子空间聚类方法能够有效克服上述问题。作为一种有前景的技术，子空间聚类旨在通过假设每个数据点可以表示为其他样本的线性组合，从而在不同子空间中发现簇 [7]。基于子空间聚类的方法大致可以分为三类：矩阵分解方法 [8-11]、统计方法 [12] 和谱聚类方法 [7,13,14]。基于矩阵分解的子空间聚类方法对数据矩阵进行低秩矩阵分解以实现聚类，但它们仅适用于无噪声数据矩阵，因而泛化能力不足。尽管基于统计的子空间聚类方法能够较好地处理离群点或噪声的影响，但其聚类性能也受到子空间数量的影响，这阻碍了其实际应用。目前，基于谱聚类的子空间聚类方法被广泛使用，因为它们能够很好地处理带有噪声和离群点的高维数据。其中，两个代表性示例是稀疏子空间聚类（SSC）[13] 和低秩表示（LRR）[7]，它们分别通过获得数据集的稀疏或低秩线性表示来实现聚类。当面对多视图特征时，SSC 和 LRR 不能很好地发现它们之间的高度相关性。为克服这一局限，Xia 等人 [15] 将 LRR 应用于多视图聚类，学习一个低秩转移概率矩阵，作为标准马尔可夫链聚类方法的输入。考虑到样本中不同类型的噪声，Najafi 等人 [16] 将低秩近似与误差学习相结合，以消除噪声和离群点。[17] 中的工作同时使用低秩和稀疏约束进行多视图聚类。它们的一个共同局限是，上述方法仅捕获不同视图之间的成对相关性。考虑到多个视图可能存在高阶相关性，Zhang 等人 [3] 提出了一种低秩张量约束正则化的多视图子空间聚类方法。[18] 中的研究受 [3] 启发，引入超拉普拉斯约束以保持数据的几何结构。与大多数基于矩阵的方法 [15,17] 相比，基于张量的多视图聚类方法取得了令人满意的结果，这表明数据的高阶相关性不可或缺。上述方法通过展开矩阵核范数对构建的自表示张量施加低秩约束。遗憾的是，这种秩和张量范数对于一般张量缺乏明确的物理意义 [19]。
+	
+	本文提出了用于多视图子空间聚类的加权低秩张量表示（WLTRT）方法。与上述基于张量的方法 [3,18] 类似，WLTRT 仍将所有视图的自表示矩阵堆叠为一个表示张量，然后对其施加低秩约束，以获得多个视图之间的高阶相关性。与它们不同的是，我们利用经典的 Tucker 分解来编码低秩特性，该分解将表示张量分解为一个核心张量和三个因子矩阵。考虑到不同视图所包含的信息可能部分不同，并且视图之间的互补信息对聚类的贡献不同，所提出的 WLTRT 对奇异值进行不同处理，以提升聚类能力。本文的主要贡献总结如下：
+	
+	\begin{enumerate}
+		\item 我们提出了一种用于多视图子空间聚类的加权低秩张量表示（WLTRT）方法，其中所有表示矩阵被存储为一个具有两个空间模式和一个视图模式的表示张量。
+		\item 使用 Tucker 分解计算表示张量的核心张量，并施加低秩约束以捕获多个视图之间的高阶相关性并去除冗余信息。WLTRT 对核心张量中的奇异值赋予不同权重，以不同方式处理奇异值。
+		\item 基于增广拉格朗日乘子法，我们设计了一种迭代算法来求解所提出的 WLTRT 模型，并在四个具有挑战性的数据库上进行实验，以验证 WLTRT 方法相对于八种最先进的单视图和多视图聚类方法的优越性。
+	\end{enumerate}
+	
+	本文其余部分组织如下。第2节总结本文涉及的符号、基本定义和子空间聚类的相关内容。第3节介绍所提出的 WLTRT 模型，并设计迭代算法求解。第4节报告大量实验和模型分析。第5节总结本文结论。
+	
+	\section{相关工作}
+	
+	本节旨在介绍本文所使用的符号、基本定义以及子空间聚类方法的框架。
+	
+	\subsection{符号说明}
+	
+	对于三阶张量，我们使用粗体书法字母（例如 \(\mathcal{X}\)）表示。矩阵和向量分别使用大写字母（例如 \(X\)）和小写字母（例如 \(x\)）表示。张量和矩阵的元素分别定义为 \(\mathcal{X}_{ijk}\) 和 \(x_{ij}\)。矩阵 \(X\) 的 \(l_{2,1}\) 范数定义为
+	\[
+	\|X\|_{l_{2,1}}=\sum_i\sqrt{\sum_j|x_{ij}|^2}=\sum_i\|x_{ij}\|_2,
+	\]
+	其中 \(x_{ij}\) 表示 \(X\) 的第 \(j\) 个列向量。矩阵 \(X\) 的 Frobenius 范数定义为
+	\[
+	\|X\|_F=\sqrt{\sum_{ij}|x_{ij}|^2}.
+	\]
+	我们将第 \(i\) 个水平、侧向和正面切片分别表示为 \(\mathcal{X}(i,:,:)\)、\(\mathcal{X}(:,i,:)\)、\(\mathcal{X}(:,:,i)\)。张量的 Frobenius 范数和 \(\mathcal{L}_1\) 范数分别为
+	\[
+	\|\mathcal{X}\|_F=\sqrt{\sum_{ijk}|\mathcal{X}_{ijk}|^2},
+	\qquad
+	\|\mathcal{X}\|_1=\sum_{ijk}|\mathcal{X}_{ijk}|.
+	\]
+	对于三阶张量 \(\mathcal{X}\in\mathbb{R}^{n_1\times n_2\times n_3}\)，\(\mathcal{X}\) 的 Tucker 分解为
+	\[
+	\mathcal{X}=\mathcal{S}\times_1 U_1\times_2 U_2\times_3 U_3.
+	\]
+	其中，\(\mathcal{S}\in\mathbb{R}^{n_1\times n_2\times n_3}\) 是核心张量，\(U_i\in\mathbb{R}^{n_i\times n_i}\)（\(i=1,2,3\)）是正交因子矩阵。Tucker 分解将被用来刻画表示张量的低秩特性。
+	
+	\subsection{子空间聚类}
+	
+	子空间聚类是处理高维数据聚类的一种有效方法。它将原始特征空间划分为若干子空间，然后对每个子空间施加约束以构造相似度矩阵。假设 \(X=[x_1,x_2,\dots,x_n]\in\mathbb{R}^{d\times n}\) 是包含 \(n\) 个样本的特征矩阵，\(d\) 表示一个样本的维度。基于 LRR 的子空间聚类模型表示如下：
+	
+	\begin{equation}
+		\begin{array}{rl}
+			\min_{Z,E} & \|Z\|_*+\beta\|E\|_{2,1}\\
+			\mathrm{s.t.} & X=XZ+E,
+		\end{array}
+		\tag{1}
+	\end{equation}
+	
+	其中 \(\|Z\|_*\) 表示核范数，即 \(Z\) 的所有奇异值之和。该模型取得了良好的聚类效果，因为自表示矩阵 \(Z\) 表示样本之间的相关性，便于获得最终相似度矩阵
+	\[
+	C=\frac{|Z|+|Z^T|}{2}.
+	\]
+	然而，上述 LRR 方法仅适用于单视图聚类。对于具有 \(V\) 个视图的数据集 \(\{X^{(v)}\}_{v=1}^{V}\)，有效的单视图聚类方法通常被扩展为多视图聚类：
+	
+	\begin{equation}
+		\begin{array}{rl}
+			\min_{Z,E^{(v)}} & \|Z\|_*+\beta\displaystyle\sum_{v=1}^{V}\|E^{(v)}\|_{2,1}\\[6pt]
+			\mathrm{s.t.} & X^{(v)}=X^{(v)}Z+E^{(v)},\quad (v=1,2,\dots,V),
+		\end{array}
+		\tag{2}
+	\end{equation}
+	
+	基于 LRR 的多视图方法不仅提高了聚类准确性，还能够从多个角度检测离群点 [20]。然而，随着特征视图的增加，上述模型在融合高维数据视图时不可避免地会遭受信息损失。因此，迫切需要探索高效的聚类方法。
+	
+	\section{加权低秩张量表示模型}
+	
+	在本节中，我们首先介绍一种已有的基于张量的多视图聚类方法，然后提出一种新的加权低秩张量表示（WLTRT）方法。最后，通过增广拉格朗日乘子（ALM）方法求解 WLTRT。
+	
+	\subsection{模型构建}
+	
+	为了充分利用多个视图之间的兼容信息和互补信息，Zhang 等人 [3] 使用 LRR 进行基于张量的多视图聚类。其主要过程是将每个视图的自表示矩阵堆叠为三阶表示张量的正面切片，并对其施加低秩约束。整个模型公式如下：
+	
+	\begin{equation}
+		\begin{array}{rl}
+			\min\limits_{Z,E} & \|Z\|_*+\beta\|E\|_{2,1}\\
+			\mathrm{s.t.} & X^{(v)}=X^{(v)}Z^{(v)}+E^{(v)},\quad (v=1,2,\dots,V),\\
+			& \mathcal{Z}=\Phi(Z^{(1)},Z^{(2)},\dots,Z^{(V)}),\\
+			& E=[E^{(1)};E^{(2)};\dots;E^{(V)}],
+		\end{array}
+		\tag{3}
+	\end{equation}
+	
+	其中张量核范数直接由矩阵核范数扩展而来：
+	\[
+	\|Z\|_*=\sum_{m=1}^{3}\xi_m\|Z_{(m)}\|_*,
+	\]
+	\(Z_{(m)}\) 是沿第 \(m\) 个模式展开的矩阵，\(\xi_m\) 是满足 \(\sum_{m=1}^{3}\xi_m=1,\ \xi_m>0\) 的常数。然而，这种秩和张量范数对于一般张量缺乏明确的物理意义 [19]。此外，每个视图所包含的有意义信息并不完全相等，因此使用相同权重惩罚张量核范数中 \(Z_{(m)}\) 的奇异值是不合理的。为了克服这些局限，我们提出了一种新的加权低秩张量表示（WLTRT）方法，该方法使用 Tucker 分解简化张量核范数的计算，并对核心张量赋予不同权重，以利用不同视图中的主要信息。所提出的 WLTRT 公式如下：
+	
+	\begin{equation}
+		\resizebox{\linewidth}{!}{$
+			\begin{array}{rl}
+				\min\limits_{\mathcal{Z},S,E^{(v)},Z^{(v)},\dots} & \|\mathcal{Z}-S\times_1U_1\times_2U_2\times_3U_3\|_F^2+\alpha\|\omega\circ S\|_1+\beta\|E\|_{2,1}\\[4pt]
+				\mathrm{s.t.} & X^{(v)}=X^{(v)}Z^{(v)}+E^{(v)},\quad (v=1,2,\dots,V),\\
+				& \mathcal{Z}=\Phi(Z^{(1)},Z^{(2)},\dots,Z^{(V)}),\\
+				& E=[E^{(1)};E^{(2)};\dots;E^{(V)}],
+			\end{array}
+			$}
+		\tag{4}
+	\end{equation}
+	
+	其中 \(\omega=c/(|\sigma(Z)|+\epsilon)\)，\(c\) 和 \(\epsilon\) 为常数。\(\alpha\) 和 \(\beta\) 是两个非负参数。WLTRT 模型由三部分组成：第一项通过 Tucker 分解获得核心张量；第二项对核心张量加权以保留主要特征信息，并使用 \(l_1\) 范数编码自表示张量的低秩结构；由于误差是样本特定的，第三项使用 \(l_{2,1}\) 范数促使列稀疏并消除噪声和离群点。
+	
+	\subsection{WLTRT 的优化}
+	
+	在本节中，我们旨在使用 ALM 求解式 (4) 中提出的 WLTRT 模型。由于变量 \(Z\) 同时出现在目标函数和约束条件中，直接求解所提出的 WLTRT 模型较为困难。为解决此问题，我们使用变量分裂技术并引入一个辅助张量变量 \(Y\)。因此，式 (4) 可转化为以下形式：
+	
+	\begin{equation}
+		\resizebox{\linewidth}{!}{$
+			\begin{array}{rl}
+				\min\limits_{\mathcal{Z},S,E,U_1,U_2,U_3} & \|\mathcal{Z}-S\times_1U_1\times_2U_2\times_3U_3\|_F^2+\alpha\|\omega\circ S\|_1+\beta\|E\|_{2,1}\\[4pt]
+				\mathrm{s.t.} & X^{(v)}=X^{(v)}Y^{(v)}+E^{(v)},\quad (v=1,2,\dots,V),\\
+				& \mathcal{Z}=\Phi(Z^{(1)},Z^{(2)},\dots,Z^{(v)}),\\
+				& E=[E^{(1)};E^{(2)};\dots;E^{(v)}],
+			\end{array}
+			$}
+		\tag{5}
+	\end{equation}
+	
+	相应地，式 (5) 中约束模型的增广拉格朗日函数为
+	
+	\begin{equation}
+		\resizebox{\linewidth}{!}{$
+			\begin{array}{rl}
+				\mathcal{L}(\mathcal{Z},Y,S,E;U_1,U_2,U_3,\Theta,\Pi,\rho)
+				= & \|\mathcal{Z}-S\times_1U_1\times_2U_2\times_3U_3\|_F^2+\alpha\|\omega\circ S\|_1+\beta\|E\|_{2,1}\\[4pt]
+				& +\dfrac{\rho}{2}\Bigg(\sum_{v=1}^{V}\left\|X^{(v)}-X^{(v)}Y^{(v)}-E^{(v)}+\dfrac{\Theta^{(v)}}{\rho}\right\|_F^2
+				+\left\|\mathcal{Z}-Y+\dfrac{\Pi}{\rho}\right\|_F^2\Bigg),
+			\end{array}
+			$}
+		\tag{6}
+	\end{equation}
+	
+	其中 \(\Theta\) 和 \(\Pi\) 是拉格朗日乘子，\(\rho>0\) 是惩罚参数。然后，通过固定其他变量来迭代更新每个变量。详细迭代过程如下：
+	
+	更新自表示张量 \(\mathcal{Z}\)：当其他变量固定时，\(\mathcal{Z}\) 可通过下式更新：
+	
+	\begin{equation}
+		\resizebox{\linewidth}{!}{$
+			\mathcal{Z}'=\arg\min_{\mathcal{Z}}\|\mathcal{Z}-S\times_1U_1\times_2U_2\times_3U_3\|_F^2
+			+\dfrac{\rho}{2}\left\|\mathcal{Z}-Y+\dfrac{\Pi}{\rho}\right\|_F^2.
+			$}
+		\tag{7}
+	\end{equation}
+	
+	\begin{equation}
+		\mathcal{Z}^*=\dfrac{2S\times_1U_1\times_2U_2\times_3U_3+\rho Y-\Pi}{2+\rho}.
+		\tag{8}
+	\end{equation}
+	
+	更新辅助变量 \(Y^{(v)}\)：固定其他变量更新辅助变量 \(Y^{(v)}\) 等价于优化
+	
+	\begin{equation}
+		\resizebox{\linewidth}{!}{$
+			\begin{array}{rl}
+				Y^{(v)*}=\arg\min\limits_{Y^{(v)}} & \dfrac{\rho}{2}\Bigg(\left\|X^{(v)}-X^{(v)}Y^{(v)}-E^{(v)}+\dfrac{\Theta^v}{\rho}\right\|_F^2
+				+\left\|Z^{(v)}-Y^{(v)}+\dfrac{\Pi^{(v)}}{\rho}\right\|_F^2\Bigg).
+			\end{array}
+			$}
+		\tag{9}
+	\end{equation}
+	
+	将式 (9) 的导数置零，可得 \(Y^{(v)*}\) 的闭式解：
+	
+	\begin{equation}
+		\resizebox{\linewidth}{!}{$
+			\begin{array}{rl}
+				Y^{(v)*}= & (\rho I+\rho X^{(v)T}X^{(v)})^{-1}\\
+				& \times(\rho X^{(v)T}X^{(v)}-\rho X^{(v)T}E^{(v)}+X^{(v)T}\Theta^v+\rho Z^{(v)}+\Pi^{(v)}).
+			\end{array}
+			$}
+		\tag{10}
+	\end{equation}
+	
+	更新核心张量 \(S\)：固定其他变量，更新 \(S\) 的子问题可写为
+	
+	\begin{equation}
+		S^*=\arg\min_S\|\mathcal{Z}-S\times_1U_1\times_2U_2\times_3U_3\|_F^2+\alpha\|\omega\circ S\|_1.
+		\tag{11}
+	\end{equation}
+	
+	根据 [21]，式 (11) 可重写为
+	
+	\begin{equation}
+		S^*=\arg\min_S\|S-O\|_F^2+\alpha\|\omega\circ S\|_1,
+		\tag{12}
+	\end{equation}
+	
+	其中 \(O=\mathcal{Z}\times_1U_1^T\times_2U_2^T\times_3U_3^T\)。闭式解 \(S^*\) 如下：
+	
+	\begin{equation}
+		S^*=\mathrm{sign}(O)\max(|O|-\omega\alpha/2,0).
+		\tag{13}
+	\end{equation}
+	
+	更新误差矩阵 \(E\)：与子问题 \(\mathcal{Z}\)、\(Y^{(v)}\) 和 \(S\) 类似，子问题 \(E\) 表示为：
+	
+	\begin{equation}
+		\resizebox{\linewidth}{!}{$
+			\begin{array}{rl}
+				E^*= & \arg\min\limits_E\beta\|E\|_{1,1}
+				+\dfrac{\rho}{2}\left(\sum_{i=1}^{M}\left\|X^{(v)}-X^{(v)}Y^{(v)}-E^{(v)}+\dfrac{\Theta^{(v)}}{\rho}\right\|_F^2\right)\\
+				= & \arg\min\limits_E\dfrac{\beta}{\rho}\|E\|_{1,1}+\dfrac{1}{2}\|E-F\|_F^2,
+			\end{array}
+			$}
+		\tag{14}
+	\end{equation}
+	
+	其中 \(F\) 表示将矩阵 \(X^{(v)}-X^{(v)}Y^{(v)}+(1/\rho)\Theta^v\) 沿列方向垂直拼接得到的矩阵。最优解 \(E^*\) 的第 \(j\) 列可由下式获得：
+	
+	\begin{equation}
+		\resizebox{\linewidth}{!}{$
+			E^*(:,j)=
+			\left\{
+			\begin{array}{ll}
+				\dfrac{\|F(:,j)\|_2-\dfrac{\beta}{\rho}}{\|F(:,j)\|_2}F(:,j), & \text{若}\ \dfrac{\beta}{\rho}<\|F(:,j)\|_2;\\[8pt]
+				0, & \text{否则}.
+			\end{array}
+			\right.
+			$}
+		\tag{15}
+	\end{equation}
+	
+	更新拉格朗日乘子 \(\Theta,\Pi\) 和惩罚参数 \(\rho\)：拉格朗日乘子 \(\Theta,\Pi\) 和惩罚参数 \(\rho\) 可通过下式更新：
+	
+	\begin{equation}
+		\left\{
+		\begin{array}{l}
+			\Theta^{v*}=\Theta^v+\rho\big(X^{(v)}-X^{(v)}Y^{(v)}-E^{(v)}\big);\\
+			\Pi^{v*}=\Pi+\rho(\mathcal{Z}-\mathcal{Y});\\
+			\rho^*=\min\{\lambda^*\rho,\rho_{\max}\},
+		\end{array}
+		\right.
+		\tag{16}
+	\end{equation}
+	
+	其中 \(\lambda>0\) 用于加速收敛 [22]。为增加 \(\rho\)，我们设 \(\beta=1.5\)，\(\rho_{\max}\) 是惩罚参数 \(\rho\) 的最大值。WLTRT 算法总结于算法 1。
+	
+	\begin{algorithm}[t]
+		\caption{用于多视图子空间聚类的 WLTRT}
+		\textbf{输入：} 多视图特征 \(\{X^{(v)},v=1,2,\dots,V\}\)，参数 \(\alpha,\lambda,\epsilon\)\\
+		\textbf{初始化：} \(\mathcal{Z},S,E,\Theta_1,\Pi_1\) 初始化为 \(\mathbf{0}\)，\(\rho_1=10^{-3}\)，\(\beta=1.5\)，\(tol=10^{-7}\)，\(t=1\)
+		\begin{algorithmic}[1]
+			\While{未收敛}
+			\State 根据式 (8) 更新 \(\mathcal{Z}_{t+1}\)；
+			\State 根据式 (10) 更新 \(Y_{t+1}^{(v)}\)；
+			\State 根据式 (13) 更新 \(S_{t+1}\)；
+			\State 根据式 (15) 更新 \(E_{t+1}\)；
+			\State 根据式 (16) 更新 \(\Theta_{t+1}^{(v)}\)、\(\Pi_{t+1}\) 和 \(\rho_{t+1}\)；
+			\State 检查收敛条件：
+			\State \(\|X^{(v)}-X^{(v)}Y^{(v)}-E^{(v)}\|_\infty\le tol,\ \|Y^{(v)}-Z^{(v)}\|_\infty\le tol\)；
+			\EndWhile
+			\State \textbf{输出：} \(\mathcal{Z}^*\) 和 \(\mathcal{Y}^*\)
+		\end{algorithmic}
+	\end{algorithm}
+	
+	\section{实验结果}
+	
+	在本节中，我们在四个真实数据库上进行实验，并与八种最先进的方法进行比较，以验证所提出的 WLTRT 的有效性。此外，我们还报告了所提出的 WLTRT 方法在参数选择和收敛性能方面的详细分析。
+	
+	\subsection{实验设置}
+	
+	\begin{table}[htbp]
+		\centering
+		\caption{四个真实多视图数据库的信息。}
+		\label{tab:datasets}
+		\resizebox{\linewidth}{!}{%
+			\begin{tabular}{llcccccccc}
+				\toprule
+				类别 & 数据库 & 实例数 & 簇数 & 视图 1 & 视图 2 & 视图 3 & 视图 4 & 视图 5 \\
+				\midrule
+				新闻故事 & BBC4view & 685 & 5 & 4659d & 4633d & 4655d & 4684d & — \\
+				人脸图像 & BBCSport & 544 & 5 & 3183d & 3203d & — & — & — \\
+				手写数字 & ORL & 400 & 40 & 4096d & 3304d & 6750d & — & — \\
+				& UCI-3views & 2000 & 10 & 240d & 76d & 6d & — & — \\
+				\bottomrule
+			\end{tabular}%
+		}
+	\end{table}
+
+	（1）数据集：我们在三类数据库上评估 WLTRT 的性能：新闻故事（BBC4view、BBCSport）、人脸图像（ORL）、手写数字（UCI-3views）。BBC4view 包含 685 篇文档，BBCSport 包含 544 篇文档，均属于 5 个簇。我们分别使用 4 个和 2 个特征来构建多视图数据。ORL 包含 400 张人脸图像，共 40 个簇。我们在 ORL 数据库上使用 3 个特征进行聚类，即 4096 维（dimension，d）强度、3304 维 LBP 和 6750 维 Gabor。UCI-3views 包含 2000 个实例，共 10 个簇。对于 UCI-3views 数据库，我们采用 240 维傅里叶系数、76 维像素均值和 6 维形态特征来构建 3 个视图。ORL 和 UCI-3views 的一些示例如图 1 所示。表 1 总结了这四个数据库的统计信息。
+	
+	\begin{figure}[htbp]
+		\centering
+		\includegraphics[width=0.95\linewidth]{fig1}
+		\caption{(A) ORL 和 (B) UCI-3views 数据库的样本。}
+		\label{fig:orl_uci_samples}
+	\end{figure}
+
+	（2）对比方法：我们将 WLTRT 与八种最先进的方法进行比较，包括三种单视图聚类方法和五种多视图聚类方法。单视图聚类方法：SSC [13]、LRR [7] 和 LSR [23]，它们分别使用核范数、\(l_1\) 范数和最小二乘回归来学习自表示矩阵。多视图聚类方法：RMSC [15]：RMSC 利用低秩和稀疏矩阵分解来学习共享转移概率矩阵；LT-MSC [3]：LT-MSC 是第一个通过张量核范数约束学习表示张量的基于张量的多视图聚类方法；MLAN [24]：MLAN 同时使用自适应邻居进行聚类和局部结构学习；GMC [25]：GMC 是一种基于图的多视图聚类方法；AWP [26]：AWP 是一种通过自适应加权 Procrustes 进行多视图聚类的方法；SMSC [27]：SMSC 使用非负嵌入和谱嵌入进行多视图聚类。
+	
+	（3）评价指标：我们使用六种流行的聚类指标，包括准确率（ACC）、归一化互信息（NMI）、调整兰德指数（AR）、F-score、精确率（Precision）和召回率（Recall），以全面评估聚类性能。所有评价指标的值越接近 1，聚类结果越好。每个实验运行 10 次，并报告其平均性能。
+	
+	\subsection{实验结果}
+	
+	表 2-5 报告了所有对比方法在四个数据库上的聚类性能。最佳结果用粗体标出，第二好的结果用下划线标出。从四个表中，我们可以得出以下结论：总体而言，所提出的 WLTRT 方法在所有数据库上取得了优于或与所有竞争方法相当的结果。特别是在 BBC4view 数据库上，WLTRT 方法在六项指标上均优于所有竞争方法。就 ACC 指标而言，所提出的 WLTRT 在所有数据集上均高于所有方法。特别地，WLTRT 方法在大多数情况下优于单视图聚类方法 SSC、LRR、LSR。这是因为多视图聚类方法充分捕获了多个视图之间的互补信息。以上结论验证了所提出的 WLTRT 方法的有效性。
+	
+	\begin{table}[htbp]
+		\centering
+		\caption{ORL 数据库上的聚类结果。}
+		\label{tab:orl}
+		\resizebox{\linewidth}{!}{%
+			\begin{tabular}{lcccccc}
+				\toprule
+				方法 & ACC & NMI & AR & F-score & 精确率 & 召回率 \\
+				\midrule
+				SSC     & 0.765 \(\pm\) 0.008 & 0.893 \(\pm\) 0.007 & 0.694 \(\pm\) 0.013 & 0.682 \(\pm\) 0.012 & 0.673 \(\pm\) 0.007 & 0.764 \(\pm\) 0.005 \\
+				LRR     & 0.773 \(\pm\) 0.003 & 0.895 \(\pm\) 0.006 & 0.724 \(\pm\) 0.020 & 0.731 \(\pm\) 0.004 & 0.701 \(\pm\) 0.001 & 0.754 \(\pm\) 0.002 \\
+				LSR     & 0.787 \(\pm\) 0.029 & 0.904 \(\pm\) 0.010 & 0.719 \(\pm\) 0.026 & 0.726 \(\pm\) 0.025 & 0.684 \(\pm\) 0.029 & 0.774 \(\pm\) 0.024 \\
+				RMSC    & 0.723 \(\pm\) 0.007 & 0.872 \(\pm\) 0.012 & 0.645 \(\pm\) 0.003 & 0.654 \(\pm\) 0.007 & 0.607 \(\pm\) 0.009 & 0.709 \(\pm\) 0.004 \\
+				LT-MSC  & 0.795 \(\pm\) 0.007 & 0.930 \(\pm\) 0.003 & 0.750 \(\pm\) 0.003 & 0.768 \(\pm\) 0.004 & 0.766 \(\pm\) 0.009 & 0.837 \(\pm\) 0.005 \\
+				MLAN    & 0.705 \(\pm\) 0.022 & 0.854 \(\pm\) 0.018 & 0.384 \(\pm\) 0.010 & 0.376 \(\pm\) 0.015 & 0.254 \(\pm\) 0.021 & 0.721 \(\pm\) 0.020 \\
+				GMC     & 0.633 \(\pm\) 0.000 & 0.857 \(\pm\) 0.000 & 0.337 \(\pm\) 0.000 & 0.360 \(\pm\) 0.000 & 0.232 \(\pm\) 0.000 & 0.801 \(\pm\) 0.000 \\
+				AWP     & 0.753 \(\pm\) 0.000 & 0.908 \(\pm\) 0.000 & 0.697 \(\pm\) 0.000 & 0.705 \(\pm\) 0.000 & 0.615 \(\pm\) 0.000 & 0.824 \(\pm\) 0.000 \\
+				SMSC    & 0.728 \(\pm\) 0.000 & 0.885 \(\pm\) 0.000 & 0.660 \(\pm\) 0.000 & 0.669 \(\pm\) 0.000 & 0.601 \(\pm\) 0.000 & 0.755 \(\pm\) 0.000 \\
+				WLTRT   & \textbf{0.846 \(\pm\) 0.019} & \textbf{0.920 \(\pm\) 0.007} & \textbf{0.776 \(\pm\) 0.016} & \textbf{0.781 \(\pm\) 0.016} & \textbf{0.751 \(\pm\) 0.022} & 0.815 \(\pm\) 0.010 \\
+				\bottomrule
+			\end{tabular}%
+		}
+	\end{table}
+
+	在 ORL 数据库上，所提出的 WLTRT 和 LT-MSC 方法在所有对比方法中具有最佳的聚类效果。这表明基于张量的聚类方法能够很好地挖掘多视图特征的高阶相关性。与 LT-MSC 方法相比，WLTRT 在 ACC、AR 和 F-score 指标上分别提高了 5.1%、2.6% 和 1.3%。主要原因是 WLTRT 考虑了每个视图对亲和矩阵构建的不同贡献，并对其赋予权重以保留重要信息。另一方面，WLTRT 使用 Tucker 分解技术对核心张量施加低秩约束，而不是直接基于矩阵计算张量核范数。
+	
+	在 UCI-3views 和 BBCSport 数据库上，尽管 MLAN 在某些指标上优于 WLTRT，但 MLAN 在不同数据库上的聚类结果不稳定，甚至在 ORL 数据库上低于所有单视图聚类方法。此外，我们可以发现最近提出的 GMC 方法在四个数据库上无法取得令人满意的性能。原因可能是基于图的聚类方法 MLAN 和 GMC 通常使用原始特征构建亲和矩阵，而原始特征通常会被噪声和离群点破坏。
+	\begin{table}[htbp]
+		\centering
+		\caption{UCI-3views 数据库上的聚类结果。}
+		\label{tab:uci3views}
+		\resizebox{\linewidth}{!}{%
+			\begin{tabular}{lcccccc}
+				\toprule
+				方法 & ACC & NMI & AR & F-score & 精确率 & 召回率 \\
+				\midrule
+				SSC     & 0.815 \(\pm\) 0.011 & 0.840 \(\pm\) 0.001 & 0.770 \(\pm\) 0.005 & 0.794 \(\pm\) 0.004 & 0.747 \(\pm\) 0.010 & 0.848 \(\pm\) 0.004 \\
+				LRR     & 0.871 \(\pm\) 0.001 & 0.768 \(\pm\) 0.002 & 0.736 \(\pm\) 0.002 & 0.763 \(\pm\) 0.002 & 0.759 \(\pm\) 0.002 & 0.767 \(\pm\) 0.002 \\
+				LSR     & 0.819 \(\pm\) 0.000 & 0.863 \(\pm\) 0.000 & 0.787 \(\pm\) 0.000 & 0.810 \(\pm\) 0.000 & 0.756 \(\pm\) 0.000 & 0.872 \(\pm\) 0.000 \\
+				RMSC    & 0.915 \(\pm\) 0.024 & 0.822 \(\pm\) 0.008 & 0.789 \(\pm\) 0.014 & 0.811 \(\pm\) 0.012 & 0.797 \(\pm\) 0.017 & 0.826 \(\pm\) 0.006 \\
+				LT-MSC  & 0.803 \(\pm\) 0.001 & 0.775 \(\pm\) 0.001 & 0.725 \(\pm\) 0.001 & 0.753 \(\pm\) 0.001 & 0.739 \(\pm\) 0.001 & 0.767 \(\pm\) 0.001 \\
+				MLAN    & 0.874 \(\pm\) 0.000 & 0.910 \(\pm\) 0.000 & 0.847 \(\pm\) 0.000 & 0.864 \(\pm\) 0.000 & 0.797 \(\pm\) 0.000 & 0.943 \(\pm\) 0.000 \\
+				GMC     & 0.736 \(\pm\) 0.000 & 0.815 \(\pm\) 0.000 & 0.678 \(\pm\) 0.000 & 0.713 \(\pm\) 0.000 & 0.644 \(\pm\) 0.000 & 0.799 \(\pm\) 0.000 \\
+				AWP     & 0.806 \(\pm\) 0.000 & 0.842 \(\pm\) 0.000 & 0.759 \(\pm\) 0.000 & 0.785 \(\pm\) 0.000 & 0.734 \(\pm\) 0.000 & 0.842 \(\pm\) 0.000 \\
+				SMSC    & 0.734 \(\pm\) 0.000 & 0.779 \(\pm\) 0.000 & 0.666 \(\pm\) 0.000 & 0.700 \(\pm\) 0.000 & 0.700 \(\pm\) 0.000 & 0.734 \(\pm\) 0.000 \\
+				WLTRT   & \textbf{0.917 \(\pm\) 0.001} & 0.846 \(\pm\) 0.001 & \textbf{0.828 \(\pm\) 0.001} & \textbf{0.845 \(\pm\) 0.001} & \textbf{0.842 \(\pm\) 0.001} & 0.848 \(\pm\) 0.001 \\
+				\bottomrule
+			\end{tabular}%
+		}
+	\end{table}
+	
+	\begin{table}[htbp]
+		\centering
+		\caption{BBC4view 数据库上的聚类结果。}
+		\label{tab:bbc4view}
+		\resizebox{\linewidth}{!}{%
+			\begin{tabular}{lcccccc}
+				\toprule
+				方法 & ACC & NMI & AR & F-score & 精确率 & 召回率 \\
+				\midrule
+				SSC     & 0.660 \(\pm\) 0.002 & 0.494 \(\pm\) 0.005 & 0.470 \(\pm\) 0.001 & 0.599 \(\pm\) 0.001 & 0.578 \(\pm\) 0.001 & 0.622 \(\pm\) 0.001 \\
+				LRR     & 0.802 \(\pm\) 0.000 & 0.568 \(\pm\) 0.000 & 0.621 \(\pm\) 0.000 & 0.712 \(\pm\) 0.000 & 0.697 \(\pm\) 0.000 & 0.727 \(\pm\) 0.000 \\
+				LSR     & 0.815 \(\pm\) 0.001 & 0.589 \(\pm\) 0.001 & 0.608 \(\pm\) 0.002 & 0.699 \(\pm\) 0.001 & 0.701 \(\pm\) 0.001 & 0.697 \(\pm\) 0.001 \\
+				RMSC    & 0.775 \(\pm\) 0.003 & 0.616 \(\pm\) 0.004 & 0.560 \(\pm\) 0.002 & 0.656 \(\pm\) 0.002 & 0.703 \(\pm\) 0.003 & 0.616 \(\pm\) 0.001 \\
+				LT-MSC  & 0.591 \(\pm\) 0.000 & 0.442 \(\pm\) 0.005 & 0.400 \(\pm\) 0.001 & 0.546 \(\pm\) 0.000 & 0.525 \(\pm\) 0.000 & 0.570 \(\pm\) 0.001 \\
+				MLAN    & 0.853 \(\pm\) 0.007 & 0.698 \(\pm\) 0.010 & 0.716 \(\pm\) 0.005 & 0.783 \(\pm\) 0.004 & 0.776 \(\pm\) 0.003 & 0.790 \(\pm\) 0.004 \\
+				GMC     & 0.693 \(\pm\) 0.000 & 0.563 \(\pm\) 0.000 & 0.479 \(\pm\) 0.000 & 0.633 \(\pm\) 0.000 & 0.501 \(\pm\) 0.000 & 0.860 \(\pm\) 0.000 \\
+				AWP     & 0.904 \(\pm\) 0.000 & 0.761 \(\pm\) 0.000 & 0.797 \(\pm\) 0.000 & 0.845 \(\pm\) 0.000 & 0.838 \(\pm\) 0.000 & 0.851 \(\pm\) 0.000 \\
+				SMSC    & 0.816 \(\pm\) 0.000 & 0.601 \(\pm\) 0.000 & 0.608 \(\pm\) 0.000 & 0.709 \(\pm\) 0.000 & 0.648 \(\pm\) 0.000 & 0.781 \(\pm\) 0.000 \\
+				WLTRT   & \textbf{0.931 \(\pm\) 0.003} & \textbf{0.805 \(\pm\) 0.001} & \textbf{0.851 \(\pm\) 0.002} & \textbf{0.886 \(\pm\) 0.002} & \textbf{0.885 \(\pm\) 0.001} & \textbf{0.887 \(\pm\) 0.002} \\
+				\bottomrule
+			\end{tabular}%
+		}
+	\end{table}
+	
+	\begin{table}[htbp]
+		\centering
+		\caption{BBCSport 数据库上的聚类结果。}
+		\label{tab:bbcsport}
+		\resizebox{\linewidth}{!}{%
+			\begin{tabular}{lcccccc}
+				\toprule
+				方法 & ACC & NMI & AR & F-score & 精确率 & 召回率 \\
+				\midrule
+				SSC     & 0.627 \(\pm\) 0.003 & 0.534 \(\pm\) 0.008 & 0.364 \(\pm\) 0.007 & 0.565 \(\pm\) 0.005 & 0.427 \(\pm\) 0.004 & 0.834 \(\pm\) 0.004 \\
+				LRR     & 0.836 \(\pm\) 0.001 & 0.698 \(\pm\) 0.002 & 0.705 \(\pm\) 0.001 & 0.776 \(\pm\) 0.001 & 0.768 \(\pm\) 0.001 & 0.784 \(\pm\) 0.001 \\
+				LSR     & 0.846 \(\pm\) 0.002 & 0.629 \(\pm\) 0.002 & 0.625 \(\pm\) 0.003 & 0.719 \(\pm\) 0.001 & 0.685 \(\pm\) 0.002 & 0.756 \(\pm\) 0.001 \\
+				RMSC    & 0.826 \(\pm\) 0.001 & 0.666 \(\pm\) 0.001 & 0.637 \(\pm\) 0.001 & 0.719 \(\pm\) 0.001 & 0.766 \(\pm\) 0.001 & 0.677 \(\pm\) 0.001 \\
+				LT-MSC  & 0.460 \(\pm\) 0.046 & 0.222 \(\pm\) 0.028 & 0.167 \(\pm\) 0.043 & 0.428 \(\pm\) 0.014 & 0.328 \(\pm\) 0.028 & 0.629 \(\pm\) 0.053 \\
+				MLAN    & 0.721 \(\pm\) 0.000 & 0.779 \(\pm\) 0.000 & 0.591 \(\pm\) 0.000 & 0.714 \(\pm\) 0.000 & 0.567 \(\pm\) 0.000 & 0.962 \(\pm\) 0.000 \\
+				GMC     & 0.807 \(\pm\) 0.000 & 0.760 \(\pm\) 0.000 & 0.722 \(\pm\) 0.000 & 0.794 \(\pm\) 0.000 & 0.727 \(\pm\) 0.000 & 0.875 \(\pm\) 0.000 \\
+				AWP     & 0.809 \(\pm\) 0.000 & 0.723 \(\pm\) 0.000 & 0.726 \(\pm\) 0.000 & 0.796 \(\pm\) 0.000 & 0.743 \(\pm\) 0.000 & 0.857 \(\pm\) 0.000 \\
+				SMSC    & 0.787 \(\pm\) 0.000 & 0.715 \(\pm\) 0.000 & 0.679 \(\pm\) 0.000 & 0.762 \(\pm\) 0.000 & 0.701 \(\pm\) 0.000 & 0.835 \(\pm\) 0.000 \\
+				WLTRT   & \textbf{0.880 \(\pm\) 0.002} & 0.736 \(\pm\) 0.002 & \textbf{0.747 \(\pm\) 0.001} & \textbf{0.806 \(\pm\) 0.001} & \textbf{0.822 \(\pm\) 0.001} & 0.791 \(\pm\) 0.001 \\
+				\bottomrule
+			\end{tabular}%
+		}
+	\end{table}
+	
+	\subsection{模型分析}
+	
+	在本节中，我们对所提出的 WLTRT 方法进行参数选择和收敛性分析。
+	
+	\subsubsection{参数选择}
+	
+	我们在 ORL 和 BBCSport 数据库上进行实验，以研究所提出 WLTRT 方法的三个参数 \(\alpha\)、\(\beta\) 和 \(c\) 的影响，其中参数 \(\alpha\) 和 \(\beta\) 从 \([0.001,0.1]\) 中经验选取，\(c\) 从 \([0.01,0.2]\) 中选取。\(\alpha\) 和 \(\beta\) 对 ACC 的影响如图 2 第一列所示。固定 \(c\) 后，我们发现当 \(\alpha\) 设置为较大值时，WLTRT 能够取得最佳结果，这表明噪声对聚类有较大影响。类似地，我们固定参数 \(\alpha\) 和 \(\lambda\)，分析 \(c\) 对 ACC 的影响。如图 2 第二列所示，对于 ORL 数据库，当 \(c=0.2\) 时，ACC 达到最大值。对于 BBCSport 数据库，ACC 值在 \(c=0.04\) 处出现峰值，当 \(c\) 变得更大时，ACC 值下降。结果表明，\(c\) 对核心张量的权重分配非常重要。
+	
+	\begin{figure}[htbp]
+		\centering
+		\includegraphics[width=0.95\linewidth]{fig2}
+		\caption{在 (A) ORL 和 (B) BBCSport 数据库上，ACC 随参数 \(\alpha\) 和 \(\beta\)（左）以及参数 \(c\)（右）的变化。}
+		\label{fig:acc_params}
+	\end{figure}
+
+	\subsubsection{数值收敛}
+	
+	本小节研究所提出的 WLTRT 方法的数值收敛性。图 3 展示了 ORL 和 BBCSport 数据库上的迭代误差曲线。迭代误差通过 \(\|X^{(v)}-X^{(v)}Y^{(v)}-E^{(v)}\|_\infty\) 和 \(\|Y^{(v)}-Z^{(v)}\|_\infty\) 计算。可以看出，误差曲线随着迭代次数的增加逐渐减小，并且在 25 次迭代后误差接近于 0。此外，误差曲线仅在几次波动后就趋于稳定。上述结论表明，所提出的 WLTRT 方法具有较强的数值收敛性，并且在 BBC4view 和 UCI-3views 数据库上也可以得到类似结论。
+	
+	\begin{figure}[htbp]
+		\centering
+		\includegraphics[width=0.95\linewidth]{fig3}
+		\caption{在 (A) ORL 和 (B) BBCSport 数据库上，误差随迭代次数的变化。}
+		\label{fig:convergence}
+	\end{figure}
+
+	\section{结论与未来工作}
+	
+	本文提出了一种新的多视图子空间聚类方法，称为加权低秩张量表示（WLTRT）。WLTRT 的主要优点是通过 Tucker 分解和 \(l_1\) 范数编码张量的低秩结构，避免了使用展开矩阵核范数之和计算张量核范数时的误差，并对核心张量赋予不同权重，以利用不同视图的主要特征信息。在增广拉格朗日方法框架下，设计了一种迭代算法来求解 WLTRT。在四个真实数据库上的大量实验表明，WLTRT 优于八种最先进的单视图和多视图聚类方法。未来工作将考虑将 WLTRT 扩展到大规模数据集，并进一步探索更高效的低秩张量表示方法。
+	
+	\section*{致谢}
+	
+	本工作得到了浙江省自然科学基金（项目号：LY19A010025）的资助。
+	
+	\section*{作者贡献}
+	
+	SW 进行了大量实验并撰写了本文。YC 提出了基本思想并修订了本文。FZ 对多视图聚类实验和基金支持做出了贡献。
+	
+	\section*{利益冲突声明}
+	
+	作者声明，本研究是在没有任何可能被视为潜在利益冲突的商业或财务关系的情况下进行的。
+	
+	\section*{版权声明}
+	
+	版权所有 © 2021 Wang、Chen 和 Zheng。这是一篇根据知识共享署名许可（CC BY）条款分发的开放获取文章。只要正确引用原始作者和版权所有者，并按照公认的学术实践引用本期刊中的原始出版物，就允许在其他形式中使用、分发和复制。未经许可，不得使用、分发或复制本条款以外的内容。
+	
+	\begin{thebibliography}{99}
+		
+		\bibitem{1} Jiang G, Wang H, Peng J, Chen D, Fu X. Graph-based multi-view binary learning for image clustering. Available at: https://arxiv.org/abs/1912.015159 (2019).
+		
+		\bibitem{2} Wang H, Wang Y, Zhang Z, Fu X, Li Z, Xu M, et al. Kernelized multiview subspace analysis by self-weighted learning. IEEE Trans Multimedia (2020) 32. doi:10.1109/TMM.2020.3032023
+		
+		\bibitem{3} Zhang C, Fu H, Liu S, Liu G, Cao X. Low-rank tensor constrained multiview subspace clustering. In: 2015 IEEE International Conference on Computer Vision (ICCV); Santiago, Chile; December 7--13, 2015 (IEEE), 1582--1590. (2015). doi:10.1109/ICCV.2015.185
+		
+		\bibitem{4} Bickel S, Scheffer T. Multi-view clustering. In: Fourth IEEE International Conference on Data Mining (ICDM'04); Brighton, UK; November 1--4, 2004 (IEEE), 19--26. (2004). doi:10.1109/ICDM.2004.10095
+		
+		\bibitem{5} Macqueen JB. Some methods for classification and analysis of multivariate observations. In: Proceedings of the 5th Berkeley Symposium on Mathematical Statistics and Probability, Berkeley, CA, (University of California Press), 281--297. (1967).
+		
+		\bibitem{6} Wu X, Kumar V, Quinlan JR, Ghosh J, Yang Q, Motoda H, et al. Top 10 algorithms in data mining. Know Inf Syst (2008) 14:1--37. doi:10.1007/s10115-007-0114-2
+		
+		\bibitem{7} Liu G, Lin Z, Yan S, Sun J, Yu Y, Ma Y. Robust recovery of subspace structures by low-rank representation. IEEE Trans Pattern Anal Mach Intell (2013) 35:171--184. doi:10.1109/TPAMI.2012.88
+		
+		\bibitem{8} Gao J, Han J, Liu J. Multi-view clustering via joint nonnegative matrix factorization. In: Proceedings of the 2013 SIAM International Conference on Data Mining; Austin, TX; May 2--4, 2013, 252--60. (2013). doi:10.1137/1.9781611972832.28
+		
+		\bibitem{9} Shao W, He L, Yu P. Multiple incomplete views clustering via weighted nonnegative matrix factorization with \(l_{2,1}\) regularization. Proc Joint Eur Conf Mach Learn Knowl Disc Data (2015) 9284:318--34. doi:10.1007/978-3-319-23528-8\_20
+		
+		\bibitem{10} Zong L, Zhang X, Zhao L, Yu H, Zhao Q. Multi-view clustering via multi-manifold regularized non-negative matrix factorization. Neural Networks (2017) 88:74--89. doi:10.1016/j.neunet.2017.02.003
+		
+		\bibitem{11} Huang S, Kang Z, Xu Z. Auto-weighted multiview clustering via deep matrix decomposition. Pattern Recognit (2020) 97:107015. doi:10.1016/j.patcog.2019.107015
+		
+		\bibitem{12} Rao SR, Tron R, Vidal R, Ma Y. Motion segmentation via robust subspace separation in the presence of outlying, incomplete, or corrupted trajectories. In: 2008 IEEE Conference on Computer Vision and Pattern Recognition, Anchorage, AK, June 23--28, 2008, 1--8. (2008). doi:10.1109/CVPR.2008.4587437
+		
+		\bibitem{13} Elhamifar E, Vidal R. Sparse subspace clustering: Algorithm, theory, and applications. IEEE Trans Pattern Anal Mach Intell (2013) 35:2765--2781. doi:10.1109/TPAMI.2013.57
+		
+		\bibitem{14} Chen Y, Xiao X, Zhou Y. Jointly learning kernel representation tensor and affinity matrix for multi-view clustering. IEEE Trans on Multimedia (2020) 22:1985--1997. doi:10.1109/TMM.2019.2952984
+		
+		\bibitem{15} Xia R, Pan Y, Du L, Yin J. Robust multi-view spectral clustering via low-rank and sparse decomposition. Proc AAAI Conf Artif Intell (2014) 28:2149--2155.
+		
+		\bibitem{16} Najafi M, He L, Yu PS. Error-robust multi-view clustering. Proc Int Conf on Big Data (2017) 736--745. doi:10.1109/BigData.2017.8257989
+		
+		\bibitem{17} Brbic M, Kopriva I. Multi-view low-rank sparse subspace clustering. Pattern Recognit (2018) 73:247--258. doi:10.1016/j.patcog.2017.08.024
+		
+		\bibitem{18} Lu G, Yu Q, Wang Y, Tang G. Hyper-laplacian regularized multi-view subspace clustering with low-rank tensor constraint. Neural Networks (2020) 125:214--223. doi:10.1016/j.neunet.2020.02.014
+		
+		\bibitem{19} Xie Y, Tao D, Zhang W, Liu Y, Zhang L, Qu Y. On unifying multi-view self-representations for clustering by tensor multi-rank minimization. Int J Comput Vis (2018) 126:1157--1179. doi:10.1007/s11263-018-1086-2
+		
+		\bibitem{20} Li S, Shao M, Fu Y. Multi-view low-rank analysis with applications to outlier detection. ACM Trans Knowl Discov Data (2018) 12:1--22. doi:10.1145/3168363
+		
+		\bibitem{21} Chang Y, Yan L, Fang H, Zhong S, Zhang Z. Weighted low-rank tensor recovery for hyperspectral image restoration. Comput Vis Pattern Recognit (2017) 50:4558--4572. doi:10.1109/TCYB.2020.2983102
+		
+		\bibitem{22} Chen Y, Guo Y, Wang Y, Wang D, Peng C, He G. Denoising of hyperspectral images using nonconvex low rank matrix approximation. IEEE Transactions on Geoscience Remote Sensing (2017) 55:5366--5380. doi:10.1109/TGRS.2017.2706326
+		
+		\bibitem{23} Lu C-Y, Min H, Zhao Z-Q, Zhu L, Huang D-S, Yan S. Robust and efficient subspace segmentation via least squares regression. Proc Eur Conf Comput Vis (2012) 7578:347--360. doi:10.1007/978-3-642-33786-4\_26
+		
+		\bibitem{24} Nie F, Cai G, Li J, Li X. Auto-weighted multi-view learning for image clustering and semi-supervised classification. IEEE Trans Image Process (2018a) 27:1501--1511. doi:10.1109/TIP.2017.2754939
+		
+		\bibitem{25} Wang H, Yang Y, Liu B. GMC: Graph-based multi-view clustering. IEEE Trans Knowl Data Eng (2019) 32:1116--1129. doi:10.1109/TKDE.2019.2903810
+		
+		\bibitem{26} Nie F, Tian L, Li X. Multiview clustering via adaptively weighted procrustes. In: Proceedings of the 24th ACM SIGKDD International Conference on Knowledge Discovery and Data Mining, July 2018, 2022--2030. (2018b). doi:10.1145/3219819.3220049
+		
+		\bibitem{27} Hu Z, Nie F, Wang R, Li X. Multi-view spectral clustering via integrating nonnegative embedding and spectral embedding. Information Fusion (2020) 55:251--259. doi:10.1016/j.inffus.2019.09.005
+		
+	\end{thebibliography}
+
+\end{document}

@@ -1,0 +1,36 @@
+{
+  "source_pdf": "Scalable incomplete multi-view clustering with structure alignment.pdf",
+  "source_pdf_sha256": "3d1ae1ae8460959e83104efe941228d901c27e7f4c591cbad7de2278e7599011",
+  "assets": [
+    {
+      "file": "note_images/original-table-1.png",
+      "page": 5,
+      "bbox": [
+        317.0,
+        82.0,
+        558.0,
+        205.0
+      ],
+      "label": "Table 1",
+      "description": "Original Table 1 cropped from source PDF (span=full)",
+      "width": 723,
+      "height": 369,
+      "sha256": "0c14313efe535e6bd0c8322d7c9086fdf699f8a40f2bf38afa1f04ff07839a19"
+    },
+    {
+      "file": "note_images/original-table-2.png",
+      "page": 6,
+      "bbox": [
+        52.0,
+        82.0,
+        560.0,
+        755.0
+      ],
+      "label": "Table 2",
+      "description": "Original Table 2 cropped from source PDF (span=full)",
+      "width": 1524,
+      "height": 2019,
+      "sha256": "9c661446ed618225259e5efb43c0242e7b462bd38d05ad6eefee8ce0b4836ea2"
+    }
+  ]
+}

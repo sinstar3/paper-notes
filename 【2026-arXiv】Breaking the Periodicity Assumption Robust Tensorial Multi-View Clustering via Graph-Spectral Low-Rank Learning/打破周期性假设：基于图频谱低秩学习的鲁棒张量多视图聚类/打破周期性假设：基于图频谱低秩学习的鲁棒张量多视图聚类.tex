@@ -1,0 +1,856 @@
+% !TEX program = xelatex
+% Chinese translation of: Breaking the Periodicity Assumption: Robust Tensorial
+% Multi-View Clustering via Graph-Spectral Low-Rank Learning (arXiv:2607.25295)
+% KDD'27 camera-ready formatting in the source preprint; see review record.
+\documentclass[UTF8,twocolumn]{ctexart}
+\usepackage[a4paper,margin=2.5cm]{geometry}
+\usepackage{amsmath,amssymb,amsfonts,amsthm,mathtools}
+\usepackage{graphicx}
+\usepackage{booktabs,array,multirow,tabularx}
+\usepackage{enumitem}
+\usepackage{algorithm}
+\usepackage{algorithmicx}
+\usepackage{algpseudocode}
+\usepackage[normalem]{ulem}
+\usepackage{float}
+\usepackage{rotating}
+\usepackage[hidelinks]{hyperref}
+
+\graphicspath{{images/}}
+
+\newtheorem{definition}{定义}
+\newtheorem{theorem}{定理}
+\newtheorem{proposition}{命题}
+\newtheorem{corollary}{推论}
+\newtheorem{lemma}{引理}
+\newtheorem{assumption}{假设}
+\theoremstyle{remark}
+\newtheorem*{remark}{注}
+
+\newcommand{\GTR}{\mathrm{GTR}}
+\newcommand{\fft}{\mathrm{fft}}
+\newcommand{\gft}{\mathrm{gft}}
+\newcommand{\agft}{\mathrm{agft}}
+\newcommand{\Tfix}{\mathrm{fix}}
+
+\title{打破周期性假设：基于图频谱低秩学习的鲁棒张量多视图聚类}
+\author{Jintian Ji$^{\ast}$，Xingsu Li$^{\ast}$，Songhe Feng$^{\dagger}$\\[1mm]
+\small $^{\ast}$ 两位作者对本研究的贡献相同；$^{\dagger}$ 通讯作者。\\[2mm]
+\small 北京交通大学计算机与信息技术学院，北京，中国\quad$\cdot$\quad 格里菲斯大学信息与通信技术学院，黄金海岸，昆士兰州，澳大利亚\\
+\small 香港科技大学计算机科学与工程系，香港，中国\quad$\cdot$\quad 北京交通大学唐山研究院，唐山，河北，中国\\
+\small \texttt{jintian.ji@griffithuni.edu.au},\ \texttt{xlijp@connect.ust.hk},\ \texttt{shfeng@bjtu.edu.cn}}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+张量多视图聚类（Tensorial Multi-view Clustering, TMC）由于能够捕获跨多个视图的高阶相关性，已取得优异性能。现有大多数基于 t-SVD 的 TMC 框架沿样本模态应用快速傅里叶变换（FFT），以施加频域低秩约束。然而我们揭示，这一被广泛采用的设计受到由样本排列引发的隐性``周期性假设''的影响。当样本按类别排序时，相邻索引往往在语义上相似，从而在样本模态上产生人为的局部连续性，并为基于 FFT 的低秩正则化创造有利的频谱结构。一旦通过随机置换消除这种排序，现有的基于 t-SVD 的 TMC 方法便会出现显著的性能下降。这种对类别排序的强烈敏感性与聚类的置换不变性本质相冲突，并表明所报告的部分性能可能归因于一种特权式的样本排列，而非真正的高阶结构建模。本文系统研究了该现象及其背后的代数与频谱机制。为解决这种样本顺序依赖，我们进一步提出了一种基于图傅里叶变换（GFT）的图频谱低秩张量学习框架，用数据驱动的图频谱基取代样本模态上固定的傅里叶基，从而在不依赖特定样本排序的情况下捕获内在流形结构。此外，我们开发了一种基于锚点的变体以高效处理大规模数据集。在多个基准数据集上的大量实验验证了我们的发现，并表明所提方法相比当前先进的 TMC 方法具有竞争力或更优的性能。
+\end{abstract}
+
+\noindent\textbf{关键词：}张量多视图聚类；低秩学习；图傅里叶变换；置换鲁棒性。
+
+\section{引言}
+\label{sec:intro}
+
+多视图聚类（MVC）\cite{Ref1,Ref25}是无监督学习中的一项基础任务，旨在整合来自多个来源或特征空间的互补信息，以获得可靠的数据划分\cite{Ref5}。通过联合利用跨视图的一致性与互补信息，MVC 方法通常能获得优于单视图方法（如 $k$ 均值\cite{Ref2}）的聚类性能。根据多视图信息的表示与组织方式，现有 MVC 方法大致可分为基于矩阵和基于张量两类。基于矩阵的方法主要包括：（i）协同正则化方法\cite{Ref12,Ref32,Ref44}，强制视图特定的潜在表示之间保持一致；（ii）子空间学习方法\cite{Ref6,Ref43,Ref46}，将多个视图投影或分解为共享的低维一致性空间；（iii）基于图的方法\cite{Ref8,Ref23,Ref42}，从异构视图中学习统一的亲和矩阵或流形结构。尽管这些方法有效，但基于矩阵的方法主要刻画成对或视图特定的关系，可能无法显式捕获跨多个视图共享的高阶依赖关系。
+
+基于张量的多视图聚类（TMC）方法\cite{Ref13,Ref14,Ref22,Ref39,Ref41,Ref45}通过将不同视图的表示矩阵组合为三阶张量，再利用低秩张量学习框架发现一致的聚类结构，解决了上述问题。这类基于张量的方法的成功在很大程度上建立在基于快速傅里叶变换（FFT）\cite{Ref28,Ref29,Ref41}的张量奇异值分解（t-SVD）之上。如\figurename~\ref{fig:f1}所示，这些框架首先沿样本模态应用 FFT，将表示张量转换到频域，然后施加低秩约束以利用跨视图一致性。沿样本模态应用 FFT 隐含地把相互独立、无序的样本当作一个循环序列，引入了隐藏的``周期性假设''。类别连续的排序近似诱导出傅里叶基所偏好的局部平滑性。然而，这种排序仅仅是基准数据集通常组织方式的一种人为产物，而非聚类问题的内在属性。因此，模型性能对这种特权排列的依赖从根本上与聚类的置换不变性\cite{Ref1}相矛盾——置换不变性是聚类的 essential 性质。 Consequently，当前 TMC 方法有可能报告一种被夸大的、依赖索引的有效性：在按类别排序的数据集上性能看似很强，但一旦样本被随机打乱，性能便急剧下降，尽管真实的聚类结果并未改变。这一观察引出了以下研究问题：
+
+\begin{description}
+\item[RQ1.] 为什么沿样本模态应用基于 FFT 的张量正则化器对样本置换敏感？
+\item[RQ2.] 如何重新设计基于变换的低秩张量学习，使其对任意样本索引保持鲁棒？
+\end{description}
+
+回答这些问题需要重新审视变换域张量正则化与样本置换之间的相互作用。近期研究\cite{Ref18,Ref24}已报告了基于张量的 MVC 中的样本顺序敏感性，并提出了一些替代策略，例如沿特征模态或视图模态应用 FFT 以规避对样本模态的依赖。然而，这些策略主要通过改变变换模态来回避问题，既没有刻画其代数与频谱根源，也没有解决固定傅里叶基与任意索引样本之间的错配问题。
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.65\linewidth]{fig1.png}
+\caption{基于 t-SVD 的低秩张量学习框架用于多视图聚类的总体流程。}
+\label{fig:f1}
+\end{figure}
+
+为解决这一空白，我们系统研究了基于 FFT 的低秩张量学习的代数与频谱基础。针对 RQ1，我们证明傅里叶变换沿样本模态施加了循环结构，且通常对任意样本置换不具等变性。从频谱角度看，随机重索引破坏了由类别排序诱导的人为局部连续性，并在各傅里叶分量之间重新分配结构能量。这种频谱泄漏削弱了现有张量正则化器所利用的能量集中与变换域低秩结构，导致判别性信息在低秩收缩过程中被过度抑制。
+
+针对 RQ2，我们提出了一种基于图频谱的低秩张量学习框架，用数据自适应的图傅里叶变换（GFT）基取代固定的傅里叶基。图拉普拉斯矩阵由样本之间的内在关系构建，并在样本置换时一致地变换。我们在一般图频谱下建立了频谱子空间等变性，并在简单频谱下建立了精确的 GTR 稳定性。当存在重特征值时，所得低秩映射的等变性误差由重特征值特征空间中包含的频谱能量所界定。因此，恢复出的表示不再与任意样本顺序绑定。为提升可扩展性，我们进一步开发了基于锚点的图傅里叶变换（AGFT），利用紧凑的样本—锚点图来近似图频谱子空间。该构造避免了完整的图特征分解，降低了大规模数据集的计算与内存开销。
+
+我们的主要贡献总结如下：
+\begin{enumerate}[label=(\arabic*)]
+\item \textbf{样本顺序偏差的诊断。}我们识别了基于 FFT 的张量多视图聚类中的一个被忽视的样本顺序依赖问题，追溯其代数根源，并将随机样本置换与频谱能量重分配及变换域低秩结构的坍塌联系起来。
+\item \textbf{置换鲁棒的图频谱正则化。}我们提出了一种图频谱低秩张量学习框架，用图傅里叶基取代固定傅里叶基，并在一般图频谱下建立了频谱子空间等变性，在简单频谱条件下建立了精确的 GTR 稳定性。
+\item \textbf{可扩展与即插即用设计。}我们引入基于锚点的图傅里叶变换（AGFT），通过紧凑的样本—锚点图近似图频谱子空间，相比全图 GFT 提升了可扩展性。所得框架只需对现有基于 FFT 的 TMC 流水线的低秩张量学习模块做最小修改即可集成。
+\item \textbf{广泛的实证验证。}我们将所提变换集成到多个代表性 TMC 方法中，并在受控的随机样本置换下进行评估，证明其相比现有方法显著提升对样本顺序的鲁棒性，并在不同数据集和基线方法上 consistently 获得有竞争力或更优的聚类性能。
+\end{enumerate}
+
+\section{预备知识与相关工作}
+\label{sec:prelim}
+
+首先总结全文使用的记号。标量用小写字母表示，如 $x$；向量用粗体小写字母表示，如 $\boldsymbol{x}$；矩阵用粗体大写字母表示，如 $\boldsymbol{X}$。对于矩阵，其 Frobenius 范数、$\ell_{2,1}$ 范数和核范数分别记为 $\|\boldsymbol{X}\|_F$、$\|\boldsymbol{X}\|_{2,1}$ 和 $\|\boldsymbol{X}\|_{\circledast}$。$\boldsymbol{1}$ 和 $\boldsymbol{I}$ 分别表示全 1 向量和单位矩阵。三阶张量用花体字母表示，如 $\mathcal{X}\in\mathbb{R}^{n_1\times n_2\times n_3}$，$\mathcal{X}^{(k)}$ 表示其第 $k$ 个正面切片。给定张量 $\mathcal{X}\in\mathbb{R}^{n_1\times n_2\times n_3}$ 与 $\mathcal{Y}\in\mathbb{R}^{n_2\times n_4\times n_3}$，下面介绍本文中使用的若干张量运算与定义\cite{Ref21}：
+
+\textbf{逐面乘积（Face-wise product）：}给定张量 $\mathcal{X}\in\mathbb{R}^{n_1\times n_2\times n_3}$ 与 $\mathcal{Y}\in\mathbb{R}^{n_2\times n_4\times n_3}$，逐面乘积定义为
+\begin{equation}
+\label{eq:c1}
+(\mathcal{X}\Delta\mathcal{Y})(i,j,:)=\mathcal{X}(i,:,:)\mathcal{Y}(:,j,:).
+\end{equation}
+
+\textbf{模态-3 乘积（Mode-3 product）：}张量 $\mathcal{X}\in\mathbb{R}^{n_1\times n_2\times n_3}$ 与矩阵 $\boldsymbol{M}\in\mathbb{R}^{m\times n_3}$ 的模态-3 乘积定义为
+\begin{equation}
+\label{eq:c2}
+(\mathcal{X}\times_3\boldsymbol{M})(i,j,:)=\boldsymbol{M}\mathcal{X}(i,j,:).
+\end{equation}
+
+\textbf{张量变换（Transform of Tensor）：}给定可逆线性变换 $T$，张量 $\mathcal{X}$ 沿模态-3 的变换为
+\begin{equation}
+\label{eq:c3}
+\bar{\mathcal{X}}=T(\mathcal{X},T,3)=\mathcal{X}\times_3\boldsymbol{T}\in\mathbb{R}^{n_1\times n_2\times n_3},
+\end{equation}
+其中线性变换 $T$ 由可逆矩阵 $\boldsymbol{T}\in\mathbb{R}^{n_3\times n_3}$ 定义。$\mathcal{X}=T^{-1}(\bar{\mathcal{X}},T,3)$ 表示相应的逆映射。
+
+\textbf{广义张量—张量乘积（T-product）：}给定可逆线性变换 $T$，张量 $\mathcal{X}\in\mathbb{R}^{n_1\times n_2\times n_3}$ 与 $\mathcal{Y}\in\mathbb{R}^{n_2\times n_4\times n_3}$ 在 $T$ 下的 T-乘积为
+\begin{equation}
+\label{eq:c4}
+\mathcal{C}=\mathcal{X}*_T\mathcal{Y}\in\mathbb{R}^{n_1\times n_4\times n_3},
+\end{equation}
+其中 $T(\mathcal{C},T,3)=T(\mathcal{X},T,3)\Delta T(\mathcal{Y},T,3)$。
+
+\textbf{广义张量转置（Generalized Tensor Transpose）：}对任意可逆线性变换 $T$，$\mathcal{X}$ 在 $T$ 下的广义张量转置记为 $\mathcal{X}^\top$，满足 $T(\mathcal{X}^\top,T,3)^{(i)}=\big(T(\mathcal{X},T,3)^{(i)}\big)^\top,\ i=1,\ldots,n_3$。
+
+\textbf{广义单位张量（Generalized Identity Tensor）：}对任意可逆线性变换 $T$，广义单位张量 $\mathcal{I}\in\mathbb{R}^{n\times n\times n_3}$ 定义为对每个 $i$，$T(\mathcal{I},T,3)^{(i)}$ 均为单位矩阵。
+
+\textbf{广义正交张量（Generalized Orthogonal Tensor）：}对任意可逆线性变换 $T$，若张量 $\mathcal{Q}\in\mathbb{R}^{n\times n\times n_3}$ 满足 $\mathcal{Q}^\top*_T\mathcal{Q}=\mathcal{Q}*_T\mathcal{Q}^\top=\mathcal{I}$，则称其在 $T$ 下正交。
+
+\textbf{f-对角张量（f-diagonal Tensor）：}若张量的每个正面切片都是对角矩阵，则称其为 f-对角张量。
+
+\begin{definition}[广义张量奇异值分解（GT-SVD）]
+给定任意可逆线性变换 $T$，任意张量 $\mathcal{X}\in\mathbb{R}^{n_1\times n_2\times n_3}$ 可分解为
+\begin{equation}
+\label{eq:c5}
+\mathcal{X}=\mathcal{U}*_T\mathcal{S}*_T\mathcal{V}^\top,
+\end{equation}
+其中 $\mathcal{U}\in\mathbb{R}^{n_1\times n_1\times n_3}$、$\mathcal{V}\in\mathbb{R}^{n_2\times n_2\times n_3}$ 为正交张量，$\mathcal{S}\in\mathbb{R}^{n_1\times n_2\times n_3}$ 为 f-对角张量。
+\end{definition}
+
+\begin{definition}[广义张量秩\cite{Ref28}]
+给定任意可逆线性变换 $T$、张量 $\mathcal{X}\in\mathbb{R}^{n_1\times n_2\times n_3}$ 及其 GT-SVD $\mathcal{X}=\mathcal{U}*_T\mathcal{S}*_T\mathcal{V}^\top$，$\mathcal{X}$ 在 $T$ 下的广义张量秩定义为
+\begin{equation}
+\label{eq:c6}
+\|\mathcal{X}\|_{T\text{-}\GTR}=\frac{1}{n_3}\sum_{k=1}^{n_3}\sum_{i=1}^{h}\mathrm{rank}\Big(T(\mathcal{S},T,3)^{(k)}(i,i)\Big),
+\end{equation}
+其中 $h=\min(n_1,n_2)$，$\mathrm{rank}(\cdot)$ 为秩函数：$\mathrm{rank}(x)=1$ 当 $x>0$，否则 $\mathrm{rank}(x)=0$。这里常用各种替代函数 $\psi(\cdot)$（如 $\psi(x)=x$）来近似真实秩函数\cite{Ref7,Ref19}。相应地，我们定义 $\|\mathcal{X}\|_{T\text{-}\GTR}^{\psi}=\frac{1}{n_3}\sum_{k=1}^{n_3}\sum_{i=1}^{h}\psi\big(T(\mathcal{S},T,3)^{(k)}(i,i)\big)$。
+\end{definition}
+
+\subsection{基于张量的多视图聚类（TMC）}
+
+基于张量的多视图聚类（TMC）的成功很大程度上依赖于通过张量低秩性探索全局一致性。从早期空间域方法\cite{Ref45}转变而来，现代 TMC 主要通过快速傅里叶变换（FFT）在变换域中运行\cite{Ref27,Ref41}。对于含 $n$ 个样本、$m$ 个视图的多视图数据集 $\{\mathcal{X}^{(v)}\}_{v=1}^{m}$，其中 $\mathcal{X}^{(v)}\in\mathbb{R}^{d_v\times n}$，广义的基于 t-SVD 的 TMC 框架可表述为
+\begin{equation}
+\label{eq:c7}
+\begin{aligned}
+\min_{\{\mathcal{Z}^{(v)},\mathcal{E}^{(v)}\}_{v=1}^{m}}\ & \|\mathcal{Z}\|_{\fft\text{-}\GTR}^{\psi}+\alpha R_1\big(\{\mathcal{E}^{(v)}\}_{v=1}^{m}\big)+\beta R_2\big(\{\mathcal{Z}^{(v)}\}_{v=1}^{m}\big),\\
+\mathrm{s.t.}\quad & \forall v,\ \{\mathcal{Z}^{(v)},\mathcal{E}^{(v)}\}=\Omega(\mathcal{X}^{(v)}),\ \mathcal{Z}=\Phi(\mathcal{Z}^{(1)},\mathcal{Z}^{(2)},\ldots,\mathcal{Z}^{(m)}),
+\end{aligned}
+\end{equation}
+其中算子 $\Omega(\cdot)$ 表示广义特征构造范式（如子空间\cite{Ref11}或图学习\cite{Ref38}），用于提取视图特定的表示 $\mathcal{Z}^{(v)}\in\mathbb{R}^{d\times n}$ 及其对应的重构误差 $\mathcal{E}^{(v)}\in\mathbb{R}^{d_v\times n}$。$R_1(\cdot)$、$R_2(\cdot)$ 表示标准正则化项（如稀疏性或低秩性）。$\Phi(\cdot)$ 将这些视图特定的表示堆叠为表示张量 $\mathcal{Z}\in\mathbb{R}^{d\times m\times n}$（特征 $\times$ 视图 $\times$ 样本）。核心约束 $\|\mathcal{Z}\|_{\fft\text{-}\GTR}^{\psi}$ 通过频谱能量集中强制跨视图一致性。后续研究大多在该框架内发展，主要关注基于锚点的可扩展性\cite{Ref17,Ref37,Ref40}以降低张量规模，以及非凸秩替代\cite{Ref10,Ref36,Ref40}以更好地逼近真实低秩性。为优化该框架，方法通常采用交替方向乘子法（ADMM），将张量秩约束分离为一个近端子问题：
+\begin{equation}
+\label{eq:c8}
+\min_{\mathcal{Z}}\ \lambda\|\mathcal{Z}\|_{\fft\text{-}\GTR}^{\psi}+\frac{1}{2}\|\mathcal{Z}-\mathcal{Y}\|_F^2,
+\end{equation}
+其中 $\mathcal{Y}$ 为辅助张量。该问题可通过沿样本模态执行 FFT 后对每个频率切片应用奇异值阈值（SVT）框架来求解，如算法~\ref{alg:a1} 所总结。
+
+\begin{algorithm}[!htbp]
+\caption{基于 t-SVD 的低秩张量学习}
+\label{alg:a1}
+\begin{algorithmic}[1]
+\State \textbf{输入：}表示张量 $\mathcal{Y}\in\mathbb{R}^{d\times m\times n}$，参数 $\lambda$，近端惩罚函数 $\psi(\cdot)$。
+\State \textbf{输出：}恢复的低秩张量 $\mathcal{Z}$。
+\State $\bar{\mathcal{Y}}\leftarrow T_{\fft}(\mathcal{Y},\boldsymbol{F},3)$；
+\For{$k=1,2,\ldots,n$}
+  \State $[\boldsymbol{U}_{svd},\boldsymbol{\Sigma},\boldsymbol{V}]\leftarrow \mathrm{SVD}\big(\bar{\mathcal{Y}}^{(k)}\big)$；
+  \State $\boldsymbol{\Sigma}_{\mathrm{new}}=\mathrm{Prox}_{\psi,\lambda}(\boldsymbol{\Sigma})$；
+  \State $\bar{\mathcal{Z}}^{(k)}\leftarrow \boldsymbol{U}_{svd}\boldsymbol{\Sigma}_{\mathrm{new}}\boldsymbol{V}^{H}$；
+\EndFor
+\State $\mathcal{Z}\leftarrow T_{\fft}^{-1}(\bar{\mathcal{Z}},\boldsymbol{F},3)$；
+\State \Return $\mathcal{Z}$。
+\end{algorithmic}
+\end{algorithm}
+
+尽管算法~\ref{alg:a1} 计算高效且被广泛采用，但其成功关键依赖于一个隐藏的脆弱前提：样本顺序的可分性。FFT 沿样本模态隐式施加人为的周期性（循环）结构，这与真实世界多视图数据的不规则、流形结构化关系根本错配。因此，模型在``预排序''的基准数据上往往产生虚高的性能，但在随机打乱时崩溃。解决这种``顺序诱导偏差''需要从刚性的三角基转向尊重数据内在拓扑的数据自适应变换。
+
+\section{FFT 低秩张量学习的置换敏感性}
+\label{sec:fft-sens}
+
+算法~\ref{alg:a1} 的有效性关键取决于能量集中性质——在该性质下，有信息量的多视图结构集中在有限数量的频谱分量中。然而，要从数学上解释该框架为何在样本打乱时失效，必须研究样本置换与频谱能量分布之间的关系。
+
+对于多视图表示张量 $\mathcal{X}\in\mathbb{R}^{d\times m\times n}$，沿样本模态的 FFT 定义为 $\bar{\mathcal{X}}=T_{\fft}(\mathcal{X},\boldsymbol{F},3)=\mathcal{X}\times_3\boldsymbol{F}$，其中 $\boldsymbol{F}\in\mathbb{C}^{n\times n}$ 为离散傅里叶变换矩阵。我们提出以下定理来刻画 FFT 在张量域中的病态敏感性。
+
+\begin{theorem}[低秩张量学习中的频谱非等变性]
+\label{thm:fft-perm}
+设 $\mathcal{X}\in\mathbb{R}^{d\times m\times n}$ 为表示张量，$\boldsymbol{F}$ 为其对应的 FFT 矩阵。对一般的非单位置换矩阵 $\boldsymbol{P}\in\{0,1\}^{n\times n}$，令 $\mathcal{X}'=\mathcal{X}\times_3\boldsymbol{P}$ 为置换后的张量。对一般的 $\mathcal{X}$，以下性质成立：
+\begin{enumerate}
+\item \textbf{频谱非等变性：}
+\begin{equation}
+\label{eq:c9}
+T_{\fft}(\mathcal{X}',\boldsymbol{F},3)\neq T_{\fft}(\mathcal{X},\boldsymbol{F},3),\qquad
+T_{\fft}(\mathcal{X}',\boldsymbol{F},3)\neq T_{\fft}(\mathcal{X},\boldsymbol{F},3)\times_3\boldsymbol{P}.
+\end{equation}
+\item \textbf{能量重分配敏感性：}定义非直流（non-DC）能量向量为 $\boldsymbol{e}(\mathcal{X})=\big[\|\bar{\mathcal{X}}^{(2)}\|_F^2,\ldots,\|\bar{\mathcal{X}}^{(n)}\|_F^2\big]^\top$。在一般置换下能量分布非不变：
+\begin{equation}
+\label{eq:c10}
+\boldsymbol{e}(\mathcal{X}\times_3\boldsymbol{P})\neq \boldsymbol{e}(\mathcal{X}).
+\end{equation}
+\end{enumerate}
+这意味着至少存在一个频率 $k\in\{2,\ldots,n\}$ 使得 $\|\bar{\mathcal{X}}'^{(k)}\|_F^2\neq\|\bar{\mathcal{X}}^{(k)}\|_F^2$。证明见在线附录\cite{Ref20}第 A 节。
+\end{theorem}
+
+定理~\ref{thm:fft-perm} 确立了 FFT 表示对一般样本置换的敏感性。为刻画其频谱后果，我们引入循环全变分（Circular Total Variation, CTV）。对 $\mathcal{X}\in\mathbb{R}^{d\times m\times n}$，我们沿样本模态量化其平滑性为：
+\begin{equation}
+\label{eq:c11}
+CTV(\mathcal{X})=\sum_{t=1}^{n-1}\|\mathcal{X}^{(t+1)}-\mathcal{X}^{(t)}\|_F+\|\mathcal{X}^{(1)}-\mathcal{X}^{(n)}\|_F,
+\end{equation}
+其中 $\mathcal{X}^{(t)}$ 表示第 $t$ 个样本切片。当样本按类别排序时，除簇边界外，大多数 $t$ 满足 $\mathcal{X}^{(t+1)}\approx\mathcal{X}^{(t)}$，因此类别连续排序通常产生较小的 CTV。相反，均匀随机置换 $\boldsymbol{P}$ 不太可能保持这种局部平滑性，因此通常使 $CTV(\mathcal{X}\times_3\boldsymbol{P})$ 相对于 $CTV(\mathcal{X})$ 增大。以下命题解释了为何较小的 CTV 为基于 FFT 的低秩张量正则化提供了有利条件。
+
+\begin{proposition}[频率能量上界]
+\label{prop:energy-bound}
+设 $\bar{\mathcal{X}}=T_{\fft}(\mathcal{X},\boldsymbol{F},3)$ 为张量 $\mathcal{X}\in\mathbb{R}^{d\times m\times n}$ 在傅里叶域中的表示。第 $k$ 个交流（AC）频率分量的 Frobenius 范数受式~\eqref{eq:c11} 定义的循环全变分（CTV）上界约束：
+\begin{equation}
+\label{eq:c12}
+\|\bar{\mathcal{X}}^{(k)}\|_F\leq \frac{CTV(\mathcal{X})}{2|\sin(\pi(k-1)/n)|},\quad \forall k=2,\ldots,n.
+\end{equation}
+\end{proposition}
+
+命题~\ref{prop:energy-bound} 刻画了样本模态变化如何控制非直流傅里叶分量的幅度，其证明见在线附录\cite{Ref20}第 B 节。注意，直流分量（$k=1$）对样本置换不变，主要捕获全局均值，对区分簇结构的信息有限；与聚类相关的、依赖样本的结构变化主要编码在非直流分量（$k>1$）中，其幅度受命题~\ref{prop:energy-bound} 约束。
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.85\linewidth]{fig2.png}
+\caption{样本置换对 TLSpNM\cite{Ref15} 在 MSRCv1（左）与 NGs（右）上的影响。(a) 提高置换率（随机化样本的比例）会增大归一化 CTV 并降低聚类准确率；(b) 置换削弱低频能量集中并将能量重新分配到更高频段。}
+\label{fig:f2}
+\end{figure*}
+
+当样本按类别连续排列时，$\mathcal{X}$ 呈现近似分段光滑的结构，具有相对较小的 $CTV(\mathcal{X})$。这收紧了非直流分量的上界，并与更强的实证能量集中一致（\figurename~\ref{fig:f2}(b)，置换率 $=0$），为低秩正则化恢复多视图一致性提供了有利的频谱结构。相反，随机置换破坏这种局部连续性并显著增大 $CTV(\mathcal{X})$。由此产生的频谱重分配将判别性能量分散到更宽的频率切片范围。因此，低秩收缩可能过度抑制这些分散的结构分量，导致\figurename~\ref{fig:f2}(a) 中观察到的聚类准确率下降。
+
+\section{图频谱低秩张量学习}
+\label{sec:gft}
+
+上述分析表明，要克服固定三角基的``周期性诅咒''，鲁棒的低秩张量框架需要一种以置换等变性为特征的数据自适应变换。为此，我们将图傅里叶变换（GFT）\cite{Ref9,Ref31,Ref33,Ref35}引入基于 t-SVD 的低秩张量学习框架。
+
+\begin{definition}[图傅里叶变换]
+给定图拉普拉斯矩阵 $\boldsymbol{L}=\boldsymbol{U}\boldsymbol{\Lambda}\boldsymbol{U}^\top\in\mathbb{R}^{n\times n}$，其中 $\boldsymbol{U}=[\boldsymbol{u}_1,\ldots,\boldsymbol{u}_n]$ 为正交特征向量矩阵，信号 $\boldsymbol{x}\in\mathbb{R}^n$ 的图傅里叶变换（GFT）定义为 $\bar{\boldsymbol{x}}=\boldsymbol{U}^\top\boldsymbol{x}$。对三阶张量 $\mathcal{X}\in\mathbb{R}^{d\times m\times n}$，沿第三维的 GFT 定义为
+\begin{equation}
+\label{eq:c13}
+\bar{\mathcal{X}}=T_{\gft}(\mathcal{X},\boldsymbol{U}^\top,3)=\mathcal{X}\times_3\boldsymbol{U}^\top,
+\end{equation}
+其中每条管 $\mathcal{X}(i,j,:)$ 都由 $\boldsymbol{U}^\top$ 变换。
+\end{definition}
+
+该基于 GFT 的表述从根本上区别于经典 FFT 方法，因为它尊重数据的内在拓扑结构，而非强加人为的顺序。这种几何感知的重要性由定理~\ref{thm:gft-equiv} 保证，该定理确保对样本打乱的鲁棒性。
+
+\begin{theorem}[基于 GFT 低秩变换的置换等变性]
+\label{thm:gft-equiv}
+设 $\mathcal{X}\in\mathbb{R}^{d\times m\times n}$ 为三阶张量，其中 $n$ 个样本分别包含 $d_v$ 维特征，$v=1,\ldots,m$ 为视图索引。设 $\boldsymbol{L}=\boldsymbol{U}\boldsymbol{\Lambda}\boldsymbol{U}^\top\in\mathbb{R}^{n\times n}$ 为刻画第三模态关系的图拉普拉斯矩阵。对任意置换矩阵 $\boldsymbol{P}\in\{0,1\}^{n\times n}$，令 $\mathcal{X}'=\mathcal{X}\times_3\boldsymbol{P}$，$\boldsymbol{L}'=\boldsymbol{P}\boldsymbol{L}\boldsymbol{P}^\top=\boldsymbol{U}'\boldsymbol{\Lambda}\boldsymbol{U}'^\top$ 分别为置换后的张量与拉普拉斯矩阵。则以下性质成立：
+\begin{enumerate}
+\item \textbf{频谱子空间等变性：}存在一个分块对角正交矩阵 $\boldsymbol{Q}$，其分块对应于与重特征值相关的特征空间，使得 $\boldsymbol{U}'=\boldsymbol{P}\boldsymbol{U}\boldsymbol{Q}$ 且
+\begin{equation}
+\label{eq:c14}
+T_{\gft}(\mathcal{X}',\boldsymbol{U}'^\top,3)=T_{\gft}(\mathcal{X},\boldsymbol{U}^\top,3)\times_3\boldsymbol{Q}^\top.
+\end{equation}
+\item \textbf{GFT-GTR 稳定性：}在简单频谱条件下，
+\begin{equation}
+\label{eq:c15}
+\|\mathcal{X}'\|_{\gft\text{-}\GTR}=\|\mathcal{X}\|_{\gft\text{-}\GTR}.
+\end{equation}
+\end{enumerate}
+\end{theorem}
+形式证明见附录 A.1。通过利用这种置换等变性，我们可以缓解当前 TMC 框架的样本顺序敏感性。我们将基于 FFT 的约束替换为 GFT 增强的范数，重新表述低秩张量学习子问题：
+\begin{equation}
+\label{eq:c16}
+\min_{\mathcal{Z}}\ \lambda\|\mathcal{Z}\|_{\gft\text{-}\GTR}^{\psi}+\frac{1}{2}\|\mathcal{Z}-\mathcal{Y}\|_F^2,
+\end{equation}
+其中 $\mathcal{Y}$ 为辅助张量。与经典框架类似，该子问题可通过对图谱域中的每个频谱切片 $\bar{\mathcal{Y}}^{(k)}$ 应用奇异值阈值（SVT），再执行逆 GFT 来高效求解（算法~\ref{alg:a2}）。由于 GFT 基自适应于样本流形，所得低秩正则化器与内在数据几何更加契合，不太可能仅因任意样本索引而抑制结构分量。在简单图频谱下，各频谱切片仅相差符号变化，保持其秩与奇异值。对于重特征值，低秩映射的等变性误差在附录 A.2 所述的收缩条件下是有界的。
+
+\begin{algorithm}[!htbp]
+\caption{采用 GFT 的基于 t-SVD 的低秩张量学习}
+\label{alg:a2}
+\begin{algorithmic}[1]
+\State \textbf{输入：}表示张量 $\mathcal{Y}\in\mathbb{R}^{d\times m\times n}$，参数 $\lambda$，近端惩罚函数 $\psi(\cdot)$，图傅里叶基 $\boldsymbol{U}$。
+\State \textbf{输出：}低秩张量 $\mathcal{Z}$。
+\State $\bar{\mathcal{Y}}\in\mathbb{R}^{d\times m\times n}\leftarrow T_{\gft}(\mathcal{Y},\boldsymbol{U}^\top,3)$；
+\For{$k=1,2,\ldots,n$}
+  \State $[\boldsymbol{U}_{svd},\boldsymbol{\Sigma},\boldsymbol{V}]\leftarrow \mathrm{SVD}\big(\bar{\mathcal{Y}}^{(k)}\big)$；
+  \State $\boldsymbol{\Sigma}_{\mathrm{new}}\leftarrow \mathrm{Prox}_{\psi,\lambda/n}(\boldsymbol{\Sigma})$；
+  \State $\bar{\mathcal{Z}}^{(k)}\leftarrow \boldsymbol{U}_{svd}\boldsymbol{\Sigma}_{\mathrm{new}}\boldsymbol{V}^\top$；
+\EndFor
+\State $\mathcal{Z}\leftarrow T_{\gft}^{-1}(\bar{\mathcal{Z}},\boldsymbol{U}^\top,3)$；
+\State \Return $\mathcal{Z}$。
+\end{algorithmic}
+\end{algorithm}
+
+\subsection{简单图构造策略}
+\label{sec:simg}
+
+尽管 GFT 避免了固定的样本顺序基，其聚类性能仍取决于所构造图的质量。我们采用一种简单的 $k$ 近邻图（称为 SimG），以适中的计算开销捕获局部样本关系。由于图是由样本特征而非其索引构造的，一致的样本置换会诱导其邻接矩阵发生相应的置换。
+
+给定含 $m$ 个视图的归一化多视图数据集 $\{\mathcal{X}^{(v)}\}_{v=1}^{m}$，将各视图展平并拼接为统一特征矩阵：
+\begin{equation}
+\label{eq:c17}
+\boldsymbol{X}_{\mathrm{unified}}=[\boldsymbol{X}^{(1)};\ldots;\boldsymbol{X}^{(m)}]=[\hat{\boldsymbol{x}}_1,\ldots,\hat{\boldsymbol{x}}_n]\in\mathbb{R}^{d_{\mathrm{all}}\times n},
+\end{equation}
+其中 $d_{\mathrm{all}}=\sum_{v=1}^{m}d_v$ 为总特征维度。为刻画样本流形的局部连通性，我们构造 $k$ 近邻（$k$-NN）图。统一邻接矩阵 $\boldsymbol{W}_{\mathrm{unified}}\in\mathbb{R}^{n\times n}$ 的元素定义为
+\begin{equation}
+\label{eq:c18}
+\boldsymbol{W}_{\mathrm{unified}}(i,j)=
+\begin{cases}
+1, & \hat{\boldsymbol{x}}_j\in \mathcal{N}_{k_n}(\hat{\boldsymbol{x}}_i)\ \text{或}\ \hat{\boldsymbol{x}}_i\in \mathcal{N}_{k_n}(\hat{\boldsymbol{x}}_j),\\
+0, & \text{其他},
+\end{cases}
+\end{equation}
+其中 $\mathcal{N}_{k_n}(\hat{\boldsymbol{x}}_i)$ 表示 $\hat{\boldsymbol{x}}_i$ 在欧氏距离下 $k_n$ 个最近邻构成的集合。采用归一化拉普拉斯矩阵 $\boldsymbol{L}=\boldsymbol{I}-\boldsymbol{D}^{-1/2}\boldsymbol{W}_{\mathrm{unified}}\boldsymbol{D}^{-1/2}$，我们通过特征分解获得图傅里叶基 $\boldsymbol{U}$。
+
+\subsection{基于锚点的图傅里叶变换}
+\label{sec:agft}
+
+完整 GFT 每个模态-3 管需要 $O(n^2)$ 存储与 $O(n^2)$ 次运算，而稠密特征分解还带来额外的 $O(n^3)$ 基构造开销。为提升可扩展性，我们引入基于锚点的图傅里叶变换（AGFT），将每个管的变换开销降至 $O(nk_a)$，其中 $k_a\ll n$。
+
+\begin{definition}[基于锚点的图傅里叶变换（AGFT）]
+给定式~\eqref{eq:c17} 中的拼接多视图特征矩阵 $\boldsymbol{X}_{\mathrm{unified}}\in\mathbb{R}^{d_{\mathrm{all}}\times n}$，设 $\boldsymbol{A}=[\boldsymbol{a}_1,\ldots,\boldsymbol{a}_{k_a}]\in\mathbb{R}^{d_{\mathrm{all}}\times k_a}$ 为通过锚点选择方法获得的 $k_a$（$k_a\ll n$）个锚点。设 $\boldsymbol{S}\in\mathbb{R}^{n\times k_a}$ 为按文献\cite{Ref26}方法构造的锚点图，其中 $S_{ij}$ 衡量样本 $\hat{\boldsymbol{x}}_i$ 与锚点 $\boldsymbol{a}_j$ 的相似度。张量 $\mathcal{X}\in\mathbb{R}^{d\times m\times n}$ 沿第三维的 AGFT 定义为
+\begin{equation}
+\label{eq:c19}
+\bar{\mathcal{X}}=T_{\agft}(\mathcal{X},\boldsymbol{U}_{k_a}^\top,3)=\mathcal{X}\times_3\boldsymbol{U}_{k_a}^\top\in\mathbb{R}^{d\times m\times k_a},
+\end{equation}
+其中 $\boldsymbol{U}_{k_a}\in\mathbb{R}^{n\times k_a}$ 为基于锚点的图傅里叶基。具体地，令 $\boldsymbol{\Delta}=\mathrm{diag}(\boldsymbol{S}^\top\boldsymbol{1})\in\mathbb{R}^{k_a\times k_a}$、$\boldsymbol{D}=\mathrm{diag}(\boldsymbol{S}\boldsymbol{1})\in\mathbb{R}^{n\times n}$ 为度矩阵。首先构造归一化锚点亲和矩阵：$\hat{\boldsymbol{S}}=\boldsymbol{D}^{-1/2}\boldsymbol{S}\boldsymbol{\Delta}^{-1/2}$。然后计算约化矩阵的特征分解：$\hat{\boldsymbol{S}}^\top\hat{\boldsymbol{S}}=\boldsymbol{V}\boldsymbol{\Sigma}^2\boldsymbol{V}^\top$，其中 $\boldsymbol{V}$ 与 $\boldsymbol{\Sigma}$ 分别包含相应的右奇异向量与正奇异值。基于锚点的图傅里叶基构造为 $\boldsymbol{U}_{k_a}=\hat{\boldsymbol{S}}\boldsymbol{V}\boldsymbol{\Sigma}^{-1}=\boldsymbol{D}^{-1/2}\boldsymbol{S}\boldsymbol{\Delta}^{-1/2}\boldsymbol{V}\boldsymbol{\Sigma}^{-1}$。
+\end{definition}
+
+\begin{remark}[AGFT 的置换等变性]
+在一致的锚点构造下，GFT 的置换等变性分析自然推广到 AGFT。具体而言，当样本被 $\boldsymbol{P}$ 置换时，归一化锚点矩阵满足 $\hat{\boldsymbol{S}}'=\boldsymbol{P}\hat{\boldsymbol{S}}$（至多相差锚点列的对齐）。若保留的子空间保持完整的奇异值块，则截断基满足 $\boldsymbol{U}_{k_a}'=\boldsymbol{P}\boldsymbol{U}_{k_a}\boldsymbol{Q}$，其中 $\boldsymbol{Q}$ 为分块正交矩阵。对于互不相同的保留奇异值，$\boldsymbol{Q}$ 退化为符号变化，保持切片秩与奇异值。对于重复值，附录 A.2 的有界误差论证在相同假设下成立，因为 $\boldsymbol{U}_{k_a}^\top\boldsymbol{U}_{k_a}=\boldsymbol{I}$。
+\end{remark}
+
+\begin{remark}[AGFT 的直观解释]
+由于 $\boldsymbol{U}_{k_a}\in\mathbb{R}^{n\times k_a}$ 是矩形矩阵，AGFT 并非原始样本空间上的可逆变换，而是到 $k_a$ 维图频谱子空间上的截断投影。直观上，$\boldsymbol{U}_{k_a}$ 保留了由锚点图刻画的主导平滑分量，而被省略的正交补 $\boldsymbol{U}^{\perp}$ 被假定仅包含相对较少的结构能量。由于奇异值近端算子将零矩阵映射为零，被丢弃的分量在低秩收缩期间保持不活跃。因此，AGFT 可被视为在紧凑的图频谱子空间内执行逐切片低秩学习。此外，它将完整 GFT 的每管开销从 $O(n^2)$ 降至 $O(nk_a)$（$k_a\ll n$），从而提升了大规模数据集上的可扩展性。
+\end{remark}
+
+\section{实验}
+\label{sec:exp}
+
+\subsection{实验设置}
+\label{sec:setup}
+
+\textbf{数据集：}我们在八个基准数据集上进行实验，包括 MSRCv1、NGs、BBCSport、Caltech101-20、CCV、Caltech101-all、Aloi-100 和 Animal。每次试验中，我们生成样本索引的随机置换，并对所有视图及真实标签施加相同的置换。该过程消除了类别连续排序，同时保留跨视图的样本对应关系及底层聚类问题。更多细节见在线附录\cite{Ref20}第 F 节。
+
+\textbf{基线方法：}为全面评估基于 GFT 的框架性能，我们选取五种先进的 TMC 方法作为基准。这些基线代表了基于 FFT 的低秩张量学习的前沿，包括 t-SVD-MVC（IJCV 2018）\cite{Ref41}、TLSpNM（TPAMI 2023）\cite{Ref15}、ASR-ETR（ICCV 2023）\cite{Ref16}、ESTMC（TPAMI 2025）\cite{Ref19} 和 TLRLF4MVC（TPAMI 2025）\cite{Ref26}。更多细节见在线附录\cite{Ref20}第 F 节。
+
+\textbf{评估指标：}为定量评估聚类性能，我们采用五个广泛使用的评估指标：准确率（ACC）、归一化互信息（NMI）、纯度（Purity）、F-score 和调整兰德指数（ARI）。除性能指标外，我们还记录 CPU 运行时间（含图构造）以评估计算效率。
+
+\textbf{实现细节：}为确保严格比较，我们通过替换基线方法中的样本模态 FFT 组件，将基于 GFT 的变换集成进去。我们采用三种图构造策略评估框架：$k$ 近邻图（SimG，$k_n=10$）、自适应图（GMC\cite{Ref38}）和理想图（oracle 参考）。这些变体分别称为 GFT(SimG)、GFT(GMC) 和 GFT(Ideal)。我们还采用 AGFT（定义~\ref{sec:agft}），锚点通过 BKHK\cite{Ref30} 选择，锚点数量设为 $k_a=2\min(c,10)$，其中 $c$ 为簇数。此外，我们包含一个 FFT(view mode) 变体\cite{Ref24}，沿视图模态执行 FFT，专门用于与现有缓解样本顺序敏感性的方法进行对比。主要比较结果取五次独立试验的平均值，超参数通过网格搜索优化。更多细节见在线附录\cite{Ref20}。
+
+\subsection{结果}
+\label{sec:results}
+
+不同基线（含不同变体）的结果如\tablename~\ref{tab:t1} 所示，其中最佳和次佳结果分别以粗体和下划线标出（GFT(Ideal) 不参与排名）。基于这些结果，我们得到以下观察。
+
+\begin{table*}[!t]
+\centering
+\caption{五种基线架构在 MSRCv1 与 NGs 数据集上的聚类性能（均值（标准差））。}
+\label{tab:t1}
+\small
+\begin{tabular}{ll ccccc ccccc}
+\toprule
+ & & \multicolumn{5}{c}{Shuffled MSRCv1} & \multicolumn{5}{c}{Shuffled NGs} \\
+\cmidrule(lr){3-7}\cmidrule(lr){8-12}
+基线 & 变体 & ACC & NMI & Purity & F-score & ARI & ACC & NMI & Purity & F-score & ARI \\
+\midrule
+\multirow{6}{*}{t-SVD-MVC}
+ & +FFT            & 81.43(2.38) & 73.35(1.53) & 81.81(2.38) & 70.82(1.94) & 65.99(2.30) & 56.36(1.42) & 31.48(1.57) & 56.44(1.34) & 40.61(1.16) & 25.40(1.41) \\
+ & +FFT(view mode) & 86.10(0.21) & 77.90(0.50) & 86.10(0.21) & 75.90(0.28) & 71.95(0.33) & 99.00(0) & 96.52(0) & 99.00(0) & 98.00(0) & 97.51(0) \\
+ & +GFT(SimG)      & 88.57(0) & 79.33(0) & 88.57(0) & 78.69(0) & 75.52(0) & 98.60(0) & 95.13(0) & 98.60(0) & 97.21(0) & 96.52(0) \\
+ & +GFT(GMC)       & \textbf{91.90(0)} & \textbf{84.34(0.37)} & \textbf{91.90(0)} & \textbf{84.44(0.04)} & \textbf{81.92(0.04)} & 98.28(0.11) & 94.19(0.38) & 98.28(0.11) & 96.59(0.22) & 95.74(0.27) \\
+ & +AGFT           & 88.86(0.43) & 80.45(0.44) & 88.86(0.43) & 79.20(0.76) & 75.80(0.90) & 92.60(0) & 79.37(0) & 92.60(0) & 85.75(0) & 82.30(0) \\
+ & +GFT(Ideal)     & 100(0) & 100(0) & 100(0) & 100(0) & 100(0) & 100(0) & 100(0) & 100(0) & 100(0) & 100(0) \\
+\midrule
+\multirow{6}{*}{TLSpNM}
+ & +FFT            & 47.05(3.17) & 30.04(2.06) & 47.71(2.84) & 30.82(1.77) & 19.49(2.08) & 68.68(1.67) & 39.99(1.81) & 68.68(1.67) & 50.81(1.80) & 38.50(2.28) \\
+ & +FFT(view mode) & 54.95(2.62) & 37.79(1.35) & 55.14(2.46) & 37.10(1.58) & 26.75(1.78) & 82.24(0.09) & 61.22(0.31) & 82.24(0.09) & 68.50(0.16) & 60.63(0.20) \\
+ & +GFT(SimG)      & 69.71(0.99) & 56.56(1.19) & 69.71(0.99) & 62.11(0.84) & 47.21(1.17) & 85.00(0) & 67.09(0) & 85.00(0) & 73.10(0) & 66.39(0) \\
+ & +GFT(GMC)       & 74.48(4.59) & 62.76(6.17) & 74.86(4.50) & 61.02(5.76) & 54.57(6.73) & \textbf{97.56(0.65)} & \textbf{92.23(1.63)} & \textbf{97.56(0.65)} & \textbf{95.20(1.24)} & \textbf{94.01(1.55)} \\
+ & +AGFT           & \textbf{80.10(1.23)} & \textbf{66.56(1.03)} & \textbf{80.10(1.23)} & \textbf{66.36(1.15)} & \textbf{60.85(1.32)} & 75.00(0) & 58.53(0) & 75.00(0) & 61.84(0) & 52.14(0) \\
+ & +GFT(Ideal)     & 100(0) & 100(0) & 100(0) & 100(0) & 100(0) & 99.84(0.09) & 99.44(0.31) & 99.84(0.09) & 99.68(0.18) & 99.60(0.22) \\
+\midrule
+\multirow{6}{*}{ASR-ETR}
+ & +FFT            & 80.33(0.55) & 69.82(1.38) & 80.33(0.55) & 67.70(2.11) & 62.30(1.62) & 95.32(0.19) & 85.89(0.54) & 95.32(0.19) & 90.85(0.65) & 88.58(0.46) \\
+ & +FFT(view mode) & 80.29(0.43) & 70.04(2.12) & 80.29(0.43) & 67.88(2.02) & 62.59(2.37) & 95.80(0) & 87.84(0) & 95.80(0) & 91.78(0) & 89.74(0) \\
+ & +GFT(SimG)      & 87.81(0.26) & 80.03(0.48) & 87.81(0.26) & 77.58(0.33) & 73.85(0.38) & 97.16(0.09) & 90.79(0.30) & 97.16(0.09) & 94.39(0.17) & 93.00(0) \\
+ & +GFT(GMC)       & \textbf{91.62(0.26)} & \textbf{83.99(0.50)} & \textbf{91.62(0.26)} & \textbf{83.90(0.41)} & \textbf{81.28(0.48)} & \textbf{98.24(0.09)} & \textbf{94.02(0.23)} & \textbf{98.24(0.09)} & \textbf{96.51(0.17)} & \textbf{95.64(0)} \\
+ & +AGFT           & 89.05(0) & 80.05(0) & 89.05(0) & 79.07(0) & 75.62(0) & 90.84(0) & 75.56(0) & 90.84(0) & 82.56(0) & 78.21(0) \\
+ & +GFT(Ideal)     & 100(0) & 100(0) & 100(0) & 100(0) & 100(0) & 100(0) & 100(0) & 100(0) & 100(0) & 100(0) \\
+\midrule
+\multirow{6}{*}{ESTMC}
+ & +FFT            & 77.81(1.74) & 67.56(2.84) & 77.81(1.74) & 65.97(1.95) & 60.41(2.29) & 85.84(0.52) & 67.72(0.77) & 85.84(0.52) & 73.99(1.08) & 67.48(1.14) \\
+ & +FFT(view mode) & 78.29(0.80) & 70.23(0.52) & 78.29(0.80) & 67.28(0.50) & 61.97(0.58) & 86.44(0.09) & 68.59(0.12) & 86.44(0.09) & 75.07(0.30) & 68.64(0.17) \\
+ & +GFT(SimG)      & 85.05(1.53) & 74.99(1.78) & 85.05(1.53) & 74.32(1.64) & 70.06(1.92) & 96.60(0) & 89.53(0) & 96.60(0) & 93.33(0) & 91.68(0) \\
+ & +GFT(GMC)       & \textbf{88.67(2.72)} & \textbf{79.58(4.08)} & \textbf{88.67(2.72)} & \textbf{78.75(4.75)} & \textbf{75.26(5.55)} & \textbf{98.20(0)} & \textbf{93.92(0)} & \textbf{98.20(0)} & \textbf{96.43(0)} & \textbf{95.54(0)} \\
+ & +AGFT           & 87.81(0.26) & 78.87(0.55) & 87.81(0.26) & 77.38(0.44) & 73.61(0.51) & 87.80(0) & 71.35(0) & 87.80(0) & 77.53(0) & 71.92(0) \\
+ & +GFT(Ideal)     & 100(0) & 100(0) & 100(0) & 100(0) & 100(0) & 100(0) & 100(0) & 100(0) & 100(0) & 100(0) \\
+\midrule
+\multirow{6}{*}{TLRLF4MVC}
+ & +FFT            & 85.24(0) & 75.33(0) & 85.24(0) & 74.60(0) & 70.34(0) & 88.26(0.19) & 70.02(0.72) & 88.26(0.19) & 78.32(0.34) & 72.93(0.42) \\
+ & +FFT(view mode) & 85.05(0.43) & 76.21(0.63) & 85.05(0.43) & 75.83(1.21) & 71.81(1.36) & 91.40(0) & 77.13(0) & 91.40(0) & 83.91(0) & 79.93(0) \\
+ & +GFT(SimG)      & 83.81(2.13) & 75.05(0.63) & 84.38(0.85) & 73.90(0.22) & 69.57(0.25) & 97.20(0) & 91.26(0) & 97.20(0) & 94.46(0) & 93.08(0) \\
+ & +GFT(GMC)       & \textbf{91.90(0)} & \textbf{84.52(0)} & \textbf{91.90(0)} & \textbf{84.48(0)} & \textbf{81.97(0)} & 98.20(0) & 93.92(0) & 98.20(0) & 96.43(0) & 95.54(0) \\
+ & +AGFT           & 84.76(0) & 76.45(0) & 84.76(0) & 74.23(0) & 69.93(0) & 90.80(0) & 76.95(0) & 90.80(0) & 82.86(0) & 78.61(0) \\
+ & +GFT(Ideal)     & 95.24(0) & 90.53(0) & 95.24(0) & 91.07(0) & 89.62(0) & 100(0) & 100(0) & 100(0) & 100(0) & 100(0) \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+整体而言，基于 re-implemented GFT 的框架在性能上持续且显著优于传统的基于 FFT 的框架。值得注意的是，在打乱的 MSRCv1 上，GFT 将 TLSpNM 基线的 ACC 从 47.05\% 提升至 74.48\%。这种持续优越性的根本原因在于变换基的性质。标准 FFT 采用固定的三角基，假设刚性周期结构；而我们的 GFT 框架利用数据自适应的图基，通过构造封装样本内在流形结构的图，GFT 将其频谱原子与底层样本簇``对齐''。因此，当样本关系被打乱时，FFT 遭受频谱分散与低秩先验坍塌，而 GFT 保持高度紧凑的能量分布，从而获得更鲁棒、更准确的聚类。
+
+\textbf{FFT(view mode) 的局限性。}沿视图维度执行 FFT 规避了样本顺序敏感性，但其固定的正弦基并不适应视图之间异质的依赖关系。如\tablename~\ref{tab:t1} 所示，其有效性在不同基线架构间差异很大。例如，在 TLSpNM 上，FFT(view mode) 的 ACC 比 +GFT(GMC) 低 19.53 个百分点；而在 ASR-ETR 上，它相比原始 FFT 变体仅带来 0.22 个百分点的 NMI 提升。这些结果表明，FFT(view mode) 在某些情况下可能有效，但并不总能像数据自适应的图频谱变换那样很好地捕获跨视图依赖。
+
+\textbf{图质量与 oracle 参考。}GFT(Ideal) 使用真实标签，仅作为 oracle 参考，而非实际可用的无监督竞争者。其高准确率说明了信息量丰富的图的潜力，但并不是一个无需标签即可达到的上界。SimG 和 GMC 则在无需标签的情况下构造图，其准确率差异揭示了图质量的影响。这一区分很重要：置换鲁棒性源于一致的图频谱构造，而聚类准确率仍取决于图在多大程度上忠实反映样本关系。
+
+\begin{table*}[!t]
+\centering
+\caption{TLRLF4MVC 在不同变换下的运行时间（主执行 + 图与基构造）与性能。}
+\label{tab:t2}
+\small
+\begin{tabular}{l cc cc cc cc}
+\toprule
+ & \multicolumn{2}{c}{Shuffled CCV} & \multicolumn{2}{c}{Shuffled Aloi-100} & \multicolumn{2}{c}{Shuffled Caltech101-all} & \multicolumn{2}{c}{Shuffled Animal} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7}\cmidrule(lr){8-9}
+方法 & ACC & Time(s) & ACC & Time(s) & ACC & Time(s) & ACC & Time(s) \\
+\midrule
++FFT   & 26.53 & 21.55+0      & 72.08 & 65.52+0      & 26.17 & 110.59+0     & 19.42 & 88.09+0 \\
++SimG  & 27.28 & 95.67+10.77  & 74    & 116.41+25.83 & 29.1  & 168.56+17.92 & 20.53 & 150.44+37.23 \\
++GMC   & 28.11 & 63.75+157.38 & 75.06 & 142.09+284.13& 28.72 & 167.91+207.36& 21.57 & 131.58+279.72 \\
++Ideal & 65.38 & 36.7+10.66   & 82.44 & 126.91+26.50 & 65.75 & 195.85+16.89 & 68.96 & 122.93+33.10 \\
++AGFT  & 26.87 & 11.68+0.62   & 75.06 & 33.17+1.60   & \textbf{30.54} & \textbf{37.98+12.81} & 20.82 & 22.48+35.66 \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\textbf{AGFT 的效率与可扩展性。}如\tablename~\ref{tab:t2} 所示，AGFT 的运行时间显著低于全图 GFT 变体，并在大规模数据集上与 FFT 相当。通过将每管的变换复杂度从 $O(n^2)$（FFT 中为 $O(n\log n)$）降至 $O(nk_a)$（$k_a\ll n$），AGFT 有效消除了传统 GFT 的可扩展性瓶颈。值得注意的是，AGFT 甚至在效率上超越 FFT：例如在 Caltech101-all 上，它将主执行时间从 110.59 s 降至 37.98 s（近 3 倍加速），同时取得最高的非理想 ACC 30.54\%。这些结果表明，AGFT 不仅弥合了图傅里叶方法与傅里叶方法之间的效率差距，也为大规模多视图聚类提供了高度可扩展的解决方案。
+
+\subsection{消融研究}
+\label{sec:ablation}
+
+\textbf{置换率对基于 GFT 方法的影响。}为评估框架对数据无序的鲁棒性，我们进行了置换率从 0 到 1 的实验。如\figurename~\ref{fig:f3} 所示（更多结果见在线附录\cite{Ref20}），基于 FFT 的框架性能随样本顺序随机化而急剧下降；而我们的 GFT(SimG)、GFT(GMC) 和 AGFT 变体表现出显著的稳定性，其聚类指标随置换率增加几乎不变，保持近似的平台。这在实证上验证了图自适应基能够有效捕获内在拓扑，使频谱表示在样本置换下 substantially 更加稳定。
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.75\linewidth]{fig3.png}
+\caption{t-SVD-MVC 框架内不同变换变体受置换率的影响。}
+\label{fig:f3}
+\end{figure}
+
+\textbf{频谱能量集中分析。}为研究样本重排如何影响学习到的频谱表示，我们在不同置换率下评估各方法并分析变换后张量的能量集中。具体地，前 $K$ 个非直流分量的累积能量比（CER）定义为
+\begin{equation}
+\label{eq:c20}
+\mathrm{CER}(K)=\frac{\sum_{i=2}^{K+1}E_i}{\sum_{i=2}^{n}E_i},\quad K\in\{1,2,\ldots,n-1\},
+\end{equation}
+其中 $E_i=\|\bar{\mathcal{Z}}(:,:,i)\|_F^2$ 为第 $i$ 个频率切片的能量，$\|\cdot\|_F$ 为 Frobenius 范数，第一个切片作为直流分量被排除。如\figurename~\ref{fig:f4} 所示，FFT 的 CER 曲线随置换率增加明显变化，表明其频谱能量分配对样本顺序敏感；样本重排将能量重新分配到更宽的频率分量范围，削弱了领先分量中的能量集中。相比之下，GFT(SimG)、GFT(GMC) 和 GFT(Ideal) 在不同置换率下表现出高度一致的 CER 曲线。这种稳定性表明图自适应变换依据样本内在关系而非顺序索引来组织频谱分量，从而在任意置换下保持更一致的能量表示。
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.75\linewidth]{fig4.png}
+\caption{置换率为 0、0.5 和 1 时累积能量比（CER）的比较，颜色越深表示置换率越高。}
+\label{fig:f4}
+\end{figure}
+
+\textbf{不同张量变换基的影响。}我们在 MSRCv1 上可视化变换基矩阵（\figurename~\ref{fig:f5}），以考察不同变换如何编码样本关系。对于 GFT 变体，样本列按真实标签排序，展示前 30 个低频分量。FFT 基（\figurename~\ref{fig:f5}(a)）呈现固定的、与数据无关的周期模式，与底层簇不对齐；因此，与簇相关的变化可能分散在更宽的频谱范围，而非集中在领先分量。相反，基于 GFT 的矩阵（\figurename~\ref{fig:f5}(b--d)）呈现清晰的分块模式，若干低频向量近似与簇结构对齐，这种对齐可将结构能量集中在与簇相关的子空间中。尽管 Ideal GFT 作为 oracle 参考，SimG 和 GMC（\figurename~\ref{fig:f5}(b--c)）恢复了定性相似的模式，表明即使由估计图构造，GFT 仍保持结构感知。
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.65\linewidth]{fig5.png}
+\caption{MSRCv1 数据集上变换基矩阵的可视化。}
+\label{fig:f5}
+\end{figure}
+
+\textbf{与其他变换的比较。}为评估 GFT 的贡献，我们在保持 ESTMC 其他组件不变的情况下，将其替换为随机正交基、FFT、DCT 和小波变换。由于优化框架和其他设置不变，这一受控比较将差异仅归因于沿样本模态施加的频谱变换。如\tablename~\ref{tab:t3} 所示，GFT 在四个数据集上持续取得最佳性能。相比 FFT，它在 MSRCv1、NGs、BBCSport 和 Caltech101-20 上分别将 ACC 提高 7.24、10.76、11.43 和 12.39 个百分点。相比之下，DCT 和小波通常不如 FFT，表明在打乱情形下用另一种固定变换替换 FFT 并不总能提升聚类性能。GFT 的优势归因于其数据自适应基——该基由样本图构造，因此在随机置换下更好地保持样本之间的内在关系。这些结果验证了 GFT 作为样本模态低秩张量学习的一种更合适的变换。
+
+\begin{table}[!htbp]
+\centering
+\caption{在打乱数据集上 ESTMC 框架内不同变换的比较（ACC\%）。}
+\label{tab:t3}
+\begin{tabular}{l cccc}
+\toprule
+方法 & MSRCv1 & NGs & BBCSport & Caltech101-20 \\
+\midrule
++Random       & 77.62 & 74.80 & 80.33 & 42.46 \\
++FFT          & 77.81 & 85.84 & 83.42 & 41.93 \\
++GFT(SimG)    & \textbf{85.05} & \textbf{96.60} & \textbf{94.85} & \textbf{54.32} \\
++DCT          & 74.76 & 69.24 & 68.64 & 36.48 \\
++Wavelet      & 73.33 & 74.80 & 80.33 & 42.85 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{结论}
+\label{sec:conclusion}
+
+本文研究了基于 t-SVD 的张量多视图聚类框架对样本顺序的敏感性。我们从理论上证明，沿样本模态应用固定傅里叶基在一般样本置换下无法保持频谱表示，并可能将结构能量重新分配到各频率分量中。为解决该问题，我们提出了一种图频谱低秩张量学习框架，用数据自适应的 GFT 基取代固定傅里叶基。我们进一步引入基于锚点的变体，将变换开销降至 $O(nk_a)$，提升了可扩展性。在多个数据集和代表性 TMC 基线上的实验表明，所提出的图变换对样本重排具有显著更强的鲁棒性，同时取得有竞争力或更优的聚类性能。这些结果凸显了在对无序样本应用变换域张量正则化时尊重置换结构的重要性。该工作弥合了图信号处理与张量学习之间的鸿沟，为 TMC 社区提供了更鲁棒、更可扩展的基础。
+
+\section*{致谢}
+感谢匿名审稿人的建设性意见。本工作得到河北省自然科学基金（Grant No. F2025105018）资助。
+
+\begin{thebibliography}{99}
+\bibitem{Ref1} M.~Ackerman, S.~Ben-David, and D.~Loker. 2010. Towards property-based classification of clustering paradigms. In \emph{Advances in Neural Information Processing Systems}, Vol.~23.
+
+\bibitem{Ref2} M.~Ahmed, R.~Seraj, and S.~M.~S.~Islam. 2020. The $k$-means algorithm: A comprehensive survey and performance evaluation. \emph{Electronics} 9, 8 (2020), 1295.
+
+\bibitem{Ref3} J.-F.~Cai, E.~J.~Cand\`es, and Z.~Shen. 2010. A singular value thresholding algorithm for matrix completion. \emph{SIAM Journal on Optimization} 20, 4 (2010), 1956--1982.
+
+\bibitem{Ref4} W.~Chang, H.~Chen, F.~Nie, R.~Wang, and X.~Li. 2024. Tensorized and compressed multi-view subspace clustering via structured constraint. \emph{IEEE TPAMI} 46, 12 (2024), 10434--10451.
+
+\bibitem{Ref5} G.~Chao, S.~Sun, and J.~Bi. 2021. A survey on multiview clustering. \emph{IEEE Transactions on Artificial Intelligence} 2, 2 (2021), 146--168.
+
+\bibitem{Ref6} M.-S.~Chen, C.-D.~Wang, D.~Huang, J.-H.~Lai, and P.~S.~Yu. 2022. Efficient orthogonal multi-view subspace clustering. In \emph{Proc.~28th ACM SIGKDD}. 127--135.
+
+\bibitem{Ref7} Y.~Chen, S.~Wang, C.~Peng, Z.~Hua, and Y.~Zhou. 2021. Generalized nonconvex low-rank tensor approximation for multi-view subspace clustering. \emph{IEEE TIP} 30 (2021), 4022--4035.
+
+\bibitem{Ref8} H.~Dai, Y.~Liu, P.~Su, H.~Cai, S.~Huang, and J.~Lv. 2024. Multi-view clustering by inter-cluster connectivity guided reward. In \emph{Proc.~41st ICML}, Article 390.
+
+\bibitem{Ref9} L.~Deng, X.-Y.~Liu, H.~Zheng, X.~Feng, and Y.~Chen. 2022. Graph spectral regularized tensor completion for traffic data imputation. \emph{IEEE TITS} 23, 8 (2022), 10996--11010.
+
+\bibitem{Ref10} M.~Ding, J.-H.~Yang, X.-L.~Zhao, J.~Zhang, and M.~K.~Ng. 2025. Nonconvex low-rank tensor representation for multi-view subspace clustering with insufficient observed samples. \emph{IEEE TKDE} 37, 6 (2025), 3583--3597.
+
+\bibitem{Ref11} L.~Fu, S.~Huang, L.~Zhang, J.~Yang, Z.~Zheng, C.~Zhang, and C.~Chen. 2024. Subspace-contrastive multi-view clustering. \emph{ACM TKDD} 18, 9 (2024), 1--35.
+
+\bibitem{Ref12} Y.~Gan, Y.~You, J.~Huang, S.~Xiang, C.~Tang, W.~Hu, and S.~An. 2025. Multi-view clustering via multi-stage fusion. \emph{IEEE TMM} 27 (2025), 4571--4583.
+
+\bibitem{Ref13} Z.~Gu and S.~Feng. 2024. From dictionary to tensor: A scalable multi-view subspace clustering framework with triple information enhancement. In \emph{Advances in NeurIPS}, Vol.~37. 103545--103573.
+
+\bibitem{Ref14} Z.~Gu, Z.~Li, and S.~Feng. 2024. EDISON: Enhanced dictionary-induced tensorized incomplete multi-view clustering with Gaussian error rank minimization. In \emph{Proc.~41st ICML}, Article 658.
+
+\bibitem{Ref15} J.~Guo, Y.~Sun, J.~Gao, Y.~Hu, and B.~Yin. 2023. Logarithmic Schatten-$p$ norm minimization for tensorial multi-view subspace clustering. \emph{IEEE TPAMI} 45, 3 (2023), 3396--3410.
+
+\bibitem{Ref16} J.~Ji and S.~Feng. 2023. Anchor structure regularization induced multi-view subspace clustering via enhanced tensor rank minimization. In \emph{Proc.~IEEE/CVF ICCV}. 19343--19352.
+
+\bibitem{Ref17} J.~Ji and S.~Feng. 2023. High-order complementarity induced fast multi-view clustering with enhanced tensor rank minimization. In \emph{Proc.~31st ACM MM}. 328--336.
+
+\bibitem{Ref18} J.~Ji and S.~Feng. 2025. Anchors bring stability and efficiency: Fast tensorial multi-view clustering on shuffled datasets. In \emph{Proc.~33rd ACM MM}. 1676--1685.
+
+\bibitem{Ref19} J.~Ji and S.~Feng. 2025. Anchors crash tensor: Efficient and scalable tensorial multi-view subspace clustering. \emph{IEEE TPAMI} 47, 4 (2025), 2660--2675.
+
+\bibitem{Ref20} J.~Ji, X.~Li, and S.~Feng. 2026. Breaking the periodicity assumption: Robust tensorial multi-view clustering via graph-spectral low-rank learning --- Online Appendix. \url{https://github.com/jijintian/GFT-TMVC}.
+
+\bibitem{Ref21} E.~Kernfeld, M.~Kilmer, and S.~Aeron. 2015. Tensor--tensor products with invertible linear transforms. \emph{Linear Algebra Appl.} 485 (2015), 545--570.
+
+\bibitem{Ref22} J.~Li, Q.~Gao, Q.~Wang, C.~Deng, and D.~Xie. 2024. Label learning method based on tensor projection. In \emph{Proc.~30th ACM SIGKDD}. 1599--1609.
+
+\bibitem{Ref23} X.~Li, H.~Zhang, R.~Wang, and F.~Nie. 2022. Multiview clustering: A scalable and parameter-free bipartite graph fusion method. \emph{IEEE TPAMI} 44, 1 (2022), 330--344.
+
+\bibitem{Ref24} J.~Liu, X.~Liu, C.~Li, X.~Wan, H.~Tan, Y.~Zhang, W.~Liang, Q.~Qu, Y.~Feng, R.~Guan, et al. 2025. Large-scale multi-view tensor clustering with implicit linear kernels. In \emph{Proc.~CVPR}. 20727--20736.
+
+\bibitem{Ref25} X.~Liu, K.~Liang, J.~Wang, S.~Liu, X.~Wang, and H.~Wang. 2026. Two decades of multi-view clustering: Taxonomy, application, and challenge. \emph{IEEE TPAMI} 48, 3 (2026), 3744--3764.
+
+\bibitem{Ref26} Z.~Long, Q.~Wang, Y.~Ren, Y.~Liu, and C.~Zhu. 2025. TLRLF4MVC: Tensor low-rank and low-frequency for scalable multi-view clustering. \emph{IEEE TPAMI} 47, 8 (2025), 6900--6911.
+
+\bibitem{Ref27} C.~Lu, J.~Feng, Y.~Chen, W.~Liu, Z.~Lin, and S.~Yan. 2016. Tensor robust principal component analysis: Exact recovery of corrupted low-rank tensors via convex optimization. In \emph{Proc.~CVPR}. 5249--5257.
+
+\bibitem{Ref28} C.~Lu, J.~Feng, Y.~Chen, W.~Liu, Z.~Lin, and S.~Yan. 2020. Tensor robust principal component analysis with a new tensor nuclear norm. \emph{IEEE TPAMI} 42, 4 (2020), 925--938.
+
+\bibitem{Ref29} T.~Luo, X.~Y.~Li, Z.~Jiang, S.~Zhang, and D.~Hu. 2026. ESTIM: Efficient and scalable tensorial incomplete multi-view semi-supervised classification. In \emph{Proc.~32nd ACM SIGKDD}, Vol.~1. 995--1006.
+
+\bibitem{Ref30} F.~Nie, J.~Xue, W.~Yu, and X.~Li. 2024. Fast clustering with anchor guidance. \emph{IEEE TPAMI} 46, 4 (2024), 1898--1912.
+
+\bibitem{Ref31} X.~Pan, A.~Chen, C.~Zhang, J.~Wang, J.~Zhou, and W.~Xu. 2025. Wind turbine blade fault detection based on graph Fourier transform and deep learning. \emph{Digital Signal Processing} 159 (2025), 105007.
+
+\bibitem{Ref32} Y.~Ren, J.~Ke, Z.~Wen, T.~Wu, Y.~Yang, X.~Pu, and L.~He. 2025. Multi-view graph clustering via node-guided contrastive learning. In \emph{Proc.~42nd ICML}.
+
+\bibitem{Ref33} A.~Sandryhaila and J.~M.~F.~Moura. 2013. Discrete signal processing on graphs. \emph{IEEE TSP} 61, 7 (2013), 1644--1656.
+
+\bibitem{Ref34} W.~Shen, Y.~Yang, and Y.~Liu. 2022. Multi-view clustering for open knowledge base canonicalization. In \emph{Proc.~28th ACM SIGKDD}. 1578--1588.
+
+\bibitem{Ref35} D.~I.~Shuman, S.~K.~Narang, P.~Frossard, A.~Ortega, and P.~Vandergheynst. 2013. The emerging field of signal processing on graphs: Extending high-dimensional data analysis to networks and other irregular domains. \emph{IEEE Signal Processing Magazine} 30, 3 (2013), 83--98.
+
+\bibitem{Ref36} X.~Song, M.~Li, J.~Sun, C.~Tang, J.~Jiang, T.~Wang, E.~Zhu, and X.~Liu. 2023. Sliced sparse rank sparse gradient neuron and data error in tensor transfer learning. \emph{IEEE TNNLS} 34, 7 (2023), 3767--3780.
+
+\bibitem{Ref37} C.~Tang, M.~Li, J.~Wang, C.~Tang, J.~Jiang, T.~Wang, E.~Zhu, and X.~Liu. 2025. Multi-view clustering via high-order bipartite graph learning and tensor low-rank representation. \emph{IEEE TKDE} 37, 11 (2025), 6521--6534.
+
+\bibitem{Ref38} H.~Wang, Y.~Yang, and B.~Liu. 2020. GMC: Graph-based multi-view clustering. \emph{IEEE TKDE} 32, 6 (2020), 1116--1129.
+
+\bibitem{Ref39} Z.~Wang, X.~Li, Y.~Sun, Q.~Sun, Y.~Sun, H.~Ling, J.~Dai, and Z.~Ren. 2025. TPCH: Tensor-interacted projection and cooperative hashing for multi-view clustering. In \emph{Proc.~AAAI}, Vol.~39. 21420--21428.
+
+\bibitem{Ref40} W.~Xia, X.~Zhang, Q.~Gao, X.~Shu, J.~Han, and X.~Gao. 2022. Multiview subspace clustering by an enhanced tensor nuclear norm. \emph{IEEE TCYB} 52, 9 (2022), 8962--8975.
+
+\bibitem{Ref41} Y.~Xie, D.~Tao, W.~Zhang, Y.~Liu, L.~Zhang, and Y.~Qu. 2018. On unifying multi-view self-representations for clustering by tensor multi-rank minimization. \emph{IJCV} 126, 11 (2018), 1157--1179.
+
+\bibitem{Ref42} H.~Xin, D.~Wu, J.~Lu, R.~Wang, F.~Nie, and X.~Li. 2025. Multiview clustering via block diagonal graph filtering. \emph{IEEE TNNLS} 36, 8 (2025), 14269--14282.
+
+\bibitem{Ref43} Y.~Xu, S.~Chen, J.~Li, and J.~Yang. 2025. Asymptotics-aware multi-view subspace clustering. \emph{IEEE TMM} 27 (2025), 3650--3663.
+
+\bibitem{Ref44} S.~Yu, Z.~Dong, S.~Wang, X.~Wan, Y.~Liu, W.~Liang, P.~Zhang, W.~Tu, and X.~Liu. 2024. Towards resource-friendly, extensible and stable incomplete multi-view clustering. In \emph{Proc.~41st ICML}, Article 2368.
+
+\bibitem{Ref45} C.~Zhang, H.~Fu, S.~Liu, G.~Liu, and X.~Cao. 2015. Multi-view clustering via multi-manifold regularized non-negative matrix factorization. In \emph{Proc.~24th IJCAI}. 2326--2332.
+
+\bibitem{Ref46} C.~Zhang, H.~Fu, S.~Liu, G.~Liu, and X.~Cao. 2017. Latent multi-view subspace clustering. In \emph{Proc.~IEEE CVPR}. 4333--4341.
+
+\end{thebibliography}
+
+\newpage
+\section*{附录 A\quad 附加理论细节}
+\setcounter{equation}{20}
+
+定理 3.1 与命题 3.2 的证明及相应支撑实验见在线附录\cite{Ref20}。本附录给出定理 4.2 的证明，并进一步分析非单谱情形下的等变误差界。
+
+\subsection*{A.1\quad 定理 4.2 的证明}
+
+\textbf{性质 1 的证明。}根据定义~\ref{sec:gft}，基于 GFT 的变换通过模-3 乘积计算：
+\begin{equation}
+\label{eq:c21}
+\GTR_{\mathcal{X}}(\mathcal{X},U^{\top},3)=\mathcal{X}\times_3 U^{\top},
+\end{equation}
+其中 $U\in\mathbb{R}^{n\times n}$ 为 $L=U\Lambda U^{\top}$ 的正交特征向量矩阵。对置换后的拉普拉斯矩阵有
+\begin{equation}
+\label{eq:c22}
+L'=PLP^{\top}=(PU)\Lambda(PU)^{\top}.
+\end{equation}
+因此 $PU$ 是 $L'$ 的正交特征向量矩阵。当存在重复特征值时，对应特征空间内的正交基并不唯一。由于 $U'$ 与 $PU$ 是与同一有序特征值相关联的正交特征向量矩阵，存在分块对角正交矩阵 $Q$（每个特征空间对应一个块），使得
+\begin{equation}
+\label{eq:c23}
+U'=PUQ.
+\end{equation}
+$Q$ 的每个块仅作用于同一特征值对应的特征空间，故 $Q\Lambda Q^{\top}=\Lambda$。利用 $X'=X\times_3 P$ 及模-3 乘积恒等式
+\begin{equation}
+\label{eq:c24}
+(A\times_3 B)\times_3 C = A\times_3 (CB),
+\end{equation}
+得到
+\begin{align}
+\GTR_{\mathcal{X}}(\mathcal{X}',U'^{\top},3)
+&=\mathcal{X}'\times_3 U'^{\top}
+ =(\mathcal{X}\times_3 P)\times_3(PUQ)^{\top} \nonumber\\
+&=\mathcal{X}\times_3\big(Q^{\top}U^{\top}P^{\top}P\big)
+ =\mathcal{X}\times_3\big(Q^{\top}U^{\top}\big)
+ =\big(\mathcal{X}\times_3 U^{\top}\big)\times_3 Q^{\top}.
+\label{eq:c25}
+\end{align}
+由于 $P^{\top}P=I$，因此模-3 置换使 GFT 表示在重复特征值特征空间内仅相差一个正交基变换，频谱子空间等变性得证。
+
+相比之下，考虑不随样本置换自适应的固定变换基 $V$，令 $\Tfix(\mathcal{X})=\mathcal{X}\times_3 V^{\top}$。置换后其变换为 $\Tfix(\mathcal{X}\times_3 P)=\mathcal{X}\times_3(V^{\top}P)$，一般与 $\mathcal{X}\times_3 V^{\top}$ 不同。因此，DFT 之类的固定基会产生依赖顺序的频谱系数与能量分布。
+
+\textbf{性质 2 的证明。}根据定义~\ref{sec:prelim}，GFT 域下的广义张量秩（GTR）为前 $n$ 个正面切片矩阵秩的平均值：
+\begin{equation}
+\label{eq:c29}
+\|\mathcal{X}\|_{\mathrm{gft\text{-}GTR}}=\frac{1}{n}\sum_{k=1}^{n}\mathrm{rank}\Big(\GTR_{\mathcal{X}}(\mathcal{X},U^{\top},3)_{(k)}\Big).
+\end{equation}
+若 $L$ 具有单谱，则每个特征空间是一维的，性质 1 中的 $Q$ 退化为对角符号矩阵
+\begin{equation}
+\label{eq:c30}
+Q=\mathrm{diag}(s_1,\ldots,s_n),\quad s_k\in\{-1,1\}.
+\end{equation}
+令 $\bar{\mathcal{X}}=\GTR_{\mathcal{X}}(\mathcal{X},U^{\top},3)$，$\bar{\mathcal{X}}'=\GTR_{\mathcal{X}}(\mathcal{X}',U'^{\top},3)$。由性质 1 得 $\bar{\mathcal{X}}'=\bar{\mathcal{X}}\times_3 Q^{\top}$。因 $Q^{\top}=Q$ 为对角阵，第 $k$ 个正面切片满足
+\begin{equation}
+\label{eq:c32}
+\bar{\mathcal{X}}'_{(k)}=s_k\,\bar{\mathcal{X}}_{(k)},\quad k=1,\ldots,n.
+\end{equation}
+乘以非零标量不改变矩阵秩，故
+\begin{equation}
+\label{eq:c33}
+\mathrm{rank}\big(\bar{\mathcal{X}}'_{(k)}\big)=\mathrm{rank}\big(\bar{\mathcal{X}}_{(k)}\big),\quad k=1,\ldots,n.
+\end{equation}
+对所有切片求和并除以 $n$ 得
+\begin{equation}
+\label{eq:c34}
+\frac{1}{n}\sum_{k=1}^{n}\mathrm{rank}\big(\bar{\mathcal{X}}'_{(k)}\big)
+=\frac{1}{n}\sum_{k=1}^{n}\mathrm{rank}\big(\bar{\mathcal{X}}_{(k)}\big).
+\end{equation}
+因此 $\|\mathcal{X}'\|_{\mathrm{gft\text{-}GTR}}=\|\mathcal{X}\|_{\mathrm{gft\text{-}GTR}}$。在单谱条件下 GTR 对模-3 置换保持不变；同样的论证适用于任何仅依赖各频谱切片奇异值的逐切片秩代理，因为将切片乘以 $-1$ 不改变其奇异值。$\square$
+
+\subsection*{A.2\quad 非单谱下的有界等变误差}
+
+进一步分析当图拉普拉斯存在重复特征值时，算法~\ref{alg:a2} 中基于 GFT 的低秩学习过程的置换行为。令 $\mathcal{D}_{\lambda,\psi}$ 表示矩阵频谱收缩算子
+\begin{equation}
+\label{eq:c36}
+\mathcal{D}_{\lambda,\psi}(A)=R\,\mathrm{Prox}_{\psi,\lambda/n}(\Sigma)\,V^{\top},
+\end{equation}
+其中 $A=R\Sigma V^{\top}$ 为 SVD；$\mathcal{D}_{\lambda,\psi}$ 的张量扩展逐切片独立作用。给定图傅里叶基 $U$，定义基于 GFT 的低秩映射
+\begin{equation}
+\label{eq:c37}
+\mathcal{F}_{\lambda,U,\psi}(\mathcal{Y})=\mathcal{D}_{\lambda,\psi}\big(\mathcal{Y}\times_3 U^{\top}\big)\times_3 U,
+\end{equation}
+于是算法~\ref{alg:a2} 可写成 $\mathcal{Z}=\mathcal{F}_{U}(\mathcal{Y})$。对置换矩阵 $P$，令 $\mathcal{Y}'=\mathcal{Y}\times_3 P$，$U'=PUQ$，其中 $Q$ 为由非单谱诱导的分块对角正交矩阵。定义置换等变误差
+\begin{equation}
+\label{eq:c38}
+E_{\mathrm{equiv}}(\mathcal{Y},P)
+=\big\|\mathcal{F}_{\lambda,U',\psi}(\mathcal{Y}\times_3 P)-\mathcal{F}_{\lambda,U,\psi}(\mathcal{Y})\times_3 P\big\|_F.
+\end{equation}
+设 $\bar{\mathcal{Y}}=\mathcal{Y}\times_3 U^{\top}$，$\bar{\mathcal{Y}}'=(\mathcal{Y}\times_3 P)\times_3 U'^{\top}$，利用模-3 乘积恒等式得到
+\begin{equation}
+\label{eq:c43}
+\bar{\mathcal{Y}}'=(\mathcal{Y}\times_3 P)\times_3(PUQ)^{\top}
+=\mathcal{Y}\times_3\big(Q^{\top}U^{\top}P^{\top}P\big)
+=\bar{\mathcal{Y}}\times_3 Q^{\top}.
+\end{equation}
+在图频谱域中，等变误差可写为
+\begin{equation}
+\label{eq:c44}
+E_{\mathrm{equiv}}(\mathcal{Y},P)
+=\Big\|\mathcal{D}_{\lambda,\psi}\big(\bar{\mathcal{Y}}\times_3 Q^{\top}\big)\times_3 Q-\mathcal{D}_{\lambda,\psi}\big(\bar{\mathcal{Y}}\big)\Big\|_F.
+\end{equation}
+对每个不同特征值 $\lambda_\ell$，令 $\bar{\mathcal{Y}}_\ell=\bar{\mathcal{Y}}(:,:,\mathcal{I}_\ell)$。由于 $Q$ 分块对角且 $\mathcal{D}_{\lambda,\psi}$ 逐切片作用，误差在不同特征空间上正交分解：
+\begin{equation}
+\label{eq:c45}
+E_{\mathrm{equiv}}^2(\mathcal{Y},P)=\sum_{\ell=1}^{s}\varepsilon_\ell^2,
+\end{equation}
+其中
+\begin{equation}
+\label{eq:c46}
+\varepsilon_\ell=\Big\|\mathcal{D}_{\lambda,\psi}\big(\bar{\mathcal{Y}}_\ell\times_3 Q_\ell^{\top}\big)\times_3 Q_\ell-\mathcal{D}_{\lambda,\psi}\big(\bar{\mathcal{Y}}_\ell\big)\Big\|_F.
+\end{equation}
+若 $r_\ell=1$，则 $Q_\ell=[s_\ell]$，$s_\ell\in\{-1,1\}$。由符号等变性 $\mathcal{D}_{\lambda,\psi}(sA)=s\,\mathcal{D}_{\lambda,\psi}(A)$ 及 $s_\ell^2=1$ 得
+\begin{equation}
+\label{eq:c48}
+\varepsilon_\ell=0\quad (r_\ell=1).
+\end{equation}
+因此只有重复特征值对应的特征空间会贡献等变误差。对 $\ell\in\mathcal{R}$，在式\eqref{eq:c46} 中加减 $\mathcal{D}_{\lambda,\psi}(\bar{\mathcal{Y}}_\ell)\times_3 Q_\ell$ 并应用三角不等式，结合 $Q_\ell$ 正交、$\mathcal{D}_{\lambda,\psi}$ 为 $L_\psi$-Lipschitz 且 $\mathcal{D}_{\lambda,\psi}(0)=0$，得到
+\begin{equation}
+\label{eq:c53}
+\varepsilon_\ell\le 2L_\psi\,\|\bar{\mathcal{Y}}_\ell\|_F\,\|Q_\ell-I_{r_\ell}\|_2.
+\end{equation}
+结合一致界 $\varepsilon_\ell\le 2L_\psi\|\bar{\mathcal{Y}}_\ell\|_F$，有
+\begin{equation}
+\label{eq:c55}
+\varepsilon_\ell\le 2L_\psi\,\|\bar{\mathcal{Y}}_\ell\|_F\,\min\big\{1,\|Q_\ell-I_{r_\ell}\|_2\big\}.
+\end{equation}
+代入式\eqref{eq:c45} 最终得到
+\begin{equation}
+\label{eq:c56}
+E_{\mathrm{equiv}}(\mathcal{Y},P)
+\le 2L_\psi\Big[\sum_{\ell\in\mathcal{R}}\|\bar{\mathcal{Y}}_\ell\|_F^2
+\min\big\{1,\|Q_\ell-I_{r_\ell}\|_2^2\big\}\Big]^{1/2}
+\le 2L_\psi\sqrt{E_R(\mathcal{Y})},
+\end{equation}
+其中 $E_R(\mathcal{Y})=\sum_{\ell\in\mathcal{R}}\sum_{k\in\mathcal{I}_\ell}\|\bar{\mathcal{Y}}_{(k)}\|_F^2$ 为重复特征值特征空间中包含的频谱能量。对标准频谱收缩 $\mathcal{D}_{\lambda,\psi}$ 有 $L_\psi=1$，此时 $E_R(\mathcal{Y})=0$ 当且仅当无重复特征值，等变误差为零。$\square$
+
+\newpage
+\section*{附录 B\quad 附加实验结果}
+
+表~\ref{tab:t4} 给出了五种 TMC 骨干网络在打乱的 BBCSport 与 Caltech101-20 上的附加聚类结果。总体而言，与 FFT 相比，图频谱变换取得有竞争力或更优的性能，增益因骨干网络与图构造方式而异。例如，在 BBCSport 上 GFT(SimG) 将 ESTMC 的 ACC 从 83.42\% 提升至 94.85\%；在 Caltech101-20 上 GFT(GMC) 将 ACC 从 41.93\% 提升至 58.30\%。这些结果进一步支持图自适应频谱正则化在样本置换下的有效性。GFT(Ideal) 使用真实标签，仅作为 oracle 参考。
+
+\begin{table*}[!t]
+\centering
+\caption{五种基线架构在打乱的 BBCSport 上的聚类性能（均值（标准差））。}
+\label{tab:t4}
+\footnotesize
+\begin{tabular}{ll ccccc}
+\toprule
+基线 & 变体 & ACC & NMI & Purity & F-score & ARI \\
+\midrule
+\multirow{6}{*}{t-SVD-MVC}
+ & +FFT            & 55.29(5.46) & 35.95(5.42) & 69.30(4.33) & 46.25(4.56) & 31.24(5.82) \\
+ & +FFT(view mode) & 86.21(0) & 75.98(0) & 86.21(0) & 83.32(0) & 77.97(0) \\
+ & +GFT(SimG)      & 93.20(0) & 81.05(0.19) & 93.20(0) & 86.67(0.18) & 82.51(0.10) \\
+ & +GFT(GMC)       & 88.60(0.68) & 78.33(1.55) & 88.60(0.68) & 84.60(1.32) & 79.82(1.61) \\
+ & +AGFT           & 90.29(0.08) & 73.90(0.43) & 90.29(0.08) & 82.20(0.01) & 76.73(0.24) \\
+ & +GFT(Ideal)     & 100(0) & 100(0) & 100(0) & 100(0) & 100(0) \\
+\midrule
+\multirow{6}{*}{TLSpNM}
+ & +FFT            & 71.86(3.21) & 52.10(1.68) & 77.00(1.11) & 60.99(1.68) & 49.95(2.11) \\
+ & +FFT(view mode) & 76.10(0) & 61.94(0.05) & 81.25(0.03) & 67.23(0.04) & 58.01(0.05) \\
+ & +GFT(SimG)      & 83.31(0.08) & 71.06(0.29) & 84.96(0.08) & 74.36(0.14) & 67.02(0.18) \\
+ & +GFT(GMC)       & 89.34(2.26) & 76.33(1.40) & 89.34(2.26) & 84.22(1.74) & 79.33(2.17) \\
+ & +AGFT           & 78.97(0.10) & 61.23(0.08) & 80.15(0.02) & 66.42(0.04) & 56.72(0.04) \\
+ & +GFT(Ideal)     & 99.60(0.08) & 98.55(0.23) & 99.60(0.08) & 99.21(0.16) & 98.96(0.21) \\
+\midrule
+\multirow{6}{*}{ASR-ETR}
+ & +FFT            & 83.46(0.64) & 67.29(1.41) & 83.46(0.64) & 73.58(3.16) & 65.56(3.83) \\
+ & +FFT(view mode) & 85.11(0) & 68.72(0) & 85.11(0) & 75.52(0) & 68.25(0) \\
+ & +GFT(SimG)      & 94.63(0.49) & 84.15(1.40) & 94.63(0.49) & 89.19(0.99) & 85.73(1.33) \\
+ & +GFT(GMC)       & 94.85(0) & 85.09(0.01) & 94.85(0) & 89.72(0.08) & 86.50(0.05) \\
+ & +AGFT           & 88.35(0.10) & 70.64(0.35) & 88.35(0.10) & 77.64(0.16) & 70.25(0.18) \\
+ & +GFT(Ideal)     & 100(0) & 100(0) & 100(0) & 100(0) & 100(0) \\
+\midrule
+\multirow{6}{*}{ESTMC}
+ & +FFT            & 83.42(0.85) & 64.72(1.62) & 83.42(0.85) & 71.75(1.38) & 63.59(1.75) \\
+ & +FFT(view mode) & 83.82(0) & 64.08(0) & 83.82(0) & 71.72(0) & 63.56(0) \\
+ & +GFT(SimG)      & 94.85(0) & 85.66(0) & 94.85(0) & 89.32(0) & 86.01(0) \\
+ & +GFT(GMC)       & 90.96(3.18) & 80.34(3.21) & 90.96(3.18) & 87.13(1.73) & 83.04(2.32) \\
+ & +AGFT           & 88.05(0) & 71.03(0) & 88.05(0) & 80.13(0) & 74.16(0) \\
+ & +GFT(Ideal)     & 100(0) & 100(0) & 100(0) & 100(0) & 100(0) \\
+\midrule
+\multirow{6}{*}{TLRLF4MVC}
+ & +FFT            & 75.55(0) & 51.53(0) & 75.55(0) & 63.70(0) & 52.87(0) \\
+ & +FFT(view mode) & 73.35(1.23) & 52.35(0) & 75.51(0.33) & 60.37(0.53) & 47.88(1.01) \\
+ & +GFT(SimG)      & 81.88(2.71) & 75.52(0.48) & 84.04(0.49) & 76.27(0.93) & 67.74(1.24) \\
+ & +GFT(GMC)       & 84.74(0) & 76.24(0) & 84.74(0) & 78.28(0) & 70.22(0) \\
+ & +AGFT           & 80.33(0) & 65.54(0) & 80.88(0) & 72.10(0) & 61.98(0) \\
+ & +GFT(Ideal)     & 88.79(0) & 94.54(0) & 88.79(0) & 94.91(0) & 93.20(0) \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{table*}[!t]
+\centering
+\caption{五种基线架构在打乱的 Caltech101-20 上的聚类性能（均值（标准差））。}
+\label{tab:t5}
+\footnotesize
+\begin{tabular}{ll ccccc}
+\toprule
+基线 & 变体 & ACC & NMI & Purity & F-score & ARI \\
+\midrule
+\multirow{6}{*}{t-SVD-MVC}
+ & +FFT            & 57.28(1.39) & 66.45(0.78) & 79.72(1.12) & 51.73(0.91) & 46.99(1.01) \\
+ & +FFT(view mode) & 56.25(0.89) & 67.11(0.49) & 80.18(0.74) & 50.59(0.85) & 45.09(0.89) \\
+ & +GFT(SimG)      & 53.33(0.49) & 65.10(0.62) & 80.17(0.79) & 44.27(0.63) & 38.50(0.65) \\
+ & +GFT(GMC)       & 59.38(1.37) & 68.86(0.35) & 81.60(0.86) & 53.60(0.86) & 48.08(0.89) \\
+ & +AGFT           & 56.00(0.32) & 66.33(0.20) & 79.59(0.17) & 48.27(0.55) & 43.14(0.61) \\
+ & +GFT(Ideal)     & 78.90(1.68) & 88.98(1.31) & 95.41(0.78) & 69.50(1.84) & 65.51(1.98) \\
+\midrule
+\multirow{6}{*}{TLSpNM}
+ & +FFT            & 44.17(1.00) & 51.13(0.90) & 74.95(0.81) & 35.80(1.22) & 29.92(1.26) \\
+ & +FFT(view mode) & 37.31(1.18) & 48.76(0.54) & 72.51(0.70) & 32.82(1.06) & 27.01(1.10) \\
+ & +GFT(SimG)      & 47.39(2.60) & 55.47(1.08) & 77.66(0.48) & 41.01(2.11) & 35.07(2.11) \\
+ & +GFT(GMC)       & 47.60(1.07) & 56.58(0.91) & 78.07(0.99) & 39.81(0.72) & 33.96(0.71) \\
+ & +AGFT           & 47.50(1.52) & 56.89(0.77) & 78.09(0.81) & 42.02(1.12) & 36.35(1.17) \\
+ & +GFT(Ideal)     & 65.52(4.36) & 77.05(1.77) & 92.36(0.99) & 57.43(3.55) & 52.76(3.46) \\
+\midrule
+\multirow{6}{*}{ASR-ETR}
+ & +FFT            & 51.89(0.43) & 56.34(0.58) & 76.34(1.00) & 46.69(1.03) & 40.76(1.11) \\
+ & +FFT(view mode) & 51.85(0.55) & 56.74(0.80) & 77.41(0.55) & 45.05(1.45) & 38.94(1.51) \\
+ & +GFT(SimG)      & 54.12(2.18) & 57.73(0.81) & 75.14(0.91) & 48.05(2.26) & 41.26(2.70) \\
+ & +GFT(GMC)       & 59.72(2.36) & 63.28(1.63) & 77.21(1.99) & 54.78(2.39) & 48.22(2.63) \\
+ & +AGFT           & 56.89(0.91) & 60.20(1.13) & 77.66(0.98) & 51.18(3.10) & 45.14(3.47) \\
+ & +GFT(Ideal)     & 97.52(1.50) & 98.37(0.65) & 98.12(1.27) & 99.22(0.54) & 99.07(0.64) \\
+\midrule
+\multirow{6}{*}{ESTMC}
+ & +FFT            & 41.93(1.17) & 51.72(0.74) & 75.02(0.73) & 35.85(1.39) & 30.11(1.43) \\
+ & +FFT(view mode) & 42.08(1.94) & 51.55(1.58) & 75.24(1.45) & 35.95(1.42) & 30.24(1.49) \\
+ & +GFT(SimG)      & 54.32(1.08) & 54.95(0.52) & 74.73(1.17) & 49.85(1.09) & 43.64(1.02) \\
+ & +GFT(GMC)       & 58.30(2.59) & 59.18(2.12) & 75.05(2.96) & 52.24(3.22) & 45.76(3.22) \\
+ & +AGFT           & 55.55(1.30) & 58.33(0.55) & 76.96(1.11) & 52.83(1.29) & 47.19(1.42) \\
+ & +GFT(Ideal)     & 96.68(4.41) & 98.57(1.81) & 98.04(2.35) & 99.27(1.11) & 99.13(1.32) \\
+\midrule
+\multirow{6}{*}{TLRLF4MVC}
+ & +FFT            & 57.21(1.35) & 60.54(2.46) & 74.48(2.80) & 54.05(2.30) & 47.74(2.42) \\
+ & +FFT(view mode) & 56.50(0.66) & 63.47(0.72) & 77.75(0.47) & 55.23(0.82) & 49.54(0.92) \\
+ & +GFT(SimG)      & 57.57(0.90) & 59.88(2.37) & 73.70(2.66) & 54.80(1.23) & 48.34(1.69) \\
+ & +GFT(GMC)       & 61.94(0) & 65.80(0) & 74.10(0) & 61.34(0) & 54.72(0) \\
+ & +AGFT           & 60.44(0) & 64.51(0) & 76.74(0) & 57.84(0) & 52.11(0) \\
+ & +GFT(Ideal)     & 88.60(0) & 95.24(0) & 90.61(0) & 97.34(0) & 96.82(0) \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+表~\ref{tab:t6} 进一步比较了 ESTMC 在四个数据集上的准确率与运行时间（含主执行与图/基构造）。AGFT 在四个数据集上的总运行时间均低于全图 GFT 变体。在 Caltech101-all 上，AGFT 需要 59.79 秒，而 GFT(SimG) 与 GFT(GMC) 分别需要 200.95 秒与 417.35 秒。尽管 AGFT 并非在所有情况下都比 FFT 快，但它在计算效率与聚类性能之间取得了有利的平衡。详细实验设置与参数敏感性分析见在线附录\cite{Ref20}第 F 节，更多定量结果与附加消融研究分别见第 G 节与第 H 节。
+
+\begin{table}[!htbp]
+\centering
+\caption{不同变换下 ESTMC 的运行时间（主执行 + 图与基构造）与准确率。}
+\label{tab:t6}
+\small
+\begin{tabular}{l cc cc cc cc}
+\toprule
+ & \multicolumn{2}{c}{Shuffled CCV} & \multicolumn{2}{c}{Shuffled Aloi-100} & \multicolumn{2}{c}{Shuffled Caltech101-all} & \multicolumn{2}{c}{Shuffled Animal} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7}\cmidrule(lr){8-9}
+方法 & ACC & Time(s) & ACC & Time(s) & ACC & Time(s) & ACC & Time(s) \\
+\midrule
++FFT   & 19.23 & 7.13+0       & 62.72 & 50.96+0      & 26.82 & 100.93+0     & 14.82 & 166.85+0 \\
++SimG  & 19.75 & 14.61+10.77  & 65.13 & 149.89+25.83 & 24.14 & 183.03+17.92 & 18.33 & 218.05+37.23 \\
++GMC   & 26.96 & 14.08+157.38 & 63.89 & 104.32+284.13& 25.63 & 209.99+207.36& 19.12 & 223.90+279.72 \\
++Ideal & 96.37 & 14.9+10.66   & 88.58 & 126.53+26.50 & 88.01 & 204.11+16.89 & 100   & 216.29+33.10 \\
++AGFT  & 19.98 & 4.47+0.62    & 64.89 & 12.92+1.60   & 26.19 & 46.98+12.81  & 17.21 & 196.55+35.66 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\end{document}

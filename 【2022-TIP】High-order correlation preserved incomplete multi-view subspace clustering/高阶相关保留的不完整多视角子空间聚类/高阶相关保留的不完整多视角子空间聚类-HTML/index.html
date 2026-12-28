@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>高阶相关保留的不完整多视角子空间聚类</title>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="katex/katex.min.css">
+<style>
+.content{min-width:0;overflow-wrap:anywhere}
+.content img{max-width:100%;height:auto}
+.content .table-scroll{max-width:100%;overflow-x:auto}
+.content .katex-display{max-width:100%;overflow-x:auto;overflow-y:hidden;padding-bottom:.25em}
+.content h2{scroll-margin-top:54px}
+</style>
+<script defer src="katex/katex.min.js"></script>
+<script defer src="katex/contrib/auto-render.min.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  renderMathInElement(document.querySelector('main'), {
+    delimiters: [{left:'$$',right:'$$',display:true},{left:'\\(',right:'\\)',display:false}],
+    throwOnError: false
+  });
+  const button = document.getElementById('navtoggle');
+  const sidebar = document.getElementById('sidebar');
+  function setOpen(open) {
+    sidebar.classList.toggle('open',open);
+    button.setAttribute('aria-expanded',String(open));
+  }
+  button.addEventListener('click',()=>setOpen(!sidebar.classList.contains('open')));
+  sidebar.querySelectorAll('a').forEach(link=>link.addEventListener('click',()=>setOpen(false)));
+  document.addEventListener('keydown',event=>{if(event.key==='Escape')setOpen(false)});
+});
+</script>
+</head>
+<body>
+<button id="navtoggle" aria-controls="sidebar" aria-expanded="false">☰ 目录</button>
+<nav id="sidebar" aria-label="文章目录"><div class="brand">论文阅读笔记</div><ul><li><a href="#一-主要研究内容">一、主要研究内容</a></li><li><a href="#二-主要贡献">二、主要贡献</a></li><li><a href="#三-主要动机">三、主要动机</a></li><li><a href="#四-具体算法">四、具体算法</a></li><li><a href="#五-实验与结果分析">五、实验与结果分析</a></li><li><a href="#六-总结">六、总结</a></li><li><a href="#来源">来源</a></li></ul></nav>
+<main class="content"><h1>高阶相关保留的不完整多视角子空间聚类</h1>
+<h2 id="一-主要研究内容">一、主要研究内容</h2>
+<p>高阶相关保留的不完整多视图子空间聚类（High-order correlation preserved incomplete multi-view subspace clustering，下称 HCP-IMSC）面向<strong>不完整多视图子空间聚类</strong>：现实数据的某些视图在部分样本上缺失，而多数现有方法只刻画样本间的<strong>成对（pairwise）相关性</strong>、忽略三个及以上样本间的<strong>高阶相关性</strong>，并常用默认值（零/均值）补全缺失视图，难以恢复缺失样本的隐藏信息。作者提出一个把<strong>缺失视图推断、视图特异亲和矩阵学习、张量低秩子空间学习</strong>统一到同一框架的浅层方法：用 k-NN 超图诱导的<strong>超拉普拉斯正则化</strong>在缺失样本邻近样本的邻域内重构它们以保留高阶样本相关性；用<strong>张量管秩的张量分解</strong>（<code>Z=U*V</code>）恢复块对角的亲和张量以保留高阶视图相关性；以<strong>自加权策略</strong>从视图特异亲和矩阵中融合出统一亲和矩阵 <code>A</code>，并对 <code>A</code> 做谱聚类。方法在三个自然不完整数据集与五个模拟不完整数据集上、以七项指标与十种方法比较，整体取得最优或次优结果。</p>
+<p><img src="1.png" alt="图 1 · HCP-IMSC 方法框架：缺失视图推断、统一亲和学习与张量分解在同一目标下联合优化" /></p>
+<h2 id="二-主要贡献">二、主要贡献</h2>
+<ol>
+<li>提出<strong>超图诱导的超拉普拉斯正则化</strong>用于不完整多视图聚类：基于统一亲和矩阵 <code>A</code> 构建 k-NN 超图（k=15），约束缺失样本在其邻居的邻域内被重构（式 20–21）；相比成对拉普拉斯，超拉普拉斯能保留三个及以上顶点间的高阶相关性，更有效推断缺失视图样本。</li>
+<li>提出<strong>张量管秩的低秩张量分解</strong>以恢复子空间结构：把视图特异亲和矩阵堆叠成张量 <code>Z=Φ(Z^(1),…,Z^(V))</code>，用 <code>Z=U*V</code> 控制管秩（式 18），规避对 <code>n×n×V</code> 张量直接做 t-SVD 的高代价；并从理论上证明最优解具有<strong>块对角性质</strong>。</li>
+<li>设计<strong>自加权统一亲和矩阵</strong>与高效交替优化算法：以 <code>ω_v=1/(2‖Z^(v)−A‖_F)</code> 加权融合各视图（式 19、28），区分不同视图贡献；用交替最小化把目标拆为五个子问题（式 23–35），各子问题有闭式解，实验显示约 20 次迭代内收敛。</li>
+</ol>
+<h2 id="三-主要动机">三、主要动机</h2>
+<p>不完整多视图聚类现有方法存在三类局限：①用零/均值填充缺失视图或给缺失视图分配较低权重会损害聚类性能（表 I 中 BSV、MIC 表现最差）；②多数方法只利用成对样本相似性，无法利用高阶样本相关性恢复缺失实例的隐藏信息；③视图特异亲和矩阵因视图缺失程度与聚类能力不同而贡献不平衡，需要自加权融合。另一方面，张量核范数虽能刻画多视图亲和张量的低秩结构，但 t-SVD 的 <code>O(n²V logV+n³V)</code> 代价高昂。这些缺陷直接导向本文设计：用超拉普拉斯正则化保留高阶样本相关性并推断缺失视图，用张量分解保留高阶视图相关性并恢复块对角子空间结构，用自加权统一亲和矩阵整合不平衡的视图信息。</p>
+<h2 id="四-具体算法">四、具体算法</h2>
+<h3 id="1-模型">1 模型</h3>
+<p><strong>输入与输出</strong>：输入不完整多视图数据 <code>{X_o^(v)}_{v=1}^V</code>、置换矩阵 <code>{P_o^(v)}</code>、<code>{P_u^(v)}</code>、平衡参数 <code>α</code>、<code>β</code> 与簇数 <code>c</code>；输出聚类结果 <code>Y</code>。</p>
+<h4 id="1-1-核心符号">1.1 核心符号</h4>
+<ul>
+<li><code>X_o^(v) ∈ R^{d_v×n_v}</code>：第 <code>v</code> 视图的观测特征；<code>X_u^(v) ∈ R^{d×(n−n_v)}</code>：缺失特征；<code>P_o^(v) ∈ R^{n_v×n}</code>、<code>P_u^(v) ∈ R^{(n−n_v)×n}</code>：置换矩阵。</li>
+<li><code>Z^(v) ∈ R^{n×n}</code>：第 <code>v</code> 视图亲和矩阵；堆叠张量 <code>Z = Φ(Z^(1),…,Z^(V))</code>；张量分解 <code>Z = U*V</code>。</li>
+<li><code>A ∈ R^{n×n}</code>：自加权统一亲和矩阵；<code>ω_v</code>：第 <code>v</code> 视图权重；<code>L_h</code>：由 <code>A</code> 构建的 k-NN 超图超拉普拉斯矩阵。</li>
+</ul>
+<p><strong>缺失视图补全</strong>（式 13–16）：</p>
+<p>$$
+\mathbf{X}^{(v)} = [\mathbf{X}_o^{(v)},\mathbf{X}_u^{(v)}] = \mathbf{X}_o^{(v)}\mathbf{P}_o^{(v)} + \mathbf{X}_u^{(v)}\mathbf{P}_u^{(v)}.
+$$</p>
+<p><strong>张量管秩目标与分解</strong>（式 17–18）：</p>
+<p>$$
+\min \sum_{v=1}^{V}\|\mathbf{X}^{(v)}-\mathbf{X}^{(v)}\mathbf{Z}^{(v)}\|_F^2 + \beta\,\mathrm{rank}_t(\mathcal{Z}),\quad
+\mathrm{s.t.}\ \mathrm{diag}(\mathbf{Z}^{(v)})=0,\ Z_{ij}^{(v)}\ge0,\ \mathbf{Z}^{(v)}=\mathbf{Z}^{(v)\top},
+$$</p>
+<p>其中 <code>rank_t</code> 为张量管秩；因 t-SVD 代价高，用 <code>Z=U*V</code> 替代，<code>U∈R^{n×ĉ×V}</code>、<code>V∈R^{ĉ×n×V}</code>，把式 (17) 改写为</p>
+<p>$$
+\min \sum_{v=1}^{V}\|\mathbf{X}^{(v)}-\mathbf{X}^{(v)}\mathbf{Z}^{(v)}\|_F^2 + \beta\|\mathcal{Z}-\mathcal{U}*\mathcal{V}\|_F^2.
+$$</p>
+<p><strong>自加权统一亲和学习</strong>（式 19）：</p>
+<p>$$
+\min_{\mathbf{A}}\ \omega_v\|\mathbf{Z}^{(v)}-\mathbf{A}\|_F^2,\quad \omega_v=\frac{1}{2\|\mathbf{Z}^{(v)}-\mathbf{A}\|_F}.
+$$</p>
+<p><strong>超图超拉普拉斯正则化</strong>（式 20–21）：</p>
+<p>$$
+\min_{\mathbf{X}_u^{(v)}}\frac{1}{2}\sum_{e\in\mathbf{E}}\sum_{(i,j)\in e}\frac{w(e)}{d(e)}\|\mathbf{x}_{u,i}^{(v)}-\mathbf{x}_j^{(v)}\|^2
+=\min_{\mathbf{X}_u^{(v)}}\mathrm{Tr}(\mathbf{X}^{(v)}\mathbf{L}_h\mathbf{X}^{(v)\top}).
+$$</p>
+<p><strong>最终目标函数</strong>（式 22）：</p>
+<p>$$
+\begin{aligned}
+\min_{\mathbf{X}_u^{(v)},\mathbf{A},\mathbf{Z}^{(v)},\mathcal{U},\mathcal{V}} &amp;
+\sum_{v=1}^{V}\Big(\|\mathbf{X}^{(v)}-\mathbf{X}^{(v)}\mathbf{Z}^{(v)}\|_F^2
++ \omega_v\|\mathbf{Z}^{(v)}-\mathbf{A}\|_F^2
++ \alpha\,\mathrm{Tr}(\mathbf{X}^{(v)}\mathbf{L}_h\mathbf{X}^{(v)\top})\Big) \\
+&amp; + \beta\|\mathcal{Z}-\mathcal{U}*\mathcal{V}\|_F^2 \\
+\mathrm{s.t.}\quad &amp; \mathcal{Z}=\Phi(\mathbf{Z}^{(1)},\ldots,\mathbf{Z}^{(V)}),\ \mathrm{diag}(\mathbf{Z}^{(v)})=0,\
+Z_{ij}^{(v)}\ge0,\ \mathbf{Z}^{(v)}=\mathbf{Z}^{(v)\top},\ \omega_v=\frac{1}{2\|\mathbf{Z}^{(v)}-\mathbf{A}\|_F}.
+\end{aligned}
+$$</p>
+<p>其中 <code>α</code> 为正平衡参数。<code>αTr(X^(v)L_h X^(v)ᵀ)</code> 保留缺失样本邻域内的高阶样本相关性，<code>β||Z−U*V||_F²</code> 保留视图间高阶相关性并使亲和张量近似块对角。</p>
+<h3 id="2-求解步骤">2 求解步骤</h3>
+<p>采用交替最小化依次更新五个变量（算法 1）：</p>
+<ol>
+<li><strong>更新 <code>Z^(v)</code></strong>（式 23–26）：固定 <code>A</code>、<code>X_u^(v)</code>、<code>U</code>、<code>V</code>，先求无约束闭式解 <code>Z^(v)=(I+Q^(v))^{-1}(Q^(v)+B^(v))</code>（<code>Q^(v)=X^(v)ᵀX^(v)</code>，<code>B=U*V</code>），再投影到非负对称且对角为零的可行域：<code>Z^(v)=[(Ẑ^(v)+Ẑ^(v)ᵀ)/2]_+</code>，<code>Ẑ^(v)=Z^(v)−diag(diag(Z^(v)))</code>。</li>
+<li><strong>更新 <code>A</code></strong>（式 27–28）：<code>A=Σ_v ω_v Z^(v) / Σ_v ω_v</code>，并更新 <code>ω_v</code>。</li>
+<li><strong>更新 <code>X_u^(v)</code></strong>（式 29–30）：
+$$
+   \mathbf{X}_u^{(v)}=-(\mathbf{X}_o^{(v)}\mathbf{P}_o^{(v)}\mathbf{M}^{(v)}\mathbf{P}_u^{(v)\top})(\mathbf{P}_u^{(v)}\mathbf{M}^{(v)}\mathbf{P}_u^{(v)\top})^{-1},
+   $$
+其中 <code>M^(v)=(Z^(v)−I)(Z^(v)ᵀ−I)+αL_h</code>。</li>
+<li><strong>更新 <code>U</code>、<code>V</code></strong>（式 31–35）：沿第三维做 DFT，<code>Ū^(v)=Z̄^(v)V̄^(v)* (V̄^(v)V̄^(v)*)^{-1}</code>，<code>V̄^(v)=(Ū^(v)*Ū^(v))^{-1}Ū^(v)*Z̄^(v)</code>，其余频率用共轭对称补全，再逆 DFT 得 <code>U</code>、<code>V</code>，更新 <code>B=U*V</code>。</li>
+<li><strong>收敛判定</strong>：<code>obj(t)−obj(t−1))/obj(t−1)&lt;ε=10^{-6}</code>；对统一亲和矩阵 <code>A</code> 做谱聚类得到输出 <code>Y</code>。</li>
+</ol>
+<p><strong>算法分析</strong>：每迭代复杂度 <code>O(Vn³+V∑_v(n−n_v)³+cnV logV+cn²V)</code>；每个子问题可获局部最优解，但整体收敛性理论上难以证明，实验中约 20 次迭代收敛；块对角性质证明表明最优 <code>Z</code> 可分解出块对角分量 <code>C</code>，<code>||Z−U*V||_F²≥||C−U*V||_F²</code>，故最优解具有块对角结构。</p>
+<h2 id="五-实验与结果分析">五、实验与结果分析</h2>
+<p><strong>设置</strong>：三个自然不完整数据集（3sources 416/6类/3视图、bbcsport 737/5类/3视图、bbc 2225/5类/3视图）与五个模拟不完整数据集（ORL 400/40类、Yale 165/15类、COIL20 1400/20类、handwritten 2000/10类、Hdigit 5000/10类）；模拟缺失的配对率从 0.1 到 0.9（步长 0.2），随机生成 20 组不完整矩阵；对比 BSV、MIC、MKKM-IK、MKKM-IK-MKC、UEAF、FLSD、EE-R-MVC、AWP、APMC、PIC 共十种方法；七项指标 ACC、NMI、ARI、F-score、Precision、Recall、Purity，20 次重复取均值±标准差；<code>α,β∈[0.001,0.01,0.5,0.1,1,2,3,5,10,50]</code> 网格搜索。</p>
+<p><img src="note_images/original-table-1.png" alt="表 I · 三个自然不完整多视图数据集上的聚类性能（与全部方法）" /></p>
+<p><strong>自然不完整数据</strong>（表 I）：所提方法在 3sources 上 ACC 0.9135、NMI 0.7931、Purity 0.9135，比第二名 FLSD 分别高约 2.65、4.99、2.65 个百分点；在 bbc 上 ACC 0.9425、bbcsport 上 ACC 0.9607，均为最优。FLSD 次之，说明保持局部性有帮助，而超拉普拉斯保留的高阶相关性比成对相关性更有效；BSV、MIC 最差，说明零/均值填充与低权重策略有害；AWP/APMC/PIC 优于全连接高斯核方法，说明 k-NN 图能过滤不准确的相似性。</p>
+<p><img src="note_images/original-table-2.png" alt="表 II · Hdigit 数据集上的聚类性能" /></p>
+<p><strong>合成不完整数据</strong>（图 2–4、表 II）：在 ORL、Yale、handwritten 上，所提方法在所有配对率下显著优于其他方法——原因是自适应推断缺失实例而非默认值补全，且张量分解恢复子空间结构；在 Hdigit 上 ACC 0.9562，优于 PIC 的 0.9332。ORL 上 0.5 配对率的性能优于 0.9，作者解释为高配对率下噪声与离群点累积。</p>
+<p><img src="note_images/original-table-3.png" alt="表 III · HR/TF 消融研究" /></p>
+<p><strong>消融研究</strong>（表 III、IV）：3sources 上，无 HR 无 TF 时 ACC 仅 0.2954；仅 HR 0.8534；仅 TF 0.6587；HR+TF 0.9135——两项高阶相关性保持机制均不可或缺。约束消融中，3sources 上仅非负 0.8550、仅对称 0.8766、仅自加权 0.9055、非负+对称 0.8935、三者全 0.9135，说明自加权、对称与非负约束均提升性能。</p>
+<p><img src="note_images/original-table-4.png" alt="表 IV · 约束（非负性/对称性/自加权）消融研究" /></p>
+<p><img src="5.png" alt="图 5 · 不同缺失率下填充特征的谱聚类性能对比（ZF/MF/UEAF/所提方法）" /></p>
+<p><strong>填充特征质量</strong>（图 5）：把各视图填充特征拼接后做谱聚类，所提方法在六个基准数据集上均优于零填充（ZF）、均值填充（MF）与 UEAF，表明基于高阶相关性在邻域内重构缺失样本的方案有效。</p>
+<p><img src="6.png" alt="图 6 · 参数敏感性：不同 α、β 组合下的 ACC/NMI/Purity" /></p>
+<p><img src="7.png" alt="图 7 · 参数敏感性(续)与目标函数收敛曲线" /></p>
+<p><strong>参数与收敛</strong>（图 6–7）：方法对 <code>α</code> 稳定、对 <code>β</code> 敏感；经验建议 <code>α∈[0.001,0.01]</code>、<code>β∈[5,10,50]</code>；目标函数值快速下降，约 20 次迭代内收敛。</p>
+<h2 id="六-总结">六、总结</h2>
+<p>本文提出 HCP-IMSC，通过保持高阶相关性联合执行缺失视图推断与子空间结构学习：超图诱导的超拉普拉斯正则化保留高阶样本相关性，张量分解保留高阶视图相关性并恢复块对角亲和结构，自加权融合统一亲和矩阵；交替优化使三个过程相互促进。实验在多个基准数据集上验证了方法的有效性。局限在于 <code>O(Vn³)</code> 的复杂度使其难以直接扩展到更大规模数据；作者计划将浅层自表示项扩展到 DNN 模块并研究可扩展版本。</p>
+<h2 id="来源">来源</h2>
+<p>Zhenglai Li, Chang Tang, Xiao Zheng, Xinwang Liu, Wei Zhang, and En Zhu. High-order correlation preserved incomplete multi-view subspace clustering. <em>IEEE Transactions on Image Processing</em>, vol. 31, pp. 2067–2080, 2022. DOI: 10.1109/TIP.2022.3147046. 官方论文页：https://doi.org/10.1109/TIP.2022.3147046 ；代码：https://github.com/ChangTang/HCP-IMSC 。</p>
+
+</main>
+</body>
+</html>

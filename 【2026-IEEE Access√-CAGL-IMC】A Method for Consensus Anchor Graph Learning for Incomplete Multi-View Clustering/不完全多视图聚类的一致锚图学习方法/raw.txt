@@ -1,0 +1,1323 @@
+
+========== PAGE 1 ==========
+Received 12 January 2026, accepted 25 January 2026, date of publication 2 February 2026, date of current version 5 February 2026.
+Digital Object Identifier 10.1109/ACCESS.2026.3659917
+A Method for Consensus Anchor Graph Learning
+for Incomplete Multi-View Clustering
+SEUNGMIN LEE
+, YEJIN KAN
+, DONGYEON KIM
+, MINSEOP KIM
+, AND GANGMAN YI
+Department of Computer Science and Artificial Intelligence, Dongguk University, Seoul 04620, South Korea
+Corresponding author: Gangman Yi (gangman@dongguk.edu)
+This work was supported by the Institute of Information and Communications Technology Planning and Evaluation (IITP) under the
+Artificial Intelligence Convergence Innovation Human Resources Development grant funded by Korean Government (MSIT)
+under Grant IITP-2026-RS-2023-00254592.
+ABSTRACT Multi-view clustering (MVC) is a prevalent method for integrating heterogeneous domain-
+specific information from diverse views. However, most MVC methods assume that all views have
+complete observed data, which is often unfeasible in practical applications due to missing or corrupted
+data. To address this limitation, incomplete multi-view clustering (IMC) was developed to handle partially
+observed data. Recently, anchor graph-based IMC has been proposed, as conventional IMC methods typically
+involve quadratic or higher complexity, which substantially restricts their scalability to large and complex
+datasets. Although these methods enhance efficiency by approximating sample–anchor relationships, their
+performance still degrades under conditions of high missing rates. Therefore, we propose a scalable anchor
+graph-based IMC algorithm specifically designed for large-scale datasets. Our method enhances clustering
+performance in severely incomplete data by combining two strategies. First, a bipartite anchor learning
+strategy minimizes computational cost to nearly linear time while preserving inter-view structure. Second,
+a consensus graph learning term integrates view-specific discriminability with cross-view consistency.
+Dynamic anchor updates enable the framework to effectively adapt to varying dataset scales and missing
+patterns. The framework’s effectiveness was confirmed via experiments on 16 datasets across multiple
+domains, where we evaluated its clustering accuracy and execution time. The proposed method’s validity is
+verified by its ability to outperform representative IMC baselines and scales to large datasets. Its reliability is
+also maintained even with high incompleteness levels, highlighting its practicality for large-scale, real-world
+applications. Source code and implementation details are available at: https://datalab.dongguk.edu/IMC
+INDEX TERMS
+Incomplete multi-view clustering, bipartite graph learning, anchor graph, consensus
+learning, graph learning.
+I. INTRODUCTION
+With the growing diversity of data sources, multi-view
+datasets have attracted increasing attention. Multi-view data
+are collected from multiple domains or extracted using differ-
+ent feature representations. For instance, web-based content
+can be represented through multiple modalities, including
+text, images, videos, and audio. Multi-view learning was
+developed to exploit such domain-specific information by
+treating each modality as a distinct view [1].
+The associate editor coordinating the review of this manuscript and
+approving it for publication was Wentao Fan
+.
+Multi-view clustering (MVC) aims to derive a unified
+clustering representation from view-specific cluster represen-
+tations [2], [3], [4]. It performs well on complex datasets
+because it incorporates both the discriminative information
+within each view and the complementary information across
+views.
+In practice, however, data are rarely complete. Each view
+often contains missing instances, as seen in medical records,
+social media data, or financial data, where values may be lost
+during transmission or processing. Most existing MVC meth-
+ods assume complete observations in all views and, therefore,
+cannot effectively handle missing data. Conventional strate-
+gies, such as discarding incomplete samples or replacing
+VOLUME 14, 2026
+ 2026 The Authors. This work is licensed under a Creative Commons Attribution 4.0 License.
+For more information, see https://creativecommons.org/licenses/by/4.0/
+18155
+
+========== PAGE 2 ==========
+S. Lee et al.: Method for Consensus Anchor Graph Learning for Incomplete Multi-View Clustering
+missing values with constants (e.g., zeros) [5], either waste
+valuable information or distort cluster assignments [6].
+Consequently, traditional MVC approaches are ill-suited
+for real-world applications, where incompleteness is the
+norm.
+To address these limitations, incomplete MVC (IMC) has
+been proposed as a more realistic solution. IMC is specifically
+designed to handle partial missingness by leveraging cluster
+representations or graph structures that capture inter-view
+relationships. As a discriminative strategy, IMC research
+has focused on two categories: matrix factorization-based
+methods and graph-based methods [7], both of which are
+suitable for modeling the diverse forms of missingness
+encountered in practice.
+Matrix factorization-based methods, first introduced with
+PVC [5], aim to learn cluster representations by com-
+pressing data into a latent space [8], [9], [10]. These
+methods generate compact representations of key patterns
+but struggle to capture inter-view relationships in complex
+datasets accurately. Graph-based methods, pioneered with
+IMV [11], have since expanded into diverse approaches that
+emphasize data connectivity and effectively reveal underlying
+data structures [12], [13]. Although well-suited for high-
+dimensional and complex data, their computational burden,
+typically O(n2) or higher, limits scalability. To improve
+efficiency, the anchor graph-based approach was developed,
+enabling large-scale applications [14], [15], [16]. However,
+its performance declines under high missing rates due to
+anchor degradation, which undermines robustness.
+This study presents a novel algorithm designed to address
+the limitations of existing IMC methods. By integrating a
+consensus anchor term with a consensus graph learning term,
+the proposed model captures both view-specific discrimina-
+tive information and complementary cross-view information.
+Unlike prior approaches with fixed anchors, our method
+updates anchors dynamically through learning, producing
+stable and consistent outcomes even in the presence of severe
+data incompleteness. In doing so, it provides a principled
+solution to a core limitation of anchor-based IMC: balancing
+within-view discriminability and cross-view consistency. The
+complementary graph framework directly addresses this
+structural challenge, yielding robust and practically relevant
+improvements.
+The main contributions of this study are summarized as
+follows.
+1) We propose a low-complexity algorithm scalable to
+large datasets while maintaining robustness under high
+missing rates through an anchor graph-based design.
+2) The framework jointly leverages view-specific anchor
+graphs and consensus graph learning, allowing the
+integration of discriminative and complementary infor-
+mation for stable learning from incomplete data.
+3) Comparative
+experiments
+on
+various
+real-world
+datasets demonstrates that the proposed approach
+achieves higher performance than state-of-the-art IMC
+methods.
+The remainder of the study is organized as follows:
+Section II reviews related studies. Section III details the
+proposed algorithm and optimization process. Section IV
+presents experimental validation. Section V concludes the
+research.
+II. RELATED WORKS
+A. INCOMPLETE MULTI-VIEW CLUSTERING
+Real-world datasets often contain missing values due to
+limitations in acquisition or processing. IMC methods
+address this challenge by extracting shared information
+across views and enhancing incomplete representations.
+Existing approaches can be broadly categorized into matrix
+factorization-based and graph-based techniques.
+Matrix factorization methods learn low-dimensional rep-
+resentations by decomposing multiple-view data into a latent
+feature matrix and a cluster representation matrix [17].
+PVC [5] was the first non-negative matrix factorization
+(NMF)-based framework, but it is restricted to handling only
+two views. MIC [8] extended this approach by integrating
+latent feature matrices from multiple views into a unified
+consensus matrix, thereby supporting more than three views.
+DAIMC [18] further advanced the field by learning both
+latent features and a consensus basis matrix from instance
+alignment information while addressing the limitations of
+NMF in handling negative entries through a semi-NMF
+formation. IMCRV [19] introduced a reconstruction-based
+strategy, learning latent features by maximizing cross-view
+connectivity between instances.
+Matrix factorization-based algorithms generate simplified
+representations of data structures, and the two trained matri-
+ces enhance interpretability by enabling intuitive analysis
+of clustering outcomes. However, these algorithms assume
+linear relationships between data and clusters, which limits
+their efficiency when applied to datasets with nonlinear
+interactions across instances or views.
+Graph-based methods emphasize connectivity among
+instances by modeling relationships through graph structures.
+A variety of graph-learning approaches have been intro-
+duced to strengthen relationship representation. For example,
+GIMC [20] builds a new data graph from view-specific
+similarity graphs based on pairwise instance similarities.
+AGC-IMC [21] reconstructs incomplete similarity graphs
+by exploiting inter-view relationships and learns an optimal
+shared representation through differentiated weighting, based
+on the extent of missing data. NGSP_IMVC [22] develops
+a consensus graph that integrates pairwise and group-wise
+neighborhood information to capture underlying structures
+better. Despite their effectiveness, similarity graph-based
+computations often involve quadratic or cubic time and space
+complexity, which severely restricts their scalability to large-
+scale multi-view datasets.
+Recent advances in deep learning provide powerful
+alternatives for IMC, enabling the effective learning of
+cluster representations from high-dimensional data with
+missing values. For example, SURE [23] employs contrastive
+18156
+VOLUME 14, 2026
+
+========== PAGE 3 ==========
+S. Lee et al.: Method for Consensus Anchor Graph Learning for Incomplete Multi-View Clustering
+TABLE 1. Summary for notations.
+learning to remain robust in the absence of view-specific
+matching information or when data is missing. DICNet [24]
+utilizes autoencoders to extract high-level semantic features,
+thereby improving performance on complex and incomplete
+datasets. While deep learning models are widely adopted
+across domains for their ability to process high-dimensional
+structured data, they remain challenging to interpret due to
+their closed box nature and are computationally demanding
+in resource-constrained environments.
+Although existing IMC algorithms address data com-
+plexity and missing information in different ways, their
+applicability is still confined to relatively narrow dataset
+types.
+B. BIPARTITE GRAPH LEARNING
+A bipartite graph divides nodes into two disjoint groups,
+where edges connect only nodes from different groups. This
+structure is particularly effective for modeling relationships
+between instances and anchors in large-scale MVC.
+When constructing a bipartite anchor graph, a subset of
+data points is selected as anchors, serving as representa-
+tives that facilitate efficient modeling of instance-anchor
+relationships. The bipartite graph-based multi-view learning
+framework can be expressed as:
+min
+Z(v) ∥X(v) −C(v)Z(v)∥2
+F, s.t. Z(v) ≥0, Z(v)1 = 1
+(1)
+where C(v) denotes the view-specific anchor and Z(v) is the
+corresponding anchor graph. An anchor graph represents
+the relationship between instances and anchors. Typically,
+the view-specific anchor C(v) is obtained either by selecting a
+subset of the data points or through fixed values derived from
+clustering methods such as k-means.
+IMVC-CBG [15] is the first algorithm to introduce
+bipartite anchor graphs into the IMC problem. With O(n)
+complexity, it supports large-scale datasets and has inspired
+numerous extensions. However, current anchor graph-based
+methods primarily focus on information integration through
+a consensus anchor graph to reduce computational over-
+head. This strategy often overlooks view-specific properties,
+resulting in weaker clustering performance. Furthermore,
+datasets with high missing rates exacerbate the problem,
+as insufficient information yields poor-quality anchors.
+Low-quality anchors, in turn, produce inaccurate clustering
+outcomes.
+To address these limitations, we propose an improved
+algorithm designed to mitigate the weaknesses of existing
+anchor graph-based IMC approaches, thereby expanding
+their applicability to a broader range of datasets.
+III. METHODOLOGY
+This section introduces the notation and definitions used
+throughout the study, describes the proposed algorithm,
+and outlines each learning step. It also analyzes the
+optimization process and computational complexity of the
+method.
+A. PRELIMINARY
+Lowercase letters (e.g., x), uppercase letters (e.g., X), and
+bold uppercase letters (e.g., X) denote scalars, vectors, and
+matrices, respectively. For a matrix X ∈Ra×b, X:,j represents
+the j-th column, while Xi,j denotes the (i, j)th element of X.
+The Frobenius norm, transpose, and trace of a matrix X are
+denoted by ∥X∥F, XT , and Tr(X), respectively. Let Ik denote
+the identity matrix of size k columns and rows of dimension k,
+and let 1 be a vector with all elements equal to 1. Table 1
+summarizes the notation for the key variables used in this
+research.
+B. PROPOSED METHOD
+We introduce a low-complexity IMC algorithm that is robust
+to varying levels of missing data. The algorithm consists of
+two main stages: anchor learning and consensus learning.
+Anchor learning exploits view-specific discriminative fea-
+tures, while consensus learning integrates complementary
+information across views. The overall workflow of the
+proposed algorithm is illustrated in Figure 1.
+1) ANCHOR LEARNING
+Unlike other IMC algorithms that require n × n complexity,
+anchor graph-based IMC methods are more efficient for
+large-scale datasets. However, these methods often suffer
+from degradation in anchor quality and yield inconsistent
+clustering results when applied to data with high rates of
+missing values. To improve stability across view-specific
+data with varying levels of incompleteness, anchors must be
+continuously updated rather than fixed. In cases of severe
+data sparsity, maintaining high-quality and consistent anchors
+across views becomes particularly challenging.
+To address this issue, we introduce a consensus anchor,
+denoted as C, to ensure stable learning outcomes under high
+missing rates. A projection matrix P(v) is employed to align
+the dimensionality of data from each view, enabling the joint
+learning of the consensus anchor C and the anchor graph Z(v),
+which approximates X(v). Furthermore, an indicator matrix
+A(v) is incorporated to ensure that only available data
+contribute to the learning process, thereby eliminating the
+influence of missing values. The indicator matrix A(v)
+VOLUME 14, 2026
+18157
+
+========== PAGE 4 ==========
+S. Lee et al.: Method for Consensus Anchor Graph Learning for Incomplete Multi-View Clustering
+FIGURE 1. Flow of the proposed algorithm.
+is defined as follows:
+A(v)
+ij =
+(
+1,
+if i-th instance in ˆX(v)
+j
+exists in v-th view data,
+0,
+otherwise.
+(2)
+Defined by the equation (2), X(v)A(v) is the data matrix that
+exists for the vth data. The anchor learning equation, which
+captures connectivity between views and improves clustering
+accuracy, is formulated as follows:
+min
+P(v),C,Z(v),Z
+V
+X
+v=1
+α(v) X(v)A(v) −P(v)CZ(v)A(v)
+2
+F
++ (Z(v), Z)
+s.t.
+P(v)T P(v) = Ik, CT C = Im, Z(v) ≥0, Z(v)T 1 = 1.
+(3)
+where α(v) denotes the view-specific weight parameter.
+2) CONSENSUS GRAPH LEARNING
+The anchor graph Z(v) is first constructed from the anchors
+obtained during the anchor learning stage. Existing anchor
+graph-based IMC methods typically learn a unified anchor
+graph [15], [25], which mainly emphasizes global informa-
+tion integration but fails to preserve distinctive view-specific
+characteristics. To overcome this limitation, we introduce
+a consensus graph learning term that extracts common
+information from view-specific anchor graphs while retain-
+ing complementary inter-view information. This approach
+extracts common information from the learned view-specific
+anchor graphs and reflects the inter-view information into the
+learning process.
+For this purpose, we introduce a weight matrix W(v) is
+employed to each view-specific anchor graph Z(v) from the
+observed data to the entire dataset. A unified consensus
+anchor graph, denoted as Z, is then learned by integrating
+the expanded view-specific anchor graphs. The formation for
+learning anchor graphs that capture both intra-view and inter-
+view information is expressed as follows:
+min
+Z(v),Z
+V
+X
+v=1
+λ1∥W(v)Z(v) −Z∥2
+F + λ2∥Z∥2
+F
+s.t. W(v)T W(v) = Im, Z ≥0, ZT 1 = 1
+(4)
+3) UNIFIED FRAMEWORK
+Equations (3) and (4) are integrated into a unified framework
+that models the interactions between anchor learning and
+consensus graph learning. This framework iteratively updates
+all variables to achieve optimal clustering performance.
+By combining consensus anchors with consensus learning,
+it simultaneously captures view-specific properties and
+integrates complementary information across views. Through
+iterative optimization, the framework progressively refines
+its variables, thereby improving clustering performance with
+each successive update. The complete integrated framework
+is formulated as follows:
+min
+α(v),P(v),Z(v),W(v),C,Z
+V
+X
+v=1
+α(v)∥X(v)A(v) −P(v)CZ(v)A(v)∥2
+F
++ λ1∥W(v)Z(v) −Z∥2
+F + λ2∥Z∥2
+F
+s.t.
+αT 1 = 1, α ≥0, P(v)T P(v) = Ik, CT C = Im,
+W(v)T W(v) = Im, Z(v) ≥0, Z(v)T 1
+= 1, Z ≥0, ZT 1 = 1
+(5)
+where λ1 and λ2 denote penalty parameters for consensus
+learning and normalization terms, respectively, and α(v) is the
+weight parameter for each view.
+C. OPTIMIZATION
+The optimization problem in equation (5) is non-convex due
+to variable interdependencies and constraints. To address this,
+we employ an alternating optimization strategy, where one
+18158
+VOLUME 14, 2026
+
+========== PAGE 5 ==========
+S. Lee et al.: Method for Consensus Anchor Graph Learning for Incomplete Multi-View Clustering
+variable is updated while the others are fixed, and the process
+is repeated iteratively.
+Update of the projection matrix P(v): When the other
+variables in equation (5) are fixed, the optimization for P(v)
+can be reformulated:
+min
+P(v)
+V
+X
+v=1
+∥X(v)A(v) −P(v)CZ(v)A(v)∥2
+F, s.t. P(v)T P(v) = Ik
+(6)
+To simplify the optimization problem in equation (6), using
+matrix operations, the Frobenius norm is expressed as a
+trace expression. Under the orthogonality constraint P(v)T
+P(v) = Ik, redundant terms in P(v) operations are removed,
+yielding:
+max
+P(v) Tr(P(v)T N), s.t. P(v)T P(v) = Ik
+(7)
+where N = (X(v)A(v)A(v)T Z(v)T CT ). However, computing
+of A(v)A(v)T requires O(n2) time and memory, which is
+inefficient for large datasets. To mitigate this, we introduce
+an index mask matrix M(v) ∈Rdv×n is introduced as an
+alternative:
+M(v)
+:,j =
+(
+1,
+if j-th instance exists in X(v),
+0,
+otherwise.
+(8)
+This mask enables element-wise multiplication X(v)◦M(v),
+extracting only the observed instances in view v. This
+operation effectively replaces A(v)A(v)T in the theoretical
+derivation. According to M(v), N is reformulated as:
+N = ((X(v) ◦M(v))Z(v)T CT ), where ◦denotes the Hadamard
+product. This transformation reduces both the time and
+memory complexity to O(nd), substantially improving com-
+putational efficiency.
+Equation (7) is solved using singular value decomposition
+(SVD) based on the Rayleigh-Ritz theorem. The optimal P(v)
+which maximizes the trace of P(v)N, consists of the top k
+singular vectors of N. With the decomposition N = Up6pV T
+p ,
+the optimal projection matrix is: by P(v) = UpV T
+p .
+Update of the consensus anchor C: From equation (5),
+the optimization for C is expressed as follows:
+min
+P(v)
+V
+X
+v=1
+∥X(v)A(v) −P(v)CZ(v)A(v)∥2
+F,
+s.t. P(v)T P(v) = Ik, CT C = Im
+(9)
+Similar to equation (6), the above equation is reformulated
+into a trace representation to facilitate matrix operations,
+while redundant terms in the C operations are eliminated. The
+resulting form is expressed as:
+max
+C Tr(CT B), s.t. P(v)T P(v) = Ik, CT C = Im
+(10)
+where B
+=
+PV
+v=1 P(v)T (X(v) ◦M(v))Z(v)T . Given the
+singular value decomposition B = Uc6cV T
+c , C is computed
+as C = UcV T
+c .
+Update of the view-specific anchor graph Z(v): After
+removing irrelevant terms and constants, the optimization
+problem for Z(v) is given as:
+min
+Z(v)
+V
+X
+v=1
+α(v)∥X(v)A(v) −P(v)CZ(v)A(v)∥2
+F
++ λ1∥W(v)Z(v) −Z∥2
+F, s.t. Z(v) ≥0, Z(v)T 1 = 1 (11)
+Because Z(v) is column-wise independent across columns,
+equation (11) can be solved using a column-by-column
+optimization scheme to improve computational efficiency.
+min
+Z(v) ∥Z(v)
+:,j −Y(v)
+:,j ∥
+2
+F, s.t. Z(v) ≥0, Z(v)T 1 = 1
+(12)
+The variable Y(v) is defined as follows:
+Y(v)
+:,j =
+α(v)  P(v)C
+T  X(v) ◦M(v)
+:,j + λ1
+ W(v)T Z:,j
+α(v)
+
+M(v)
+:,j
+T
+1 + λ1
+(13)
+where M(v)T
+:,j 1 denotes the number of observed entries for
+instance j in view v.
+To obtain the optimal solution under the constraints
+of equation (13), the problem is reformulated using the
+Lagrangian function and solved via the Karush-Kuhn-Tucker
+(KKT) conditions. The Lagrangian of equation (13) is
+expressed as:
+L(Z(v)
+:,j , µj, νj) = ∥Z(v)
+:,j −Y(v)
+:,j ∥2
+2 + µj(Z(v)T
+:,j 1 −1) −νT
+j Z(v)
+:,j
+(14)
+where µj and νj are the Lagrangian multipliers. The
+optimization proceeds by applying the KKT conditions to
+equation (14).(
+Z(v)
+:,j −Y(v)
+:,j + µj1 −νj = 0
+νj ◦Z(v)
+:,j = 0
+(15)
+Since the constraint Z(v)T
+:,j 1 = 1 must hold, the following
+relation is obtained:
+Z(v)
+:,j = max
+ Y(v)
+:,j −µj1, 0
+
+(16)
+where µj = (1 −Y(v)T
+:,j 1)/m.
+Update of the consensus anchor graph Z: To update the
+consensus anchor graph, the optimization problem for Z is
+formulated as follows:
+min
+Z(v),Z
+V
+X
+v=1
+λ1∥W(v)Z(v)−Z∥2
+F + λ2∥Z∥2
+F s.t. Z ≥0, ZT 1=1
+(17)
+Because Z is also column-wise independent, its optimiza-
+tion is performed in a column-by-column manner, similar to
+the update of Z(v).
+min
+Z ∥Z:,j −Y:,j∥2
+F, s.t. Z ≥0, ZT 1 = 1,
+(18)
+where Y =
+
+λ1
+PV
+v=1 Z(v)T W(v)T /(Vλ1 + λ2)
+T
+.
+VOLUME 14, 2026
+18159
+
+========== PAGE 6 ==========
+S. Lee et al.: Method for Consensus Anchor Graph Learning for Incomplete Multi-View Clustering
+Following the same approach as in the optimization of Z(v),
+equation (18) is reformulated using the Lagrangian function:
+L(Z:,j, µj, νj) = ∥Z:,j −Y:,j∥2
+2 + µj(ZT
+:,j1 −1) −νT
+j Z:,j
+(19)
+When deriving the KKT conditions for this optimization, the
+constraint ZT
+:,j1 = 1 yields the following result:
+Z:,j = max(Y:,j −µj1, 0)
+(20)
+where µj = (1 −YT
+:,j1)/m.
+Update of the view-specific weight matrix W(v): By
+rearranging equation (5) with respect to W(v) gives:
+min
+W(v)
+V
+X
+v=1
+λ1∥W(v)Z(v) −Z∥2
+F, s.t. W(v)T W(v) = Im
+(21)
+Following the same procedure as in the computation
+of P(v), the above equation is reformulated by expressing the
+Frobenius norm as a matrix trace while discarding redundant
+terms.
+max
+W(v) Tr(W(v)T D), s.t. W(v)T W(v) = Im
+(22)
+Given D = Z(v)ZT = Uw6wV T
+w , the optimal solution is
+obtained as W(v) = UwV T
+w .
+Update of the view-specific weight parameter α(v): The
+parameter α(v), which regulates the contribution of each view,
+is optimized as:
+min
+α(v)
+V
+X
+v=1
+α(v)9(v), s.t. αT 1 = 1, α ≥0
+(23)
+Here, 9(v) = ∥X(v)A(v)−P(v)CZ(v)A(v)∥2
+F. To prioritize views
+with smaller reconstruction errors, the optimal α(v) is derived
+using the Cauchy-Schwarz inequality. Defining δ =
+1
+9(v) ,
+α(v) is optimized as follows:
+α(v) =
+δ
+P δ(v)
+(24)
+The optimization process is repeated until convergence of
+the global objective function, during which the variables com-
+plement each other to enhance performance progressively.
+The entire procedure is summarized in Algorithm 1. Once
+convergence is reached, graph clustering is performed on
+the final consensus anchor graph Z, to obtain the clustering
+solution.
+D. COMPLEXITY ANALYSIS
+For the optimization of P(v), the matrix multiplication
+involving N requires a time complexity of O(ndm + dkm),
+time, while the SVD of N requires O(dk2) operations. Thus,
+the overall complexity for computing P(v) is given byO(ndm+
+kdm+dk2). Similarly, the computational cost for C and W(v)
+is O(ndm + kdm + k2m) and O(m2n + m3), respectively. The
+updates for Z(v) and Z require O(ndm + kdm + m2n) and
+O(m2n), respectively. Optimizing α(v) has a time complexity
+of O(nkm). Therefore, the total time complexity of the
+optimization process is O(n(dm + dk + km + m2) + kdm).
+Algorithm 1 The Algorithm of Proposed Method
+Input: Incomplete multi-view data {X(v)}V
+v=1, parameter λ1,
+λ2, the number of clusters k, the indicator matrix {A(v)}V
+v=1.
+1: while not converged do
+2:
+Update {P(v)}V
+v=1 using Eq. (7)
+3:
+Update C using Eq. (10)
+4:
+Update {Z(v)}V
+v=1 using Eq. (16)
+5:
+Update Z using Eq. (20)
+6:
+Update {W(v)}V
+v=1 using Eq. (22)
+7:
+Update {α(v)}V
+v=1 using Eq. (24)
+8: end while
+Output: Final consensus anchor graph Z
+When considering t iterations until convergence, the overall
+clustering complexity becomes O(t(n(dm+dk +km+m2)+
+kdm)). Since n (the number of instances) is much large,
+while the number of clusters k and the number of anchors m
+are absolutely smaller than n, the conditions n ≫m and
+n ≫k, hold. Therefore, the proposed algorithm achieves
+linear complexity with respect to the number of instances n.
+The key variables used in the computation are as follows:
+X(v) ∈Rdv×n, P(v) ∈Rdv×k, C ∈Rk×m, Z(v) ∈Rm×n, Z ∈
+Rm×n, W(v) ∈Rm×m. The total space complexity is given by
+(n+k)(d +m)+mn, which also scales linearly with n. Hence,
+the algorithm is well-suited for large-scale datasets due to its
+linear time and space complexity.
+IV. EXPERIMENTS
+We conducted comparative experiments to validate the
+effectiveness and performance of the proposed algorithm.
+The evaluation included convergence analysis, parameter
+sensitivity, and cluster visualization.
+A. EXPERIMENTAL SETTINGS
+1) DATASETS
+We used ten UniProt1 datasets to examine the logical
+outcomes of the proposed algorithm and six benchmark
+datasets to assess its generalization ability.
+UniProt dataset: A dataset extracted from Swiss-Prot
+containing no duplicates and validated through experiments.
+It includes both biological experimental results and derived
+scientific conclusions. Table 2 summarizes its properties.
+An instance corresponds to a protein sequence from an
+organism, and a class represents the protein family to which
+that sequence belongs. Each view includes PseAAC [26] with
+20 dimensions, k-mer natural vector [27] with 25,200 dimen-
+sions, and FEGS [28] with 578 dimensions. The thresholds
+define the minimum number of members per protein
+family. This dataset supports logical experimental analysis
+and comparison with existing IMC algorithms; we further
+examine its applicability in broader biological domains.
+Benchmark dataset: To rigorously evaluate the pro-
+posed method’s performance, we conducted comparative
+1https://www.uniprot.org/
+18160
+VOLUME 14, 2026
+
+========== PAGE 7 ==========
+S. Lee et al.: Method for Consensus Anchor Graph Learning for Incomplete Multi-View Clustering
+TABLE 2. Summary of the UniProt datasets.
+experiments using datasets from diverse domains and scales.
+The characteristics of the datasets are summarized in Table 3,
+and detailed descriptions are provided below:
+• Cifar10/1002: Contains 50,000 images, where each view
+is derived from three feature extractors (ResNet18,
+DenseNet121, ResNet50). The class label corresponds
+to the category of each image.
+• Animal3: Comprises 10,158 animal images, presented
+by two feature extraction views (DECAF, VGG19).
+• BDGP
+[29]:
+Consists
+of
+image
+data
+capturing
+Drosophila embryogenesis across five developmental
+stages. The views include 79 anatomical annotation
+terms of gene expression patterns and bag-of-words
+representations of lateral, dorsal, and ventral images.
+Class labels correspond to the five developmental stages.
+• Reuters4: A multilingual multi-view document dataset
+containing texts in five languages with identical content.
+Each view corresponds to a specific language, and the
+class labels represent document topics.
+• Cornell4: A web page dataset from Cornell University,
+structured into two views: a link view (page connec-
+tivity) and a content view (1,703 representative words).
+The class labels indicate the type of web page (student,
+project, course, staff, or faculty).
+2) COMPARED METHODS
+To validate the performance of the proposed algorithm,
+we compared it with ten state-of-the-art IMC algorithms,
+summarized as follows:
+• IMVC-CBG [15]: The first IMC algorithm to adopt
+bipartite graph-based anchor graphs, learning unified
+anchors and anchor graphs.
+• FIMVC-VIA [25]: Learns independent anchors for each
+view, followed by a unified anchor graph.
+• SIMC-ADC [30]: Utilizes data completion during
+training to learn anchors and anchor graphs from
+supplemented information.
+• IMSC-AGL [31]: Enhances clustering by applying
+adaptive graph learning to the similarity graphs built
+from multi-view data.
+2https://www.cs.toronto.edu/ kriz/cifar.html
+3https://cvml.ista.ac.at/AwA/
+4https://lig-membres.imag.fr/grimal/data.html
+• HCP-IMSC [32]: Introduces Hyper-Laplacian normal-
+ization to preserve high-dimensional data correlations in
+graph construction.
+• UEAF [33]: Incorporates local information for data
+completion, enabling the learning of similarity graphs
+and cluster representations.
+• LSIMVC [34]: Integrates local data structure analysis
+and consensus representation learning into a unified
+framework.
+• PIMVC [35]: Addresses information imbalance by
+capturing the geometric structure of data.
+• TCIMC [36]: The first IMC algorithm to apply tensor
+representations to the inter-view similarity matrix.
+• TCLIMC [37]: Learns a common latent representation
+by modeling view-specific tensor representations.
+3) EXPERIMENTAL SETTING
+To construct incomplete multi-view datasets, we randomly
+removed portions of data from complete multi-view datasets.
+For the UniProt datasets and three small-scale benchmark
+datasets, the missing rate was set at increments of 10%,
+with instances deleted randomly for each view according
+to the specified rate. For the large-scale dataset containing
+more than 10,000 instances, missing rates were varied from
+2% to 10% in 2% increments, and missing instances were
+selected randomly.
+For the proposed algorithm, hyperparameters λ1 and λ2
+were optimized through experiments within the ranges
+[10−2, 10−1, 1, 10, 100] and [1, 10, 100, 1000], respectively.
+The number of anchors m was fixed equal to the number of
+clusters k and the number of iterations was set to 50. For
+baseline methods, we employed a grid search to identify opti-
+mal hyperparameters, following the configurations specified
+in their respective papers.
+Clustering performance was evaluated using three standard
+IMC metrics: accuracy (ACC), normalized mutual informa-
+tion (NMI), and purity [38]. All experiments were conducted
+in MATLAB R2023b on a workstation equipped with an Intel
+Xeon E5-2695 CPU and 128GB of RAM. Each experiment
+was repeated 10 times, and the average results are reported.
+B. CLUSTERING PERFORMANCE
+1) COMPARISON OF CLUSTERING DEVIATION UNDER
+VARYING MISSING RATES IN ANCHOR GRAPH-BASED
+IMC ALGORITHMS
+We conducted a comparative study to assess the effectiveness
+of the proposed algorithm by measuring clustering accuracy
+across datasets with different missing rates, relative to
+existing anchor graph-based IMC algorithms. Figure 2
+presents clustering accuracy trends for anchor graph-based
+IMC algorithms at varying missing rates using the UniProt
+database, along with the accuracy deviations between the
+proposed method and baseline methods.
+The results reveal three key findings:
+• The proposed algorithm consistently achieved the
+highest accuracy across most datasets as the missing
+VOLUME 14, 2026
+18161
+
+========== PAGE 8 ==========
+S. Lee et al.: Method for Consensus Anchor Graph Learning for Incomplete Multi-View Clustering
+TABLE 3. Summary of the benchmark datasets.
+FIGURE 2. Clustering accuracy variations and deviation analysis of anchor graph-based IMC algorithms on the UniProt datasets.
+18162
+VOLUME 14, 2026
+
+========== PAGE 9 ==========
+S. Lee et al.: Method for Consensus Anchor Graph Learning for Incomplete Multi-View Clustering
+rate increased. Notably, it outperformed all baselines at
+every missing rate in A. thaliana 50 and S. cerevisiae 70,
+confirming its stability and robustness under high
+missing rates.
+• When the missing rate exceeded 20%, the pro-
+posed method achieved accuracy deviations greater
+than 10% relative to IMVC-CBG and SIMC-ADC.
+This indicates that its consensus learning strategy
+supports more effective clustering at high missing rates
+than approaches relying solely on unified anchors or
+imputation.
+• Compared to the second-best performing algorithm,
+FIMVC-VIA, the proposed method achieved more
+pronounced performance gains at higher missing rates
+above 30% than at lower missing rates below 20%.
+Notably, for large-scale datasets with more than 2,000
+instances (e.g., Human and Mouse), the accuracy
+deviation widened as the missing rate increased. While
+FIMVC-VIA leverages view-specific anchors together
+with a unified anchor graph, our approach incorporates
+a consensus anchor in addition to view-specific anchor
+graphs and a unified anchor graph, thereby simulta-
+neously preserving view-specific distinctiveness and
+enhancing cross-view integration. This design highlights
+a key limitation of relying solely on view-specific
+anchors, which undermines learning consistency as
+missing rates grow, and demonstrates how the inclusion
+of a consensus anchor in our framework ensures stable
+and reliable clustering performance even under severe
+incompleteness.
+2) COMPARISON OF OVERALL CLUSTERING RESULTS
+We evaluated the clustering performance of the proposed
+algorithm against existing IMC methods using datasets
+from multiple domains to assess its generalization and
+effectiveness. Table 4 reports results on the UniProt datasets,
+and Table 5 presents results on benchmark datasets.
+For each dataset, clustering was performed under varying
+missing rates, and the overall mean and standard deviation of
+three evaluation metrics were recorded. The best outcomes
+are shown in bold, and the second-best are underlined.
+Average ranking for each metric is also provided. Cases
+where results were unavailable due to memory limitations
+are indicated with a ‘-’. The experimental findings support
+several key conclusions:
+• Superiority
+over
+state-of-the-art
+(SOTA)
+methods:
+Across all datasets and metrics, the proposed algorithm
+consistently outperformed other IMC approaches. For
+example, in the S. cerevisiae 70 dataset (Table 4),
+it improved ACC by 2.38% compared with FIMVC-VIA,
+the second-best method. Similarly, in Table 5, it out-
+performed FIMVC-VIA by 6.61% on the Cornell
+dataset and 14.94% on the BDGP dataset. These results
+highlight the robustness of the two-stage learning
+framework. These results demonstrate that the proposed
+two-stage learning framework yields not only superior
+clustering accuracy but also stable performance across
+datasets of different sizes and domains.
+• Comparison of matrix factorization and graph-based
+methods: In Table 4, matrix factorization-based algo-
+rithms (UEAF, LSIMVC, PIMVC) generally ranked
+lower than graph-based methods, except for the Rat
+70 dataset. Rat 70, with 226 instances and two classes,
+is relatively simple and thus well-suited for LSIMVC,
+which leverages local data structure. In contrast, UniProt
+datasets contain high-dimensional, complex inter-data
+relationships that graph-based methods captured more
+effectively than matrix factorization approaches, which
+rely on linear combinations of cluster representations.
+• Performance of existing graph-based algorithms: Algo-
+rithms such as IMSC-AGL and HCP-IMSC generally
+performed well on small-scale datasets due to their
+similarity graph-based modeling. Notably, HCP-IMSC
+achieved strong results on UniProt and BDGP by cap-
+turing higher-order relationships among biological data
+through its hypergraph-based hyper-Laplacian regular-
+ization term. However, their computational and memory
+complexity makes them impractical for large-scale
+datasets with more than 50,000 instances. In contrast,
+the proposed anchor graph-based framework overcomes
+these limitations, enabling efficient and accurate learn-
+ing even at scale.
+• Limitations of tensor-based methods: Tensor approaches
+(TCIMC, TCLIMC) performed poorly across most
+datasets for two reasons. First, at high missing rates, ten-
+sors failed to sufficiently capture essential information,
+leading to inadequate representation of the underlying
+data structure. For example, TCIMC experienced a sharp
+performance drop at missing rates above 40%, which
+significantly lowered its overall average. Second, the
+heavy computational and memory demands of tensor
+operations made them infeasible for large-scale datasets.
+These results explain why tensor-based algorithms were
+not competitive in our experiments.
+• Generalization across domains: The experiments were
+conducted on 16 real-world datasets spanning diverse
+domains, including image, bioinformatics, text, and
+multimodal data. Across these datasets, which vary
+widely in both type and scale, the proposed method
+consistently achieved superior performance compared to
+existing IMC algorithms. These findings highlight the
+strong generalization ability of our approach, enabling
+it to maintain robust performance across heterogeneous
+domains. Furthermore, the algorithm demonstrated
+clear scalability, achieving stable and accurate results
+regardless of dataset size, from small benchmarks to
+large-scale applications.
+C. ABLATION STUDY
+To evaluate the effectiveness of the consensus term in the
+proposed algorithm, we conducted an ablation study by com-
+paring clustering performance with and without this term.
+VOLUME 14, 2026
+18163
+
+========== PAGE 10 ==========
+S. Lee et al.: Method for Consensus Anchor Graph Learning for Incomplete Multi-View Clustering
+TABLE 4. Average clustering performance on the UniProt datasets.
+TABLE 5. Average clustering performance on the benchmark datasets.
+Four
+representative
+datasets
+of
+varying
+scales
+were
+selected: Reuters (1.2k), BDGP (2.5k), Animal (10k), and
+Cifar100 (50k). For Reuters and BDGP, the missing rate
+ranged from 10% to 60% in increments of 10%; for
+Animal, from 10% to 50% in increments of 10%; and for
+Cifar100, from 2% to 10% in increments of 2%, as larger
+missing rates are less meaningful in large-scale datasets.
+In the ablation setting, we set λ1
+= 0, which removes
+the consensus term, and obtained computed clustering
+results by averaging the view-specific anchor graphs.
+18164
+VOLUME 14, 2026
+
+========== PAGE 11 ==========
+S. Lee et al.: Method for Consensus Anchor Graph Learning for Incomplete Multi-View Clustering
+TABLE 6. Execution time analysis for the UniProt datasets.
+TABLE 7. Execution time analysis for the benchmark datasets.
+These results were compared with those of the original
+method (λ1 > 0).
+FIGURE 3. Clustering accuracy comparison with and without the
+consensus term.
+Across all datasets, the proposed method incorporating
+the consensus term (λ1
+> 0) consistently outperformed
+the ablation baseline without it (λ1 = 0) (Figure 3). The
+performance gap widened as the missing rate increased,
+indicating that the consensus term enhances robustness in
+the presence of high levels of missing data. For example,
+in Reuters and BDGP, accuracy improvements were evident
+across the entire range of missing rates, while in Animal,
+the consensus term mitigated performance degradation at
+higher missing rates. In Cifar100, even at small missing
+rates (2)–10%), the consensus term produced noticeable
+gains, underscoring its importance in large-scale settings.
+Overall, these findings confirm that the consensus term plays
+a critical role in improving clustering accuracy and stability,
+particularly under severe information loss.
+D. RUNNING TIME ANALYSIS
+To evaluate the computational efficiency of the proposed
+algorithm, we measured clustering execution time and exam-
+ined its effect on reducing computational costs. Tables 6 and 7
+summarize the results across all datasets. Each algorithm was
+executed ten times per dataset, and the average execution time
+was recorded for each instance.
+The results highlight several key findings:
+• Unlike conventional IMC algorithms, whose clustering
+time grows exponentially with dataset size, anchor
+graph-based IMC algorithms exhibited a nearly linear
+increase in execution time. Moreover, while IMC
+methods become impractical for large-scale datasets,
+anchor graph-based approaches efficiently cluster on
+Cifar10 and Cifar100 within reasonable runtimes.
+Among these, the proposed algorithm consistently
+outperformed other anchor graph-based methods on
+datasets containing more than 2,000 instances and
+achieved the fastest execution times for both Cifar10
+and Cifar100.
+• As shown in Table 7, the PIMVC algorithm achieved rel-
+atively fast clustering on benchmark datasets. However,
+Table 6 indicates that its performance was even on
+UniProt datasets with fewer than 1,000 instances.
+This inefficiency stems from the UniProt dataset’s
+25,200-dimensional views, which substantially increase
+the cost of view-specific k-NN similarity computation
+and adjacency matrix construction.
+VOLUME 14, 2026
+18165
+
+========== PAGE 12 ==========
+S. Lee et al.: Method for Consensus Anchor Graph Learning for Incomplete Multi-View Clustering
+FIGURE 4. Convergence curves of the objective function on four
+representative datasets, confirming that the proposed method converges
+stably within 10 iterations.
+• Overall, the proposed algorithm ranked second on
+average in clustering speed for the UniProt datasets but
+achieved the fastest execution times on all benchmark
+datasets. These findings demonstrate that the method is
+computationally efficient, reduces costs, and maintains
+clustering accuracy.
+E. CONVERGENCE ANALYSIS
+The proposed algorithm addresses the optimization problem
+for each variable sequentially through an iterative alternating
+optimization approach. The objective function f optimized by
+the algorithm is defined as follows:
+f ({α(v), P(v), Z(v), W(v)}V
+v=1, C, Z)
+=
+V
+X
+v=1
+α(v)∥X(v)A(v) −P(v)CZ(v)A(v)∥2
+F
++ λ1∥W(v)Z(v) −Z∥2
+F + λ2∥Z∥2
+F
+(25)
+The objective function f decreases monotonically as each
+variable is optimized. Let f (t) denote the function value
+at the t-th iteration. Then, it follows that f (t+1)
+≤f (t).
+Because f is composed of squared terms based on the
+Frobenius norm, all its components are non-negative, and
+the coefficients remain non-negative under imposed con-
+straints. Consequently, f has a lower bound of zero and
+it converges monotonically as the number of iterations
+increases.
+Figure 4 shows the variation of the objective function
+over iterations for four datasets of different sizes. The results
+demonstrate that the objective function decreases rapidly
+and converges within 10 iterations across all datasets. These
+findings confirm the convergence of both theoretical analysis
+and empirical results.
+FIGURE 5. Sensitivity analysis of λ1 and λ2 on four datasets. The results
+indicate that λ1 has greater influence on smaller datasets, while
+λ2 mainly stabilizes the consensus graph with minor impact within
+reasonable ranges.
+F. PARAMETER ANALYSIS
+We further analyzed accuracy trends with respect to the two
+primary hyperparameters,λ1 and λ2 used in the proposed
+algorithm. Here, λ1 controls the penalty parameter for the
+consensus learning term, while λ2 regulates the penalty on
+the regularization term of Z. Figure 5 illustrates the parameter
+sensitivity of ACC to these parameters across four datasets
+of different sizes, with parameter ranges determined by the
+experimental settings.
+As illustrated in the figure, smaller datasets exhibited
+higher sensitivity to λ1, resulting in greater fluctuations in
+accuracy. This outcome suggests that consensus learning
+plays a more critical role when datasets are small. In contrast,
+Figure 5 (c) and (d) demonstrate only slight variations
+for larger datasets, indicating that the proposed algorithm
+becomes less dependent on λ1 as the dataset size increases.
+These findings confirm that λ1 exerts a stronger influence
+on datasets with fewer than 10,000 instances. Conversely,
+λ2 primary function is to stabilize the consensus graph Z.
+Within the tested range, its effect remained relatively limited,
+with only extreme parameter values producing noticeable
+changes.
+G. VISUALIZATION
+To provide an intuitive evaluation of clustering performance,
+we visualized the integrated anchor graph generated by
+the proposed algorithm. For three anchor graph-based IMC
+algorithms, we applied t-SNE [39] to the final anchor graph
+used in clustering, thereby producing dimensionally reduced
+visual representations of clusters. Figure 6 presents the
+visualization results for the S. cerevisiae 50 dataset with
+a 10% missing rate. The results show that the proposed
+method yields the most distinct cluster separation, with
+three clearly defined groups. This visualization further
+18166
+VOLUME 14, 2026
+
+========== PAGE 13 ==========
+S. Lee et al.: Method for Consensus Anchor Graph Learning for Incomplete Multi-View Clustering
+FIGURE 6. t-SNE visualization of clustering results for the S. cerevisiae
+50 dataset with a 10% missing rate, comparing anchor graph-based IMC
+algorithms.
+demonstrates that the integrated anchor graph constructed
+by the proposed algorithm effectively minimizes intra-class
+distances while maximizing inter-class separation, thereby
+producing well-structured clustering outcomes.
+V. CONCLUSION
+In this study, we introduced an anchor graph-based IMC
+algorithm that reduces computational complexity through
+bipartite anchor learning and improves robustness via con-
+sensus graph learning. By jointly modeling view-specific and
+cross-view information, the algorithm consistently achieved
+reliable clustering performance, even under high rates of
+missing data. Comparative experiments on 16 datasets
+demonstrated that our framework outperforms state-of-the-
+art IMC methods by delivering higher clustering accuracy
+and lower computational cost. These findings underscore the
+scalability and broad applicability of the proposed method
+across diverse domains. Despite these advantages, some
+limitations remain. When the missing rate exceeds 60%,
+accuracy declines considerably; our evaluation has not yet
+included large-scale, real-world, multi-view datasets. Future
+work will therefore focus on validating the framework in
+practical scenarios, exploring supervised or semi-supervised
+extensions, and integrating the approach into end-to-end
+pipelines for large-scale applications.
+REFERENCES
+[1] S. Sun, ‘‘A survey of multi-view machine learning,’’ Neural Comput. Appl.,
+vol. 23, nos. 7–8, pp. 2031–2038, Dec. 2013, doi: 10.1007/s00521-013-
+1362-6.
+[2] S. Bickel and T. Scheffer, ‘‘Multi-view clustering,’’ in Proc. ICDM, 2005,
+pp. 19–26, doi: 10.1109/ICDM.2004.10095.
+[3] H. Gao, F. Nie, X. Li, and H. Huang, ‘‘Multi-view subspace clustering,’’ in
+Proc. ICCV, Nov. 2005, pp. 4238–4246, doi: 10.1109/iccv.2015.482.
+[4] K. Zhan, C. Zhang, J. Guan, and J. Wang, ‘‘Graph learning for multiview
+clustering,’’ IEEE Trans. Cybern., vol. 48, no. 10, pp. 2887–2895,
+Oct. 2018, doi: 10.1109/TCYB.2017.2751646.
+[5] S.-Y. Li, Y. Jiang, and Z. Zhou, ‘‘Partial multi-view clustering,’’ in Proc.
+AAAI Conf. Artif. Intell., 2014, vol. 28, no. 1, pp. 1968–1974, doi:
+10.1609/aaai.v28i1.8973.
+[6] J. Wen, Z. Zhang, L. Fei, B. Zhang, Y. Xu, Z. Zhang, and J. Li,
+‘‘A survey on incomplete multiview clustering,’’ IEEE Trans. Syst.,
+Man, Cybern., Syst., vol. 53, no. 2, pp. 1136–1149, Feb. 2023, doi:
+10.1109/TSMC.2022.3192635.
+[7] J. Tang, Q. Yi, S. Fu, and Y. Tian, ‘‘Incomplete multi-view learning:
+Review, analysis, and prospects,’’ Appl. Soft Comput., vol. 153, Mar. 2024,
+Art. no. 111278, doi: 10.1016/j.asoc.2024.111278.
+[8] W. Shao, L. He, and P. S. Yu, ‘‘Multiple incomplete views clustering via
+weighted nonnegative matrix factorization with L2,1 regularization,’’ in
+Proc. Mach. Learn. Knowl. Discovery Databases, 2015, pp. 318–334, doi:
+10.1007/978-3-319-23528-8_20.
+[9] N. Rai, S. Negi, S. Chaudhury, and O. Deshmukh, ‘‘Partial multi-view
+clustering using graph regularized NMF,’’ in Proc. IEEE Int. Conf. Pattern
+Recognit. (ICPR), Dec. 2016, vol. 2016, no. 12, pp. 2192–2197, doi:
+10.1109/ICPR.2016.7899961.
+[10] N. Xu, Y. Guo, X. Zheng, Q. Wang, and X. Luo, ‘‘Partial multi-view
+subspace clustering,’’ in Proc. 26th ACM Int. Conf. Multimedia, Oct. 2018,
+pp. 1794–1801, doi: 10.1145/3240508.3240679.
+[11] H. Gao, Y. Peng, and S. Jian, ‘‘Incomplete multi-view clustering,’’ Pattern
+Recognit., vol. 61, pp. 157–169, Apr. 2017, doi: 10.1007/978-3-319-
+48390-0_25.
+[12] H. Wang, L. Zong, B. Liu, Y. Yang, and W. Zhou, ‘‘Spectral perturbation
+meets incomplete multi-view data,’’ in Proc. Int. Joint Conf. Artif. Intell.,
+Aug. 2019, pp. 3677–3683, doi: 10.24963/IJCAI.2019/510.
+[13] L. Li, Z. Wan, and H. He, ‘‘Incomplete multi-view clustering with joint
+partition and graph learning,’’ IEEE Trans. Knowl. Data Eng., vol. 35,
+no. 1, pp. 589–602, Jan. 2023, doi: 10.1109/TKDE.2021.3082470.
+[14] J. Guo and J. Ye, ‘‘Anchors bring ease: An embarrassingly simple approach
+to partial multi-view clustering,’’ in Proc. AAAI Conf. Artif. Intell.,
+Jul. 2019, pp. 118–125, doi: 10.1609/aaai.v33i01.3301118.
+[15] S. Wang, X. Liu, L. Liu, W. Tu, X. Zhu, J. Liu, S. Zhou, and
+E. Zhu, ‘‘Highly-efficient incomplete largescale multiview clustering
+with consensus bipartite graph,’’ in Proc. IEEE/CVF Conf. Com-
+put. Vis. Pattern Recognit. (CVPR), Jun. 2022, pp. 9766–9775, doi:
+10.1109/CVPR52688.2022.00955.
+[16] X. Li, Y. Sun, Q. Sun, Z. Ren, and Y. Sun, ‘‘Cross-view graph
+matching guided anchor alignment for incomplete multi-view clus-
+tering,’’ Inf. Fusion, vol. 100, Dec. 2023, Art. no. 101941, doi:
+10.1016/j.inffus.2023.101941.
+[17] J. Yin and S. Sun, ‘‘Incomplete multi-view clustering with cosine
+similarity,’’ Pattern Recognit., vol. 123, Mar. 2022, Art. no. 108371, doi:
+10.1016/j.patcog.2021.108371.
+[18] M. Hu and S. Chen, ‘‘Doubly aligned incomplete multi-view clustering,’’
+in Proc. Int. Joint Conf. Artif. Intell., Jul. 2018, pp. 2262–2268, doi:
+10.24963/IJCAI.2018/313.
+[19] J. Yin and S. Sun, ‘‘Incomplete multi-view clustering with reconstructed
+views,’’ IEEE Trans. Knowl. Data Eng., vol. 35, no. 3, pp. 2671–2682,
+Mar. 2023, doi: 10.1109/TKDE.2021.3112114.
+[20] W. Zhou, H. Wang, and Y. Yang, ‘‘Consensus graph learning for
+incomplete multi-view clustering,’’ IEEE Trans. Neural Netw. Learn. Syst.,
+vol. 30, no. 5, pp. 1415–1428, May 2019, doi: 10.1007/978-3-030-16148-
+4_41.
+[21] J. Wen, K. Yan, Z. Zhang, Y. Xu, J. Wang, L. Fei, and B. Zhang,
+‘‘Adaptive graph completion based incomplete multi-view cluster-
+ing,’’ IEEE Trans. Multimedia, vol. 23, pp. 2493–2504, 2021, doi:
+10.1109/TMM.2020.3013408.
+[22] W. K. Wong, C. Liu, S. Deng, L. Fei, L. Li, Y. Lu, and J. Wen, ‘‘Neighbor
+group structure preserving based consensus graph learning for incomplete
+multi-view clustering,’’ Inf. Fusion, vol. 100, Dec. 2023, Art. no. 101917,
+doi: 10.1016/j.inffus.2023.101917.
+[23] M. Yang, Y. Li, P. Hu, J. Bai, J. Lv, and X. Peng, ‘‘Robust multi-
+view clustering with incomplete information,’’ IEEE Trans. Pattern
+Anal. Mach. Intell., vol. 45, no. 1, pp. 1055–1069, Jan. 2023, doi:
+10.1109/TPAMI.2022.3155499.
+[24] C. Liu, J. Wen, X. Luo, C. Huang, Z. Wu, and Y. Xu, ‘‘DICNet: Deep
+instance-level contrastive network for double incomplete multi-view multi-
+label classification,’’ in Proc. AAAI Conf. Artif. Intell., Jun. 2023, vol. 37,
+no. 7, pp. 8807–8815, doi: 10.1609/aaai.v37i7.26059.
+VOLUME 14, 2026
+18167
+
+========== PAGE 14 ==========
+S. Lee et al.: Method for Consensus Anchor Graph Learning for Incomplete Multi-View Clustering
+[25] S. Liu, X. Liu, S. Wang, X. Niu, and E. Zhu, ‘‘Fast incomplete multi-
+view clustering with view-independent anchors,’’ IEEE Trans. Neural
+Netw. Learn. Syst., vol. 35, no. 6, pp. 7740–7751, Jun. 2024, doi:
+10.1109/TNNLS.2022.3220486.
+[26] H.-B. Shen and K.-C. Chou, ‘‘PseAAC: A flexible web server for
+generating various kinds of protein pseudo amino acid composition,’’
+Anal. Biochemistry, vol. 373, no. 2, pp. 386–388, Feb. 2008, doi:
+10.1016/j.ab.2007.10.012.
+[27] J. Wen, R. H. F. Chan, S.-C. Yau, R. L. He, and S. S. T. Yau,
+‘‘K-mer natural vector and its application to the phylogenetic analysis of
+genetic sequences,’’ Gene, vol. 546, no. 1, pp. 25–34, Aug. 2014, doi:
+10.1016/j.gene.2014.05.043.
+[28] Z. Mu, T. Yu, X. Liu, H. Zheng, L. Wei, and J. Liu, ‘‘FEGS: A novel feature
+extraction model for protein sequences and its applications,’’ BMC Bioinf.,
+vol. 22, no. 1, pp. 297–311, Jun. 2021, doi: 10.1186/s12859-021-04223-3.
+[29] X. Cai, H. Wang, H. Huang, and C. Ding, ‘‘Joint stage recognition
+and anatomical annotation of Drosophila gene expression patterns,’’
+Bioinformatics, vol. 28, no. 12, pp. i16–i24, Jun. 2012, doi: 10.1093/bioin-
+formatics/bts220.
+[30] W.-J. He, Z. Zhang, and Y. Wei, ‘‘Scalable incomplete multi-view
+clustering with adaptive data completion,’’ Inf. Sci., vol. 649, Nov. 2023,
+Art. no. 119562, doi: 10.1016/j.ins.2023.119562.
+[31] J. Wen, Y. Xu, and H. Liu, ‘‘Incomplete multiview spectral clustering
+with adaptive graph learning,’’ IEEE Trans. Cybern., vol. 50, no. 4,
+pp. 1418–1429, Apr. 2020, doi: 10.1109/TCYB.2018.2884715.
+[32] Z. Li, C. Tang, X. Zheng, X. Liu, W. Zhang, and E. Zhu, ‘‘High-
+order correlation preserved incomplete multi-view subspace clustering,’’
+IEEE Trans. Image Process., vol. 31, pp. 2067–2080, 2022, doi:
+10.1109/TIP.2022.3147046.
+[33] J. Wen, Z. Zhang, Y. Xu, B. Zhang, L. Fei, and H. Liu, ‘‘Unified
+embedding alignment with missing views inferring for incomplete multi-
+view clustering,’’ in Proc. AAAI Conf. Artif. Intell., vol. 33, Jul. 2019,
+pp. 5393–5400, doi: 10.1609/aaai.v33i01.33015393.
+[34] C. Liu, Z. Wu, J. Wen, Y. Xu, and C. Huang, ‘‘Localized sparse
+incomplete multi-view clustering,’’ IEEE Trans. Multimedia, vol. 25,
+pp. 5539–5551, 2023, doi: 10.1109/TMM.2022.3194332.
+[35] S. Deng, J. Wen, C. Liu, K. Yan, G. Xu, and Y. Xu, ‘‘Projective incomplete
+multi-view clustering,’’ IEEE Trans. Neural Netw. Learn. Syst., vol. 35,
+no. 8, pp. 10539–10551, Aug. 2024, doi: 10.1109/TNNLS.2023.3242473.
+[36] W. Xia, Q. Gao, Q. Wang, and X. Gao, ‘‘Tensor completion-based
+incomplete multiview clustering,’’ IEEE Trans. Cybern., vol. 52, no. 12,
+pp. 13635–13644, Dec. 2022, doi: 10.1109/TCYB.2021.3140068.
+[37] J. Mu, P. Song, Y. Yu, and W. Zheng, ‘‘Tensor-based consensus learning for
+incomplete multi-view clustering,’’ Expert Syst. Appl., vol. 234, Dec. 2023,
+Art. no. 121013, doi: 10.1016/j.eswa.2023.121013.
+[38] C. Yang, Z. Ren, Q. Sun, M. Wu, M. Yin, and Y. Sun, ‘‘Joint correntropy
+metric weighting and block diagonal regularizer for robust multiple kernel
+subspace clustering,’’ Inf. Sci., vol. 500, pp. 48–66, Oct. 2019, doi:
+10.1016/j.ins.2019.05.063.
+[39] L. V. D. Maaten and G. E. Hinton, ‘‘Visualizing data using t-SNE,’’
+J. Mach. Learn. Res., vol. 9, no. 86, pp. 2579–2605, 2008. [Online].
+Available: http://isplab.tudelft.nl/sites/default/files/vandermaaten08a.pdf
+SEUNGMIN LEE received the B.S. degree in
+multimedia engineering and the M.S. degree
+in computer engineering from Dongguk Univer-
+sity, Seoul, South Korea, in 2023 and 2025,
+respectively. Her research interests include multi-
+view clustering and multi-view data analysis.
+YEJIN KAN received the B.S. and M.S. degrees
+in multimedia engineering from Dongguk Uni-
+versity, Seoul, South Korea, in 2021 and 2023,
+respectively, where she is currently pursuing the
+Ph.D. degree with the Department of Computer
+Science and Artificial Intelligence. Her research
+interests include protein representation learning
+and multi-label classification.
+DONGYEON KIM received the B.S. and M.S.
+degrees in multimedia engineering from Dongguk
+University, Seoul, South Korea, in 2021 and 2023,
+respectively, where he is currently pursuing the
+Ph.D. degree with the Department of Computer
+Science and Artificial Intelligence. His research
+interests include weakly supervised learning and
+multi-label classification.
+MINSEOP KIM received the B.S. degree in
+multimedia engineering from Dongguk Univer-
+sity, Seoul, South Korea, in 2025, where he
+is currently pursuing the M.S. degree with the
+Department of Computer Science and Artificial
+Intelligence. His research interest includes multi-
+label classification.
+GANGMAN
+YI
+received
+the
+master’s
+and
+Ph.D. degrees in computer science from Texas
+A&M University, USA, in 2007 and 2011,
+respectively. In 2011, he joined the System
+Software Group, Samsung Electronics, Suwon,
+South Korea. He was with the Department of
+Computer Science and Engineering, Gangneung-
+Wonju National University, South Korea, in 2012.
+Since 2016, he has been with the Department
+of Multimedia Engineering, Dongguk University,
+Seoul, South Korea. He has been researching in an interdisciplinary field
+of study. His research interests include the development of computational
+methods to improve the understanding of biological systems and their big
+data. He also serves as the chair for international conferences and workshops.
+He actively serves as a managing editor and a reviewer for international
+journals.
+18168
+VOLUME 14, 2026

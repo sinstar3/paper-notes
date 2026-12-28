@@ -1,0 +1,1811 @@
+
+========== PAGE 1 ==========
+Advanced Intelligent Systems
+www.advintellsyst.com
+RESEARCH ARTICLE
+Robust Representation Learning for Clean Feature
+Discovery in Incomplete Multi-View Clustering
+Ping Hu1 | Chenggang Lu1 | Rui Zhang2 | Haijun Yan1 | Yesong Xu1
+1SchoolofComputerandInformation,AnhuiPolytechnicUniversity,Wuhu,China | 2SchoolofArtificialIntelligence,AnhuiPolytechnicUniversity,
+Wuhu,China
+Correspondence:YesongXu(yesong_xu@ahpu.edu.cn)
+Received:12December2025 | Revised:11May2026 | Accepted:15June2026
+Keywords:graphlearning|incompletemulti-viewclustering|multi-viewclustering|similaritygraph
+ABSTRACT
+Graph-basedincompletemulti-viewclustering(IMVC)methodshavegarneredsignificantattentionduetotheirabilitytocapture
+intrinsicdatastructuresinthepresenceofmissingviews.However,existinggraphlearningtechniquespredominantlyrelyon
+pairwiserelationshipsbetweensamples,whichlimitstheircapacitytomodelthecomplexandnonlinearstructuresinherentin
+real-worldincomplete data. Toaddressthese limitations,a novel approach,robust feature discovery inincomplete multi-view
+clustering(RIMVC),isintroduced,whichintegrateslearning-basedtechniquesintographrepresentationmodels.Furthermore,to
+mitigate the effectsof noisy data, the well-established robust principal componentanalysis (RPCA) framework is leveragedto
+recover clean feature representations. The learning power of neural networks is then incorporated to refine graph learning,
+thereby enhancing the representation of incomplete multi-view data. This approach yields high-quality graph representations
+that significantly improve downstream clustering tasks. Extensive experimental evaluations demonstrate that RIMVC outper-
+forms state-of-the-art IMVC methods, showcasing its superior performance and robustness.
+1 | Introduction image clustering, and medical image analysis [4], among other
+practical tasks [5].
+Intheinformationage,extractingvaluableinsightsfromdatato
+benefitdailylifehasbecomeincreasinglyimportant.Thevariety In the past decade, a wide range of MVC methods have been
+andscaleofdataaregrowingrapidly,withlargevolumesofnews, proposed. These methods can roughly be categorized into the
+for example, being described through images, text, and other following types: subspace clustering-based methods, graph
+modalities. As a result, handling multi-view data has become learning-basedmethods,deeplearning-basedmethods,andtensor
+asignificantchallenge.Comparedtosingle-viewdata,multi-view representation-based methods. Among these, recent graph
+data offers richer feature representations and complementary learning-basedMVCmethodshaveattractedsignificantattention
+semantics [1–3]. Moreover, the growth in data size and variety from researchers due to their superior clustering performance
+has made data labeling increasingly expensive. This has led to and strong theoretical guarantees. For example, Zhao et al. [6]
+asurgeininterestinmulti-viewclustering(MVC)inrecentyears. develop a dynamic unified bipartite graph learning framework,
+The core objective of MVC is to group samples from multiple whereadata-drivengraphfilterislearnedtosuppresshigh-fre-
+viewsofthesamecategoryintoasinglecluster,whileensuring quencynoiseandmulti-granularcross-viewstructuresarejointly
+thatsamplesfromdifferentcategoriesareplacedindistinctclus- exploitedtolearnaclustering-friendlyunifiedgraph.Inparallel,
+ters. Due to its superior performance, MVC has been widely Guanetal.[7]designastructure-adaptivemulti-viewgraphclus-
+applied in machine learning, computer vision, hyperspectral tering model that learns refined adjacency matrices in the
+ThisisanopenaccessarticleunderthetermsoftheCreativeCommonsAttributionLicense,whichpermitsuse,distributionandreproductioninanymedium,provided
+theoriginalworkisproperlycited.
+©2026TheAuthor(s).AdvancedIntelligentSystemspublishedbyWiley-VCHGmbH.
+AdvancedIntelligentSystems,2026;8:e70462 1 of 17
+https://doi.org/10.1002/aisy.70462
+========== PAGE 2 ==========
+embedding space and employs contrastive and consistency basedmethodsuseweightedmodelswithview-missingindicators
+learningoncentralandboundarysamplestoenhancestructure tomitigatetheimpactofincompleteviews[15,16].Graphlearning-
+homogeneityandclustercompactness.Moreover,Zhangetal.[8] based methods, on the other hand, construct incomplete graph
+investigated a dynamic MVC scenariowith incrementalinstan- matrices from the missing views and combine them to learn a
+ces and views. unified consensus representation [10, 17]. Moreover, deep
+IMVC networks based on variational autoencoders and tensor
+It is important to note that the methods mentioned above are learning techniques have also been employed to address the
+designed for handling complete multi-view data, where all IMVC problem [18, 19].
+observed data are available. However, in practical applications,
+dataareoftenmissing.Forexample,inmedicaldatacollection, Ourfocusisprimarilyongraphlearning-basedclusteringmeth-
+due to various real-world constraints, some data may not be ods, which have attracted significant attention for handling
+accessible to doctors, such as magnetic resonance imaging or incomplete multi-view data. This is mainly due to the ability
+blood test reports. The missing data causes two main issues. of graphlearning methodstocapture the underlying geometric
+Ononehand,thediscrepancyinthenumberofavailablesamples structure of the data. The core idea is to use the correlations
+acrossviewsleadstoanimbalanceintheamountofinformation between data samples to construct similarity graph matrices,
+across samples and views. On the other hand, missing or mis- which help uncover missing information across views, thereby
+matched views significantly weaken the complementarity effectively addressing the challenges posed by incomplete
+between multiple views. As a result, existing MVC algorithms multi-view data [10, 20]. Although these methods have shown
+are no longer suitable for incomplete multi-view data, which promising clustering results, they mainly focus on using raw,
+presents a major challenge for the research of incomplete untreated data to capture correlations between samples.
+multi-view clustering (IMVC) [9, 10]. Moreover, they typically construct graph matrices using simple
+linear methods. Since the relationships between data points in
+ExistingmethodsforIMVCgenerallyfollowtwomainstrategies. real-worldscenariosareoftencomplexandnonlinear,mosttra-
+One approach is to directly utilize the observed data to recover ditional graph learning-based IMVC (GIMVC) methods may
+missing samples and then use the completed data to construct struggle to effectively capture the intricate and nonlinear rela-
+similaritygraphrepresentationmatrices.Arepresentativework tionships present in real-world datasets. Additionally, directly
+inthiscategoryisbyWenetal.[11],whointroducedlatentvar- constructinggraphsfromrawdatamakesthesemethodspartic-
+iablestomodelmissingsamplesandemployedajointmatrixfac- ularly susceptible to noise, which can degrade clustering
+torization framework to restore the missing samples based on performance.
+consistency principles. Additionally, kernel-based IMVC meth-
+ods leverage kernel functions to recover missing views while Toaddressthechallengesoutlinedabove,thispaperproposesa
+simultaneously learning a consensus representation for cluster- novelmethod,robustfeaturediscoveryinincompletemulti-view
+ing[12].Neuralnetwork-basedmethodshavealsobeenapplied clustering(RIMVC),aimedattacklingtheproblemofincomplete
+for missing-viewreconstruction [13, 14], achieving high-quality MVCbyintegratinglearning-basedapproachesintographrepre-
+clustering performance. The second approach focuses on directly sentationmodels.AnoverviewoftheRIMVCframeworkisshown
+constructingaunifiedgraphrepresentationfromthemissingsam- inFigure1.Specifically,wemakethefirstattempttoleveragethe
+plesandhasbeenwidelystudied.Forexample,matrixfactorization- classicalrobustprincipalcomponentanalysis(RPCA)approachto
+FIGURE1 | ThestructureoftheproposedRIMVC.ThecoreideaofRIMVCistointegratethestrengthsofneuralnetworkswithclassicalgraph
+learningmethods,enablingthemodeltoeffectivelylearngraph-structuredrepresentations.
+2 of 17 AdvancedIntelligentSystems,2026
+26404567,
+2026,
+9,
+Downloaded
+from
+https://advanced.onlinelibrary.wiley.com/doi/10.1002/aisy.70462,
+Wiley
+Online
+Library
+on
+[25/11/2026].
+See
+the
+Terms
+and
+Conditions
+(https://onlinelibrary.wiley.com/terms-and-conditions)
+on
+Wiley
+Online
+Library
+for
+rules
+of
+use;
+OA
+articles
+are
+governed
+by
+the
+applicable
+Creative
+Commons
+License
+========== PAGE 3 ==========
+effectively extract low-rank components from the raw data, TABLE1 | Definitionsandexplanationsofnotations.
+addressing both noise issues and missing views. Subsequently,
+Notation Explanation
+weharnessthepowerfullearningcapabilitiesofneuralnetworks
+tointerveneinthelearningofthesimilaritygraph,thusrevealing j⋅j Absolute value
+qffiffiffiffiffiffiffiffiffiffiffiffiffiffi
+the complex structures between data points more effectively. jj⋅jj
+F Frobenius norm, jjAjj =
+P
+a2 DifferentfromasequentialRPCAdenoisingfollowedbyagraph F i,j ij
+pffiPffiffiffiffiffiffiffiffiffiffi
+l a e d a a r p n t i i n v g e p s i i p m e i l l i a n r e it , y RI g M ra V ph C l jo ea in rn tl i y ng c , ou a p n l d es n c e le u a r n al fe g a ra tu p r h e e re n c c o o v d e i r n y g , jj⋅jj 2 l 2 -norm, jjAjj 2 = P Pi a2 i
+jj⋅jj l -norm, jjAjj = ja j
+withinaunifiedoptimizationframework,allowingtherecovered 1 1 1 j i ij
+cleanfeaturesandlearnedgraphstructurestomutuallyenhance jj⋅jj∗ Nuclear norm, the sum of singular values
+eachother.Asaresult,ourmodelisabletoeffectivelyuncoverthe l The number of views
+relationships between samples in incomplete multi-view data,
+n The number of samples
+therebyimprovingclusteringperformance.Extensiveexperimen-
+talevaluationsconfirmtheeffectivenessandsuperiorityofthepro- ζv The encoder of the v-th view
+posed method. To summarize, the major contributions of this n The available samples of the v-th view
+v
+paper are asfollows:
+d The feature dimension of the v-th view
+v
+(cid:129) Tothebestofourknowledge,wearethefirsttoapplythe
+Yv∈Rdv ×n Original data matrix of the v-th view
+classical RPCA framework to handle incomplete multi- Xv∈Rdv ×nv Available data matrix of the v-th view
+view data, enabling the recovery of clean and complete X^v∈Rdv ×n Clean data matrix of the v-th view
+feature representations.
+Ev∈Rdv ×nv Error matrix of the v-th view
+(cid:129) We integrate neural networks with traditional graph Sv ∈Rn×n Similarity graph of the v-th view
+learning methods into a unified framework to enhance graph representation learning, which in turn benefits Gv ∈Rn×nv Indicator matrix of available samples of the
+v-th view
+downstream clustering tasks.
+(cid:129) Extensive experiments on five benchmark datasets (i.e.,
+distances,whichindicatethesimilarityrelationshipsamongthe
+BDGP,ProteinFold,ORL,BBCSport,andMSRCV1)dem-
+samples. The framework is formulated as follows:
+onstrate that our method exhibits superior clustering
+performance. Xn
+min ky i −y j k2 2 s ij +αΦðSÞ, s:t:sT i 1=1,0≤s ij ≤1 (1)
+The remainder of this paper is structured as follows. Section 2 S i,j=1
+introducesfundamentalnotationsandprovidesabriefsummary
+wherey denotesthei-thsampleinthedataset,ands measures
+oftherelatedliterature.Section3detailstheRIMVCmodeland i ij
+discussesitsoptimizationapproachforsolvingthedefinedobjec- thelikelihoodthatthej-thsampleisselectedasaneighborofy i .
+tive function. The experimental findings are thoroughly dis- The term jjy i −y j jj2 represents the squared Euclidean distance
+cussed in Section 4. Section 5 provides a summary of the betweensamplesiandj.Smallerdistancescorrespondtostronger
+work and outlines future research directions. affinitiesandthushigherneighborprobabilities,whereaslarger
+distancesimplyweakerrelationshipsandlowerprobabilities.In
+addition, ΦðS) denotes the regularization or constraint terms
+imposedonthesimilaritygraphS.Buildingonthisformulation,
+2 | Related Work
+severalrepresentativemodelshavebeenproposedtoextendthe
+frameworktoMVC.Forexample,Wangetal.[22]independently
+2.1 | Notations and Definitions
+construct view-specific similarity graphs, which are then fused
+into a unified consensus representation. In contrast, Wang
+Themulti-viewdatasetisdenotedbyY=fY1,:::,Ylg,compris-
+etal.[23]performgraphlearninginthespectraldomainrather
+ing l distinct views. For each view v, the data matrix
+than in the original feature space. Zheng et al. [24] develop a
+Yv=½yv 1 , :::,yv n (cid:2)∈Rdv ×n represents n samples, each with multi-viewspectralclusteringmethodthatavoidslinearlyfusing
+dimensionality d v . Correspondingly, the available samples for potentially conflicting graph information by employing flexible
+view v are represented by Xv=½xv 1 , :::,xv nv (cid:2)∈Rdv ×nv, where n v graph degeneration with structured constraints, and it
+denotes the number of available samples. Additionally, the further scales to large-scale data via bipartite graph modeling.
+Frobenius norm, l 2 -norm, l 1 -norm, and nuclear norm are Moreover,Zhao etal.[25]jointlyintegrateadaptivegraphcon-
+denotedrespectivelybyk⋅k
+F
+,k⋅k
+2
+,k⋅k
+1
+,andk⋅k∗.Thenota-
+structionandsize-constrainedspectralembeddinglearninginto
+tions and definitions are summarized in Table 1. aunifiedoptimizationframework,therebyenhancingclustering
+robustness while explicitly encouraging balanced partitioning.
+2.2 | Adaptive Graph Learning
+2.3 | Graph Learning-Based IMVC
+TheapproachproposedinNieetal.[21]exploressampleconnec-
+tivitybyemployingEuclideandistancetomeasuretheseparation Compared with other IMVC methods, graph learning-based
+betweenpoints.Italsoassociatesprobabilityvalueswithvarious approachesexplicitlylearndata-adaptivesimilaritygraphsfrom
+AdvancedIntelligentSystems,2026 3 of 17
+26404567,
+2026,
+9,
+Downloaded
+from
+https://advanced.onlinelibrary.wiley.com/doi/10.1002/aisy.70462,
+Wiley
+Online
+Library
+on [25/11/2026].
+See
+the
+Terms
+and
+Conditions
+(https://onlinelibrary.wiley.com/terms-and-conditions)
+on
+Wiley
+Online
+Library
+for
+rules
+of use;
+OA
+articles
+are
+governed
+by
+the
+applicable
+Creative
+Commons
+License
+========== PAGE 4 ==========
+incomplete views, thereby better capturing complex data pat- 3 | Methodology
+terns and exploiting the underlying geometric structure.
+Existing studies typically construct a consensus graph from 3.1 | The Proposed Formulation
+pre-defined incomplete graphs. For instance, Wang et al. [26]
+impute missing rows by averaging the corresponding rows As discussed above, noise, outliers, and missing entries in raw
+across available views and then learn fusion coefficients to incomplete multi-view data can severely impair downstream
+aggregate multiple graphs into a unified one. Cheng et al. analysis; constructing similarity graphs directly from such cor-
+[27] integrate confidence-aware graph completion with tensor rupted features may distort inter-samplerelationships andthus
+decomposition:theyfirstconstructconsensusgraphs,complete compromiseclusteringperformance.MotivatedbyRPCA,which
+themusingconfidencegraphs,andthendecomposetheresult- assumesthat cleandata exhibitalow-rankstructurewhile cor-
+ingtensorintoessentialandnoisecomponentstorecovermore ruptions are modeled as sparse anomalies [30, 31], we apply
+accurate affinity graphs while attenuating noise. However, RPCAtoeachviewtodecomposeitsincompletedatamatrixinto
+because these methods decouple graph construction from the a low-rank component that captures essential underlying pat-
+downstreamlearningprocess,theyheavilydependonthequal- terns and a sparse component that absorbs noise, outliers, and
+ity of the initial graphs and thus may suffer from suboptimal missing entries. Guided by the indicator matrix G, we make
+performance. thefirstattempttoleveragetheclassicalRPCAapproachtoeffec-
+tivelyextractlow-rankcomponentsfromincompletemulti-view
+Incontrast,adaptivegraphlearningdynamicallyconstructsdata- data,simultaneouslymitigatingnoiseandaccommodatingmiss-
+dependent similarity graphs, providing greater flexibility than ingviews.Theresultingdenoisedandapproximatelycompleted
+approachesbasedonpredefinedgraphs.Recentworkshavesuc- data more faithfully reflect inter-sample relationships and pro-
+cessfully incorporated adaptive graph learning into GIMVC videareliablefoundationforconstructinghigh-qualitysimilarity
+frameworks[9,20,28],achievingpromisingresults.Forexample, graphs, thereby enhancing both the accuracy and robustness
+the representative method of Wen et al. [17] jointly optimizes of subsequent clustering. Formally, this leads to the following
+adaptivegraphconstructionandconsensusrepresentationlearn- formulation:
+ing:itfirstconstructsview-specificgraphsfromlow-dimensional
+e a m nd be f d in d a in ll g y s, de th ri e v n es re a fin co e n s s t e h n e s m us u r n ep d r e e r se s n p t e a c t t i r o a n l r fo eg r u c la lu ri s z te a r ti i o n n g. , X ˆ m v, i E n v X v= l 1 kX ˆvk∗ +λ X v= l 1 kEvk 1 , s:t:Xv=X ˆvGv+Ev (2)
+Buildingonthislineofresearch,Caoetal.[28]dynamicallycon-
+structssimilaritymatricesforeachavailableviewandleverages where λ>0 isa trade-off parameter, and the nuclear norm and
+missing-view indicators to complete and align them, thereby l -norm are used to enforce low-rank and sparse constraints,
+1
+ensuring data consistency and revealing the underlying struc- respectively. Here, X ˆv∈Rdv ×n denotes the clean low-rank data
+ture. The low-dimensional representations are learned under matrix obtained after removing corruptions, Ev∈Rdv ×nv cap-
+spectral constraints, and the final clustering is obtained via an tures the sparse errors, and Gv ∈Rn×nv is an indicator matrix
+adaptively weighted spectral rotation, which removes the need
+defined by:
+for post-processing. Chen et al. [20] further propose a one-step
+graph learning framework that simultaneously exploits sparse Gv=
+similarity graphs and low-rank tensor alignment for IMVC.
+(ij
+1, if thei-thsampleinX
+ˆvcorrespondstothej-thavailablesample
+Similarly,Sunetal.[10]tacklesIMVCbypreservingneighbor-
+hood relationships via graph Laplacian regularization and 0, otherwise
+(3)
+introducingadynamicallylearnablevectortohandleinforma-
+tion imbalance across views, thus facilitating effective cluster- TheindicatormatrixGvcompleteseachviewbyzero-fillingmiss-
+ingwithincompleteviews.Zhangetal.[29]reformulatedIMVC ing samples, thereby facilitating the effective exploitation of
+asajointproblemofincompletesimilaritygraphlearningand available observations. Following this step, we construct a
+complete tensor representation recovery, where view-specific graph-basedsimilaritymatrixforeachviewusingthecleandata.
+similaritygraphsarestackedintoatensortocaptureinterview Typically, sample pairs with smaller feature distances exhibit
+correlations. greater similarity. To preserve local manifold structure, we
+employ an adaptive neighbor assignment mechanism to infer
+WhileexistingGIMVCmethods[9,20,28]haveachievedencour- connectionweightsfrompairwisedistances,whichcanbesum-
+agingclusteringperformanceandsubstantiallyadvancedIMVC marized as follows:
+research,thereremainseveralissuesthatwarrantfurtherinves-
+tigation.Inparticular,manyapproachesconstructgraphmatri- Xl Xl
+c
+si
+e
+m
+s
+p
+o
+l
+n
+e l
+r
+i
+a
+n
+w
+ea
+,
+r
+u
+s
+n
+c
+p
+h
+r
+e
+o
+m
+ce
+e
+s
+s
+se
+to
+d
+e
+d
+n
+a
+c
+ta
+od
+a
+e
+n
+p
+d
+ai
+t
+r
+y
+w
+pi
+i
+c
+se
+all
+r
+y
+ela
+re
+ti
+l
+o
+y
+n
+o
+sh
+n
+ip
+r
+s
+e
+,
+la
+w
+ti
+h
+v
+i
+e
+c
+l
+h
+y
+X ˆv,
+m
+E
+i
+v
+n
+,Sv v=1
+kX ˆvk∗ +λ
+v=1
+kEvk
+1
+maylimittheirabilitytoeffectivelycapturethecomplexandnon- Xl Xn Xl (4)
+linear structures underlying real-world incomplete multi-view
++α kxˆv
+i
+−xv
+j
+k2
+2
+sv
+ij
++β kSvk2
+F
+data. In addition, directly building graphs from raw features
+v=1i,j=1 v=1
+makes the learned affinities particularly susceptible to noise
+s:t:Xv=X ˆvGv+Ev,1⊤sv
+i
+=1,0≤sv
+ij
+≤1
+and outliers, which can noticeably degrade clustering perfor-
+mance. Toaddressthese challenges, we developa novelframe- whereαandβalsoserveastrade-offparameters,thethirdterm
+work for RIMVC. captures similarity by assigning larger weights to closer sample
+4 of 17 AdvancedIntelligentSystems,2026
+26404567,
+2026,
+9,
+Downloaded
+from
+https://advanced.onlinelibrary.wiley.com/doi/10.1002/aisy.70462,
+Wiley
+Online
+Library
+on
+[25/11/2026].
+See the
+Terms
+and
+Conditions
+(https://onlinelibrary.wiley.com/terms-and-conditions)
+on
+Wiley
+Online
+Library
+for
+rules
+of
+use;
+OA
+articles
+are
+governed
+by
+the
+applicable
+Creative
+Commons
+License
+========== PAGE 5 ==========
+pairs,whilethefourthtermappliesasparsitypenaltytothesim- graphlearningandneuralnetworkswithinasingleframework.
+ilarity matrix to prevent trivial solutions for Sv. Within this framework, we first leverage the classical RPCA
+approach to effectively extract low-rank components from
+Inpracticalscenarios,therelationshipsbetweendatapointsare incomplete multi-view data, explicitly addressing both noise
+often complex and nonlinear, and missing entries further exac- andmissingviews.Therecoveredcleanandapproximatelycom-
+erbatethesechallenges.TraditionalGIMVCmodels,whichtypi- plete feature representations provide a more stable basis for
+cally rely on shallow linear mechanisms, may therefore fail to graphconstruction,enhancingboththerobustnessandreliabil-
+capture the intricate inter-sample structure. Neural network- ityofthelearnedstructures.Subsequently,weharnessthepow-
+based methods, on the other hand, are well-suited to modeling erfullearningcapabilitiesofneuralnetworkstointerveneinthe
+nonlinearmappings;however,conventionaldesignsthatoperate learning of the similarity graph, enabling the joint discovery of
+directlyontheoriginaldatatendtooverlooktheintrinsicmani- dynamicneighborrelationshipsandnonlinearfeaturerepresen-
+foldstructureswithineachviewandremainvulnerabletonoise tations.ThisintegrationallowsRIMVCtomorefaithfullycapture
+and outliers. To address these issues, we integrate neural net- the complex dependencies that commonly arise in real-world
+workswithgraph-structuredrepresentationsandfeedtheclean data while more fully exploiting the available sample informa-
+dataintothenetworks,therebymitigatingtheimpactofcorrup- tion. Takentogether, RIMVCprovides afeasible andgeneraliz-
+tionswhileharnessingthepowerfullearningcapabilitiesofneu- able perspective for tackling GIMVC tasks.
+ralnetworkstointerveneinthelearningofthesimilaritygraph,
+thusrevealingthecomplexstructuresbetweendatapointsmore
+effectively. In this way, neural networks can extract essential 3.2 | Optimization Algorithm
+graph-awarefeaturesandmodelnonlinearrelationshipsamong
+data points, whereas the clean graph representations, in turn, Giventhenonlinearactivationfunctionsandthestrongcoupling
+provide informative structural priors that guide the networks amongvariablesinProblem(6),theresultingoptimizationtaskis
+to better capture the underlying data manifold, fully exploiting highly nonconvex. To handle this issue, we adopt an iterative
+the available information and enhancing clustering accuracy. alternating optimization scheme that updates one variable at a
+Theneuralnetworkforviewvistrainedbyminimizingthefol- timewhilekeepingtheothersfixed.Inparticular,wefirstintro-
+lowing loss function: duce an auxiliary variable Uv to decouple the update of X ˆv, so
+(cid:3) (cid:4) that Problem (6) can be equivalently reformulated as:
+J Ωv =kSv−ζv X ˆv, Ωv k2 F (5) Xl Xl Xl Xn
+where the encoder ζvðX ˆv,ΩvÞ=gðWv 3 gðWv 2 X ˆvÞÞ, with X ˆv,Ev,
+m
+Sv
+i
+,
+n
+Ωv,Uv v=1
+kX ˆvk∗ +λ
+v=1
+kEvk
+1
++α
+v=1i,j=1
+kuv
+i
+−uv
+j
+k2
+2
+sv
+ij
+Ωv=fWv
+2
+∈Rh×dv,Wv
+3
+∈Rn×hg,isimplementedasathree-layer
+Xl Xl
+encoder.Here,gdenotestherectifiedlinearunit(ReLU)activa- +β kSvk2+γ kSv−ζvðUv, ΩvÞk2
+F F tion function, i.e., gðxÞ=maxð0,xÞ, which is applied element- v=1 v=1
+wise.Theparameterhdenotesthenumberofhiddenunits,while s:t:Xv=X ˆvGv+Ev,1⊤sv=1,0≤sv ≤1,Uv=X ˆv
+i ij
+Wv andWv arethetrainableweightmatricesofthesecondand
+2 3 (7)
+third layers, respectively. Our objective is to prioritize the effi-
+cientlearningofstructuredrepresentationsfordownstreamclus- TheaugmentedLagrangiancorrespondingtoEquation(7)canbe
+tering, rather than relying on deeper, more computationally formulated as:
+expensivenetworks.Althoughdeepeningthenetworkenhances
+Xl Xl Xl
+its capacity to capture nonlinear relationships, it also increases LðX ˆv,Ev,Sv,Ωv,Uv,Qv
+1
+,Qv
+2
+Þ= kX ˆvk∗ +λ kEvk
+1
++β kSvk2
+F
+theriskofoverfitting.Thisthree-layerarchitectureensureseffi- v=1 v=1 v=1
+cient learning of graph-structured representations and effective Xl Xn Xl
+modeling of complex data relationships, without introducing +α kuv i −uv j k2 2 sv ij +γ kSv−ζvðUv,ΩvÞk2 F
+excessive computational overhead, thereby enabling faster
+v=1i,j=1 v=1
+convergence. + μXl (cid:5)(cid:6) (cid:6) (cid:6)X ˆvGv+Ev−Xv+ Qv 1 (cid:6) (cid:6) (cid:6)2+ (cid:6) (cid:6) (cid:6)X ˆv−Uv+ Qv 2 (cid:6) (cid:6) (cid:6)2 (cid:7) ,
+2 v=1 μ F μ F
+Therefore, the overall objective function is formulated as:
+s:t:1⊤sv=1,0≤sv ≤1.
+i ij
+Xl Xl Xl Xn (8)
+X ˆv,E
+m
+v,
+i
+S
+n
+v,Ωv v=1
+kX ˆvk∗ +λ
+v=1
+kEvk
+1
++α
+v=1i,j=1
+kxˆv
+i
+−xˆv
+j
+k2
+2
+sv
+ij Inthisformulation,Q 1 andQ 2 denotetheLagrangemultipliers,
+Xl Xl (cid:3) (cid:4)
+andμ>0isthepenaltyparameter.Wethenoptimizethevaria-
++β kSvk2+γ kSv−ζv X ˆv, Ωv k2 blesusinganalternatingoptimizationscheme:ineachiteration,
+F F
+v=1 v=1 onevariableisupdatedwhilealltheothersarekeptfixed,andthe
+s:t:Xv=X ˆvGv+Ev,1⊤sv=1,0≤sv ≤1 updatesassociatedwithdifferentviewsarecarriedoutindepen-
+i ij
+dently. The detailed update rules are presented below.
+(6)
+whereγ isalsoatrade-offparameter.Insummary,comparedto Ωv-subproblem:Withallothervariablesheldfixed,optimiz-
+conventional GIMVC methods that commonly rely on linear ing Ωv involves minimizing the reconstruction error
+assumptionsandstaticallyconstructgraphsfromrawinputfea- J Ωv =kSv−ζvðX ˆv, ΩvÞk2 F .WethenupdateΩvbygradientdescent
+tures,RIMVCadoptsamoreflexibledesignbyunifyingadaptive as [32]:
+AdvancedIntelligentSystems,2026 5 of 17
+26404567,
+2026,
+9,
+Downloaded
+from
+https://advanced.onlinelibrary.wiley.com/doi/10.1002/aisy.70462,
+Wiley
+Online
+Library
+on [25/11/2026].
+See
+the Terms
+and Conditions
+(https://onlinelibrary.wiley.com/terms-and-conditions)
+on
+Wiley
+Online
+Library
+for
+rules
+of
+use; OA
+articles
+are
+governed
+by
+the
+applicable
+Creative
+Commons
+License
+========== PAGE 6 ==========
+Ωv=Ωv−η ∂ ∂ J Ω Ω v v (9) B U y v( s i e . t e t . i , n 4 g αL th S e v U g v ra − d μ ie ð n X ˆ t v o − f U th v e + o Q b v 2 je = c μ t Þ iv ) e to fu z n er c o ti , o w n e w o i b th tai r n es t p h e e ct fo t l o -
+lowing closed-form: whereηisthelearningratiosetto1e (cid:3) 4and ∂JΩv representsthe
+∂Ωv (cid:3) (cid:4)
+gradient of the loss function. Uv= μX ˆv+Qv
+2
+ðμI+4αL SvÞ−1 (17)
+X ˆv-subproblem:X ˆvisupdatedbysolvingthefollowingsubprob- Sv-subproblem:Withallothervariablesfixed,Sv isupdatedby
+lem under fixed other variables: solving the following subproblem:
+m Xˆ i v nkX ˆvk∗ + μ 2 (cid:3) kX ˆvGv−Fvk2 F +kX ˆv−Cvk2 F (cid:4) (10) m S i v nα i X ,j n =1 kuv i −uv j k2 2 sv ij +βkSvk2 F +γkSv−ζvðUv, ΩvÞk2 F (18)
+whereFv=Xv−Ev−Qv=μandCv=Uv−Qv=μ.Bydifferentiating
+s:t:1⊤sv
+i
+=1,0≤sv
+ij
+≤1
+1 2
+theobjectivefunctionwithrespecttoX
+ˆvandsettingitsgradientto
+Problem(18)exhibitsrow-wiseseparability,allowingeachsv to
+zero,weobtainthefollowingupdatefortheauxiliaryvariableHv: i
+be optimized independently. Define fv=kuv−uvk2−2γdv and
+ij i j 2 ij
+Hv=ðFvGv⊤+CvÞðGvGv⊤+IÞ−1 (11) Dv=ζvðUv, ΩvÞ. Then, the optimization for each sv i becomes:
+(cid:6) (cid:6)
+Accordingly, the subproblem in Equation (10) admits a closed- min (cid:6) (cid:6) (cid:6)sv+ αfv i (cid:6) (cid:6) (cid:6) 2 , s:t:1⊤sv=1,0≤sv ≤1 (19)
+form solution via singular value shrinkage: sv i i 2ðβ+γÞ 2 i ij
+X ˆv=Pvdiagððσ−1=μÞ+ÞRvT (12) Duetothesparsenatureofthesolutiontothissubproblem,we
+updateonlytheknearestneighborsofeachs,sothatitcontains i
+wherePv andRvdenotetheleftandrightsingularvectormatri- exactlykpositiveentriesands =0forallj>k.Accordingly,the
+ij
+ces of Hv, respectively, and ðxÞ+ = maxðx,0Þ. Lagrangianoftheconstrainedoptimizationproblemcanbefor-
+mulated as:
+Ev-subproblem: By holding all other variables constant, the (cid:6) (cid:6)
+update for Ev is given by: Lðsv,ξ,σÞ= (cid:6) (cid:6) (cid:6)sv+ αfv i (cid:6) (cid:6) (cid:6) 2 −ξð1⊤sv−1Þ−σ⊤sv (20) i i 2ðβ+γÞ i i
+minλkEvk +
+μ
+kX ˆvGv+Ev−Xv+
+Qv
+1k2 (13)
+2
+Ev 1 2 μ F whereξisthemultiplierfortheequalityconstraint1⊤sv
+i
+andσ≥
+0 collects the multipliers for sv ≥0. According to the Karush–
+ij
+OptimizationProblem(13)isformulatedasacanonicalsparsity- Kuhn–Tucker (KKT) conditions [33, 34], the optimal value sv∗
+constrained problem, and its analytical solution can be directly i
+can be derived by equating the partial derivative of the
+derived from Kang et al. [31]:
+Lagrangian with respect to sv to zero, yielding:
+(cid:8) (cid:9) i
+Ev=τ λ=μ X ˆvGv−Xv+ Q μ v 1 (14) sv∗= (cid:8) ξ − αfv i (cid:9) (21)
+i 2 2ðβ+γÞ +
+where τ denotes the shrinkage operator.
+Byorderingthecomponentsoff inascendingorder,weobtain:
+i
+p U r v o - b s l u em bp c r a o n bl b e e m e : x H pr o e l s d s i e n
+(cid:6)
+d g a a s l : lothervar
+(cid:6)
+iablesconstant,thesub- 8 >>>>>>>< sv i, ∗ k = 2 ξ −
+ξ
+2ð α β
+α
+f + v i
+f
+,k
+v
+γÞ >0
+m U i v n2αTr (cid:3) UvTL Sv Uv (cid:4) + μ 2 (cid:6) (cid:6) (cid:6)X ˆv−Uv+ Q μ v 2 (cid:6) (cid:6) (cid:6) 2 F +γkSv−ζvðUv, Ωv
+(
+Þ
+1
+k
+5
+2 F
+)
+>>>>>>>: X sv i k , ∗ k+ (cid:8) 1 ξ =
+−
+2 − α 2 f ð v
+i,
+β
+j
+i,k + + (cid:9) γ 1 Þ
+=
+≤
+1
+0 (22)
+2 2ðβ+γÞ
+P j=1
+where 2TrðUv⊤L
+Sv
+UvÞ= n
+i,j=1
+kuv
+i
+−uv
+j
+k2
+2
+sv
+ij
+. The presence of
+BymanipulatingEquation(22),theoptimalsolutionisderivedas
+nonlinear encoders prevents Equation (15) from being solved
+follows [22]:
+in closed form and makes the regularization term
+γ h U k i v g S . h v T e − r o ζ c a v o ð c U m ce v p l , e u Ω r t a a v t Þ t e k io 2 F l n o a r c l e a q l c u o c s i o r t n e d v u s e u e rg b t e s o n ta c i n t e s t , ia n si l o m ly n p li m l n if e o y a r r e th d e i e te p o r e p a n t t i d i m o e n n iz s c a e t a i n o o n n d sv i, ∗ j = 8 < : 0 k , fv i,k+ fv i 1 ,k − +1P − k h fv i = j 1 fv ih , j j> ≤ k k (23)
+procedure,andreducecomputationaloverheadwhilepreserving
+the stability of the alternating scheme, we therefore omit this Qv,Qv,μ-subproblem:Theupdatesforthesethreevariablesare
+1 2
+term when updating Uv. Under this mild approximation, given by the following:
+Equation (15) admits the following alternative closed-form
+update, which is derived as: (cid:3) (cid:4)
+Qv=Qv+μ X ˆvGv+Ev−Xv (24)
+(cid:6) (cid:6) 1 1
+m U i v n2αTr (cid:3) UvTL Sv Uv (cid:4) + μ 2 (cid:6) (cid:6) (cid:6)X ˆv−Uv+ Q μ v 2 (cid:6) (cid:6) (cid:6) 2 F (16) Qv 2 =Qv 2 +μ (cid:3) X ˆv−Uv (cid:4) (25)
+6 of 17 AdvancedIntelligentSystems,2026
+26404567,
+2026,
+9, Downloaded
+from
+https://advanced.onlinelibrary.wiley.com/doi/10.1002/aisy.70462,
+Wiley
+Online
+Library
+on [25/11/2026].
+See the
+Terms
+and
+Conditions
+(https://onlinelibrary.wiley.com/terms-and-conditions)
+on Wiley
+Online
+Library
+for
+rules
+of
+use; OA articles
+are
+governed
+by
+the
+applicable
+Creative Commons
+License
+========== PAGE 7 ==========
+μ=minðρμ,μ Þ (26) involvesasinglematrixmultiplication(i.e.,Oðdn2Þ).Finally,opti-
+max
+mizingΩvbygradientdescentcontributesOðt n3Þ.Therefore,for
+whereρdenotesaconstantlargerthan1,introducedtoaccelerate 1
+adatasetwithlviewsandt outeriterations,thetotaltimecom-
+convergence,andμ max indicatesthemaximumvalueassignedto plexityisOðlt ðð1+t Þn3+d 2 n2+knÞÞ:Sincelandt aretypically
+the penalty parameter μ. 2 1 2
+much smaller than n, the cubic term dominates and the overall
+complexityreduces toOðn3Þ.
+Oncetrained,theneuralnetworkcancapturecomplexintrinsic
+relationships and nonlinear mappings in the data, thereby
+enhancingtheeffectivenessofthemodel.Wethenuseittogen- 4 | Experiments
+erate view-specific feature representations from the clean data,
+and fuse these representations via a weighted combination to
+ThissectionpresentsacomprehensiveevaluationofRIMVCon
+obtainaunifiedgraphS .Finally,weperformspectralcluster-
+final five widely used multi-view datasets. We first compare its clus-
+ingonS toobtaintheclusterassignments.Theoverallproce-
+final tering performance with nine state-of-the-art incomplete MVC
+dure is summarized in Algorithm 1.
+methods.Wetheninvestigateitsconvergencebehaviorandsen-
+sitivitytokeyhyperparameterstofurtherunderstandthelearned
+representations.Finally,weconductablationstudiestoexamine
+3.3 | Complexity Analysis the contribution of each major component.
+As summarized in Algorithm 1, the overall computational cost
+consists of six main update routines. Let t 1 denote the number 4.1 | Datasets and Incomplete Data Construction
+ofencodertrainingepochsandt thenumberofalternating-opti-
+2
+mization iterations. Updating X
+ˆv
+via singular-value shrinkage, To enable a thorough performance comparison, we adopt five
+which involves one matrix inversion and one singular-value well-established multi-view datasets. The statistical characteris-
+decomposition, requires Oðn3Þ operations. The subsequent tics of these datasets are summarized in Table 2, with in-depth
+update of Uv entails an additional matrix inversion and two descriptions of each dataset presented below:
+matrix multiplications, with complexity Oðn3+dn2Þ, where
+d=maxfd , :::,dg is the maximum feature dimension across 1. BDGP[35]:Itincludes2500Drosophilaembryosamples
+1 l
+all views. Constructing Sv using k-nearest-neighbor selection from five distinct categories derived from biological
+costs OðknÞ. Each update of Ev and the Lagrange multipliers experiments,extractedusingmedicalinstrumentsforgene
+ALGORITHM1. RIMVCalgorithm.
+Input: Incomplete multi-view data matrix Xv∈Rdv ×nv, v=1,2, :::,l; indicator matrices Gv; parameters λ,α,β and γ.
+Initialize: Sv=0; Qv=0;Qv=0; Ev=0; Uv=XvGvT; randomly initialize Ωv; ∈=10−4; ρ=1.1; μ=10; μ =1010.
+1 2 max
+For v=1 to l do
+While not converged do
+Compute X
+ˆv
+by Equation (12);
+Update Ev by Equation (14);
+Update Sv by Equation (23);
+Update Uv by Equation (16);
+Update Qv, Qv, μ by Equations (24), (25), and (26), respectively;
+1 2
+Repeat
+Update Ωv by Equation (9);
+Until J Ωv <∈;
+Check the convergence conditions:
+kX ˆvGv+Ev−Xvk∞ <∈ and kX ˆv−Uvk∞ <∈;
+End while
+End for
+P
+Fast calculate S final by S final = 1 l l v=1 ζvðUv, ΩvÞ.
+Apply spectral clustering to S to derive the final cluster assignments.
+final
+Output: Clustering result.
+AdvancedIntelligentSystems,2026 7 of 17
+26404567,
+2026,
+9,
+Downloaded
+from
+https://advanced.onlinelibrary.wiley.com/doi/10.1002/aisy.70462,
+Wiley
+Online
+Library
+on [25/11/2026].
+See
+the
+Terms
+and
+Conditions
+(https://onlinelibrary.wiley.com/terms-and-conditions)
+on
+Wiley
+Online
+Library
+for
+rules
+of use;
+OA
+articles
+are
+governed
+by
+the
+applicable
+Creative
+Commons
+License
+========== PAGE 8 ==========
+TABLE2 | Descriptionsoffivemulti-viewdatasetsusedinthisstudy. These photographs were taken under varying illumina-
+tion settings, during multiple times of the day, and
+Datasets Samples Views Clusters Dimensions
+with subjects exhibiting diverse facial expressions. For
+BDGP 2500 3 5 1000/500/250 subsequentevaluations,threedistinctfeaturetypeswere
+ProteinFold 694 27 12 27/27/…/27/27 extracted to form three separate views: intensity-based
+features, local binary patterns, and Gabor features.
+ORL 400 3 40 4096/3304/
+6750 4. BBCSport3:Thisdatasetcomprisesnewsarticlesobtained
+fromtheofficialBBCNewswebsite.Itincludes2distinct
+BBCSport 544 2 5 3183/3203
+textualviewsandspans5well-definedcategories,namely
+MSRCV1 210 5 7 24/576/512/
+athletics, cricket, football, rugby, and tennis.
+256/254
+5. MSRCV1 [9]: It consists of 240 images from 8 distinct
+objectcategories.Inthisstudy,weconcentrateon7com-
+expressionresearch.Basedonthedifferenttypesofbag-of- monly adopted categories: trees, buildings, aircraft, live-
+wordsfeatures, BDGPisdividedintothree views. stock, human faces, vehicles, and bicycles. Each chosen
+category includes 30 samples, where each sample is
+2. ProteinFold1:Thisdatasetisusedinproteinfoldpredic-
+described from five distinct views.
+tion,comprising694labeledsamplesdistributedacross27
+classes.Eachinstanceischaracterizedby12distinctfea-
+Tosimulatereal-worldscenariosandcomprehensivelyevaluate
+ture representations.
+therobustnessofRIMVCunderdifferentincompletemulti-view
+3. ORL2:Atotalof400facialimageswereobtainedfrom40 settings,weadopttwostrategiestoconstructincompletemulti-
+subjects, with each individual contributing 10 images. view data with different configurations. (i) Randomly missing
+TABLE3 | ClusteringresultsontheBDGPdatasetwithdifferentpairedratios.
+NGSP- HCLS-
+p Metrics GREATF CGL SIMVC CGL SCSL PIMVC OIMVC RMoGL SWCGL Ours
+± ± ± ± ± ± ± ± ± ± 0.9 ACC 52.51 46.05 53.25 31.34 46.70 34.37 47.40 48.03 47.47 55.24
+1.82 1.37 0.43 0.17 0.12 2.66 0.00 0.47 2.85 0.00
+± ± ± ± ± ± ± ± ± ±
+NMI 25.31 25.56 28.56 5.80 21.42 12.44 24.47 30.74 29.06 36.08
+0.22 1.66 1.04 0.03 0.16 1.92 0.00 0.32 0.88 0.00
+± ± ± ± ± ± ± ± ± ±
+Purity 53.14 46.21 53.69 32.40 48.11 36.40 49.60 48.09 49.26 62.48
+1.46 1.29 0.35 0.09 0.24 3.21 0.00 0.45 0.72 0.00
+± ± ± ± ± ± ± ± ± ±
+0.7 ACC 49.87 42.18 49.97 30.22 36.42 34.18 46.36 48.45 44.54 52.60
+0.79 2.19 1.22 0.67 0.04 2.09 0.00 0.65 2.22 0.00
+± ± ± ± ± ± ± ± ± ±
+NMI 22.14 22.72 23.74 5.57 13.98 11.66 21.22 25.86 26.45 32.13
+0.13 1.91 0.78 0.28 0.03 2.84 0.00 1.03 1.49 0.00
+± ± ± ± ± ± ± ± ± ±
+Purity 50.48 43.45 50.58 31.82 38.25 35.39 47.48 48.73 47.01 58.44
+0.45 1.53 0.91 0.68 0.02 1.91 0.00 0.65 0.51 0.00
+± ± ± ± ± ± ± ± ± ±
+0.5 ACC 48.21 39.05 47.46 28.87 30.87 33.85 42.96 41.14 42.29 51.00
+0.04 0.79 1.30 0.21 1.18 3.02 0.00 0.14 0.53 0.00
+± ± ± ± ± ± ± ± ± ±
+NMI 20.10 15.71 22.20 3.41 10.83 10.31 17.06 24.22 20.44 28.18
+0.09 1.42 1.55 0.09 0.06 0.99 0.00 0.30 0.73 0.00
+± ± ± ± ± ± ± ± ± ±
+Purity 48.77 39.05 48.76 29.43 33.38 34.64 43.32 41.39 42.49 56.36
+0.03 0.79 0.63 0.09 0.75 2.63 0.00 0.18 0.17 0.00
+± ± ± ± ± ± ± ± ± ± 0.3 ACC 45.30 36.12 45.22 28.69 31.50 31.46 40.88 38.04 38.84 49.00
+0.66 0.35 1.06 0.41 0.05 0.40 0.00 0.31 1.22 0.00
+± ± ± ± ± ± ± ± ± ± NMI 16.75 11.69 19.15 3.36 9.21 8.69 15.53 20.79 16.95 24.17
+0.50 0.58 1.96 0.17 0.05 0.51 0.00 0.20 1.29 0.00
+± ± ± ± ± ± ± ± ± ±
+Purity 45.54 36.12 45.98 28.99 33.26 33.15 41.04 38.49 39.31 53.24
+0.49 0.35 0.06 0.32 0.06 0.33 0.00 0.30 1.13 0.00
+± ± ± ± ± ± ± ± ± ±
+0.1 ACC 43.00 34.25 41.86 26.88 29.90 32.36 40.08 35.18 35.81 48.08
+0.70 0.15 0.02 0.14 0.02 1.59 0.00 0.63 1.93 0.00
+± ± ± ± ± ± ± ± ± ±
+NMI 14.20 9.21 17.62 1.90 8.50 8.12 13.55 15.99 12.87 19.99
+0.56 0.06 0.06 0.10 0.01 1.03 0.00 0.56 0.93 0.00
+± ± ± ± ± ± ± ± ± ± Purity 43.47 34.32 43.30 26.99 32.90 32.60 40.08 35.26 36.56 49.44
+0.60 0.08 0.05 0.14 0.02 1.33 0.00 0.48 1.31 0.00
+8 of 17 AdvancedIntelligentSystems,2026
+26404567,
+2026,
+9,
+Downloaded
+from
+https://advanced.onlinelibrary.wiley.com/doi/10.1002/aisy.70462,
+Wiley
+Online
+Library
+on
+[25/11/2026].
+See
+the
+Terms
+and
+Conditions
+(https://onlinelibrary.wiley.com/terms-and-conditions)
+on
+Wiley
+Online
+Library
+for
+rules
+of
+use;
+OA
+articles
+are
+governed
+by
+the
+applicable
+Creative
+Commons
+License
+========== PAGE 9 ==========
+datawithpairedpreservation:Followingtheexperimentalsetup 1. Graphregularizedandfeature-awarematrixfactor-
+in Wang et al. [36], we first randomly preserve n fully paired ization for robust incomplete MVC (GREATF) [37]:
+p
+samples and then generate a random index matrix for GREATF incorporates adaptive feature weighting into
+theremainingsamplestodeterminewhichviewsaremissing. matrix factorization to highlight discriminative features
+The paired ratio is defined as p=n =n, and we set p∈ and suppress redundant or noisy ones, while using
+p
+f0.1,0.3,:::,0.9gtoconstructincompletemulti-viewdatasets graph-embedded consensus learning to better preserve
+onBDGP,ProteinFold,andORL.(ii)Randomlymissingsam- structural information.
+ples: Following the experimental configuration in Wen et al.
+2. Neighborgroupstructurepreserving-based consen-
+[17],weusetheBBCSportandMSRCV1datasetstosimulate
+susgraphlearningforincompleteMVC(NGSP-CGL)
+randomly missing samples. For each view, samples are ran-
+[38]: NGSP-CGL is designed to uncover the group-wise
+domly removed with missing ratios r∈f0.1,0.2, :::,0.5g, neighborstructureassociatedwiththelocalneighborhood
+while ensuring that each instance retains at least one avail- sets derived from sample pairs. It introduces a novel yet
+able view. concise embedding constraint, integrated with Gaussian
+kernel-based neighbor graphs, to improve the fidelity of
+4.2 | Compared Methods and Experimental the resulting consensus graph.
+Settings 3. Scalable Incomplete Multi-View Clustering with
+Structure Alignment (SIMVC) [35]: SIMVC builds
+To comprehensively assess the clustering capability of RIMVC, anchorgraphsspecifictoeachviewtoextractcomplemen-
+weconductedacomparativeanalysisagainstninerepresentative tarycross-viewinformation.Anovelstructuralalignment
+state-of-the-art methods, detailed as follows: moduleisintroducedtoenhanceanchorcorrespondence
+TABLE4 | ClusteringresultsontheProteinFolddatasetwithdifferentpairedratios.
+NGSP- HCLS-
+p Metrics GREATF CGL SIMVC CGL SCSL PIMVC OIMVC RMoGL SWCGL Ours
+± ± ± ± ± ± ± ± ± ± 0.9 ACC 33.60 34.09 32.16 32.13 32.68 33.75 35.16 23.52 34.56 36.74
+1.31 1.40 1.40 1.45 1.42 2.22 0.00 0.95 1.28 1.84
+± ± ± ± ± ± ± ± ± ±
+NMI 43.34 42.81 40.22 40.49 43.59 42.05 43.65 31.31 42.76 46.71
+0.60 1.13 0.69 0.84 0.73 1.48 0.00 0.34 0.80 0.85
+± ± ± ± ± ± ± ± ± ±
+Purity 40.49 41.05 38.01 39.17 40.32 39.71 39.63 29.57 41.15 42.79
+0.96 1.27 1.00 0.76 0.96 1.58 0.00 0.67 1.05 1.67
+± ± ± ± ± ± ± ± ± ±
+0.7 ACC 33.72 33.23 30.43 31.61 32.13 34.27 31.41 23.23 34.48 36.46
+1.06 1.76 1.10 0.98 1.61 1.35 0.00 0.37 1.43 1.73
+± ± ± ± ± ± ± ± ± ±
+NMI 42.79 40.83 38.41 38.47 40.92 41.44 38.85 29.94 41.55 44.21
+0.75 0.92 1.11 0.48 0.90 1.14 0.00 0.51 0.64 0.73
+± ± ± ± ± ± ± ± ± ±
+Purity 39.65 39.51 35.82 37.02 38.88 38.96 37.03 28.93 40.40 42.94
+1.54 1.10 1.61 0.55 1.12 1.28 0.00 0.12 0.93 1.47
+± ± ± ± ± ± ± ± ± ±
+0.5 ACC 32.39 31.89 28.18 29.97 32.91 31.07 31.41 21.27 31.59 36.14
+0.61 1.64 2.83 1.28 0.44 1.94 0.00 0.61 1.32 1.12
+± ± ± ± ± ± ± ± ± ±
+NMI 41.61 39.95 36.29 36.78 40.81 37.31 36.72 27.23 40.09 43.37
+0.95 0.84 2.15 0.74 0.22 0.71 0.00 0.43 0.59 0.36
+± ± ± ± ± ± ± ± ± ±
+Purity 38.39 38.69 33.75 34.86 37.95 36.14 35.88 26.43 38.83 39.28
+1.27 1.00 3.33 1.26 0.79 0.72 0.00 0.42 1.13 1.30
+± ± ± ± ± ± ± ± ± ± 0.3 ACC 30.86 30.45 27.26 27.86 31.73 30.86 26.95 19.37 31.47 33.75
+1.18 1.53 1.60 0.73 0.97 1.68 0.00 0.39 1.26 1.72
+± ± ± ± ± ± ± ± ± ± NMI 35.24 36.53 34.48 32.17 38.61 38.14 32.44 24.08 37.44 42.46
+1.12 0.73 1.28 0.63 0.51 0.92 0.00 0.22 0.61 1.07
+± ± ± ± ± ± ± ± ± ±
+Purity 36.46 35.73 32.68 31.40 36.74 37.06 31.99 23.05 36.54 38.83
+0.73 1.18 1.69 0.59 0.96 0.97 0.00 0.35 1.11 1.47
+± ± ± ± ± ± ± ± ± ±
+0.1 ACC 30.98 30.21 26.25 26.62 30.89 30.43 26.08 18.96 30.07 32.99
+2.14 1.11 1.53 1.28 0.87 1.47 0.00 0.49 0.90 1.65
+± ± ± ± ± ± ± ± ± ±
+NMI 39.13 35.30 33.77 33.54 38.27 36.26 30.92 21.99 36.08 40.12
+0.92 0.67 0.89 0.71 0.30 1.15 0.00 0.22 0.66 1.21
+± ± ± ± ± ± ± ± ± ± Purity 36.80 33.78 31.61 32.00 36.57 35.68 31.41 22.68 34.58 37.02
+1.25 0.97 1.10 0.91 0.39 1.13 0.00 0.39 0.88 1.51
+AdvancedIntelligentSystems,2026 9 of 17
+26404567,
+2026,
+9, Downloaded
+from
+https://advanced.onlinelibrary.wiley.com/doi/10.1002/aisy.70462,
+Wiley
+Online
+Library
+on
+[25/11/2026].
+See
+the
+Terms
+and
+Conditions
+(https://onlinelibrary.wiley.com/terms-and-conditions)
+on
+Wiley
+Online
+Library
+for
+rules
+of
+use;
+OA
+articles
+are
+governed
+by
+the
+applicable
+Creative
+Commons
+License
+========== PAGE 10 ==========
+acrossviews.Bothgraphconstructionandalignmentare 6. Projectiveincompletemulti-viewclustering(PIMVC)
+simultaneously optimized within an integrated frame- [40]: PIMVC projects the input features into a compact
+work to improve clustering performance. latentspacewhileimposingadecorrelationconstraint,upon
+whichlocalgeometricregularizationisapplied.
+4. Highly Confident Local Structure-Based Consensus
+Graph Learning for Incomplete MVC (HCLS-CGL) 7. One-step Incomplete Multi-view Clustering based
+[39]: HCLS-CGL introduces a novel confidence graph on Bipartite Graph Learning (OIMVC) [41]: OIMVC
+embedded into a confidence structure-driven consensus constructs bipartite graphs from all views using anchor-
+graphlearningmodel,leveragingthelocalneighborhood based subspace learning, integrates them into a unified
+assumption to construct high-quality consensus graphs consensus graph by assigning adaptive weights, and fur-
+without requiring external auxiliary data. The graphs therimposesaLaplacianrankconstrainttodirectlyderive
+areconstructedusingaGaussiankernelfunction,which clustering results.
+captures nonlinear relationships between samples,
+8. RobustMixed-orderGraphLearningforincomplete
+enhancing the consensus graph’s quality and flexibility.
+MVC (RMoGL) [42]: RMoGL enhances robustness to
+5. Sample-level Cross-view Similarity Learning for noise by factorizing the self-representation matrices into
+IncompleteMVC(SCSL)[9]:SCSLmapsalldatapoints denoised and residual components. In order to model
+into a unified latent space, constructs a comprehensive complex higher-order relationships, adaptive similarity
+similarity matrix that captures both intra- and interview graphs are constructed based on the restored data. The
+correlations, and simultaneously learns a consensus resultingcleangraphsencodemultilevelstructuralinfor-
+representation validated by graph Laplacian regulariza- mationandcontributetotheconsensusgraphviaaself-
+tion to enhance matrix quality. weighted fusion mechanism.
+TABLE5 | ClusteringresultsontheORLdatasetwithdifferentpairedratios.
+NGSP- HCLS-
+p Metrics GREATF CGL SIMVC CGL SCSL PIMVC OIMVC RMoGL SWCGL Ours
+± ± ± ± ± ± ± ± ± ± 0.9 ACC 75.20 79.95 75.10 77.59 77.25 71.65 52.00 66.60 79.81 82.70
+3.81 2.53 2.30 1.72 2.93 3.49 0.00 1.55 2.44 3.89
+± ± ± ± ± ± ± ± ± ±
+NMI 86.20 89.27 88.75 86.65 89.15 83.83 69.27 79.32 89.59 93.51
+1.40 0.90 1.00 0.82 1.52 1.84 0.00 0.46 0.75 1.30
+± ± ± ± ± ± ± ± ± ±
+Purity 78.25 82.54 78.75 79.80 80.20 76.20 58.75 70.00 82.43 86.05
+2.53 1.97 2.16 1.49 2.47 2.38 0.00 1.08 1.70 2.15
+± ± ± ± ± ± ± ± ± ±
+0.7 ACC 75.40 78.62 73.60 76.99 72.65 71.35 55.00 58.10 78.93 81.75
+3.39 2.48 5.22 0.47 2.21 4.29 0.00 0.42 1.99 2.70
+± ± ± ± ± ± ± ± ± ±
+NMI 86.26 88.18 87.64 86.15 86.57 81.99 66.02 69.85 88.85 93.08
+1.71 0.88 1.65 0.28 0.83 1.73 0.00 0.36 0.60 1.68
+± ± ± ± ± ± ± ± ± ±
+Purity 78.30 80.95 77.15 79.64 77.10 75.30 57.25 61.70 81.55 84.75
+2.30 1.79 2.86 0.80 1.76 2.61 0.00 0.82 1.31 2.86
+± ± ± ± ± ± ± ± ± ±
+0.5 ACC 73.55 76.56 72.35 76.25 66.60 70.85 50.75 51.55 77.04 78.85
+2.80 3.14 4.62 0.22 1.07 1.08 0.00 0.33 2.19 3.32
+± ± ± ± ± ± ± ± ± ±
+NMI 84.38 86.29 85.86 84.42 82.85 81.30 61.58 62.00 86.58 87.91
+1.18 0.96 1.74 0.13 0.47 0.72 0.00 0.26 0.89 1.27
+± ± ± ± ± ± ± ± ± ±
+Purity 76.20 78.67 75.50 77.75 71.40 73.90 52.75 54.60 79.45 81.60
+1.87 2.07 3.68 0.31 1.35 1.22 0.00 0.38 1.64 1.86
+± ± ± ± ± ± ± ± ± ± 0.3 ACC 70.00 72.65 70.85 72.50 62.55 65.95 44.75 43.85 72.53 76.15
+3.05 1.99 1.77 0.35 1.47 1.39 0.00 0.60 2.73 3.05
+± ± ± ± ± ± ± ± ± ± NMI 83.24 83.11 84.32 80.94 80.01 78.40 56.04 55.93 83.36 87.54
+2.08 0.89 1.24 0.21 0.41 1.51 0.00 1.01 1.10 1.28
+± ± ± ± ± ± ± ± ± ±
+Purity 72.65 74.66 73.50 73.60 67.45 69.15 47.00 46.50 74.64 80.50
+2.52 1.66 1.83 0.22 1.24 1.33 0.00 1.08 2.33 1.91
+± ± ± ± ± ± ± ± ± ±
+0.1 ACC 64.20 66.55 61.45 63.76 60.70 61.25 39.50 37.60 66.41 73.55
+1.12 1.36 4.59 0.78 3.64 2.46 0.00 0.80 1.87 3.11
+± ± ± ± ± ± ± ± ± ±
+NMI 79.53 79.10 79.00 73.93 79.05 75.75 51.96 51.59 78.78 85.28
+1.07 0.51 2.50 0.31 0.83 2.01 0.00 1.16 0.81 1.11
+± ± ± ± ± ± ± ± ± ± Purity 67.50 69.66 65.95 67.54 66.00 65.55 42.00 40.20 69.14 77.85
+1.41 1.30 4.08 0.72 2.80 2.39 0.00 0.57 1.68 1.33
+10 of 17 AdvancedIntelligentSystems,2026
+26404567,
+2026,
+9,
+Downloaded
+from
+https://advanced.onlinelibrary.wiley.com/doi/10.1002/aisy.70462,
+Wiley
+Online
+Library
+on
+[25/11/2026].
+See
+the
+Terms
+and
+Conditions
+(https://onlinelibrary.wiley.com/terms-and-conditions)
+on
+Wiley
+Online
+Library
+for
+rules
+of
+use;
+OA
+articles
+are
+governed
+by
+the
+applicable
+Creative
+Commons
+License
+========== PAGE 11 ==========
+9. Dual structure-aware consensus graph learning for 4.3 | Clustering Performance and Analysis
+incompleteMVC(SWCGL)[10]:SWCGLtacklesIMVC
+by preserving local structural relationships via graph Tables3–7summarizetheclusteringresultsofallmethodsunder
+Laplacian regularization. It further integrates a learn- thetwomissing-datasettings.Toensureafaircomparison,each
+ableadaptivevectortomitigateview-levelinformation methodisruntentimes,andthecorrespondingmeanandstan-
+imbalance, enabling effective clustering from incom- darddeviationarereported.Thebestresultishighlightedinbold,
+plete data. andthesecond-bestisunderlined.Notethatsomestandarddevi-
+ationsareroundedtozeroduetoextremelysmallnumericalvar-
+Thesourcecodeofallcomparedmethodsispubliclyavailablevia iations (less than 10−4). Based on these results, we make the
+thelinksprovidedintheiroriginalpapers.Formethodswithtun- following observations:
+able hyperparameters, we perform grid-search hyperparameter
+tuning within the ranges recommended in the corresponding 1. Compared with existing state-of-the-art clustering meth-
+studies,andreportthemeanandstandarddeviationoftheclus- ods,RIMVC consistentlyachievessuperiorperformance,
+teringresultsunderthebestconfigurations.Allexperimentsare yieldingcleargainsinACC,NMI,andpurity.Underthe
+conducted on a desktop workstation equipped with an Intel(R) firstmissing-datasettingonBDGP,whenthepairedratio
+Core(TM)i5-12600KCPUand64GBofRAM.Toassesstheclus- is90%,RIMVCimprovespurityby8.79%overthesecond-
+teringperformanceofRIMVC,weadoptthreewidelyusedeval- best method. Even when the paired ratio is reduced to
+uationmetrics:accuracy(ACC),normalizedmutualinformation 10%,it still achieves a 5.08% improvement in ACC com-
+(NMI), and purity [43]. These metrics measure the consistency pared with the runner-up on BDGP. Under the second
+betweenthepredictedlabelsandtheground-truthannotations, missing-data setting on BBCSport with a high missing
+where larger values indicate better clustering performance. ratio of 50%, RIMVC attains 2.94% higher ACC than
+TABLE6 | ClusteringresultsontheBBCSportdatasetwithdifferentmissingratios.
+NGSP- HCLS-
+r Metrics GREATF CGL SIMVC CGL SCSL PIMVC OIMVC RMoGL SWCGL Ours
+± ± ± ± ± ± ± ± ± ± 0.1 ACC 85.44 85.29 77.39 82.94 83.82 84.63 72.79 76.25 84.63 90.44
+6.70 4.13 4.11 3.08 0.02 7.64 0.00 0.08 4.85 0.00
+± ± ± ± ± ± ± ± ± ±
+NMI 72.00 71.81 65.35 69.59 68.13 72.08 52.39 59.92 71.90 73.49
+5.96 3.14 0.34 2.20 0.19 5.02 0.00 0.18 2.78 0.00
+± ± ± ± ± ± ± ± ± ±
+Purity 86.84 85.96 81.40 83.93 83.82 86.69 73.16 78.09 86.03 90.44
+4.79 3.13 0.08 1.92 0.02 5.49 0.00 0.08 2.94 0.00
+± ± ± ± ± ± ± ± ± ±
+0.2 ACC 86.29 84.08 72.87 85.26 80.77 81.67 63.79 69.49 83.27 87.50
+3.42 3.03 4.32 8.31 0.60 7.09 0.00 0.21 6.96 0.00
+± ± ± ± ± ± ± ± ± ±
+NMI 71.88 69.72 62.30 71.73 64.93 69.18 44.10 53.90 70.37 72.18
+3.06 3.18 0.12 4.69 0.13 6.08 0.00 0.33 3.86 0.00
+± ± ± ± ± ± ± ± ± ±
+Purity 86.32 84.34 79.74 85.99 80.77 82.73 63.79 72.61 85.55 87.50
+3.38 2.30 0.08 6.67 0.60 5.30 0.00 0.21 3.74 0.00
+± ± ± ± ± ± ± ± ± ±
+0.3 ACC 76.36 83.68 71.91 77.35 73.68 79.76 54.23 60.88 82.65 85.71
+6.74 5.95 0.24 0.60 0.08 5.51 0.00 0.15 4.91 0.00
+± ± ± ± ± ± ± ± ± ±
+NMI 64.14 69.49 61.38 66.50 58.72 66.55 31.23 44.91 69.52 70.23
+4.29 4.61 0.57 1.30 0.43 2.71 0.00 0.25 3.63 0.00
+± ± ± ± ± ± ± ± ± ±
+Purity 80.92 85.07 78.42 81.10 76.99 82.39 54.78 66.40 84.38 85.71
+4.19 4.13 0.42 1.05 0.08 2.15 0.00 0.15 2.66 0.00
+± ± ± ± ± ± ± ± ± ± 0.4 ACC 76.47 80.15 72.54 82.65 54.01 80.28 53.68 53.31 81.11 83.59
+4.94 5.74 0.21 0.65 0.57 5.60 0.00 0.13 3.80 0.00
+± ± ± ± ± ± ± ± ± ± NMI 60.40 67.77 54.79 66.86 37.03 64.71 31.92 34.32 66.82 68.26
+3.76 3.83 0.37 5.40 1.15 2.95 0.00 0.25 5.31 0.00
+± ± ± ± ± ± ± ± ± ±
+Purity 79.26 83.13 77.50 83.82 55.66 81.63 54.78 56.62 83.22 83.59
+3.17 3.12 0.48 4.58 0.68 3.22 0.00 0.13 2.26 0.00
+± ± ± ± ± ± ± ± ± ±
+0.5 ACC 50.04 51.51 53.86 54.96 47.90 47.71 52.57 48.57 49.85 57.90
+0.38 2.12 1.13 6.23 3.80 5.91 0.00 0.20 1.87 0.00
+± ± ± ± ± ± ± ± ± ±
+NMI 36.68 30.55 30.49 32.70 24.69 31.78 26.59 28.64 34.60 36.33
+0.92 2.25 0.02 4.40 5.82 3.57 0.00 0.57 4.58 0.00
+± ± ± ± ± ± ± ± ± ± Purity 58.09 55.96 57.79 60.68 50.96 55.72 52.76 52.43 58.82 57.90
+0.84 1.28 1.73 4.71 1.77 3.34 0.00 0.20 3.19 0.00
+AdvancedIntelligentSystems,2026 11 of 17
+26404567,
+2026,
+9,
+Downloaded
+from
+https://advanced.onlinelibrary.wiley.com/doi/10.1002/aisy.70462,
+Wiley
+Online
+Library
+on
+[25/11/2026].
+See
+the
+Terms
+and
+Conditions
+(https://onlinelibrary.wiley.com/terms-and-conditions)
+on
+Wiley
+Online
+Library
+for
+rules
+of
+use;
+OA
+articles
+are
+governed
+by
+the
+applicable
+Creative
+Commons
+License
+========== PAGE 12 ==========
+TABLE7 | ClusteringresultsontheMSRCV1datasetwithdifferentmissingratios.
+NGSP- HCLS-
+r Metrics GREATF CGL SIMVC CGL SCSL PIMVC OIMVC RMoGL SWCGL Ours
+± ± ± ± ± ± ± ± ± ±
+0.1 ACC 77.71 88.29 76.10 84.40 82.00 82.29 41.90 40.76 88.20 90.48
+4.25 1.70 7.98 4.61 5.38 6.47 0.00 0.80 3.07 0.27
+± ± ± ± ± ± ± ± ± ±
+NMI 66.92 77.77 65.48 75.02 73.41 75.91 37.53 27.48 79.16 81.70
+2.96 2.07 6.42 2.11 2.23 4.16 0.00 0.45 2.86 0.32
+Purity 78.57 ± 88.29 ± 76.95 ± 84.83 ± 82.95 ± 83.90 ± 47.62 ± 41.81 ± 88.38 ± 90.48 ±
+3.01 1.70 6.76 3.30 3.25 4.22 0.00 1.03 3.66 0.27
+± ± ± ± ± ± ± ± ± ±
+0.2 ACC 76.86 84.38 69.43 83.17 81.24 82.95 47.14 38.38 88.10 89.07
+5.72 2.76 6.01 4.75 0.43 6.39 0.00 0.26 0.48 0.34
+± ± ± ± ± ± ± ± ± ±
+NMI 70.61 74.54 60.38 72.43 71.59 74.91 35.07 24.53 77.89 79.44
+3.34 2.83 5.38 2.99 0.40 4.96 0.00 0.78 0.98 0.61
+± ± ± ± ± ± ± ± ± ±
+Purity 78.95 84.48 70.29 83.45 81.24 84.00 47.14 41.24 88.10 89.07
+4.74 2.56 4.66 3.87 0.43 4.86 0.00 0.26 0.48 0.34
+± ± ± ± ± ± ± ± ± ±
+0.3 ACC 76.86 82.76 64.95 81.98 75.52 81.05 43.33 37.90 83.29 85.05
+7.05 0.40 2.85 3.95 0.26 2.74 0.00 1.15 0.52 0.26
+± ± ± ± ± ± ± ± ± ± NMI 65.50 70.57 57.34 69.78 67.68 70.81 30.67 24.52 70.56 73.33
+3.17 0.74 2.53 1.41 0.64 3.23 0.00 1.64 0.67 0.35
+± ± ± ± ± ± ± ± ± ±
+Purity 77.14 82.76 67.62 82.33 75.52 81.05 43.81 38.48 83.29 85.05
+6.42 0.40 3.93 2.36 0.26 2.74 0.00 1.56 0.34 0.26
+± ± ± ± ± ± ± ± ± ±
+0.4 ACC 75.71 82.07 67.14 79.36 73.62 78.48 46.19 33.62 82.57 83.33
+1.43 0.26 5.62 5.66 1.74 5.42 0.00 0.87 0.26 0.52
+± ± ± ± ± ± ± ± ± ±
+NMI 61.94 70.14 54.68 68.77 66.78 68.97 36.84 17.38 70.11 72.71
+1.13 0.54 4.12 3.20 0.70 3.56 0.00 0.87 0.53 0.73
+± ± ± ± ± ± ± ± ± ±
+Purity 75.71 82.07 67.52 79.83 75.52 79.90 47.62 35.43 82.57 83.33
+1.43 0.26 5.25 4.57 0.26 3.51 0.00 1.20 0.26 0.52
+± ± ± ± ± ± ± ± ± ±
+0.5 ACC 72.00 77.24 61.62 77.64 71.43 76.95 42.86 34.67 77.10 79.52
+4.26 3.46 6.97 4.37 1.78 2.71 0.00 1.73 2.13 0.21
+± ± ± ± ± ± ± ± ± ±
+NMI 60.12 64.82 48.42 65.69 63.00 63.69 33.41 15.79 65.67 67.02
+2.54 2.08 4.43 2.29 0.80 3.27 0.00 1.51 1.71 0.42
+± ± ± ± ± ± ± ± ± ±
+Purity 74.48 77.24 62.57 78.24 73.24 76.95 44.76 35.24 77.10 79.52
+2.37 3.46 5.88 2.55 0.78 2.71 0.00 1.61 2.13 0.21
+the second-best method. These results verify the robust- markedly better clustering performance. This improve-
+ness and effectiveness of RIMVC on incomplete multi- ment mainly arises from the overall design of RIMVC.
+view data and further demonstrate its superiority for Tomitigatetheadverseeffectsofnoiseandmissingviews,
+IMVC tasks. wemakethefirstattempttoleveragetheclassicalRPCA
+framework in the GIMVC setting to effectively extract
+2. On the BBCSport dataset, RIMVC achieves strong ACC
+low-rank components from raw incomplete multi-view
+and NMI, although it performs slightly worse than
+data. The recovered clean and approximately complete
+HCLS-CGL in terms of purity at certain missing ratios.
+feature representations provide a stable basis for subse-
+This performance gap may be attributed to HCLS-
+CGL’srelianceonaconfidencegraphconstructedunder quentgraphlearning,leadingtohigher-qualitysimilarity
+graphs and substantially improved clustering accuracy. theheuristicthatneighboringsamplesaresimilar,which
+can, under specific conditions, yield a higher-quality con- 4. As the degree of incompleteness becomes more severe
+sensusgraph.Inaddition,thesimpleweightedfusionstrat- under both settings, clustering performance generally
+egyinRIMVCmaynotfullycapturethevaryingimportance degrades. On the ORL dataset, the ACC of SCSL differs
+ofdifferentviewsonthisdataset.Nevertheless,RIMVCstill
+by more than 16% between paired ratios of 0.9 and 0.1.
+delivers highly competitive results on the challenging
+Similarly, on MSRCV1, the NMI of SIMVC at a missing
+BBCSport dataset, further demonstrating its effectiveness ratio of 0.1 exceeds that at 0.5 by approximately 17%.
+forIMVC tasks.
+Thesephenomenaindicatethathigherdegreesofmissing-
+3. Compared with anchor-based methods (e.g., SIMVC, nessexacerbateinformationloss,highlightingtheimpor-
+OIMVC) and graph-based methods (e.g., NGSP-CGL, tanceoffullyexploitingtheavailableinformation.Akey
+HCLS-CGL, SCSL, RMoGL, SWCGL), RIMVC delivers strengthofRIMVCliesinthetightintegrationofneural
+12 of 17 AdvancedIntelligentSystems,2026
+26404567,
+2026,
+9,
+Downloaded
+from
+https://advanced.onlinelibrary.wiley.com/doi/10.1002/aisy.70462,
+Wiley
+Online
+Library
+on
+[25/11/2026].
+See
+the
+Terms
+and
+Conditions
+(https://onlinelibrary.wiley.com/terms-and-conditions)
+on
+Wiley
+Online
+Library
+for
+rules
+of
+use;
+OA
+articles
+are
+governed
+by
+the
+applicable
+Creative
+Commons
+License
+========== PAGE 13 ==========
+networks with graph-structured representations. On the ½1e−5,1e0(cid:2), and γ is selected from ½1e0,1e2(cid:2). The results in
+onehand,thelearning-basedencoderharnessesthepow- Figures 2d and 3d further indicate that the clustering perfor-
+erfullearningcapabilitiesofneuralnetworkstointervene manceisrelativelysensitivetoβ.Thisbehaviorisexpected,since
+inthelearningofthesimilaritygraph,thusrevealingthe β controlstheregularizationstrengthimposedonthesimilarity
+complex structures between data points more effectively matrix, which directly affects the quality of the representations
+and extracting discriminative graph-aware features. On learned by the neural network. In practice, we recommend
+theotherhand,theresultingcleangraphrepresentations, choosing β from the range ½1e0,1e4(cid:2).
+inturn,guidethenetworktobettercapturetheunderly-
+ingdatastructureandmaintainconsistencyacrossviews. Moreover,wefurtherinvestigatethesensitivityoftheclustering
+This mutually reinforcing interaction enables RIMVC to performancetothenearest-neighborparameterk.TheACCval-
+more fully exploit the available information even under ues of RIMVC with varying k on the BDGP, ProteinFold, and
+severe incompleteness, thereby yielding more reliable BBCSport datasets under different paired and missing ratios
+clustering results. are shown in Figure 4. Empirical results indicate that RIMVC
+attains the best clustering performance when k is chosen in
+the range from 10 to 12. On BBCSport, the clustering perfor-
+4.4 | Parameter Sensitivity Analysis mance remains relatively stable across different values of k.
+Based on these findings, we recommend setting k within the
+The proposed model involves four trade-off parameters, λ, α, γ, range of 10–12 in subsequent experiments.
+pffiffiffiffiffiffiffiffiffiffiffiffiffiffiffiffiffiffiffiffiffiffi
+andβ.FollowingRPCA,wesetλ=1= maxðd ,nÞforeachview v
+inallexperiments[31].Wethenconductasensitivityanalysison
+theremainingparametersbyvaryingα,γ,andβovertheranges 4.5 | Encoder Layers Analysis
+½1e−5,1e2(cid:2), ½1e−2,1e2(cid:2), and ½1e−5,1e4(cid:2), respectively. Since α
+and γ in Eqation (6) directly control adaptive graph learning The number of encoder layers is critical to our model, as it
+andgraph-structuredrepresentationlearning,respectively,their directlyaffectsthequalityofthelearnedgraph-structuredrepre-
+joint variation reflects the interaction between graph construc- sentations.Toassessitsimpact,weconductexperimentsonthe
+tion and neural encoding, whereas β mainly acts as a similar- ProteinFold dataset with a 50% paired ratio and the MSRCV1
+ity-graph regularizer and is therefore analyzed separately. The dataset with a 10% missing ratio. In this experiment, the other
+experimentsarecarriedoutontheORLdatasetwitha30%paired hyperparameters are fixed, and the number of encoder layers
+ratio and the MSRCV1 dataset with a 10% missing ratio. As is varied from 2 to 6. For each encoder depth, the experiment
+showninFigure2a–candFigure3a–c,RIMVCmaintainsfavor- is repeated ten times, and the average clustering performance
+able clustering performance when α lies in the interval and runtime are reported. As shown in Figure 5, increasing
+FIGURE2 | ClusteringperformanceofRIMVContheORLdatasetata30%pairedratioundervaryingparametervaluesα,γ,andβ.(a)ACCversus
+αandγ.(b)NMIversusαandγ.(c)Purityversusαandγ.(d)Performanceversusβ.
+FIGURE3 | ClusteringperformanceofRIMVContheMSRCV1datasetata10%missingratioundervaryingparametervaluesα,γ,andβ.(a)ACC
+versusαandγ.(b)NMIversusαandγ.(c)Purityversusαandγ.(d)Performanceversusβ.
+AdvancedIntelligentSystems,2026 13 of 17
+26404567,
+2026,
+9,
+Downloaded
+from
+https://advanced.onlinelibrary.wiley.com/doi/10.1002/aisy.70462,
+Wiley
+Online
+Library
+on
+[25/11/2026].
+See
+the
+Terms
+and
+Conditions
+(https://onlinelibrary.wiley.com/terms-and-conditions)
+on
+Wiley
+Online
+Library
+for
+rules
+of
+use;
+OA
+articles
+are
+governed
+by
+the
+applicable
+Creative
+Commons
+License
+========== PAGE 14 ==========
+FIGURE4 | ACC(%)versusnearestneighbornumberk ofRIMVContheBDGP,ProteinFold,andBBCSportdatasetswithdifferentpairedor
+missingratios.(a)BDGP.(b)ProteinFold.(c)BBCSport.
+FIGURE5 | ClusteringperformanceofRIMVCwithdifferentnumbersoflayersontheProteinFolddatasetata50%pairedratioandMSRCV1
+datasetata10%missingratio.(a)ProteinFold.(b)MSRCV1.
+the number of layers from a shallow setting improves the clus- are still retained in the learned graph. HCLS-CGL, SCSL,
+teringperformance,indicatingthatamoderatelydeeperencoder RMoGL,andSWCGLgenerallyproducesparsergraphstructures,
+canbettercapturecomplexnonlinearrelationshipsamongdata whilesomeclass-wisestructuresarelessvisuallydistinguishable.
+points and learn more discriminative graph-aware representa- Incomparison,thegraphlearnedbyRIMVCexhibitsamoreevi-
+tions. However, further increasing the encoder depth does not dent block-diagonal structure, with clearer intra-class connec-
+necessarily lead to better performance. Although the encoder tions and relatively weaker interclass connections. These
+takes the RPCA-recovered clean representation as input, this results indicate that RIMVC can learn a more discriminative
+representationisstillestimatedfromincompletedataratherthan andclustering-friendlyconsensussimilaritygraph,therebypro-
+being the ground-truth complete data. An overly deep encoder viding a more reliable graph structure for downstream spectral
+maybecomemoresensitivetolocalfluctuations,reconstruction clustering.
+bias,orunstableneighborrelationshipsintherecoveredfeatures
+andlearnedsimilaritygraphs.Meanwhile,deeperencodersintro-
+duce more trainable parameters and increase the optimization
+4.7 | Ablation Study
+difficulty and computational cost. Therefore, the three-layer
+encoder achieves a better balance among nonlinear representa-
+The proposedRIMVC comprisestwo keycomponentsdesigned
+tion ability, graph-structure discrimination, optimization stabil-
+toimproveclusteringperformance,namelycleandataconstruc-
+ity, and computational efficiency, and is adopted as the default
+tion and graph-structured representation learning. To assess
+architecture in RIMVC.
+theireffectiveness,weconductablationexperimentsbyindivid-
+ually removing each component. Specifically, we denote the
+4.6 | Visualization Analysis degraded variants as RIMVC-d1 (without graph-structured
+representationlearning)andRIMVC-d2(withoutcleandatacon-
+Toprovideamoreintuitivecomparisonofthegraphstructures struction). Specifically, RIMVC-d1 is obtained by removing the
+learnedbydifferentgraph-basedapproaches,wefurthervisualize graph-structuredrepresentationlearningterm,i.e.,thelastterm
+theconsensussimilaritygraphsontheMSRCV1datasetundera in Equation (6). It is formulated as:
+10% missing ratio. The proposedRIMVC is compared with five
+representativegraph-basedincompleteMVCmethods,including Xl Xl Xl Xn RMoGL, SCSL, HCLS-CGL, SWCGL, and NGSP-CGL. The cor- X ˆv, m E i v n ,Sv v=1 kX ˆvk∗ +λ v=1 kEvk 1 +α v=1i,j=1 kxˆv i −xˆv j k2 2 sv ij
+responding results are shown in Figure 6.
+Xl (27)
++β kSvk2
+F
+As shown in Figure 6, NGSP-CGL presents relatively more off- v=1
+diagonalconnections,suggestingthatsomeinterclasssimilarities
+s:t:Xv=X ˆvGv+Ev, 1⊤sv=1, 0≤sv ≤1
+i ij
+14 of 17 AdvancedIntelligentSystems,2026
+26404567,
+2026,
+9,
+Downloaded
+from
+https://advanced.onlinelibrary.wiley.com/doi/10.1002/aisy.70462,
+Wiley
+Online
+Library
+on
+[25/11/2026].
+See
+the
+Terms
+and
+Conditions
+(https://onlinelibrary.wiley.com/terms-and-conditions)
+on
+Wiley
+Online
+Library
+for
+rules
+of
+use;
+OA
+articles
+are
+governed
+by the applicable
+Creative
+Commons
+License
+========== PAGE 15 ==========
+FIGURE6 | VisualizationcomparisonofthelearnedconsensussimilaritygraphsontheMSRCV1datasetundera10%missingratio.(a)RMoGL.
+(b)SCSL.(c)HCLS-CGL.(d)SWCGL.(e)NGSP-CGL.(f)Ours.
+where the similarity graph is constructed from the clean data, results are summarized in Table 8, where the best values are
+and clusterassignments are obtained by applying spectral clus- highlighted in bold. The results clearly show that RIMVC
+P
+tering to the unified graph l v=1 ðjSvj+jSvTjÞ=l. RIMVC-d2 is achieves markedly better clustering performance than RIMVC-
+obtained by removing the clean data construction module. It d1,underscoringtheimportanceofgraph-structuredrepresenta-
+can be written as: tion learning for capturing intricate relationships among data
+points and improving clustering quality. In addition, RIMVC
+Xl Xn Xl Xl consistently outperforms RIMVC-d2, indicating that construct-
+min kxv−xvk2sv+β kSvk2+γ kSv−ζvðXv,ΩvÞk2
+Sv,Ωv
+v=1i,j=1
+i j 2 ij
+v=1
+F
+v=1
+F ing similarity graphs from clean data is crucial for achieving
+s:t:1⊤sv=1, 0≤sv ≤1 robustness against data incompleteness. Taken together, these
+i ij findings corroborate the effectiveness of the two proposed
+(28)
+components.
+wherethesimilaritygraphisdirectlyconstructedfromtheorigi-
+naldata,afterwhichthegraph-structuredrepresentationlearn-
+ing module is applied using the original data as input. 4.8 | Convergence Analysis
+Webenchmarkthesedegradedvariantsonfivemulti-viewdata- Toempiricallyvalidatetheconvergencebehavioroftheproposed
+setsundereithera10%pairedratioora10%missingratio.The RIMVC,weplotthetotalerrorcurvesontheORLdatasetwitha
+TABLE8 | AblationstudyofRIMVConfivebenchmarkdatasetsundereithera10%pairedratioora10%missingratio.
+Models Metrics BDGP ProteinFold ORL BBCSport MSRCV1
+± ± ± ± ± RIMVC- d1 ACC 33.77 0.00 26.48 0.74 69.90 1.57 57.90 0.00 75.24 0.34
+NMI 9.30 ± 0.00 33.65 ± 1.08 81.72 ± 0.59 36.70 ± 0.00 68.77 ± 0.41
+± ± ± ± ±
+Purity 42.11 0.00 32.25 0.88 74.05 0.86 63.24 0.00 78.10 0.23
+± ± ± ± ± RIMVC- d2 ACC 35.84 0.00 29.47 0.40 71.30 2.25 88.05 0.00 87.62 0.26
+± ± ± ± ±
+NMI 13.55 0.00 37.03 0.49 83.29 1.46 68.80 0.00 78.72 0.62
+± ± ± ± ± Purity 46.12 0.00 33.21 0.44 75.70 1.82 88.05 0.00 87.62 0.31
+± ± ± ± ±
+RIMVC ACC 48.08 0.00 32.99 1.65 73.55 3.11 90.44 0.00 90.48 0.27
+± ± ± ± ±
+NMI 19.99 0.00 40.12 1.21 85.28 1.11 73.49 0.00 81.70 0.32
+± ± ± ± ±
+Purity 49.44 0.00 37.02 1.51 77.85 1.33 90.44 0.00 90.48 0.27
+AdvancedIntelligentSystems,2026 15 of 17
+26404567,
+2026,
+9,
+Downloaded
+from
+https://advanced.onlinelibrary.wiley.com/doi/10.1002/aisy.70462,
+Wiley
+Online
+Library
+on
+[25/11/2026].
+See
+the
+Terms
+and
+Conditions
+(https://onlinelibrary.wiley.com/terms-and-conditions)
+on
+Wiley
+Online
+Library
+for
+rules
+of
+use;
+OA
+articles
+are
+governed
+by
+the
+applicable
+Creative
+Commons
+License
+========== PAGE 16 ==========
+FIGURE7 | TheaccuraciesandconvergencecurvesofRIMVContheORLdatasetwitha30%pairedratio,theBBCSportdatasetwitha10%missing
+ratio,andtheMSRCV1datasetwitha40%missingratio.(a)ORL.(b)BBCSport.(c)MSRCV1.
+30%pairedratio,theBBCSportdatasetwitha10%missingratio, ConflictsofInterest
+and the MSRCV1 dataset with a 40% missing ratio in Figure 7.
+Theauthorsdeclarenoconflictsofinterest.
+Specifically, the total error is defined as:
+(cid:3) (cid:4)
+Error= max kX ˆvGv+Ev−Xvk∞, kX ˆv−Uvk∞ (29) DataAvailabilityStatement
+Thedatathatsupportthefindingsofthisstudyareavailablefromthe
+wherethefirsttermdenotesthereconstructionerrorandthesec- correspondingauthoruponreasonablerequest.
+ond term represents the matching error. Moreover, since the
+encoder is trained on RPCA-recovered clean features under Endnotes
+theguidanceoftheadaptivelylearnedsimilaritygraph,thealter- 1http://mkl.ucsd.edu/dataset/protein-fold-prediction/
+natingoptimizationprogressivelyrefinesthegraph-awarerepre-
+2https://www.cl.cam.ac.uk/research/dtg/attarchive/facedatabase.html
+sentationandalleviatespossibleerrorpropagationintheinitial
+iterations.AsillustratedinFigure7,ACCincreasesrapidlyinthe 3http://mlg.ucd.ie/datasets/segment.html
+initial iterations, accompanied by a sharp decrease in the total
+error,whichthenstabilizesafterapproximatelyfifteeniterations. References
+Both curves subsequently plateau, clearly demonstrating that 1.S.Duan,Q.Shi,andJ.Wu,“MultimodalSensorsandMl-BasedData
+RIMVC converges within a limited number of iterations. Fusion for Advanced Robots,” Advanced Intelligent Systems 4, no. 12
+(2022):2200213.
+2.Y.Yu,H.Wang,L.Zong,B.Chen,Y.Li,andX.Yu,“Chatmoldata:A
+MultimodalAgentforAutomaticMolecularDataProcessing,”Advanced
+5 | Conclusion
+IntelligentSystems7(2024):2401089.
+3.L.Zhou,G.Du,K.Lue,L.Wang,andJ.Du,“ASurveyandanEmpirical
+Inthis paper,we proposedanovelmethod,RIMVC,toaddress Evaluation of Multi-View Clustering Approaches,” ACM Computing
+thechallengesofincompleteandnoisyMVC.Theprimarygoalof Surveys56,no.7(2024):1–38.
+RIMVCwastointegratelearning-basedtechniquesintoclassical
+4.Y.Ding,J.Liu,Y.He,etal.,“Fi-Net:RethinkingFeatureInteractions
+graph representation models to learn high-quality graph repre- forMedicalImageSegmentation,”AdvancedIntelligentSystems6,no.12
+sentations.WefirstemployedRPCAtorecovercleanfeaturerep- (2024):2400201.
+resentations, and then integrated graph learning with neural
+5.D.Zheng,P.C.-I.Pang,P.He,etal.,“ParallelMultimodalLanguage
+networks within a unified framework. This approach enabled
+Model:EnhancedBreastNoduleDiagnosisthroughParallelMultimodal
+RIMVCtoeffectivelycapturecriticalgraphfeaturesanduncover Representations and Large Language Models,” Advanced Intelligent
+theunderlyingstructuresbetweendatapoints.Extensiveexperi- Systems8(2025):2500085.
+mentalresultsdemonstratedthatRIMVCoutperformedstate-of- 6. X. Zhao, S. Wang, X. Liu, and J. Liang, “Multi-View Clustering via
+the-art methods, achieving superior clustering performance. Dynamic Unified Bipartite Graph Learning,” Pattern Recognition 156
+However,RIMVCstillsuffersfromhighcomputationalcomplex- (2024):110715.
+ity, which may limit its applicability to large-scale datasets. 7.R.Guan,W.Tu,S.Wang,etal.,“Structure-AdaptiveMulti-ViewGraph
+Infuturework,wewillinvestigateanchor-basedgraphlearn- ClusteringforRemoteSensingData,”ProceedingsoftheAAAIConference
+ingtoimprovetheefficiencyofRIMVCforlarge-scaleincom- onArtificialIntelligence39,no.16(2025):16933–16941.
+plete MVC. 8. C. Zhang, Z. Wang, X. Jia, Z. Li, C. Chen, and H. Li, “Multi-View
+Clustering with Incremental Instances and Views,” IEEE Transactions
+onImageProcessing34(2025):4203–4214.
+9.S.Liu,J.Zhang,Y.Wen,etal.,“Sample-LevelCross-ViewSimilarity
+Funding LearningforIncompleteMulti-ViewClustering,”ProceedingsoftheAAAI
+ConferenceonArtificialIntelligence38,no.12(2024):14017–14025.
+This study was supported by National Natural Science Foundation of
+China(62302011,62401011,62406004).DepartmentofAnhuiEducation 10.L.Sun,W.K.Wong,Y.Fu,etal.,“DualStructure-AwareConsensus
+(2024AH050132, 2023AH050899). Enterprise Entrusted Research and Graph Learning for Incomplete Multi-View Clustering,” Pattern
+DevelopmentofAnhuiProvince(HX202407018,HX202408003). Recognition165(2025):111582.
+16 of 17 AdvancedIntelligentSystems,2026
+26404567,
+2026,
+9,
+Downloaded
+from
+https://advanced.onlinelibrary.wiley.com/doi/10.1002/aisy.70462,
+Wiley
+Online
+Library
+on
+[25/11/2026].
+See
+the
+Terms
+and
+Conditions
+(https://onlinelibrary.wiley.com/terms-and-conditions)
+on
+Wiley
+Online
+Library
+for
+rules
+of
+use;
+OA
+articles
+are
+governed
+by
+the
+applicable
+Creative
+Commons
+License
+========== PAGE 17 ==========
+11. J. Wen, Z. Zhang, Y. Xu, B. Zhang, L. Fei, and H. Liu, “Unified 29.C.Zhang,H.Li,W.Lv,Z.Huang,Y.Gao,andC.Chen,“Enhanced
+Embedding Alignment with Missing Views Inferring for Incomplete Tensor Low-Rank and Sparse Representation Recovery for Incomplete
+Multi-View Clustering,” Proceedings of the AAAI Conference on Multi-View Clustering,” Proceedings of the AAAI Conference on
+ArtificialIntelligence33,no.01(2019):5393–5400. ArtificialIntelligence37,no.9(2023):11174–11182.
+12. X. Liu, M. Li, C. Tang, et al., “Efficient and Effective Regularized 30. E. J. Candès, X. Li, Y. Ma, and J. Wright, “Robust Principal
+Incomplete Multi-View Clustering,” IEEE Transactions on Pattern ComponentAnalysis?,”JournaloftheACM58,no.3(2011):1–37.
+AnalysisandMachineIntelligence43,no.8(2020):2634–2646.
+31. Z. Kang, H. Pan, S. C. Hoi, and Z. Xu, “Robust Graph Learning
+13.H.Gao,C.Liu,H.Sun,etal.,“IncompleteMulti-ViewClusteringwith from Noisy Data,” IEEE Transactions on Cybernetics 50, no. 5 (2019):
+Cross-View Generation via Pre-Trained Transformer,” Pattern 1833–1843.
+Recognition171(2025):112166. 32. P. Hu, H. Yan, C. Lu, and Y. Xu, “Efficiency and Effectiveness
+14.H.TangandY.Liu,“DeepSafeIncompleteMulti-ViewClustering: Clustering with Adaptive Neighbors for Large-Scale Data,” Expert
+Theorem and Algorithm,” in International Conference on Machine SystemswithApplications284(2025):127844.
+Learning(PMLR,2022),21090–21110.
+33. S. P. Boyd and L. Vandenberghe, Convex Optimization (Cambridge
+15. B. Hu, L. Han, Y. Xu, C. Tang, J. Zhu, and G.-F. Lu, “Structure UniversityPress,2004).
+Regularized Consensus Dynamic Anchor Graph Learning for 34.Y.Xu,S.Chen,J.Li,andJ.Yang,“MetricLearning-BasedSubspace
+IncompleteMulti-ViewClustering,”NeuralNetworks190(2025):107765.
+Clustering,”IEEETransactionsonNeuralNetworksandLearningSystems
+16. M. Hu and S. Chen, “Doubly Aligned Incomplete Multi-View 36(2025):10491–10503.
+Clustering,” in Proceedings of the 27th International Joint Conference 35.Y.Wen,S.Wang,K.Liang,etal.,“ScalableIncompleteMulti-View
+onArtificialIntelligence(2018),2262–2268.
+ClusteringwithStructureAlignment,”inProceedingsofthe31stACM
+17.J.Wen,Y.Xu,andH.Liu,“IncompleteMultiviewSpectralClustering InternationalConferenceonMultimedia(2023),3031–3040.
+withAdaptiveGraphLearning,”IEEETransactionsonCybernetics50,no.
+36. S. Wang, X. Liu, L. Liu, et al., “Highly-Efficient Incomplete Large-
+4(2020):1418–1429.
+Scale Multi-View Clustering with Consensus Bipartite Graph,” in
+18. A. Li, S. Mei, C. Feng, T. Gao, and H. Huang, “Deep Spectral Proceedings of the IEEE/CVF Conference on Computer Vision and
+ClusteringNetworkforIncompleteMulti-ViewClustering,”Engineering PatternRecognition(2022),9776–9785.
+ApplicationsofArtificialIntelligence148(2025):110387. 37. J. Wen, G. Xu, Z. Tang, W. Wang, L. Fei, and Y. Xu, “Graph
+19.W.Lv,C.Zhang,H.Li,X.Jia,andC.Chen,“JointProjectionLearning Regularized and Feature Aware Matrix Factorization for Robust
+and Tensor Decomposition-Based Incomplete Multiview Clustering,” Incomplete Multi-View Clustering,”IEEETransactions onCircuitsand
+IEEE Transactions on Neural Networks and Learning Systems 35, no.
+SystemsforVideoTechnology34,no.5(2023):3728–3741.
+12(2023):17559–17570. 38. W. K. Wong, C. Liu, S. Deng, et al., “Neighbor Group Structure
+20.J.Chen,H.Mao,W.L.Woo,C.Liu,Z.Wang,andX.Peng,“One-Step Preserving Based Consensus Graph Learning for Incomplete Multi-
+Adaptive Graph Learning for Incomplete Multiview Subspace
+ViewClustering,”InformationFusion100(2023):101917.
+Clustering,”IEEETransactionsonKnowledgeandDataEngineering37 39.J.Wen,C.Liu,G.Xu,etal.,“HighlyConfidentLocalStructureBased
+(2025):2771–2783. Consensus Graph Learning for Incomplete Multi-View Clustering,” in
+21.F.Nie,X.Wang,andH.Huang,“ClusteringandProjectedClustering Proceedings of the IEEE/CVF Conference on Computer Vision and
+with Adaptive Neighbors,” in Proceedings of the 20th ACM SIGKDD PatternRecognition(2023),15712–15721.
+International Conference on Knowledge Discovery and Data Mining 40. S. Deng, J. Wen, C. Liu, K. Yan, G. Xu, and Y. Xu, “Projective
+(2014),977–986. Incomplete Multi-View Clustering,” IEEE Transactions on Neural
+22. H. Wang, Y. Yang, and B. Liu, “Gmc: Graph-Based Multi-View NetworksandLearningSystems35,no.8(2024):10539–10551.
+Clustering,” IEEE Transactions on Knowledge and Data Engineering 41. M. Li, H. Lin, H. Xu, Z. Wang, X. Zhu, and X. Huang, “One-Step
+32,no.6(2019):1116–1129.
+Incomplete Multi-View Clustering Based on Bipartite Graph
+23. R. Wang, F. Nie, Z. Wang, H. Hu, and X. Li, “Parameter-Free Learning,” in ICASSP. 2025-2025 IEEE International Conference on
+Acoustics,SpeechandSignalProcessing(ICASSP)(IEEE,2025),1–5.
+Weighted Multi-View Projected Clustering with Structured Graph
+Learning,” IEEE Transactions on Knowledge and Data Engineering 32, 42.W. Guo,H.Che,M.-F.Leung,L. Jin,andS.Wen,“RobustMixed-
+no.10(2019):2014–2025. Order Graph Learning for Incomplete Multi-View Clustering,”
+24.Q.Zheng,“FlexibleandParameter-FreeGraphLearningforMulti- InformationFusion115(2025):102776.
+View Spectral Clustering,” IEEE Transactions on Circuits and Systems 43.Y.Xu,S.Chen,J.Li,andJ.Yang,“Asymptotics-AwareMulti-View
+forVideoTechnology34,no.9(2024):8966–8971. Subspace Clustering,” IEEE Transactions on Multimedia 27 (2025):
+3650–3663.
+25.M.Zhao,F.Nie,C.Wang,andX.Li,BalancedandDiscreteMulti-View
+ClusteringwithAdaptiveGraphLearning(IEEETransactionsonCircuits
+andSystemsforVideoTechnology,2025).
+26. H. Wang, L. Zong, B. Liu, Y. Yang, and W. Zhou, “Spectral
+Perturbation Meets Incomplete Multi-View Data,” in Proceedings of
+the 28th International Joint Conference on Artificial Intelligence,
+IJCAI’19(AAAIPress,2019),3677–3683.
+27. Y. Cheng and P. Song, “Incomplete Multi-View Clustering via
+Confidence Graph Completion Based Tensor Decomposition,” Expert
+SystemswithApplications258(2024):125151.
+28.J.Cao,J.Hu,andR.Zhang,“AdaptiveGraphLearningAlgorithmfor
+Incomplete Multi-View Clustered Image Segmentation,” Engineering
+ApplicationsofArtificialIntelligence139(2025):109264.
+AdvancedIntelligentSystems,2026 17 of 17
+26404567,
+2026,
+9,
+Downloaded
+from
+https://advanced.onlinelibrary.wiley.com/doi/10.1002/aisy.70462,
+Wiley
+Online
+Library
+on [25/11/2026].
+See
+the
+Terms
+and
+Conditions
+(https://onlinelibrary.wiley.com/terms-and-conditions)
+on
+Wiley
+Online
+Library
+for
+rules
+of
+use;
+OA
+articles
+are
+governed
+by
+the
+applicable
+Creative
+Commons
+License

@@ -1,0 +1,1296 @@
+
+========== PAGE 1 ==========
+UnderreviewasaconferencepaperatICLR2026
+000 A CONSENSUS ANCHOR-GUIDED HYPERGRAPH
+001
+002 FRAMEWORK FOR INCOMPLETE MULTI-VIEW CLUS-
+003
+TERING
+004
+005
+006
+Anonymousauthors
+007
+Paperunderdouble-blindreview
+008
+009
+010
+ABSTRACT
+011
+012
+Asasignificanttaskwithinthefieldofunsupervisedlearning,IncompleteMulti-
+013
+View Clustering (IMVC) faces considerable challenges in scenarios involving
+014
+large-scale datasets, heterogeneous data, and missing views. Existing anchor-
+015
+based clustering approaches primarily reduce computational and storage over-
+016
+head by introducing anchors, yet they often focus on binary sample-anchor re-
+017 lationships. Thesemethodslackrobustlearningofconsensusanchorsundermiss-
+018 ingconditionsandfailtoeffectivelymodelhigh-orderrelationshipsamongsam-
+019 ples. Furthermore, systematic discussions regarding implementation details and
+020 robustness mechanisms remain insufficient. To address this, this paper proposes
+021 a Missing-aware Consensus Anchor-guided Hypergraph Clustering (MCAHC)
+022 framework. This method constructs hypergraph through sample-anchor connec-
+tions and anchor guidance to capture high-order relationships among samples,
+023
+effectively mitigating view-missing and noise interference. Concurrently, it de-
+024
+signssample-levelandview-levelreweightingmechanismstosuppressinter-view
+025
+imbalanceandpromotecross-viewconsistency,whileexplicitlydown-weighting
+026
+severelyincompletesamplestopreventthemfrombiasinganchorselection. Ex-
+027
+perimentalresultsdemonstratethatMCAHCprovidesanefficientandrobustso-
+028 lutionformulti-viewclusteringinlarge-scaleandhigh-missing-valuescenarios.
+029
+030
+031 1 INTRODUCTION
+032
+033 IncompleteMulti-ViewClustering(IMVC)aimstopartitionincompletedataintosemanticallycon-
+034 sistentclustersbyexploitinginformationfrommultipleheterogeneousviews(Linetal.(2021);Wen
+035 etal.(2023);Xuetal.(2024)). Inmanyapplications,thecomplementarityamongviewscansignif-
+icantlyimproveclusteringperformance. However,somechallengesremaininsufficientlyaddressed
+036
+inpractice.
+037
+038 Some samples are missing features in certain views, which invalidates the traditional assumption
+039 that each sample has observations in all views. A number of works have been proposed to tackle
+040 thisissue. Wenetal.(2024)introducedadiffusion-basedframeworkformissing-viewgeneration,
+041 combinedwithdataaugmentationstrategiestoimproveclusteringunderhighmissingrates. Chao
+etal.(2024)developedancontrastivelearningframeworkthatjointlyoptimizesmissing-viewhan-
+042
+dling, representation learning, and clustering assignment via graph consistency transfer, instance-
+043
+level attention, and high-confidence guidance. Yu et al. (2025b) proposed a simple yet effective
+044
+method,whichperformssimilarity-levelimputationandintroduceshybridprototypegroupsforeach
+045
+view, thereby enhancing multi-scale similarity modeling and clustering performance within a uni-
+046
+fied framework. Additionally, another clustering methods simplifies graph structure construction
+047 by utilizing anchors, thereby reducing computational overhead while balancing efficiency and ef-
+048 fectiveness. Suchanchor-basedclusteringapproachesofferadvantagessuchasscalability,reduced
+049 memoryforgraphstorage,andimprovedstability. Forinstance,Zhangetal.(2024)proposeaclus-
+050 ter structure regularization method that simultaneously optimizes anchor and cluster assignments,
+051 makinganchorsadaptiveandmorediscriminativewhilebalancingefficiencyandaccuracy.Liuetal.
+052 (2024a)systematicallyreviewanchorgenerationandanchormapconstructionworkflows, propos-
+ingplug-and-playanchorenhancementstrategiesthatleveragecross-viewcorrelationstostrengthen
+053
+anchormapsandimprovemulti-viewfusionperformance. Zhangetal.(2025)demonstratethatan-
+1
+========== PAGE 2 ==========
+UnderreviewasaconferencepaperatICLR2026
+054
+055
+056
+057
+058
+059
+060
+061
+062
+063
+064
+065
+066
+067
+068
+Figure 1: Overview of the proposed MCAHC framework for incomplete multi-view clustering.
+069 Incompletemulti-viewinputset{X }v isprojectedontoalow-dimensionalrepresentationviathe
+i i=1
+070 projection set {W }v . Consensus anchor learning then produces the anchor A ∈ Rl×m and the
+i i=1
+071 anchorgraphZ ∈Rm×n.Eachanchorinducesahyperedge,andsamplesareconnectedtotheirmost
+072 similaranchors,formingananchor-guidedhypergraphGwithconnectedsamples. Thehypergraph
+073 Laplacianregularizationtermcaptureshigh-orderinformation,leadingtorobustclusteringresults.
+074
+075
+076 chorssignificantlyreducecomputationalcomplexityinlarge-scalescenariosandproposeananchor-
+077 awarerepresentationlearningschemetomodellatentrelationshipsbetweenanchorswhilemaintain-
+078 ingscalability.
+079 Despite progress along these two directions, existing methods still face limitations in real-world
+080 scenarios. For incomplete multi-view clustering, many methods assume that view-missingness is
+081 random or balanced, or that observed samples are evenly distributed across views, which rarely
+082 holds in practice(Xu et al. (2024);Han et al. (2024)). Missing samples often exhibit distributional
+083 shiftscomparedtocompleteones,leadingtobias. Furthermore,methodsrelyingonviewrecovery
+084 or similarity-graph construction may introduce noise during imputation or estimation, which can
+propagate and deteriorate clustering performance. For anchor-based approaches, anchor selection
+085
+orgenerationisoftenfixedorheuristic,makingthemlessadaptabletostructuraldifferencesacross
+086
+views. Moreover, most methods only consider pairwise relations between anchors and samples,
+087
+whileneglectinghigh-orderrelationsinvolvinggroupsofsamplesandanchors(Lietal.(2022);Mei
+088
+etal.(2024);Chenetal.(2025)).
+089
+090 Toovercometheselimitations,weintroduceamissing-awaremechanismthatadaptivelyadjuststhe
+contributionsofincompletesamplesacrossviewsviasample-levelmasksandweightingmatrices.
+091
+Inaddition,weproposeananchor-guidedhypergraphframeworkformulti-viewclustering. Inour
+092
+design,eachanchorinducesahyperedge,andsamplesareconnectedtotheirmostsimilaranchors
+093
+according to similarity scores, naturally forming an anchor-sample hypergraph that captures high-
+094
+orderrelationsbeyondpairwiseconnections. WefurtherincorporateahypergraphLaplacianregu-
+095
+larizationtermtoenforcecross-viewstructuralconsistencywhilepreservingthescalabilitybenefits
+096 ofanchors. Thisyieldsaunifiedmodelcapableofhandlingincompletemulti-viewdata.
+097
+Themaincontributionsofthispaperaresummarizedasfollows:
+098
+099
+• Unlike anchor-based methods that only encode pairwise relations, we propose a anchor-
+100
+guided hypergraph Laplacian regularization term, which elevates bipartite anchor
+101 graphsintohigh-orderstructurestobettercaptureanchor–samplegroupinteractions.
+102
+• Weincorporateamissing-awaremechanismthatperformssample-levelandview-level
+103
+reweighting, not only alleviating inter-view imbalance and enhancing cross-view consis-
+104
+tency,butalsopreventingseverelymissingdatapointsfromdominatinganchorselection.
+105
+106 • Weproposeanalternatingoptimizationalgorithmandprovidedetailedderivationsofits
+updaterules. Experimentsdemonstratethatitachievesstrongperformanceacrossdiverse
+107
+datasetsandmissing-rateregimeswhilesignificantlyimprovingefficiency.
+2
+========== PAGE 3 ==========
+UnderreviewasaconferencepaperatICLR2026
+108 2 RELATED WORK
+109
+110
+In multi-view clustering, directly constructing similarity graphs in the original high-dimensional
+111 feature space is computationally prohibitive and difficult to scale(He et al. (2025);Liu et al.
+112 (2024b);Wang et al. (2022b);Yu et al. (2025a)). To tackle this, the basic anchor graph model in-
+113 troduces view-specific projection matrices to map original data into a shared low-dimensional la-
+114 tentspace,whileemployingasmallsetofrepresentativeanchorstoapproximatetheentiresample
+115 set(Chen et al. (2024);Sun et al. (2021);Wang et al. (2022a);Qin et al. (2025);Qin et al. (2025)).
+116 Thisjointmodelingofprojectionandanchorseffectivelyreducescomputationalcomplexitywhile
+preserving essential structural information, and has thus become the cornerstone for subsequent
+117
+methodologicaladvances.
+118
+119 Givenvviews{X
+p
+}v
+p=1
+withX
+p
+∈Rdp×n,letW
+p
+∈Rdp×lbeviewprojectionstoal-dimensional
+120 consensusspace, A ∈ Rl×m thesharedanchormatrix, Z ∈ Rm×n theanchorgraph, andβ ≥ 0
+p
+121 theviewweightswith (cid:80)v β =1. Themodelcanbewrittenas
+p=1 p
+122
+v
+1
+1
+1
+2
+2
+2
+3
+4
+5
+{Wp}, m A i , n Z,{βp}
+(cid:88)
+p=1
+β p
+2(cid:13)
+(cid:13)X p −W p AZ
+(cid:13)
+(cid:13)
+2
+F +
+(cid:13)
+(cid:13)Z
+(cid:13)
+(cid:13)
+2
+F
+v
+126 (cid:88)
+s.t. W⊤W =I, A⊤A=I, Z≥0, Z⊤1=1, β =1. (1)
+127 p p p
+p=1
+128
+129 ClusteringisthenperformedontheconsensusgraphderivedfromZ.
+130
+Following this paradigm, Wang et al. (2022a) first introduced the anchor graph framework into
+131
+incompletemulti-viewclustering,whereunifiedanchorlearningandincompleteanchorgraphcon-
+132 struction are combined to form a consensus anchor graph, thereby maintaining cross-view struc-
+133 turalconsistencyandalleviatingthehighcomplexityoflarge-scaleIMVC.Liuetal.(2022)unified
+134 anchor learning and graph construction within a single framework, further imposing connectivity
+135 constraints to directly generate graphs with precise cluster structures, enabling one-step clustering
+136 resultswithoutadditionalpost-processingorhyperparametertuning.Chenetal.(2024)enhancedthe
+137 classicalanchorgraphframeworkbyintroducinganindexmatrixtonaturallyhandlebothcomplete
+andincompletedata,andbystackinganchorgraphsfrommultipleviewsintoatensorwithlow-rank
+138
+constraintstoexplicitlycapturehigh-ordercross-viewcorrelations. Ouetal.(2024)proposedhier-
+139
+archicalfeaturedescentwithintheanchormodel,mappingviewsofvaryingdimensionalitiesintoa
+140
+unifiedsubspace,andthenlearningasharedanchormatrixandconsensusbipartitegraphtoalleviate
+141
+view discrepancy and improve scalability. Qin et al. (2025) further integrated graph construction,
+142
+anchorlearning,andgraphpartitionintoaunifiedframeworkwherethethreecomponentsreinforce
+143 eachother;bylearningasharedanchorgraphtoensurecross-viewconsistencyandexplicitlylinking
+144 itwithsymmetricnonnegativematrixfactorization,theclusteringresultscanbedirectlyobtained.
+145
+146
+3 METHODOLOGY
+147
+148
+149 Building upon the baseline anchor graph formulation in model (1), we develop a novel missing-
+awareanchor-guidedhypergraphmulti-viewclusteringframework. Specifically,weextendthecon-
+150
+ventionalbipartiteanchorgraphintoahypergraphstructuretocapturehigh-orderrelations(Section
+151
+3.1),introduceamissing-awareweightingmechanismtoadaptivelyhandleincompletedata(Section
+152
+3.2),andfinallyintegratethesecomponentsintoaunifiedframework(Section3.3).
+153
+154
+155
+3.1 ANCHOR-GUIDEDHYPERGRAPH
+156
+We build an anchor-guided hypergraph H = (V,E) where vertices contain both samples and an-
+157
+chors, V = V ∪V with |V | = n and |V | = m. Each anchor induces exactly one hyperedge,
+s a s a
+158 hence|E|=mandE ={e ,...,e },wheree aggregatessamplesthataresimilartoanchorj.
+1 m j
+159
+160 The weighted incidence matrix H ∈ R(n+m)×m represents the hypergraph over n samples and
+m anchors. Let Z ∈ Rm×n denote the anchor graph, where each entry z ≥ 0 measures the
+161 j,i
+similaritybetweensamplex andanchora . Foreachsamplei∈{1,...,n},weidentifytheindex
+i j
+3
+========== PAGE 4 ==========
+UnderreviewasaconferencepaperatICLR2026
+162 setN (i) ⊆ {1,...,m},(1 ≤ T ≤ m),correspondingtotheT anchorswiththelargestsimilarity
+T
+163 scoresz . Thesample–to–hyperedgeincidencesarethendefinedas
+j,i
+164
+(cid:26)
+z , j ∈N (i),
+165 H = j,i T (2)
+166 i,j 0, otherwise.
+167
+For the anchor rows, each anchor is associated with a dedicated hyperedge. Specifically, for j =
+168 1,...,m, we set H = 1,H = 0(ℓ ̸= j). Thus, each hyperedge consists of its T most
+n+j,j n+j,ℓ
+169 similarsamples,weightedbytheirsimilarityscoresz ,togetherwiththeanchora itself,whichis
+j,i j
+170 includedwithunitweight.
+171 (cid:80) (cid:80) (cid:0) (cid:1)
+Definevertexdegreesd(v)= H andedgedegreesδ(e)= H . LetD =Diag d(v) ∈
+172 R(n+m)×(n+m) and D = Diag e (cid:0) δ( v e e ) (cid:1) ∈ Rm×m. Using unit hyp v ered v g e e weigh v ts, the normalized
+173 e
+hypergraphLaplacianis
+174
+175 L = I − D−1/2HD−1H⊤D−1/2 ∈ R(n+m)×(n+m). (3)
+H v e v
+176
+177 WeformasampleembeddingZ s =AZ∈Rl×nandstackitwiththeanchorembeddingA∈Rl×m
+178 toobtainZ aug = [Z s A] ∈ Rl×(n+m), sothatsamplesandanchorslieinthesamelatentspace
+179 andarejointlyregularizedbyL H throughaLaplacianregularizationtermTr (cid:0) Z aug L H Z⊤ aug (cid:1) .
+180
+181 3.2 MISSING-AWAREFRAMEWORK
+182
+Let S = Diag(s(i)) ∈ Rn×n be a per-view diagonal mask matrix with s(i) ∈ {0,1} indicating
+183 p p p
+whethersampleiisobservedinviewp. Wedefinethecompletenessweightofviewpas
+184
+1 1 8 8 5 6 α p = (cid:80)v (cid:80)n i= (cid:80) 1 n s p (i) s(i) , (cid:88) v α p =1, (4)
+187 u=1 i=1 u p=1
+188 and the missingness of sample i by q = 1− (cid:80)v α s(i) ∈ [0,1]. Let Q = Diag(q ) be the
+189 i p=1 p p i
+missing-rate regularizer. To downweight highly-missing samples during reconstruction, we use
+190 adaptive sample weights m
+i
+= e−γqi,M = Diag(m
+i
+). Intuitively, the larger q
+i
+, the less reli-
+191
+ablethesample,hencethesmallerm ,meanwhilethepenaltyterm∥ZQ1/2∥2 discouragesanchor
+192 i F
+assignmentsthatrelyonhighly-missingsamples.
+193
+194
+3.3 OURFRAMEWORK
+195
+196 Overall,theobjectfunctioncanbewrittenas
+197
+v
+1 1 9 9 8 9 β,{W m p i } n ,A,Z (cid:88) p=1 β p 2(cid:13) (cid:13) (cid:0) W p ⊤X p −AZ (cid:1) S p M1/2(cid:13) (cid:13) 2 F + λ 1 Tr (cid:0) Z aug L H Z⊤ aug (cid:1) + λ 2 ∥ZQ1/2∥2 F
+200 v
+(cid:88)
+201 s.t. β ≥0, β =1; W⊤W =I; A⊤A=I; Z≥0, Z⊤1=1. (5)
+p p p p
+202 p=1
+203
+Thefirsttermalignsmulti-viewreconstructionstothesharedanchorembedding,maskedbyS and
+p
+204
+reweighted by M. The second term imposes hypergraph regularization on both samples Z and
+s
+205 anchorsAthroughZ andL . Thethirdpenaltytermprimarilyservestoreducetheimpactof
+aug H
+206 sampleswithhighmissingratesonanchorquality.
+207
+208
+4 OPTIMIZATION
+209
+210
+WedesignanalternatingalgorithmforoptimizingeachvariableinEq.(5)byfixingtheothers.
+211
+212 UpdatingW p : Withothervariablesfixed,thep-thviewsubproblemreducesto
+213 max Tr (cid:0) W⊤G (cid:1) , G = X S MZ⊤A⊤. (6)
+214 W
+p
+⊤Wp=I p p p p p
+215
+LettheSVDbeG =U Σ V⊤. TheoptimumisW⋆ = U V⊤.
+p p p p p p p
+4
+========== PAGE 5 ==========
+UnderreviewasaconferencepaperatICLR2026
+216 Algorithm1Z-updateAlgorithm
+217
+Input: K ⪰ 0 ∈ Rn×n, J ∈ Rm×n; initial Z(0) = Z(1), t = 1; stepsize L ≥ 2λ (K);
+218 1 max
+toleranceε.
+219
+1: whilenotconvergeddo
+220 (cid:0) (cid:112) (cid:1)
+221 2: t t+1 ← 1+ 1+4t2 t /2
+222 3: Y(t) ←Z(t)+ (cid:0) t t −1/t t+1 (cid:1)(cid:0) Z(t)−Z(t−1)(cid:1)
+223 4: Z(cid:101) ←Y(t)−L−1(cid:0) 2Y(t)K−2J (cid:1)
+224 5: for each column j = 1,...,n do Z( :, t j +1) ← Π ∆ (cid:0) Z(cid:101):,j (cid:1) , where ∆ = {z ∈ Rm | z ≥
+225 0, 1⊤z =1}
+226 ∥Z(t+1)−Z(t)∥
+227 6: if F <εthenbreak
+max{1,∥Z(t)∥ }
+228 F
+7: endwhile
+229 Output: UpdatedZ
+230
+231
+232
+UpdatingA: Withothervariablesfixedanddiscardingconstantsgives
+233
+234
+v
+235 max Tr (cid:0) A⊤P (cid:1) , P = (cid:88) β2W⊤X S MZ⊤. (7)
+236 A⊤A=I p p p p
+p=1
+237
+238 LetP=UΣV⊤. ThenA⋆ =UV⊤.
+239
+240 t U h p e d b a lo ti c n k g fo Z r : m B of lo L ck- , p w ar e ti o ti b o t n a e in dasL H = (cid:2) L L a dd d L L a da a (cid:3) withL ad = L⊤ da . UsingZ aug = [Z s A]and
+241 H
+242
+Tr(Z L Z⊤ ) = Tr(ZL Z⊤)+2 Tr(Z⊤L )+Tr(AL A⊤), (8)
+243 aug H aug dd ad aa
+244
+wherethelasttermisconstant.Collectingthequadraticandlinearterms,theZ-subproblembecomes
+245
+246
+min f(Z) = Tr(ZKZ⊤)−2 Tr(Z⊤J) s.t. Z≥0, Z⊤1=1, (9)
+247 Z∈Rm×n
+248
+249 with K = (cid:80)v β2S M + λ L + λ Q ⪰ 0,J = (cid:80)v β2A⊤W⊤X S M − λ L . We
+p=1 p p 1 dd 2 p=1 p p p p 1 ad
+250 solveEq.(9)byFISTA(Beck&Teboulle(2009))withgradient∇f(Z) = 2ZK−2Jandstepsize
+251 L≥2λ (K), followed by column-wise Euclidean projection onto the probability simplex ∆ =
+max
+252 {z ∈Rm : z ≥0, 1⊤z =1};seeAlgorithm1.
+253
+Updatingβ: Withothervariablesbeingfixed,theobjectivefunctionforβ is
+p
+254
+255 (cid:88)
+min β2R2, (10)
+256 β≥0,(cid:80)βp=1
+p
+p p
+257
+258 (cid:13) (cid:13)
+259
+whereR
+p
+= (cid:13)(W
+p
+⊤X
+p
+−AZ)S
+p
+M1/2(cid:13)
+F
+. WecanobtaintheoptimalbasedonCauchy-Schwarz
+260 inequalityasβ⋆ = R p −1 .
+261
+p (cid:80)v
+u=1
+Ru −1
+262 UpdatingL H : Werebuildtheanchor-guidedhypergraphfromthecurrentembeddings. Foreach
+samplei,formitslatentcodez (thei-thcolumnofZ);connectitoitsT mostsimilaranchorswith
+263 i
+thelargestz . Constructtheincidencematrix H ∈ {0,1}(n+m)×m. Thenupdatethenormalized
+264 ji
+Laplacian
+265
+266 L = I−D−1/2HD−1H⊤D−1/2, (11)
+H v e v
+267
+268 whereD andD arevertexandedgedegreediagonals.
+v e
+269
+Wesummarizetheoverallprocedureforsolvingtheoptimizationproblem(2)inAlgorithm2.
+5
+========== PAGE 6 ==========
+UnderreviewasaconferencepaperatICLR2026
+270 Algorithm2Alternatingoptimizationfortheproposedmodel
+271
+Input: {X ,S }v , diagonal M,Q, anchor number m, cluster number k; λ ,λ ; T for hyper-
+272 p p p=1 1 2
+graph.
+273
+1: repeat
+274 2: Update{W p }v p=1 bysolving(6);
+275 3: UpdateAbysolving(7);
+276 4: UpdateZbyAlgorithm1;
+277 5: Update{β p }v p=1 bysolving(10);
+278 6: UpdateL H byequation(11)
+279 7: untilrelativechange<ε;
+280 Output: Clusterlabelsfromk-meansonU k (derivedviaSVDofZ)
+281
+282
+283 5 EXPERIMENTS
+284
+285 Inthissection,weevaluateMCAHConsixmulti-viewdatasetsunderthreemissingnesslevelsand
+286 compare it against eight representative baselines. We also report running-time comparisons, abla-
+287 tion studies, convergence analysis, and parameter-sensitivity analyses to demonstrate the model’s
+288 effectivenessandefficiency.
+289
+290 5.1 BASELINESANDDATASETS
+291
+292 Weconductexperimentsonsixmulti-viewdatasets,withspecificdetailsprovidedinTable1.
+293
+294 Table1: GeneralStatisticsofDatasets
+295
+296 Dataset Sample View Class FeatureDimension
+297
+NGs 500 3 5 2000/2000/2000
+298 Caltech101-20 2396 6 20 48/40/254/1984/512/928
+299 BDGP 2500 3 5 1000/500/250
+300 CCV 6773 3 20 20/20/20
+301 Animal 11673 4 50 2689/2000/2001/2000
+302 MNIST 60000 3 10 342/1024/64
+303
+304
+305 MCAHC is compared with the following multi-view clustering approaches: non-anchor-based
+306 clustering methods (BSV(Ng et al. (2001));HCP-IMSC(Li et al. (2022));UOMVSC(Tang et al.
+(2023));SCSL(Liu et al. (2024c))) and anchor-based clustering methods (EMKMC(Yang et al.
+307
+(2023));FastMICE(Huang et al. (2023));FDAGF)(Zhang et al. (2023));MVSC-HFD(Ou et al.
+308
+(2024))).
+309
+310
+311 5.2 RESULTSANDDISCUSSIONS
+312
+Weemploythreewidelyadoptedmetricstoevaluateclusteringresults: Accuracy(ACC),Normal-
+313
+ized Mutual Information (NMI), and Purity (PUR). To mitigate randomness, each experiment is
+314
+repeated 20 times, with the mean and variance reported. Specifically, Tables 2 and 3 present the
+315
+clusteringresultsforallmulti-viewclusteringmethodsunderACC,NMI,andPURmetricsatmiss-
+316 ing rates of 30%, 50%, and 70%. Methods unable to compute on a dataset due to insufficient
+317 memoryaredenotedasN/A.BasedontheclusteringresultsobtainedfromTables2and3,wedraw
+318 thefollowingconclusions:
+319
+320 • MCAHCoutperformedmostcomparisonalgorithmsundervariousmissingratesandeval-
+321 uationmetrics. Forinstance,itconsistentlyachievedthebestperformanceontheNGsand
+322 BDGPdatasets,whileyieldingsecond-bestresultsonCaltech101-20andAnimaldatasets.
+Evenwithamissingrateashighas70%,MCAHCdemonstratedsatisfactoryperformance
+323
+acrossthreemetrics.ThisdemonstratesthatMCAHCeffectivelyaddressestheIMVCtask.
+6
+========== PAGE 7 ==========
+UnderreviewasaconferencepaperatICLR2026
+324 Table2: ClusteringResultsonDatasets
+325
+326 NGs
+Method
+327 30% 50% 70%
+ACC NMI PUR ACC NMI PUR ACC NMI PUR
+328
+BSV 39.07±1.58 19.43±0.87 39.68±1.60 33.15±1.42 13.80±1.39 34.03±1.14 25.74±0.83 6.71±0.75 26.28±0.85
+329 HCP-IMSC 93.40±0.00 80.31±0.00 93.40±0.00 89.00±0.00 71.46±0.00 89.00±0.00 85.10±0.00 60.49±0.00 85.10±0.00
+SCSL 60.77±0.73 42.52±0.10 64.60±0.22 38.72±0.65 39.92±0.22 36.86±0.19 29.11±0.16 38.31±0.11 30.18±0.14
+330 UOMVSC 73.17±0.01 67.02±0.00 73.93±0.00 73.04±0.01 65.81±0.00 72.88±0.00 71.11±0.00 60.84±0.00 70.74±0.00
+EMKMC 45.13±0.00 38.01±0.00 45.15±0.00 44.78±0.00 37.62±0.00 44.76±0.00 42.53±0.00 34.57±0.00 41.30±0.00
+331
+FastMICE 40.42±0.03 18.23±0.09 41.37±0.08 39.23±0.05 16.34±0.07 40.41±0.07 37.23±0.03 14.25±0.17 38.23±0.07
+332 FDAGF 53.33±0.00 34.75±0.00 54.99±0.00 52.93±0.00 33.82±0.00 54.10±0.00 52.82±0.00 33.21±0.00 54.32±0.00
+MVSC-HFD 46.76±6.46 24.01±5.77 47.88±6.24 42.40±2.78 17.87±2.62 42.92±3.21 37.80±2.62 12.38±1.27 38.12±2.80
+333 Ours 94.20±0.00 83.53±0.00 94.20±0.00 91.20±0.00 77.38±0.00 91.20±0.00 87.42±0.09 69.37±0.13 87.42±0.09
+334 Caltech101-20
+Method
+335 30% 50% 70%
+ACC NMI PUR ACC NMI PUR ACC NMI PUR
+336
+BSV 39.71±3.14 53.04±1.05 68.77±1.13 36.86±3.84 49.04±1.68 65.32±1.46 33.01±2.75 43.96±1.06 61.05±1.11
+337 HCP-IMSC 46.44±2.21 50.38±0.99 66.76±0.59 42.66±1.82 50.97±0.96 67.07±0.92 41.13±1.48 50.50±0.66 66.42±0.69
+SCSL 43.84±1.66 57.30±0.68 75.50±0.61 43.39±1.83 55.83±0.57 72.78±0.84 45.05±1.64 52.81±0.73 70.04±0.77
+338 UOMVSC 44.98±0.01 60.17±0.00 75.68±0.07 41.79±0.00 57.48±0.01 72.63±0.00 38.57±0.00 53.79±0.00 68.57±0.02
+EMKMC 30.87±0.00 32.64±0.00 56.12±0.00 28.57±0.00 31.47±0.00 54.01±0.00 27.50±0.00 31.02±0.00 53.45±0.00
+339
+FastMICE 34.27±2.02 59.32±0.86 75.24±0.57 33.50±1.42 57.23±0.31 73.25±0.52 34.50±1.22 53.34±0.23 70.26±0.84
+340 FDAGF 41.22±2.46 49.23±0.07 67.25±2.61 43.12±2.56 50.15±0.00 69.36±1.96 40.49±3.72 48.13±0.02 66..20±2.84
+MVSC-HFD 51.09±3.17 45.63±1.94 64.69±1.79 48.01±2.53 42.81±1.58 63.10±1.81 41.94±3.88 38.25±1.61 58.18±2.33
+341 Ours 55.23±1.99 59.81±0.64 76.34±0.44 55.34±2.42 57.27±0.60 73.34±0.42 51.53±1.99 55.91±0.45 73.72±0.42
+342 BDGP
+Method
+343 30% 50% 70%
+ACC NMI PUR ACC NMI PUR ACC NMI PUR
+344
+BSV 36.22±0.85 21.40±0.92 38.02±0.92 32.88±0.66 16.76±0.71 33.82±0.69 31.42±0.69 14.77±0.75 32.69±0.71
+345 HCP-IMSC 34.28±0.36 12.76±0.02 36.38±0.01 32.44±0.20 12.37±0.04 35.35±0.01 33.25±0.04 11.72±0.02 34.75±0.02
+SCSL 29.08±0.89 9.19±2.69 30.28±0.11 30.89±1.96 6.72±1.94 31.29±1.96 29.69±1.88 4.71±2.54 30.09±1.88
+346 UOMVSC 38.97±0.03 15.56±0.00 41.69±0.01 36.34±0.00 14.24±0.01 39.36±0.04 33.29±0.00 13.97±0.00 35.16±0.00
+EMKMC 31.46±0.00 8.34±0.00 32.76±0.00 31.05±0.00 6.77±0.00 31.34±0.00 28.53±0.00 6.78±0.00 29.21±0.00
+347
+FastMICE 35.05±0.00 12.78±0.00 33.27±0.00 34.05±0.00 12.18±0.00 32.16±0.00 33.14±0.00 11.66±0.00 31.37±0.00
+348 FDAGF 48.65±3.61 25.65±5.05 49.18±2.98 46.38±2.41 25.15±4.64 48.71±2.28 43.04±3.52 22.12±3.17 42.68±0.94
+MVSC-HFD 39.06±1.06 13.37±0.83 39.27±0.87 34.89±2.78 9.77±1.43 35.47±2.91 32.89±2.55 8.26±0.77 33.71±2.17
+349 Ours 50.57±0.05 26.43±0.09 50.83±0.04 48.52±0.05 25.22±0.13 49.06±0.05 46.80±0.01 22.36±0.01 47.32±0.00
+350
+351
+352 • Non-anchor-based clustering methods such as HCP-IMSC and SCSL, fail to operate cor-
+353 rectlyonslightlylargerdatasetslikeMNIST.Incontrast,theproposedMCAHCcanfunc-
+354 tionreliablyinlarge-scalemissingscenarioswhilestillachievingsatisfactoryresults,which
+355 demonstratesMCAHC’srelativelystrongerpracticality.
+356
+357
+358 5.3 TIMECOMPARISON
+359
+360 We present the runtime results of various comparison methods and MCAHC across different
+361 datasets,asshowninFigure2. Itshouldbenotedthattheverticalaxisofthefigureemploysalog-
+arithmic scale to represent runtime, enabling a more intuitive comparison of the efficiency among
+362
+differentmethods. ThefigurerevealsthatMCAHCachievesshorterruntimethanmostcomparison
+363
+methodsacrossthemajorityofmulti-viewdatasets. Forcaseswhereresultscouldnotbeobtained
+364
+duetoinsufficientmemory,thecorrespondinghistogramcolumninthefigureremainsblank. Thus,
+365
+MCAHC not only delivers superior clustering results on diverse datasets but also maintains high
+366
+computationalefficiency.
+367
+368
+369 5.4 ABLATION
+370
+371 Toevaluatethecontributionofthehypergraph(HG)module,wecomparedtwovariants: w/oHG,
+372 whichremovesHGandretainsonlythepoint–anchorbipartitegraph;andHG,ourproposedanchor-
+373 guided hypergraph that models higher-order sample relationships by forming hyperedges around
+374 shared anchors. Experiments across diverse datasets and varying proportions of missing views
+375 demonstrate that HG consistently outperforms the baseline methods on ACC/NMI/PUR metrics.
+376 Theseresultsindicatethathyperedges,byjointlymakesamplesconnectedtothesameanchorpoint,
+better preserve clustering structures while suppressing cross-view imbalance and noise, thereby
+377
+achievingmorerobustandgeneralizableclustering(seeTable4).
+7
+========== PAGE 8 ==========
+UnderreviewasaconferencepaperatICLR2026
+378
+379
+380
+381
+382
+383
+384
+385
+386
+387
+388
+389
+390
+391
+392
+393
+394
+Figure2: Runningtimeondifferentdatasets.
+395
+396
+397
+Table3: ClusteringResultsonDatasets
+398
+399
+CCV
+Method
+400
+30% 50% 70%
+401 ACC NMI PUR ACC NMI PUR ACC NMI PUR
+402 BSV 19.26±0.06 9.86±0.05 17.40±0.08 18.35±0.05 13.90±0.03 20.56±0.04 17.38±0.04 12.88±0.02 19.35±0.03
+HCP-IMSC 10.78±0.07 10.76±0.11 10.67±0.09 10.03±0.09 9.91±0.15 10.15±0.05 9.42±0.07 9.13±0.07 9.95±0.15
+403 SCSL N/A N/A N/A N/A N/A N/A N/A N/A N/A
+UOMVSC 10.91±0.01 10.89±0.04 10.80±0.04 10.21±0.00 10.86±0.01 9.85±0.00 9.45±0.01 9.79±0.02 9.21±0.02
+404 EMKMC 11.25±0.00 5.77±0.00 15.46±0.00 10.84±0.00 5.73±0.00 15.23±0.00 10.44±0.00 2.98±0.00 14.35±0.00
+FastMICE 20.12±0.23 8.23±0.09 21.37±0.08 19.23±0.15 7.34±0.07 20.41±0.07 15.23±0.03 4.25±0.17 18.23±0.07
+405 FDAGF 10.50±1.03 5.97±0.03 19.80±3.65 10.12±3.41 5.56±0.05 19.18±3.36 9.45±2.15 5.16±0.06 18.72±2.78
+406 MVSC-HFD 20.58±0.00 14.41±0.00 23.40±0.00 18.74±0.00 12.89±0.00 21.79±0.00 16.67±0.00 11.13±0.04 19.43±0.00
+Ours 23.25±0.17 16.58±0.04 25.96±0.05 21.63±0.05 15.48±0.04 25.09±0.05 18.25±0.05 13.82±0.07 22.02±0.08
+407
+Animal
+Method
+408
+30% 50% 70%
+409 ACC NMI PUR ACC NMI PUR ACC NMI PUR
+410 BSV 15.32±0.08 10.11±0.04 16.38±0.12 14.69±0.07 9.28±0.05 15.55±0.03 13.58±0.09 7.95±0.09 14.68±0.03
+HCP-IMSC N/A N/A N/A N/A N/A N/A N/A N/A N/A
+411 SCSL N/A N/A N/A N/A N/A N/A N/A N/A N/A
+UOMVSC 13.45±1.79 11.56±3.64 17.78±1.36 12.13±2.13 10.45±2.79 16.42±1.63 10.67±2.31 9.37±1.56 14.41±3.14
+412 EMKMC 11.45±0.00 6.88±0.00 11.32±0.00 10.43±0.00 6.82±0.00 10.29±0.00 11.14±0.00 5.85±0.00 11.28±0.00
+FastMICE 9.08±0.00 8.18±0.00 11.23±0.00 9.18±0.00 8.17±0.00 11.34±0.00 8.87±0.00 7.58±0.00 10.93±0.00
+413 FDAGF 15.71±0.14 9.15±0.25 16.55±0.47 13.67±0.31 7.11±0.14 15.11±0.25 12.52±0.65 6.44±0.23 14.51±0.26
+414 MVSC-HFD 17.60±0.22 13.19±0.18 20.52±0.10 16.13±0.25 11.85±0.20 19.59±0.13 16.15±0.45 11.09±0.46 19.22±0.57
+Ours 17.30±0.00 12.65±0.18 20.56±0.19 16.79±0.07 11.59±0.02 19.85±0.04 16.46±0.01 11.21±0.01 19.38±0.02
+415
+MNIST
+Method
+416
+30% 50% 70%
+417 ACC NMI PUR ACC NMI PUR ACC NMI PUR
+418 BSV 75.88±0.49 74.67±0.19 78.58±0.33 66.49±0.69 65.39±0.27 69.45±0.49 60.69±0.52 58.93±0.22 62.66±0.38
+HCP-IMSC N/A N/A N/A N/A N/A N/A N/A N/A N/A
+419 SCSL N/A N/A N/A N/A N/A N/A N/A N/A N/A
+UOMVSC N/A N/A N/A N/A N/A N/A N/A N/A N/A
+420 EMKMC 71.21±0.30 70.88±0.22 72.32±0.43 70.43±0.23 70.82±0.43 71.29±0.20 70.14±0.00 70.25±0.25 71.18±0.30
+FastMICE 97.45±0.00 96.08±0.00 97.89±0.00 97.53±0.01 95.52±0.00 97.68±0.00 97.24±0.01 95.05±0.00 96.89±0.01
+421 FDAGF 98.64±0.15 96.12±0.47 97.08±0.95 98.23±0.21 95.89±0.11 97.10±0.23 98.05±0.36 95.01±0.24 96.85±0.34
+422 MVSC-HFD 75.88±4.86 74.67±1.92 78.58±3.34 66.50±6.99 65.39±2.77 69.45±4.88 60.69±5.21 58.93±2.19 62.66±3.76
+Ours 98.70±0.00 96.27±0.00 98.42±0.00 98.59±0.00 96.59±0.00 98.42±0.00 98.36±0.00 95.16±0.00 98.32±0.00
+423
+424
+425
+426 5.5 CONVERGENCE
+427
+428 During the iteration process, we plotted the variation curve of the objective function value. As
+429 shown in Figure 3, the objective function value monotonically decreases with increasing iteration
+430 count, typically converging after several iterations. Furthermore, we observed that the algorithm
+exhibits rapid convergence properties, usually reaching a stable state within 20 iterations. These
+431
+findingsundoubtedlyvalidatetheconvergenceofMCAHC.
+8
+========== PAGE 9 ==========
+UnderreviewasaconferencepaperatICLR2026
+432 Table4: HypergraphAblationResults
+433
+434 NGs Caltech101-20 BDGP CCV Animal MNIST
+435 AB MR ACC NMI PUR ACC NMI PUR ACC NMI PUR ACC NMI PUR ACC NMI PUR ACC NMI PUR
+436 w/oHG 30% 90.80 77.44 90.80 51.26 53.48 71.22 48.26 24.32 48.20 21.71 16.17 24.14 15.65 11.62 18.31 98.33 95.43 97.89
+w/HG 94.20 83.53 94.20 55.23 58.51 76.34 50.57 26.43 50.83 23.25 16.58 25.96 17.30 12.65 20.56 98.60 95.87 98.32
+437
+w/oHG 89.40 73.33 89.40 52.01 50.38 69.21 44.31 22.68 45.31 18.35 13.82 21.90 14.83 10.80 17.61 98.21 95.24 97.89
+50%
+438 w/HG 91.20 77.38 91.20 55.34 56.07 73.34 48.52 25.22 49.06 21.63 15.48 25.09 16.79 11.59 19.85 98.49 95.59 98.32
+439 w/oHG 70% 83.60 62.93 83.60 47.56 50.12 70.23 42.98 18.77 43.23 18.08 13.16 21.35 15.35 10.61 16.93 98.12 94.95 97.89
+w/HG 87.42 69.37 87.42 51.53 53.91 73.72 46.80 21.36 47.32 18.25 13.82 22.02 16.46 11.21 19.38 98.36 95.16 98.32
+440
+441
+442
+443
+444
+445
+446
+447
+(a)NGs (b)Caltech101-20 (c)BGDP (d)CCV
+448
+449 Figure 3: The objective value on on different datasets. (a) NGs (b) Caltech101-20 (c) BDGP (d)
+450 CCV.
+451
+452
+453 5.6 PARAMETERSENSITIVITY
+454
+MCAHCincorporatestwohyperparameters,λ andλ ,whichgovernthehypergraphpenaltyterm
+455 1 2
+and the missingness penalty term respectively. This subsection investigates the influence of these
+456
+parametersviaagridsearchmethodundera50%missingnessrate.Specifically,wesettherangefor
+457 λ to10−5,10−2,...,100andtherangeforλ to10−4,10−2,...,101.Wedocumentedthecluster-
+1 2
+458 ingperformanceofMCAHCundervariousparametercombinations,asillustratedinFigure4. The
+459 figureindicatesthattheoptimalvaluesforλ andλ liewithintheranges10−5 to10−2 and10−5
+1 2
+460 to10−1,respectively. ThisphenomenondemonstratesthattheMCAHCweproposeexhibitsstable
+461 performanceacrossawiderangeofparameters,empiricallyvalidatingitsefficiencyandrobustness.
+462
+463
+464
+465
+466
+467
+468
+469
+470 (a)NGs (b)Caltech101-20 (c)BGDP (d)CCV
+471
+Figure 4: ACC with different parameter combinations across different datasets (a) NGs (b)
+472
+Caltech101-20(c)BDGP(d)CCV.
+473
+474
+475
+476 6 CONCLUSION
+477
+478 WeproposeMCAHC,amissing-awareconsensusanchor-guidedhypergraphframeworkforincom-
+479 plete multi-view clustering. By introducing anchor-guided hypergraphs, MCAHC captures high-
+480 orderanchor-samplegroupinteractions. Simultaneously,itincorporatesreweightingmechanismsat
+481 bothsampleandviewlevelstoexplicitlymitigateviewimbalanceandmissingnesswhilesuppress-
+482 ingtheimpactofmissingdataonanchorselection. ThehypergraphLaplacianregularizationterm
+483 furtherenhancescross-viewstructuralconsistencywithoutsacrificingscalabilitydrivenbyanchors.
+ExtensiveexperimentsacrossmultipledatasetsandvaryingmissingnessratesdemonstratethatMC-
+484
+AHCachievesstableperformanceimprovementsandexhibitsstrongrobustnessagainstnoise.
+485
+9
+========== PAGE 10 ==========
+UnderreviewasaconferencepaperatICLR2026
+486 ETHICS STATEMENT
+487
+488 Thispaperdoesnotinvolveanypotentialethicsissues.
+489
+490
+REPRODICIBILITY STATEMENT
+491
+492
+Wehavesubmittedthecodeanddatasetstofacilitatereproductionofourresults.
+493
+494
+495 REFERENCES
+496
+AmirBeckandMarcTeboulle. Afastiterativeshrinkage-thresholdingalgorithmforlinearinverse
+497
+problems. SIAMJournalonImagingSciences,2(1):183–202,2009.
+498
+499 GuoqingChao,YiJiang,andDianhuiChu. Incompletecontrastivemulti-viewclusteringwithhigh-
+500 confidenceguiding. InTheAAAIConferenceonArtificialIntelligence,2024.
+501
+JinChen,HuafuXu,JingjingXue,QuanxueGao,ChengDeng,andZiyuLv.Incompletemulti-view
+502
+clusteringbasedonhypergraph. InformationFusion,117:102804,2025.
+503
+504 Yongyong Chen, Xiaojia Zhao, Zheng Zhang, Youfa Liu, Jingyong Su, and Yicong Zhou. Tensor
+505 learning meets dynamic anchor learning: From complete to incomplete multiview clustering.
+IEEETransactionsonNeuralNetworksandLearningSystems,35(11):15332–15345,2024.
+506
+507
+Xuemei Han, Fei Zhou, Zhenwen Ren, Xueyuan Wang, and Xiaojian You. View-specific anchors
+508 coupledtensorialbipartitegraphlearningforincompletemulti-viewclustering. InformationSci-
+509 ences,664:120335,2024.
+510
+Wen-JueHe,ZhengZhang,andXiaofengZhu.Dual-correlation-guidedanchorlearningforscalable
+511
+incompletemulti-viewclustering.IEEETransactionsonNeuralNetworksandLearningSystems,
+512
+36(9):17336–17349,2025.
+513
+514 Dong Huang, Chang-Dong Wang, and Jian-Huang Lai. Fast multi-view clustering via ensembles:
+515 Towardsscalability,superiority,andsimplicity. IEEETransactionsonKnowledgeandDataEn-
+516 gineering,35(11):11388–11402,2023.
+517
+ZhenglaiLi,ChangTang,XiaoZheng,XinwangLiu,WeiZhang,andEnZhu. High-ordercorrela-
+518
+tionpreservedincompletemulti-viewsubspaceclustering. IEEETransactionsonImageProcess-
+519
+ing,31:2067–2080,2022.
+520
+521 YijieLin,YuanbiaoGou,ZitaoLiu,BoyunLi,JianchengLv,andXiPeng. Completer: Incomplete
+522 multi-viewclusteringviacontrastiveprediction. InProceedingsoftheIEEE/CVFConferenceon
+ComputerVisionandPatternRecognition,pp.11169–11178,2021.
+523
+524 Suyuan Liu, Siwei Wang, Pei Zhang, Kai Xu, Xinwang Liu, Changwang Zhang, and Feng Gao.
+525 Efficient one-pass multi-view subspace clustering with consensus anchors. Proceedings of the
+526 AAAIConferenceonArtificialIntelligence,36(7):7576–7584,2022.
+527
+Suyuan Liu, Ke Liang, Zhibin Dong, Siwei Wang, Xihong Yang, Sihang Zhou, En Zhu, and Xin-
+528
+wangLiu. Learnfromviewcorrelation: Ananchorenhancementstrategyformulti-viewcluster-
+529
+ing. InProceedingsoftheIEEE/CVFConferenceonComputerVisionandPatternRecognition,
+530
+pp.26151–26161,2024a.
+531
+532 SuyuanLiu,QingLiao,SiweiWang,XinwangLiu,andEnZhu.Robustandconsistentanchorgraph
+533 learningformulti-viewclustering. IEEETransactionsonKnowledgeandDataEngineering,36
+534 (8):4207–4219,2024b.
+535
+Suyuan Liu, Junpu Zhang, Yi Wen, Xihong Yang, Siwei Wang, Yi Zhang, En Zhu, Chang Tang,
+536 LongZhao,andXinwangLiu. Sample-levelcross-viewsimilaritylearningforincompletemulti-
+537 viewclustering. InProceedingsoftheAAAIConferenceonArtificialIntelligence,2024c.
+538
+Jianping Mei, Xiangli Li, and YuanjianMo. Dual semi-supervised hypergraphregular multi-view
+539
+nmfwithanchorgraphembedding. Knowledge-BasedSystems,305:112662,2024.
+10
+========== PAGE 11 ==========
+UnderreviewasaconferencepaperatICLR2026
+540
+Andrew Y. Ng, Michael I. Jordan, and Yair Weiss. On spectral clustering: analysis and an algo-
+541 rithm. InProceedingsoftheNeuralInformationProcessingSystems: NaturalandSynthetic,pp.
+542 849–856,2001.
+543
+QiyuanOu,SiweiWang,PeiZhang,SihangZhou,andEnZhu. Anchor-basedmulti-viewsubspace
+544
+clusteringwithhierarchicalfeaturedescent. InformationFusion,106:102225,2024.
+545
+546 Yalan Qin, Guorui Feng, and Xinpeng Zhang. Fast incomplete multi-view clustering by flexible
+547 anchorlearning. InInternationalConferenceonMachineLearning,2025.
+548
+Mengjing Sun, Pei Zhang, Siwei Wang, Sihang Zhou, Wenxuan Tu, Xinwang Liu, En Zhu, and
+549
+ChangjianWang. Scalablemulti-viewsubspaceclusteringwithunifiedanchors. InProceedings
+550
+ofACMInternationalConferenceonMultimedia,pp.3528–3536,2021.
+551
+552 Chang Tang, Zhenglai Li, Jun Wang, Xinwang Liu, Wei Zhang, and En Zhu. Unified one-step
+553 multi-viewspectralclustering. IEEETransactionsonKnowledgeandDataEngineering, 35(6):
+554 6449–6460,2023.
+555
+Siwei Wang, Xinwang Liu, Li Liu, Wenxuan Tu, Xinzhong Zhu, Jiyuan Liu, Sihang Zhou, and
+556
+En Zhu. Highly-efficient incomplete largescale multiview clustering with consensus bipartite
+557
+graph.InProceedingsoftheIEEE/CVFConferenceonComputerVisionandPatternRecognition,
+558 pp.9766–9775,2022a.
+559
+560 Siwei Wang, Xinwang Liu, Xinzhong Zhu, Pei Zhang, Yi Zhang, Feng Gao, and En Zhu. Fast
+parameter-freemulti-viewsubspaceclusteringwithconsensusanchorguidance. IEEETransac-
+561
+tionsonImageProcessing,31:556–568,2022b.
+562
+563 JieWen,ZhengZhang,LunkeFei,BobZhang,YongXu,ZhaoZhang,andJinxingLi. Asurveyon
+564 incompletemultiviewclustering.IEEETransactionsonSystems,Man,andCybernetics:Systems,
+565 53(2):1136–1149,2023.
+566
+Jie Wen, Shijie Deng, Waikeung Wong, Guoqing Chao, Chao Huang, Lunke Fei, and Yong Xu.
+567
+Diffusion-basedmissing-viewgenerationwiththeapplicationonincompletemulti-viewcluster-
+568
+ing. InInternationalConferenceonMachineLearning,2024.
+569
+570 Gehui Xu, Jie Wen, Chengliang Liu, Bing Hu, Yicheng Liu, Lunke Fei, and Wei Wang. Deep
+571 variationalincompletemulti-viewclustering:Exploringsharedclusteringstructures.InTheAAAI
+572 ConferenceonArtificialIntelligence,pp.16147–16155,2024.
+573
+BenYang,XuetaoZhang,ZhonghengLi,FeipingNie,andFeiWang. Efficientmulti-viewk-means
+574
+clusteringwithmultipleanchorgraphs. IEEETransactionsonKnowledgeandDataEngineering,
+575
+35(7):6887–6900,2023.
+576
+577 Shengju Yu, Zhibin Dong, Siwei Wang, Suyuan Liu, KE LIANG, Xinwang Liu, Yue Liu, and
+578 YiZhang. Fromspectrum-freetowardsbaseline-view-free: Double-trackproximitydrivenmulti-
+viewclustering. InForty-secondInternationalConferenceonMachineLearning,2025a.
+579
+580 ShengjuYu,ZhibinDong,SiweiWang,PeiZhang,YiZhang,XinwangLiu,NaiyangGuan,Tiejun
+581 Li,andYiumingCheung.Simpleyeteffectiveincompletemulti-viewclustering:Similarity-level
+582 imputationandintra-viewhybrid-groupprototypeconstruction. InTheThirteenthInternational
+583 ConferenceonLearningRepresentations,2025b.
+584
+ChaoZhang,XiuyiJia,ZechaoLi,ChunlinChen,andHuaxiongLi. Learningcluster-wiseanchors
+585
+formulti-viewclustering. ProceedingsoftheAAAIConferenceonArtificialIntelligence,38(15):
+586
+16696–16704,2024.
+587
+588 HaotianZhang,WeiGuo,RuiyinLiu,QiangYang,XuefeiXiao,JilinLi,GangLei,andGangChen.
+589 Anchor-aware representation learning for multi-view clustering. Neurocomputing, 656:131441,
+590 2025.
+591
+Pei Zhang, Siwei Wang, Liang Li, Changwang Zhang, Xinwang Liu, En Zhu, Zhe Liu, Lu Zhou,
+592
+andLeiLuo.Letthedatachoose:flexibleanddiverseanchorgraphfusionforscalablemulti-view
+593 clustering. InTheAAAIConferenceonArtificialIntelligence,2023.
+11
+========== PAGE 12 ==========
+UnderreviewasaconferencepaperatICLR2026
+594 APPENDIX
+595
+596
+A LLM USAGE
+597
+598
+Weusedalargelanguagemodelforlanguageediting,includingspellingandgrammarchecks.
+599
+600
+601 B SYMBOL SUMMARY
+602
+603 v: thenumberofviews;
+604 n: thenumberofsamples;
+k: thenumberofclusters;
+605
+m: thenumberofanchors;
+606
+d : thefeaturedimensiononviewp;
+607 p
+l: thedimensionoftheconsensussubspace;
+608
+X : thedatamatrixonviewp,d ×n;
+p p
+609
+W : theprojectionmatrixonviewptotheconsensusspace,d ×l;
+p p
+610 A: theconsensusanchormatrix,l×m;
+611 Z: theanchorgraph,m×n;
+612 z : thei-thcolumnofZ,m×1;
+i
+613 β p : theview-weightvector;
+614 s(i): indicatorthatsampleiisobservedinviewp(1)ormissing(0);
+p
+615 S : thediagonalobservationmaskonviewp,n×n;
+p
+616 q : themissingrateofsamplei;
+i
+617 Q: thediagonalmatrixDiag(q i ),n×n;
+618 m i : thesampleweight,e.g.,m i =e−γqi;
+M: thediagonalmatrixDiag(m ),n×n;
+619 i
+γ: thedecaycoefficientcontrollingthemissingnesspenalty;
+620
+H: thehypergraphincidencematrix,(n+m)×m;
+621
+D , D : thevertex-degreeandhyperedge-degreediagonalmatrices;
+622 v e
+L : thenormalizedhypergraphLaplacian,(n+m)×(n+m);
+H
+623
+Z : thesampleembeddingsintheconsensusspace,l×n;
+s
+624 Z : thejointembeddingsofsamplesandanchors,l×(n+m);
+aug
+625 λ , λ : thecoefficientsofthetworegularizers;
+1 2
+626
+627
+628
+C DETAILED DERIVATIONS OF OPTIMIZATION
+629
+630
+Withconstantsλ ,λ ≥0,theproblemis
+631 1 2
+6 6
+6
+3 3
+3
+2 3
+4
+{Wp m }, i A n ,Z,β (cid:88)
+p=
+v
+1
+β p 2(cid:13) (cid:13) (cid:0) W p ⊤X p −AZ (cid:1) S p M2 1(cid:13) (cid:13) 2 F + λ 1 Tr (cid:0) Z aug L H Z⊤ aug (cid:1) + λ 2 ∥ZQ2 1∥2 F .
+635
+636
+1. UPDATEOFW
+p
+637
+WhenfixingallothervariablesunrelatedtoW ,thesubproblemforupdatingW is
+p p
+638
+6 6 3 4 9 0 W p ⊤ m W in p=I (cid:13) (cid:13) (cid:0) W p ⊤X p −AZ (cid:1) S p M2 1(cid:13) (cid:13) 2 F .
+641
+642
+Forafixedp,definetheresidualE
+p
+= (W
+p
+⊤X
+p
+−AZ)S
+p
+M2 1. Usingthepropertiesoftrace,and
+643 S2 p =S p ,M1 2M1 2 =M,
+644 (cid:16) (cid:17)
+645 ∥E p ∥2 F =Tr (W p ⊤X p S p M1 2 −AZS p M2 1)(W p ⊤X p S p M2 1 −AZS p M2 1)⊤
+646 =Tr (cid:0) W⊤X S MX⊤W (cid:1) +Tr (cid:0) AZS MZ⊤A⊤(cid:1)
+p p p p p p
+647
+− 2Tr (cid:0) W⊤X S MZ⊤A⊤(cid:1) .
+p p p
+12
+========== PAGE 13 ==========
+UnderreviewasaconferencepaperatICLR2026
+648 ForfixedA,Z,thesecondtermisconstantinW ,henceminimizing∥E ∥2 isequivalentto
+p p F
+649
+650 max Tr (cid:0) W⊤G (cid:1) , G = X S MZ⊤A⊤.
+p p p p p
+651
+W
+p
+⊤Wp=I
+652 LetthethinSVDbeG =U Σ V⊤. TheorthogonalProcrustessolutiongives
+p p p p
+653
+654 W⋆ =U V⊤.
+p p p
+655
+656 2. UPDATEOFA
+657
+658 Fixing{W p },Z,andβ,thesubproblemforupdatingAis
+659
+v
+6 6 6 6 0 1 A m ⊤A in =I (cid:88) β p 2(cid:13) (cid:13) (cid:0) W p ⊤X p −AZ (cid:1) S p M2 1(cid:13) (cid:13) 2 F .
+p=1
+662
+663 Fromthepreviousexpansion,foreachpwehave
+664
+665 ∥E p ∥2 F =Tr (cid:0) W p ⊤X p S p MX⊤ p W p (cid:1) +Tr (cid:0) AZS p MZ⊤A⊤(cid:1) −2Tr (cid:0) W p ⊤X p S p MZ⊤A⊤(cid:1) .
+666
+Forthesecondterm,usingthecyclicpropertyofthetraceandtheorthogonalityconstraintA⊤A=
+667
+I,weobtain
+668
+669 Tr (cid:0) AZS MZ⊤A⊤(cid:1) =Tr (cid:0) A⊤AZS MZ⊤(cid:1) =Tr (cid:0) ZS MZ⊤(cid:1) ,
+p p p
+670
+which is constant with respect to A. Therefore, discarding the terms independent of A, the opti-
+671
+mizationreducesto
+672
+v v
+673 (cid:88) (cid:16) (cid:88) (cid:17)
+β2∥E ∥2 =−2Tr A⊤ β2W⊤X S MZ⊤ + const.
+674 p p F p p p p
+p=1 p=1
+675
+676 Hence,updatingAisequivalenttosolving
+677
+v
+678 max Tr (cid:0) A⊤P (cid:1) , P = (cid:88) β2W⊤X S MZ⊤.
+p p p p
+679 A⊤A=I
+p=1
+680
+681 Although the augmented representation includes A, the Laplacian quadratic form
+682 λ Tr (cid:0) Z L Z⊤ (cid:1) is in fact invariant with respect to A. To see this, partition the hypergraph
+1 aug H aug
+683 Laplacianoversamplesandanchors:
+684
+(cid:20) (cid:21)
+L L
+685 L = dd da , Z = [AZ, A].
+H L L aug
+686 ad aa
+687 Expandingthetracegives
+688
+689 Tr (cid:0) Z aug L H Z⊤ aug (cid:1) =Tr (cid:0) AZL dd Z⊤A⊤(cid:1) +2Tr (cid:0) AZL da A⊤(cid:1) +Tr (cid:0) AL aa A⊤).
+690
+691 Because A is column-orthonormal (A⊤A = I), applying this to every term above yields that
+692 Tr (cid:0) Z L Z⊤ (cid:1) containsnoA. Consequently, ∂ Tr (cid:0) Z L Z⊤ (cid:1) = 0.Bythesamereasoning,
+aug H aug ∂A aug H aug
+693 thetermλ ∥ZQ1/2∥2 isindependentofAasitdoesnotinvolveAatall.
+2 F
+694
+LetP=UΣV⊤betheSVDofP. TheoptimalsolutionisthengivenbyA⋆ =UV⊤.
+695
+696
+697 3. UPDATEOFZ
+698
+Fixing{W },A,andβ ,theZ-subproblemisaconvexquadraticwithsimplexconstraints:
+699 p p
+700 v
+701 Z≥0 m ,Z i ⊤ n 1=1 (cid:88) β p 2(cid:13) (cid:13)(W p ⊤X p −AZ)S p M1 2 (cid:13) (cid:13) 2 F +λ 1 Tr(Z⊤ aug L H Z aug )+λ 2 ∥ZQ2 1∥2 F .
+p=1
+13
+========== PAGE 14 ==========
+UnderreviewasaconferencepaperatICLR2026
+702 CollectingtheZ-dependentpartofthedatatermviathesameexpansiongives
+703
+v v v
+704 (cid:88) β2∥E ∥2 =Tr (cid:0) ZCZ⊤(cid:1) −2Tr (cid:0) Z⊤A⊤B (cid:1) +const, C= (cid:88) β2S M, B= (cid:88) β2W⊤X S M,
+p p F p p p p p p
+705
+p=1 p=1 p=1
+706
+707 where we used Tr(AZS p MZ⊤A⊤) = Tr(ZS p MZ⊤) (from A⊤A = I) and
+708 −2 (cid:80) p β p 2Tr(W p ⊤X p S p MZ⊤A⊤) = −2Tr(Z⊤A⊤B). For the Laplacian term, with Z aug =
+(cid:20) (cid:21)
+709 L L
+[AZ, A]andL = dd da ,weobtaintheblockwisetraceexpansion
+710 H L ad L aa
+711 Tr (cid:0) Z L Z⊤ (cid:1) =Tr (cid:0) AZL Z⊤A⊤(cid:1) +2Tr (cid:0) AZL A⊤(cid:1) +Tr (cid:0) AL A⊤).
+712 aug H aug dd da aa
+713 sotheZ-dependentcontributionisλ (cid:0) Tr(ZL Z⊤)+2Tr(ZL ) (cid:1) .Themissing-rateregularizer
+1 dd da
+714 satisfies∥ZQ1 2∥2
+F
+=Tr(ZQZ⊤).Puttingpiecestogetheranddiscardingconstantsyields
+715
+716 f(Z)=Tr(ZKZ⊤)−2Tr(Z⊤J), K=C+λ 1 L dd +λ 2 Q, J=A⊤B−λ 1 L ad ,
+717 whereK⪰0sinceC,L ,Q⪰0. ThegradientandaglobalLipschitzconstantare
+dd
+718
+∇f(Z)=2ZK−2J, L≥2λ (K).
+719 max
+720 A projected FISTA scheme proceeds as follows: initialize t = 1 and Z(0) = Z(−1), then for
+0
+721 k =0,1,2,...
+722 (cid:112)
+723 t
+k+1
+= 1+
+2
+1+4t2 k,Y(k) =Z(k)+ t
+t
+k −1(cid:0) Z(k)−Z(k−1)(cid:1) ,Z(cid:101) =Y(k)−
+L
+1(cid:0) 2Y(k)K−2J (cid:1) ,
+724 k+1
+725 Z( :, k j +1) =Π ∆ (cid:0) Z(cid:101):,j (cid:1) forj =1,...,n, ∆={z ∈Rm |z ≥0, 1⊤z =1},
+726
+wheretheEuclideanprojectionΠ ontotheprobabilitysimplexiscomputedcolumnwisebysorting:
+∆
+7
+7
+2
+2
+7
+8 a
+fo
+n
+r
+d
+u
+se
+=
+tθ
+Z(cid:101)
+= :,j
+,
+1
+l
+(cid:0)
+et
+(cid:80)
+µ
+ρ
+beu
+µ
+s
+−
+ort
+1
+e
+(cid:1)
+d
+,
+i
+t
+n
+he
+d
+n
+es
+(
+c
+Π
+end
+(
+i
+u
+n
+)
+g
+)
+o
+=
+rde
+m
+r,
+a
+fi
+x
+n
+{
+d
+u
+ρ
+−
+=
+θ
+m
+,0
+a
+}
+x
+.
+{k : µ
+k
++
+k
+1(cid:0)
+1−
+(cid:80)k
+i=1
+µ
+i
+(cid:1)
+>0}
+729 ρ i=1 i ∆ i i
+730
+731 4. UPDATEOFβ
+732
+Fixing{W },A,andZ,theβ-subproblemis
+733 p
+7 7 3 3 4 5 β≥0 m ,1 i ⊤ n β=1 (cid:88) v β p 2R p 2, R p = (cid:13) (cid:13) (cid:0) W p ⊤X p −AZ (cid:1) S p M2 1(cid:13) (cid:13) F .
+736 p=1
+737 IntroducetheLagrangianL(β,λ,µ)= (cid:80)v β2R2−λ (cid:0)(cid:80)v β −1 (cid:1) − (cid:80)v µ β withmulti-
+p=1 p p p=1 p p=1 p p
+738 pliersλ∈Randµ ≥0.
+p
+739
+For any p with R > 0, optimality yields β > 0 and hence µ = 0, giving 2β R2 −λ = 0 ⇒
+740 p p p p p
+β = λ . Enforcing (cid:80) β =1givesλ= 2 ,andtherefore
+741 p 2R p 2 p p (cid:80)v u=1 Ru −2
+742
+R−2
+743 β⋆ = p , p=1,...,v.
+744 p (cid:80)v u=1 R u −2
+745
+746 5. UPDATEOFL H
+747
+GiventhecurrentZ:
+748
+749 1. Foreachsamplei,takeindicesofitsT mostsimilaranchorsbythelargestentriesofz ;
+j,i
+750 create a hyperedge for each selected anchor j that connects the data vertices. Form the
+751 incidencematrixH∈R(n+m)×E byH =1ifvertexiparticipatesinhyperedgee.
+i,e
+752
+2. Optionallyaddananchorself-edgeforeachanchorvertextostabilizedegrees.
+753
+3. ComputeD =Diag(H1),D =Diag(1⊤H),and
+754 v e
+755 L H =I−D − v 1 2HD− e 1H⊤D v − 2 1 .
+14

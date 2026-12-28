@@ -1,0 +1,14 @@
+{
+  "assets": [
+    {"file": "table2.png", "page": 7,  "bbox": [36, 60, 280, 205],  "label": "Table 2", "description": "UniProt数据集汇总"},
+    {"file": "table3.png", "page": 8,  "bbox": [36, 60, 280, 205],  "label": "Table 3", "description": "基准数据集汇总"},
+    {"file": "table4.png", "page": 10, "bbox": [36, 60, 280, 405],  "label": "Table 4", "description": "UniProt数据集平均聚类性能"},
+    {"file": "table5.png", "page": 10, "bbox": [36, 405, 280, 645], "label": "Table 5", "description": "基准数据集平均聚类性能"},
+    {"file": "table6.png", "page": 11, "bbox": [36, 60, 280, 228],  "label": "Table 6", "description": "UniProt数据集运行时间"},
+    {"file": "table7.png", "page": 11, "bbox": [36, 228, 280, 362], "label": "Table 7", "description": "基准数据集运行时间"},
+    {"file": "fig3.png",   "page": 11, "bbox": [36, 400, 280, 545], "label": "Figure 3", "description": "有无一致性项的聚类精度对比"},
+    {"file": "fig4.png",   "page": 12, "bbox": [36, 60, 280, 260],  "label": "Figure 4", "description": "目标函数收敛曲线"},
+    {"file": "fig5.png",   "page": 12, "bbox": [295, 60, 540, 255], "label": "Figure 5", "description": "λ1与λ2敏感性分析"},
+    {"file": "fig6.png",   "page": 13, "bbox": [36, 60, 280, 280],  "label": "Figure 6", "description": "t-SNE聚类可视化"}
+  ]
+}

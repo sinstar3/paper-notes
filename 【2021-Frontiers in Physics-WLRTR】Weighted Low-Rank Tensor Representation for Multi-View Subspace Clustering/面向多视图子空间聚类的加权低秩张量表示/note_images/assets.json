@@ -1,0 +1,83 @@
+{
+  "source_pdf": "Weighted Low-Rank Tensor Representation for Multi-View Subspace Clustering.pdf",
+  "source_sha256": "40f8811cf5b32ede3b4292aad7ad55c66caee8d52fbb2af9fbdbc4e4f9c14aca",
+  "coordinate_system": "displayed-page PDF points, one-based page numbers",
+  "scale": 3.0,
+  "assets": [
+    {
+      "file": "original-table-1.png",
+      "page": 5,
+      "bbox": [
+        45,
+        240,
+        550,
+        320
+      ],
+      "label": "表 1 · 四个真实多视图数据库的信息",
+      "description": "数据集类别、实例数、簇数与各视图维度（英文原表）",
+      "width": 1515,
+      "height": 240,
+      "sha256": "ea8e5f3738ab759414518abd708785e73b41c295e10196bb612f66a63cecf1e0"
+    },
+    {
+      "file": "original-table-2.png",
+      "page": 5,
+      "bbox": [
+        45,
+        340,
+        550,
+        475
+      ],
+      "label": "表 2 · ORL 数据库上的聚类结果",
+      "description": "10 种方法 × 6 项指标（ACC/NMI/AR/F-score/Precision/Recall），含均值±标准差（英文原表）",
+      "width": 1515,
+      "height": 405,
+      "sha256": "7ce3f1221f887bdcc231ff8fcae7f047fd91a9330834b5273493deeaca596735"
+    },
+    {
+      "file": "original-table-3.png",
+      "page": 6,
+      "bbox": [
+        45,
+        58,
+        550,
+        195
+      ],
+      "label": "表 3 · UCI-3views 数据库上的聚类结果",
+      "description": "10 种方法 × 6 项指标（英文原表）",
+      "width": 1515,
+      "height": 411,
+      "sha256": "d0e52894cc2f0d48c08548717fc62398865ca65a8f7f122a3b7c86288cbee02f"
+    },
+    {
+      "file": "original-table-4.png",
+      "page": 6,
+      "bbox": [
+        45,
+        218,
+        550,
+        355
+      ],
+      "label": "表 4 · BBC4view 数据库上的聚类结果",
+      "description": "10 种方法 × 6 项指标（英文原表）",
+      "width": 1515,
+      "height": 411,
+      "sha256": "15e365fa790a2d3a8399beae84e651f88e5e759030e504270f3d1bda4c663776"
+    },
+    {
+      "file": "original-table-5.png",
+      "page": 6,
+      "bbox": [
+        45,
+        370,
+        550,
+        505
+      ],
+      "label": "表 5 · BBCSport 数据库上的聚类结果",
+      "description": "10 种方法 × 6 项指标（英文原表）",
+      "width": 1515,
+      "height": 405,
+      "sha256": "5f93a7f048614d9e276002f25c96d4d9b20313e37a80cdd25f584d2caa49610b"
+    }
+  ]
+}

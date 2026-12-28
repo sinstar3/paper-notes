@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>基于灵活锚点学习的快速不完整多视图聚类</title>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="katex/katex.min.css">
+<style>
+.content{min-width:0;overflow-wrap:anywhere}
+.content img{max-width:100%;height:auto}
+.content .table-scroll{max-width:100%;overflow-x:auto}
+.content .katex-display{max-width:100%;overflow-x:auto;overflow-y:hidden;padding-bottom:.25em}
+.content h2{scroll-margin-top:54px}
+</style>
+<script defer src="katex/katex.min.js"></script>
+<script defer src="katex/contrib/auto-render.min.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  renderMathInElement(document.querySelector('main'), {
+    delimiters: [{left:'$$',right:'$$',display:true},{left:'\\(',right:'\\)',display:false}],
+    throwOnError: false
+  });
+  const button = document.getElementById('navtoggle');
+  const sidebar = document.getElementById('sidebar');
+  function setOpen(open) {
+    sidebar.classList.toggle('open',open);
+    button.setAttribute('aria-expanded',String(open));
+  }
+  button.addEventListener('click',()=>setOpen(!sidebar.classList.contains('open')));
+  sidebar.querySelectorAll('a').forEach(link=>link.addEventListener('click',()=>setOpen(false)));
+  document.addEventListener('keydown',event=>{if(event.key==='Escape')setOpen(false)});
+});
+</script>
+</head>
+<body>
+<button id="navtoggle" aria-controls="sidebar" aria-expanded="false">☰ 目录</button>
+<nav id="sidebar" aria-label="文章目录"><div class="brand">论文阅读笔记</div><ul><li><a href="#一-主要研究内容">一、主要研究内容</a></li><li><a href="#二-主要贡献">二、主要贡献</a></li><li><a href="#三-主要动机">三、主要动机</a></li><li><a href="#四-具体算法">四、具体算法</a></li><li><a href="#五-实验与结果分析">五、实验与结果分析</a></li><li><a href="#六-总结">六、总结</a></li><li><a href="#来源">来源</a></li></ul></nav>
+<main class="content"><h1>基于灵活锚点学习的快速不完整多视图聚类</h1>
+<h2 id="一-主要研究内容">一、主要研究内容</h2>
+<p>这篇论文解决<strong>大规模不完整多视图数据的快速聚类</strong>问题：同一个样本在部分视图上缺失，同时数据规模大到无法承受 \(n\times n\) 相似矩阵的存储与谱聚类开销。现实中的多视图数据往往既有缺失又有海量样本，已有的不完整多视图方法要么依赖高阶表示、要么依赖全图相似矩阵，空间与时间成本随样本数平方增长。基于锚点的方法通过选取或学习少量锚点把复杂度降到近线性，因而成为可扩展聚类的常用路径。论文指出，已有的锚点类不完整多视图方法仍有两个具体缺口。其一，<strong>锚点选择、图构建与图划分被拆成彼此分离的阶段</strong>：通常先启发式采样锚点、再为每个视图构建锚点图、最后用谱聚类得到划分，多阶段过程既不能充分挖掘视图间互补信息，也难以学到高质量锚点。其二，<strong>很少在对称非负矩阵分解（SNMF）框架内建立锚点图与相似矩阵的关系</strong>：相似矩阵元素刻画样本间相似度，对其做 SNMF 可直接读出划分，但锚点图是 \(m\times n\)，在 \(m\ll n\) 时无法施加对称约束，因此这个关系在锚点模型中一直未被利用。</p>
+<p>论文提出 <strong>FIML</strong>（Fast Incomplete Multi-view clustering by flexible anchor Learning）。它把<strong>图构建、锚点学习、图划分</strong>同时放进一个统一优化问题：以 \(B_p\) 作为投影把第 \(p\) 个视图的互补信息整合进共享锚点图 \(Z\)，用自适应系数 \(\alpha_p\) 平衡各视图贡献；再把 \(Z\) 与 SNMF 的 \(GF\) 对齐，借助正交约束把因子矩阵 \(G\) 约束成具有严格聚类解释的簇质心，\(F\) 直接给出软/硬划分。三部分在同一目标中相互促进，最终用交替算法求解。复杂度近似线性于样本数 \(O(n)\)，可处理 MNIST、Cifar100 等较大数据集。</p>
+<h2 id="二-主要贡献">二、主要贡献</h2>
+<ol>
+<li><strong>统一框架的新视角。</strong> 论文把图构建、锚点学习和图划分视为可相互促进的整体而非分离问题，三者同时进入一个目标函数。这与先采样锚点、再构图、最后谱聚类的多阶段流程形成对照。消融研究（表 6）直接检验这一设计：在 ORL 上，统一方式 ACC = 78.84%，分离方式 ACC = 70.60%，相差 8.24 个百分点。</li>
+<li><strong>锚点图与 SNMF 的关系建模。</strong> 在 \(m\ll n\) 时锚点图 \(Z\in\mathbb R^{m\times n}\) 不能对称，论文因此移除对 \(Z\) 的对称约束，把 \(Z\) 与 SNMF 的相似矩阵关联：\(Z\) 的每个元素刻画锚点与原始样本之间的相似度，对 \(Z\approx GF\) 做分解即可直接得到簇分配 \(F\)，无需额外的谱聚类阶段。这是锚点图与对称相似矩阵的主要区别所在。</li>
+<li><strong>带严格聚类解释的因子约束与自适应权。</strong> 通过在实际基上施加 \(G^\top G=I\) 的正交约束，把 \(G\) 约束为簇质心矩阵，使因子具有严格聚类解释；视图权重 \(\alpha_p\) 由 Cauchy–Schwarz 不等式导出闭式解 \(\alpha=\delta/\sum_p\delta_p\)，其中 \(\delta_p=1/\kappa_p\)，\(\kappa_p\) 为第 \(p\) 视图的重构误差。</li>
+<li><strong>近线性复杂度与实证验证。</strong> 总复杂度 \(O((m^2d+mnd+mnk+mk^2)t)\)，在 \(n\gg m,k\) 时近似 \(O(n)\)。论文在六个数据集（ORL、NGs、WebKB、STL10、MNIST、Cifar100）上与十种不完整多视图方法比较，并在运行时间、消融和收敛曲线上给出支撑。表 5 中 FIML 在 MNIST 上耗时 18.40 秒、Cifar100 上 35.00 秒，均低于可运行的对比方法 FIMVC-VIA（20.20 秒、47.00 秒）。</li>
+</ol>
+<h2 id="三-主要动机">三、主要动机</h2>
+<ol>
+<li><strong>多阶段锚点流程浪费互补信息且锚点质量受限。</strong> 现有方法先为不同视图分别选锚点再构图，不同视图间的互补信息无法充分挖掘，且需要额外步骤获得共享图，随后还要谱聚类。这些阶段彼此独立，不能协同优化。论文由此把三者整合进一个问题，让锚点、图和划分共同学习。</li>
+<li><strong>锚点图无法直接对称，但相似矩阵分解能直接给出划分。</strong> SNMF 中相似矩阵 \(S\approx FF^\top\) 的分解天然产生划分，但锚点图 \(Z\in\mathbb R^{m\times n}\) 在 \(m\ll n\) 时不能对称。与其放弃 SNMF 路径回到谱聚类，论文选择移除 \(Z\) 的对称约束，把 \(Z\) 当作锚点—样本相似矩阵，对 \(Z\approx GF\) 分解。这样既保留锚点的低复杂度，又获得 SNMF 的直接聚类解释。</li>
+<li><strong>需要给因子矩阵严格解释并平衡视图。</strong> 若不对 \(G\) 约束，SNMF 的因子缺乏明确聚类含义。论文用正交约束 \(G^\top G=I\) 让 \(G\) 的列成为正交簇质心，\(F\) 成为行和为一的簇指示；同时用自适应 \(\alpha_p\) 让重构贡献大的视图获得更高权重，避免手工设定视图权重。</li>
+</ol>
+<h2 id="四-具体算法">四、具体算法</h2>
+<p><strong>输入</strong>：多视图不完整数据 \(\{X_p\}_{p=1}^v\)，其中 \(X_p\in\mathbb R^{d_p\times n_p}\) 为第 \(p\) 视图可用样本；指示矩阵 \(A_p\in\{0,1\}^{n\times n_p}\) 标记缺失样本；锚点数 \(m\)、簇数 \(k\)、权衡参数 \(\lambda\)。<br />
+<strong>输出</strong>：簇分配 \(F\in\mathbb R^{k\times n}\)，据其列的最大值读出 \(n\) 个样本的聚类标签。</p>
+<p><a href="review/note/images/original-figure-1.png"><img src="review/note/images/original-figure-1.png" alt="图 1 · FIML 整体框架" /></a></p>
+<p><em>图 1 · FIML 整体框架。图构建、锚点学习和图划分在一个统一框架中联合建模；\(B_p\) 为锚点引导的投影，\(A_p\) 为缺失指示，\(Z\) 为共享锚点图，\(G\)、\(F\) 分别为质心矩阵与簇分配。</em></p>
+<h3 id="1-模型">1 模型</h3>
+<h4 id="1-1-核心符号">1.1 核心符号</h4>
+<div class="table-scroll"><table>
+<thead>
+<tr>
+<th>符号</th>
+<th>含义与维度</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>\(v,d_p,n_p\)</td>
+<td>视图数、第 \(p\) 视图的特征维度、该视图可用样本数</td>
+</tr>
+<tr>
+<td>\(n,m,k\)</td>
+<td>总样本数、锚点数（\(m\ll n\)）、簇数</td>
+</tr>
+<tr>
+<td>\(X_p\in\mathbb R^{d_p\times n_p}\)</td>
+<td>第 \(p\) 视图可用样本，列为样本</td>
+</tr>
+<tr>
+<td>\(A_p\in\{0,1\}^{n\times n_p}\)</td>
+<td>缺失指示；\(X_pA_p\) 为第 \(p\) 视图对齐到统一样本轴后的可用数据</td>
+</tr>
+<tr>
+<td>\(B_p\in\mathbb R^{d_p\times m}\)</td>
+<td>投影（锚点引导），列正交 \(B_p^\top B_p=I\)</td>
+</tr>
+<tr>
+<td>\(Z\in\mathbb R^{m\times n}\)</td>
+<td>共享锚点图，非负且列和为一 \(Z^\top\mathbf 1=1\)</td>
+</tr>
+<tr>
+<td>\(G\in\mathbb R^{m\times k},F\in\mathbb R^{k\times n}\)</td>
+<td>质心矩阵（\(G^\top G=I\)）与簇分配（列和为一）</td>
+</tr>
+<tr>
+<td>\(\alpha\in\mathbb R^v\)</td>
+<td>视图权重，\(\alpha^\top\mathbf 1=1\)</td>
+</tr>
+</tbody>
+</table></div>
+<h4 id="1-2-锚点图学习与视图加权-式-1">1.2 锚点图学习与视图加权（式 1）</h4>
+<p>论文从&quot;多视图采样自同一潜在空间、锚点在该空间中一致&quot;的假设出发，学习投影 \(B_p\) 作为共识锚点引导，把各视图互补信息整合进共享锚点图 \(Z\)：</p>
+<p>$$
+\min_{\alpha,Z,\{B_p\}}\ \sum_{p=1}^{v}\alpha_p^2\|X_pA_p-B_pZA_p\|_F^2,\quad
+\mathrm{s.t.}\ \alpha^\top\mathbf 1=1,\ B_p^\top B_p=I,\ Z\ge 0,\ Z^\top\mathbf 1=1 .
+$$</p>
+<p>其中 \(\alpha_p^2\) 由对共享锚点图的贡献学习得到。由于 \(Z\) 是 \(m\times n\)，可把它与 SNMF 的相似矩阵（空间复杂度 \(O(n^2)\)）关联以直接得到划分。注意 \(Z\) 在 \(m\ll n\) 时不能对称，因此这里<strong>去掉了对称约束</strong>——这是锚点图与 SNMF 相似矩阵的关键区别。</p>
+<h4 id="1-3-SNMF-与簇分配-式-2-3">1.3 SNMF 与簇分配（式 2–3）</h4>
+<p>引入质心矩阵 \(G\) 和簇分配 \(F\)，对锚点图做对称形式的非负分解：</p>
+<p>$$
+\min_{G,F}\ \|Z-GF\|_F^2,\quad
+\mathrm{s.t.}\ G^\top G=I,\ F_{ij}\in\{0,1\},\ \sum_{i=1}^k F_{ij}=1,\ \forall j .
+$$</p>
+<p>其中若第 \(j\) 个样本不属于第 \(i\) 个簇则 \(F_{ij}=0\)，否则为 \(1\)。正交约束 \(G^\top G=I\) 引导学得具有严格聚类解释的因子矩阵。把划分信息并入统一目标（式 3）：</p>
+<p>$$
+\min_{G,F,\alpha,Z,\{B_p\}}\ \sum_{p=1}^{v}\alpha_p^2\|X_pA_p-B_pZA_p\|_F^2+\lambda\|Z-GF\|_F^2,
+$$</p>
+<p>约束同式 1 与式 2。\(\lambda&gt;0\) 平衡两项。图构建、锚点学习和图划分由此在同一目标中相互促进。</p>
+<h3 id="2-求解步骤-交替算法-算法-1">2 求解步骤（交替算法，算法 1）</h3>
+<p><strong>（1）更新 \(\{B_p\}\)（式 4–5）。</strong> 固定其余变量，目标化为带正交约束的最大化 \(\max_{B_p}\mathrm{Tr}(B_p\Lambda_p)\)，其中 \(\Lambda_p=(X_p\otimes H_p)Z^\top\)，\(\otimes\) 为 Hadamard 积，\(H_p=\mathbf 1_{d_p}a_p\)，\(a_{p,j}=\sum_{l=1}^{n_p}A_{p,l,j}\)。对 \(\Lambda_p\) 做 SVD，取左右前 \(m\) 个奇异向量之积 \(B_p=\Xi_m\Psi_m^\top\) 为最优解——这是正交 Procrustes 问题的标准闭式解。</p>
+<p><strong>（2）更新 \(Z\)（式 6–11）。</strong> 固定其余变量，问题为 \(\min_Z\sum_p\alpha_p^2\|X_pA_p-B_pZA_p\|_F^2+\lambda\|Z-GF\|_F^2\)，约束 \(Z\ge 0,\ Z^\top\mathbf 1=1\)。移除无关项后可逐列求解，每列是一段受单纯形约束的二次问题：</p>
+<p>$$
+\min_{z_i}\|z_i-y_i\|_F^2,\quad \mathrm{s.t.}\ z_i\ge 0,\ z_i^\top\mathbf 1=1 .
+$$</p>
+<p>其拉格朗日函数 \(L=\|z_i-y_i\|_F^2-\gamma_i^\top z_i-\sigma_i(z_i^\top\mathbf 1-1)\) 的 KKT 条件给出闭式解</p>
+<p>$$
+z_i=\max(y_i+\sigma_i\mathbf 1,0),\qquad \sigma_i=\frac{1+y_i^\top\mathbf 1}{m}.
+$$</p>
+<p>其中 \(y_i^\top=\sum_p\alpha_p^2 H_{p,i,j}X_{p,:,i}^\top B_p/\lambda+\sum_p\alpha_p^2 H_{p,i,j}\)，且 \(Q_p=A_pA_p^\top\)。这是 Euclidean 投影到概率单纯形的标准形式。</p>
+<p><strong>（3）更新 \(G\)（式 12–13）。</strong> 固定其余变量，\(\min_G\lambda\|Z-GF\|_F^2\) 且 \(G^\top G=I\) 化为 \(\max_G\mathrm{Tr}(G^\top J)\)，\(J=ZF^\top\)。对 \(J=U_J\Sigma_JV_J^\top\) 做 SVD，最优解 \(G=U_JV_J^\top\)。这是与更新 \(B_p\) 同构的正交 Procrustes 解。</p>
+<p><strong>（4）更新 \(F\)（式 14–16）。</strong> 固定其余变量，按列独立求解 \(\min_{F_{:,j}}\lambda\|Z_{:,j}-GF_{:,j}\|^2\)，约束 \(F_{:,j}\in\{0,1\}^k\)、\(\|F_{:,j}\|_1=1\)。最优行为</p>
+<p>$$
+i^*=\arg\min_i\|Z_{:,j}-G_{:,i}\|^2 .
+$$</p>
+<p>即每个样本被分配到与其锚点表示最接近的簇质心——簇分配由质心与对象共同决定，这是直接读出的硬划分。</p>
+<p><strong>（5）更新 \(\alpha\)（式 17–18）。</strong> 固定其余变量，\(\min_\alpha\sum_p\alpha_p^2\kappa_p\) 且 \(\alpha^\top\mathbf 1=1,\ \alpha\ge 0\)，其中 \(\kappa_p=\|X_pA_p-B_pZA_p\|_F^2\)。由 Cauchy–Schwarz 不等式得闭式解</p>
+<p>$$
+\alpha=\frac{\delta}{\sum_{p=1}^{v}\delta_p},\qquad \delta_p=\frac{1}{\kappa_p}.
+$$</p>
+<p>重构误差越小的视图获得越大的权重。</p>
+<p><strong>（6）停止与输出。</strong> 论文以算法 1 规定重复上述五步至收敛，最终输出 \(F\)。收敛曲线（图 8）显示目标函数随迭代单调下降并在若干次迭代后趋稳。</p>
+<h3 id="3-计算复杂度">3 计算复杂度</h3>
+<p>一轮迭代中，更新 \(B_p\) 为 \(O(m^2d+mnd)\)，更新 \(\alpha\) 为 \(O(mnd)\)，更新 \(Z\) 为 \(O(mnd)\)，更新 \(F\) 为 \(O(mnk)\)，更新 \(G\) 为 \(O(mk^2)\)。总复杂度 \(O((m^2d+mnd+mnk+mk^2)t)\)，\(t\) 为迭代次数。当 \(n\gg m,k\) 时，主要项随 \(n\) 线性增长，即近似 \(O(n)\)，这是 FIML 可扩展到大规模数据集的原因。</p>
+<h2 id="五-实验与结果分析">五、实验与结果分析</h2>
+<h3 id="1-实验设置">1 实验设置</h3>
+<p>论文在六个数据集上比较：ORL、 news groups（NGs）、WebKB、STL10、MNIST、Cifar100，其中包含大规模数据集以检验可扩展性与运行时间。对比方法十种：BSV、MIC、MKKM-IK、DAIMC、APMC、PIC、EEIMVC、V³H、IMVC-CBG、FIMVC-VIA。指标为 ACC、NMI、F1-score、Purity；每个算法重复 20 次报告均值与标准差。对比方法参数按推荐值设置，硬件为 AMD Ryzen 5 六核 3.60 GHz。参数搜索：\(\lambda\in\{0.001,0.1,1,10,100,1000\}\)，\(m\in\{k,2k,3k,5k,7k\}\)。</p>
+<p><a href="review/note/images/original-table-1.png"><img src="review/note/images/original-table-1.png" alt="表 1 · 六个数据集上基于 ACC 的聚类性能" /></a></p>
+<p><em>表 1 · 六个数据集上基于 ACC（%）的聚类性能，&quot;N/A&quot; 表示内存不足。原文页码 7。</em></p>
+<h3 id="2-主结果">2 主结果</h3>
+<p>表 1–表 4 给出四个指标的详细结果；在 ACC 上，FIML 在六个数据集均为最优：ORL 78.84%、NGs 91.40%、WebKB 93.00%、STL10 78.30%、MNIST 98.90%、Cifar100 99.50%。以 ORL 为例，FIML 的 ACC 78.84% 相比 PIC 的 69.00% 高 9.84 个百分点，论文据此说明统一框架中三部分的相互促进。在 NGs 上，FIML 的 ACC 91.40% 相比 DAIMC 的 89.50% 高约 1.9 个百分点。在较大数据集 MNIST 与 Cifar100 上，多数对比方法因内存不足（N/A）无法给出结果，而 FIML 仍可运行并取得最优 ACC。图 4–图 7 进一步在多个缺失率下比较 ACC、NMI、F1、Purity，论文报告 FIML 在不同缺失率下均保持竞争力。需要指出，这些增益并非在所有数据集/指标上都同等明显，结论应结合具体设置阅读。</p>
+<h3 id="3-运行时间">3 运行时间</h3>
+<p><a href="review/note/images/original-table-5.png"><img src="review/note/images/original-table-5.png" alt="表 5 · 各方法在不同数据集上的运行时间" /></a></p>
+<p><em>表 5 · 各方法在不同数据集上的运行时间（秒），&quot;N/A&quot; 表示内存不足。原文页码 8。</em></p>
+<p>表 5 显示，FIML 在 ORL 上 0.30 秒、NGs 0.25 秒、WebKB 0.24 秒，与最快方法接近；在 STL10 上 5.50 秒、MNIST 18.40 秒、Cifar100 35.00 秒，均低于可运行的对比方法 FIMVC-VIA（6.20、20.20、47.00 秒）。论文指出部分方法在小数据集上更快（如 EEIMVC），但在大规模数据集上不如 FIML；DAIMC、IMVC-CBG 等在 Cifar100 上耗时 25200、815 秒，凸显锚点统一框架的效率优势。同时，维度更大的数据集在规模相近时需要更多时间（如 IMVC-CBG 在 Cifar100 比 MNIST 更慢）。</p>
+<h3 id="4-消融研究">4 消融研究</h3>
+<p>表 6 比较&quot;分离&quot;与&quot;统一&quot;两种方式：先学锚点构图再单独做图划分（分离）对比三者整合（统一）。统一方式在全部数据集和指标上均优。例如 ACC：ORL 70.60%→78.84%、NGs 82.45%→91.40%、WebKB 82.00%→93.00%、STL10 71.40%→78.30%、MNIST 84.60%→98.90%、Cifar100 90.40%→99.50%。这直接支持&quot;统一框架优于分离流程&quot;的设计主张。</p>
+<h3 id="5-参数研究与收敛">5 参数研究与收敛</h3>
+<p>图 2、图 3 在 NGs 和 ORL 上研究 \(m\) 与 \(\lambda\)：论文报告 \(\lambda=1\) 时在各数据集上普遍更优，且结果对 \(\lambda\) 变化相对稳定；在相同 \(\lambda\) 下锚点数 \(m\) 对性能影响较小。图 8 在 ORL、NGs、WebKB 上给出目标函数随迭代的曲线，显示单调下降并在若干迭代后趋稳，为交替算法的收敛提供经验证据。论文未给出完整的理论收敛性证明。</p>
+<h2 id="六-总结">六、总结</h2>
+<ol>
+<li><strong>统一框架是核心设计。</strong> FIML 把图构建、锚点学习和图划分放进一个目标函数，使三者相互促进。消融研究（表 6）在六个数据集上一致显示统一方式优于分离流程，ORL 的 ACC 相差 8.24 个百分点。</li>
+<li><strong>锚点图与 SNMF 的关系绕开了对称限制。</strong> 在 \(m\ll n\) 时移除 \(Z\) 的对称约束，把 \(Z\) 当作锚点—样本相似度，对 \(Z\approx GF\) 分解直接读出划分 \(F\)，避免额外的谱聚类阶段。正交约束 \(G^\top G=I\) 赋予因子严格聚类解释。</li>
+<li><strong>近线性复杂度支撑大规模应用。</strong> 总复杂度近似 \(O(n)\)，使 FIML 能在 MNIST、Cifar100 上运行并取得最优结果，而多种对比方法在这些数据集上因内存不足无法运行；表 5 的运行时间也显示其效率优势。</li>
+<li><strong>求解以闭式更新为主。</strong> 五个变量（\(B_p,Z,G,F,\alpha\)）的更新除逐列单纯形投影外均为 SVD 或闭式解，易于实现。收敛曲线给出经验证据，但完整理论收敛性仍待建立。</li>
+</ol>
+<h2 id="来源">来源</h2>
+<ul>
+<li>Yalan Qin, Guorui Feng, and Xinpeng Zhang. 2025. <em>Fast Incomplete Multi-view Clustering by Flexible Anchor Learning</em>. In Proceedings of the 42nd International Conference on Machine Learning (ICML 2025), PMLR 267. <a href="https://proceedings.mlr.press/v267/qin25b.html">PMLR</a>.</li>
+</ul>
+
+</main>
+</body>
+</html>

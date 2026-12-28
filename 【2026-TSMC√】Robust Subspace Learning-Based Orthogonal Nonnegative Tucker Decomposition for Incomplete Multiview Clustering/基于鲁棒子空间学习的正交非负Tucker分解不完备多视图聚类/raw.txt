@@ -1,0 +1,1572 @@
+
+========== PAGE 1 ==========
+This article has been accepted for inclusion in a future issue of this journal. Content is final as presented, with the exception of pagination.
+IEEETRANSACTIONSONSYSTEMS,MAN,ANDCYBERNETICS:SYSTEMS 1
+Robust Subspace Learning-Based Orthogonal
+Nonnegative Tucker Decomposition for
+Incomplete Multiview Clustering
+Jingfeng Su , Hangjun Che , Senior Member, IEEE, You Zhao , Deqiang Ouyang ,
+Xing He , Member, IEEE, Man-Fai Leung , Senior Member, IEEE, and Shiping Wen , Senior Member, IEEE
+Abstract—Incomplete multiview clustering (IMVC) has NOMENCLATURE
+recently garnered significant attention, aiming to complete and (cid:107)·(cid:107) Frobenius norm, (cid:107)A(cid:107) = q P A2 .
+partition samples with missing data. Most existing IMVC meth- F F i,j i,j
+ods utilize matrix decomposition to obtain a low-dimensional (cid:107)·(cid:107) l - norm, (cid:107)A(cid:107)
+=P
+(cid:107)A(:, j)(cid:107) .
+2,1 2,1 2,1 j 2
+representationtoperformclusteringtasks.However,thesemeth- (cid:107)·(cid:107)(cid:126) Nuclearnorm,thesumofsingularvalues.
+ods often ignore high-order relationships across views, and the
+A⊗B Kronecker product of A and B.
+obtained representation is not discriminative. To address the
+A(cid:12)B Hadamard product of A and B.
+above issues, this article proposes an IMVC method based on
+orthogonal nonnegative Tucker decomposition (ONTD) named N Total number of samples.
+SONTDML.Specifically,incompletesubspacelearningisutilized H Total number of views.
+to get robust self-expressive representations. In addition, a d Feature dimension of the hth view.
+h
+stacked self-expressive tensor is constrained by a tensor nuclear
+N Number of missing samples in the hth
+norm to preserve the low-rank property. Meanwhile, Tucker h
+view.
+decomposition is employed on the self-expressive tensor, and the
+orthogonal constraint is imposed on the Kronecker product of A(h) ∈Rdh×Nh Completed data matrix of the hth view.
+two factor matrices to obtain a discriminative low-dimensional P(h) ∈RNh×N Index matrix for the hth view.
+representation. Then, an iterative algorithm is designed to solve Z(h) ∈Rdh×N Self-expressive matrix for hth view.
+the proposed model, the computational complexity and conver- E(h) ∈Rdh×N Reconstruction error matrix of the hth
+gence are analyzed theoretically. Comprehensive experiments on
+seven benchmark datasets under different missing rates verify view.
+the effectiveness and superiority of the proposed SONTDML S(h) ∈RN×N Similarity matrix of the hth view.
+compared with several state-of-the-art methods. G ∈Rm1×m2×m3 Core tensor of Tucker decomposition.
+Index Terms—Incomplete multiview clustering, orthogonal
+U∈RN×m1 First factor matrix of Tucker
+nonnegative Tucker decomposition, self-expressive learning, ten- decomposition.
+sor nuclear norm. V ∈RN×m2 Second factor matrix of Tucker
+decomposition.
+W ∈RH×m3 Third factor matrix of Tucker
+Received 21 January 2026; revised 29 April 2026 and 16 June 2026; decomposition.
+accepted18July2026.ThisworkwassupportedinpartbytheNationalNat-
+uralScienceFoundationofChinaunderGrant62476229,inpartbytheNew
+ChongqingInnovativeYoungTalentsProgramunderGrantCSTB2024NSCQ- I. INTRODUCTION
+QCXMX0016, in part by the Fundamental Research Funds for the Central
+Universities under Grant SWU-KF25003, in part by the Natural Science WITH the widespread availability of multimodal and
+Foundation of Sichuan Province under Grant 2026NSFSC0443, in part by heterogeneous data, multiview clustering (MVC) has
+theNaturalScienceFoundationofChongqingunderGrantCSTB2024NSCQ-
+attracted considerable attention in recent years. Compared
+LZX0083,andinpartbytheScienceandTechnologyResearchProgramof
+ChongqingMunicipalEducationCommissionunderGrantKJQN202200207 with traditional single-view clustering methods [1], MVC
+andGrantKJQN202400203.(Correspondingauthor:HangjunChe.) can exploit complementary and consensus information from
+Jingfeng Su, Hangjun Che, You Zhao, and Xing He are with the College
+multiple views. In [2], a fusion framework of multiview
+ofElectronicandInformationEngineering,SouthwestUniversity,Chongqing
+400700, China (e-mail: sjf333@email.swu.edu.cn; hjche123@swu.edu.cn; learning, k-means, and discrete cluster labels is proposed.
+zy20236048@swu.edu.cn;hexingdoc@swu.edu.cn). To overcome the information compression caused by low-
+Deqiang Ouyang is with the College of Computer Science, Chongqing
+dimensional projection of data, Zhang et al. [3] propose a
+University,Chongqing400044,China(e-mail:deqiangouyang@cqu.edu.cn).
+Man-FaiLeungiswiththeSchoolofComputingandInformationScience, collaborative embedding learning via tensor (CELT) method
+Faculty of Science and Engineering, Anglia Ruskin University, CB1 1PT by concurrently learning intra-view affinity graphs derived
+Cambridge,U.K.(e-mail:man-fai.leung@aru.ac.uk).
+from the original space. Xu et al. [4] propose a new method
+ShipingWeniswiththeUniversityofTechnologySydney,Ultimo,NSW
+2007,Australia(e-mail:shiping.wen@uts.edu.au). that breaks through the limitations of traditional multiview
+This article has supplementary material provided by the graph structure and directly mines the high-order correlations.
+authors and color versions of one or more figures available at
+https://doi.org/10.1109/TSMC.2026.3717430. Zhangetal.[5]designamultiviewembeddingmoduleandthe
+DigitalObjectIdentifier10.1109/TSMC.2026.3717430 consensus centroid module to improve the clustering quality.
+2168-2216©2026IEEE.Allrightsreserved,includingrightsfortextanddatamining,andtrainingofartificialintelligenceand
+similartechnologies.Personaluseispermitted,butrepublication/redistributionrequiresIEEEpermission.
+Seehttps://www.ieee.org/publications/rights/index.htmlformoreinformation.
+Authorized licensed use limited to: SOUTHWEST JIAOTONG UNIVERSITY. Downloaded on October 13,2026 at 11:13:18 UTC from IEEE Xplore. Restrictions apply.
+========== PAGE 2 ==========
+This article has been accepted for inclusion in a future issue of this journal. Content is final as presented, with the exception of pagination.
+2 IEEETRANSACTIONSONSYSTEMS,MAN,ANDCYBERNETICS:SYSTEMS
+Most existing MVC methods assume that all samples are complex corruptions, thereby restricting the robustness of the
+available in every view [6], [7], [8]. However, in real-world learned representations. Third, existing methods often pay
+applications,dataincompletenessisunavoidableduetohuman insufficient attention to enhancing the discriminative power
+factors, sensor failures, or equipment malfunctions. Conse- of subspace representations, which may negatively affect the
+quently, missing samples lead to significant information loss, quality of the final clustering results.
+making it difficult for traditional MVC methods to effectively To address the aforementioned challenges, we propose a
+learn the underlying clustering structure from incomplete novelIMVCframeworktermedSONTDML,whichseamlessly
+multiview data [9]. This issue poses a significant challenge integrates subspace learning, orthogonal nonnegative Tucker
+to incomplete MVC (IMVC) [10], [11], [12], [13], [14]. decomposition, and manifold learning into a unified frame-
+In recent years, IMVC has attracted increasing attention, work. Furthermore, Tucker decomposition is employed on the
+and numerous methods have been proposed to address the self-expressive tensor Z to explicitly model the higher order
+challengescausedbyincompleteobservations.Thesemethods correlations among multiple views. By jointly exploiting the
+have achieved promising clustering performance on various core tensor G and factor matrix V, a consensus representation
+benchmark datasets [15], [16], [17], [18], [19], [20], [21]. can be learned. To preserve the intrinsic low-rank structure of
+ExistingIMVCmethodscanbebroadlycategorizedintothree the tensor, the tensor nuclear norm (cid:107)Z(cid:107)(cid:126) is incorporated as a
+groups: kernel-based methods, subspace-based methods, and regularization term. Moreover, the l -norm is introduced to
+2,1
+nonnegative matrix factorization (NMF)-based methods. improverobustnessagainstnoiseandoutliers,whileanorthog-
+Kernel-based methods address IMVC by exploiting the onality constraint is imposed to enhance the discriminative
+nonlinear relationships among samples in a high-dimensional powerofthelearnedrepresentation.Theoverallframeworkof
+feature space. Specifically, each view is transformed into the proposed SONTDML is illustrated in Fig. 1.
+an incomplete kernel matrix, based on which a consensus In summary, the primary contributions are as follows.
+representation can be learned for clustering. Zhang et al. 1) A novel IMVC framework (SONTDML) is proposed
+[15] incorporate kernel learning into an incomplete subspace that discovers the high-order relationships among views
+clustering framework and employ low-rank regularization to to obtain a discriminative representation.
+capture the latent correlations between observed and missing 2) A self-expressive matrix of each view is obtained via
+samples. Wu et al. [16] further propose a kernel tensor subspace learning and stacked as a self-expressive ten-
+framework to characterize cross-view dependencies. sor. A tensor nuclear norm is imposed to preserve the
+Subspace-based methods constitute one of the most widely low-rank properties for enhancing the robustness of
+studied categories in IMVC, owing to their effectiveness representation.
+in uncovering the underlying low-dimensional structure of 3) To obtain a more discriminative low-dimensional repre-
+data. By exploiting the self-expressiveness property and sentation,anovelorthogonalityconstraintisimposedon
+subspace structures, these methods can effectively integrate the Kronecker product of Tucker factor matrices.
+complementary information from incomplete views and learn The rest of this article is structured as follows. Section II
+discriminative consensus representations. For instance, Zhong introducesnotationsandrelatedwork.SectionIIIdescribesthe
+andPun[17]jointlyoptimizesimilaritygraphlearning,Lapla- proposed SONTDML model, and the optimization procedure
+cian embedding, and discrete cluster indicator learning within is depicted in Section IV. Section V provides experimental
+a unified framework. Deng et al. [18] further incorporate results and analyses. The conclusion is given in Section VI.
+graph regularization into consensus representation learning
+to preserve the intrinsic geometric structure of the data and
+II. NOTATIONSANDRELATEDWORKS
+enhance clustering performance. A. Notations and Preliminaries
+NMF-based methods constitute a classical category of Inthissection,thenotationsanddefinitionsusedthroughout
+IMVC approaches and have demonstrated promising perfor- this article are introduced.
+mance in handling incomplete multiview data. For instance, Definition 1 ([22] Mode-n Unfolding): For a tensor A ∈
+Shao et al. [19] introduce an IMVC framework based on RI1 ···IN, its matrix representation along the nth mode is A
+(n)
+∈
+weighted NMF to address missing views. Liu et al. [20] inte- RIn×I1I2I3 ···In−1In+1···IN.
+grate NMF and low-rank tensor within a unified framework, Definition 2 ([22] Mode-n Product): The mode-n product
+achieving robust and competitive clustering performance. of tensor A∈RI1×I2×I3 ···IN and matrix B∈RJ×In is defined as
+Wen et al. [21] develop a matrix factorization method with
+adaptive feature weighting to enhance discriminative repre- X =A×
+n
+B∈RI1×···×In−1×J×In+1×···×IN.
+sentation learning.
+Definition 3 ([23] Tensor Nuclear Norm): For a tensor
+DespitethesignificantprogressachievedbyexistingIMVC
+A∈RI1×I2×I3, its nuclear norm is defined as follows:
+methods, several challenges remain unresolved. First, most
+a c p o p n r s o tr a a c i h n e ts s , e s n u f c o h rc a e s c P ros H s-vi (cid:107) e Z w (i) co − ns Z is ( te j) n (cid:107)2 cy , w th h ro ic u h gh fa a il lig to nm ad en e- t (cid:107)A(cid:107) (cid:126) = X I3 (cid:13) (cid:13)A(i)(cid:13) (cid:13) (cid:126) = X I3 mi X n(I1,I2) σ j (cid:0) A(i)(cid:1)
+i,j=1 F
+quately capture the higher order correlations among different i=1 i=1 j=1
+views. Second, the majority of existing methods employ the where A(i) is the ith slice of the tensor A along the third
+Frobeniusnorm(cid:107)·(cid:107) tomodelreconstructionerrors.However, dimension (frequency domain), and σ (A(i)) is the jth largest
+F j
+the Frobenius norm is known to be sensitive to outliers and singular value of A(i).
+Authorized licensed use limited to: SOUTHWEST JIAOTONG UNIVERSITY. Downloaded on October 13,2026 at 11:13:18 UTC from IEEE Xplore. Restrictions apply.
+========== PAGE 3 ==========
+This article has been accepted for inclusion in a future issue of this journal. Content is final as presented, with the exception of pagination.
+SUetal.:ROBUSTSUBSPACELEARNING-BASEDORTHOGONALNTDFORINCOMPLETEMVC 3
+Fig.1. MajorframeworkoftheproposedSONTDML.Thefirststepindicatesthecollectionandcompletionoftheoriginalincompletedata.Subsequently,a
+multiviewself-expressivetensorisobtainedthroughtheself-expressionlearningoftherestoreddata.TheONTDisperformedontheself-expressiontensor
+toseekauniquelow-dimensionalrepresentation,andtensornuclearnormisimposedontheself-expressivetensortocapturethehigh-ordercorrelationsof
+differentviews.AlinearmappingfromthecoretensorGtothefactormatrixVtoobtainalow-dimensionalrepresentationVG(2)oftheoriginaldata.Toobtain
+theintrinsicgeometryrelations,thegraphLaplacianlearningisappliedonVG(2),whereS∗ denotesthefusiongraphstructurebasedon{S(1),S(2),...S(H)}.
+Finally,theK-meansisusedonVG(2) toobtaintheclusteringresult.
+Definition4 ([23]T-SVD):ForaA∈RI1×I2×I3,thetensor- Tohandleincompletemultiviewdata,anindexmatrix P(h) ∈
+singular value decomposition (T-SVD) of A is given by RNh×N is introduced which is defined as follows:
+8
+A=U ∗S∗VT ˆ< 1, if ith missing instance is jth
+P(h) = instance in hth view
+whereU ∈RI1×I1×I3 andV ∈RI2×I2×I3 areorthogonaltensors. i,j
+ˆ:0,
+otherwise.
+S ∈ RI1×I2×I3 is a rectangular diagonal tensor and ∗ denotes
+the t-product: A∗B= fold(bcirc(A)bvec(B)). Moreover, a completion matrix A(h) ∈ Rdh×Nh is learned
+The other fundamental notations are summarized in to characterize the missing information in the hth view. By
+Nomenclature. incorporating the incomplete data of each view, problem (1)
+is reformulated as follows:
+B. Self-Expressive Learning H
+min
+X Ψ(cid:0) Z(h)(cid:1) +ωΩ(cid:0) E(h)(cid:1)
+Self-expressive learning aims to represent each sample as
+a linear combination of other samples, thereby capturing the
+Z(h),E(h)
+h=1
+underlying subspace structure of the data. Given a complete s.t. X(h)+ A(h)P(h) =(cid:0) X(h)+ A(h)P(h)(cid:1) Z(h)+E(h) (2)
+multiview dataset {X¯(1) ,...,X¯(H)} ∈ Rdh×N, where N denotes where X(h) denotestheincompletedataofthehthview,whose
+the number of samples and d h denotes the feature dimension missing entries are filled with zeros. The matrix A(h)P(h)
+of the hth view. The multiview subspace clustering can be
+indicates completion matrix of missing samples.
+formulated as follows:
+min
+X H Ψ(cid:0) Z(h)(cid:1) +ωΩ(cid:0) E(h)(cid:1) C. Orthogonal Nonnegative Tucker Decomposition
+Z(h),E(h)
+h=1
+To capture the higher order correlations and underlying
+structure among views, the NTD is introduced for multiview
+s.t. X¯(h) = X¯(h) Z(h)+E(h) (1) data. Give a self-expressive tensor Z ∈ RN×N×H, and Z =
++
+where Z(h) ∈ RN×N denotes the expressive matrix of the hth Φ(Z(1),Z(2),...Z(H)),theNTDmodelisformulatedasfollows:
+viewand E(h) ∈Rdh×N denotesthereconstructionerrormatrix. min (cid:107)Z −G× U× V× W(cid:107)2
+Ψ(·) and Ω(·) represent the regularization functions imposed G,U,V,W 1 2 3 F
+on Z(h) and E(h), respectively. And ω is a tradeoff parameter. s.t. G,U,V,W ≥0 (3)
+Authorized licensed use limited to: SOUTHWEST JIAOTONG UNIVERSITY. Downloaded on October 13,2026 at 11:13:18 UTC from IEEE Xplore. Restrictions apply.
+========== PAGE 4 ==========
+This article has been accepted for inclusion in a future issue of this journal. Content is final as presented, with the exception of pagination.
+4 IEEETRANSACTIONSONSYSTEMS,MAN,ANDCYBERNETICS:SYSTEMS
+where U ∈ RN×m1, V ∈ RN×m2, and W ∈ RH×m3 denote the
+=
+X N
+fTf D −
+X N
+fTf S∗
+factormatricesalongdifferentmodes.G ∈Rm1×m2×m3 denotes i i Sii i j ij
+i=1 i,j=1
+the core tensor, which encodes the latent interactions among
+different modes. For notational convenience, the optimization =Tr (cid:16)(cid:0) VG (cid:1)T L (cid:0) VG (cid:1)(cid:17) (8)
+(2) (2)
+problem (3) can be reformulated as follows:
+G(2 m ),U i , n V,W (cid:13) (cid:13)Z (2) −VG (2) (W⊗U)T(cid:13) (cid:13) 2 F w
+L
+f i h
+=
+e a r n e d
+D
+F f =
+−
+j
+S
+V re
+∗
+G p
+d
+r (
+e
+2 e )
+n
+s
+o
+e ∈ n
+te
+R t
+s
+N d
+L
+× i
+a
+ff m
+p
+e 1
+l
+m r
+a
+e 3
+c
+n
+i
+d
+a
+t e
+n
+n s
+m
+a o m t
+a
+e
+t
+p s
+r
+l
+i
+e l
+x
+o
+,
+w f
+i
+r
+s
+- o d
+u
+m i
+s
+m
+ed
+e F n
+t
+, s
+o
+i r o
+c
+e n
+h
+s a
+a
+p l
+r
+e
+a
+c m
+c
+t
+t
+i a
+e
+v t
+r
+e r
+i
+i l
+z
+x y
+e
+. ,
+s.t. G ,U,V,W ≥0 (4) S
+(2) the data manifold, D is a diagonal matrix with column sums
+S
+where Z and G denote the mode-2 unfoldings of Z and of S∗ as its diagonal entries, D =PN S∗ .
+G, respec
+(2
+t
+)
+ively, an
+(
+d
+2)
+W⊗U∈RN2×m3m1 denotes the Kronecker
+S(i,i) j=1 i,j
+product of W and U. The mode-1 and mode-3 unfolding can III. METHODOLOGY
+be derived in a similar manner.
+A. SONTDML Formulation
+Toeliminateredundancyinmatrixfactorizationandimprove
+clustering performance, Ding et al. [24] use an orthogonal In traditional subspace clustering methods, a low-rank con-
+constraint for the nonnegative factor matrix of NMF, and straintisonlyimposedontheself-expressivetensortopreserve
+propose the one-side G-orthogonal NMF, as follows: higher order correlations. To further exploit such correlations
+and obtain a more discriminative consensus representation,
+min (cid:13) (cid:13)X−FGT(cid:13) (cid:13) 2 , s.t.GTG= I. (5) ONTD is performed on the self-representation tensor. More-
+F≥0,G≥0
+over, to preserve the intrinsic geometric structure of the data,
+In this article, a novel orthogonality constraint is imposed on
+graphLaplacianregularizationisincorporatedintothelearned
+the NTD, which is formulated as follows:
+low-dimensionalrepresentation.Toenhancerobustnessagainst
+G(2 m ),U i , n V,W (cid:13) (cid:13)Z (2) −VG (2) (W⊗U)T(cid:13) (cid:13) 2 F n
+co
+o
+n
+is
+s
+e
+id
+a
+e
+n
+ri
+d
+ng
+ou
+t
+t
+h
+l
+e
+ie
+a
+rs
+b
+,
+o
+l
+v
+2
+e
+,1
+f
+r
+a
+e
+c
+g
+to
+u
+r
+la
+s,
+ri
+t
+z
+h
+a
+e
+ti
+fi
+on
+na
+i
+l
+s
+m
+in
+o
+t
+d
+ro
+e
+d
+l
+u
+is
+ce
+f
+d
+o
+.
+rm
+B
+u
+y
+la
+j
+t
+o
+e
+i
+d
+nt
+a
+ly
+s
+s.t. G ,U,V,W ≥0, (W⊗U)T(W⊗U)= I (6)
+(2) follows:
+u ( w W n h d e ⊗ e r U r e ) V t T h G ( e W (2 o ) ⊗ r h t U h a o ) s g = s o tr n I o a n i l m g c p l o o li n w e s s - tr d t a h i i m a n t t e . t n h s S e i p o p e n r c o a i l j fi e r c c e a t p i l o r l e y n s , m e t n h a t e t a r t i i c c o e o n s n a s U b tr i a a li i n t n d y t m Π in(cid:107)Z −G× 1 U× 2 V× 3 W(cid:107)2 F +λ 1 X h H =1 (cid:13) (cid:13)E(h)(cid:13) (cid:13) 2,1
+W act as rigid rotations. Therefore, the resulting representa- (cid:16)(cid:0) (cid:1)T (cid:0) (cid:1)(cid:17)
++λ Tr VG L VG
+2 (2) (2)
+tion VG exhibits enhanced discriminative capability, which
+(2)
+f
+m
+ac
+u
+i
+l
+l
+t
+i
+i
+t
+v
+a
+i
+t
+e
+e
+w
+s
+d
+th
+a
+e
+ta.
+discovery of cluster structures in incomplete
++λ 3
+X H (cid:13) (cid:13)A(h)(cid:13)
+(cid:13)
+2
+F +λ 4 (cid:107)Z(cid:107) (cid:126)
+h=1
+D. Manifold Learning s.t. X(h)+ A(h)P(h) =(cid:0) X(h)+ A(h)P(h)(cid:1) Z(h)+E(h)
+To reveal the intrinsic geometric structure of the data, man- Z
+=Φ(cid:0) Z(1),Z(2),...,Z(H)(cid:1)
+ifold learning is introduced by constructing a neighborhood (W⊗U)T(W⊗U)= I
+graph that captures the local relationships among samples
+G,U,V,W ≥0
+[
+g
+2
+r
+5
+ap
+].
+h
+F
+f
+o
+o
+r
+r
+m
+a
+u
+ll
+lti
+s
+v
+a
+i
+m
+ew
+ple
+d
+s
+ata
+x
+se
+(
+t
+i
+{
+=
+X(h
+1
+)}
+, h
+H
+2 = , 1 ..
+∈
+..
+R
+N
+d
+)
+h×
+is
+N,
+c
+a
+o
+n
+ns
+u
+tr
+n
+u
+d
+c
+i
+t
+r
+e
+e
+d
+cte
+i
+d
+n Z(h) ≥0,diag (cid:0) Z(h)(cid:1)=0,Z(h)1=1 (9)
+i
+different views, and represented as G(V,E;S(h)). Each node where Π={Z(h),A(h),E(h),G,U,V,W}, and λ , λ , λ , λ are
+1 2 3 4
+v i corresponds to sample x i , and each edge e ij connects nodes hyperparameters.
+v i and v j . A weight matrix S(h) ∈ RN×N is used to measure In model (9), ONTD is employed to learn a compact low-
+the similarity of x i and x j for each view, and is defined as dimensional representation. The l 2,1 -norm is incorporated to
+follows: improve robustness against noise and outliers, while graph
+( 1, if x ∈N (cid:0) x (cid:1) and x ∈N (x) Laplacian regularization is introduced to preserve the intrin-
+S(h) = i k j j k i
+ij 0, otherwise sic geometric structure of the original data. In addition, a
+Frobenius-norm regularization term is imposed on A(h) to
+where N (x) is composed of k-nearest neighbors of x.
+k i i alleviate overfitting. The last term imposes a tensor nuclear
+Then, we normalize and fuse the similarity graphs S(h) of norm on Z to preserve its underlying low-rank structure. The
+each view, the S∗ ∈RN×N is defined as
+first constraint corresponds to the self-representation recon-
+H struction, where the index matrix P(h) identifies the locations
+1 X
+S∗ = S(h). (7) ofmissingsamplesandthecompletionmatrix A(h)P(h) isused
+H
+h=1 torecoverthemissingdata.Thedetailedcompletionprocessis
+The graph Laplacian regularization of the new low- illustrated in Fig. 2. The second constraint constructs the self-
+dimensional representation is constructed as follows: representationtensorfrommultipleviews.Thethirdconstraint
+imposesorthogonalitytoenhancethediscriminativecapability
+N
+f (cid:0) F,S∗(cid:1)= 1 X(cid:13) (cid:13)f − f (cid:13) (cid:13) 2 S∗ of the learned representation. The fourth constraint enforces
+2 i j i,j
+i,j=1 nonnegativityonthecoretensorandfactormatrices,leadingto
+Authorized licensed use limited to: SOUTHWEST JIAOTONG UNIVERSITY. Downloaded on October 13,2026 at 11:13:18 UTC from IEEE Xplore. Restrictions apply.
+========== PAGE 5 ==========
+This article has been accepted for inclusion in a future issue of this journal. Content is final as presented, with the exception of pagination.
+SUetal.:ROBUSTSUBSPACELEARNING-BASEDORTHOGONALNTDFORINCOMPLETEMVC 5
+A. Updating Z(h)
+If other variables are fixed, for the hth view, Z(h) can be
+obtained by solving the following subproblem:
+0
+µ
+(cid:13)
+(cid:13) Q(h)
+(cid:13)
+(cid:13)
+21
+B B2
+(cid:13)
+(cid:13) (cid:13)
+Y(h)−Y(h)Z(h)−E(h)+
+µ
+1 (cid:13)
+(cid:13) (cid:13) C C
+B FC
+B B µ (cid:13) (cid:13) Q(h) (cid:13) (cid:13) 2 C C
+min B + (cid:13)Z(h)− D(h)+ 2 (cid:13) C
+Z(h) B B 2 (cid:13) (cid:13) µ (cid:13) (cid:13) C C
+B F C
+B B µ (cid:13) (cid:13) Q(h) (cid:13) (cid:13) 2 C C
+@ + (cid:13)Z(h)−C(h)+ 3 (cid:13) A
+2 (cid:13) µ (cid:13)
+(cid:13) (cid:13)
+F
+Fig.2. Detaileddescriptionoftheprocessforfillinginincompletedata. s.t. Z(h) ≥0,diag (cid:0) Z(h)(cid:1)=0,Z(h)1=1 (11)
+where Y(h) = X(h) + A(h)P(h), by setting the partial derivative
+a more interpretable latent representation. The last constraint of problem (11) to zero, we have
+preserves the fundamental property of the self-representation
+Z˘(h) =
+(cid:16)
+µY(h)TY(h)+2µI
+(cid:17)−1
+Z(h) (12)
+matrix. N 1
+where Z(h) = µY(h)TY(h) − µY(h)TE(h) + Y(h)TQ(h) + µC(h) +
+1 1
+IV. OPTIMIZATION µD(h)−Q(h)−Q(h).Then,wecansolvethefollowingproblem
+3 2
+Problem (9) involves multiple optimization variables, to get the Z(h):
+m iar a y kin v g ari i a t bl d e i s ffic a u re lt i t n o tro s d o u lv c e ed di t r o ec f tl a y c . ili T ta h t e e re t f h o e re, op tw tim o iz a a u t x io il n - Z(h) = argmin (cid:13) (cid:13) (cid:13) Z(h)−Z˘(h) (cid:13) (cid:13) (cid:13) 2 . (13)
+process
+Z(h)≥0,diag(Z(h))=0,Z(h)1=1 F
+Refer to [26], the optimal solution to problem (13) is shown
+D =Z, obtain (cid:107)D−G× U× V× W(cid:107)2
+1 2 3 F as
+8
+C =Z, obtain (cid:107)C(cid:107) (cid:126). <0, i= j
+Z i ( , h j ) = (cid:16) Z˘(h) +ϑ (cid:17) , i(cid:44) j (14)
+Alternating direction method of multipliers (ADMM) is uti- :
++
+lized to solve (9). The augmented Lagrangian function of
+where (∼) is a function to transform the negative elements
+problem (9) is as follows: +
+in vector a into 0 and preserve the nonnegative elements. ϑ is
+L ˚Π¯(cid:9)= (cid:107)D−G×
+1
+U×
+2
+V×
+3
+W(cid:107)2
+F
++λ
+4
+(cid:107)C(cid:107)
+(cid:126)
+calculated as
+0 B B µ 2 (cid:13) (cid:13) (cid:13) (cid:13) (cid:13) Y(h)−Y(h)Z(h)−E(h)+ Q µ ( 1 h) (cid:13) (cid:13) (cid:13) (cid:13) (cid:13) 21 C C ϑ= n− 1 1 − n− 1 1 j= X 1 n ,j(cid:44)i Z( i, h j ). (15)
+B FC
+B Bµ (cid:13) (cid:13) Q(h) (cid:13) (cid:13) 2 C C
++ X
+H B
+B B B 2
+(cid:13)
+(cid:13) (cid:13)
+Z(h)−C(h)+
+µ
+2 (cid:13)
+(cid:13) (cid:13) F
+C
+C C C
+B.
+F
+U
+or
+pd
+t
+a
+h
+t
+e
+in
+h
+g
+th
+E(
+v
+h)
+iew, other variables are fixed, E(h) can be
+h=1 B Bµ (cid:13) (cid:13) Q(h) (cid:13) (cid:13) 2 C C obtained by solving the following subproblem:
+B (cid:13)Z(h)− D(h)+ 3 (cid:13) C
+B B @ λ 2 1 (cid:13) (cid:13) (cid:13) (cid:13)E(h)(cid:13) (cid:13) 2,1 +λ 3 (cid:13) (cid:13)A µ (h (cid:13) (cid:13) )(cid:13) (cid:13) F 2 F C C A J (cid:0) E(h)(cid:1)=arg E( m h) in λ 1 (cid:13) (cid:13)E(h)(cid:13) (cid:13) 2,1 + µ 2 (cid:13) (cid:13) (cid:13) E(h)−E( 1 h) (cid:13) (cid:13) (cid:13) 2 F (16)
++λ Tr (cid:0) FTLF (cid:1) and E(h) = X(h)+ A(h)P(h)−(X(h)+ A(h)P(h))Z(h)+(Q(h))/(µ).
+2 1 1
+s.t. Z(h) ≥0,diag (cid:0) Z(h)(cid:1)=0,Z(h)1=1 Lemma 1 [27]: For the following problem:
+G,U,V,W ≥0, (W⊗U)T(W⊗U)=I (10) m E( i h n ) λ (cid:13) (cid:13)E(h)(cid:13) (cid:13) 2,1 + 2 1(cid:13) (cid:13) (cid:13) E(h)−E 1 (h) (cid:13) (cid:13) (cid:13) 2 F . (17)
+where Assume that E∗ is the optimal solution, and the ith column of
+8 Y(h) = X(h)+ A(h)P(h) E∗ is
+ˆˆˆˆˆˆˆˆˆˆ<
+ˆˆˆˆˆˆˆˆˆˆ:
+Π
+D
+C
+µ
+Q
+F
+¯
+(
+=
+h
+i
+=
+=
+=
+s
+),
+Φ V
+˚
+t
+Q
+Φ
+h
+Z
+G
+(
+(cid:0)
+e
+h
+(cid:0)
+(
+C
+)
+(
+h
+D
+p
+2
+,
+)
+( )
+,
+Q
+1
+e
+(
+)
+1
+n
+A
+,
+(
+)
+h
+a
+,
+C
+(
+)
+h
+l
+a
+D
+t
+)
+(
+y
+2
+r
+,
+(
+)
+e
+E
+2
+,
+p
+)
+.
+L
+(
+,
+a
+h
+.
+.
+)
+a
+r
+.
+.
+,
+a
+g
+.
+.
+G
+C
+m
+r
+.
+a
+,
+D
+(
+e
+H
+n
+U
+t
+(
+g
+)
+e
+H
+(cid:1)
+,
+i
+r
+)
+a
+V
+(cid:1)
+n
+,W
+mu
+D
+lt
+(h
+ip
+),
+l
+C
+ie
+(
+r
+h
+s
+)
+.
+(cid:9)
+S
+th
+i
+e
+m
+L
+i
+(cid:2)
+l
+E
+a
+e
+r
+m
+∗
+l
+(cid:3)
+y
+m
+(
+,
+:,i
+a
+t
+)
+h
+=
+1
+e
+.
+8 ˆˆˆ<
+ˆˆˆ:
+up
+0
+(cid:13) (cid:13) (cid:13)
+d
+,
+E
+a
+(cid:13) (cid:13) (cid:13)
+t
+( 1
+E
+i
+h (
+n
+) :,
+( 1
+i
+g
+h
+)
+( ) :
+(cid:13) (cid:13) (cid:13)
+,i
+o
+) 2 (cid:13) (cid:13) (cid:13)
+f
+−
+2
+E
+λ
+(h
+E
+)
+( 1 h
+c
+( ) :
+a
+,i)
+n
+,
+be
+o
+if
+th
+o
+(cid:13)
+(cid:13) (cid:13)
+e
+b
+E
+r
+t
+w
+a
+( 1 h (
+i
+) :
+i
+n
+,i
+s
+)
+e
+e
+(cid:13)
+(cid:13) (cid:13)
+d
+.
+2
+a
+>
+cc
+λ
+ording
+(18
+to
+)
+1 2 3
+Authorized licensed use limited to: SOUTHWEST JIAOTONG UNIVERSITY. Downloaded on October 13,2026 at 11:13:18 UTC from IEEE Xplore. Restrictions apply.
+========== PAGE 6 ==========
+This article has been accepted for inclusion in a future issue of this journal. Content is final as presented, with the exception of pagination.
+6 IEEETRANSACTIONSONSYSTEMS,MAN,ANDCYBERNETICS:SYSTEMS
+C. Updating A(h) E. Updating V and W
+If other variables are fixed, for the hth view, A(h) can be
+V∗ ←V
+obtained by solving the following subproblem:
+(cid:12) (cid:0) D× UT × WT(cid:1) GT +λ S∗VG GT
+m A( i h n ) λ 3 (cid:13) (cid:13)A(h)(cid:13) (cid:13) 2 F + µ 2 (cid:13) (cid:13) (cid:13) Y( 1 h)+ A(h)Y( 2 h) (cid:13) (cid:13) (cid:13) 2 F (19) (cid:11) (cid:0) G× 1 1 UTU× 3 2 V× (2 3 ) W ( T 2) W (cid:1) (2 2 ) GT (2) + (2 λ ) 2 D (2) S VG (2) GT (2)
+(26)
+where Y( 1 h) = X(h) − X(h)Z(h) − E(h) + (Q( 1 h))/(µ), and Y( 2 h) = where D is degree matrix, S∗ is similarity matrix, and have
+P(h) − P(h)Z(h). Set the partial derivative of problem (19) to Laplacian S matrix L= D − S∗
+S
+zero, we have
+W∗ ←W
+A(h) =−µY( 1 h)Y( 2 h)T
+(cid:16)
+2λ 3 I Nh +µY( 2 h)Y( 2 h)T
+(cid:17)−1
+. (20) (cid:12) (cid:0) D× 1 UT × 2 VT(cid:1) (3) GT (3)
+(cid:11) (cid:0) G× UTU× VTV× W (cid:1) GT +βWTr (cid:0) UTU (cid:1) . (27)
+1 2 3 (3) (3)
+D. Updating U
+Others variables are fixed, the update of U is obtained by
+solving the following subproblem: F. Updating G
+Other variables are fixed, the update of G is obtained by
+min (cid:107)D−G× U× V× W(cid:107)2
+1 2 3 F solving the following subproblem:
+U
+s.t.(W⊗U)T(W⊗U)= I, U≥0. (21) min (cid:107)D−G× U× V× W(cid:107)2 +λ Tr (cid:0) FTLF (cid:1)
+1 2 3 F 2
+G
+For the problem, we expand problem (21) into mode-1 form, s.t. G ≥0, F=VG . (28)
+(2)
+and convert to unconstrained problem as follows:
+Then, we vectorize the problem (28) as follows:
+J(U)=m U in (cid:13) (cid:13)D + (1) β − Tr U (cid:0) G (W (1) ⊗ (W U ⊗ )T V (W )T(cid:13) (cid:13) ⊗ 2 F U + )− Tr I (cid:0) (cid:1) ψ . 1 UT(cid:1) (22) J (vec(G))=(cid:107)vec(D)−T 1 vec(G)(cid:107)2 F +λ 2 Tr (cid:0) FTLF (cid:1)
+(cid:0) (cid:1)T
++vec ψ vec(G) (29)
+4
+And have
+where T = W ⊗V ⊗U, F = VG , considering the KKT
+1 (2)
+Tr (cid:0) (W⊗U)T(W⊗U)−I (cid:1) conditions (∂J)/(∂vec(G)) = 0 and vec(ψ )vec(G) = 0, we
+4
+=Tr (cid:0)(cid:0) WT ⊗UT(cid:1) (W⊗U)−I (cid:1) obtain the following update rule:
+=Tr (cid:0)(cid:0) WTW⊗UTU (cid:1) −I (cid:1) vec(G)∗ ←vec(G)
+i i
+=(cid:0) Tr (cid:0) WTW (cid:1) Tr (cid:0) UTU (cid:1) −I (cid:1) . (cid:12) (cid:0) TTvec(D)+λ vec (cid:0) GT VTS∗V (cid:1)(cid:1)
+1 2 (2) i
+(cid:11) (cid:0) TTT vec(G)+λ vec (cid:0) DT (cid:1) VTD V (cid:1) . (30)
+According to the KKT conditions (∂J)/(∂U) = 0 from 1 1 2 (2) S i
+problem (22) and combined with ψ ⊗U=0, we have
+1 Equation (30) can be reformulated in tensor form as
+UG (1) (W⊗V)T(W⊗V)GT (1) +βUTr (cid:0) WTW (cid:1) G∗ ←G
+− D (1) (W⊗V)GT (1) =0. (23) (cid:12)D× 1 UT × 2 VT × 3 WT +λ 2 G× 2 VTS∗V. (31)
+(cid:11)G× UTU× VTV× WTW+λ G× VTD V.
+Therefore, the following update rule for U is obtained: 1 2 3 2 2 S
+U∗ ←U
+ij ij G. Updating D(h)
+(cid:12) (cid:0) D (W⊗V)GT (cid:1)
+(1) (1) ij Other variables are fixed, {D(h)}H is obtained by solving
+(cid:11) (cid:0) UG (W⊗V)T(W⊗V)GT +βUTr (cid:0) WTW (cid:1)(cid:1) . (24) the following subproblem:
+h=1
+(1) (1) ij
+The tensor form of (24) is expressed as min (cid:107)D−K(cid:107)2 + µ (cid:13) (cid:13) (cid:13)Z −D+ Q 3 (cid:13) (cid:13) (cid:13) 2 (32)
+D F 2 (cid:13) µ (cid:13)
+U∗ ←U F
+(cid:12) (cid:0) D× VT × WT(cid:1) GT where K = G × 1 U× 2 V × 3 W. To solve problem (32), all
+2 3 (1) (1) tensors are vectorized and set the derivative as 0, finally we
+(cid:11) (cid:0) G× 1 U× 2 VTV× 3 WTW (cid:1) (1) GT (1) +βUTr (cid:0) WTW (cid:1) . (25) reshape it into D∗ as follows:
+Similarly, the tensor D can be unfolded along mode-2
+vec
+(cid:0) D∗(cid:1)= 1
+(2vec(K)+µvec(Z)+vec(Q ))
+and mode-3 to obtain the update rules of V and W as 2+µ 3
+follows: D∗ =reshape (cid:0) vec (cid:0) D∗(cid:1) ,[N,N,H] (cid:1) . (33)
+Authorized licensed use limited to: SOUTHWEST JIAOTONG UNIVERSITY. Downloaded on October 13,2026 at 11:13:18 UTC from IEEE Xplore. Restrictions apply.
+========== PAGE 7 ==========
+This article has been accepted for inclusion in a future issue of this journal. Content is final as presented, with the exception of pagination.
+SUetal.:ROBUSTSUBSPACELEARNING-BASEDORTHOGONALNTDFORINCOMPLETEMVC 7
+H. Updating C(h) Algorithm 1 Optimization Algorithm of SONTDML
+the O f t o h l e l r ow v i a n r g iab su le b s pr a o re ble fi m xe : d, {C(h)} h H =1 is obtained by solving I { n P p (h u )} t h H : =1 I , n p co ar m am pl e e t t e e rs m λ u 1 l , ti λ v 2 ie , w λ 3 , d λ a 4 ta ,β { , X µ (h = )} h H 1 = 0 1 , −2 i , n µ d m e a x x m = a 1 t 0 ri 8 x ,
+ρ=1.2, ε=10−8, m =m =30, m ={2,3}.
+µX H (cid:13) (cid:13) Q(h) (cid:13) (cid:13) 2 Initialize: E(h) = 0, 1 A(h) = 2 0, C(h) = 3 0, D(h) = Z(h), factor
+m C( i h n ) λ 4 (cid:107)C(cid:107) (cid:126) + 2 h=1 (cid:13) (cid:13) (cid:13) Z(h)−C(h)+ µ 2 (cid:13) (cid:13) (cid:13) F m Z( a h t ) rix is sU in , it V ia , l W ize a d nd as co t r h e e -te b n i s n o a r ry G K ar N e N ra - n g d ra o p m h ly co g n en st e r r u a c t t e e d d ,
+⇐⇒m C in λ 4 (cid:107)C(cid:107) (cid:126) + µ 2 (cid:13) (cid:13) (cid:13) (cid:13) C− (cid:18) Z + Q µ 2 (cid:19)(cid:13) (cid:13) (cid:13) (cid:13) 2 . (34) f s r a o m m pl X es (h a ), re w s h e e t re as th 0 e . elements associated with the missing
+F
+1. Calculate diagonal matrix D .
+Lemma 2 [27]: Give two tensor L,M∈Rn1×n2×n3 and a S
+2. Calculate Lagrange matrix L.
+constant η>0, for the following problem:
+3. While not converge do
+m L in η(cid:107)L(cid:107) (cid:126) + 2 1 (cid:107)L−M(cid:107)2 F 4 5 . . For v U = p 1 da t t o e H Z(h) by Eq. (14);
+by the tensor tubal-shrinkage operator 6. Update E(h) by Eq. (18);
+7. Update A(h) by Eq. (20);
+L=B n3η (M)=U ∗B n3η (S)∗VT 8. end for.
+9. Update U by Eq. (25);
+where M = U ∗ S ∗ VT and B (S) = S ∗ F. F is an
+n3η 10. Update V by Eq. (26);
+n × n × n f-diagonal tensor and its diagonal element in
+1 2 3 11. Update W by Eq. (27);
+the Fourier domain is F (i,i, j)=[1 − (n η)/(S(j)(i,i))] .
+f 3 f + 12. Update G by Eq. (31);
+According to Lemma2, we can obtain the solution of the
+12. Update D by Eq. (33);
+problem (34).
+13. Update C by Eq. (34);
+14. Update multipliers Q(h), Q(h) and Q(h) by Eq. (35);
+I. Updating Q(h), Q(h), Q(h) and µ 15. Update penalty para 1 meter 2 µ by Eq 3 . (35);
+1 2 3
+16. Check the convergence condition by Eq. (36).
+8 Q(h) =Q(h)+µ (cid:0) Y(h)−Y(h)Z(h)−E(h)(cid:1) 17. end while.
+ˆˆˆ<Q 1
+(h) =Q
+1
+(h)+µ (cid:0) Z(h)−C(h)(cid:1) Output V and G. Obtain new representation F = VG (2) ,
+ˆˆˆ: Q
+µ
+2 ( 3
+=
+h)
+m
+=
+i
+Q
+n(
+2 ( 3 h
+µ
+)+
+,
+µ
+ρ
+(cid:0)
+µ
+Z
+)
+(h)− D(h)(cid:1) (35) and K-means is imposed on F to get the clustering results.
+max
+whereY(h) = X(h) + A(h)P(h),ρ>1isthemultiplicativefactor to the complexity calculation of U, the computational com-
+for updating the penalty parameter and µ max is the predefined plexity of update V and update W are O(Nm 2 + 2N2Hm 1 )
+upper bound of the penalty parameter. and O(Hm 3 + 2N2Hm 1 ). In the update of G, part of the
+The convergence conditions are set as follows: computational complexity comes from hadamard product,
+which is O(m m m ); the other cost from the product of
+8 ˆ< (cid:13) (cid:13)Y(h)
+(cid:13) (cid:13)
+−
+Z
+Y
+(h
+(
+)
+h)
+−
+Z
+C
+(h
+(
+)
+h
+−
+)(cid:13) (cid:13)
+E(h)(cid:13) (cid:13) ∞ 9 >=
+<ε (36)
+m
+O(
+a
+m
+tr
+1
+ix
+m 2
+a
+m
+n
+3
+d
++
+ten 1 s
+2
+o
+N
+2 r
+2
+i
+m
+3 s
+1
+O
+H
+(
+)
+2
+.
+N
+I
+2
+n
+m 1
+th
+H
+e
+),
+u
+s
+p
+o
+da
+o
+t
+v
+e
+er
+o
+a
+f
+ll
+C
+co
+,
+m
+t
+p
+h
+l
+e
+ex
+m
+ity
+ajo
+is
+r
+∞
+ˆ: (cid:13) (cid:13)Z(h)− D(h)(cid:13) (cid:13) >; computational cost is FFT and t-SVD operations, so the
+∞ complexity calculation is O(HN2log(N) + H2N2). In the
+where Y(h) = X(h) + A(h)P(h) and ε is the convergence update of D, the major computational cost from the con-
+threshold. The optimization algorithm of the problem (9) is version between vector and tensor in (33), the computational
+summarized in Algorithm 1. complexity is O(HN2). Considering that the other steps only
+have some basic matrix operations, we ignore their com-
+putational costs. In fact N ,d ,{m}3 ,H ≤ N. Ultimately,
+J. Complexity Analysis
+h h i i=1
+the computational complexity is O(HN2log(N) + HN3) from
+Intheupdateof Z(h),themaincomputationalcostisinverse Algorithm 1.
+operation in (12), computational complexity is O(HN3).
+In the update of E(h), the computational complexity is
+O(HN2d ) in (18). In the update of A(h), the major com- K. Convergence Analysis
+h
+putational complexity is O(Hd N2 + Hd NN ) in (20). In Inthissection,weanalyzetheconvergenceofAlgorithm1.
+h h h
+the update of U, the complexity of (D× VT × WT) GT Due to the nonconvexity and multiblock structure of the
+2 3 (1) (1)
+is O(2m N2H + 2NHm m + Nm m m ) and the com- proposed optimization problem, the theoretical analysis of
+2 2 3 1 2 3
+plexity of (G× U× VTV× WTW) GT + βUTr(WTW) is ADMM becomes challenging [28], [29].
+1 2 3 (1) (1)
+O(2Nm m m +2Nm m2+2Nm m2+Nm2+Hm2+Nm ), Nevertheless, we establish that the sequence {P } generated
+1 2 3 2 3 3 2 2 3 1 k
+so select the one with the highest order is O(2m N2H) and by Algorithm 1 is bounded. Moreover, the variable sequences
+2
+the hadamard product considered as element-wise operations, {Z(h),A(h),E(h),C(h),D(h),U ,V ,W ,G } satisfy the Cauchy
+k k k k k k k k k
+overallcomplexityofupdateUisO(Nm +2m N2H).Similar property, and thus converge. Therefore, the sequence {P }
+1 2 k
+Authorized licensed use limited to: SOUTHWEST JIAOTONG UNIVERSITY. Downloaded on October 13,2026 at 11:13:18 UTC from IEEE Xplore. Restrictions apply.
+========== PAGE 8 ==========
+This article has been accepted for inclusion in a future issue of this journal. Content is final as presented, with the exception of pagination.
+8 IEEETRANSACTIONSONSYSTEMS,MAN,ANDCYBERNETICS:SYSTEMS
+TABLEI TABLEII
+SUMMARYOFDIFFERENTDATASETS CAPABILITYCOMPARISONOFDIFFERENTIMVCMETHODS
+converges to a limit point P∗, which is a stationary point of
+the proposed optimization problem. The detailed proofs are
+providedinAppendixAandAppendixBinthesupplementary
+material.
+TAA-IMC ,ASRC ,andPBDAL .Thecharacteristics
+2026 2025 2025
+V. EXPERIMENTS of the compared methods are summarized in Table II.
+In this section, extensive experiments are conducted on For anchor-based methods, the default number of anchors
+seven benchmark datasets to evaluate the effectiveness of the suggestedinthecorrespondingpapersisadopted.Formethods
+proposed SONTDML model. Several state-of-the-art IMVC involving dimensionality reduction, the reduced dimensional-
+methods are adopted as baseline methods for comparison. ity is determined by the smaller value between the number
+of clusters and the minimum feature dimension across all
+views. Unless otherwise specified, all hyperparameters are
+A. Multiview Datasets
+set according to the default configurations reported in the
+YaleA:1 This dataset contains 165 face images from 15 corresponding publications. The source code of SONTDML
+subjects and is represented by three views. is publicly available online.7
+MSRC-v1 and MSRC-v6:2 This dataset contains 240 sam-
+ples belonging to eight different categories, we select 210
+C. Evaluation Measures
+samples belonging to seven classes. The former contains 5
+To comprehensively evaluate clustering performance, seven
+feature matrices, while the latter contains 6 feature matrices.
+COIL20:3 This dataset contains 1440 samples belonging to widely used metrics are adopted, including Accuracy (ACC),
+20differentcategories,andeachsampleisrepresentedbythree NormalizedMutualInformation(NMI),Purity,F-score,Preci-
+sion, Recall, and Adjusted Rand Index (ARI). For all metrics,
+kinds of features.
+100Leaves:4 This dataset consists of one hundred different a higher value indicates better clustering performance.
+plants, and 16 leaves are selected from each plant. For each
+sample, shape descriptors, fine-scale edges, and texture his- D. Experimental Results
+tograms are given.
+This section reports the clustering performance of
+Hdigit:5 This handwritten digits dataset includes 10000
+SONTDML and compares it with several state-of-the-art
+samples,andthesetisfromtwosources:MNISTHandwritten IMVC methods under different missing-rate settings. (The
+Digits and USPS Handwritten Digits.
+experimental results on the Hdigit and Cifar datasets are
+Cifar:6 This dataset contains 60000 samples, with 20000
+provided in Supplementary Tables II and III, respectively.)
+samples are selected for testing. Including ten categories:
+1) Evaluation Metrics Analysis: All experimental results
+airplane, automobile, bird, cat, deer, dog, frog, horse, ship, for 11 comparison methods across different datasets are
+and truck.
+recorded in Tables III–VII. The best results under each metric
+All the datasets are summarized in Table I.
+arehighlightedwithbold,whilethesecond-bestandthird-best
+results are indicated in blue and , respectively.
+B. Compared Methods From Table III, it is evident that the SONTDML achieves
+the second-best results in every metric on the MSRC-v6
+The clustering performance of SONTDML is compared
+dataset,andmaintainsanACCof90%underdifferentmissing
+with eleven state-of-the-art IMVC methods: HCLS CGL ,
+2023
+rates. Specifically, at a missing rate of 0.1, compared with the
+SLESC , IMSC AGL , FIMVC-VIA ,
+2023 2020 2022
+third-best model, the ACC score of the SONTDML increases
+SIMVC-SA , SIMC ADC , MIMB , PIMVC ,
+2023 2023 2024 2023
+by 4%, the NMI score increases by 6%, and the Purity score
+1http://cvc.cs.yale.edu/cvc/projects/yalefaces/yalefaces.html increases by 4%. Among them, Fscore, Precision, and Recall
+2https://www.microsoft.com/en-us/research/project/image-understanding/ all increase by 9%, and ARI increases by 10%, reflecting its
+downloads/ outstanding clustering effectiveness.
+3https://www.cs.columbia.edu/CAVE/software/softlib/coil-20.php
+InTablesIVandV,themodelachievessignificantresultsin
+4https://www.archive.ics.uci.edu/data+set/241/one+hundred+plant+species
++leaves+dataset all indicators compared with other methods. Some indicators
+5https://cs.nyu.edu/roweis/data.html
+6https://www.cs.toronto.edu/∼kriz/cifar.html 7https://github.com/suxiao1824308603/SONTDML
+Authorized licensed use limited to: SOUTHWEST JIAOTONG UNIVERSITY. Downloaded on October 13,2026 at 11:13:18 UTC from IEEE Xplore. Restrictions apply.
+========== PAGE 9 ==========
+This article has been accepted for inclusion in a future issue of this journal. Content is final as presented, with the exception of pagination.
+SUetal.:ROBUSTSUBSPACELEARNING-BASEDORTHOGONALNTDFORINCOMPLETEMVC 9
+TABLEIII
+CLUSTERINGPERFORMANCEOFDIFFERENTMETHODSONMSRC-V6DATASETSWITHDIFFERENTMISSINGRATE
+TABLEIV TABLEV
+CLUSTERINGRESULTSONYALEADATASETWITHMETRICSACC,NMI, CLUSTERING RESULTS ON MSRC-V1 DATASET WITH METRICS ACC,
+PURITY,FSCORE,PRECISION,RECALLWITHDIFFERENTMETHODS NMI,PURITY,FSCORE,PRECISION,RECALLWITHDIFFERENTMETH-
+ODS
+evenreachover90%,forexample,theACCwitha0.1missing
+model also obtains comparable clustering results. In the sup-
+rate for YaleA datasets. Overall, compared with other models,
+plementary material Table III, the ASCR method obtains a
+it has been significantly improved.
+betterclusteringeffect,andtheSONTDMLalsoachievesgood
+In Tables VI and VII, compared with other methods, the
+clustering performance.
+SONTDML also achieves remarkable results on COIL20 and
+100Leaves datasets. Meanwhile, it can be observed that the
+PBDAL also performs well on COIL datasets, and the adapt-
+E. Visual Analysis
+ability of ASCR to 100Leaves datasets is also relatively high.
+In the supplementary material Table II, the HCLS CGL In this section, three visualization methods are used to
+model obtains a good clustering effect, and the proposed compare clustering indicators of the nine methods.
+Authorized licensed use limited to: SOUTHWEST JIAOTONG UNIVERSITY. Downloaded on October 13,2026 at 11:13:18 UTC from IEEE Xplore. Restrictions apply.
+========== PAGE 10 ==========
+This article has been accepted for inclusion in a future issue of this journal. Content is final as presented, with the exception of pagination.
+10 IEEETRANSACTIONSONSYSTEMS,MAN,ANDCYBERNETICS:SYSTEMS
+TABLEVI
+CLUSTERINGRESULTSONCOIL20DATASETSWITHFIVEMISSINGRATESOF
+DIFFERENTMETHODS
+TABLEVII
+CLUSTERINGRESULTSON100LEAVESDATASETSWITHFIVEMISSINGRATESOFDIFFERENTMETHODS
+1) RadarGraphAnalysis: Toprovideamoreintuitivecom- Fig. 4 presents the radar plots of different methods under
+parison of clustering performance, radar charts are employed six evaluation metrics and three missing-rate settings. It can
+to visualize the seven evaluation metrics under different be observed that SONTDML consistently achieves superior
+missing-rate settings. As shown in Fig. 3, SONTDML consis- performanceacrossmostmetricsonalldatasets.Moreover,the
+tentlyachievessuperioroverall performanceontheMSRC-v6 proposed method maintains a clear advantage as the missing
+dataset, as evidenced by its larger enclosed area across most rate increases, demonstrating its robustness and stability in
+metrics. handling incomplete multiview data.
+Authorized licensed use limited to: SOUTHWEST JIAOTONG UNIVERSITY. Downloaded on October 13,2026 at 11:13:18 UTC from IEEE Xplore. Restrictions apply.
+========== PAGE 11 ==========
+This article has been accepted for inclusion in a future issue of this journal. Content is final as presented, with the exception of pagination.
+SUetal.:ROBUSTSUBSPACELEARNING-BASEDORTHOGONALNTDFORINCOMPLETEMVC 11
+Fig. 3. Radar map results on the MSRC-v6 dataset under different missing rates. (a) MSRC-v6 r = 0.1. (b) MSRC-v6 r = 0.2. (c) MSRC-v6 r = 0.3.
+(d)MSRC-v6r=0.4.(e)MSRC-v6r=0.5.
+Fig.4. Radarmapresultsondifferentdatasetswitheightmethodsunderthecombinationofclusteringmetricsandmissingrate.(a)ACCr=0.1.(b)Purity
+r=0.3.(c)Precisionr=0.5.(d)NMIr=0.1.(e)Fscorer=0.3.(f)Recallr=0.5.
+helps analyze the quality of clustering and the distribution
+of clusters. Combining Fig. 5 and Table IV, all samples are
+divided into 15 classes; it can be seen that the 15 yellow
+squaresdisplayedinthefigurerepresent15clusters.Compared
+with other methods, it is evident that the SONTDML demon-
+strates markedly superior clustering performance, because the
+yellow squares of our model are more complete than those of
+other models. Fig. 5(d) and (h) exhibits distinct large bright
+blocks, which lack a clear block-diagonal structure. The other
+methods yield messy patterns or ambiguous blocks.
+F. Convergence Results
+This section analyzes the convergence behavior of
+SONTDML. Fig. 6 shows the evolution of the three residual
+terms defined in (36) on seven benchmark datasets. Mean-
+while, in the case where the convergence cannot be clearly
+observed due to the numerical differences between different
+residuals, the overlapping regions are enlarged. The proposed
+algorithm is shown to achieve stability within 80th iterations
+Fig. 5. Heat map of nine methods at 0.1 missing rate on YaleA dataset. across all datasets.
+(a) HCLS CGL. (b) FIMVC-VIA. (c) SIMVC-SA. (d) MIMB.
+(e)IMSC AGL.(f)SLESC.(g)SIMC ADC.(h)PIMVC.(i)Ours.
+G. Parameters Analysis
+2) Heat Graph Analysis: The cluster heat map shows the To investigate parameter sensitivity, 3-D histograms
+distance relationship between each sample and the cluster are employed to visualize the performance variations of
+centroid. Each grid in the heat map represents the distance SONTDML under different parameter settings on the
+from the sample to a cluster centroid, and the color reflects MSRC-v1 dataset with a missing rate of 0.2 (see Supplemen-
+the size of the distance. Bright colors indicate that the sample tary Figs. 1 and 2).
+is closer to the cluster centroid and a good clustering effect. 1) λ andλ : InsupplementarymaterialFig.1,wesetλ =
+1 2 3
+Through the heat map, the degree of proximity between the λ =10−3 and β=10 as default. For ACC, when λ = 10−3,
+4 2
+sample and the cluster centroid is intuitively identified, which the values are at highest (90%). And the same is true of other
+Authorized licensed use limited to: SOUTHWEST JIAOTONG UNIVERSITY. Downloaded on October 13,2026 at 11:13:18 UTC from IEEE Xplore. Restrictions apply.
+========== PAGE 12 ==========
+This article has been accepted for inclusion in a future issue of this journal. Content is final as presented, with the exception of pagination.
+12 IEEETRANSACTIONSONSYSTEMS,MAN,ANDCYBERNETICS:SYSTEMS
+Four degraded models correspond to the regularization
+terms of four hyperparameters, respectively, called
+SONTDML-d1, SONTDML-d2, SONTDML-d3, and
+SONTDML-d4. Experimental results show that the proposed
+model has been greatly improved in noise processing,
+manifold learning, fitting degree, and low-rank peculiarity.
+(Specificanalysis,pleaserefertothesupplementarymaterial).
+This demonstrates that the proposed model exhibits excel-
+lent performance in handling incomplete missing data,
+extractinglow-rankfeatures,capturingthegeometricmanifold
+of data, and designing novel low-dimensional representations.
+VI. CONCLUSION
+In this article, a novel IMVC model (SONTDML) is
+proposed.Therobustnessofthemodelisenhancedbyincom-
+plete multiview subspace learning. Then, a self-expressive
+tensor is obtained to implement the Tucker decomposition
+for getting the low-dimensional representation. In addition, to
+improve the discriminative performance of the representation,
+an orthogonal constraint is imposed on the Kronecker product
+Fig. 6. Error evolution curve of different datasets with a 0.1 missing
+rate. (a) YaleA. (b) MSRC-v1. (c) COIL20. (d) MSRC-v6. (e) 100Leaves. of two factor matrices. Abundant experiments substantiate
+(f)Hdigit.(g)Cifar. the superior performance of the proposed model. Overall,
+SONTDML provides a robust and discriminative solution for
+IMVC, advancing the application of tensor decomposition in
+this field. Future work may focus on extending the model to
+dynamic data scenarios and integrating deep learning tech-
+niques for feature extraction.
+REFERENCES
+[1] M. Li, Z. Yang, X. Zhou, Y. Fang, K. Li, and K. Li, “Clustering on
+attributedgraphs:Fromsingle-viewtomulti-view,”ACMComput.Surv.,
+vol.57,no.7,pp.1–36,Jul.2025.
+Fig.7. ClusteringperformanceoftheSONTDMLanddegradedmodelson
+[2] X. Wan et al., “One-step multi-view clustering with diverse
+YaleA.(a)ACC.(b)NMI.
+representation,”IEEETrans.NeuralNetw.Learn.Syst.,vol.36,no.3,
+pp.5774–5786,Mar.2025.
+metrics.ExceptforRecall,othermetricsreachtheirmaximum [3] Y.Zhangetal.,“Collaborativeembeddinglearningviatensorintegration
+value when λ =10−1, λ =10−3. For Recall, when λ =10−3 formulti-viewclustering,”IEEETrans.Emerg.TopicsComput.Intell.,
+1 2 2
+and λ =102, the value is at highest. vol.8,no.2,pp.1841–1852,Apr.2024.
+1 [4] D. Xu, C. Zhang, Z. Li, C. Chen, and H. Li, “Fast disentangled slim
+2) λ andλ : InsupplementarymaterialFig.2,wesetλ =
+3 4 1 tensor learning for multi-view clustering,” IEEE Trans. Multimedia,
+1, λ =10−3 and β=10 as default. For ACC, when λ =10, vol.27,pp.1254–1265,2025.
+2 4
+the values are higher than others. And, the same is true of [5] C. Zhang, Z. Wang, X. Jia, Z. Li, C. Chen, and H. Li, “Multi-view
+clustering with incremental instances and views,” IEEE Trans. Image
+othermetrics.But,itcanbeobservedthatthevalueissmallest
+Process.,vol.34,pp.4203–4214,2025.
+when λ = 102. Furthermore, when λ ∈ {10−3,10−2,10−1}, [6] H. Liu, X. Yu, Y. Lin, X. Song, and L. Nie, “Similarity-induced
+4 3
+all metrics are at their maximum. weightedconsensusLaplacianmatrixlearningformultiviewclustering,”
+IEEETrans.Syst.,Man,Cybern.,Syst.,vol.54,no.10,pp.6113–6126,
+3) β: In the supplementary material Fig. 2, we set λ =
+1 Oct.2024.
+λ = λ = λ = 10−3 as the default to observe the change [7] R. Wang, Y. Jiang, X. Luo, X.-J. Wu, N. Sebe, and Z. Chen,
+2 3 4
+of the metrics with respect to parameter β. For all metrics, it “Wasserstein-aligned hyperbolic multi-view clustering,” in Proc. AAAI
+Conf.Artif.Intell.,Mar.2026,vol.40,no.31,pp.26444–26452.
+can be observed that more metrics show a significant decline
+[8] Z.Xue,B.Yang,X.Zhang,F.Wang,andZ.Lin,“One-stepmulti-view
+when β≥100. Furthermore, it is found that all metrics reach clusteringwithadaptivelow-rankanchor-graphlearning,”IEEETrans.
+their maximum values when β is set to 10. Multimedia,vol.28,pp.3768–3780,2026.
+[9] Y. Cai, H. Che, B. Pan, M.-F. Leung, C. Liu, and S. Wen, “Projected
+cross-view learning for unbalanced incomplete multi-view clustering,”
+H. Ablation Study Inf.Fusion,vol.105,May2024,Art.no.102245.
+[10] J. Wen et al., “A survey on incomplete multiview clustering,” IEEE
+Based on the proposed model, four degradation models Trans. Syst., Man, Cybern., Syst., vol.53, no.2, pp.1136–1149,
+are proposed to validate the efficiency of each module, and Feb.2023.
+[11] W. Keung Wong, L. Li, L. Fei, B. Zhang, A. Toomey, and
+ablation experiments of seven metrics are conducted on the
+J.Wen,“Confidentlocalstructure-awareincompletemultiviewspectral
+YaleA datasets with different missing rates. The experimental clustering,” IEEE Trans. Syst., Man, Cybern., Syst., vol.55, no.4,
+resultsarevisualizedinFig.7(Seefullfigures;pleasereferto pp.3013–3025,Apr.2025.
+[12] M. Yang, Y. Li, P. Hu, J. Bai, J. Lv, and X. Peng, “Robust multi-
+thesupplementalmaterialFig.3),andexperimentalanalysisis
+viewclusteringwithincompleteinformation,”IEEETrans.PatternAnal.
+added to the supplementary material (E. Ablation Study) part. Mach.Intell.,vol.45,no.1,pp.1055–1069,Jan.2023.
+Authorized licensed use limited to: SOUTHWEST JIAOTONG UNIVERSITY. Downloaded on October 13,2026 at 11:13:18 UTC from IEEE Xplore. Restrictions apply.
+========== PAGE 13 ==========
+This article has been accepted for inclusion in a future issue of this journal. Content is final as presented, with the exception of pagination.
+SUetal.:ROBUSTSUBSPACELEARNING-BASEDORTHOGONALNTDFORINCOMPLETEMVC 13
+[13] S. Wang et al., “Highly-efficient incomplete large-scale multi-view [35] H. Wang et al., “Manifold-based incomplete multi-view cluster-
+clustering with consensus bipartite graph,” in Proc. IEEE/CVF Conf. ing via bi-consistency guidance,” IEEE Trans. Multimedia, vol.26,
+Comput.Vis.PatternRecognit.,Jul.2022,pp.9776–9785. pp.10001–10014,2024.
+[14] H. Wang, L. Cui, M. Yao, and X. Fu, “Tensorized fine-grained [36] Y.Cai,H.Che,W.Guo,B.Pan,andM.-F.Leung,“Tensorizedanchor
+incompletemultiviewclusteringviaintrinsicstructurerecovery,”IEEE alignmentforincompletemulti-viewclustering,”NeuralNetw.,vol.193,
+Trans. Syst., Man, Cybern., Syst., vol.56, no.7, pp.4370–4383, Jan.2026,Art.no.107981.
+Jul.2026. [37] D. Xu, C. Zhang, C. Guo, C. Chen, and H. Li, “Fast incom-
+[15] G.-Y.Zhang,D.Huang,andC.-D.Wang,“Tensorizedincompletemulti- plete multi-view clustering with adaptive similarity completion and
+view kernel subspace clustering,” Neural Netw., vol.179, Nov. 2024, reconstruction,”inProc.AAAIConf.Artif.Intell.,vol.39,no.20,2025,
+Art.no.106529. pp.21734–21742.
+[16] T. Wu, S. Feng, and J. Yuan, “Low-rank kernel tensor learning for [38] X. Li et al., “Incomplete multi-view clustering with paired and bal-
+incomplete multi-view clustering,” in Proc. AAAI Conf. Artif. Intell., anced dynamic anchor learning,” IEEE Trans. Multimedia, vol.27,
+2024,vol.38,no.14,pp.15952–15960. pp.1486–1497,2025.
+[17] G. Zhong and C.-M. Pun, “Simultaneous Laplacian embedding and
+subspace clustering for incomplete multi-view data,” Knowl.-Based
+Jingfeng Su received the B.S. degree in commu-
+Syst.,vol.262,Feb.2023,Art.no.110244.
+nications engineering from Taiyuan University of
+[18] S. Deng, J. Wen, C. Liu, K. Yan, G. Xu, and Y. Xu, “Projective
+Science and Technology, Taiyuan, China, in 2024.
+incomplete multi-view clustering,” IEEE Trans. Neural Netw. Learn.
+He is currently pursuing the M.S. degree in infor-
+Syst.,vol.35,no.8,pp.10539–10551,Aug.2024.
+mation and communication engineering with the
+[19] W. Shao, L. He, and P. S. Yu, “Multiple incomplete views clustering
+CollegeofElectronicandInformationEngineering,
+viaweightednonnegativematrixfactorizationwithL2,1 regularization,”
+SouthwestUniversity,Chongqing,China.
+in Machine Learning and Knowledge Discovery in Databases. Cham,
+He has authored or co-authored several research
+Switzerland:Springer,2015,pp.318–334.
+articles in refereed international journals. His
+[20] Z. Liu et al., “IMC-NLT: Incomplete multi-view clustering by NMF research focuses on multiview clustering and non-
+and low-rank tensor,” Expert Syst. Appl., vol.221, Jul. 2023, Art. no. negativematrixfactorization.
+119742.
+[21] J.Wen,G.Xu,Z.Tang,W.Wang,L.Fei,andY.Xu,“Graphregularized
+andfeatureawarematrixfactorizationforrobustincompletemulti-view
+clustering,” IEEE Trans. Circuits Syst. Video Technol., vol.34, no.5,
+pp.3728–3741,May2024. Hangjun Che (Senior Member, IEEE) received
+[22] Y. Fang, Y. Liu, Z. Long, C.-Y. Chi, and C. Zhu, “Unfolding the B.S. degree in electronic and information engi-
+degradation-aware transformer for low-light hyperspectral image neering from Chongqing University of Posts and
+super-resolution,” IEEE Trans. Comput. Imag., vol.12, pp.732–746, Telecommunications, Chongqing, China, in 2013,
+2026. theM.S.degreeinsignalandinformationprocessing
+[23] Y.Fu,Z.Wang,D.Hu,T.Jia,C.Gao,andZ.Wang,“Aunifiedframe- fromSouthwestUniversity,Chongqing,in2016,and
+work with capped tensor norm minimization for multiview subspace thePh.D.degreeincomputersciencefromtheCity
+learning,”IEEETrans.Knowl.DataEng.,earlyaccess,May20,2026, UniversityofHongKong,HongKong,in2019.
+doi:10.1109/TKDE.2026.3694749. He is currently an Associate Professor with the
+[24] C.Ding,T.Li,W.Peng,andH.Park,“Orthogonalnonnegativematrix CollegeofElectronicandInformationEngineering,
+T-factorizationsforclustering,”inProc.12thACMSIGKDDInt.Conf. SouthwestUniversity.Hiscurrentresearchinterests
+Knowl.DiscoveryDataMining,Aug.2006,pp.126–135. include neurodynamic optimization, sparse coding, and nonnegative matrix
+[25] M. Mohammadi, K. Berahmand, S. Azizi, R. Sheikhpour, and factorization.
+H.Khosravi,“Semi-supervisedadaptivesymmetricnonnegativematrix
+factorization for multi-view clustering,” IEEE Trans. Netw. Sci. Eng.,
+vol.12,no.6,pp.4967–4981,Nov.2025.
+[26] J. Wen et al., “Unified tensor framework for incomplete multi-view
+clusteringandmissing-viewinferring,”inProc.AAAIConf.Artif.Intell., You Zhao received the M.S. degree in signal
+2021,pp.10273–10281. and information processing from the College of
+[27] X.-L. Li, M.-S. Chen, C.-D. Wang, and J.-H. Lai, “Refining Electronic and Information Engineering, Southwest
+graph structure for incomplete multi-view clustering,” IEEE University, Chongqing, China, in 2018, and the
+Trans. Neural Netw. Learn. Syst., vol.35, no.2, pp.2300–2313, Ph.D. degree in computer science and technol-
+Feb.2024. ogy from Chongqing University, Chongqing, in
+2023.
+[28] J. Guo, Y. Sun, J. Gao, Y. Hu, and B. Yin, “Logarithmic Schatten-
+He is currently with the College of Electronic
+p norm minimization for tensorial multi-view subspace clustering,”
+andInformationEngineering,SouthwestUniversity.
+IEEETrans.PatternAnal.Mach.Intell.,vol.45,no.3,pp.3396–3410,
+Hiscurrentresearchinterestsincludeneurodynamic
+Mar.2023.
+approaches,acceleratedalgorithms,distributedopti-
+[29] F.Shang,J.Cheng,Y.Liu,Z.-Q.Luo,andZ.Lin,“Bilinearfactormatrix
+mization,compressedsensing,minimaxoptimization,andsmartgrids.
+norm minimization for robust PCA: Algorithms and applications,”
+IEEETrans.PatternAnal.Mach.Intell.,vol.40,no.9,pp.2066–2080,
+Sep.2018.
+[30] J. Wen et al., “Highly confident local structure based consensus graph
+learningforincompletemulti-viewclustering,”inProc.IEEE/CVFConf.
+Deqiang Ouyang received the Ph.D. degree in
+Comput.Vis.PatternRecognit.(CVPR),Jun.2023,pp.15712–15721. computersciencefromtheUniversityofElectronic
+[31] J. Wen, Y. Xu, and H. Liu, “Incomplete multiview spectral clustering ScienceandTechnologyofChina,Chengdu,China,
+with adaptive graph learning,” IEEE Trans. Cybern., vol.50, no.4, Chengdu,China,in2020.
+pp.1418–1429,Apr.2020. From 2018 to 2019, he was a Visiting Scholar
+[32] S. Liu, X. Liu, S. Wang, X. Niu, and E. Zhu, “Fast incomplete multi- with the Department of Electrical, Computer, and
+view clustering with view-independent anchors,” IEEE Trans. Neural Software Engineering, University of Auckland,
+Netw.Learn.Syst.,vol.35,no.6,pp.7740–7751,Jun.2024. Auckland, New Zealand. From 2022 to 2023, he
+[33] Y.Wenetal.,“Scalableincompletemulti-viewclusteringwithstructure was a Post-Doctoral Fellow with the Department
+alignment,” in Proc. 31st ACM Int. Conf. Multimedia, Oct. 2023, of Mathematics, The University of Hong Kong,
+pp.3031–3040. Hong Kong, China. He is currently an Assistant
+[34] W.-J. He, Z. Zhang, and Y. Wei, “Scalable incomplete multi-view Professor with the College of Computer Science, Chongqing University,
+clusteringwithadaptivedatacompletion,”Inf.Sci.,vol.649,Nov.2023, Chongqing,China.Hisresearchinterestsincludemachinelearning,computer
+Art.no.119562. vision,andcontroltheory.
+Authorized licensed use limited to: SOUTHWEST JIAOTONG UNIVERSITY. Downloaded on October 13,2026 at 11:13:18 UTC from IEEE Xplore. Restrictions apply.
+========== PAGE 14 ==========
+This article has been accepted for inclusion in a future issue of this journal. Content is final as presented, with the exception of pagination.
+14 IEEETRANSACTIONSONSYSTEMS,MAN,ANDCYBERNETICS:SYSTEMS
+Xing He (Member,IEEE)receivedtheB.S.degree Shiping Wen (Senior Member, IEEE) received the
+in mathematics and applied mathematics from the M.Eng. degree in control science and engineering
+Department of Mathematics, Guizhou University, from the School of Automation, Wuhan University
+Guiyang, China, in 2009, and the Ph.D. degree in of Technology, Wuhan, China, in 2010, and the
+computer science and technology from Chongqing Ph.D.degreeincontrolscienceandengineeringfrom
+University,Chongqing,China,in2013. theSchoolofAutomation,HuazhongUniversityof
+From November 2012 to October 2013, he was ScienceandTechnology,Wuhan,in2013.
+a Research Assistant with Texas A&M University He is currently a Professor with Australian Arti-
+at Qatar, Doha, Qatar. From December 2015 to ficial Intelligence Institute (AAII), University of
+February2016,hewasaSeniorResearchAssociate Technology Sydney, Sydney, NSW, Australia. His
+withtheCityUniversityofHongKong,HongKong. research interests include neural networks, deep
+He is currently a Professor with the College of Electronic and Information learning,computervision,andtheirapplicationsinmedicalinformatics.
+Engineering,SouthwestUniversity,Chongqing.Hisresearchinterestsinclude Dr. Wen is a fellow of British Computer Society (BCS). He was listed
+neural networks, bifurcation theory, optimization methods, smart grids, and as a Highly Cited Researcher by Clarivate Analytics in 2018 and 2020. He
+nonlineardynamicalsystems. receivedthe2017YoungInvestigatorAwardofAsianPacificNeuralNetwork
+Association and the 2015 Chinese Association of Artificial Intelligence
+Outstanding Ph.D. Dissertation Award. He serves as an Associate Editor
+for Knowledge-Based Systems, Engineering Applications of AI, and Neural
+ProcessingLetters,andaLeadingGuestEditorforIEEETRANSACTIONSON
+NETWORKSCIENCEANDENGINEERINGandSustainableCitiesandSociety.
+Man-Fai Leung (Senior Member, IEEE) received
+thePh.D.degreeincomputersciencefromtheCity
+University of Hong Kong, Hong Kong, China, in
+2019.
+HeiscurrentlyaSeniorLecturerwiththeSchool
+of Computing and Information Science, Faculty of
+Science and Engineering, Anglia Ruskin Univer-
+sity,Cambridge,U.K.Hisresearchinterestsinclude
+intelligentsystems,optimization,andcomputational
+intelligenceandtheirapplications.
+Dr.LeungisanAssociateEditorofComplexand
+Intelligent Systems and Intelligent Systems with Applications. He is listed
+amongtheWorld’sTop2%ScientistsbyStanfordUniversityandElsevierin
+2025.
+Authorized licensed use limited to: SOUTHWEST JIAOTONG UNIVERSITY. Downloaded on October 13,2026 at 11:13:18 UTC from IEEE Xplore. Restrictions apply.

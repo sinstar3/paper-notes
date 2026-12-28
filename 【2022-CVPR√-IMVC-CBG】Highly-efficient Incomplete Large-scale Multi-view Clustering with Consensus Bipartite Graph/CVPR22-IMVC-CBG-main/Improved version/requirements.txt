@@ -1,0 +1,6 @@
+# IMVC-CBG Python版本依赖
+# CVPR 2022 不完整多视图聚类算法
+
+numpy>=1.19.0
+scipy>=1.5.0
+scikit-learn>=0.23.0

@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>局部稀疏的不完整多视图聚类</title>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="katex/katex.min.css">
+<style>
+.content{min-width:0;overflow-wrap:anywhere}
+.content img{max-width:100%;height:auto}
+.content .table-scroll{max-width:100%;overflow-x:auto}
+.content .katex-display{max-width:100%;overflow-x:auto;overflow-y:hidden;padding-bottom:.25em}
+.content h2{scroll-margin-top:54px}
+</style>
+<script defer src="katex/katex.min.js"></script>
+<script defer src="katex/contrib/auto-render.min.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  renderMathInElement(document.querySelector('main'), {
+    delimiters: [{left:'$$',right:'$$',display:true},{left:'\\(',right:'\\)',display:false}],
+    throwOnError: false
+  });
+  const button = document.getElementById('navtoggle');
+  const sidebar = document.getElementById('sidebar');
+  function setOpen(open) {
+    sidebar.classList.toggle('open',open);
+    button.setAttribute('aria-expanded',String(open));
+  }
+  button.addEventListener('click',()=>setOpen(!sidebar.classList.contains('open')));
+  sidebar.querySelectorAll('a').forEach(link=>link.addEventListener('click',()=>setOpen(false)));
+  document.addEventListener('keydown',event=>{if(event.key==='Escape')setOpen(false)});
+});
+</script>
+</head>
+<body>
+<button id="navtoggle" aria-controls="sidebar" aria-expanded="false">☰ 目录</button>
+<nav id="sidebar" aria-label="文章目录"><div class="brand">论文阅读笔记</div><ul><li><a href="#一-主要研究内容">一、主要研究内容</a></li><li><a href="#二-主要贡献">二、主要贡献</a></li><li><a href="#三-主要动机">三、主要动机</a></li><li><a href="#四-具体算法">四、具体算法</a></li><li><a href="#五-实验与结果分析">五、实验与结果分析</a></li><li><a href="#六-总结">六、总结</a></li><li><a href="#来源">来源</a></li></ul></nav>
+<main class="content"><h1>局部稀疏的不完整多视图聚类</h1>
+<h2 id="一-主要研究内容">一、主要研究内容</h2>
+<p>这篇论文解决<strong>不完整多视图聚类（IMC）<strong>问题：某些样本在某些视图中缺失观测值，直接套用完整多视图方法会因信息残缺而性能下降。论文指出现有路线的三类局限：其一，<strong>KCCA-IV</strong> 通过拉普拉斯正则重构不完整视图的完整核矩阵，但要求至少有一个完整视图，<strong>当所有视图都不完整时失效</strong>；其二，<strong>PMVC</strong> 基于非负矩阵分解，主要从配对（对齐）样本中学习共识信息，<strong>当共享样本很少或不存在时效果不佳</strong>；其三，部分方法不能灵活处理视图与样本同时缺失的任意缺失情形，也未充分利用所有不完整视图的局部结构。此外，不同视图可用样本数量差异很大，视图间信息判别能力</strong>不平衡</strong>，而多数方法对此未加处理。</p>
+<p>论文提出<strong>局部稀疏不完整多视图聚类（localized sparse incomplete multi-view clustering, LSIMVC）</strong>，可处理所有类型的视图缺失情形（视图与样本均可不完整）。模型由三部分构成：个体稀疏表示学习、自适应多视图加权、图正则化的共识表示学习。最核心的设计是：把<strong>图嵌入任务与共识表示学习任务聚合进同一个项</strong>——图约束施加在个体表示 \(P^{(v)}\) 与共识表示 \(QG^{(v)}\) 之间的<strong>差值</strong>上（跨视图），而非仅施加在同一视图样本之间，使共识表示同时融合各视图的局部结构。为处理视图间信息不平衡，引入自适应权重 \(\alpha_v^{r}\)。求解采用交替优化，四个子问题均有闭式解（SVD、收缩算子、矩阵求逆、加权归一化）。在六个不完整多视图数据库上，LSIMVC 几乎总是取得最佳 ACC/NMI/Purity。</p>
+<h2 id="二-主要贡献">二、主要贡献</h2>
+<ol>
+<li><strong>新颖灵活的 IMC 模型 LSIMVC。</strong> 采用&quot;先分解各视图为个体表示、再趋向共识表示&quot;的思路（比直接用指示矩阵加权分解自由度更大），通过二值指示矩阵 \(G^{(v)}\) 聚合个体表示 \(P^{(v)}\) 得到共识表示 \(Q\)，可应对任意视图缺失模式；六个数据库上的实验验证其优于当前最先进方法。</li>
+<li><strong>新颖的图正则化共识表示学习项。</strong> 与已有工作用两个独立项分别完成图嵌入与共识表示学习不同，LSIMVC 将二者集成到一个简洁的项中：融合图 \(W^{(v)}=\gamma S^{(v)}+I\)（式(8)），把图约束加在 \(P^{(v)}-QG^{(v)}\) 上，使模型更紧凑高效。</li>
+<li><strong>稀疏表示与自适应加权的结合。</strong> 对个体表示 \(P^{(v)}\) 施加 \(l_1\) 稀疏约束（类比 0-1 标签矩阵的稀疏性与类间区分性），并用 \(\alpha_v^{r}\)（\(r&gt;1\)）自适应平衡不平衡的视图信息。</li>
+<li><strong>高效的闭式交替优化。</strong> P1 用 SVD 更新正交基 \(U^{(v)}\)，P2 用收缩算子（shrinkage）逐列闭式更新 \(P^{(v)}\)，P3 闭式更新 \(Q\)，P4 闭式更新 \(\alpha\)；总复杂度约 \(O(t\sum_{v=1}^{l}m_v c^2)\)，\(c\) 为簇数并设作潜在维数。</li>
+</ol>
+<h2 id="三-主要动机">三、主要动机</h2>
+<ol>
+<li><strong>已有方法对不完整数据的形态有严格要求。</strong> KCCA-IV 依赖至少一个完整视图来重构核矩阵，PMVC 依赖成对共享样本学习共识；真实场景里常常所有视图都不完整、或共享样本极少，这两类方法都无法胜任。需要一种对任意缺失模式都适用的模型。</li>
+<li><strong>补特征不是唯一出路，结构化共识表示更可靠。</strong> 论文选择&quot;个体表示 + 共识表示&quot;的第二个思路，引入正交基约束避免平凡解，用指示矩阵 \(G^{(v)}\) 实现跨样本对齐，从而绕开显式特征填补。</li>
+<li><strong>局部流形结构能指导共识表示，但传统做法分两步。</strong> 传统方法（如 GPMVC）用 \(\lambda_i\mathrm{Tr}(P^{(v)}L^{(v)}P^{(v)^{T}})\) 对个体表示单独施加拉普拉斯约束；论文改而在共识项内部用融合图约束 \(P^{(v)}\) 与 \(QG^{(v)}\) 的距离，一次完成图嵌入与共识学习。</li>
+<li><strong>视图信息不平衡与稀疏性都要考虑。</strong> 不同视图可用样本数差异大，判别能力不平衡；同时模式分类中常用的 0-1 标签矩阵很稀疏、类间区分性好，因此学稀疏的个体表示有益。两者自然导致 \(\alpha_v^{r}\) 加权 + \(l_1\) 稀疏的设计。</li>
+</ol>
+<h2 id="四-具体算法">四、具体算法</h2>
+<p><strong>输入</strong>：不完整多视图数据 \(\{X^{(v)}\}_{v=1}^{l}\) 及视图存在信息，参数 \(\lambda\)、\(\beta\)、\(r\)。
+<strong>输出</strong>：共识表示 \(Q\)（在其上做 \(k\)-means 得到聚类）。</p>
+<h3 id="1-模型">1 模型</h3>
+<h4 id="1-1-核心符号">1.1 核心符号</h4>
+<ul>
+<li>\(X^{(v)}\in\mathbb{R}^{m_v\times n_v}\)：第 \(v\) 视图的可用实例矩阵，\(m_v\) 为特征维数，\(n_v\) 为可用实例数；\(l\) 为视图数。</li>
+<li>\(U^{(v)}\in\mathbb{R}^{m_v\times c}\)：正交子空间基（\(U^{(v)^{T}}U^{(v)}=I\)）；\(P^{(v)}\in\mathbb{R}^{c\times n_v}\)：个体低维表示。</li>
+<li>\(Q\in\mathbb{R}^{c\times n}\)：全体 \(n\) 个样本的共识表示；\(G^{(v)}\in\mathbb{R}^{n\times n_v}\)：二值缺失指示矩阵，\(G_{i,j}^{(v)}=1\) 当且仅当第 \(j\) 个可用实例属于第 \(i\) 个样本。</li>
+<li>\(\alpha_v\)：第 \(v\) 视图权重（\(\sum_v\alpha_v=1\)，\(0\le\alpha_v\le1\)，\(r&gt;1\) 控制平滑）；\(\beta\)：稀疏正则系数；\(\lambda\)：共识项系数。</li>
+</ul>
+<h4 id="1-2-从朴素框架到目标函数">1.2 从朴素框架到目标函数</h4>
+<p>朴素框架（式(4)）：\(\min\sum_v\|X^{(v)}-U^{(v)}P^{(v)}\|_F^2+\lambda\sum_v\|P^{(v)}-QG^{(v)}\|_F^2\)，\(\mathrm{s.t.}\ U^{(v)^{T}}U^{(v)}=I\)。
+加入自适应加权与稀疏（式(6)）：\(\sum_v\alpha_v^{r}\big(\|X^{(v)}-U^{(v)}P^{(v)}\|_F^2+\beta\|P^{(v)}\|_1\big)+\lambda\sum_v\|P^{(v)}-QG^{(v)}\|_F^2\)。
+最终目标（式(7)）：
+$$
+\min_{\Psi}\ \sum_{v=1}^{l}\alpha_v^{r}\Bigg(\|X^{(v)}-U^{(v)}P^{(v)}\|_F^2+\beta\|P^{(v)}\|_1+\lambda\sum_{i=1}^{n_v}\sum_{j=1}^{n_v}\big\|P_{(:,i)}^{(v)}-QG_{(:,j)}^{(v)}\big\|_2^2 W_{(i,j)}^{(v)}\Bigg)
+$$
+\(\mathrm{s.t.}\ U^{(v)^{T}}U^{(v)}=I,\ \sum_v\alpha_v=1,\ 0\le\alpha_v\le1\)。其中 \(\Psi=\{\{U^{(v)},P^{(v)}\}_{v=1}^{l},\alpha,Q\}\)。</p>
+<h4 id="1-3-融合图与图嵌入的-一项化">1.3 融合图与图嵌入的&quot;一项化&quot;</h4>
+<p>融合图（式(8)）\(W^{(v)}=\gamma S^{(v)}+I\)，\(S^{(v)}\) 为预构建相似图；元素由高斯核 \(k(x_i^{(v)},x_j^{(v)})=e^{-\|x_i^{(v)}-x_j^{(v)}\|^2/(2\sigma^2)}\) 计算（式(9)）。\(\gamma=0\) 时退化为式(6)，实验取 \(\gamma=1\)。关键：图约束施加于 \(P^{(v)}\) 与 \(QG^{(v)}\) 的<strong>差</strong>，若 \(x_i^{(v)}\) 与 \(x_j^{(v)}\) 互为近邻，则 \(P_{(:,i)}^{(v)}\) 与 \(QG_{(:,j)}^{(v)}\) 也应互为近邻。</p>
+<h3 id="2-求解步骤-交替优化-算法-1">2 求解步骤（交替优化，算法 1）</h3>
+<ul>
+<li><strong>初始化</strong>：由视图存在信息构造 \(\{G^{(v)}\}\)，按 \(k\)NN 构造 \(\{W^{(v)}\}\)；\(U^{(v)}\) 随机正交，\(P^{(v)}=U^{(v)^{T}}X^{(v)}\)，\(\alpha=1\)。</li>
+<li><strong>P1（更新 \(U^{(v)}\)）</strong>：子问题化为 \(\max_{U^{(v)^{T}}U^{(v)}=I}\mathrm{Tr}(U^{(v)^{T}}X^{(v)}P^{(v)^{T}})\)（式(11)），闭式解 \(U^{(v)}=M^{(v)}N^{(v)^{T}}\)，其中 \(M^{(v)},N^{(v)}\) 来自 SVD：\(X^{(v)}P^{(v)^{T}}=M^{(v)}\Sigma N^{(v)^{T}}\)（式(12)）。</li>
+<li><strong>P2（更新 \(P^{(v)}\)）</strong>：图正则项展开为迹形式（式(14)），令 \(H^{(v)}=I+\lambda D^{(v)}\)、\(B^{(v)}=X^{(v)^{T}}U^{(v)}+\lambda W^{(v)}G^{(v)^{T}}Q^{T}\)，化为逐列的稀疏正则最小二乘（式(16)），由收缩算子得闭式解（式(17)）：\(P_{(:,i)}^{(v)}=\max\!\big(0,\tfrac{(B^{(v)^{T}})_{(:,i)}}{H_{i,i}^{(v)}}-\tfrac{\beta}{2H_{i,i}^{(v)}}\big)+\min\!\big(0,\tfrac{(B^{(v)^{T}})_{(:,i)}}{H_{i,i}^{(v)}}+\tfrac{\beta}{2H_{i,i}^{(v)}}\big)\)。</li>
+<li><strong>P3（更新 \(Q\)）</strong>：去无关项后（式(19)）求偏导置零，得 \(Q=\big(\sum_v\alpha_v^{r}P^{(v)}W^{(v)}G^{(v)^{T}}\big)\big(\sum_v\alpha_v^{r}G^{(v)}D^{(v)}G^{(v)^{T}}\big)^{-1}\)（式(20)）。因括号内为正对角阵，逆可逐元素取倒数，开销可忽略。</li>
+<li><strong>P4（更新 \(\alpha\)）</strong>：令 \(e^{v}\) 为第 \(v\) 视图的原始目标值（式(21)），解 \(\min\sum_v\alpha_v^{r}e^{v}\) s.t. 单纯形约束（式(22)），闭式解 \(\alpha_v=\frac{e_v^{1/(1-r)}}{\sum_v e_v^{1/(1-r)}}\)（式(23)）。</li>
+<li><strong>复杂度</strong>：总复杂度约 \(O(t\sum_{v=1}^{l}m_v c^2)\)，\(t\) 为迭代次数。（译注：原文算法 1 第 4 步误写为再次更新 \(Q\)，实为更新 \(\alpha\)，译文已标注。）</li>
+</ul>
+<h2 id="五-实验与结果分析">五、实验与结果分析</h2>
+<h3 id="1-实验设置">1 实验设置</h3>
+<ul>
+<li><strong>数据集（六个）</strong>：Handwritten（2000 样本/10 类/5 视图）、BBCSport（116/5/4）、3Sources（169/6/3）、Caltech7（1474/7/6）、NH_face（4660/5/3）、Animal（10158/50/2，DECAF 与 VGG19 深度特征）。</li>
+<li><strong>缺失构造</strong>：Handwritten 每视图随机缺失 30%/50%/70%；BBCSport、3Sources、Caltech7、NH_face 每视图随机缺失 10%/30%/50%（保证每样本至少一个视图可用）；Animal 因只有两视图，按配对样本率 30%/50%/70% 构造特殊不完整情形。</li>
+<li><strong>对比方法</strong>：MIC、OMVC、DAIMC、UEAF、COMPLETER、SURE、BSV、Concat、OPIMC、MKKM-IK-MKC、PIC；COMPLETER/SURE 仅两视图，只在 Animal 上评估。</li>
+<li><strong>指标</strong>：ACC、NMI、Purity；每缺失率随机生成一组掩码，取平均性能。</li>
+</ul>
+<h3 id="2-主结果">2 主结果</h3>
+<p>LSIMVC 在六个数据集上几乎总是最佳。代表性数值（表 II/III/IV，译自原文表格）：</p>
+<div class="table-scroll"><table>
+<thead>
+<tr>
+<th>数据集（缺失率）</th>
+<th>指标</th>
+<th>次优方法</th>
+<th>LSIMVC</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>BBCSport 10%</td>
+<td>ACC</td>
+<td>UEAF 78.22</td>
+<td><strong>80.69±3.69</strong></td>
+</tr>
+<tr>
+<td>3Sources 10%</td>
+<td>ACC</td>
+<td>PIC 71.83</td>
+<td><strong>74.79±4.84</strong></td>
+</tr>
+<tr>
+<td>Caltech7 10%</td>
+<td>ACC</td>
+<td>PIC 58.82</td>
+<td><strong>59.62±4.28</strong></td>
+</tr>
+<tr>
+<td>NH_face 10%</td>
+<td>ACC</td>
+<td>DAIMC 87.42</td>
+<td><strong>90.45±3.57</strong></td>
+</tr>
+<tr>
+<td>Handwritten 30%</td>
+<td>ACC</td>
+<td>DAIMC 86.73</td>
+<td><strong>93.63±0.88</strong></td>
+</tr>
+<tr>
+<td>Animal 配对 70%</td>
+<td>ACC</td>
+<td>DAIMC ~85.22</td>
+<td><strong>93.63</strong>（比 DAIMC 高 8.41%）</td>
+</tr>
+</tbody>
+</table></div>
+<p>论文报告：Handwritten（缺失 30%）上相对次优 PIC，ACC/NMI/Purity 分别提升约 10%/3%/8%；Animal（配对 70%）上 ACC 比 DAIMC 高 8.41%、NMI 比 BSV 高 7.22%、Purity 比 DAIMC 高 7.05%。PIC 与 UEAF 也具竞争力，印证&quot;利用局部结构对 IMC 有益&quot;。所有方法规律一致：随机缺失率越高指标越低，Animal 配对率越高指标越高。两种深度方法（COMPLETER、SURE）在 Animal 上表现不佳，论文归因于高层深度特征导致自编码器过拟合、对比学习破坏最近邻结构。</p>
+<h3 id="3-消融-参数与收敛">3 消融、参数与收敛</h3>
+<ul>
+<li><strong>消融</strong>（表 V，BBCSport 10%）：去掉图嵌入项 ACC 由 80.69±3.69 降至 62.07±4.99，说明局部图嵌入项贡献显著；去掉其他组件的对比亦支持三部件设计。</li>
+<li><strong>参数敏感性</strong>：考察 \(\lambda\)、\(\beta\)、\(r\) 对 ACC 的影响，给出推荐取值范围。</li>
+<li><strong>收敛性</strong>：目标值随迭代单调下降并在少量迭代内趋于稳定，验证交替优化的收敛行为。</li>
+</ul>
+<h2 id="六-总结">六、总结</h2>
+<p>LSIMVC 针对&quot;任意视图/样本缺失&quot;的不完整多视图聚类，提出个体稀疏表示 + 自适应加权 + 图正则共识表示的一体化矩阵分解模型，核心创新是把图嵌入与共识表示学习合并进一个施加在 \(P^{(v)}-QG^{(v)}\) 上的融合图约束项。四个子问题均有闭式解，复杂度随样本数线性（固定 \(c\)、\(t\)）。六个数据集上的实验表明其稳定优于包括 MIC、DAIMC、PIC、UEAF 在内的多种方法。局限方面，方法仍需预构建 \(k\)NN 相似图（对尺度参数 \(\sigma\) 敏感），且为浅层矩阵分解模型，未利用深度特征学习。</p>
+<h2 id="来源">来源</h2>
+<p>C. Liu, Z. Wu, J. Wen, Y. Xu, and C. Huang, &quot;Localized Sparse Incomplete Multi-view Clustering,&quot; <em>IEEE Transactions on Multimedia</em>, vol. 25, pp. 5539–5551, 2023, DOI: 10.1109/TMM.2022.3194332.</p>
+
+</main>
+</body>
+</html>

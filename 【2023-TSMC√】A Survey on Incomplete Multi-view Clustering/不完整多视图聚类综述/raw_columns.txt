@@ -1,0 +1,1968 @@
+========== PAGE 1 LEFT ==========
+1136
+IEEE TRANSACTIONS ON SYS
+A Survey on Incomplet
+Jie Wen
+, Zheng Zhang
+, Senior Memb
+Bob Zhang
+, Senior Member, IEEE,
+Zhao Zhang
+, Senior Mem
+Abstract—Conventional multiview clustering seeks to parti-
+tion data into respective groups based on the assumption that
+all views are fully observed. However, in practical applications,
+such as disease diagnosis, multimedia analysis, and recommen-
+dation system, it is common to observe that not all views of
+samples are available in many cases, which leads to the fail-
+ure of the conventional multiview clustering methods. Clustering
+on such incomplete multiview data is referred to as incomplete
+multiview clustering (IMC). In view of the promising applica-
+tion prospects, the research of IMC has noticeable advances
+in recent years. However, there is no survey to summarize the
+current progresses and point out the future research direc-
+tions. To this end, we review the recent studies of IMC.
+Importantly, we provide some frameworks to unify the cor-
+responding IMC methods and make an in-depth comparative
+analysis for some representative methods from theoretical and
+experimental perspectives. Finally, some open problems in the
+IMC ﬁeld are offered for researchers. The related codes are
+released at https://github.com/DarrenZZhang/Survey_IMC.
+Index Terms—Data mining, incomplete multiview clustering
+(IMC), missing views, multiview learning.
+I. INTRODUCTION
+I
+N RECENT years, multiview data collected from diverse
+sources can be seen everywhere [1]–[4]. As shown in Fig. 1,
+doctors usually combine the information from magnetic reso-
+nance imaging (MRI), positron emission tomography (PET),
+and cerebrospinal ﬂuid (CSF), for diagnosing Alzheimer’s
+Manuscript received 10 December 2021; revised 23 May 2022; accepted
+17 July 2022. Date of publication 1 August 2022; date of current ver-
+sion 16 January 2023. This work was supported in part by the Shenzhen
+Science and Technology Program under Grant RCBS20210609103709020,
+and
+in
+part
+by
+the
+Shenzhen
+Fundamental
+Research
+Fund
+under
+Grant JCYJ20190806142416685. This article was recommended by Associate
+Editor G. Nicosia. (Jie Wen and Zheng Zhang contributed equally to this
+work.) (Corresponding authors: Bob Zhang; Yong Xu.)
+Jie
+Wen,
+Zheng
+Zhang,
+Yong
+Xu,
+and
+Jinxing
+Li
+are
+with
+the
+Shenzhen Key Laboratory of Visual Object Detection and Recognition,
+Harbin Institute of Technology (Shenzhen), Shenzhen 518055, China
+(e-mail: jiewen_pr@126.com; darrenzz219@gmail.com; laterfall@hit.edu.cn;
+lijinxing@cuhk.edu.cn).
+Lunke Fei is with the School of Computer Science and Technology,
+Guangdong University of Technology, Guangzhou 510000, China (e-mail:
+ﬂksxm@126.com).
+Bob Zhang is with the Department of Computer and Information Science,
+University of Macau, Macau, China (e-mail: bobzhang@um.edu.mo).
+Zhao Zhang is with the School of Computer Science and the School of
+Artiﬁcial Intelligence, Hefei University of Technology, Hefei 230000, China
+(e-mail: cszzhang@gmail.com).
+This
+article
+has
+supplementary
+material
+provided
+by
+the
+authors
+and
+color
+versions
+of
+one
+or
+more
+ﬁgures
+available
+at
+https://doi.org/10.1109/TSMC.2022.3192635.
+Digital Object Identiﬁer 10.1109/TSMC.2022.3192635
+2168-2216 c⃝2022 IEEE. Personal use is permitted, but
+See https://www.ieee.org/publications/ri
+Authorized licensed use limited to: SOUTHWEST JIAOTONG UNIVERSITY. Downloa
+========== PAGE 1 RIGHT ==========
+YSTEMS, MAN, AND CYBERNETICS: SYSTEMS, VOL. 53, NO. 2, FEBRUARY 2023
+te Multiview Clustering
+mber, IEEE, Lunke Fei
+, Member, IEEE,
+E, Yong Xu
+, Senior Member, IEEE,
+mber, IEEE, and Jinxing Li
+disease [1]. Features obtained by different feature extrac-
+tors, such as texture, color, and local binary patterns, can be
+also regarded as different views of an image [5]. Generally
+speaking, different views not only contain complementary
+information and consistent information but also have many
+redundant information and inconsistent information [6], [7].
+This indicates that it is not a good approach to stack different
+views into a long vector or treat these views individually in
+practical applications. To address this issue, the research on
+multiview learning appears, which aims to jointly explore the
+information of multiple views for different tasks [8], [9].
+As an unsupervised multiview learning method, multiview
+clustering has received a lot of attention in the ﬁelds of
+computer vision, bioinformatics, and natural language process-
+ing [10]–[13]. It focuses on partitioning a set of data samples
+into different groups according to the underlying information
+of multiple views. In the past decades, plenty of multiview
+clustering methods have been proposed based on a common
+assumption that all views are fully observed, where some of
+these methods are summarized in [10] and [14]–[17]. However,
+in many practical applications today, the multiview data to be
+processed are usually incomplete, i.e., some of the samples do
+not have all views. For instance, as stated in [18], owing to
+the patient dropout and poor data quality, some images cor-
+responding to the PET and CSF are not available for some
+individuals, which generates an incomplete multiview data
+of Alzheimer’s disease. When some views are missing, the
+natural alignment property of multiple views will be seriously
+broken, which is harmful to the excavation of the comple-
+mentary information and consistent information. In addition,
+the absence of views leads to a serious of information loss
+and aggravates the information imbalance among different
+views. These indicate that the incomplete learning problem
+is challenging. In ﬁelds of multiview clustering, clustering on
+such incomplete multiview data is referred to as incomplete
+multiview clustering (IMC).
+For IMC, two naive approaches are: 1) removing the sam-
+ples with missing views and then performing clustering on
+the remaining samples with fully observed views and 2) set-
+ting the missing views as 0 or average instance and then
+processing the data by conventional multiview clustering meth-
+ods [19], [20]. The ﬁrst approach goes against the purpose of
+clustering which aims at partitioning all data points into their
+respective clusters [19]. For the second approach, the ﬁlled
+missing instances will play a negative role in the clustering
+process since all missing instances ﬁlled in the same vec-
+tor will be naturally segmented to the same cluster. Besides
+ut republication/redistribution requires IEEE permission.
+rights/index.html for more information.
+oaded on November 25,2026 at 15:40:20 UTC from IEEE Xplore.  Restrictions apply.
+========== PAGE 2 LEFT ==========
+WEN et al.: SURVEY ON IMC
+Fig. 1.
+Some examples of multiview data [10].
+this, the experimental results in Section VII also show that the
+second approach achieves very bad performances, especially
+for the case with a high missing-view rate. In the past years,
+many advanced methods, such as cascaded residual autoen-
+coder (CRA) [21] and missing view imputation with generative
+adversarial networks (VIGANs) [22], are proposed for missing
+view recovery. CRA stacks many residual autoencoders (AEs)
+and recovers the missing views by minimizing the residual
+between the prediction and original data. VIGAN combines
+the denoising AE and generative adversarial networks (GANs),
+where denoising AE is used to reconstruct the missing views
+according to the outputs of GAN. A limitation of VIGAN is
+that this method is not suitable to process the incomplete data
+with more than three views. Moreover, recovering the missing
+views is a promising approach to address the incomplete learn-
+ing problem but the performance will be highly dependent on
+the quality of the recovered data.
+Motivation and Objectives: In recent years, IMC has
+received more and more attention and many effective meth-
+ods have been proposed to address such a challenging
+problem [23]–[32]. However, there is no survey to system-
+atically summarize the current progresses of IMC. The main
+purpose of this article is to provide a comprehensive study
+on IMC and to provide a good start to newcomers who are
+interested in IMC and its related areas. In this article, almost all
+of the existing state-of-the-art IMC methods are summarized.
+Besides this, some representative IMC methods are selected
+and fairly compared, which lets the readers intuitively observe
+the clustering performance of these methods. Moreover, some
+open problems that still have not been solved well are offered
+for researchers.
+Categorization of the Existing Methods: The existing IMC
+methods can be categorized from different perspectives. For
+example, from the viewpoint of “missing view recovery,” the
+existing IMC methods can be categorized into two groups,
+where the one focuses on addressing the incomplete learning
+problem by recovering the missing views or missing connec-
+tions among samples, and the other one does not recover the
+missing information w.r.t. the missing views but just focuses
+on the partially aligned information among the available views.
+From the viewpoint of the main methodologies and learning
+models exploited in these methods, we can divide the existing
+IMC methods into four categories, i.e., matrix factorization
+(MF)-based IMC, kernel learning-based IMC, graph learning-
+based IMC, and deep learning-based IMC. To summarize more
+IMC methods and provide an intuitive comparison, we will
+analyze the existing IMC methods according to the second
+categorization scheme in this article. Speciﬁcally, in our work,
+we regard all IMC methods that exploit the deep network as
+Authorized licensed use limited to: SOUTHWEST JIAOTONG UNIVERSITY. Downloa
+========== PAGE 2 RIGHT ==========
+1137
+Fig. 2.
+Structure of this article.
+deep learning-based IMC since these methods are very rare
+in comparison with the other methods. MF-based IMC gener-
+ally seeks to decompose the multiview data into the consensus
+representation shared by all views. Kernel learning-based IMC
+tries to obtain the consensus representation from the incom-
+plete kernel data. Graph learning-based IMC is based on the
+spectral clustering, which aims to obtain a consensus graph (or
+several view-speciﬁc graphs) from incomplete multiview data
+or calculate the consensus representation from the incomplete
+graphs directly.
+Organization of This Article: The structure of this article is
+shown in Fig. 2. We ﬁrst introduce some preliminary concepts
+in Section II. In Sections III–VI, we summarize and analyze
+the four kinds of IMC methods, respectively. In Section VII,
+we conduct several experiments to compare and analyze the
+representative IMC methods. In Section VIII, we offer the
+conclusions and some open problems. More experiments are
+presented in the supplementary material.
+II. FUNDAMENTALS AND PRELIMINARY CONCEPTS
+A. Notations
+Owing to the space limitation, we move the detailed nota-
+tions used in this article to Table V of the supplementary ﬁle.
+For a matrix A ∈Rm×n, its l1 norm, lF norm, and l2,1 norm are
+deﬁned as ∥A∥1 = m
+i=1
+n
+j=1 |Ai,j|, ∥A∥2
+F = n
+j=1
+m
+i=1 A2
+i,j,
+and ∥A∥2,1 = m
+i=1 (n
+j=1 A2
+i,j)1/.2, respectively. A ≥0 means
+that all elements of matrix A are non-negative. AT is the trans-
+pose matrix of A. Tr(A) = n
+i=1 Ai,i is the trace of matrix
+A ∈Rn×n. |Z| is the element-wise absolute matrix of Z with
+all elements as |Zi,j|.
+oaded on November 25,2026 at 15:40:20 UTC from IEEE Xplore.  Restrictions apply.
+========== PAGE 3 LEFT ==========
+1138
+IEEE TRANSACTIONS ON SYS
+Fig. 3.
+Incomplete case of data with two views.
+B. Basic Background on Single-View/Multiview Clustering
+Considering that many IMC methods are derived from
+the MF-based multiview clustering and multiview spectral
+clustering, we brieﬂy introduce some related basic knowledge.
+MF-Based
+Multiview
+Clustering:
+For
+multiview
+data
+T(v) ∈Rmv×n, a basic assumption is that different views have
+the same distribution of labels. This is also the so-called
+semantic consistency of multiple views. A naive MF-based
+approach is to obtain the consensus representation P as
+follows [33]:
+min
+{U(v),¯P(v)}l
+v=1,P
+l
+
+v=1
+T(v) −U(v) ¯P(v)2
+F + βv
+¯P(v) −P
+2
+F
++ϕ
+
+U(v), ¯P(v), P
+
+s.t.
+
+U(v), ¯P(v), P
+
+∈φ
+(1)
+where φ and ϕ(U(v), ¯P(v), P) are the boundary constraint and
+regularization constraint, respectively.
+Multiview Spectral Clustering: Similar to MF-based meth-
+ods, multiview spectral clustering also aims to obtain the
+consensus representation of multiview data. Their difference
+is that multiview spectral clustering seeks to realize such a
+goal by exploring the information of all graphs jointly, where
+a naive framework can be formulated as follows [34]:
+min
+{¯P(v)}l
+v=1,P
+l
+
+v=1
+Tr
+	
+¯P(v)LZ(v) ¯P(v)T
++ βvϕ
+	
+¯P(v), P
+
+s.t.
+
+¯P(v), P
+
+∈φ
+(2)
+where φ is generally deﬁned as the orthogonal constraint.
+Regularization constraint ϕ(¯P(v), P) can be chosen as the
+co-regularizer Tr(¯P(v)TPPT ¯P(v)), which pushes all individ-
+ual representations toward a consensus representation P by
+minimizing their disagreements.
+C. Categorization of the Incomplete Multiview Data
+In this article, we divide the incomplete multiview data into
+three cases as shown in Figs. 3–5, where Figs. 3 and 4 show
+the special incomplete multiview data with two views and
+more than two views, respectively. For these two kinds of
+incomplete data, samples contain only one view and all views
+are regarded as the single-view-samples and paired-samples,
+respectively. Fig. 5 shows the incomplete multiview data with
+arbitrary missing views.
+III. MATRIX FACTORIZATION-BASED IMC
+From the conventional MF-based multiview clustering
+framework (1), we can ﬁnd that it is impossible to obtain
+Authorized licensed use limited to: SOUTHWEST JIAOTONG UNIVERSITY. Downloa
+========== PAGE 3 RIGHT ==========
+YSTEMS, MAN, AND CYBERNETICS: SYSTEMS, VOL. 53, NO. 2, FEBRUARY 2023
+Fig. 4.
+Special case of incomplete data with more than two views, which
+only contains paired-samples and single-view-samples.
+Fig. 5.
+Incomplete multiview data with arbitrary missing instances.
+the consensus representation directly via such a model when
+some views are missing. For incomplete multiview data, the
+key problem is how to design an IMC model that can obtain a
+common cluster indicator matrix or consensus representation
+from the incomplete multiview data.
+In the past years, two approaches are widely considered to
+design such IMC models based on the MF theory, where one
+approach aims to explore the consistent information among
+the partially aligned views, and the other approach focuses on
+exploring the fully aligned information by recovering the miss-
+ing views. In this article, we divide the existing MF-based IMC
+methods into two categories from the viewpoint of application
+scenario, i.e., MF-based methods for special partial multiview
+data shown in Figs. 3–4 and weighted MF-based methods for
+arbitrary incomplete data are shown in Fig. 5.
+A. MF-Based Methods for Special Partial Multiview Data
+Most
+of
+the
+earliest
+studies,
+such
+as
+partial
+multi-
+view clustering (PMVC) [19], incomplete multimodal group-
+ing (IMG) [20], and partial multiview subspace clustering
+(PMSC) [35], take the incomplete multiview data shown in
+Fig. 3 as an example to design their models. Among these
+methods, PMVC is a pioneer work, which seeks to obtain
+the latent common representation Pc, P(1)
+s , and P(2)
+s , for the
+paired-samples {X(v)
+c }2
+v=1 and single-view-samples
+⌢X
+(1)
+,
+⌢X
+(2)
+,
+respectively. However, it ignores the geometric structure of the
+data, which is important to unsupervised representation learn-
+ing. IMG [20] and PMSC [35] are two extensions of PMVC,
+which further introduce the graph embedding technique to
+capture the geometric structure. In particular, the above three
+methods can be uniﬁed into the following generalized model,
+referred to as the PMVC framework (PMVCF):
+min
+Pc,
+
+U(v),P(v)
+s
+l
+v=1,Z∗
+l
+
+v=1
+
+
+X(v)
+c ,
+⌢X
+(v)
+−U(v)
+Pc, P(v)
+s
+
+2
+F
+oaded on November 25,2026 at 15:40:20 UTC from IEEE Xplore.  Restrictions apply.
+========== PAGE 4 LEFT ==========
+WEN et al.: SURVEY ON IMC
+Fig. 6.
+Connections among PMVCF, PMVC, IMG, and PMSC.
++ ψ
+
+P, Z∗
++ ϕ
+	
+U(v), P(v)
+s , Pc
+
+s.t.
+
+Pc,
+
+U(v), P(v)
+s
+l
+v=1, Z∗
+
+∈φ
+(3)
+where X(v)
+c
+∈Rmv×nc denotes the instance set of the paired-
+samples in the vth view.
+⌢X
+(v)
+∈Rmv×nvs denotes the instance
+set of samples which only exist in the vth view, nvs denotes
+the corresponding instance number. P = [Pc, P(1)
+s , . . . , P(l)
+s ] ∈
+Rc×n denotes the consensus representation of all samples, P(v)
+s
+denotes the new representation of
+⌢X
+(v)
+. U(v) ∈Rmv×c is the
+basis matrix of the vth view, Z∗denotes the embedded graph
+of data. ψ(P, Z∗) and ϕ(U(v), P(v)
+s , Pc) are constraints of the
+corresponding variables. φ denotes the boundary constraint of
+variables.
+The connections among PMVCF, PMVC, IMG, and PMSC
+are shown in Fig. 6, which mainly include the following.
+1) PMVC, IMG, and PMSC are all based on a par-
+tial multiview MF model, i.e., min l
+v=1 ∥[X(v)
+c ,
+⌢X
+(v)
+]−
+U(v)[Pc, P(v)
+s ]∥2
+F. Their motivations on addressing the
+incomplete learning problem are the same, i.e., using
+the partially aligned information of paired-samples as
+constraint to obtain the consensus representation shared
+by all views. Their main differences are the deﬁnitions
+of constraints ψ(P, Z∗), ϕ(U(v), P(v)
+s , Pc), and boundary
+constraint φ.
+2) Compared with PMVC, IMG and PMSC further explore
+different kinds of structure information of data by
+introducing different constraints ψ(P, Z∗).
+Generally, IMG and PMSC have the potential to perform
+better than PMVC by introducing the manifold constraint.
+However, their computation complexities are much higher than
+PMVC. Wen et al. [23] proposed a graph regularized MF-
+based method, referred to as IMC_GRMF, which integrates
+the graph regularization and MF into one item as follows:
+min
+ϒ
+l
+
+v=1
+nc+nv
+
+j=1
+nc+nv
+
+i=1
+x(v)
+i
+−U(v)P(v)
+:,j
+
+2
+2Z(v)
+i,j
++
+l
+
+v=1
+
+λ1
+P(v)H(v) −Pc
+
+2
+F + λ2
+P(v)
+1
+
+s.t. U(v)TU(v) = I
+(4)
+Authorized licensed use limited to: SOUTHWEST JIAOTONG UNIVERSITY. Downloa
+========== PAGE 4 RIGHT ==========
+1139
+where ϒ = {Pc, {P(v), U(v)}l
+v=1}. Z(v) ∈Rnv×nv denotes the
+k-nearest-neighbor graph preconstructed from the available
+instances of the vth view. H(v) ∈Rnv×nc is a preconstructed
+binary matrix according to the view-paired-information, where
+H(v)
+i,i = 1 (i = 1, . . . , nc) when the ﬁrst nc samples are paired
+samples; otherwise, H(v)
+i,j = 0.
+Compared with PMVC, IMG, and PMSC, IMC_GRMF pro-
+vides a more general model to handle the data with more
+than two views as shown in Fig. 4. Besides this, IMC_GRMF
+exploits an indirect approach to obtain the consensus repre-
+sentation from the latent representations of all views, which
+provides more freedom for representation learning. However,
+IMC_GRMF is inﬂexible since it requires the feature dimen-
+sion c ≤min(m1, . . . , ml) owing to the orthogonal constraint
+of the basis matrix.
+B. MF-Based Methods for Incomplete Data With Arbitrary
+Missing Views
+To handle the incomplete data with arbitrary missing views
+shown in Fig. 5, many weighted MF-based IMC methods
+have been proposed, which reduce the negative inﬂuence of
+missing views by imposing some weight matrices precon-
+structed from the view-missing information of all views on
+the MF item. The representative works are multiple incom-
+plete views clustering (MIC) [6], online multiview clustering
+(OMVC) [36], doubly aligned IMC (DAIMC) [37], and one-
+pass IMC (OPIMC) [36]. Besides these, graph regularized
+PMVC (GPMVC) [38] proposed by Rai et al. can also
+be regarded as a variant of the weighted MF-based IMC
+method.
+In this article, from the viewpoint of the strategy of
+achieving the consensus representation, we can unify the
+existing weighted MF-based IMC methods into the fol-
+lowing two frameworks, referred to as WMF_IMCF1 and
+WMF_IMCF2:
+WMF_IMCF1 : min
+ϒ
+l
+
+v=1
+
+Y(v) −U(v) ¯P(v)
+W(v)2
+F
++γv
+
+Q(v) ¯P(v) −P
+
+W(v)2
+F
++ ϕ
+	
+U(v), ¯P(v), P
+
+s.t.
+
+P,
+
+U(v), ¯P(v)l
+v=1
+
+∈φ
+(5)
+WMF_IMCF2 :
+min
+P,{U(v)}l
+v=1
+l
+
+v=1
+
+	
+Y(v) −U(v)P
+
+W(v)
+2
+F
++ ϕ
+	
+U(v), P
+
+s.t.
+
+P,
+
+U(v)l
+v=1
+
+∈φ
+(6)
+where ϒ = {P, {U(v), ¯P(v)}l
+v=1}. U(v) and ¯P(v) ∈Rc×n are
+the basis matrix and latent representation of all instances
+(i.e., including the available instances and missing instances)
+of the vth view. Q(v) ∈Rc×c is a diagonal weight matrix,
+which is deﬁned as I in MIC and OMVC, and deﬁned as
+oaded on November 25,2026 at 15:40:20 UTC from IEEE Xplore.  Restrictions apply.
+========== PAGE 5 LEFT ==========
+1140
+IEEE TRANSACTIONS ON SYS
+Q(v)
+i,i
+= mv
+j=1 U(v)
+j,i
+in GPMVC.1 W(v) is a diagonal weight
+matrix to reduce the negative inﬂuence of the missing views.
+In the above two frameworks, φ denotes the boundary con-
+straint, such as the non-negative constraint in MIC and OMVC.
+ϕ(U(v), ¯P(v), P) and ϕ(U(v), P) denote the regularization con-
+straint of these variables.
+Analysis of the Two Frameworks: MIC, OMVC, and
+GPMVC are the most representative works of WMF_IMCF1.
+The
+most
+representative
+methods
+of
+WMF_IMCF2
+are
+DAIMC [37] and OPIMC [39]. From models (5) and (6),
+we can ﬁnd that WMF_IMCF1 obtains the consensus rep-
+resentation from the latent representations derived from all
+views, while WMF_IMCF2 directly decomposes the origi-
+nal multiview data into a consensus representation and sev-
+eral basis matrices. Intuitively, compared with WMF_IMCF2,
+WMF_IMCF1 provides more freedom in learning the con-
+sensus representation. However, WMF_IMCF1 introduces at
+least an extra tunable hyperparameter γv, which increases the
+complexity of the optimal parameter selection.
+Connections of the Existing Weighted MF-Based Methods:
+From Fig. 7, we can observe that these weighted MF meth-
+ods commonly impose different constraints on the basis matrix
+or consensus representation for capturing different properties.
+Among these methods, MIC, OMVC, and OPIMC impose the
+l2,1, l1, and lF norm-based constraints on the latent represen-
+tations or basis matrices, respectively. These approaches can
+avoid the trivial solutions, but are not beneﬁcial to improve the
+discriminability. Compared with these methods, DAIMC and
+GPMVC attempt to explore more information from the data by
+imposing the approximate orthogonal constraint or graph con-
+straint, which are beneﬁcial to achieve a better performance.
+Nevertheless, OMVC and OPIMC have their superiorities in
+efﬁciency and memory cost since their objective functions can
+be optimized in a chunk-by-chunk style. In addition to the
+above connections, there are many differences among these
+methods.
+1) Filling of the Missing Instance (Deﬁnition of Y(v) ∈
+Rmv×n): Some methods, such as MIC and OMVC, use
+the average instance to ﬁll in the missing instances. The
+other methods, such as DAIMC and OPIMC, set all
+elements of the missing instances as 0.
+2) Deﬁnition of the Diagonal Weighted Matrices {W(v)}l
+v=1:
+Generally, the diagonal element W(v)
+i,i is set as 1 if the
+ith sample has the vth view. However, if the vth view
+is missing for the ith sample, W(v)
+i,i
+is set as nv/n in
+MIC and 0 in DAIMC. It should be noted that when
+W(v)
+i,i is set as nv/n for the missing instances, the ﬁlled
+virtual instances will affect the consensus representation
+learning.
+1When 1) the diagonal weighted matrix W(v) is deﬁned as W(v)
+i,i = 1 for the
+ith sample that has the vth view otherwise W(v)
+i,i = 0; 2) ϕ(U(v), ¯P(v), P) =
+l
+v=1 βvTr(¯P(v)G(v)LZ(v)G(v)T ¯P(v)T), where G(v) is deﬁned in Table V
+in the supplementary ﬁle, LZ(v) is the Laplacian matrix constructed from
+the available instances of the vth view; and 3) φ(P, {U(v), ¯P(v)}l
+v=1) =
+{{U(v), ¯P(v)}l
+v=1 ≥0}, then framework (5) is equivalent to the learning model
+of GPMVC [38].
+Authorized licensed use limited to: SOUTHWEST JIAOTONG UNIVERSITY. Downloa
+========== PAGE 5 RIGHT ==========
+YSTEMS, MAN, AND CYBERNETICS: SYSTEMS, VOL. 53, NO. 2, FEBRUARY 2023
+Fig. 7.
+Frameworks of the weighted MF-based IMC.
+Compared with the models of PMVCF, WMF_IMCF1,
+WMF_IMCF2, and the conventional MF-based multiview
+clustering model (1), we can ﬁnd that PMVCF, WMF_IMCF1,
+and WMF_IMCF2 generally focus on exploring the partially
+aligned information of the available instances to address the
+incomplete learning problem, where PMVCF designs the par-
+tial MF model and the other two frameworks introduce the
+weighted constraint. However, these methods suffer from the
+following problems: 1) they ignore the hidden information
+of missing views and 2) these methods are all based on the
+squared Euclidean distance or Frobenius norm, which may
+be not powerful enough to capture the intrinsic structure of
+the incomplete multiview data. To address the ﬁrst issue, two
+improved methods are proposed from the viewpoint of missing
+view recovery. For example, Xu et al. [40] proposed a very
+simple missing-view restoration and common-representation
+joint learning model based on the assumption that all views are
+generated from a shared subspace. Besides this, Wen et al. [26]
+proposed a missing-view restoration method, called uniﬁed
+embedding alignment framework (UEAF). UEAF can be
+viewed as an improved version of the method proposed in [40]
+whose learning model is exactly the ﬁrst item of UEAF.
+Compared with the method proposed in [40], UEAF further
+considers the geometric structure of data and features, and thus
+has the potential to perform better on missing-view restora-
+tion and clustering. However, a shortcoming of UEAF is that
+it has a relatively high computation complexity. For the sec-
+ond issue, kmeans-based consensus IMC methods proposed
+in [41] and [42] provide some new ideas, where different dis-
+tance metrics, such as KL-divergence and Cosine distance, are
+uniﬁed into their proposed frameworks. The two methods can
+be viewed as the variants of multiview kmeans. Moreover,
+a common point between the two methods and the previous
+MF-based frameworks is that they adopt a similar weighted
+strategy as in WMF_IMCF1 and WMF_IMCF2 to reduce the
+negative inﬂuence of missing views. More speciﬁcally, when
+choosing the square Euclidean distance to measure the matrix
+decomposition errors, the learning model proposed in [41] can
+be uniﬁed into WFM_IMCF1.
+IV. KERNEL LEARNING-BASED IMC
+Multiple kernel clustering (MKC) generally seeks to learn
+a consensus representation or multiple latent representations
+oaded on November 25,2026 at 15:40:20 UTC from IEEE Xplore.  Restrictions apply.
+========== PAGE 6 LEFT ==========
+WEN et al.: SURVEY ON IMC
+corresponding to all views from the multiple kernels precon-
+structed from all views, followed by kmeans to achieve the
+clustering results. The conventional MKCs all require that
+the input kernels are complete. In other words, the existing
+conventional MKCs cannot handle the kernel clustering tasks
+where some rows and columns of the preconstructed kernels
+are absent, caused by the missing views. To solve this problem,
+many researchers have studied the multiple incomplete kernel
+clustering (MIKC) in the recent decade.
+Most MIKCs solve the incomplete learning problem based
+on recovering the missing rows and columns of the kernel
+matrices. In view of the exploited main techniques to solve
+the incomplete issue, we divide the existing MIKCs into two
+groups, where the ﬁrst group is based on the Laplacian regu-
+larization and kernel canonical correlation analysis (KCCA),
+and the second group is based on multiple kernel kmeans.
+A. Laplacian Regularization and KCCA-Based IMC
+Laplacian regularization and KCCA-based IMC methods
+generally ﬁrst perform the kernel matrices completion and then
+learn the latent representations of all views via KCCA. For
+example, based on a complete kernel preconstructed from the
+view without missing instances, Trivedi et al. [43] recovered
+the missing elements of the incomplete kernel by solving the
+following Laplacian regularized problem:
+min
+K(2)≥0
+Tr
+	
+L(1)K(2)
+s.t. K(2)
+i,j = k
+	
+x(2)
+i , x(2)
+j
+
+∀i, j = 1, 2, . . . , n2
+(7)
+where L(1) denotes the Laplacian matrix of kernel K(1) ∈Rn×n
+of the 1st view without missing instances. k(x(2)
+i , x(2)
+j ) is a
+value computed by a kernel function k(∗, ∗).
+Then, Trivedi et al. performed KCCA on the complete
+kernel K(1) and recovered complete kernel K(2) to obtain
+the latent representations of two views, followed by kmeans
+clustering. In this article, we refer to the method proposed
+by Trivedi et al. as MIKC with one complete kernel
+(MIKC_OCK).
+To solve the complete view issue of MIKC_OCK, collec-
+tive kernel learning (CoKL) is proposed, which interactively
+recovers the incomplete kernel matrices by optimizing a sim-
+ilar problem as (7) across different views [44]. One of the
+limitations of CoKL is that it is only suitable to the incomplete
+data with two views.
+In summary, the Laplacian regularization and KCCA-based
+IMC methods are not suitable to practical applications since
+these methods can only handle one kind of incomplete cases.
+Moreover, the two-step-based approach, i.e., perform the
+kernel matrices completion and latent representations learning
+separately, cannot guarantee the global optimal kernel matrices
+and latent representations.
+B. Multiple Kernel kmeans-Based IMC
+Compared with the Laplacian regularization and KCCA-
+based IMC methods, multiple kernel kmeans-based IMC
+methods seek to recover the kernel matrices and learn the con-
+sensus representation or cluster index matrix simultaneously
+Authorized licensed use limited to: SOUTHWEST JIAOTONG UNIVERSITY. Downloa
+========== PAGE 6 RIGHT ==========
+1141
+in a joint framework. One of the basic and intuitive multiple
+incomplete kernel kmeans clustering models proposed in [45]
+is expressed as follows:
+min
+{α(v),K(v)}l
+v=1,P
+Tr
+ l
+
+v=1
+	
+α(v)
+2
+K(v)
+I −PPT
+
+s.t. PTP = I,
+l
+
+v=1
+α(v) = 1, α(v)
+≥0, K(v)
+(sv,sv) = K(v)
+SV , K(v) ≥0
+(8)
+where P ∈Rn×c denotes the consensus representation. sv (1 ≤
+p ≤nv) denotes the sample indexes of those instances that are
+observed in the vth view, K(v)
+SV denotes the subkernel matrix
+preconstructed from these available instances. K(v) ∈Rn×n is
+the kernel matrix of the vth view to recover. K(v)
+(sv,sv) denotes
+the elements corresponding to the observed instances.
+For convenience, we refer to the method proposed in [45]
+as incomplete multiple kernel kmeans clustering (IMKKC).
+From (8), we can observe that the main idea of IMKKC is
+to align the fused kernel l
+v=1 (α(v))2K(v) and ideal kernel
+PPT. Different from IMKKC, another similar basic model,
+referred to as consensus kernel kmeans-based IMC (CKK-
+IMC) proposed in [46] seeks to obtain the consensus P from
+the latent representations {P(v) ∈Rn×c}l
+v=1 by introducing the
+dissimilarity-based regularization item. The main issues of
+IMKKC and CKK-IMC are that the two methods ignore
+the local structure of the data and do not sufﬁciently con-
+sider the complementary information of views. Besides these,
+IMKKC has a relatively high computational complexity of
+O(n3). Based on IMKKC, many improved methods, such as
+localized IMKKC (LIMKKC) [32] and incomplete multiple
+kernel kmeans with mutual kernel completion (MKKM-IK-
+MKC) [28], are proposed. In particular, LIMKKC mainly
+introduces some neighborhood indication matrices to IMKKC
+to preserve the local information of the data. In order to
+recover the missing rows and columns of the kernel matrices
+better, MKKM-IK-MKC introduces a sparse reconstruction-
+based constraint to model (8) to capture more complementary
+information from the kernels.
+Generally, the above kernel completion-based methods need
+to recover (1/2)(n −nv)(n + nv + 1) elements for the vth view
+with nv observed instances. However, recovering such a large
+number of elements may trap the model into a local minimum,
+which affects the clustering performance [29]. Liu et al. [29]
+proposed another multiple kernel-based approach, named efﬁ-
+cient and effective IMC (EE-IMVC), to address the IMC
+problem. Different from the above multiple kernel kmeans-
+based methods, EE-IMVC does not focus on recovering the
+kernel matrices. It seeks to jointly compute the latent repre-
+sentations corresponding to the missing instances of each view
+and obtain the consensus representation P ∈Rn×c as follows:
+max
+ϒ
+Tr
+
+PT
+l
+
+v=1
+α(v)
+ ¯P(v)
+(o)
+¯P(v)
+(u)
+
+Q(v)
+
+s.t. PTP = I, Q(v)TQ(v) = I,
+oaded on November 25,2026 at 15:40:20 UTC from IEEE Xplore.  Restrictions apply.
+========== PAGE 7 LEFT ==========
+1142
+IEEE TRANSACTIONS ON SYS
+(a)
+(
+Fig. 8.
+Three kinds of graph learning-based IMC methods, where (a) and (c)
+consensus graph from the incomplete data.
+¯P(v)T
+(u) ¯P(v)
+(u) = I,
+l
+
+v=1
+	
+α(v)
+2
+= 1
+(9)
+where ϒ
+=
+{P, {Q(v), ¯P(v)
+(u), α(v)}l
+v=1}. Permutation matrix
+Q(v) ∈Rc×c is used to match ¯P(v) =
+ ¯P(v)
+(o)
+¯P(v)
+(u)
+
+and P. ¯P(v)
+(o) and
+¯P(v)
+(u) are the latent representations of the observed instances
+and missing instances of the vth view, respectively.
+Compared with the other multiple kernel kmeans-based
+methods, EE-IMVC greatly reduces the computational com-
+plexity and memory cost. However, it cannot bring the nearest
+sample pairs closer and push the other sample pairs far away.
+V. GRAPH LEARNING-BASED IMC
+Similar to the conventional multiview spectral clustering, the
+purpose of graph learning-based IMC is to obtain a consensus
+graph or consensus representation from multiple incomplete
+graphs constructed from the data, where almost all of the
+existing methods are based on the preconstructed incomplete
+graphs and the missing similarity elements are set as 0 or aver-
+age values. In particular, we can divide the existing methods
+into three categories as shown in Fig. 8.
+As a representative method of Fig. 8(a), spectral clustering-
+based IMC (SCIMC) exploits a very simple co-training
+approach to recover the latent representations of missing
+instances and obtain the consensus representation [47]. Given
+the similarity matrices {Z(v)}l
+v=1 with a size of n × n for each
+view, where missing entries are ﬁlled in the average of the col-
+umn vectors corresponding to the observed instances, SCIMC
+seeks to obtain the consensus representation P ∈Rn×c by
+optimizing the following four problems one by one:
+⎧
+⎪⎪⎪⎪⎪⎪⎪⎪⎪⎨
+⎪⎪⎪⎪⎪⎪⎪⎪⎪⎩
+max
+¯P(v)T ¯P(v)=I
+Tr
+¯P(v)TL(v) ¯P(v)
+max
+PTP=I
+l
+v=1 λvTr
+
+PPT ¯P(v) ¯P(v)T
+max
+¯P(v)
+m
+Tr
+⎛
+⎝
+
+¯P(v)
+a
+¯P(v)
+m
+
+¯P(v)
+a
+¯P(v)
+m
+TPa
+Pm
+Pa
+Pm
+T
+⎞
+⎠
+max
+PTP=I
+l
+v=1 λvTr
+
+PPT ¯P(v) ¯P(v)T
+(10)
+where L(v) is a symmetrical normalized matrix calculated as
+L(v) = (D(v))−1/.2Z(v)(D(v))−1/.2 and diagonal matrix D(v)
+i,i =
+n
+j=1 Z(v)
+i,j . In the third step, P and ¯P(v) are reordered as
+Pa
+Pm
+
+Authorized licensed use limited to: SOUTHWEST JIAOTONG UNIVERSITY. Downloa
+========== PAGE 7 RIGHT ==========
+YSTEMS, MAN, AND CYBERNETICS: SYSTEMS, VOL. 53, NO. 2, FEBRUARY 2023
+(b)
+(c)
+c) focus on obtaining the consensus representation, and (b) seeks to obtain the
+and
+
+¯P(v)
+a
+¯P(v)
+m
+
+, where ¯P(v)
+a
+and ¯P(v)
+m
+denote the latent represen-
+tation of the available instances and missing instances of the
+vth view, respectively.
+From (10) and the conventional multiview spectral clus-
+tering model (2), we can ﬁnd that SCIMC divides the
+conventional model (2) into several independent steps and
+seeks to alternately recover the latent representation corre-
+sponding to the missing views by borrowing the information
+of the other views. Then, it combines the latent represen-
+tations of all views to achieve the consensus representation
+by minimizing the disagreement of different views. In (10),
+the ﬁrst two steps can be viewed as the initialization steps.
+Although SCIMC can handle the IMC problem, it suffers from
+three issues: 1) it cannot achieve the optimal consensus rep-
+resentation by optimizing the four problems independently;
+2) it is unreasonable to initialize the similarity graphs by
+setting the missing entries as the average of the columns;
+and 3) SCIMC is sensitive to the preconstructed similarity
+graph {Z(v)}l
+v=1.
+Wang et al. [48] proposed a perturbation-oriented IMC
+(PIC) method based on the spectral perturbation theory, which
+is a representative work of Fig. 8(b). For any incomplete data,
+PIC mainly adopts the following three steps to obtain the
+consensus graph for spectral clustering.
+1) Nearest-Neighbor Graph Construction and Completion:
+PIC provides a graph learning method to directly obtain
+some nearest-neighbor graphs {Z(v) ∈Rn×n}l
+v=1, where
+some rows of Z(v) associated to the missing instances
+are set as the average of the rows corresponding to the
+other available views.
+2) Fusion
+Weight
+Calculation:
+PIC
+establishes
+a
+perturbation-oriented model to learn some coefﬁcients
+for graph fusion.
+3) Consensus Graph Learning: PIC obtains the consensus
+graph by fusing these multiple graphs with the learned
+coefﬁcients. PIC can handle all kinds of incomplete
+multiview data. However, since the graph construction,
+weight calculation, and consensus graph learning are
+independent of each other, PIC is also sensitive to the
+quality of the preconstructed graphs.
+Recently, Zhou et al. [27] proposed a consensus graph
+learning approach for IMC (CGL_IMC). Different from PIC,
+CGL_IMC provides a weighted graph learning approach to
+construct the similarity graphs {Z(v) ∈Rn×n}l
+v=1 of all incom-
+plete views. Then, it obtains the consensus graph from the
+oaded on November 25,2026 at 15:40:20 UTC from IEEE Xplore.  Restrictions apply.
+========== PAGE 8 LEFT ==========
+WEN et al.: SURVEY ON IMC
+following Laplacian regularized graph learning framework:
+min
+Z∗,α(v)
+l
+
+v=1
+α(v)Z∗−Z(v)
+2
+F + 2βTr
+
+FTLZ∗F
+
+s.t. α(v) ≥0,
+l
+
+v=1
+α(v) = 1, FTF = I, Z∗≥0, Z∗T1 = 1
+(11)
+where Z∗∈Rn×n denotes the consensus graph.
+By introducing the variant of rank constraint Tr(FTLZ∗F),
+CGL_IMC has the potential to learn the optimal consensus
+graph that has exactly c blocks for the data with c clusters.
+However, similar to PIC, CGL_IMC is also sensitive to the
+quality of the preconstructed graphs.
+Wen et al. [25] proposed a spectral clustering-based
+method, named incomplete multiview spectral clustering with
+adaptive graph learning (IMSC_AGL). As shown in Fig. 8(c),
+IMSC_AGL tries to directly obtain the consensus repre-
+sentation from multiple graphs adaptively learned from the
+incomplete data. In particular, different from SCIMC and
+PIC, IMSC_AGL integrates the adaptive graph construction
+and spectral-based consensus representation learning into a
+joint optimization framework, which can naturally address the
+issues of PIC and SCIMC. The learning model of IMSC_AGL
+is as follows:
+min
+Z(v),E(v),P
+l
+
+v=1
+	Z(v)
+∗+ λ2
+E(v)
+1
+
++ λ1
+l
+
+v=1
+Tr
+	
+PG(v)LZ(v)G(v)TPT
+s.t. X(v) = X(v)Z(v) + E(v), Z(v)1 = 1,
+0 ≤Z(v) ≤1, Z(v)
+i,i = 0, PPT = I
+(12)
+where P ∈Rc×n is the consensus representation. LZ(v) is the
+Laplacian matrix of graph Z(v). G(v) is deﬁned in Table V in
+the supplementary ﬁle.
+From the second item of the learning model (12), we can
+observe that IMSC_AGL does not introduce any uncertain
+information to guide the consensus representation learning like
+SCIMC and PIC. This ensures that IMSC_AGL obtains a more
+reasonable consensus representation. However, IMSC_AGL
+suffers from the issue of high computational complexity, which
+is not suitable for large-scale datasets.
+All of the above graph learning-based methods com-
+monly separate the model optimization and clustering into
+two independent steps, which need to implement kmeans
+as post-processing to partition data into respective groups.
+Zhuge et al. [49] proposed a uniﬁed framework, named simul-
+taneous representation learning and clustering (SRLC), which
+incorporates the graph-based representation learning and label
+prediction into a joint framework. Compared with the previous
+works, SRLC has the potential to obtain the global optimal
+clustering labels. However, its performance is also sensitive to
+the quality of graphs preconstructed from data.
+Authorized licensed use limited to: SOUTHWEST JIAOTONG UNIVERSITY. Downloa
+========== PAGE 8 RIGHT ==========
+1143
+Fig. 9.
+Framework of IMC_DSM. For simplicity, we refer to the objective
+function (13) as regularized PMVC.
+Generally speaking, compared with MF-based methods,
+graph learning-based methods can better excavate the geo-
+metric information of the data. However, since the graph
+learning-based methods need to implement some relatively
+time-consuming operations, such as eigenvalue computation,
+singular value decomposition, and matrix inverse operation,
+these methods may not be suitable for large-scale datasets.
+Thus, it is necessary to develop some efﬁcient graph learning
+algorithms for IMC. In addition, in view of the fact that there
+are a lot of information residing in the data, such as the global
+information and local information, it is better to sufﬁciently
+consider these valuable information in IMC models.
+VI. DEEP LEARNING-BASED IMC
+As presented in the previous section, representation learning
+plays an important role in most of the existing IMC meth-
+ods. Learning a more discriminative consensus representation
+is crucial to achieve a better performance. In recent years,
+deep learning has been successfully applied in many ﬁelds of
+computer vision and pattern classiﬁcation owing to its good
+performance in learning a high-level feature representation.
+To this end, researchers seek to combine the deep learning
+and conventional IMC approach to improve the performance,
+where the most representative works are IMC via deep seman-
+tic mapping (IMC_DSM) [50], PMVC via consistent GANs
+(PMVC_CGAN) [51], and adversarial IMC (AIMC) [52].
+IMC_DSM integrates the deep neural networks (DNNs)-
+based feature extraction, PMVC, and local graph regularization
+into a framework as shown in Fig. 9. The objective function
+of IMC_DSM is expressed as follows:
+min
+Pc,
+
+U(v),P(v)
+s
+l
+v=1
+l
+
+v=1
+
+
+A(v)
+c , A(v)
+s
+
+−U(v)
+Pc, P(v)
+s
+
+2
+F
++λvTr
+
+P(v)LZ(v)P(v)T
+s.t. U(v) ≥0, P(v) =
+
+Pc, P(v)
+s
+
+≥0
+(13)
+where A(v) = [A(v)
+c , A(v)
+s ] = f(ϑ(v)X(v) + b(v)) denotes the fea-
+ture representation produced by DNN in the vth view. LZ(v)
+is the Laplacian matrix of the nearest-neighbor graph precon-
+structed from the available instances of the vth view. ϑ(v) and
+b(v) are the network weights and bias, respectively.
+It is easy to observe that: 1) the objective function (13) is a
+special case of our uniﬁed framework (5) and 2) IMC_DSM
+addresses the incomplete learning problem by exploring the
+partially aligned information among the available views as the
+conventional PMVCF introduced in the previous section. In
+oaded on November 25,2026 at 15:40:20 UTC from IEEE Xplore.  Restrictions apply.
+========== PAGE 9 LEFT ==========
+1144
+IEEE TRANSACTIONS ON SYS
+IMC_DSM, DNN can extract the high-level features from the
+data and the local graph regularization item is beneﬁcial to
+obtain a more reasonable structured representation.
+PMVC_CGAN provides another clustering approach for
+incomplete
+two-view
+data
+based
+on
+AE
+and
+GAN.
+PMVC_CGAN mainly contains three components: 1) it
+exploits AE to generate the latent representations of all views;
+2) GAN is introduced to generate the missing views; and
+3) a “KL-divergence”-based loss function is introduced to
+guarantee that the learned latent representation is suitable
+for the clustering task. In particular, PMVC_CGAN pro-
+vides many interesting points in comparison with the existing
+works, including IMC_DSM. For example, existing methods
+need to implement kmeans on the obtained representation
+for achieving the clustering result, while PMVC_CGAN can
+directly produce the ﬁnal clustering result according to the KL-
+divergence. In addition, almost all of the existing works ignore
+the information of missing views, while PMVC_CGAN can
+sufﬁciently exploit it for model training via GAN. Moreover,
+the most difference between PMVC_CGAN and the existing
+works is that PMVC_CGAN focuses on clustering, while the
+other works focus on learning the consensus representation or
+graph. To address the issue that PMVC_CGAN cannot han-
+dle the incomplete data with more than two views, Xu et al.
+proposed AIMC. AIMC can be viewed as an extension of
+PMVC_CGAN for the case of more than two views since
+it exploits a similar framework as PMVC_CGAN. However,
+AIMC requires that some samples must have complete views.
+From the above presentations, we can observe that:
+1) exploiting the DNN is beneﬁcial to learn more dis-
+criminative representations so as to improve the clustering
+performance; 2) the deep-based methods can be applied to
+large-scale datasets owing to the batch-based training style;
+and 3) the biggest shortcoming of the existing deep-based
+methods is that these deep-based methods cannot be applied
+to all kinds of incomplete cases.
+In Table VI of the supplementary material, we summarize
+the main merits and drawbacks of some representative IMC
+methods mentioned above (refer to Sections III–VI). From the
+presentation of these methods, we can obtain the following
+two points: 1) imposing some weighted matrices constructed
+from the view-missing information on the conventional multi-
+view clustering methods is an effective and ﬂexible approach
+to address the incomplete learning problem and 2) designing
+some robust models to recover the missing views or missing
+elements in the kernels or graphs is a valuable research direc-
+tion to address the IMC problem. In the second approach,
+a challenging problem is how to ensure the rationality of
+missing-view or missing-element recovery theoretically.
+VII. EXPERIMENTS
+In this section, we mainly conduct several experiments
+to compare and analyze some representative IMC methods
+presented in the previous sections. The compared methods
+include best single view (BSV) [20], Concat [20], mul-
+tiview non-negative MF (MultiNMF) [33], auto-weighted
+multiple graph learning (AMGL) [53], multiview clustering
+Authorized licensed use limited to: SOUTHWEST JIAOTONG UNIVERSITY. Downloa
+========== PAGE 9 RIGHT ==========
+YSTEMS, MAN, AND CYBERNETICS: SYSTEMS, VOL. 53, NO. 2, FEBRUARY 2023
+with adaptive neighbors (MLAN) [54], centroid-based co-
+regularized multiview spectral clustering (CCo-MVSC) [34],
+seven MF-based methods (i.e., PMVC [19], IMG [20],
+IMC_GRMF [23], MIC [6], OMVC [36], DAIMC [37],
+and OPIMC [39]), two kernel learning-based methods (i.e.,
+CoKL [44] and MKKM-IK-MKC [28]), and two graph
+learning-based methods (i.e., PIC [48] and IMSC_AGL [25]).
+MultiNMF is a popular non-negative MF multiview cluster-
+ing method. CCo-MVSC, AMGL, and MLAN are graph-based
+multiview clustering method, which requires the full observa-
+tion of views. For CCo-MVSC, the elements corresponding to
+the missing views in the graph are set as 0. For BSV, Concat,
+MultiNMF, AMGL, and MLAN, the missing instances are
+ﬁlled in the average instance of the corresponding view. BSV
+performs kmeans on all views separately and then reports the
+highest clustering results. Concat stacks all views of a sample
+into a long vector and then performs kmeans on it to obtain
+the clustering results. For CoKL and MKKM-IK-MKC, we
+exploit the “Gaussian kernel” to construct the kernel matrices.
+A. Datasets
+In this section, we ﬁrst list some public available multiview
+datasets and their URLs for researchers. We divide the public
+datasets into two categories.
+1) Multiple-Features: In this category, some kinds of fea-
+tures are extracted from the same object such as docu-
+ment and image, as different views. Representative pub-
+lic multiple-features-based multiview datasets include:
+Handwritten digit images,2 Corel dataset for image
+retrieval,3 Caltech101 and NUSWIDE datasets for object
+recognition,4 animal with attributes (AWA) dataset for
+animal classiﬁcation,5 and some document datasets, such
+as Cora, CiteSeer, WebKB, and Newsgroup datasets,6
+and BBCSport dataset.7
+2) Multiple Modalities: Data in this category are col-
+lected from diverse domains or by different tensors.
+Some representative multiple modalities-based multi-
+view datasets include: Columbia consumer video (CCV)
+dataset for consumer video/audio analysis,8 BUAA-
+visnir face dataset (BUAA),9
+Berkeley Drosophila
+Genome Project (BDGP) for gene expression analysis,10
+Reuters dataset for large-scale multilingual text analy-
+sis,11 and 3 Sources dataset.12 Among these datasets,
+BBCSport and 3 Sources datasets are naturally incom-
+plete.
+In our experiments, the following ﬁve representative pub-
+lic datasets are selected to compare different IMC methods,
+2https://archive.ics.uci.edu/ml/datasets/Multiple+Features
+3https://archive.ics.uci.edu/ml/datasets/Corel+Image+Features
+4https://drive.google.com/drive/folders/1O_3YmthAZGiq1ZPSdE74R7
+Nwos2PmnHH
+5https://archive.ics.uci.edu/ml/datasets/Corel+Image+Features
+6http://lig-membres.imag.fr/grimal/data.html
+7http://mlg.ucd.i.e.,/datasets/bbc.html
+8http://www.ee.columbia.edu/ln/dvmm/CCV/
+9https://github.com/hdzhao/IMG/tree/master/data
+10http://ranger.uta.edu/ heng/Drosophila/data/
+11https://archive.ics.uci.edu/ml/datasets/Corel+Image+Features
+12http://mlg.ucd.i.e.,/datasets/3sources.html
+oaded on November 25,2026 at 15:40:20 UTC from IEEE Xplore.  Restrictions apply.
+========== PAGE 10 LEFT ==========
+WEN et al.: SURVEY ON IMC
+where their information is brieﬂy summarized in Table I of
+the supplementary ﬁle.
+1) BUAA [55]: Face images in the BUAA dataset are col-
+lected by visual and near-infrared cameras, which can
+be naturally regarded as two kinds of views of the same
+person. In our experiments, we select the subset com-
+posed of 90 visual and near-infrared images from the
+ﬁrst ten classes as that in [20] to evaluate the above
+representative IMC methods.
+2) BDGP [56], [57]: BDGP is designed for the research of
+gene expression. In our experiments, a multiview BDGP
+dataset collected by Cai et al. [56] is chosen, where
+each sample is represented by the texture feature and
+three kinds of bag-of-words features extracted from the
+lateral, dorsal, and ventral images, respectively.
+3) Caltech101 [58]: Caltech101 is a popular object dataset
+that contains 9144 images from 102 categories, includ-
+ing a background and 101 objects, such as airplanes,
+ant, bass, and beaver. In our experiments, four kinds of
+feature sets, i.e., Cenhist, Hog, Gist, and LBP, extracted
+by Li et al. are chosen as four views [59].
+4) BBCSport [60]: BBCSport is a text dataset collected
+from the BBC Sport website corresponding to ﬁve kinds
+of sports news articles (i.e., athletics, cricket, football,
+rugby, and tennis) [60]. We select a subset13 which
+contains 116 samples represented by four views for
+evaluation [38].
+5) NUSWIDE [61]: NUSWIDE is a real-world Web image
+dataset collected by the researchers from the National
+University of Singapore. In our experiments, a multi-
+view subset containing 30 000 images and 31 classes
+is adopted, in which each image is represented by ﬁve
+kinds of low-level features, i.e., color histogram, color
+correlogram, edge direction histogram, wavelet texture,
+and block-wise color moments.
+B. Experimental Setting
+Evaluation Metrics: Four well-known metrics, i.e., cluster-
+ing accuracy (ACC), normalized mutual information (NMI),
+purity, and adjusted rand index (ARI), are chosen to assess
+the above methods [28], [62]–[64].
+Incomplete
+Multiview
+Data
+Construction:
+For
+BUAA
+dataset, we randomly select p% samples as paired samples that
+have both two views, where p is deﬁned as {10, 30, 50}. For
+the remaining (1−p%) samples, we remove the near-infrared
+view for half of the samples and remove the visual view for
+the other half. For the other four datasets, under the condi-
+tion that all samples at least have one view, we randomly
+delete p% instances from every view to construct the incom-
+plete data. Speciﬁcally, for each missing rate or paired rate
+p%, we implement all compared methods on several groups
+of the randomly constructed incomplete data, then report the
+average and standard deviations of the clustering results.
+13https://github.com/GPMVCDummy/GPMVC/tree/master/partialMV/
+PVC/recreateResults/data
+Authorized licensed use limited to: SOUTHWEST JIAOTONG UNIVERSITY. Downloa
+========== PAGE 10 RIGHT ==========
+1145
+C. Experimental Results and Analysis
+Experimental results in terms of ACC, NMI, and purity,
+of different methods on the BUAA and BDGP are listed in
+Table I. For Caltech101, BBCSport, and NUSWIDE datasets,
+the experimental results of different methods are listed in
+Table II in the supplementary material owing to the space
+limitation. The results in terms of ARI are shown in Fig. 1
+in the supplementary material. It should be noted that since
+four graph learning-based methods and a kernel learning-based
+method, e.g., AMGL, MLAN, MKKM-IK-MKC, PIC, and
+IMSC_AGL, require a very large memory and report “out of
+memory error” on our computer with 64-GB RAM and Win
+10 system, we do not report the experimental results of these
+methods on the large-scale NUSWIDE dataset in Table II and
+Fig. 1 in the supplementary material. From the experimental
+results, we have the following observations.
+1) In most cases, all of the multiview learning-based
+IMC methods perform better than BSV and Concat on
+the ﬁrst four datasets. In addition, the four complete
+multiview clustering methods, i.e., MultiNMF, CCo-
+MVSC, AMGL, and MLAN, perform worse than the
+IMC methods, such as DAIMC, IMC_GRMF, PIC, and
+IMSC_AGL. These two phenomena demonstrate that:
+a) all of the multiview learning-based IMC methods
+have the potential to capture more information from
+the incomplete multiview data than BSV and Concat;
+b) simply setting the missing instances or graphs as
+0 or average instance is not a good choice to address
+the incomplete clustering problem; and c) sufﬁciently
+exploring the aligned information among the available
+views is an effective approach to address the incomplete
+learning problem for the difﬁcult IMC tasks.
+2) On the BUAA, BBCSport, and Caltech101 datasets, PIC
+and IMSC_AGL generally perform much better than
+the MF-based IMC methods in terms of ACC, NMI,
+and purity. However, on the BDGP dataset, these two
+graph learning-based methods and the kernel learning-
+based method, e.g., MKKM-IK-MKC, perform worse
+than the other methods. Moreover, we can observe that
+PIC, IMSC_AGR, and MKKM-IK-MKC are not suit-
+able to the clustering task of the NUSWIDE dataset
+on a computer with 64-GB RAM memory. By analyz-
+ing the original features of the data, we observe that
+BDGP is a very different dataset from the other four
+datasets since some original instances in this dataset
+are naturally unavailable and set as a zero vector. On
+this special dataset with some missing views, it is dif-
+ﬁcult to obtain the high-quality kernels or graphs by
+Gaussian kernel or the distance-based graph construction
+scheme. This is the major reason to the bad performance
+obtained by the kernel and graph-based IMC methods.
+According to these phenomena, we can infer that: a) in
+most cases, the graph learning-based method can obtain
+a more discriminative representation than the MF-based
+IMC methods for clustering; b) capturing the correct
+geometric structure information of data is very important
+for the unsupervised clustering tasks; and c) compared
+oaded on November 25,2026 at 15:40:20 UTC from IEEE Xplore.  Restrictions apply.
+========== PAGE 11 LEFT ==========
+1146
+IEEE TRANSACTIONS ON SYS
+TABL
+EXPERIMENTAL RESULTS W.R.T. ACC (%), NMI (%), AND PURITY (%
+with the MF-based methods, the graph and kernel-based
+methods need to compute several n ∗n graph/kernel
+matrices for the data with n samples, which require a
+large storage memory.
+Moreover, from these observations, we can obtain that no
+IMC methods can maintain consistently good performance on
+all kinds of datasets. Therefore, it is signiﬁcant to choose a
+suitable algorithm for different datasets.
+VIII. CONCLUSION
+The incomplete learning problem is challenging in multi-
+view clustering and its research is signiﬁcant for practical
+applications. This article reviewed almost all of the representa-
+tive IMC methods and divided them into four categories, i.e.,
+MF-based IMC, kernel learning-based IMC, graph learning-
+based IMC, and deep learning-based IMC. We not only
+brieﬂy introduced some representative IMC methods but also
+discussed their connections, differences, advantages, and dis-
+advantages in depth. For the MF-based IMC methods, some
+uniﬁed frameworks were provided to integrate them.
+Although many IMC methods have been proposed in the
+past decades, several challenging problems are still not solved
+well.
+1) Large-Scale Problem: In practical clustering tasks, such
+as recommendation system and ﬁnancial data analysis, the
+sample number of the collected data is often very large.
+However, most IMC methods suffer from a high computational
+complexity and memory cost, especially for the kernel-based
+and graph-based methods. As a result, the existing IMC meth-
+ods are not applicable to large-scale datasets. Although some
+Authorized licensed use limited to: SOUTHWEST JIAOTONG UNIVERSITY. Downloa
+========== PAGE 11 RIGHT ==========
+YSTEMS, MAN, AND CYBERNETICS: SYSTEMS, VOL. 53, NO. 2, FEBRUARY 2023
+BLE I
+(%) OF DIFFERENT METHODS ON THE BUAA AND BDGP DATASETS
+methods, such as OMVC and OPIMC, provide the chunk-
+by-chunk approach to reduce the memory requirement, the
+performance of these methods is not guaranteed. Therefore, it
+is signiﬁcant to design some efﬁcient methods that simultane-
+ously consider the efﬁciency and performance for large-scale
+IMC tasks.
+2) Information Imbalance Problem: Owing to the ran-
+dom absence of views, different views often have different
+numbers of instances. In addition, different views not only
+commonly have huge differences in feature dimension and
+feature amplitude but also describe the object at different lev-
+els. These indicate that different views carry different degrees
+of information for clustering. However, this factor has been
+consistently ignored by the existing IMC methods, which
+is not conducive to clustering. Therefore, designing a more
+robust clustering model by taking into account the information
+imbalance property is a new research direction for IMC.
+3) Mixed Data Types [10]: As far as we know, the existing
+IMC methods are all proposed for the multiview data with
+vector-based numerical features, but fails with data from other
+feature types, such as image, symbolic, and ordinal. Although
+one can preprocess the data to obtain the vector-based features,
+some underlying information hidden in the data will be lost.
+For example, extracting the vector-based features from images
+may miss some structure information. So it is worth to explore
+more applicable and ﬂexible IMC models for mixed data.
+4) Complex Data With Noises: From the summarization to
+the existing IMC methods, it is easy to observe that existing
+methods all ignore the inﬂuence of noises since their mod-
+els commonly treat all samples (including noisy samples and
+clean samples) equally important. As a result, the existing
+methods are not robust to noise. Generally, it is impossible
+oaded on November 25,2026 at 15:40:20 UTC from IEEE Xplore.  Restrictions apply.
+========== PAGE 12 LEFT ==========
+WEN et al.: SURVEY ON IMC
+to collect clean data without noise in practical applications.
+Thus, it is important to design more robust models that can
+reduce the negative inﬂuence of noises. In the single-view
+learning ﬁelds, self-paced learning has been proved an effec-
+tive approach to identify the noisy samples and improve the
+robustness. Therefore, integrating the self-paced learning to
+design more robust models is a worth research direction.
+5) Missing View Recovery: As far as we know, there are few
+works on missing view recovery. Moreover, the existing works
+suffer from some issues, where UEAF has a relatively high
+computational cost and the other two methods need sufﬁcient
+samples whose all views are fully observed for model training.
+Moreover, the performances of missing-view recovery of these
+methods are neither guaranteed by experiments nor theory. In
+fact, missing view recovery not only can naturally solve the
+incomplete learning problem but also is beneﬁcial to improve
+the clustering performance. Besides this, missing view recov-
+ery has a lot of potential application values, especially in the
+criminal investigation. Therefore, it is of great signiﬁcance
+to study the missing view recovery and design more robust
+uniﬁed missing-view recovery and IMC frameworks.
+In addition to the above issues, some other issues existing
+in the multiview clustering also appear in IMC, such as local
+minima and multiple solutions pointed out in [10]. Besides
+this, clustering on the partially view-aligned data [65], [66]
+is another challenging problem and the researches on both
+view-missing and view-partially aligned cases are even rarer.
+In summary, the progress of IMC is still in the theoreti-
+cal research stage. In the future, researchers need to design
+more efﬁcient, high performance, and robust IMC methods
+for practical applications.
+REFERENCES
+[1] C. R. Jack, Jr., et al., “The alzheimer’s disease neuroimaging initia-
+tive (ADNI): MRI methods,” J. Magn. Reson. Imag., vol. 27, no. 4,
+pp. 685–691, 2008.
+[2] K. Yan, X. Fang, Y. Xu, and B. Liu, “Protein fold recognition based on
+multi-view modeling,” Bioinformatics, vol. 35, no. 17, pp. 2982–2990,
+2019.
+[3] T. Bhadra, S. Mallik, and S. Bandyopadhyay, “Identiﬁcation of multi-
+view gene modules using mutual information-based hypograph mining,”
+IEEE Trans. Syst., Man, Cybern., Syst., vol. 49, no. 6, pp. 1119–1130,
+Jun. 2019.
+[4] T. Zhou, C. Zhang, X. Peng, H. Bhaskar, and J. Yang, “Dual shared-
+speciﬁc multiview subspace clustering,” IEEE Trans. Cybern., vol. 50,
+no. 8, pp. 3517–3530, Aug. 2020.
+[5] X. Cai, F. Nie, W. Cai, and H. Huang, “Heterogeneous image features
+integration via multi-modal semi-supervised learning model,” in Proc.
+ICCV, 2013, pp. 1737–1744.
+[6] W. Shao, L. He, and P. S. Yu, “Multiple incomplete views clustering via
+weighted nonnegative matrix factorization with L_2, 1 regularization,” in
+Proc. ECML PKDD, 2015, pp. 318–334.
+[7] Y. Guo, D. Tao, W. Liu, and J. Cheng, “Multiview cauchy estimator
+feature embedding for depth and inertial sensor-based human action
+recognition,” IEEE Trans. Syst., Man, Cybern., Syst., vol. 47, no. 4,
+pp. 617–627, Apr. 2017.
+[8] E. Pan and Z. Kang, “Multi-view contrastive graph clustering,” in Proc.
+NIPS, vol. 34, 2021, pp. 2148–2159.
+[9] Z. Lin, Z. Kang, L. Zhang, and L. Tian, “Multi-view attributed graph
+clustering,” IEEE Trans. Knowl. Data Eng., early access, Aug. 6, 2021,
+doi: 10.1109/TKDE.2021.3101227.
+[10] G. Chao, S. Sun, and J. Bi, “A survey on multi-view clustering,” 2017,
+arXiv:1712.06246.
+[11] H. Liu, J. Wu, T. Liu, D. Tao, and Y. Fu, “Spectral ensemble clustering
+via weighted K-means: Theoretical and practical evidence,” IEEE Trans.
+Knowl. Data Eng., vol. 29, no. 5, pp. 1129–1143, May 2017.
+[12] Z. Huang, J. T. Zhou, X. Peng, C. Zhang, H. Zhu, and J. Lv, “Multi-view
+spectral clustering network,” in Proc. IJCAI, 2019, pp. 2563–2569.
+[13] Z. Kang et al., “Multi-graph fusion for multi-view spectral clustering,”
+Knowl. Based Syst., vol. 189, Feb. 2020, Art. no. 105102.
+Authorized licensed use limited to: SOUTHWEST JIAOTONG UNIVERSITY. Downloa
+========== PAGE 12 RIGHT ==========
+1147
+[14] Y. Yang and H. Wang, “Multi-view clustering: A survey,” Big Data Min.
+Anal., vol. 1, no. 2, pp. 83–107, Jun. 2018.
+[15] C. Xu, D. Tao, and C. Xu, “A survey on multi-view learning,” 2013,
+arXiv:1304.5634.
+[16] Z. Kang, Z. Lin, X. Zhu, and W. Xu, “Structured graph learn-
+ing for scalable subspace clustering: From single view to mul-
+tiview,”
+IEEE
+Trans.
+Cybern.,
+early
+access,
+Mar.
+17,
+2021,
+doi: 10.1109/TCYB.2021.3061660.
+[17] L. Li and H. He, “Bipartite graph based multi-view clustering,” IEEE
+Trans. Knowl. Data Eng., vol. 34, no. 7, pp. 3111–3125, Jul. 2022.
+[18] M. Liu, J. Zhang, P.-T. Yap, and D. Shen, “View-aligned hypergraph
+learning for alzheimer’s disease diagnosis with incomplete multi-
+modality data,” Med. Image Anal., vol. 36, pp. 123–134, Feb. 2017.
+[19] S.-Y. Li, Y. Jiang, and Z.-H. Zhou, “Partial multi-view clustering,” in
+Proc. AAAI, 2014, pp. 1969–1974.
+[20] H. Zhao, H. Liu, and Y. Fu, “Incomplete multi-modal visual data
+grouping,” in Proc. IJCAI, 2016, pp. 2392–2398.
+[21] L. Tran, X. Liu, J. Zhou, and R. Jin, “Missing modalities imputation via
+cascaded residual autoencoder,” in Proc. CVPR, 2017, pp. 1405–1414.
+[22] C. Shang, A. Palmer, J. Sun, K.-S. Chen, J. Lu, and J. Bi, “VIGAN:
+Missing view imputation with generative adversarial networks,” in Proc.
+ICBD, 2017, pp. 766–775.
+[23] J. Wen, Z. Zhang, Y. Xu, and Z. Zhong, “Incomplete multi-view
+clustering via graph regularized matrix factorization,” in Proc. ECCV
+Workshops, 2019, pp. 593–608.
+[24] Q. Wang, Z. Ding, Z. Tao, Q. Gao, and Y. Fu, “Generative partial multi-
+view clustering,” 2020, arXiv:2003.13088.
+[25] J. Wen, Y. Xu, and H. Liu, “Incomplete multiview spectral clustering
+with adaptive graph learning,” IEEE Trans. Cybern., vol. 50, no. 4,
+pp. 1418–1429, Apr. 2020.
+[26] J. Wen, Z. Zhang, Y. Xu, B. Zhang, L. Fei, and H. Liu, “Uniﬁed embed-
+ding alignment with missing views inferring for incomplete multi-view
+clustering,” in Proc. AAAI, 2019, pp. 5395–5400.
+[27] W. Zhou, H. Wang, and Y. Yang, “Consensus graph learning for
+incomplete multi-view clustering,” in Proc. PAKDD, 2019, pp. 529–540.
+[28] X. Liu et al., “Multiple kernel k-means with incomplete kernels,” IEEE
+Trans. Pattern Anal. Mach. Intell., vol. 42, no. 5, pp. 1191–1204,
+May 2020.
+[29] X. Liu et al., “Efﬁcient and effective incomplete multi-view clustering,”
+in Proc. AAAI, vol. 33, 2019, pp. 4392–4399.
+[30] J. Wen, Z. Zhang, Z. Zhang, L. Fei, and W. Meng, “Generalized incom-
+plete multiview clustering with ﬂexible locality structure diffusion,”
+IEEE Trans. Cybern., vol. 51, no. 1, pp. 101–114, Jan. 2021.
+[31] J. Guo and J. Ye, “Anchors bring ease: An embarrassingly simple
+approach to partial multi-view clustering,” in Proc. AAAI, vol. 33, 2019,
+pp. 118–125.
+[32] X. Zhu et al., “Localized incomplete multiple kernel k-means,” in Proc.
+IJCAI, 2018, pp. 3271–3277.
+[33] J. Liu, C. Wang, J. Gao, and J. Han, “Multi-view clustering via
+joint nonnegative matrix factorization,” in Proc. SIAM ICDM, 2013,
+pp. 252–260.
+[34] A. Kumar, P. Rai, and H. Daume, “Co-regularized multi-view spectral
+clustering,” in Proc. NIPS, 2011, pp. 1413–1421.
+[35] N. Xu, Y. Guo, X. Zheng, Q. Wang, and X. Luo, “Partial multi-view
+subspace clustering,” in Proc. ACM MM, 2018, pp. 1794–1801.
+[36] W. Shao, L. He, C.-T. Lu, and S. Y. Philip, “Online multi-view clustering
+with incomplete views,” in Proc. ICBD, 2016, pp. 1012–1017.
+[37] M. Hu and S. Chen, “Doubly aligned incomplete multi-view clustering,”
+in Proc. IJCAI, 2019, pp. 2262–2268.
+[38] N. Rai, S. Negi, S. Chaudhury, and O. Deshmukh, “Partial multi-
+view clustering using graph regularized NMF,” in Proc. ICPR, 2016,
+pp. 2192–2197.
+[39] M. Hu and S. Chen, “One-pass incomplete multi-view clustering,” in
+Proc. AAAI, 2019, pp. 3838–3845.
+[40] C. Xu, D. Tao, and C. Xu, “Multi-view learning with incomplete views,”
+IEEE Trans. Image Process., vol. 24, no. 12, pp. 5812–5825, Dec. 2015.
+[41] H. Liu and Y. Fu, “Consensus guided multi-view clustering,” ACM
+Trans. Knowl. Discov. Data, vol. 12, no. 4, pp. 1–21, 2018.
+[42] J. Wu, H. Liu, H. Xiong, J. Cao, and J. Chen, “K-means-based consensus
+clustering: A uniﬁed view,” IEEE Trans. Knowl. Data Eng., vol. 27,
+no. 1, pp. 155–169, Jan. 2015.
+[43] A. Trivedi, P. Rai, H. Daumé, III, and S. L. DuVall, “Multiview cluster-
+ing with incomplete views,” in Proc. NIPS Workshop, vol. 224, 2010,
+pp. 1–7.
+[44] W. Shao, X. Shi, and S. Y. Philip, “Clustering on multiple incom-
+plete datasets via collective kernel learning,” in Proc. ICDM, 2013,
+pp. 1181–1186.
+[45] X. Liu, M. Li, L. Wang, Y. Dou, J. Yin, and E. Zhu, “Multiple kernel
+k-means with incomplete kernels,” in Proc. AAAI, 2017, pp. 2259–2265.
+[46] Y. Ye, X. Liu, Q. Liu, and J. Yin, “Consensus kernel k-means clustering
+for incomplete multiview data,” Comput. Intell. Neurosci., vol. 2017,
+pp. 1–11, Oct. 2017.
+[47] H. Gao, Y. Peng, and S. Jian, “Incomplete multi-view clustering,” in
+Proc. ICIIP, 2016, pp. 245–255.
+oaded on November 25,2026 at 15:40:20 UTC from IEEE Xplore.  Restrictions apply.
+========== PAGE 13 LEFT ==========
+1148
+IEEE TRANSACTIONS ON SYS
+[48] H. Wang, L. Zong, B. Liu, Y. Yang, and W. Zhou, “Spectral per-
+turbation meets incomplete multi-view data,” in Proc. IJCAI, 2019,
+pp. 3677–3683.
+[49] W. Zhuge, C. Hou, X. Liu, H. Tao, and D. Yi, “Simultaneous represen-
+tation learning and clustering for incomplete multi-view data,” in Proc.
+IJCAI, 2019, pp. 4482–4488.
+[50] L. Zhao, Z. Chen, Y. Yang, Z. J. Wang, and V. C. M. Leung, “Incomplete
+multi-view clustering via deep semantic mapping,” Neurocomputing,
+vol. 275, pp. 1053–1062, Jan. 2018.
+[51] Q. Wang, Z. Ding, Z. Tao, Q. Gao, and Y. Fu, “Partial multi-view
+clustering via consistent GAN,” in Proc. ICDM, 2018, pp. 1290–1295.
+[52] C. Xu, Z. Guan, W. Zhao, H. Wu, Y. Niu, and B. Ling, “Adversarial
+incomplete multi-view clustering,” in Proc. IJCAI, 2019, pp. 3933–3939.
+[53] F. Nie, J. Li, and X. Li, “Parameter-free auto-weighted multiple graph
+learning: A framework for multiview clustering and semi-supervised
+classiﬁcation,” in Proc. IJCAI, 2016, pp. 1881–1887.
+[54] F.
+Nie,
+G.
+Cai,
+and
+X.
+Li,
+“Multi-view
+clustering
+and
+semi-
+supervised classiﬁcation with adaptive neighbours,” in Proc. AAAI, 2017,
+pp. 2408–2414.
+[55] D. Huang, J. Sun, and Y. Wang, “The BUAA-VisNir face dataset instruc-
+tions,” Dept. School Comput. Sci. Eng., Beihang Univ., Beijing, China,
+Rep. IRIP-TR-12-FR-001, 2012.
+[56] X. Cai, H. Wang, H. Huang, and C. Ding, “Joint stage recognition
+and anatomical annotation of drosophila gene expression patterns,”
+Bioinformatics, vol. 28, no. 12, pp. i16–i24, 2012.
+[57] P. Tomancak et al., “Global analysis of patterns of gene expression
+during drosophila embryogenesis,” Genome Biol., vol. 8, no. 7, p. R145,
+2007.
+[58] L. Fei-Fei, R. Fergus, and P. Perona, “Learning generative visual models
+from few training examples: An incremental Bayesian approach tested
+on 101 object categories,” in Proc. CVPR Workshop, 2004, pp. 178–178.
+[59] Y. Li, F. Nie, H. Huang, and J. Huang, “Large-scale multi-view spectral
+clustering via bipartite graph,” in Proc. AAAI, 2015, pp. 2750–2756.
+[60] D. Greene and P. Cunningham, “Practical solutions to the problem of
+diagonal dominance in kernel document clustering,” in Proc. ICML,
+2006, pp. 377–384.
+[61] T.-S. Chua, J. Tang, R. Hong, H. Li, Z. Luo, and Y. Zheng, “NUS-
+WIDE: A real-world Web image database from national university of
+Singapore,” in Proc. ACM ICIVR, 2009, pp. 1–9.
+[62] E. Amigó, J. Gonzalo, J. Artiles, and F. Verdejo, “A comparison of
+extrinsic clustering evaluation metrics based on formal constraints,” Inf.
+Retrieval, vol. 12, no. 4, pp. 461–486, 2009.
+[63] L. Hubert and P. Arabie, “Comparing partitions,” J. Classiﬁcation, vol. 2,
+no. 1, pp. 193–218, 1985.
+[64] C. Zhang, H. Fu, S. Liu, G. Liu, and X. Cao, “Low-rank ten-
+sor constrained multiview subspace clustering,” in Proc. ICCV, 2015,
+pp. 1582–1590.
+[65] Z. Huang, P. Hu, J. T. Zhou, J. Lv, and X. Peng, “Partially view-aligned
+clustering,” in Proc. NIPS, vol. 33, 2020, pp. 1–11.
+[66] X. Zhang, L. Zong, X. Liu, and H. Yu, “Constrained NMF-based
+multi-view clustering on unmapped data,” in Proc. AAAI, 2015,
+pp. 3174–3180.
+Jie Wen received the Ph.D. degree in computer
+science and technology from the Harbin Institute
+of Technology (Shenzhen), Shenzhen, China, in
+2019.
+He is currently an Assistant Professor with
+the School of Computer Science and Technology,
+Harbin Institute of Technology (Shenzhen). He has
+authored or coauthored more than 80 technical
+papers at prestigious international journals and con-
+ferences, including the IEEE TRANSACTIONS ON
+NEURAL NETWORKS AND LEARNING SYSTEMS,
+IEEE TRANSACTIONS ON IMAGE PROCESSING, IEEE TRANSACTIONS
+ON CYBERNETICS, IEEE TRANSACTIONS ON MULTIMEDIA, PATTERN
+RECOGNITION, ECCV, AAAI, IJCAI, and ACM MM. His research interests
+include image and video enhancement, pattern recognition, and machine
+learning.
+Dr. Wen serves/served as an Associate Editor for International Journal
+of Image and Graphics and the Area Chair for ACM MM. He served
+as the Reviewer for more than 30 international journals and conferences,
+including IEEE TRANSACTIONS ON PATTERN ANALYSIS AND MACHINE
+INTELLIGENCE, IEEE TRANSACTIONS
+ON NEURAL NETWORKS
+AND
+LEARNING SYSTEMS, IEEE TRANSACTIONS ON IMAGE PROCESSING,
+IEEE TRANSACTIONS ON MULTIMEDIA, AAAI, IJCAI, CVPR, ICCV, and
+ACM MM.
+Authorized licensed use limited to: SOUTHWEST JIAOTONG UNIVERSITY. Downloa
+========== PAGE 13 RIGHT ==========
+YSTEMS, MAN, AND CYBERNETICS: SYSTEMS, VOL. 53, NO. 2, FEBRUARY 2023
+Zheng Zhang (Senior Member, IEEE) received the
+M.S. and Ph.D. degrees in computer science and
+technology from the Harbin Institute of Technology,
+Harbin, China, in 2014 and 2018, respectively.
+He was a Postdoctoral Research Fellow with
+The University of Queensland, Brisbane, QLD,
+Australia. He is currently an Associate Professor
+with the Harbin Institute of Technology (Shenzhen),
+Shenzhen, China. He has published over 100 tech-
+nical papers at prestigious journals and conferences.
+His research interests include machine learning,
+computer vision, and multimedia analytics.
+Dr. Zhang is an Editorial Board Member of the Information Processing and
+Management, and also serves/served as the AC/SPC/PC member of several
+top conferences.
+Lunke Fei (Member, IEEE) received the Ph.D.
+degree in computer science and technology from the
+Harbin Institute of Technology, Harbin, China, in
+2016.
+Since 2017, he has been with the School of
+Computer Science and Technology, Guangdong
+University of Technology, Guangzhou, China. His
+research interests include pattern recognition, bio-
+metrics, image processing, and machine learning.
+Bob
+Zhang
+(Senior
+Member,
+IEEE)
+received
+the B.A. degree in computer science from York
+University, Toronto, ON, Canada, in 2006, the
+M.A.Sc. degree in information systems security from
+Concordia University, Montreal, QC, Canada, in
+2007, and the Ph.D. degree in electrical and com-
+puter engineering from the University of Waterloo,
+Waterloo, ON, Canada, in 2011.
+Then, he remained with the Center for Pattern
+Recognition and Machine Intelligence, and later was
+a Postdoctoral Researcher with the Department of
+Electrical and Computer Engineering, Carnegie Mellon University, Pittsburgh,
+PA, USA. He is currently an Associate Professor with the Department of
+Computer and Information Science, University of Macau, Macau, China. His
+research interests focus on biometrics, pattern recognition, and image pro-
+cessing.
+Dr. Zhang is a Technical Committee Member of the IEEE Systems, Man,
+and Cybernetics Society, an Associate Editor for the International Journal
+of Image and Graphics, as well as an Editorial Board Member for the
+International Journal of Information.
+Yong Xu (Senior Member, IEEE) received the
+Ph.D. degree in pattern recognition and intelligence
+system from the Nanjing University of Science and
+Technology, Nanjing, China, in 2005.
+He is currently a Professor with the School
+of
+Computer
+Science
+and
+Technology,
+Harbin
+Institute
+of
+Technology
+(Shenzhen),
+Shenzhen,
+China.
+His
+current
+interests
+include
+pattern
+recognition,
+biometrics,
+machine
+learning,
+and
+video analysis. More information please refer to
+http://www.yongxu.org/lunwen.html.
+oaded on November 25,2026 at 15:40:20 UTC from IEEE Xplore.  Restrictions apply.
+========== PAGE 14 LEFT ==========
+WEN et al.: SURVEY ON IMC
+Zhao Zhang (Senior Member, IEEE) received the
+Ph.D. degree from the Department of Electronic
+Engineering, City University of Hong Kong, Hong
+Kong, in 2013.
+He is currently a Full Professor with the School of
+Computer Science, Hefei University of Technology,
+Hefei, China. His current research interests include
+data mining and machine learning, image process-
+ing, and pattern recognition.
+Prof. Zhang is serving/served as an Associate
+Editor for IEEE ACCESS, Neurocomputing, and IET
+Image Processing. He is also a Senior Member of CCF.
+Authorized licensed use limited to: SOUTHWEST JIAOTONG UNIVERSITY. Downloa
+========== PAGE 14 RIGHT ==========
+1149
+Jinxing
+Li
+received
+the
+B.Sc.
+degree
+from
+the Department of Automation, Hangzhou Dianzi
+University, Hangzhou, China, in 2012, the M.Sc.
+degree
+from
+the
+Department
+of
+Automation,
+Chongqing University, Chongqing, China, in 2015,
+and the Ph.D. degree from the Department of
+Computing, The Hong Kong Polytechnic University,
+Hong Kong, in 2018.
+He is currently an Associate Professor with
+the Harbin Institute of Technology (Shenzhen),
+Shenzhen, China. His research interests are pattern
+recognition, deep learning, medical biometrics, and machine learning.
+oaded on November 25,2026 at 15:40:20 UTC from IEEE Xplore.  Restrictions apply.

@@ -1,0 +1,674 @@
+% !TEX program = xelatex
+% 全文翻译：Self-Supervised Discriminative Feature Learning for Deep Multi-View Clustering
+% IEEE Transactions on Knowledge and Data Engineering (TKDE), 2022
+\documentclass[UTF8,twocolumn]{ctexart}
+\usepackage[a4paper,margin=2.5cm]{geometry}
+\usepackage{amsmath,amssymb,amsfonts,amsthm,mathtools}
+\usepackage{graphicx}
+\usepackage{booktabs,array,multirow,tabularx}
+\usepackage{algorithm}
+\usepackage{algorithmicx}
+\usepackage{algpseudocode}
+\usepackage[normalem]{ulem}
+\usepackage{float}
+\usepackage{rotating}
+\usepackage[hidelinks]{hyperref}
+
+\graphicspath{{images/}}
+
+\newtheorem{definition}{定义}
+\newtheorem{theorem}{定理}
+\newtheorem{proposition}{命题}
+\newtheorem{corollary}{推论}
+\newtheorem{lemma}{引理}
+\newtheorem{assumption}{假设}
+\theoremstyle{remark}
+\newtheorem*{remark}{注}
+
+\title{自监督判别式特征学习用于深度多视图聚类}
+\author{\small Jie Xu, Yazhou Ren, Huayi Tang, Zhimeng Yang, Lili Pan, Yang Yang, Xiaorong Pu, Philip S. Yu, Lifang He}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+多视图聚类因其能够利用来自多个视图的互补信息而成为一项重要的研究课题。然而，很少有方法考虑由某些聚类结构不清晰的视图所引起的负面影响，这会导致多视图聚类性能不佳。为解决这一缺陷，我们提出了用于深度多视图聚类的自监督判别式特征学习（self-supervised discriminative feature learning for deep multi-view clustering，SDMVC）。具体而言，采用深度自编码器独立地为每个视图学习嵌入特征。为了利用多视图互补信息，我们将所有视图的嵌入特征拼接起来形成全局特征，从而克服某些视图聚类结构不清晰所带来的负面影响。在以自监督的方式中，我们获得伪标签以构建一个统一的目标分布，进而执行多视图判别式特征学习。在此过程中，可以挖掘全局判别信息来监督所有视图学习更具判别性的特征，而这些特征又反过来用于更新目标分布。此外，该统一的目标分布能够使 SDMVC 学习到一致的簇分配，在保持各视图特征多样性的同时实现多视图的聚类一致性。在多种类型的多视图数据集上的实验表明，SDMVC 优于包括经典方法和当前先进方法在内的 14 个对比方法。代码可在 https://github.com/SubmissionsIn/SDMVC 获取。
+\end{abstract}
+
+\noindent\textbf{关键词（Index Terms）：}多视图聚类，深度聚类，无监督学习，自监督学习。
+
+\section{引言}
+\label{sec:intro}
+
+聚类分析是无监督学习中的一项基础任务，已被广泛应用于广泛的数据挖掘领域，例如知识工程\cite{r1}、信息检索\cite{r2}以及模式识别\cite{r3}等。然而，当现实世界的数据是从多个视图或多个模态收集而来时——即所谓的多视图数据或多模态数据，例如（1）同一对象的多种映射，（2）视觉特征＋文本特征，以及（3）尺度不变特征变换（SIFT）＋局部二值模式（LBP）——传统的聚类方法通常不适用。因此，多视图聚类（multi-view clustering，MVC）\footnote{原文脚注与基金信息见文末作者附注。}成为一个热门研究课题，它能够利用隐藏在多视图数据中的互补信息与综合特性。
+
+MVC 大致可分为四类：（1）大量 MVC 方法基于子空间聚类\cite{r4,r5,r6,r7}，其探索多个视图的共享表示与相似度度量矩阵。（2）一些方法\cite{r8,r9,r10}采用非负矩阵分解将每个视图分解为低秩矩阵以进行聚类。（3）第三类方法\cite{r11,r12,r13,r14,r15,r16}将基于图的结构信息整合进来，以在多个视图之间挖掘簇。（4）近年来深度学习技术也被应用于 MVC，例如\cite{r17,r18,r19,r20,r21,r22}。深度 MVC 旨在借助深度模型的特征表示能力获得更好的性能。关于多视图聚类的更多细节可参见\cite{r23,r24}，其中给出了全面的综述。
+
+尽管现有的 MVC 方法在过去十年中取得了显著进展，但其性能仍受以下问题限制。首先，某些 MVC 方法不得不依赖大量超参数，而这些超参数可能对不同数据集敏感。由于现实世界中的聚类任务通常没有标签信息来帮助选择超参数的设置，因此需要超参数更少或不敏感的方法。此外，以往的工作通常直接在嵌入特征空间中执行多视图的一致性，这降低了特征保留多视图之间多样性信息的能力。其后果是，如果某些视图的聚类结构高度模糊，则具有清晰聚类结构的视图的作用将受到限制，从而导致所有视图的聚类性能都变差。
+
+为克服上述问题，我们提出了用于深度多视图聚类的自监督判别式特征学习（SDMVC）。我们的动机来自图 1 所示的观察：（a）由于多视图的多样性，其可判别性是不同的（例如，红色摩托车和红色自行车从颜色视图上几乎无法区分，但从语义视图上却可以清晰区分）。因此，不同视图特征的可判别程度不同，而判别性更高的特征更有利于聚类（即判别性更高的特征具有更清晰的聚类结构）。（b）当特征被拼接时，具有高度判别性的聚类结构在划分全局特征空间中起主要作用，从而能够产生高置信度的伪标签并克服聚类结构不清晰的负面影响。（c）–（d）这些伪标签可用于引导所有视图学习更具判别性的特征，进而产生更清晰的聚类结构和更准确的伪标签。
+
+特别地，所提出的自监督多视图判别式特征学习框架如图 2 所示。对于每个视图，采用相应的自编码器通过优化重构损失 $L_r^v$ 来学习低维嵌入特征 $\boldsymbol{z}^v$。不同视图嵌入特征的判别性是不同的。为利用全局判别信息，我们依次将所有嵌入特征拼接以构建全局特征、伪标签和统一的目标分布。在此过程中，可以挖掘特征互补性并克服聚类结构不清晰视图的负面影响。随后，通过优化统一目标分布 $P$ 与每个视图的簇分配 $Q^v$ 之间的 KL 散度 $L_c^v$ 来进行特征学习。这样，全局判别信息可用于引导所有视图学习更具判别性的特征，而这些特征又有助于获得互补信息和更准确的目标分布。我们进一步证明，SDMVC 能够通过优化多视图聚类损失来学习一致的簇分配，该损失利用所提出的统一目标分布来探索所有视图之间的聚类一致性。此外，所提出的各视图独立训练允许所有视图的特征保持其多样性，从而对具有不同判别性的视图具有鲁棒性。
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.85\linewidth]{fig1.png}
+\caption{我们的动机示例图。（a）–（d）分别对应正文中描述的四个观察步骤。}
+\label{fig:c1}
+\end{figure}
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=\linewidth]{fig2.png}
+\caption{SDMVC 的框架。每个视图包含一个自编码器与一个聚类层。对于第 $v$ 个视图，$f_{\theta_v}^{v}$ 表示编码器，$g_{\phi_v}^{v}$ 表示解码器。$\boldsymbol{z}^v$ 是由自编码器学习到的嵌入特征，$Q^v$ 是聚类层输出的簇分配分布。统一目标分布 $P$ 被迭代更新以执行多视图判别式特征学习。通过这种方式，实现了特征互补性与一致的多视图聚类。}
+\label{fig:c2}
+\end{figure*}
+
+综上，本文的贡献包括：
+\begin{itemize}
+  \item 我们提出了一种深度 MVC 方法，该方法具有一种新颖的自监督多视图判别式特征学习框架，能够利用所有视图嵌入特征中包含的全局判别信息来执行多视图聚类。
+  \item 我们从理论上分析了所提出损失函数的泛化界，证明了在高概率下，本方法的期望聚类风险由训练样本上的经验风险所界定。
+  \item 从簇分配而非特征的角度出发，所提出的框架在鼓励多视图聚类一致性的同时保留了其特征的多样性。此外，它能够克服某些聚类结构不清晰的视图对多视图聚类造成的负面影响。
+  \item 所提出的方法超参数更少，且其复杂度与数据规模呈线性关系。在不同类型数据集上的实验证明了其相对于近期先进方法的优越性能。
+\end{itemize}
+
+\section{相关工作}
+\label{sec:related}
+
+\subsection{深度嵌入聚类}
+深度自编码器作为一种流行的深度模型，具有良好的嵌入特征表示能力，且其计算复杂度与数据规模呈线性关系。近年来，基于深度自编码器的聚类得到了广泛研究。例如，最流行的作品之一是深度嵌入聚类（deep embedded clustering，DEC）\cite{r25}，它联合学习簇分配与自编码器的嵌入特征。改进的深度嵌入聚类（improved deep embedded clustering，IDEC）\cite{r26}在聚类与重构之间引入了一种权衡，以防止嵌入空间坍缩。\cite{r27}提出了 DEC 的另一种变体，其在卷积自编码器之上堆叠多项逻辑回归。更多关于基于深度嵌入聚类的研究可参见\cite{r28,r29,r30}。尽管许多基于深度自编码器的工作取得了令人印象深刻的性能\cite{r25,r27,r31,r32}，但这些方法集中于单视图聚类任务，无法处理多视图聚类任务。在本文中，我们提出了一种新的深度多视图聚类框架，其中以自监督的方式学习判别式嵌入特征。
+
+\subsection{多视图聚类}
+基于子空间的多视图聚类得到了广泛讨论，其假设多个视图的数据来自同一潜在空间。在\cite{r33}中，作者探索了自表示层以分层地重构视图特定的子空间，并探索了编码层以使跨视图子空间更加一致。近来，在\cite{r19}和\cite{r34}中，多视图数据被转换为联合表示以执行多视图聚类。另一项工作\cite{r35}学习了多视图嵌入，并在学习到的潜在空间中联合挖掘公共结构与簇分配。一些多视图聚类方法通过非负矩阵分解技术实现，例如，Liu 等人\cite{r8}探索了多个视图之间的公共潜在因子。在\cite{r36}中构建了一个深度结构以寻求具有更一致信息的公共特征。一些方法\cite{r11,r13,r37,r38,r39}利用基于图的模型进行多视图聚类。例如，\cite{r40}提出了一种多图拉普拉斯正则化的低秩表示用于多视图谱聚类。Peng 等人\cite{r15}通过连接图挖掘了投影空间中的几何一致性与簇一致性。在\cite{r41}中，还引入了图自编码器来学习多视图表示。
+
+一些工作基于其他学习范式。例如，Zhang 等人\cite{r42}将离散表示学习与二值聚类整合到一个统一框架中。在\cite{r43}中，自步学习被用于避免陷入局部最优。\cite{r44}提出了一种新颖的深度协同嵌入方法，能够有效探索多视图信息并在社交图像理解中取得有前景的性能。此外，深度学习是一个备受关注的研究趋势。例如，Zhu 等人\cite{r18}训练深度自编码器以获得自表示，并利用多样性与一致性正则化来抽取视图之间的高阶关系。基于对抗学习的深度 MVC 在\cite{r17,r45}中被提出，其旨在学习多视图数据的内在嵌入结构。自监督学习是近期社区的热点课题。\cite{r46}提出的框架将自监督范式与多视图聚类相结合。然而，它属于子空间聚类并依赖特征值分解，从而对数据规模产生三次方复杂度。
+
+对于多视图聚类，通常期望同一示例的多个视图获得一致的预测。Wang 等人\cite{r47}最大化了加权视图特定划分与共识划分之间的一致性。\cite{r20}中提及的 referred view 被引入以显式训练所有视图达成一致的预测。\cite{r48}提出了一种新颖的半监督多视图学习算法，用于联合探索多个视图之间的互补信息与一致信息。最新工作\cite{r49}在对齐多视图表示分布时引入了两种深度 MVC 模型。与以往方法不同，我们的方法通过以自监督方式建立统一的目标分布来获得一致的多视图聚类预测。据我们所知，这是首次在深度多视图聚类的判别式特征学习中建立统一目标分布。
+
+\section{所提出的方法}
+\label{sec:method}
+
+\textbf{问题陈述。}给定一个多视图数据集 $\{\boldsymbol{x}_i^1\in\mathbb{R}^{D_1},\boldsymbol{x}_i^2\in\mathbb{R}^{D_2},\ldots,\boldsymbol{x}_i^V\in\mathbb{R}^{D_V}\}_{i=1}^{N}$，其中 $V$ 是视图总数，$N$ 是样本数，$D_1,D_2,\ldots,D_V$ 是各视图的维度。多视图聚类旨在将样本划分为 $K$ 个簇。
+
+\subsection{自监督多视图判别式特征学习}
+通常，一个样本的不同视图在维度或输入形式上有所不同。为了获得便于聚类的特征，我们对每个视图使用深度自编码器进行特征表示学习。具体而言，令 $f_{\theta_v}^{v}$ 和 $g_{\phi_v}^{v}$ 分别表示第 $v$ 个视图的编码器与解码器。参数 $\theta_v$ 与 $\phi_v$ 实现第 $v$ 个自编码器的非线性映射，其中编码器部分通过下式学习低维特征：
+\begin{equation}
+\label{eq:c1}
+\boldsymbol{z}_i^v = f_{\theta_v}^{v}(\boldsymbol{x}_i^v),
+\end{equation}
+其中 $\boldsymbol{z}_i^v\in\mathbb{R}^{d_v}$ 是 $\boldsymbol{x}_i^v$ 在 $d_v$ 维特征空间中的嵌入点。自编码器的解码器部分通过对 $\boldsymbol{z}_i^v$ 解码来重构样本 $\hat{\boldsymbol{x}}_i^v\in\mathbb{R}^{D_v}$：
+\begin{equation}
+\label{eq:c2}
+\hat{\boldsymbol{x}}_i^v = g_{\phi_v}^{v}(\boldsymbol{z}_i^v)=g_{\phi_v}^{v}(f_{\theta_v}^{v}(\boldsymbol{x}_i^v)).
+\end{equation}
+对每个视图，优化输入与输出之间的重构损失，从而将各种形式的输入转换为低维嵌入特征：
+\begin{equation}
+\label{eq:c3}
+L_r^v = \sum_{i=1}^{N}\left\|\boldsymbol{x}_i^v - g_{\phi_v}^{v}(f_{\theta_v}^{v}(\boldsymbol{x}_i^v))\right\|_2^2.
+\end{equation}
+
+在每个视图的嵌入特征之上，我们构建一个具有可学习参数 $\{\boldsymbol{\mu}_j^v\in\mathbb{R}^{d_v}\}_{j=1}^{K}$ 的聚类层 $c_{\mu}^{v}$。$\boldsymbol{\mu}_j^v$ 表示第 $v$ 个视图的第 $j$ 个簇中心。此外，DEC\cite{r25} 和 IDEC\cite{r26} 是流行的单视图深度聚类方法，它们使用 Student's t-分布\cite{r50}来计算簇分配。类似地，第 $v$ 个视图的聚类层中输出簇分配 $Q^v$ 的簇分配计算方式可描述为：
+\begin{equation}
+\label{eq:c4}
+q_{ij}^v = c_{\mu}^{v}(\boldsymbol{z}_i^v)=\frac{(1+\|\boldsymbol{z}_i^v-\boldsymbol{\mu}_j^v\|^2)^{-1}}{\sum_{j}(1+\|\boldsymbol{z}_i^v-\boldsymbol{\mu}_j^v\|^2)^{-1}},
+\end{equation}
+其中 $q_{ij}^v\in Q^v$ 是第 $i$ 个样本属于第 $v$ 个视图中第 $j$ 个簇的概率（软簇分配）。
+
+如图 2 所示，我们的框架具有 $V$ 个聚类层和 $V$ 个自编码器。所有视图的嵌入特征都是独立学习的，这对于学习每个视图能够为多视图聚类提供互补信息的特有特征至关重要。
+
+实际上，由式\eqref{eq:c4}计算出的 $q_{ij}$ 衡量了嵌入特征与簇中心之间的相似度，因此聚类性能取决于嵌入特征的判别程度。由于不同视图的聚类结构清晰或不清晰，其判别性是不同的。由于嵌入特征 $\boldsymbol{z}_i^v$ 仅包含第 $v$ 个视图的判别信息，我们从全局视角出发，然后定义一个统一的目标分布来执行多视图判别式特征学习。具体而言，为利用所有视图的判别信息，我们将所有嵌入特征拼接以生成全局特征：
+\begin{equation}
+\label{eq:c5}
+\boldsymbol{z}_i = [\boldsymbol{z}_i^1;\boldsymbol{z}_i^2;\ldots;\boldsymbol{z}_i^V]\in\mathbb{R}^{\sum_{v=1}^{V}d_v}.
+\end{equation}
+之后，对全局特征应用 K-means\cite{r51} 来计算簇中心：
+\begin{equation}
+\label{eq:c6}
+\min_{\boldsymbol{c}_1,\boldsymbol{c}_2,\ldots,\boldsymbol{c}_K}\sum_{i=1}^{N}\sum_{j=1}^{K}\|\boldsymbol{z}_i-\boldsymbol{c}_j\|^2,
+\end{equation}
+其中 $\boldsymbol{c}_j$ 是第 $j$ 个簇中心。令 $\boldsymbol{c}_j^1,\boldsymbol{c}_j^2,\ldots,\boldsymbol{c}_j^V$ 表示簇中心 $\boldsymbol{c}_j$ 的各分量，即 $\boldsymbol{c}_j=[\boldsymbol{c}_j^1;\boldsymbol{c}_j^2;\ldots;\boldsymbol{c}_j^V]$，我们研究具有清晰结构的视图（高判别性视图）对结构不清晰视图（低判别性视图）的作用。具体而言，式\eqref{eq:c6}可改写如下：
+\begin{equation}
+\label{eq:c7}
+\begin{aligned}
+&\min_{\boldsymbol{c}_1,\boldsymbol{c}_2,\ldots,\boldsymbol{c}_K}\sum_{i=1}^{N}\sum_{j=1}^{K}\|\boldsymbol{z}_i-\boldsymbol{c}_j\|^2 \\
+&=\sum_{v=1}^{V}\min_{\boldsymbol{c}_1^v,\boldsymbol{c}_2^v,\ldots,\boldsymbol{c}_K^v}\sum_{i=1}^{N}\sum_{j=1}^{K}\left\|\boldsymbol{z}_i^v-\boldsymbol{c}_j^v\right\|^2, \\
+&\quad \mathrm{s.t.}\ \boldsymbol{c}_j=[\boldsymbol{c}_j^1;\boldsymbol{c}_j^2;\ldots;\boldsymbol{c}_j^V],\ j\in\{1,2,\ldots,K\}.
+\end{aligned}
+\end{equation}
+
+进一步地，我们以两个视图中的两个簇和一个全局特征 $\boldsymbol{z}_i=[\boldsymbol{z}_i^1;\boldsymbol{z}_i^2]$ 为例。对于 $\boldsymbol{z}_i$，我们有
+\begin{equation}
+\label{eq:c8}
+\begin{aligned}
+&\min_{\boldsymbol{c}_1^1,\boldsymbol{c}_2^1}\left(\left\|\boldsymbol{z}_i^1-\boldsymbol{c}_1^1\right\|^2+\left\|\boldsymbol{z}_i^1-\boldsymbol{c}_2^1\right\|^2\right) \\
+&+\min_{\boldsymbol{c}_1^2,\boldsymbol{c}_2^2}\left(\left\|\boldsymbol{z}_i^2-\boldsymbol{c}_1^2\right\|^2+\left\|\boldsymbol{z}_i^2-\boldsymbol{c}_2^2\right\|^2\right).
+\end{aligned}
+\end{equation}
+假设第一个视图的聚类结构不清晰，使得 $\boldsymbol{z}_i^1$ 没有明确的簇分配。在极端情况下，$\boldsymbol{z}_i^1$ 到两个簇中心的距离相等，即 $\|\boldsymbol{z}_i^1-\boldsymbol{c}_1^1\|^2=\|\boldsymbol{z}_i^1-\boldsymbol{c}_2^1\|^2$。同时，第二个视图的聚类结构清晰，使得 $\boldsymbol{z}_i^2$ 具有清晰的簇分配，例如 $\|\boldsymbol{z}_i^2-\boldsymbol{c}_1^2\|^2>\|\boldsymbol{z}_i^2-\boldsymbol{c}_2^2\|^2$。于是我们有
+\begin{equation}
+\label{eq:c9}
+\begin{aligned}
+\|\boldsymbol{z}_i-\boldsymbol{c}^1\|^2 &= \left\|\boldsymbol{z}_i^1-\boldsymbol{c}_1^1\right\|^2+\left\|\boldsymbol{z}_i^2-\boldsymbol{c}_1^2\right\|^2 \\
+&> \left\|\boldsymbol{z}_i^1-\boldsymbol{c}_2^1\right\|^2+\left\|\boldsymbol{z}_i^2-\boldsymbol{c}_2^2\right\|^2 \\
+&= \|\boldsymbol{z}_i-\boldsymbol{c}^2\|^2.
+\end{aligned}
+\end{equation}
+这表明全局特征 $\boldsymbol{z}_i$ 被分配到与具有清晰结构的视图相同的簇（即 $\boldsymbol{c}=[\boldsymbol{c}^1;\boldsymbol{c}^2]$）。因此，当对全局特征应用 K-means 时，某些高判别性视图的特征在划分全局特征空间中起主要作用。该过程保证了伪软分配对于不清晰的聚类结构具有鲁棒性，从而使模型能够克服由低判别性视图引起的负面影响。
+
+然后，我们可以进一步选择 Student's t-分布作为核来度量全局特征 $\boldsymbol{z}_i$ 与簇中心 $\boldsymbol{c}_j$ 之间的相似度。该相似度用于生成伪软分配（伪标签）以执行自监督学习，其计算方式为
+\begin{equation}
+\label{eq:c10}
+s_{ij}=\frac{(1+\|\boldsymbol{z}_i-\boldsymbol{c}_j\|^2)^{-1}}{\sum_{j}(1+\|\boldsymbol{z}_i-\boldsymbol{c}_j\|^2)^{-1}}.
+\end{equation}
+通常，伪软分配中的高概率分量代表高置信度。为了提升伪软分配的判别性，我们通过下式对其进行增强以获得统一的目标分布（记为 $P$）：
+\begin{equation}
+\label{eq:c11}
+p_{ij}=\frac{(s_{ij})^2/\sum_{j}s_{ij}}{\sum_{i}\left((s_{ij})^2/\sum_{j}s_{ij}\right)}.
+\end{equation}
+为引导所有自编码器学习判别性更高的嵌入特征，$P$ 被用于所有视图的面向聚类的损失函数中。具体而言，对于第 $v$ 个视图，聚类损失 $L_c^v$ 是统一目标分布 $P$ 与第 $v$ 个视图的簇分配 $Q^v$ 之间的 KL 散度：
+\begin{equation}
+\label{eq:c12}
+L_c^v=D_{\mathrm{KL}}(P\|Q^v)=\sum_{i=1}^{N}\sum_{j=1}^{K}p_{ij}\log\frac{p_{ij}}{q_{ij}^v}.
+\end{equation}
+因此，每个视图的总损失由两部分组成：
+\begin{equation}
+\label{eq:c13}
+L^v=L_r^v+\gamma L_c^v,
+\end{equation}
+其中 $\gamma$ 是权衡系数。重构损失 $L_r^v$（式\eqref{eq:c3}）可视为嵌入特征的正则化，它确保低维特征能够保持对样本的表达能力。聚类损失 $L_c^v$ 的优化使第 $v$ 个视图的自编码器学习更具判别性的特征。
+
+因此，在优化 $\{L^1,L^2,\ldots,L^V\}$ 之后，可以挖掘多视图中包含的更多判别信息。然后，我们利用式\eqref{eq:c5}–\eqref{eq:c11}构建的目标分布，通过重新学习每个视图的特征来生成增强的全局特征和更准确的目标分布。因此，通过以迭代方式执行判别式特征学习，所有视图都能学习到更具判别性的特征，尤其是那些判别性较低的视图。最终，所有视图嵌入特征的判别性都得到提升，从而获得更清晰的聚类结构。
+
+\subsection{泛化界}
+为推导所提出方法的泛化界，我们引入假设函数 $h:\mathcal{X}\rightarrow\mathbb{R}^{D_v}\times\mathbb{R}^{d_v}\times\mathbb{R}^{d_v}$，它将给定的样本点映射为重构样本、嵌入点和簇中心，其中 $\mathcal{X}$ 表示输入空间。$h$ 的族记为 $\mathcal{H}$。于是，重构样本、嵌入点和簇中心分别给出为 $\hat{\boldsymbol{x}}_i^v:=h_x(\boldsymbol{x}_i^v)\in\mathbb{R}^{D_v}$、$\boldsymbol{z}_i^v:=h_z(\boldsymbol{x}_i^v)\in\mathbb{R}^{d_v}$ 以及 $\boldsymbol{\mu}:=h_\mu\in\mathbb{R}^{d_v}$。则统一目标分布表示为 $p_{ij}:=p(h_z(\boldsymbol{x}_i),h_{\mu_j})$。第 $v$ 个视图的损失为
+\begin{equation}
+\label{eq:c14}
+\begin{aligned}
+L_c^v &= \frac{1}{N}\sum_{i=1}^{N}\|\boldsymbol{x}_i^v-h_z(\boldsymbol{x}_i^v)\|^2 \\
+&\quad + \frac{\gamma}{N}\sum_{i=1}^{N}\sum_{j=1}^{K}p(h_z(\boldsymbol{x}_i),h_{\mu_j})\log\frac{p(h_z(\boldsymbol{x}_i),h_{\mu_j})}{q_{ij}^v} \\
+&= \frac{1}{N}\sum_{i=1}^{N}\|\boldsymbol{x}_i^v-h_z(\boldsymbol{x}_i^v)\|^2 \\
+&\quad + \frac{\gamma}{N}\sum_{i=1}^{N}\sum_{j=1}^{K}p(h_z(\boldsymbol{x}_i),h_{\mu_j})\log p(h_z(\boldsymbol{x}_i),h_{\mu_j}) \\
+&\quad - \frac{\gamma}{N}\sum_{i=1}^{N}\sum_{j=1}^{K}p(h_z(\boldsymbol{x}_i),h_{\mu_j})\log q_{ij}^v.
+\end{aligned}
+\end{equation}
+根据 $q$ 的定义，经验风险定义为
+\begin{equation}
+\label{eq:c15}
+\begin{aligned}
+\hat{L}(h) &= \frac{1}{N}\sum_{i=1}^{N}\|\boldsymbol{x}_i^v-h_z(\boldsymbol{x}_i^v)\|^2 \\
+&\quad + \frac{\gamma}{N}\sum_{i=1}^{N}\sum_{j=1}^{K}p(h_z(\boldsymbol{x}_i),h_{\mu_j}) \\
+&\qquad \times \log p(h_z(\boldsymbol{x}_i),h_{\mu_j}) \\
+&\quad + \frac{\gamma}{N}\sum_{i=1}^{N}\sum_{j=1}^{K}p(h_z(\boldsymbol{x}_i),h_{\mu_j}) \\
+&\qquad \times \log\left(1+\|h_z(\boldsymbol{x}_i^v)-h_\mu^v\|^2\right) \\
+&\quad + \frac{\gamma}{N}\sum_{i=1}^{N}\log\sum_{j=1}^{K}\left(1+\|h_z(\boldsymbol{x}_i^v)-h_\mu^v\|^2\right)^{-1}.
+\end{aligned}
+\end{equation}
+
+\begin{theorem}
+\label{thm:c1}
+设 $L(h)$ 为 $\hat{L}(h)$ 的期望。假设对于任意 $\boldsymbol{x}\in\mathcal{X}$ 和 $h\in\mathcal{H}$，存在 $M<\infty$ 使得 $\|\boldsymbol{x}^v\|,\|h_x(\boldsymbol{x})\|,\|h_z(\boldsymbol{x})\|,\|h_\mu\|\in[0,M]$ 成立。则以概率 $1-\delta$，对于任意 $h\in\mathcal{H}$，下式成立：
+\begin{equation}
+\label{eq:c16}
+\hat{L}(h)\le L(h)+c_1\sqrt{\frac{\log\frac{1}{\delta}}{N}}+c_2\frac{1}{2N},
+\end{equation}
+其中 $c_1$ 和 $c_2$ 是依赖于 $K$、$M$ 和 $\gamma$ 的常数。
+\end{theorem}
+定理 1 的证明见附录，其表明在高概率下，所提出方法的期望聚类风险由样本相关的复杂度项和所提出模型在训练样本上的经验风险所界定。由于更低的风险代表更优的聚类性能，因此所提出的模型保证在新的、未见过的多视图样本上取得有前景的聚类性能。
+
+\subsection{一致的多视图聚类}
+在第 $v$ 个视图中，第 $i$ 个样本的聚类预测计算为
+\begin{equation}
+\label{eq:c17}
+y_i^v=\arg\max_j(q_{ij}^v).
+\end{equation}
+由于在聚类中没有标签信息，我们甚至不知道哪个视图的聚类预测更准确。但以下定理保证了多视图聚类的一致性，即对于同一示例，多个视图具有一致的聚类预测。
+
+\begin{theorem}
+\label{thm:c2}
+用统一的 $P$ 最小化多个 KL 散度会使多个视图的 $Q^v$ 趋于一致。
+\end{theorem}
+
+\begin{proof}
+我们所提出的 SDMVC 的多视图聚类损失优化为
+\begin{equation}
+\label{eq:c18}
+\min_{Q^v} L_c^v = D_{\mathrm{KL}}(P\|Q^v),\quad v\in\{1,2,\ldots,V\}.
+\end{equation}
+对于任意两个视图 $a$ 和 $b\in\{1,2,\ldots,V\}$，令 $\xi_a$ 和 $\xi_b$ 分别表示 $L_a^c$ 和 $L_b^c$ 的优化误差。给定 KL 散度的非负性，我们得到以下两个不等式：
+\begin{equation}
+\label{eq:c19}
+0\le D_{\mathrm{KL}}(P\|Q^a)=\sum_{i=1}^{N}\sum_{j=1}^{K}p_{ij}\log\frac{p_{ij}}{q_{ij}^a}\le\xi_a,
+\end{equation}
+\begin{equation}
+\label{eq:c20}
+0\le D_{\mathrm{KL}}(P\|Q^b)=\sum_{i=1}^{N}\sum_{j=1}^{K}p_{ij}\log\frac{p_{ij}}{q_{ij}^b}\le\xi_b.
+\end{equation}
+用式\eqref{eq:c19}减去式\eqref{eq:c20}（即式\eqref{eq:c20}−式\eqref{eq:c19}），得到如下不等式：
+\begin{equation}
+\label{eq:c21}
+-\xi_a\le\sum_{i=1}^{N}\sum_{j=1}^{K}p_{ij}\log\frac{q_{ij}^a}{q_{ij}^b}\le\xi_b.
+\end{equation}
+当 $P$ 固定时，最小化 $\xi_a\rightarrow 0$ 和 $\xi_b\rightarrow 0$ 导致
+\begin{equation}
+\label{eq:c22}
+\sum_{i=1}^{N}\sum_{j=1}^{K}p_{ij}\log\frac{p_{ij}}{q_{ij}^a}\rightarrow 0,\quad \text{即}\ Q^a\rightarrow P,
+\end{equation}
+\begin{equation}
+\label{eq:c23}
+\sum_{i=1}^{N}\sum_{j=1}^{K}p_{ij}\log\frac{p_{ij}}{q_{ij}^b}\rightarrow 0,\quad \text{即}\ Q^b\rightarrow P,
+\end{equation}
+以及
+\begin{equation}
+\label{eq:c24}
+\sum_{i=1}^{N}\sum_{j=1}^{K}p_{ij}\log\frac{q_{ij}^a}{q_{ij}^b}\rightarrow 0,\quad \text{即}\ Q^b\rightarrow Q^a.
+\end{equation}
+因此，$Q^a$ 和 $Q^b$ 趋于彼此一致。该结论可以很容易地推广到多视图情形。
+\end{proof}
+
+定理 2 表明我们的方法能够在多个视图中获得一致的软簇分配。基于此，对多个软簇分配取平均可以避免少数错误预测的干扰，并获得置信度更高的确定聚类预测。因此，最终的聚类预测计算为
+\begin{equation}
+\label{eq:c25}
+y_i=\arg\max_j\left(\frac{1}{V}\sum_{v=1}^{V}q_{ij}^v\right).
+\end{equation}
+考虑到不同视图的多样性，期望所有视图对所有样本都有一致的预测是不合理的。当 $y_i^1=y_i^2=\cdots=y_i^V$ 时，我们定义第 $i$ 个样本是对齐的。相应地，我们统计所有样本中对齐样本的比例，称为“对齐率（Aligned Rate）”，以此确定模型的停止条件。由于这也是一个无监督过程，因此当达到较高的对齐率时我们可以停止训练，以保证多视图聚类的一致性。
+
+提出的流程如图 2 所示。总之，多视图聚类一致性是通过设置统一的目标分布来实现的。由于优化 $L^v$ 只影响第 $v$ 个视图的自编码器和聚类层，因此每个视图的嵌入特征与簇中心的优化对其他视图而言是独立的。结果，所提出的框架能够在保持 $\{\boldsymbol{z}^v\}_{v=1}^{V}$ 中特征多样性的同时，实现 $\{Q^v\}_{v=1}^{V}$ 中所有视图之间的聚类一致性。这种设计有助于降低聚类结构不清晰视图的负面影响。
+
+\subsection{优化}
+一开始，自编码器的参数是随机初始化的。为了获得有效的目标分布，通过式\eqref{eq:c3}对自编码器进行预训练。之后，应用 K-means 来初始化可学习的簇中心 $\{\{\boldsymbol{\mu}_j^v\}_{j=1}^{K}\}_{v=1}^{V}$。对于第 $v$ 个视图，待训练的参数为编码器的 $\theta_v$、解码器的 $\phi_v$ 以及聚类层的 $\boldsymbol{\mu}_j^v$。
+
+在判别式特征学习过程中，目标分布 $P$ 是固定的。聚类损失 $L_c^v$ 相对于簇中心 $\boldsymbol{\mu}_j^v$ 和嵌入特征 $\boldsymbol{z}_i^v$ 的梯度为
+\begin{equation}
+\label{eq:c26}
+\frac{\partial L_c^v}{\partial\boldsymbol{\mu}_j^v}=2\sum_{i=1}^{N}(1+\|\boldsymbol{z}_i^v-\boldsymbol{\mu}_j^v\|^2)^{-1}(q_{ij}^v-p_{ij})(\boldsymbol{z}_i^v-\boldsymbol{\mu}_j^v),
+\end{equation}
+\begin{equation}
+\label{eq:c27}
+\frac{\partial L_c^v}{\partial\boldsymbol{z}_i^v}=2\sum_{j=1}^{K}(1+\|\boldsymbol{z}_i^v-\boldsymbol{\mu}_j^v\|^2)^{-1}(p_{ij}-q_{ij}^v)(\boldsymbol{z}_i^v-\boldsymbol{\mu}_j^v).
+\end{equation}
+我们使用小批量梯度下降优化和反向传播算法来训练模型。令 $n$ 和 $\lambda$ 分别表示批大小和的学习率。该方法总结于算法 1。经过固定的迭代次数后，目标分布将被更新，以便自编码器能够学习更具判别性的特征。具体的实验设置请参见 4.3 节。
+
+\begin{algorithm}[!htbp]
+\caption{用于深度多视图聚类的自监督判别式特征学习（SDMVC）}
+\label{alg:c1}
+\begin{algorithmic}[1]
+\State \textbf{输入：}多视图数据集；簇数 $K$；权衡系数 $\gamma$；停止阈值 $\delta$。
+\State \textbf{输出：}簇分配 $\boldsymbol{y}$。
+\State 通过式\eqref{eq:c3}预训练每个视图的深度自编码器。
+\State 通过 K-means 初始化每个视图的簇中心。
+\While{未达到停止条件}
+  \State 通过式\eqref{eq:c5}和\eqref{eq:c6}在全局特征上计算簇中心。
+  \State 通过式\eqref{eq:c10}和\eqref{eq:c11}更新目标分布 $P$。
+  \State 统计 $\{\boldsymbol{y}^1,\boldsymbol{y}^2,\ldots,\boldsymbol{y}^V\}$ 的对齐率。
+  \If{对齐率 $>\delta$}
+    \State 停止训练。
+  \EndIf
+  \For{固定的目标分布 $P$}
+    \For{每个视图 $v$}
+      \State 微调所有自编码器的参数：
+      \State $\boldsymbol{\mu}_j^v=\boldsymbol{\mu}_j^v-\frac{\lambda}{n}\sum_{i=1}^{n}\frac{\partial L_c^v}{\partial\boldsymbol{\mu}_j^v},$
+      \State $\phi_v=\phi_v-\frac{\lambda}{n}\sum_{i=1}^{n}\frac{\partial L_r^v}{\partial\phi_v},$
+      \State $\theta_v=\theta_v-\frac{\lambda}{n}\sum_{i=1}^{n}\left(\frac{\partial L_r^v}{\partial\theta_v}+\gamma\frac{\partial L_c^v}{\partial\theta_v}\right).$
+    \EndFor
+  \EndFor
+\EndWhile
+\State 通过式\eqref{eq:c25}计算并输出 $\boldsymbol{y}$。
+\end{algorithmic}
+\end{algorithm}
+
+\textbf{复杂度分析。}$K$、$V$ 和 $N$ 分别是簇数、视图数和样本数。令 $H$ 表示自编码器隐藏层中神经元的最大数量，$Z$ 表示嵌入特征的最大维度。通常有 $V,K,Z\ll H,N$ 成立。K-means 与计算目标分布的复杂度均为 $O(NZK)$。统计对齐率的复杂度为 $O(NK)$。$V$ 个自编码器的复杂度为 $O(VNH^2)$。总之，我们算法的复杂度与数据规模 $N$ 呈线性关系。
+
+\section{实验设置}
+\label{sec:setup}
+
+\subsection{数据集}
+为进行比较与分析，我们在以下公开数据集上进行实验。
+\begin{itemize}
+  \item \textbf{MNIST-USPS}：MNIST\footnote{\url{http://yann.lecun.com/exdb/mnist}}\cite{r52} 和 USPS\footnote{\url{http://www.cad.zju.edu.cn/home/dengcai/Data/MLData.html}}\cite{r53} 是两种关于手写数字的图像数据集，具有两种风格。这两个数据集在多视图聚类中通常被视为数字的两个不同视图。我们的实验使用与\cite{r15}相同的数据集，其中一个样本的不同视图是同一类别的不同数字。它包含 10 个类别，每个类别提供 5000 个样本。
+  \item \textbf{Fashion-MV}：Fashion3\footnote{\url{https://github.com/zalandoresearch/fashion-mnist}}\cite{r54} 包含 10 类时尚产品（如 T 恤、连衣裙和外套）。我们按照与构建 MNIST-USPS 相同的方式，使用 30,000 个样本构建一个名为 Fashion-MV 的多视图版本。它有三个视图，每个视图由 10,000 张灰度图像组成。从同一类别采样的每三张图像构成一个实例三个视图。
+  \item \textbf{BDGP}：Berkeley Drosophila Genome Project，即 BDGP\footnote{\url{http://ranger.uta.edu/heng/Drosophila}}\cite{r55} 包含 2,500 张关于果蝇胚胎的图像，属于 5 个类别，其中提取了每张图像的 1,750 维视觉特征和 79 维文本特征用于多视图聚类。
+  \item \textbf{Caltech101-20}：\cite{r42} 从流行的 RGB 图像数据集 Caltech101\footnote{\url{http://www.vision.caltech.edu/Image_Datasets/Caltech101}}\cite{r56} 中采样 2,386 张图像构建了一个多视图数据集。它包含 20 个类别和六个不同的视图，即 48 维 Gabor、40 维小波矩（WM）、254 维 CENTRIST、1,984 维 HOG、512 维 GIST 和 928 维 LBP。
+\end{itemize}
+
+\subsection{对比方法}
+我们将所提出的 SDMVC 与以下传统及当前先进的方法进行比较。
+\begin{itemize}
+  \item \textbf{K-means}：最经典的聚类方法\cite{r51}。
+  \item \textbf{SC}：谱聚类\cite{r57}。
+  \item \textbf{DEC}：深度嵌入聚类\cite{r25}。
+  \item \textbf{IDEC}：改进的深度嵌入聚类\cite{r26}。
+  \item \textbf{BMVC}：二值多视图聚类\cite{r42}。
+  \item \textbf{MVC-LFA}：通过后期融合对齐最大化实现的多视图聚类\cite{r47}。
+  \item \textbf{GMC}：基于图的多视图聚类\cite{r13}。
+  \item \textbf{DAMC}：深度对抗多视图聚类网络\cite{r17}。
+  \item \textbf{SAMVC}：自步与自动加权多视图聚类\cite{r43}。
+  \item \textbf{CDIMC-net}：认知深度不完整多视图聚类网络\cite{r58}。
+  \item \textbf{EAMC}：用于多模态聚类的端到端对抗注意力网络\cite{r45}。
+  \item \textbf{SiMVC 和 CoMVC}：重新审视多视图聚类的表示对齐\cite{r49}。
+  \item \textbf{DEMVC}：协同训练的深度嵌入多视图聚类\cite{r20}。
+\end{itemize}
+K-means、SC、DEC 和 IDEC 是单视图方法。对于这些单视图方法，输入是所有视图的拼接。BMVC、MVC-LFA、GMC、DAMC、SAMVC、CDIMC-net、EAMC、SiMVC、CoMVC 和 DEMVC 属于多视图方法。浅层模型包括 K-means、SC、BMVC、MVC-LFA、GMC 和 SAMVC。深度模型包括 DEC、IDEC、CDIMC-net、DAMC、EAMC、SiMVC、CoMVC、DEMVC 以及我们的 SDMVC。
+
+\subsection{实现细节}
+我们采用全连接（Fc）和卷积（Conv）神经网络的一般设置来测试 SDMVC。对于 BDGP 和 Caltech101-20，由于其所有视图都是向量数据，我们使用与\cite{r26,r28}相同的全连接自编码器（FAE）。对于每个视图，编码器为：Input $-$ Fc$_{500}$ $-$ Fc$_{500}$ $-$ Fc$_{2000}$ $-$ Fc$_{10}$。对于 MNIST-USPS 和 Fashion-MV，我们遵循\cite{r20,r32}，对每个视图使用相同类型的卷积自编码器（CAE）来学习嵌入特征。编码器为：Input $-$ Conv$5_{32}$ $-$ Conv$5_{64}$ $-$ Conv$3_{128}$ $-$ Fc$_{10}$，表示卷积核大小为 5-5-3、通道数为 32-64-128，步长为 2。解码器与对应视图的编码器对称。以下设置对所有实验数据集相同。所有视图的嵌入特征维度均降为 10。ReLU\cite{r59} 作为激活函数，Adam\cite{r60}（默认学习率为 0.001）作为优化器。多视图的自编码器预训练 500 个 epoch。权衡系数 $\gamma$ 设为 0.1。批大小为 256。每微调 1000 个 batch 后更新一次目标分布。停止条件是对齐率达到约 90\%。所有数据集的输入特征都被缩放到 $[0,1]$。SDMVC 的实验在一台 Windows PC 上进行，配置为 GeForce RTX 2060 GPU（6GB 显存）、Intel(R) Core(TM) i5-9400F CPU @ 2.90GHz、16.0GB RAM。
+
+采用对比方法的开源代码及其相应建议设置。其超参数如下。具体而言，IDEC 和 DEMVC 的权衡系数 $\gamma$ 为 0.1。对于 BMVC，$r$ 为 5，$\beta$ 为 0.003，$\gamma$ 为 0.01，$\lambda$ 为 $10^{-5}$，码长为 128。对于 MVC-LFA，使用高斯核且 $\lambda$ 为 23。对于 GMC，$k$ 和 $\lambda$ 经验性地设为 15 和 1。SAMVC 的自步控制参数 $\lambda^{(v)}$ 设置为每次迭代从每个视图增加 15\% 的样本。对于 CDIMC-net，图嵌入参数 $\alpha$ 设为 0.0001。由于 DAMC 和 CDIMC-net 释放的代码无法处理具有六个视图的数据集，我们对其进行了扩展以测试其性能。EAMC、SiMVC 和 CoMVC 的实现设置来自 https://github.com/DanielTrosten/mvc。
+
+\subsection{评估指标}
+使用的定量指标包括无监督聚类准确率（ACC）、归一化互信息（NMI）和调整兰德指数（ARI）。报告的结果是 10 次运行的平均值。ACC/NMI/ARI 的值越大表示聚类性能越好。
+
+\section{结果与分析}
+\label{sec:results}
+
+\subsection{在真实数据上的结果}
+我们所提出的框架同时适用于卷积自编码器和全连接自编码器。因此，图像数据输入卷积自编码器，向量数据输入全连接自编码器。然而，由于某些算法无法处理原始图像数据，数据被重塑为向量作为输入。定量比较如表~\ref{tab:c1} 所示。可以看出：（1）我们的 SDMVC 在所有数据集上的定量指标均取得最佳性能。同时，当使用 5\% 显著性水平的 t 检验评估统计显著性时，发现改进是显著的。尤其是在 Caltech101-20 上，SDMVC 相比现有方法有大幅提升。尽管某些方法在部分数据集上取得了可比的结果，但它们在多个数据集上的表现并不鲁棒。例如，DAMC 在 BDGP 上取得了优异的聚类性能，但在其他数据集上表现不佳。SiMVC 和 CoMVC 在 MNIST-USPS 和 Fashion-MV 上取得了良好性能，但在 BDGP 和 Caltech101-20 上表现较差。（2）一般而言，单视图方法（即 K-means、SC、DEC 和 IDEC）的聚类性能低于多视图方法。然而，许多对比 MVC 方法在 BDGP 和 Caltech101-20 上的性能也受到限制。尤其在 BDGP 上，某些 MVC 方法（如 EAMC 和 SiMVC）的性能低于单视图方法（即 DEC 和 IDEC）。原因是多视图的可判别性存在较大差距，且某些视图的聚类结构高度不清晰。例如，表~\ref{tab:c2} 显示了通过单视图方法 IDEC 评估的各个视图的聚类性能，其中我们可以观察到 BDGP 和 Caltech101-20 中最差视图的 ACC 值分别为 0.4628 和 0.2825。这些聚类结构不清晰的视图在某些多视图聚类方法中造成负面影响，导致聚类性能不理想。即便如此，SDMVC 仍取得了当前最先进的聚类性能。原因是，首先，每个视图的训练是独立的，且目标分布是从全局视角生成的。在我们的方法中，由低判别性视图引起的负面影响可以被克服，这与式\eqref{eq:c7}、\eqref{eq:c8} 和\eqref{eq:c9} 的分析一致。其次，多视图的一致聚类是通过簇分配而非学习到的特征来实现的。通过这种方式，可以减轻来自多个视图的干扰并保持其特征的多样性，从而挖掘更多互补信息以提升聚类性能。
+
+\begin{table*}[!t]
+\centering
+\caption{比较结果。最优值以粗体突出显示，次优值以下划线突出显示。}
+\label{tab:c1}
+\scriptsize
+\setlength{\tabcolsep}{2pt}
+\begin{tabularx}{\linewidth}{l|ccc|ccc|ccc|ccc}
+\toprule
+\multirow{2}{*}{方法} & \multicolumn{3}{c|}{MNIST-USPS} & \multicolumn{3}{c|}{Fashion-MV} & \multicolumn{3}{c|}{BDGP} & \multicolumn{3}{c}{Caltech101-20} \\
+ & ACC & NMI & ARI & ACC & NMI & ARI & ACC & NMI & ARI & ACC & NMI & ARI \\
+\midrule
+K-means (1967) & 0.7678 & 0.7233 & 0.6353 & 0.7093 & 0.6561 & 0.5689 & 0.4324 & 0.5694 & 0.2604 & 0.4179 & 0.3351 & 0.2605 \\
+SC (2002) & 0.6596 & 0.5811 & 0.4864 & 0.5354 & 0.5772 & 0.4261 & 0.5172 & 0.5891 & 0.3156 & 0.4620 & 0.4589 & 0.3933 \\
+DEC (2016) & 0.7310 & 0.7146 & 0.6323 & 0.6707 & 0.7234 & 0.6291 & 0.9478 & 0.8662 & 0.8702 & 0.4268 & 0.6251 & 0.3767 \\
+IDEC (2017) & 0.7658 & 0.7689 & 0.6801 & 0.6919 & 0.7501 & 0.6522 & 0.9596 & 0.8940 & 0.9025 & 0.4318 & 0.6253 & 0.3773 \\
+BMVC (2018) & 0.8802 & 0.8945 & 0.8448 & 0.7858 & 0.7488 & 0.6835 & 0.3492 & 0.1202 & 0.0833 & 0.5553 & 0.6203 & 0.5038 \\
+MVC-LFA (2019) & 0.7678 & 0.6749 & 0.6092 & 0.7910 & 0.7586 & 0.6887 & 0.5468 & 0.3345 & 0.2881 & 0.4221 & 0.5846 & 0.2994 \\
+GMC (2019) & 0.9968 & 0.9903 & 0.9929 & 0.8321 & 0.8940 & 0.7749 & 0.5912 & 0.6261 & 0.4313 & 0.5671 & 0.5359 & 0.2284 \\
+DAMC (2019) & 0.7172 & 0.8085 & 0.6980 & 0.6492 & 0.6012 & 0.5487 & 0.9822 & 0.9461 & 0.9437 & 0.3157 & 0.2849 & 0.2443 \\
+SAMVC (2020) & 0.6965 & 0.7458 & 0.6090 & 0.6286 & 0.6878 & 0.5665 & 0.5386 & 0.4625 & 0.2099 & 0.5218 & 0.5961 & 0.4653 \\
+CDIMC-net (2020) & 0.6203 & 0.6763 & 0.6338 & 0.7763 & 0.8104 & 0.7861 & 0.8827 & 0.7893 & 0.8194 & 0.5815 & 0.6903 & 0.5652 \\
+EAMC (2020) & 0.7304 & 0.8353 & 0.7215 & 0.6166 & 0.6113 & 0.5100 & 0.6756 & 0.4702 & 0.3931 & 0.3026 & 0.2633 & 0.2255 \\
+SiMVC (2021) & 0.9774 & 0.9630 & 0.9528 & 0.8272 & 0.8312 & 0.7761 & 0.6972 & 0.5326 & 0.4455 & 0.4208 & 0.6108 & 0.3343 \\
+CoMVC (2021) & 0.9847 & 0.9735 & 0.9801 & 0.8498 & 0.8592 & 0.7986 & 0.8068 & 0.6739 & 0.5928 & 0.4376 & 0.6149 & 0.3357 \\
+DEMVC (2021) & 0.9976 & 0.9939 & 0.9948 & 0.7864 & 0.9061 & 0.7793 & 0.9548 & 0.8720 & 0.8901 & 0.5754 & 0.6874 & 0.5129 \\
+\textbf{SDMVC (ours)} & \textbf{0.9982} & \textbf{0.9947} & \textbf{0.9960} & \textbf{0.8626} & \textbf{0.9215} & \textbf{0.8405} & \textbf{0.9835} & \textbf{0.9466} & \textbf{0.9551} & \textbf{0.7158} & \textbf{0.7176} & \textbf{0.7265} \\
+\bottomrule
+\end{tabularx}
+\end{table*}
+
+\subsection{消融研究}
+
+\subsubsection{相对于单视图的改进}
+我们在每个独立视图上测试 IDEC 的聚类性能，如表~\ref{tab:c2} 所示。IDEC 最佳视图与最差视图之间存在显著的性能差距，其中较低的聚类性能表明其聚类结构不清晰。在没有标签信息的情况下，我们不确定哪个视图的预测更好。IDEC 的最佳视图及 SDMVC 对应视图以粗体突出显示。我们发现，SDMVC 在 MNIST-USPS 上将聚类性能提升了约 15\%、在 Fashion-MV 上约 30\%、在 BDGP 上约 3\%、在 Caltech101-20 上约 30\%。最终，SDMVC 在每个视图（即使是聚类性能最差的视图）上的聚类性能都远优于 IDEC。这表明：（1）我们的方法克服了由聚类结构不清晰的低判别性视图引起的负面影响。（2）多视图中彼此隐藏的互补信息可以通过所提出的判别式特征学习框架加以利用，以提升聚类性能。
+
+\begin{table*}[!t]
+\centering
+\caption{相对于单视图的改进。我们在每个视图中将 SDMVC 与单视图基线（IDEC）进行比较。}
+\label{tab:c2}
+\scriptsize
+\setlength{\tabcolsep}{2pt}
+\begin{tabularx}{\linewidth}{l|l|ccc}
+\toprule
+数据集 & 方法 & ACC & NMI & ARI \\
+\midrule
+\multirow{5}{*}{MNIST-USPS} & IDEC (view1) & 0.8246 & 0.7963 & 0.7292 \\
+ & IDEC (view2) & 0.5616 & 0.6308 & 0.4534 \\
+ & SDMVC (view1) & \textbf{0.9888} & \textbf{0.9696} & \textbf{0.9752} \\
+ & SDMVC (view2) & \textbf{0.9978} & \textbf{0.9933} & \textbf{0.9951} \\
+ & SDMVC & 0.9982 & 0.9947 & 0.9960 \\
+\midrule
+\multirow{7}{*}{Fashion-MV} & IDEC (view1) & 0.4918 & 0.5780 & 0.3977 \\
+ & IDEC (view2) & 0.4905 & 0.5961 & 0.4010 \\
+ & IDEC (view3) & 0.5117 & 0.6042 & 0.4103 \\
+ & SDMVC (view1) & \textbf{0.8438} & \textbf{0.8831} & \textbf{0.8049} \\
+ & SDMVC (view2) & \textbf{0.8465} & \textbf{0.8935} & \textbf{0.8151} \\
+ & SDMVC (view3) & \textbf{0.8477} & \textbf{0.8865} & \textbf{0.8090} \\
+ & SDMVC & 0.8626 & 0.9215 & 0.8405 \\
+\midrule
+\multirow{5}{*}{BDGP} & IDEC (view1) & 0.4628 & 0.2996 & 0.2492 \\
+ & IDEC (view2) & \textbf{0.9564} & \textbf{0.8867} & \textbf{0.8939} \\
+ & SDMVC (view1) & \textbf{0.9852} & \textbf{0.9535} & \textbf{0.9637} \\
+ & SDMVC (view2) & \textbf{0.9752} & \textbf{0.9327} & \textbf{0.9393} \\
+ & SDMVC & 0.9835 & 0.9466 & 0.9551 \\
+\midrule
+\multirow{13}{*}{Caltech101-20} & IDEC (view1) & 0.2825 & 0.3338 & 0.1370 \\
+ & IDEC (view2) & 0.3282 & 0.4111 & 0.2364 \\
+ & IDEC (view3) & 0.3127 & 0.3592 & 0.1678 \\
+ & IDEC (view4) & \textbf{0.4531} & \textbf{0.6352} & \textbf{0.3872} \\
+ & IDEC (view5) & 0.3919 & 0.5830 & 0.3350 \\
+ & IDEC (view6) & 0.3822 & 0.5217 & 0.3159 \\
+ & SDMVC (view1) & \textbf{0.7154} & \textbf{0.7171} & \textbf{0.7269} \\
+ & SDMVC (view2) & \textbf{0.7137} & \textbf{0.7110} & \textbf{0.7236} \\
+ & SDMVC (view3) & \textbf{0.7158} & \textbf{0.7174} & \textbf{0.7273} \\
+ & SDMVC (view4) & \textbf{0.7167} & \textbf{0.7216} & \textbf{0.7271} \\
+ & SDMVC (view5) & \textbf{0.7154} & \textbf{0.7180} & \textbf{0.7282} \\
+ & SDMVC (view6) & \textbf{0.7146} & \textbf{0.7183} & \textbf{0.7284} \\
+ & SDMVC & 0.7158 & 0.7176 & 0.7265 \\
+\bottomrule
+\end{tabularx}
+\end{table*}
+
+\subsubsection{多视图判别式特征学习}
+在这一部分，我们研究我们的方法是如何工作的。如图~\ref{fig:c3} 所示，我们通过 t-SNE\cite{r50} 可视化了 BDGP 上各视图嵌入特征与全局特征的学习过程。还绘制了所有簇的各视图质心，它们属于聚类层中的可学习参数，即 $\{\{\boldsymbol{\mu}_j^v\}_{j=1}^{K}\}_{v=1}^{V}$。例如，当自编码器的预训练完成时，BDGP 的两个视图嵌入特征分别如图~\ref{fig:c3}(a) 和图~\ref{fig:c3}(e) 所示。特征的判别度较低，且簇质心无法反映真实的聚类结构，这对应于图 4 中所示的低 NMI 值和低对齐率（当 \#Batches $=0$ 时）。通过如图~\ref{fig:c3}(i) 所示构建全局特征，SDMVC 能够探索两个视图中包含的全局判别信息，因此全局特征的聚类性能得到提升。随后，SDMVC 建立一个目标分布以学习更具判别性的特征，如图~\ref{fig:c3}(b) 和图~\ref{fig:c3}(f) 所示，并发现判别性簇模式，这些模式又反过来用于更新目标分布。结果，在随后的特征学习过程中，嵌入特征的聚类结构变得越来越清晰，其质心逐渐分离，对应于不断提高的 NMI 值和对齐率。
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=\linewidth]{fig3.png}
+\caption{BDGP 上嵌入特征与全局特征的可视化。View1 为视觉特征（a–d），View2 为文本特征（e–h），Global 表示全局特征（i–l）。（a）和（e）展示了预训练完成时的嵌入特征。数字表示在后续判别式特征学习中已经训练的 batch 数。}
+\label{fig:c3}
+\end{figure*}
+
+上述观察验证了 SDMVC 提升聚类性能的机制，即通过执行所提出的多视图判别式特征学习，SDMVC 能够在全局上利用判别性和互补性信息，同时克服某些聚类结构不清晰的视图对聚类造成的负面影响。
+
+\subsubsection{统一目标分布（UTD）与自监督方式（SSM）}
+表~\ref{tab:c3} 列出了 SDMVC 两个变体的结果。我们可以得到如下观察：（1）“SDMVC (w/o UTD)”没有得到令人满意的结果，它在没有所提出的统一目标分布（UTD）的情况下，通过式\eqref{eq:c25}对多视图预测执行一致聚类。相反，SDMVC 中使用统一目标分布来学习一致的预测。通过对多个视图的预测取平均，SDMVC 获得了确定的预测，其聚类性能可与 SDMVC 最佳视图的聚类性能相媲美甚至更优。（2）“SDMVC (w/o SSM)”相对于 IDEC 的改进也有限，它在没有所提出的视图独立自监督方式（SSM）的情况下进行特征学习。而在 SDMVC 中，每个视图的判别性特征与簇质的学习对其他视图而言是独立的，拼接后的低维嵌入特征仅用于获取伪标签信息。该框架在挖掘互补信息的同时保持了多视图的多样性，从而大幅提升了所有视图的聚类性能。相应地，SDMVC 的两个变体验证了其不同部分都有必要的贡献。
+
+\begin{table*}[!t]
+\centering
+\caption{对统一目标分布（UTD）与自监督方式（SSM）的消融研究。}
+\label{tab:c3}
+\scriptsize
+\setlength{\tabcolsep}{2pt}
+\begin{tabularx}{\linewidth}{l|ccc|ccc|ccc|ccc}
+\toprule
+\multirow{2}{*}{变体} & \multicolumn{3}{c|}{MNIST-USPS} & \multicolumn{3}{c|}{Fashion-MV} & \multicolumn{3}{c|}{BDGP} & \multicolumn{3}{c}{Caltech101-20} \\
+ & ACC & NMI & ARI & ACC & NMI & ARI & ACC & NMI & ARI & ACC & NMI & ARI \\
+\midrule
+SDMVC (w/o UTD) & 0.4742 & 0.5295 & 0.3407 & 0.4348 & 0.4587 & 0.3145 & 0.4624 & 0.2984 & 0.2483 & 0.2552 & 0.2912 & 0.1163 \\
+SDMVC (w/o SSM) & 0.8542 & 0.8873 & 0.8034 & 0.7163 & 0.7672 & 0.6831 & 0.9391 & 0.9051 & 0.9068 & 0.4639 & 0.6547 & 0.3825 \\
+\textbf{SDMVC} & \textbf{0.9982} & \textbf{0.9947} & \textbf{0.9960} & \textbf{0.8626} & \textbf{0.9215} & \textbf{0.8405} & \textbf{0.9835} & \textbf{0.9466} & \textbf{0.9551} & \textbf{0.7158} & \textbf{0.7176} & \textbf{0.7265} \\
+\bottomrule
+\end{tabularx}
+\end{table*}
+
+\subsection{模型分析}
+\subsubsection{收敛性分析}
+在这一部分，我们进行模型收敛性分析。在图~\ref{fig:c4} 中，我们可以发现对齐率与聚类性能呈正相关。在图~\ref{fig:c5} 中，每次更新目标分布 $P$ 时，新生成并增强的伪软分配具有更强的判别性。因此，聚类损失（即 KL 散度）值突然升高。随后，由于统一的目标分布，所有视图的软簇分配被训练为一致的，这提升了多视图预测的对齐率。
+
+不难发现，式\eqref{eq:c3}和式\eqref{eq:c12}的两个目标函数都是凸函数。因此，在每次更新目标分布后，我们的算法都具有良好的收敛性质，如图~\ref{fig:c5} 所示。由于我们方法的对齐率是以无监督方式计算的，我们建议在保证多视图聚类一致性时，取较高的对齐率值（如 90\%）来停止训练。
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.95\linewidth]{fig4.png}
+\caption{多视图判别式特征学习过程中的对齐率与 NMI。}
+\label{fig:c4}
+\end{figure}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.95\linewidth]{fig5.png}
+\caption{聚类（KL 散度）损失。}
+\label{fig:c5}
+\end{figure}
+
+\subsubsection{超参数分析}
+权衡系数 $\gamma$ 的设定遵循聚类与重构之间常见的权衡策略。具体而言，当 $\gamma$ 过大时，聚类损失将占主导，因此多视图的特征多样性可能会退化。然而，当 $\gamma$ 过小时，聚类损失无法使模型学习到有意义的簇。图~\ref{fig:c6} 报告了我们的方法在四个数据集上取不同权衡系数（即 $\gamma$ 从 $10^{-3}$ 变化到 $10^{3}$）时的聚类结果。对于 SDMVC，聚类损失与重构损失之间的权衡系数在 $[10^{-1},10^{1}]$ 内是鲁棒的。不失一般性，我们在实验中令所有数据集的 $\gamma=0.1$。
+
+此外，我们研究了更新统一目标分布 $P$ 的合适训练 batch 数。如图~\ref{fig:c7} 所示，当 batch 设置过小时，性能较差。这是因为频繁更新目标分布 $P$ 使模型无法很好地利用隐藏在 $P$ 中的特征互补性。当 batch 设置较大时，SDMVC 具有稳定的性能。因此，对所有数据集，每微调 1000 个 batch 后更新一次目标分布。
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.95\linewidth]{fig6.png}
+\caption{$\gamma$ 与 NMI 的关系。}
+\label{fig:c6}
+\end{figure}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.95\linewidth]{fig7.png}
+\caption{Batch 数与 NMI 的关系。}
+\label{fig:c7}
+\end{figure}
+
+\section{结论}
+\label{sec:conclusion}
+在本文中，我们提出了一种用于深度多视图聚类的新颖自监督判别式特征学习框架（SDMVC）。与现有的 MVC 方法不同，SDMVC 能够克服某些聚类结构不清晰的视图对聚类性能造成的负面影响。在以自监督的方式中，它利用来自全局视角的判别信息建立统一的目标分布，该分布用于学习更具判别性的特征以及多视图一致的预测。我们从理论上分析了所提出方法的泛化界。在不同类型多视图数据集上的实验表明，所提出的方法优于近期当前最先进的多视图聚类方法。此外，SDMVC 的复杂度与数据规模呈线性关系，因此其特征学习范式有潜力应用于其他任务，如半监督聚类和分类。值得注意的是，我们发现，为保证多视图聚类一致性而取较高的对齐率值（如 90\%）时，自编码器的无监督预训练的稳定性可能成为瓶颈。因此，我们未来的工作将聚焦于深度多视图特征学习与聚类的鲁棒性。
+
+\newpage
+\section{附录}
+\small
+\label{sec:appendix}
+
+\begin{theorem}
+设 $L(h)$ 为 $\hat{L}(h)$ 的期望。假设对于任意 $\boldsymbol{x}\in\mathcal{X}$ 和 $h\in\mathcal{H}$，存在 $M<\infty$ 使得 $\|\boldsymbol{x}^v\|,\|h_x(\boldsymbol{x})\|,\|h_z(\boldsymbol{x})\|,\|h_\mu\|\in[0,M]$ 成立。则以概率 $1-\delta$，对于任意 $h\in\mathcal{H}$，下式成立：
+\begin{equation}
+\label{eq:c28}
+\hat{L}(h)\le L(h)+c_1\sqrt{\frac{1}{N}}+\frac{c_2}{2}\sqrt{\frac{\log\frac{1}{\delta}}{N}},
+\end{equation}
+其中 $c_1$ 和 $c_2$ 是依赖于 $K$、$M$ 和 $\gamma$ 的常数。
+\end{theorem}
+
+\begin{proof}
+为简化证明，我们讨论目标分布通过逐元素平方增强而不除以某个因子的情形。对于给定样本集 $S=\{\boldsymbol{x}_1,\ldots,\boldsymbol{x}_N\}$，令 $S'$ 为与 $S$ 仅相差一个样本点 $\bar{\boldsymbol{x}}$ 的样本集。函数 $h$ 在 $S'$ 上的经验风险记为 $\hat{L}'(h)$。我们有
+\begin{equation}
+\label{eq:c29}
+\begin{aligned}
+&\sup_{h\in\mathcal{H}}\left|\hat{L}(h)-L(h)\right|-\sup_{h\in\mathcal{H}}\left|\hat{L}'(h)-L(h)\right| \\
+&\le \sup_{h\in\mathcal{H}}\left|\hat{L}(h)-\hat{L}'(h)\right| \\
+&\le \sup_{h\in\mathcal{H}}\left|\frac{1}{N}\left(\|\boldsymbol{x}_r^v-h_x(\boldsymbol{x}_r^v)\|^2-\|\bar{\boldsymbol{x}}^v_r-h_x(\bar{\boldsymbol{x}}^v_r)\|^2\right)\right| \\
+&\quad + \frac{\gamma}{N}\sum_{j=1}^{K}\sup_{h\in\mathcal{H}}\left|p(h_z(\boldsymbol{x}_r),h_{\mu_j})\xi_a\right| \\
+&\quad + \frac{\gamma}{N}\sum_{j=1}^{K}\sup_{h\in\mathcal{H}}\left|\log p(h_z(\bar{\boldsymbol{x}}_r),h_{\mu_j})\right| + \cdots
+\end{aligned}
+\end{equation}
+其中最后一个不等式基于拉格朗日中值定理。令 $C:=\max\{\xi_a,\xi_b,\xi_c\}$，我们有
+\begin{equation}
+\begin{aligned}
+&\le \frac{\splitfrac{10\gamma M^2 C K+\gamma K(\log(1+4M^2)+C+\tilde{c})}{+6M^2}}{N} \\
+&:= \frac{c_{K,M,\gamma}}{N},
+\end{aligned}
+\end{equation}
+其中
+\begin{equation}
+\label{eq:ctilde}
+\tilde{c}=\frac{\splitfrac{\log(4M^2+K)^2+(K-1)(4M^2+1)^2}{\big[1+(K-1)(4M^2+1)\big]^2}}{(4M^2+K)^2},
+\end{equation}
+且
+\begin{equation}
+c_{K,M,\gamma}=10\gamma M^2 C K+\gamma K\big(\log(1+4M^2)+C+\tilde{c}\big)+6M^2,
+\end{equation}
+表示依赖于 $K$、$M$ 和 $\gamma$ 的常数。
+
+接下来，我们界定期望项 $\mathbb{E}_{S}\sup_{h\in\mathcal{H}}|L(h)-\hat{L}(h)|$。令 $\sigma_1,\ldots,\sigma_N$ 为独立同分布的 Rademacher 随机变量。根据 Khintchine-Kahane 不等式\cite{r61}，对于第一项我们有
+\begin{equation}
+\begin{aligned}
+&2\mathbb{E}_{S,\sigma}\sup_{h\in\mathcal{H}}\Big|\frac{1}{N}\sum_{i=1}^{N}\sigma_i \\
+&\qquad \times \|\boldsymbol{x}^v-h_x(\boldsymbol{x}^v)\|^2\Big| \\
+&\le 2\mathbb{E}_{S,\sigma}\sup_{h\in\mathcal{H}}\frac{1}{N}\Big[\sum_{i=1}^{N}\|\boldsymbol{x}^v-h_x(\boldsymbol{x}^v)\|^2\Big]^2 \\
+&\le \sqrt{\frac{8M^2}{N}}.
+\end{aligned}
+\end{equation}
+类似地，我们有
+\begin{equation}
+\begin{aligned}
+&2\gamma K\max_j\mathbb{E}_{S,\sigma}\sup_{h\in\mathcal{H}}\Big|\frac{1}{N}\sum_{i=1}^{N}p(h_z(\boldsymbol{x}_i),h_{\mu_j}) \\
+&\qquad \times \log p(h_z(\boldsymbol{x}_i),h_{\mu_j})\Big| \\
+&\le\frac{2\gamma K\tilde{c}}{\sqrt{N}},
+\end{aligned}
+\end{equation}
+其中最后一项满足
+\begin{equation}
+\begin{aligned}
+&2\gamma\mathbb{E}_{S,\sigma}\sup_{h\in\mathcal{H}}\Big|\frac{1}{N}\sum_{i=1}^{N}\sigma_i \\
+&\qquad \times \log\Big(\sum_{j=1}^{K}(1+\|h_z(\boldsymbol{x}_i^v)-h_\mu^v\|^2)^{-1}\Big)\Big| \\
+&\le\frac{2\gamma[\log K+\log(4M^2+1)]}{\sqrt{N}}.
+\end{aligned}
+\end{equation}
+结合上述各式，我们有
+\begin{equation}
+\mathbb{E}_{S}\sup_{h\in\mathcal{H}}|L(f)-\hat{L}(f)|\le\frac{\splitfrac{8M^2(\gamma K+1)+2\gamma K\tilde{c}}{+2\gamma[\log K+\log(4M^2+1)]}}{\sqrt{N}}.
+\end{equation}
+根据 McDiarmid 不等式\cite{r62}，我们得出结论：以概率 $1-\delta$，对于任意 $h\in\mathcal{H}$，下式成立
+\begin{equation}
+\begin{aligned}
+\hat{L}(h) &\le L(h)+\frac{\splitfrac{8M^2(\gamma K+1)+2\gamma K\tilde{c}}{+2\gamma[\log K+\log(4M^2+1)]}}{\sqrt{N}} \\
+&\quad + c_{K,M,\gamma}\sqrt{\frac{\log\frac{1}{\delta}}{2N}}.
+\end{aligned}
+\end{equation}
+令 $c_1:=8M^2(\gamma K+1)+2\gamma K\tilde{c}+2\gamma[\log K+\log(4M^2+1)]$ 且 $c_2:=c_{K,M,\gamma}$，证明完毕。
+\end{proof}
+
+\section{参考文献}
+\begin{thebibliography}{99}
+\bibitem{r1} Guy W. Mineau and Robert Godin. Automatic structuring of knowledge bases by conceptual clustering. TKDE, 7(5):824--829, 1995.
+\bibitem{r2} Zechao Li, Jinhui Tang, Liyan Zhang, and Jian Yang. Weakly-supervised semantic guided hashing for social image retrieval. IJCV, 128(8):2265--2278, 2020.
+\bibitem{r3} Jinhui Tang, Lu Jin, Zechao Li, and Shenghua Gao. Rgb-d object recognition via incorporating latent data structure and prior knowledge. TMM, 17(11):1899--1908, 2015.
+\bibitem{r4} Changqing Zhang, Huazhu Fu, Qinghua Hu, Xiaochun Cao, Yuan Xie, Dacheng Tao, and Dong Xu. Generalized latent multi-view subspace clustering. TPAMI, 42(1):86--99, 2018.
+\bibitem{r5} Ming Yin, Junbin Gao, Shengli Xie, and Yi Guo. Multiview subspace clustering via tensorial t-product representation. TNNLS, 30(3):851--864, 2018.
+\bibitem{r6} Yuan Xie, Jinyan Liu, Yanyun Qu, Dacheng Tao, Wensheng Zhang, Longquan Dai, and Lizhuang Ma. Robust kernelized multiview self-representation for subspace clustering. TNNLS, 32(2):868--881, 2020.
+\bibitem{r7} Jipeng Guo, Yanfeng Sun, Junbin Gao, Yongli Hu, and Baocai Yin. Rank consistency induced multiview subspace clustering via low-rank matrix factorization. TNNLS, 33(7):3157--3170, 2022.
+\bibitem{r8} Jialu Liu, Chi Wang, Jing Gao, and Jiawei Han. Multi-view clustering via joint nonnegative matrix factorization. In SDM, pages 252--260, 2013.
+\bibitem{r9} Yang Wang, Lin Wu, Xuemin Lin, and Junbin Gao. Multiview spectral clustering via structured low-rank matrix factorization. TNNLS, 29(10):4833--4843, 2018.
+\bibitem{r10} Zuyuan Yang, Naiyao Liang, Wei Yan, Zhenni Li, and Shengli Xie. Uniform distribution non-negative matrix factorization for multiview clustering. TCYB, 51(6):3249--3262, 2020.
+\bibitem{r11} Feiping Nie, Jing Li, and Xuelong Li. Self-weighted multiview clustering with multiple graphs. In IJCAI, pages 2564--2570, 2017.
+\bibitem{r12} Kun Zhan, Chaoxi Niu, Changlu Chen, Feiping Nie, Changqing Zhang, and Yi Yang. Graph structure fusion for multiview clustering. TKDE, 31(10):1984--1993, 2019.
+\bibitem{r13} Hao Wang, Yan Yang, and Bing Liu. Gmc: Graph-based multi-view clustering. TKDE, 32(6):1116--1129, 2019.
+\bibitem{r14} Han Xiao, Yidong Chen, and Xiaodong Shi. Knowledge graph embedding based on multi-view clustering framework. TKDE, 33(2):585--596, 2019.
+\bibitem{r15} Xi Peng, Zhenyu Huang, Jiancheng Lv, Hongyuan Zhu, and Joey Tianyi Zhou. COMIC: Multi-view clustering without parameter selection. In ICML, pages 5092--5101, 2019.
+\bibitem{r16} Rong Wang, Feiping Nie, Zhen Wang, Haojie Hu, and Xuelong Li. Parameter-free weighted multi-view projected clustering with structured graph learning. TKDE, 32(10):2014--2025, 2019.
+\bibitem{r17} Zhaoyang Li, Qianqian Wang, Zhiqiang Tao, Quanxue Gao, and Zhaohua Yang. Deep adversarial multi-view clustering network. In IJCAI, pages 2952--2958, 2019.
+\bibitem{r18} Pengfei Zhu, Binyuan Hui, Changqing Zhang, Dawei Du, Longyin Wen, and Qinghua Hu. Multi-view deep subspace clustering networks. arXiv preprint arXiv:1908.01978, 2019.
+\bibitem{r19} Deyan Xie, Xiangdong Zhang, Quanxue Gao, Jiale Han, Song Xiao, and Xinbo Gao. Multiview clustering by joint latent representation and similarity learning. TCYB, 50(11):4848--4854, 2019.
+\bibitem{r20} Jie Xu, Yazhou Ren, Guofeng Li, Lili Pan, Ce Zhu, and Zenglin Xu. Deep embedded multi-view clustering with collaborative training. Information Sciences, 573:279--290, 2021.
+\bibitem{r21} Qianqian Wang, Jiafeng Cheng, Quanxue Gao, Guoshuai Zhao, and Licheng Jiao. Deep multi-view subspace clustering with unified and discriminative learning. TMM, 23:3483--3493, 2020.
+\bibitem{r22} Chenghua Liu, Zhuolin Liao, Yixuan Ma, and Kun Zhan. Stationary diffusion state neural estimation for multiview clustering. In AAAI, pages 7542--7549, 2022.
+\bibitem{r23} Yan Yang and Hao Wang. Multi-view clustering: A survey. Big Data Mining and Analytics, 1(2):83--107, 2018.
+\bibitem{r24} Yang Wang. Survey on deep multi-modal data analytics: Collaboration, rivalry, and fusion. ACM Transactions on Multimedia Computing, Communications, and Applications, 17:1--25, 2021.
+\bibitem{r25} Junyuan Xie, Ross Girshick, and Ali Farhadi. Unsupervised deep embedding for clustering analysis. In ICML, pages 478--487, 2016.
+\bibitem{r26} Xifeng Guo, Long Gao, Xinwang Liu, and Jianping Yin. Improved deep embedded clustering with local structure preservation. In IJCAI, pages 1753--1759, 2017.
+\bibitem{r27} Kamran Ghasedi Dizaji, Amirhossein Herandi, Cheng Deng, Weidong Cai, and Heng Huang. Deep clustering via joint convolutional autoencoder embedding and relative entropy minimization. In ICCV, pages 5736--5745, 2017.
+\bibitem{r28} Xifeng Guo, En Zhu, Xinwang Liu, and Jianping Yin. Deep embedded clustering with data augmentation. In ACML, pages 550--565, 2018.
+\bibitem{r29} Yazhou Ren, Kangrong Hu, Xinyi Dai, Lili Pan, Steven C. H. Hoi, and Zenglin Xu. Semi-supervised deep embedded clustering. Neurocomputing, 325:121--130, 2019.
+\bibitem{r30} Yuan Xie, Bingqian Lin, Yanyun Qu, Cuihua Li, Wensheng Zhang, Lizhuang Ma, Yonggang Wen, and Dacheng Tao. Joint deep multi-view learning for image clustering. TKDE, 33(11):3594--3606, 2020.
+\bibitem{r31} Bo Yang, Xiao Fu, Nicholas D. Sidiropoulos, and Mingyi Hong. Towards k-means-friendly spaces: Simultaneous deep learning and clustering. In ICML, pages 3861--3870, 2017.
+\bibitem{r32} Yazhou Ren, Ni Wang, Mingxia Li, and Zenglin Xu. Deep density-based image clustering. Knowledge-Based Systems, 197:105841, 2020.
+\bibitem{r33} Ruihuang Li, Changqing Zhang, Huazhu Fu, Xi Peng, Tianyi Zhou, and Qinghua Hu. Reciprocal multi-layer subspace learning for multi-view clustering. In ICCV, pages 8172--8180, 2019.
+\bibitem{r34} Qinghai Zheng, Jihua Zhu, Zhongyu Li, Shanmin Pang, Jun Wang, and Yaochen Li. Feature concatenation multi-view subspace clustering. Neurocomputing, 379:89--102, 2020.
+\bibitem{r35} Mansheng Chen, Ling Huang, Chang-Dong Wang, and Dong Huang. Multi-view clustering in latent embedding space. In AAAI, pages 3513--3520, 2020.
+\bibitem{r36} Handong Zhao, Zhengming Ding, and Yun Fu. Multi-view clustering via deep matrix factorization. In AAAI, pages 2921--2927, 2017.
+\bibitem{r37} Shudong Huang, Zenglin Xu, Ivor W. Tsang, and Zhao Kang. Auto-weighted multi-view co-clustering with bipartite graphs. Information Sciences, 512:18--30, 2020.
+\bibitem{r38} Chang Tang, Xinwang Liu, Xinzhong Zhu, En Zhu, Zhigang Luo, Lizhe Wang, and Wen Gao. CGD: Multi-view clustering via cross-view graph diffusion. In AAAI, pages 5924--5931, 2020.
+\bibitem{r39} Zhenglai Li, Chang Tang, Xinwang Liu, Xiao Zheng, Wei Zhang, and En Zhu. Consensus graph learning for multi-view clustering. TMM, 24:2461--2472, 2021.
+\bibitem{r40} Yang Wang, Wenjie Zhang, Lin Wu, Xuemin Lin, Meng Fang, and Shirui Pan. Iterative views agreement: An iterative low-rank based structured optimization method to multi-view spectral clustering. In IJCAI, pages 2153--2159, 2016.
+\bibitem{r41} Shaohua Fan, Xiao Wang, Chuan Shi, Emiao Lu, Ken Lin, and Bai Wang. One2multi graph autoencoder for multi-view graph clustering. In Proceedings of The Web Conference 2020, pages 3070--3076, 2020.
+\bibitem{r42} Zheng Zhang, Li Liu, Fumin Shen, Heng Tao Shen, and Ling Shao. Binary multi-view clustering. TPAMI, 41(7):1774--1782, 2018.
+\bibitem{r43} Yazhou Ren, Shudong Huang, Peng Zhao, Minghao Han, and Zenglin Xu. Self-paced and auto-weighted multi-view clustering. Neurocomputing, 383:248--256, 2020.
+\bibitem{r44} Zechao Li, Jinhui Tang, and Tao Mei. Deep collaborative embedding for social image understanding. TPAMI, 41(9):2070--2083, 2018.
+\bibitem{r45} Runwu Zhou and Yi-Dong Shen. End-to-end adversarial-attention network for multi-modal clustering. In CVPR, pages 14607--14616, 2020.
+\bibitem{r46} Xiukun Sun, Miaomiao Cheng, Chen Min, and Liping Jing. Self-supervised deep multi-view subspace clustering. In ACML, pages 1001--1016, 2019.
+\bibitem{r47} Siwei Wang, Xinwang Liu, En Zhu, Chang Tang, Jiyuan Liu, Jingtao Hu, Jingyuan Xia, and Jianping Yin. Multi-view clustering via late fusion alignment maximization. In IJCAI, pages 3778--3784, 2019.
+\bibitem{r48} Jing Liu, Yu Jiang, Zechao Li, Zhi-Hua Zhou, and Hanqing Lu. Partially shared latent factor learning with multiview data. TNNLS, 26(6):1233--1246, 2014.
+\bibitem{r49} Daniel J. Trosten, Sigurd Lokse, Robert Jenssen, and Michael Kampffmeyer. Reconsidering representation alignment for multi-view clustering. In CVPR, pages 1255--1265, 2021.
+\bibitem{r50} Laurens van der Maaten and Geoffrey Hinton. Visualizing data using t-sne. JMLR, 9:2579--2605, 2008.
+\bibitem{r51} James MacQueen. Some methods for classification and analysis of multivariate observations. In BSMSP, pages 281--297, 1967.
+\bibitem{r52} Yann LeCun, L\'eon Bottou, Yoshua Bengio, and Patrick Haffner. Gradient-based learning applied to document recognition. Proceedings of the IEEE, 86(11):2278--2324, 1998.
+\bibitem{r53} Jonathan J. Hull. A database for handwritten text recognition research. TPAMI, 16(5):550--554, 1994.
+\bibitem{r54} Han Xiao, Kashif Rasul, and Roland Vollgraf. Fashion-mnist: a novel image dataset for benchmarking machine learning algorithms. arXiv preprint arXiv:1708.07747, 2017.
+\bibitem{r55} Xiao Cai, Hua Wang, Heng Huang, and Chris Ding. Joint stage recognition and anatomical annotation of drosophila gene expression patterns. Bioinformatics, 28(12):i16--i24, 2012.
+\bibitem{r56} Li Fei-Fei, Rob Fergus, and Pietro Perona. Learning generative visual models from few training examples: An incremental bayesian approach tested on 101 object categories. In CVPR, pages 178--178, 2004.
+\bibitem{r57} Andrew Y. Ng, Michael I. Jordan, and Yair Weiss. On spectral clustering: Analysis and an algorithm. In NeurIPS, pages 849--856, 2002.
+\bibitem{r58} Jie Wen, Zheng Zhang, Yong Xu, Bob Zhang, Lunke Fei, and Guo-Sen Xie. CDIMC-net: Cognitive deep incomplete multi-view clustering network. In IJCAI, pages 3230--3236, 2020.
+\bibitem{r59} Xavier Glorot, Antoine Bordes, and Yoshua Bengio. Deep sparse rectifier neural networks. In AISTATS, pages 315--323, 2011.
+\bibitem{r60} Diederik P. Kingma and Jimmy Ba. Adam: A method for stochastic optimization. In ICLR, 2015.
+\bibitem{r61} Rafa{\l} Lata{\l}a and Krzysztof Oleszkiewicz. On the best constant in the khinchin-kahane inequality. Studia Mathematica, 109(1):101--104, 1994.
+\bibitem{r62} Mehryar Mohri, Afshin Rostamizadeh, and Ameet Talwalkar. Foundations of Machine Learning. MIT press, 2018.
+\end{thebibliography}
+
+\end{document}

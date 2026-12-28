@@ -1,0 +1,577 @@
+% !TEX program = xelatex
+% Chinese reading template based on the user's GHCL translation layout.
+% Replace placeholders with the current paper's verified content.
+% Compile with XeLaTeX. Preserve source numbering and use a Chinese-title filename.
+\documentclass[UTF8,twocolumn]{ctexart}
+\usepackage[a4paper,margin=2.5cm]{geometry}
+\usepackage{amsmath,amssymb,amsfonts,amsthm,mathtools}
+\usepackage{graphicx}
+\usepackage{booktabs,array,multirow,tabularx}
+\usepackage{algorithm}
+\usepackage{algorithmicx}
+\usepackage{algpseudocode}
+\usepackage[normalem]{ulem}
+\usepackage{float}
+\usepackage{rotating}
+\usepackage{placeins}
+\usepackage[hidelinks]{hyperref}
+
+\graphicspath{{images/}}
+
+% Chinese theorem labels use independent counters as in the reference layout.
+\newtheorem{definition}{定义}
+\newtheorem{theorem}{定理}
+\newtheorem{proposition}{命题}
+\newtheorem{corollary}{推论}
+\newtheorem{lemma}{引理}
+\newtheorem{assumption}{假设}
+\theoremstyle{remark}
+\newtheorem*{remark}{注}
+
+\newcommand{\EQ}[2]{\begin{equation}#2\tag{#1}\label{eq:c#1}\end{equation}}
+\title{基于非均衡锚对齐图学习的不完整多视图聚类}
+\author{Enze Ji \and Xuan Chen \and Zhikui Chen \and Chuan Xiao}
+\date{}
+\begin{document}
+\maketitle
+\begin{center}
+大连理工大学软件技术学院，大连 116620，中国\\
+大阪大学信息科学研究科，大阪 565-0871，日本\\
+\href{https://doi.org/10.1016/j.patcog.2026.114290}{Pattern Recognition 180 (2026), 114290}
+\end{center}
+
+\begin{abstract}
+不完整多视图聚类的根本挑战，是在任意且异质的视图缺失模式下维持样本级一致性。基于锚图的方法能在保持计算效率的同时，从部分观测数据自适应推断邻域结构。然而，现有方法通常依赖预设锚集合，最优配置仍是一个超参数优化问题。各视图采用统一锚数也限制了表示能力与灵活性。本文提出 IMVC-IAAG，通过多尺度锚集合的低秩结构对齐、视图间锚图的尺度不变对齐以及视图内锚图和特征表示的块对角结构对齐，提高锚质量并构建统一、鲁棒的锚图。模型同时捕获局部结构与全局分布，并揭示高阶跨尺度一致关系。作者在标准基准上验证了该方法的性能。
+
+\end{abstract}
+
+\noindent\textbf{关键词（Index Terms）：}不完整多视图聚类，非均衡锚图，锚对齐。
+
+\section{引言}
+多视图聚类汇集多来源或多模态的互补信息，用于无监督分析复杂数据\cite{r1,r2,r3}。该范式通常假设所有实例在各视图均完整观测。传感器故障、数据损坏和隐私约束经常使部分样本缺失一个或多个视图，因此需要从部分观测中获得稳健分组\cite{r4,r5}。
+
+研究者采用矩阵分解、图学习和核方法缓解这一困难。KOALA 学习跨核对齐并施加低秩张量约束，以补齐缺失核元素\cite{r6}。OGIMC 联合补全缺失图、按自适应视图权重构建共识图，并用拉普拉斯矩阵的秩约束直接产生聚类结果\cite{r7}。
+
+锚图通过在样本与少量代表性锚之间构建二部图，避免完整建图的二次开销\cite{r8,r9}。但是，许多方法假设各视图锚数相同\cite{r10,r11}。各视图的统计特性、数据密度和缺失程度各不相同。严重缺失或拓扑较简单的视图可用较少锚表示，复杂或更完整的视图则可能需要更丰富的锚集。固定锚数限制了灵活性，并增加超参数调节负担。
+
+本文提出 IMVC-IAAG，使每个视图自适应确定锚尺度，再将视图专属的非均衡锚集整合成一致聚类结构。模型在多尺度锚、视图间图尺度以及视图内样本结构三个层面进行对齐。前两者促进图融合，后者保持数据几何结构。本文的贡献包括自适应非均衡锚学习、多尺度低秩图对齐，以及九个真实数据集上不同缺失率的基线比较。第 2 节回顾相关工作，第 3、4 节描述模型与优化，第 5 节汇报实验，第 6 节总结。
+
+\section{相关工作}
+不完整多视图聚类围绕真实数据中的缺失视图发展出多条研究路线\cite{r12,r13}。矩阵分解从部分数据提取共享潜在表示\cite{r14}。核学习从不完整输入恢复完整核矩阵\cite{r15,r16}。图方法建模跨视图样本关系并恢复潜在图拓扑\cite{r17,r18}。另一类方法采用误差矩阵或子空间假设寻找跨视图关联，联合恢复视图与学习表示或共识，例如 RMoGL 和 BWIC-TIMC\cite{r19,r20}。深度方法还处理原型失配，RPCIC 结合跨视图对比学习和鲁棒判别损失\cite{r21}，PMIMC 将关系一致性与原型对比学习用于缺失恢复\cite{r22}。
+
+为提高可扩展性，锚方法从视图专属锚图学习共识，以 $O(nk)$ 级锚表示替代 $O(n^2)$ 级完整图\cite{r23,r24,r25}。ASCR 联合锚学习、自适应图补全和潜在嵌入重构\cite{r26}。EDISON 用增强字典和锚图恢复可靠子空间\cite{r27}。GUITAR 以锚字典恢复缺失数据，并用双流形约束保持几何结构\cite{r28}。CAMEL 从常度矩阵近似与锚嵌入学习图连通性和高阶相关性\cite{r29}。
+
+现有锚方法在不完整场景受到统一锚数和融合异质图困难的限制。本文采用视图专属的锚数与多尺度低秩对齐，将宽度不同的锚图融合为统一表示。
+
+\section{所提模型}
+框架自适应确定各视图的锚点数，通过多尺度低秩对齐捕获局部结构和跨尺度一致关系。图~\ref{fig:f1} 描绘流程，表~\ref{tab:t1} 列出主要符号。
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=\linewidth,height=.72\textheight,keepaspectratio]{fig1.png}
+\caption{所提方法的总体框架}
+\label{fig:f1}
+\end{figure*}
+\begin{table}[!htbp]
+\caption{主要符号}
+\centering
+\small
+\begin{tabular}{@{}l p{.50\linewidth}@{}}
+\toprule
+符号 & 含义 \\
+\midrule
+$V,n,k$ & 视图数、总样本数和簇数 \\
+$n_v$ & 第 $v$ 个视图的已观测样本数 \\
+$k_v$ & 第 $v$ 个视图的非均衡锚点数 \\
+$d_v$ & 第 $v$ 个视图的特征维数 \\
+$I,\mathbf{1},\mathbf{0}$ & 单位矩阵、全一矩阵和全零矩阵 \\
+$X^{(v)}\in\mathbb R^{n\times d_v}$ & 第 $v$ 个视图的样本矩阵 \\
+$M^{(v)}\in\mathbb R^{n_v\times n}$ & 第 $v$ 个视图的掩码矩阵 \\
+$A^{(v)}\in\mathbb R^{k_v\times d_v}$ & 第 $v$ 个视图的锚矩阵 \\
+$B^{(v)}\in\mathbb R^{n\times k_v}$ & 第 $v$ 个视图的锚图 \\
+$C^{(v)}\in\mathbb R^{k\times d_v}$ & 第 $v$ 个视图的锚中心 \\
+$P^{(v)}\in\mathbb R^{k\times k_v}$ & 第 $v$ 个视图的尺度投影矩阵 \\
+$F^{(v)}\in\mathbb R^{n\times k}$ & 第 $v$ 个视图的尺度一致锚图 \\
+$\mathcal F\in\mathbb R^{n\times k\times V}$ & 三阶张量 \\
+\bottomrule
+\end{tabular}
+\label{tab:t1}
+\end{table}
+
+\subsection{符号与问题设置}
+设 $n$ 个样本各有 $V$ 个视图。每个样本由各视图特征拼接得到
+\EQ{1}{x_i=[x_i^{(1)},\ldots,x_i^{(V)}]\in\mathbb R^{1\times d}.}
+其中 $x_i^{(v)}\in\mathbb R^{1\times d_v}$，$d=\sum_v d_v$。缺失项用零或 NaN 表示，目标是跨视图汇总可用信息并将 $n$ 个样本分成 $k$ 簇。
+
+\subsection{基于非均衡锚的图学习}
+本节学习视图内粗粒度全局结构。分布或密度较复杂的视图可使用更多锚，稀疏视图可用较少锚，避免冗余。锚图方法通常先逐视图优化，再融合。以下公式省略求和中的视图上标。
+\EQ{2}{\min_B\sum_v\|X-BA\|_F^2.}
+$B\in\mathbb R^{n\times k_v}$ 为锚图，$A\in\mathbb R^{k_v\times d_v}$ 为锚矩阵。原文将 $M\in\{0,1\}^{n_v\times n}$ 描述为缺失掩码，称对角位置对应样本存在时取 1。用它约束可用数据上的重构。
+\EQ{3}{\begin{aligned}&\min_B\sum_v\|MX-MBA\|_F^2,\\ &BB^\top=I_n,\quad C=PA.\end{aligned}}
+投影 $P\in\mathbb R^{k\times k_v}$ 将锚矩阵映射到锚中心 $C\in\mathbb R^{k\times d_v}$。作者用此约束对齐各视图的锚结构，并用图的行正交约束降低冗余。
+
+自适应锚初始化使用 HBNC\cite{r30}，分为递归划分和依据准则精化划分两个阶段。第一阶段从随机目标出发，最小簇含 5 个样本，剩余样本少于 5 时停止。第二阶段最小化类内距离与加权类间差异关系的准则：
+\[
+L=\frac{\bar d_{\rm in}(k)}
+{[k(n-k)/n^2](\bar d_{\rm in}(k)-\bar d_{\rm out}(k))^2}.
+\]
+其中两种距离分别为平均类内和类间距离。最大簇含样本不足 2\% 或相对类内距离比低于 0.5 时终止，从而得到各视图的锚数和初始锚。
+
+\subsection{尺度对齐的锚图学习}
+下一阶段学习 $F\in\mathbb R^{n\times k}$，提取细粒度样本关系。作者将 $XX^\top$ 作为样本相似度的近似，以 $FPB^\top$ 对其进行秩至多为 $k$ 的结构拟合。
+\EQ{4}{\begin{aligned}&\min_B\sum_v\|XX^\top-FPB^\top\|_F^2,\\ &PP^\top=I_k,\quad F^\top F=I_k.\end{aligned}}
+$P$ 连接粗锚图和统一尺度的细化锚图。作者以 $F$ 的列正交解释降低锚冗余，并将该项用于促进块对角结构与保留特征几何。为适应样本特定噪声或离群点，进一步约束投影误差 $F-BP^\top$ 的行稀疏性。
+\EQ{5}{\begin{aligned}&\min_B\sum_v\|F-BP^\top\|_{2,1},\\ &BB^\top=I_n,\ PP^\top=I_k,\ F^\top F=I_k.\end{aligned}}
+
+\subsection{基于加权张量核范数的高阶共识}
+将所有细化图堆叠为 $\mathcal F\in\mathbb R^{n\times k\times V}$，在统一张量中学习跨视图结构。总目标为
+\begin{equation}
+\begin{aligned}
+\min\quad &\sum_v\bigl(
+ \|MX-MBA\|_F^2+\gamma\|F-BP^\top\|_{2,1}
+ \\ &\qquad+\beta\|XX^\top-FPB^\top\|_F^2\bigr)
+ +\alpha\|\mathcal F\|_{\omega,\circledast},\\
+& C=PA,\quad BB^\top=I_n,\quad PP^\top=I_k,\\ &F^\top F=I_k,\\
+&\mathcal F=\Psi(F^{(1)},\ldots,F^{(V)})\in\mathbb R^{n\times k\times V}.
+\end{aligned}
+\tag{6}\label{eq:c6}
+\end{equation}
+加权张量核范数对第三维傅里叶变换所形成的块对角矩阵的奇异值加权求和。非负权重赋予不同奇异分量不同重要性。作者用低管秩解释跨视图切片共享低维结构，在压缩变化的同时保留重要信息。
+
+\section{模型优化}
+模型由增广拉格朗日乘子方法结合交替方向极小化求解。引入 $E=F-BP^\top$ 和 $\mathcal F=\mathcal J$，以 $K,U,\mathcal T$ 为相应约束的乘子，$\lambda,\rho>0$ 为罚参数。将式（6）写为
+\EQ{7}{\begin{aligned}
+\min\quad &\sum_v\bigl(\|MX-MBA\|_F^2+\gamma\|E\|_{2,1}\\ &+\beta\|XX^\top-FPB^\top\|_F^2\\
+&+\tfrac{\lambda}{2}\|F-BP^\top-E+K/\lambda\|_F^2\\ &+\tfrac{\lambda}{2}\|C-PA+U/\lambda\|_F^2\bigr)\\
+&+\alpha\|\mathcal J\|_{\omega,\circledast}+
+\tfrac{\rho}{2}\|\mathcal F-\mathcal J+\mathcal T/\rho\|_F^2 .
+\end{aligned}}
+固定其他变量，$A$ 的子问题包含重构及投影中心的匹配。
+\EQ{8}{\begin{aligned}&\min_A\sum_v\bigl(\|MX-MBA\|_F^2\\ &+\tfrac{\lambda}{2}\|C-PA+U/\lambda\|_F^2\bigr).\end{aligned}}
+令 $D=M^\top M$，所得闭式更新为
+\begin{equation}
+\begin{aligned}&(2B^\top DB+\lambda P^\top P)A\\ &\qquad=2B^\top DX+P^\top(\lambda C+U).\end{aligned}
+\tag{9}\label{eq:c9}
+\end{equation}
+固定其他变量，$B$ 的更新包含掩码重构、结构拟合及尺度投影。
+\EQ{10}{\begin{aligned}\min_{BB^\top=I_n}\sum_v\bigl(&\|MX-MBA\|_F^2\\ &+\beta\|XX^\top-FPB^\top\|_F^2\\&+\tfrac{\lambda}{2}\|F-BP^\top-E+K/\lambda\|_F^2\bigr).\end{aligned}}
+逐视图构造下式，随后对 $\widehat B$ 做 SVD，取左右奇异向量矩阵的乘积。
+\begin{equation}
+\begin{aligned}
+\widehat B={}&[2DXA^\top+2\beta XX^\top FP\\ &\qquad+ (\lambda F-\lambda E+K)P]\\
+&\cdot[2AA^\top+(2\beta+\lambda)P^\top P]^{-1}.
+\end{aligned}\tag{11}\label{eq:c11}
+\end{equation}
+固定其他变量，误差 $E$ 的子问题为
+\EQ{12}{\begin{aligned}&\min_E\sum_v\bigl(\tfrac{\gamma}{\lambda}\|E\|_{2,1}\\ &+\tfrac12\|E-(F-BP^\top+K/\lambda)\|_F^2\bigr).\end{aligned}}
+令 $D_E=F-BP^\top+K/\lambda$。按原文式（13），第 $i$ 列的解写为\cite{r31}
+\EQ{13}{\begin{gathered}E^*_{:,i}=\\[-2pt]\begin{cases}
+(1-\alpha/(\mu\|D_{E,:,i}\|_2))D_{E,:,i},&\|D_{E,:,i}\|_2>\alpha/\mu,\\
+0,&\text{其他情形}.
+\end{cases}\end{gathered}}
+固定其他变量，细化锚图 $F$ 的子问题为
+\EQ{14}{\begin{aligned}\min_{F^\top F=I_k}\sum_v\bigl(
+&\beta\|XX^\top-FPB^\top\|_F^2\\
+&+\tfrac{\lambda}{2}\|F-BP^\top-E+K/\lambda\|_F^2\\
+&+\tfrac{\rho}{2}\|F-J+T/\rho\|_F^2\bigr).
+\end{aligned}}
+它化为 $\max_{F^\top F=I_k}\operatorname{Tr}(F^\top H)$，其中
+\begin{equation}
+\begin{aligned}H_F={}&2\beta XX^\top BP^\top+\lambda BP^\top\\ &+\lambda E-K+\rho J-T.\end{aligned}
+\tag{15}\label{eq:c15}
+\end{equation}
+对 $H_F$ 做 SVD，左右奇异向量矩阵的乘积给出更新后的 $F$。
+
+固定其他变量，尺度投影的子问题为
+\EQ{16}{\begin{aligned}\min_{PP^\top=I_k}\sum_v\bigl(
+&\beta\|XX^\top-FPB^\top\|_F^2\\
+&+\tfrac{\lambda}{2}\|F-BP^\top-E+K/\lambda\|_F^2\\
+&+\tfrac{\lambda}{2}\|C-PA+U/\lambda\|_F^2\bigr).
+\end{aligned}}
+对以下 $\widehat P$ 做 SVD，取左右奇异向量矩阵的乘积以更新 $P$。
+\begin{equation}
+\begin{aligned}
+\widehat P={}&[(2\beta F^\top XX^\top+\lambda F^\top\\ &\qquad-\lambda E^\top+K^\top)B
+ \\ &\qquad+(\lambda C+U)A^\top]\\
+&\cdot[(2\beta+\lambda)B^\top B+\lambda AA^\top]^{-1}.
+\end{aligned}\tag{17}\label{eq:c17}
+\end{equation}
+张量辅助变量的子问题为
+\EQ{18}{\begin{aligned}&\min_{\mathcal J}\gamma\|\mathcal J\|_{\omega,\circledast}\\ &+\tfrac{\rho}{2}\|\mathcal J-(\mathcal F+\mathcal T/\rho)\|_F^2.\end{aligned}}
+令 $\mathcal H=\mathcal F+\mathcal T/\rho$，使用张量管状收缩算子求解\cite{r32}。
+\EQ{19}{\begin{aligned}
+\mathcal J^*=\arg\min_{\mathcal J}\bigl(&\tfrac{\gamma}{\rho}\|\mathcal J\|_{\omega,\circledast}\\
+&+\tfrac12\|\mathcal J-\mathcal H\|_F^2\bigr).
+\end{aligned}}
+乘子及惩罚参数按下式更新，$\mu>1$ 用于加速迭代。
+\EQ{20}{\begin{aligned}
+\mathcal T&\gets\mathcal T+\rho(\mathcal F-\mathcal J),\\
+K&\gets K+\lambda(F-BP^\top-E),\\
+U&\gets U+\lambda(C-PA),\\
+\rho&\gets\min(\mu\rho,\rho_{\max}),\\ \lambda&\gets\min(\mu\lambda,\lambda_{\max}).
+\end{aligned}}
+
+\floatname{algorithm}{算法}
+\begin{algorithm}[!htbp]
+\caption{IMVC-IAAG 的优化过程}
+\label{alg:a1}
+\begin{algorithmic}[1]
+\State \textbf{输入：}不完整多视图数据，参数 $\alpha,\beta,\gamma$，簇数 $k$
+\State \textbf{输出：}簇标签
+\State 将 $E,K,T,J$ 初始化为零，$B,F$ 初始化为全一矩阵，$C,P$ 取单位矩阵形式
+\State 设 $\rho=\lambda=10^{-5}$，$\mu=2$，$\epsilon=10^{-3}$
+\State 设 $\rho_{\max}=\lambda_{\max}=10^{10}$，用 HBNC 初始化 $A$
+\Repeat
+    \For{每个视图}
+        \State 按式 \eqref{eq:c9}、\eqref{eq:c11}、\eqref{eq:c13}、\eqref{eq:c15}、\eqref{eq:c17} 更新 $A,B,E,F,P$
+    \EndFor
+    \State 按式 \eqref{eq:c19} 更新张量辅助变量
+    \State 按式 \eqref{eq:c20} 更新乘子及罚参数
+\Until{$\|\mathcal F-\mathcal J\|_\infty<\epsilon$}
+\State 拼接各视图的 $F^{(v)}/\sqrt V$，并对结果做 SVD
+\State 对左奇异向量做 K-means，返回簇标签
+\end{algorithmic}
+\end{algorithm}
+
+\paragraph{复杂度分析}
+每次迭代由各变量求解器中最昂贵的操作主导。矩阵操作和张量变换的复杂度从 $O(Vnk_vd_v)$ 到 $O(2Vnk\log(Vn)+V^2kn)$。作者报告主导代价为每轮 $O(Vn^2d_v)$，总复杂度随迭代次数线性增长。
+
+\paragraph{收敛分析}
+作者指出式（6）非凸且非光滑，并从各子问题的闭式求解解释迭代行为。字典更新为二次问题，锚图、细化图和投影更新使用 SVD 或正交 Procrustes 变换，误差使用组软阈值，张量使用 t-SVT。作者据此主张目标单调下降、算法收敛。
+
+\FloatBarrier
+\section{实验}
+实验在 Intel Core U7-265K 3.90 GHz、32 GB RAM 的计算机上使用 MATLAB R2025a 进行，包含主对比、消融、可视化、参数敏感性、收敛和用时比较。
+
+\subsection{实验设置}
+九个数据集包括植物叶片 100Leaves、花卉 Flowers17、物体 Caltech101-20、基因组 BDGP、场景 Scene15、视频 CCV、室内 RGB-D 场景 SUNRGBD、动物图像 Animal 和网络图像 NUSWIDEOBJ。样本数、视图数、类别数与特征维数列于表~\ref{tab:t2}。缺失率设为 0.1、0.3、0.5 和 0.7。按原文描述，在第一视图删除 $n$ 乘缺失率个实例，在第二视图再删去相同数量且与第一视图互异的实例，其余视图也执行随机移除。
+\begin{table*}[!t]
+\caption{数据集概况}
+\centering
+\small
+\begin{tabular}{@{}llrrrl@{}}
+\toprule
+数据集 & 类型 & 样本数 $n$ & 视图数 $V$ & 簇数 $k$ & 特征维数 $d_v$ \\
+\midrule
+100Leaves & 植物 & 1600 & 3 & 100 & [64, 64, 64] \\
+Flowers17 & 花卉 & 1360 & 7 & 17 & [1360, 1360, 1360, 1360, 1360, 1360, 1360] \\
+Caltech101-20 & 物体 & 2386 & 6 & 20 & [48, 40, 254, 1984, 512, 928] \\
+BDGP & 基因组 & 2500 & 4 & 5 & [1000, 500, 250, 79] \\
+Scene15 & 场景 & 4485 & 3 & 15 & [20, 59, 40] \\
+CCV & 视频 & 6773 & 3 & 20 & [20, 20, 20] \\
+SUNRGBD & 场景 & 10335 & 2 & 45 & [4096, 4096] \\
+Animal & 动物 & 11673 & 4 & 20 & [2689, 2000, 2001, 2000] \\
+NUSWIDEOBJ & 物体 & 30000 & 5 & 31 & [65, 226, 145, 74, 129] \\
+\bottomrule
+\end{tabular}
+\label{tab:t2}
+\end{table*}
+
+\paragraph{对比方法}
+SIMVC-SA 联合优化缺失锚图与结构对齐\cite{r37}。CCA-IMC 借由共享图在原始特征空间调整锚\cite{r38}。SCBGL 用全局共识锚和视图内、视图间二部图执行自补全\cite{r39}。DAQINT 预设多尺度锚集并用自适应权重融合\cite{r40}。DCGA 通过信息瓶颈引导锚学习和对齐\cite{r24}。PBDAL 结合配对均衡动态锚学习与增强的二部图张量学习\cite{r25}。ASCR 在潜在子空间中独立学习锚与样本嵌入\cite{r26}。GUITAR 使用锚字典及双流形约束\cite{r28}。OIMC-IAGD 联合学习补全锚图并获取离散标签\cite{r23}。论文使用官方实现并依据各原文的参数范围调节参数。
+
+\paragraph{评价指标}
+使用 ACC、NMI 和纯度。数值越高表示聚类性能越好。
+
+\subsection{对比结果}
+表~\ref{tab:t3} 至表~\ref{tab:t5} 汇报九个数据集在四种缺失率下十次运行的均值与标准差，每项最佳结果在原表中加粗。作者根据所有数据集及缺失率下的平均 ACC、NMI 和纯度进行事后 Nemenyi 检验，并报告显著性水平 0.05 下的比较结果。
+\begin{table*}[!t]
+\caption{100Leaves、Flowers17 和 Caltech101-20 的结果}
+\centering
+\footnotesize\setlength{\tabcolsep}{2.2pt}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{@{}ll*{9}{r}@{}}
+\toprule
+缺失率 & 方法 & \multicolumn{3}{c}{100Leaves} & \multicolumn{3}{c}{Flowers17} & \multicolumn{3}{c}{Caltech101-20} \\
+\cmidrule(lr){3-5}\cmidrule(lr){6-8}\cmidrule(l){9-11}
+ &  & ACC & NMI & Pur & ACC & NMI & Pur & ACC & NMI & Pur \\
+\midrule
+\multirow{10}{*}{0.1} & SIMVC-SA(ACMMM'23) & 71.48(1.04) & 86.38(0.93) & 74.16(1.21) & 50.91(0.78) & 49.60(0.52) & 53.23(0.69) & 47.38(0.26) & 58.37(0.90) & 75.01(0.84) \\
+ & CCA-IMC(TCSVT'24) & 56.61(1.18) & 76.59(1.72) & 59.33(0.39) & 49.63(2.35) & 47.68(1.82) & 49.67(1.79) & 47.56(0.63) & 54.52(0.37) & 76.74(0.88) \\
+ & SCBGL(TCSVT'24) & 70.34(0.29) & 85.50(0.48) & 72.75(0.36) & 47.72(1.18) & 46.72(0.99) & 50.72(1.26) & 56.44(0.19) & 61.66(0.07) & 76.26(0.10) \\
+ & DAQINT(TCYB'24) & 59.83(0.13) & 78.85(0.34) & 62.24(0.28) & 46.88(0.57) & 45.49(1.04) & 44.24(0.75) & 52.91(1.41) & 57.22(1.27) & 75.60(2.38) \\
+ & DCGA(TNNLS'25) & 61.83(1.65) & 80.55(1.01) & 64.65(1.73) & 55.15(0.92) & 54.36(0.77) & 56.62(1.03) & 50.88(0.47) & 62.66(0.76) & 79.51(0.68) \\
+ & PBDAL(TMM'25) & 86.74(0.89) & 95.80(0.30) & 89.46(0.43) & 90.04(0.39) & 89.47(0.24) & 90.31(0.63) & 59.46(0.81) & 72.19(0.35) & 88.02(1.10) \\
+ & ASCR(AAAI'25) & 81.22(1.72) & 93.90(0.66) & 84.17(1.58) & 75.78(1.21) & 85.20(0.55) & 78.10(0.91) & 60.77(0.52) & 77.85(0.16) & 85.54(0.31) \\
+ & GUITAR(NIPS'25) & 74.29(0.72) & 87.85(0.83) & 77.19(1.36) & 68.43(1.19) & 67.30(0.74) & 69.60(0.87) & 59.48(0.41) & 71.25(1.52) & 84.69(1.24) \\
+ & OIMC-IAGD(KBS'26) & 70.17(1.93) & 86.75(0.70) & 73.31(1.67) & 50.67(1.34) & 50.28(0.68) & 52.65(1.09) & 61.78(0.73) & 63.09(0.22) & 75.94(0.17) \\
+ & \textbf{本文方法} & \textbf{91.87}(0.34) & \textbf{96.77}(0.51) & \textbf{93.25}(0.82) & \textbf{93.53}(0.48) & \textbf{92.41}(0.16) & \textbf{93.52}(0.89) & \textbf{69.20}(0.95) & \textbf{79.05}(0.24) & \textbf{89.52}(0.44) \\
+\midrule
+\multirow{10}{*}{0.3} & SIMVC-SA(ACMMM'23) & 71.86(0.34) & 86.46(1.12) & 74.44(0.87) & 47.77(2.02) & 45.56(1.45) & 52.57(1.78) & 43.65(0.98) & 52.01(2.21) & 74.05(1.65) \\
+ & CCA-IMC(TCSVT'24) & 40.62(2.01) & 65.95(1.55) & 42.74(1.92) & 44.01(1.21) & 42.88(1.67) & 41.56(2.11) & 46.51(1.44) & 50.22(1.89) & 75.14(0.97) \\
+ & SCBGL(TCSVT'24) & 69.23(1.22) & 84.99(0.98) & 71.76(1.51) & 43.69(0.97) & 42.95(1.12) & 48.50(1.06) & 54.41(0.77) & 59.42(1.24) & 76.51(0.89) \\
+ & DAQINT(TCYB'24) & 42.18(0.89) & 67.68(1.44) & 44.73(2.02) & 38.79(0.73) & 38.53(0.98) & 36.71(2.15) & 45.03(1.71) & 45.80(0.88) & 69.56(1.43) \\
+ & DCGA(TNNLS'25) & 41.48(1.12) & 66.93(1.67) & 43.98(1.88) & 50.59(0.98) & 50.42(0.33) & 51.91(1.55) & 47.61(1.70) & 58.30(1.25) & 75.57(1.01) \\
+ & PBDAL(TMM'25) & 86.74(0.57) & \textbf{95.99}(0.88) & 89.33(0.64) & 88.84(0.72) & 87.91(0.91) & 89.26(0.79) & 57.73(1.03) & 71.48(0.95) & 86.75(0.68) \\
+ & ASCR(AAAI'25) & 80.33(0.56) & 95.10(0.11) & 84.25(0.45) & 74.50(0.81) & 84.08(0.24) & 77.46(0.59) & 55.87(0.48) & \textbf{77.73}(0.17) & 85.39(0.35) \\
+ & GUITAR(NIPS'25) & 65.56(0.10) & 81.05(0.22) & 67.97(1.94) & 68.09(0.35) & 65.84(1.28) & 68.24(1.13) & 57.13(0.02) & 67.53(0.75) & 81.67(0.18) \\
+ & OIMC-IAGD(KBS'26) & 56.37(2.02) & 76.66(0.71) & 58.97(1.74) & 46.59(1.66) & 47.62(1.22) & 48.81(2.05) & 61.03(1.16) & 60.48(0.44) & 76.18(0.38) \\
+ & \textbf{本文方法} & \textbf{87.12}(0.43) & 95.48(0.92) & \textbf{90.12}(0.76) & \textbf{92.67}(0.55) & \textbf{91.26}(0.68) & \textbf{92.63}(0.81) & \textbf{66.67}(1.10) & 76.75(0.39) & \textbf{89.10}(0.61) \\
+\midrule
+\multirow{10}{*}{0.5} & SIMVC-SA(ACMMM'23) & 71.15(0.87) & 86.13(1.35) & 73.66(2.11) & 42.96(0.69) & 40.68(1.73) & 50.82(1.45) & 40.52(0.90) & 48.19(1.03) & 73.63(1.61) \\
+ & CCA-IMC(TCSVT'24) & 31.64(0.45) & 60.91(1.22) & 33.88(1.59) & 44.20(1.03) & 42.02(0.26) & 41.89(1.14) & 47.33(0.78) & 48.13(1.11) & 75.57(1.47) \\
+ & SCBGL(TCSVT'24) & 69.96(2.03) & 85.57(0.98) & 73.00(0.69) & 44.16(1.37) & 41.76(0.80) & 48.65(0.47) & 52.87(1.25) & 55.72(0.72) & 75.99(0.41) \\
+ & DAQINT(TCYB'24) & 34.08(0.95) & 62.91(0.42) & 36.77(1.61) & 34.47(1.77) & 32.71(0.53) & 33.46(2.01) & 36.39(1.26) & 37.44(0.79) & 64.82(1.98) \\
+ & DCGA(TNNLS'25) & 31.91(1.63) & 60.99(0.45) & 34.16(0.58) & 48.97(0.36) & 48.76(2.14) & 50.07(0.62) & 48.66(1.55) & 58.66(1.49) & 76.28(1.14) \\
+ & PBDAL(TMM'25) & 84.16(1.02) & 93.13(0.69) & 86.69(1.47) & 67.54(0.56) & 71.04(0.22) & 68.56(0.53) & 53.24(1.13) & 68.97(0.74) & 86.24(0.95) \\
+ & ASCR(AAAI'25) & 80.17(0.52) & 93.04(0.13) & 83.72(0.38) & 74.62(0.81) & 84.42(0.24) & 77.36(0.59) & 54.23(0.48) & 75.62(0.17) & 83.32(0.35) \\
+ & GUITAR(NIPS'25) & 65.26(1.15) & 80.91(1.96) & 68.14(0.16) & 64.93(0.65) & 63.17(0.08) & 67.65(2.70) & 51.70(1.08) & 60.64(0.91) & 75.10(1.22) \\
+ & OIMC-IAGD(KBS'26) & 41.48(1.26) & 67.98(0.44) & 44.25(0.85) & 41.19(2.08) & 40.86(1.72) & 42.63(2.15) & 59.12(0.92) & 57.92(0.33) & 73.85(0.27) \\
+ & \textbf{本文方法} & \textbf{85.43}(0.57) & \textbf{93.91}(0.64) & \textbf{87.56}(1.18) & \textbf{87.58}(0.93) & \textbf{91.14}(1.86) & \textbf{90.22}(1.45) & \textbf{64.00}(0.29) & \textbf{76.30}(0.47) & \textbf{88.22}(0.73) \\
+\midrule
+\multirow{10}{*}{0.7} & SIMVC-SA(ACMMM'23) & 70.29(1.48) & 85.72(0.73) & 72.78(2.35) & 40.19(1.12) & 38.67(2.01) & 47.92(0.56) & 33.90(2.67) & 42.77(1.89) & 67.71(0.94) \\
+ & CCA-IMC(TCSVT'24) & 29.73(2.13) & 58.14(1.27) & 31.02(0.85) & 42.37(2.44) & 39.10(1.56) & 40.09(0.38) & 42.84(1.91) & 43.19(2.18) & 71.02(0.62) \\
+ & SCBGL(TCSVT'24) & 62.46(0.97) & 77.83(2.52) & 66.21(1.34) & 41.28(0.76) & 38.36(2.23) & 46.23(1.48) & 51.79(0.59) & 54.36(1.87) & 74.25(2.09) \\
+ & DAQINT(TCYB'24) & 32.91(1.71) & 59.76(0.49) & 33.83(2.86) & 32.18(1.05) & 30.90(1.94) & 31.84(2.32) & 33.85(0.83) & 35.14(2.41) & 62.96(1.28) \\
+ & DCGA(TNNLS'25) & 28.26(1.22) & 55.04(0.91) & 30.50(1.28) & 39.93(1.46) & 38.78(0.84) & 50.29(1.45) & 40.31(0.82) & 46.86(0.74) & 67.67(0.53) \\
+ & PBDAL(TMM'25) & 75.83(0.72) & 83.12(0.23) & 78.00(0.47) & 64.04(0.25) & 67.16(0.14) & 66.04(0.20) & 48.76(0.93) & 62.00(0.33) & 74.66(0.35) \\
+ & ASCR(AAAI'25) & 79.96(1.61) & 93.45(0.73) & 83.02(1.52) & 72.38(2.46) & 82.37(1.28) & 75.45(1.98) & 52.71(3.15) & 70.09(1.77) & 81.76(1.76) \\
+ & GUITAR(NIPS'25) & 63.69(0.83) & 79.58(1.34) & 66.36(1.47) & 60.59(0.23) & 65.91(0.11) & 61.25(0.24) & 49.82(0.75) & 54.38(0.63) & 70.58(2.19) \\
+ & OIMC-IAGD(KBS'26) & 34.76(1.54) & 55.24(0.94) & 37.33(1.77) & 31.39(1.21) & 29.62(0.85) & 31.74(1.03) & 57.28(4.09) & 53.30(0.81) & 67.18(0.03) \\
+ & \textbf{本文方法} & \textbf{83.49}(1.85) & \textbf{95.30}(0.44) & \textbf{86.58}(1.57) & \textbf{81.82}(2.17) & \textbf{89.27}(0.32) & \textbf{85.27}(0.29) & \textbf{58.14}(1.59) & \textbf{76.25}(0.23) & \textbf{86.68}(1.20) \\
+\bottomrule
+\end{tabular}%
+}
+\label{tab:t3}
+\end{table*}
+\begin{table*}[!t]
+\caption{BDGP、Scene15 和 CCV 的结果}
+\centering
+\footnotesize\setlength{\tabcolsep}{2.2pt}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{@{}ll*{9}{r}@{}}
+\toprule
+缺失率 & 方法 & \multicolumn{3}{c}{BDGP} & \multicolumn{3}{c}{Scene15} & \multicolumn{3}{c}{CCV} \\
+\cmidrule(lr){3-5}\cmidrule(lr){6-8}\cmidrule(l){9-11}
+ &  & ACC & NMI & Pur & ACC & NMI & Pur & ACC & NMI & Pur \\
+\midrule
+\multirow{10}{*}{0.1} & SIMVC-SA(ACMMM'23) & 52.20(0.32) & 28.14(0.24) & 48.29(0.19) & 35.35(0.08) & 28.37(0.17) & 32.58(0.13) & 21.43(0.22) & 17.96(0.16) & 25.35(0.14) \\
+ & CCA-IMC(TCSVT'24) & 41.61(1.13) & 17.73(0.87) & 41.57(1.56) & 33.53(2.44) & 29.37(1.08) & 33.76(0.65) & 21.49(2.31) & 17.53(1.92) & 24.38(1.27) \\
+ & SCBGL(TCSVT'24) & 55.42(0.96) & 32.20(1.58) & 53.96(1.44) & 35.11(0.79) & 29.27(2.07) & 31.91(1.67) & 21.51(0.53) & 17.15(2.05) & 27.08(1.88) \\
+ & DAQINT(TCYB'24) & 49.12(1.74) & 27.34(0.42) & 48.34(1.71) & 32.54(1.33) & 26.04(1.95) & 31.87(2.28) & 19.57(0.80) & 15.18(2.46) & 22.57(1.16) \\
+ & DCGA(TNNLS'25) & 61.64(1.53) & 38.74(1.20) & 62.16(0.84) & 55.30(2.09) & 54.79(1.51) & 58.91(0.64) & 37.22(0.58) & 35.25(1.43) & 41.83(2.07) \\
+ & PBDAL(TMM'25) & 95.21(1.28) & 87.79(0.56) & 95.21(1.74) & 88.43(0.93) & 90.81(1.76) & 91.48(2.19) & 49.30(0.84) & 45.88(1.61) & 52.77(2.35) \\
+ & ASCR(AAAI'25) & 95.52(1.04) & 88.49(1.35) & 95.52(0.67) & 86.01(0.53) & 90.90(1.19) & 89.81(0.48) & 65.67(1.19) & 71.73(0.46) & 71.64(0.94) \\
+ & GUITAR(NIPS'25) & 73.96(2.31) & 68.73(3.22) & 74.44(1.55) & 59.34(1.06) & 44.88(0.71) & 59.72(0.95) & 46.43(0.87) & 42.72(0.69) & 51.00(0.86) \\
+ & OIMC-IAGD(KBS'26) & 75.54(1.47) & 51.95(0.83) & 76.76(2.36) & 62.32(1.12) & 58.56(2.04) & 63.94(0.59) & 40.72(2.86) & 44.62(1.37) & 48.80(1.56) \\
+ & \textbf{本文方法} & \textbf{99.32}(1.25) & \textbf{97.55}(0.64) & \textbf{98.65}(1.41) & \textbf{96.59}(0.98) & \textbf{94.29}(0.73) & \textbf{93.44}(0.18) & \textbf{79.94}(0.26) & \textbf{72.77}(0.42) & \textbf{75.12}(1.10) \\
+\midrule
+\multirow{10}{*}{0.3} & SIMVC-SA(ACMMM'23) & 49.76(0.71) & 22.42(0.87) & 44.01(1.98) & 31.89(1.05) & 26.59(0.19) & 30.05(0.56) & 21.25(1.91) & 16.39(1.76) & 25.73(0.94) \\
+ & CCA-IMC(TCSVT'24) & 39.24(1.08) & 14.68(1.24) & 40.86(0.72) & 33.31(1.85) & 28.43(2.46) & 31.35(1.07) & 20.91(0.58) & 16.23(2.19) & 22.55(1.43) \\
+ & SCBGL(TCSVT'24) & 52.38(0.95) & 27.39(1.87) & 49.77(1.61) & 33.88(0.84) & 26.46(2.05) & 30.24(1.52) & 20.29(2.48) & 15.92(0.67) & 26.89(1.88) \\
+ & DAQINT(TCYB'24) & 45.24(1.79) & 25.54(0.46) & 45.66(1.00) & 28.79(1.38) & 22.81(1.96) & 28.42(2.41) & 18.03(0.71) & 13.71(1.14) & 19.77(2.07) \\
+ & DCGA(TNNLS'25) & 57.28(2.15) & 33.37(0.92) & 58.12(1.26) & 44.02(1.53) & 42.42(0.49) & 47.10(0.34) & 35.36(1.87) & 32.84(0.63) & 40.03(2.28) \\
+ & PBDAL(TMM'25) & 94.69(1.42) & 86.18(0.78) & 94.69(2.11) & 87.89(1.35) & 89.12(0.59) & 90.30(2.02) & 47.51(0.97) & 43.41(1.68) & 51.91(1.64) \\
+ & ASCR(AAAI'25) & 96.20(0.66) & 89.67(0.49) & 96.20(0.54) & 77.86(1.81) & 82.25(2.17) & 80.69(0.43) & 61.60(0.38) & 70.74(0.48) & 67.81(0.86) \\
+ & GUITAR(NIPS'25) & 70.60(0.49) & 63.89(0.28) & 70.92(0.39) & 57.83(0.00) & 43.79(0.00) & 59.89(0.00) & 45.92(0.80) & 41.82(0.71) & 50.09(0.94) \\
+ & OIMC-IAGD(KBS'26) & 70.90(1.54) & 45.52(0.87) & 71.28(2.33) & 60.48(1.06) & 56.35(1.98) & 63.07(0.62) & 39.97(0.65) & 44.99(0.39) & 48.47(0.60) \\
+ & \textbf{本文方法} & \textbf{98.92}(0.39) & \textbf{96.31}(0.56) & \textbf{97.86}(0.19) & \textbf{96.39}(0.94) & \textbf{93.93}(0.67) & \textbf{93.27}(0.08) & \textbf{77.94}(0.78) & \textbf{71.69}(0.35) & \textbf{75.41}(1.12) \\
+\midrule
+\multirow{10}{*}{0.5} & SIMVC-SA(ACMMM'23) & 47.44(1.38) & 20.17(0.72) & 43.87(1.26) & 29.36(1.09) & 24.12(0.95) & 29.72(0.53) & 19.84(2.43) & 14.69(1.17) & 23.99(1.84) \\
+ & CCA-IMC(TCSVT'24) & 40.69(2.15) & 15.40(0.91) & 39.55(1.64) & 30.91(0.38) & 26.30(0.43) & 30.22(0.67) & 19.53(0.49) & 14.35(2.07) & 20.92(1.86) \\
+ & SCBGL(TCSVT'24) & 49.32(0.96) & 24.85(1.32) & 45.39(0.78) & 30.56(0.85) & 25.31(1.19) & 29.08(1.51) & 20.04(1.47) & 14.91(0.63) & 27.28(1.24) \\
+ & DAQINT(TCYB'24) & 44.52(1.71) & 25.59(0.58) & 44.14(2.14) & 24.52(1.42) & 21.06(1.99) & 27.23(2.36) & 16.69(0.76) & 12.56(1.58) & 18.26(2.03) \\
+ & DCGA(TNNLS'25) & 54.52(2.27) & 29.56(1.13) & 55.40(0.88) & 42.98(2.41) & 41.26(0.64) & 46.74(1.35) & 33.39(1.92) & 31.00(0.57) & 37.74(2.49) \\
+ & PBDAL(TMM'25) & 88.14(1.46) & 88.07(0.83) & 88.21(2.21) & 87.18(1.02) & 89.02(1.77) & 90.14(2.14) & 47.43(0.69) & 42.28(1.96) & 51.05(2.32) \\
+ & ASCR(AAAI'25) & 94.92(0.09) & 87.67(0.28) & 94.92(0.17) & 75.63(0.45) & 81.35(0.89) & 79.98(0.74) & 60.90(1.16) & 67.37(0.92) & 66.43(0.72) \\
+ & GUITAR(NIPS'25) & 69.00(0.65) & 63.70(0.63) & 69.56(0.95) & 58.00(0.33) & 39.02(0.18) & 58.00(0.33) & 45.16(0.20) & 40.98(0.27) & 49.65(0.72) \\
+ & OIMC-IAGD(KBS'26) & 61.66(1.80) & 36.18(0.77) & 63.04(2.33) & 58.86(1.08) & 53.91(1.92) & 60.88(0.56) & 39.59(0.43) & 44.52(0.25) & 47.63(0.32) \\
+ & \textbf{本文方法} & \textbf{98.08}(0.32) & \textbf{94.29}(0.64) & \textbf{96.23}(0.18) & \textbf{94.83}(0.97) & \textbf{92.80}(0.76) & \textbf{90.53}(1.09) & \textbf{76.71}(1.85) & \textbf{70.94}(2.27) & \textbf{74.55}(1.43) \\
+\midrule
+\multirow{10}{*}{0.7} & SIMVC-SA(ACMMM'23) & 43.32(1.75) & 17.76(1.40) & 41.78(0.68) & 28.46(1.95) & 22.97(0.43) & 27.48(2.16) & 18.28(1.02) & 13.81(2.49) & 21.83(1.39) \\
+ & CCA-IMC(TCSVT'24) & 38.82(0.39) & 14.29(0.56) & 38.27(1.84) & 30.12(2.47) & 25.88(0.91) & 29.93(1.73) & 17.79(2.08) & 13.27(0.65) & 18.26(1.46) \\
+ & SCBGL(TCSVT'24) & 48.28(0.97) & 23.63(0.22) & 43.09(0.67) & 26.82(0.70) & 22.19(2.31) & 25.58(1.18) & 19.25(2.39) & 13.30(0.84) & 25.96(2.05) \\
+ & DAQINT(TCYB'24) & 42.13(1.73) & 24.67(0.48) & 42.86(2.28) & 22.36(1.01) & 19.87(2.42) & 25.47(0.67) & 16.42(2.03) & 12.08(1.77) & 17.99(0.96) \\
+ & DCGA(TNNLS'25) & 48.00(2.10) & 24.99(1.67) & 49.31(1.86) & 29.05(0.97) & 27.08(0.37) & 32.72(0.65) & 24.35(0.28) & 20.03(0.39) & 28.10(0.36) \\
+ & PBDAL(TMM'25) & 80.22(0.01) & 82.17(0.01) & 83.46(0.02) & 80.87(0.27) & 79.19(0.17) & 83.64(0.26) & 45.63(0.04) & 41.75(0.03) & 49.65(0.06) \\
+ & ASCR(AAAI'25) & 91.29(0.23) & 81.70(0.29) & 91.29(0.23) & 72.62(1.92) & 72.46(0.60) & 76.84(0.84) & 60.17(1.76) & 61.53(0.61) & 62.49(1.70) \\
+ & GUITAR(NIPS'25) & 61.32(1.66) & 56.61(2.32) & 62.68(1.23) & 48.18(1.83) & 33.12(1.45) & 42.58(1.19) & 44.16(3.17) & 39.12(0.58) & 48.28(0.93) \\
+ & OIMC-IAGD(KBS'26) & 56.14(1.58) & 29.49(1.32) & 55.52(1.58) & 54.68(2.15) & 51.94(1.15) & 59.72(1.56) & 35.05(0.11) & 40.42(0.40) & 39.35(0.01) \\
+ & \textbf{本文方法} & \textbf{92.48}(0.05) & \textbf{82.24}(0.14) & \textbf{92.42}(0.37) & \textbf{91.97}(3.69) & \textbf{90.81}(0.78) & \textbf{89.51}(2.01) & \textbf{69.03}(2.94) & \textbf{68.70}(0.60) & \textbf{70.72}(1.13) \\
+\bottomrule
+\end{tabular}%
+}
+\label{tab:t4}
+\end{table*}
+\begin{table*}[!t]
+\caption{Animal、SUNRGBD 和 NUSWIDEOBJ 的结果}
+\centering
+\footnotesize\setlength{\tabcolsep}{2.2pt}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{@{}ll*{9}{r}@{}}
+\toprule
+缺失率 & 方法 & \multicolumn{3}{c}{Animal} & \multicolumn{3}{c}{SUNRGBD} & \multicolumn{3}{c}{NUSWIDEOBJ} \\
+\cmidrule(lr){3-5}\cmidrule(lr){6-8}\cmidrule(l){9-11}
+ &  & ACC & NMI & Pur & ACC & NMI & Pur & ACC & NMI & Pur \\
+\midrule
+\multirow{10}{*}{0.1} & SIMVC-SA(ACMMM'23) & 15.83(0.29) & 11.56(0.10) & 17.02(0.42) & 19.61(0.73) & 27.46(1.63) & 40.54(0.89) & 15.74(0.32) & 13.52(0.11) & 23.71(0.27) \\
+ & CCA-IMC(TCSVT'24) & 16.41(0.37) & 12.46(0.58) & 19.71(0.43) & 18.54(1.71) & 25.20(0.86) & 38.42(1.79) & 13.66(0.46) & 16.43(0.74) & 22.63(0.52) \\
+ & SCBGL(TCSVT'24) & 17.20(0.93) & 12.50(0.28) & 19.40(0.67) & 18.92(0.74) & 26.28(1.19) & 39.21(1.35) & 14.62(1.43) & 11.78(0.69) & 23.21(1.28) \\
+ & DAQINT(TCYB'24) & 25.27(0.64) & 21.12(0.47) & 28.34(1.21) & 19.05(1.09) & 23.00(1.33) & 35.66(0.82) & 13.73(1.13) & 11.54(0.42) & 23.46(0.77) \\
+ & DCGA(TNNLS'25) & 19.26(1.14) & 16.79(0.38) & 23.08(1.27) & 17.93(0.82) & 25.69(1.43) & 37.91(0.67) & 14.94(0.93) & 15.63(0.78) & 26.48(0.29) \\
+ & PBDAL(TMM'25) & 36.11(1.28) & 32.70(0.57) & 39.79(1.46) & 22.27(0.84) & 36.51(1.15) & 42.79(0.69) & 17.69(1.14) & 16.70(1.71) & 26.08(1.03) \\
+ & ASCR(AAAI'25) & 80.32(0.19) & 88.08(0.37) & 86.73(0.42) & 22.58(0.83) & 35.51(0.46) & 46.46(0.50) & 19.74(0.52) & 21.60(0.65) & 29.57(0.77) \\
+ & GUITAR(NIPS'25) & 34.11(0.02) & 31.05(0.08) & 37.87(0.23) & 19.60(0.04) & 28.05(0.44) & 35.10(0.17) & OM & OM & OM \\
+ & OIMC-IAGD(KBS'26) & 47.52(0.91) & 43.77(1.18) & 50.84(1.02) & 19.42(0.53) & 21.67(0.19) & 36.81(0.21) & 16.75(1.19) & 12.44(0.85) & 23.09(1.26) \\
+ & \textbf{本文方法} & \textbf{87.58}(2.01) & \textbf{89.03}(1.72) & \textbf{92.10}(1.82) & \textbf{27.90}(0.08) & \textbf{41.24}(0.07) & \textbf{50.56}(0.11) & \textbf{19.93}(0.35) & \textbf{21.24}(0.54) & \textbf{30.02}(0.73) \\
+\midrule
+\multirow{10}{*}{0.3} & SIMVC-SA(ACMMM'23) & 16.23(1.24) & 13.85(0.47) & 20.36(1.13) & 19.51(0.89) & 27.36(1.42) & 40.25(0.68) & 15.30(0.37) & 12.72(0.53) & 21.70(1.08) \\
+ & CCA-IMC(TCSVT'24) & 16.12(0.76) & 11.34(1.21) & 19.30(0.48) & 17.02(0.95) & 16.85(1.33) & 28.78(0.62) & 13.02(0.45) & 15.27(0.58) & 22.45(1.19) \\
+ & SCBGL(TCSVT'24) & 17.31(1.02) & 13.61(0.39) & 20.77(1.29) & 19.73(0.84) & 20.10(0.46) & 30.64(0.73) & 13.39(1.36) & 11.65(0.87) & 23.05(0.51) \\
+ & DAQINT(TCYB'24) & 23.09(0.63) & 18.68(1.17) & 26.21(0.55) & 16.56(0.43) & 20.31(0.79) & 32.27(1.34) & 11.25(0.28) & 8.64(0.46) & 20.21(1.12) \\
+ & DCGA(TNNLS'25) & 18.06(1.33) & 15.45(0.67) & 22.04(0.49) & 15.31(1.28) & 21.88(1.14) & 33.17(0.82) & 14.22(1.22) & 13.87(1.19) & 25.09(0.29) \\
+ & PBDAL(TMM'25) & 32.78(0.61) & 27.86(1.04) & 35.50(0.94) & 19.43(1.46) & 29.52(0.87) & 37.68(1.32) & 16.00(2.02) & 14.13(1.51) & 24.62(0.23) \\
+ & ASCR(AAAI'25) & 81.44(0.27) & \textbf{89.88}(0.76) & 86.39(0.51) & 23.78(1.42) & 36.74(0.68) & 47.32(0.29) & 18.30(0.39) & \textbf{20.67}(1.76) & 28.33(1.49) \\
+ & GUITAR(NIPS'25) & 34.23(0.21) & 30.76(0.09) & 38.15(0.11) & 19.09(0.04) & 27.35(1.02) & 33.81(0.35) & OM & OM & OM \\
+ & OIMC-IAGD(KBS'26) & 45.61(1.15) & 41.63(1.34) & 48.95(1.41) & 19.08(0.46) & 21.01(0.24) & 36.50(0.37) & 13.72(0.82) & 9.99(1.32) & 21.10(0.93) \\
+ & \textbf{本文方法} & \textbf{86.02}(0.54) & 88.87(0.58) & \textbf{90.56}(1.12) & \textbf{24.82}(0.79) & \textbf{39.53}(1.46) & \textbf{47.82}(0.93) & \textbf{19.20}(1.05) & 19.13(0.53) & \textbf{28.80}(0.17) \\
+\midrule
+\multirow{10}{*}{0.5} & SIMVC-SA(ACMMM'23) & 15.99(0.47) & 14.48(0.63) & 19.77(1.35) & 19.57(1.42) & 27.41(0.96) & 40.39(0.71) & 15.21(1.29) & 12.18(0.88) & 20.36(0.53) \\
+ & CCA-IMC(TCSVT'24) & 15.40(0.79) & 10.41(0.34) & 18.03(0.62) & 14.30(0.51) & 16.11(0.58) & 27.47(1.48) & 12.22(0.43) & 13.42(0.57) & 21.82(0.89) \\
+ & SCBGL(TCSVT'24) & 17.75(0.28) & 12.55(0.46) & 20.20(0.94) & 20.11(0.69) & 22.95(1.33) & 35.17(0.86) & 13.27(0.17) & 11.36(0.62) & 22.66(0.44) \\
+ & DAQINT(TCYB'24) & 21.87(0.82) & 17.41(0.57) & 25.12(1.24) & 14.89(1.03) & 17.45(0.38) & 29.31(0.75) & 10.95(0.68) & 7.66(0.29) & 19.87(0.51) \\
+ & DCGA(TNNLS'25) & 15.48(0.36) & 12.24(0.52) & 19.04(1.42) & 13.77(0.87) & 18.83(1.21) & 30.50(0.64) & 12.69(0.33) & 11.48(0.71) & 22.99(1.02) \\
+ & PBDAL(TMM'25) & 32.40(0.87) & 28.50(1.24) & 37.43(0.56) & 16.13(0.38) & 25.15(0.73) & 33.12(1.09) & 13.63(1.00) & 12.24(1.32) & 22.92(1.07) \\
+ & ASCR(AAAI'25) & 79.38(2.26) & 87.90(1.58) & 84.58(1.41) & 22.34(0.83) & 37.89(0.39) & 45.50(0.69) & 16.59(0.58) & \textbf{18.13}(0.51) & 27.35(0.81) \\
+ & GUITAR(NIPS'25) & 32.13(0.50) & 27.62(0.11) & 35.43(0.57) & 17.35(0.26) & 25.49(1.92) & 32.29(0.36) & OM & OM & OM \\
+ & OIMC-IAGD(KBS'26) & 43.58(2.17) & 39.47(1.78) & 46.71(1.59) & 17.72(0.42) & 19.37(0.14) & 34.42(0.60) & 12.48(0.87) & 8.47(0.91) & 20.28(0.65) \\
+ & \textbf{本文方法} & \textbf{85.91}(1.03) & \textbf{88.09}(0.68) & \textbf{88.33}(1.29) & \textbf{24.09}(0.47) & \textbf{39.38}(1.42) & \textbf{47.77}(0.85) & \textbf{17.38}(0.12) & 17.89(0.67) & \textbf{27.45}(1.08) \\
+\midrule
+\multirow{10}{*}{0.7} & SIMVC-SA(ACMMM'23) & 14.85(0.36) & 11.43(0.19) & 16.27(0.58) & 17.18(0.44) & 22.52(0.87) & 34.51(1.62) & 13.02(0.51) & 10.78(0.32) & 17.40(0.97) \\
+ & CCA-IMC(TCSVT'24) & 15.17(0.84) & 10.03(0.27) & 17.39(0.41) & 12.66(1.19) & 14.92(0.78) & 24.49(0.63) & 10.00(0.38) & 12.66(0.15) & 21.55(0.76) \\
+ & SCBGL(TCSVT'24) & 16.78(0.03) & 11.92(0.15) & 18.79(0.17) & 18.64(1.13) & 19.83(0.98) & 30.21(1.57) & 11.22(0.39) & 10.47(0.12) & 20.74(0.39) \\
+ & DAQINT(TCYB'24) & 20.54(0.26) & 15.77(0.25) & 24.38(1.32) & 14.03(0.81) & 17.13(1.48) & 29.07(1.08) & 10.34(0.74) & 7.28(0.09) & 19.13(0.16) \\
+ & DCGA(TNNLS'25) & 15.01(0.22) & 11.96(0.18) & 18.72(0.26) & 11.80(0.18) & 19.53(0.27) & 30.22(0.17) & 11.52(0.22) & 10.01(0.14) & 21.63(0.24) \\
+ & PBDAL(TMM'25) & 22.53(0.03) & 18.70(0.01) & 26.06(0.06) & 14.97(0.19) & 21.43(0.20) & 31.04(0.25) & 11.96(0.10) & 10.84(0.06) & 19.26(0.07) \\
+ & ASCR(AAAI'25) & 78.04(1.53) & 77.18(1.14) & 80.18(1.35) & 21.49(0.33) & 34.97(0.40) & 43.42(0.37) & 13.48(0.19) & 16.27(0.16) & 21.95(0.23) \\
+ & GUITAR(NIPS'25) & 31.69(1.22) & 26.97(1.03) & 35.40(0.99) & 15.52(0.14) & 23.61(0.84) & 31.36(0.78) & OM & OM & OM \\
+ & OIMC-IAGD(KBS'26) & 32.92(0.12) & 28.76(0.36) & 36.20(0.40) & 13.48(0.25) & 16.53(0.17) & 29.53(0.01) & 10.26(0.25) & 8.07(0.02) & 20.63(0.06) \\
+ & \textbf{本文方法} & \textbf{85.12}(1.54) & \textbf{87.74}(0.41) & \textbf{86.49}(0.84) & \textbf{22.50}(1.08) & \textbf{37.88}(0.47) & \textbf{45.49}(0.67) & \textbf{14.06}(0.17) & \textbf{17.08}(0.12) & \textbf{22.76}(0.13) \\
+\bottomrule
+\end{tabular}%
+}
+\par\smallskip\raggedright 原文以 OM 表示内存不足。
+\label{tab:t5}
+\end{table*}
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=\linewidth,height=.72\textheight,keepaspectratio]{fig2.png}
+\caption{所有数据集和缺失率上的 Nemenyi 检验}
+\label{fig:f2}
+\end{figure*}
+
+\subsection{消融实验}
+实验分别关闭三项设计。将 HBNC 改为 K-means 以关闭自适应非均衡锚初始化，去掉 $C=PA$ 与 $BB^\top=I_n$ 以关闭锚低秩对齐，将 $\beta$ 置零以关闭块对角结构对齐。比较在 Caltech101-20、Scene15 和 CCV 上进行。作者观察到完整模型优于去掉单项的变体，并将其归因于互补的视图内和跨视图约束。原文正文将该段指标称为 NMI，表~\ref{tab:t6} 的表头为 ACC。
+\begin{table*}[!t]
+\caption{核心组件的消融实验}
+\centering
+\footnotesize\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}ccc*{9}{r}@{}}
+\toprule
+非均衡锚 & 锚低秩对齐 & 块对角对齐 & \multicolumn{3}{c}{Caltech101-20（ACC\% $\uparrow$）} & \multicolumn{3}{c}{Scene15（ACC\% $\uparrow$）} & \multicolumn{3}{c}{CCV（ACC\% $\uparrow$）} \\
+\cmidrule(lr){4-6}\cmidrule(lr){7-9}\cmidrule(l){10-12}
+ &  &  & MR=0.1 & MR=0.3 & MR=0.5 & MR=0.1 & MR=0.3 & MR=0.5 & MR=0.1 & MR=0.3 & MR=0.5 \\
+\midrule
+ & $\checkmark$ & $\checkmark$ & 64.89 & 63.22 & 60.48 & 91.34 & 86.17 & 84.91 & 70.13 & 67.58 & 62.44 \\
+$\checkmark$ &  & $\checkmark$ & 65.72 & 63.91 & 61.13 & 93.92 & 91.30 & 79.72 & 68.87 & 65.92 & 62.27 \\
+$\checkmark$ & $\checkmark$ &  & 56.67 & 53.07 & 50.80 & 85.56 & 82.89 & 80.75 & 65.07 & 63.19 & 61.64 \\
+$\checkmark$ & $\checkmark$ & $\checkmark$ & \textbf{69.20} & \textbf{66.67} & \textbf{64.00} & \textbf{96.59} & \textbf{96.39} & \textbf{94.83} & \textbf{79.94} & \textbf{77.94} & \textbf{76.71} \\
+\bottomrule
+\end{tabular}
+\label{tab:t6}
+\end{table*}
+
+\subsection{可视化}
+图~\ref{fig:f3} 对缺失率为 30\% 的 CCV、Caltech101-20 和 Scene15 表示应用 t-SNE。首轮不同簇大量重叠，迭代后同簇更紧凑且簇间更易分离。作者以此说明学得的表示揭示了不完整数据的聚类结构。
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=\linewidth,height=.72\textheight,keepaspectratio]{fig3.png}
+\caption{共识表示的 t-SNE 可视化}
+\label{fig:f3}
+\end{figure*}
+
+\subsection{参数分析}
+图~\ref{fig:f4} 考察 $\alpha,\beta,\gamma$ 对不同缺失率下 ACC 的影响。Scene15 在缺失率 0.3、$\beta=0.001$ 时，$\alpha$ 取 $0.1$ 至 $10$ 的较宽范围均表现稳定。Caltech101-20 在 $\alpha$ 约为 10、$\gamma$ 较小时取得较好结果。CCV 在缺失率 0.5 时更敏感。作者给出的默认设置为 $\alpha=10,\beta=10^{-2},\gamma=10^{-3}$。
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=\linewidth,height=.72\textheight,keepaspectratio]{fig4.png}
+\caption{三个数据集上的参数敏感性}
+\label{fig:f4}
+\end{figure*}
+
+\subsection{收敛分析}
+图~\ref{fig:f5} 展示 Scene15、Caltech101-20 和 CCV 各设置下残差及三种指标随迭代的变化。残差快速下降，ACC、NMI 和纯度上升后趋稳。该趋势也出现在缺失率 0.5 的 CCV 上。
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=\linewidth,height=.72\textheight,keepaspectratio]{fig5.png}
+\caption{三个数据集上的收敛结果}
+\label{fig:f5}
+\end{figure*}
+
+\subsection{运行时间比较}
+图~\ref{fig:f6} 比较九个数据集上不同方法的运行时间。作者报告 IMVC-IAAG 较 CCA-IMVC、DAQINT、PBDAL、GUITAR 和 OIMC-IAGD 更高效，同时 SIMVC-SA、SCBGL、DCGA 和 ASCR 运行较快。加权张量核范数引入 SVD 和张量乘子优化开销。
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=\linewidth,height=.72\textheight,keepaspectratio]{fig6.png}
+\caption{各数据集上的运行时间比较}
+\label{fig:f6}
+\end{figure*}
+
+\FloatBarrier
+\section{结论}
+本文提出非均衡锚对齐图学习框架，使各视图根据自身分布和信息密度选取锚数。多尺度锚对齐、跨视图图融合和块对角结构保持的联合设计同时捕获局部几何及高阶全局一致性，以学习鲁棒且有判别力的表示。
+
+\section*{CRediT 作者贡献}
+Enze Ji 负责初稿、项目管理、方法与调查。Xuan Chen 负责审阅编辑、可视化、软件与数据整理。Zhikui Chen 负责审阅编辑、监督、方法与经费获取。Chuan Xiao 负责审阅编辑、监督、方法与经费获取。
+
+\section*{利益冲突声明}
+作者声明没有可能影响本文工作的已知财务利益或个人关系。
+
+\section*{致谢}
+本工作得到中国国家自然科学基金（62476038）部分资助。
+
+\section*{数据可用性}
+数据可应请求提供。
+
+\begin{thebibliography}{40}
+\bibitem{r1} J. Wen, B. Zhang, Y. Xu, J. Yang, N. Han, Adaptive weighted nonnegative low-rank representation, Pattern Recognit. 81 (2018) 326–340.
+\bibitem{r2} J. Zhao, G.-F. Lu, Clean affinity matrix learning with rank equality constraint for multi-view subspace clustering, Pattern Recognit. 134 (2023) 109118.
+\bibitem{r3} W. Cao, Z. Zhang, C. Liu, R. Li, Q. Jiao, Z. Yu, H.-S. Wong, Unsupervised discriminative feature learning via finding a clustering-friendly embedding space, Pattern Recognit. 129 (2022) 108768.
+\bibitem{r4} H. Tang, Y. Liu, Deep safe incomplete multi-view clustering: Theorem and algorithm, in: Proceedings of the International Conference on Machine Learning, 2022, pp. 21090–21110.
+\bibitem{r5} J. Wen, Z. Zhang, Z. Zhang, L. Fei, B. Zhang, A survey on incomplete multiview clustering, IEEE Trans. Cybern. 53 (2) (2023) 1136–1149.
+\bibitem{r6} T. Wu, Z. Li, Z. Gu, J. Yuan, S. Feng, KOALA: Kernel coupling and element imputation induced multi-view clustering, in: Proceedings of the AAAI Conference on Artificial Intelligence, 2025, pp. 21581–21589.
+\bibitem{r7} B. Zhou, J. Ji, Z. Gu, Z. Zhou, G. Ding, S. Feng, One-step graph-based incomplete multi-view clustering, Multimedia Syst. 30 (1) (2024).
+\bibitem{r8} S. Liu, S. Wang, P. Zhang, K. Xu, X. Liu, C. Zhang, F. Gao, Efficient one-pass multi-view subspace clustering with consensus anchors, in: Proceedings of the AAAI Conference on Artificial Intelligence, 2022, pp. 7576–7584.
+\bibitem{r9} Y. Mi, H. Chen, Z. Yuan, C. Luo, S.-J. Horng, T. Li, Fast multi-view subspace clustering with balance anchors guidance, Pattern Recognit. 145 (2024) 109895.
+\bibitem{r10} X. Shu, X. Zhang, Q. Gao, M. Yang, R. Wang, X. Gao, Self-weighted anchor graph learning for multi-view clustering, IEEE Trans. Multimed. 25 (2022) 5485–5499.
+\bibitem{r11} B. Yang, X. Zhang, Z. Li, F. Nie, F. Wang, Efficient multi-view K-means clustering with multiple anchor graphs, IEEE Trans. Knowl. Data Eng. 35 (7) (2023) 6887–6900.
+\bibitem{r12} B. Cai, G.-F. Lu, X. Guo, T. Wu, Tensorized latent representation with automatic dimensionality selection for multi-view clustering, Pattern Recognit. 160 (2025) 111192.
+\bibitem{r13} X. Guo, G.-F. Lu, Tensor-based incomplete multiple kernel clustering with auto-weighted late fusion alignment, Pattern Recognit. 164 (2025) 111601.
+\bibitem{r14} N. Rai, S. Negi, S. Chaudhury, O. Deshmukh, Partial multi-view clustering using graph regularized NMF, in: Proceedings of the International Conference on Pattern Recognition, 2016, pp. 2192–2197.
+\bibitem{r15} X. Liu, M. Li, C. Tang, J. Xiong, E. Zhu, S. Zhou, Efficient and effective regularized incomplete multi-view clustering, IEEE Trans. Pattern Anal. Mach. Intell. 43 (8) (2021) 2634–2646.
+\bibitem{r16} X. Liu, M. Li, C. Tang, J. Xiong, E. Zhu, Late fusion incomplete multi-view clustering, IEEE Trans. Pattern Anal. Mach. Intell. 41 (10) (2019) 2410–2423.
+\bibitem{r17} J. Chen, H. Xu, J. Xue, Q. Gao, C. Deng, Z. Lv, Incomplete multi-view clustering based on hypergraph, Inf. Fusion 117 (2025) 102804.
+\bibitem{r18} J. Cui, Y. Fu, C. Huang, J. Wen, Low-rank graph completion-based incomplete multiview clustering, IEEE Trans. Neural Networks Learn. Syst. 35 (6) (2024) 8064–8074.
+\bibitem{r19} W. Guo, H. Che, M.F. Leung, L. Jin, S. Wen, Robust mixed-order graph learning for incomplete multi-view clustering, Inf. Fusion 115 (000) (2025).
+\bibitem{r20} M. Yao, H. Wang, Y. Chen, X. Fu, Between/within view information completing for tensorial incomplete multi-view clustering, IEEE Trans. Multimed. 27 (2025) 1538–1550.
+\bibitem{r21} H. Yuan, S. Lai, X. Li, J. Dai, Y. Sun, Z. Ren, Robust prototype completion for incomplete multi-view clustering, in: Proceedings of the ACM International Conference on MultiMedia, 2024, pp. 10402–10411.
+\bibitem{r22} H. Yuan, Y. Sun, F. Zhou, J. Wen, S. Yuan, X. You, Z. Ren, Prototype matching learning for incomplete multi-view clustering, IEEE Trans. Image Process. 34 (2025) 828–841.
+\bibitem{r23} J. Wu, R. Chen, H. Wang, X. Zhang, B. Yang, B. Chen, One-step incomplete multi-view clustering via imputed anchor graph discretization, Knowl.-Based Syst. (2026) 114935.
+\bibitem{r24} W.-J. He, Z. Zhang, X. Zhu, Dual-correlation-guided anchor learning for scalable incomplete multi-view clustering, IEEE Trans. Neural Networks Learn. Syst. 36 (9) (2025) 17336–17349.
+\bibitem{r25} X. Li, Y. Pan, Y. Sun, Q. Sun, Y. Sun, I.W. Tsang, Z. Ren, Incomplete multiview clustering with paired and balanced dynamic anchor learning, IEEE Trans. Multimed. 27 (2025) 1486–1497.
+\bibitem{r26} D. Xu, C. Zhang, C. Guo, C. Chen, H. Li, Fast incomplete multi-view clustering with adaptive similarity completion and reconstruction, in: Proceedings of the AAAI Conference on Artificial Intelligence, 2025, pp. 21734–21742.
+\bibitem{r27} Z. Gu, Z. Li, S. Feng, EDISON: enhanced dictionary-induced tensorized incomplete multi-view clustering with Gaussian error rank minimization, in: Proceedings of the International Conference on Machine Learning, 2024, pp. 16548–16567.
+\bibitem{r28} Z. Zhong, Z. Gu, P. Yang, Y. zhou, R. Guo, Gaussian regression-driven tensorized incomplete multi-view clustering with dual manifold regularization, in: Proceedings of Neural Information Processing Systems, 2025, pp. 72102–72131.
+\bibitem{r29} Z. Gu, Z. Zhong, X. Zhang, B. Li, Constant degree matrix-driven incomplete multi-view clustering via connectivity-structure and embedding tensor learning, in: Proceedings of International Conference on Learning Representations, 2026.
+\bibitem{r30} H. Ma, S. Wang, S. Yu, S. Liu, J.-J. Huang, H. Wu, X. Liu, E. Zhu, Automatic and aligned anchor learning strategy for multi-view clustering, in: Proceedings of the ACM International Conference on Multimedia, 2024, pp. 5045–5054.
+\bibitem{r31} G. Liu, Z. Lin, S. Yan, J. Sun, Y. Yu, Y. Ma, Robust recovery of subspace structures by low-rank representation, IEEE Trans. Pattern Anal. Mach. Intell. 35 (1) (2013) 171–184.
+\bibitem{r32} Q. Gao, P. Zhang, W. Xia, D. Xie, X. Gao, D. Tao, Enhanced tensor RPCA and its application, IEEE Trans. Pattern Anal. Mach. Intell. 43 (6) (2021) 2133–2140.
+\bibitem{r33} C. Mallah, J. Cope, J. Orwell, et al., Plant leaf classification using probabilistic integration of shape, texture and margin features, Signal Process. Pattern Recognit. Appl. 5 (1) (2013) 45–54.
+\bibitem{r34} Z. Long, C. Zhu, P. Comon, Y. Ren, Y. Liu, Feature space recovery for efficient incomplete multi-view clustering, IEEE Trans. Knowl. Data Eng. 36 (9) (2023) 4664–4677.
+\bibitem{r35} C. Tang, Z. Li, J. Wang, X. Liu, W. Zhang, E. Zhu, Unified one-step multi-view spectral clustering, IEEE Trans. Knowl. Data Eng. 35 (6) (2022) 6449–6460.
+\bibitem{r36} T. Chua, J. Tang, R. Hong, H. Li, Z. Luo, Y. Zheng, NUS-WIDE: a real-world web image database from national university of Singapore, in: Proceedings of the ACM International Conference on Image and Video Retrieval, 2009.
+\bibitem{r37} Y. Wen, S. Wang, K. Liang, W. Liang, X. Wan, X. Liu, S. Liu, J. Liu, E. Zhu, Scalable incomplete multi-view clustering with structure alignment, in: Proceedings of the ACM International Conference on Multimedia, 2023, pp. 3031–3040.
+\bibitem{r38} S. Yu, S. Wang, Y. Wen, Z. Wang, Z. Luo, E. Zhu, X. Liu, How to construct corresponding anchors for incomplete multiview clustering, IEEE Trans. Circuits Syst. Video Technol. 34 (4) (2024) 2845–2860.
+\bibitem{r39} X. Zhao, Q. Shen, Y. Chen, Y. Liang, J. Chen, Y. Zhou, Self-completed bipartite graph learning for fast incomplete multi-view clustering, IEEE Trans. Circuits Syst. Video Technol. 34 (4) (2024) 2166–2178.
+\bibitem{r40} S. Yu, P. Zhang, S. Wang, Z. Dong, H. Yang, E. Zhu, X. Liu, Differentiated anchor quantity assisted incomplete multiview clustering without number-tuning, IEEE Trans. Cybern. 54 (11) (2024) 7024–7037.
+\end{thebibliography}
+\end{document}

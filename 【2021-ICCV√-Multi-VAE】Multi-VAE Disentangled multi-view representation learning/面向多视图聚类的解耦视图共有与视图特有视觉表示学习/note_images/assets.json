@@ -1,0 +1,53 @@
+{
+  "source_pdf": "Multi-VAE Disentangled multi-view representation learning.pdf",
+  "source_sha256": "fbf761bb939fce45ea3cd67efa19069a8467c351b86acb94ec9677096021e9d0",
+  "coordinate_system": "displayed-page PDF points, one-based page numbers",
+  "scale": 3.0,
+  "assets": [
+    {
+      "file": "original-table-1.png",
+      "page": 6,
+      "bbox": [
+        50,
+        70,
+        545,
+        268
+      ],
+      "label": "Table 1",
+      "description": "Comparison results on small-scale datasets (Multi-COIL-10, Multi-COIL-20, Object-Digit-Product), full header ACC/NMI/ARI/Purity with notes",
+      "width": 1485,
+      "height": 594,
+      "sha256": "47a462a229f8c9d2edc971f0802b641b00395708d98b0464d5da357bc81ba0a9"
+    },
+    {
+      "file": "original-table-2.png",
+      "page": 6,
+      "bbox": [
+        50,
+        276,
+        545,
+        472
+      ],
+      "label": "Table 2",
+      "description": "Comparison results on large-scale datasets (Multi-MNIST, Multi-Fashion, Digit-Product), full header with note on –",
+      "width": 1485,
+      "height": 588,
+      "sha256": "e9e44eb8c2f9a873b1dd368ad99c3ceed3d85e44f277a23fbe603a637195cedd"
+    },
+    {
+      "file": "original-table-3.png",
+      "page": 8,
+      "bbox": [
+        60,
+        70,
+        275,
+        166
+      ],
+      "label": "Table 3",
+      "description": "Ablation study on the variants of Multi-VAE, full header ACC/NMI/ARI",
+      "width": 645,
+      "height": 288,
+      "sha256": "93f0d56c8271dcef00d4ff54fa7fda4922355d98410fff35799a7acfcd41cb6b"
+    }
+  ]
+}

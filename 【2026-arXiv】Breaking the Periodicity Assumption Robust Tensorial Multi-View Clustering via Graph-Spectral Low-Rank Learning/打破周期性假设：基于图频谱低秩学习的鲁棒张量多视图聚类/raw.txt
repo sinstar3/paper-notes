@@ -1,0 +1,1444 @@
+
+========== PAGE 1 ==========
+Breaking the Periodicity Assumption: Robust Tensorial
+Multi-View Clustering via Graph-Spectral Low-Rank Learning
+JintianJi∗ XingsuLi∗ SongheFeng†✉
+SchoolofComputerScienceand DepartmentofComputerScienceand SchoolofComputerScienceand
+Technology Engineering Technology
+BeijingJiaotongUniversity TheHongKongUniversityofScience BeijingJiaotongUniversity
+Beijing,China andTechnology Beijing,China
+SchoolofInformationand HongKong,China TangshanResearchInstituteof
+CommunicationTechnology xlijp@connect.ust.hk BeijingJiaotongUniversity
+GriffithUniversity Tangshan,Hebei,China
+GoldCoast,QLD,Australia shfeng@bjtu.edu.cn
+jintian.ji@griffithuni.edu.au
+Abstract CCSConcepts
+Tensorialmulti-viewclustering(TMC)hasachievedstrongperfor- •Informationsystems→Clustering;•Computingmethod-
+manceduetoitsabilitytocapturehigh-ordercorrelationsacross ologies→Clusteranalysis.
+multipleviews.Mostexistingt-SVD-basedTMCframeworksapply
+theFastFourierTransform(FFT)alongthesamplemodetoimpose Keywords
+frequency-domainlow-rankconstraints.However,werevealthat
+TensorialMulti-viewClustering;Low-RankLearning;GraphFourier
+thiswidelyadopteddesignisaffectedbyanimplicit"periodicityas-
+Transform;PermutationRobustness
+sumption"inducedbythesamplearrangement.Whensamplesare
+orderedbyclass,neighboringindicestendtobesemanticallysimi- ACMReferenceFormat:
+lar,creatingartificiallocalcontinuityalongthesamplemodeanda JintianJi,XingsuLi,andSongheFeng.2027.BreakingthePeriodicityAs-
+sumption:RobustTensorialMulti-ViewClusteringviaGraph-SpectralLow-
+favorablespectralstructureforFFT-basedlow-rankregularization.
+Oncethisorderingisremovedbyrandompermutation,existing
+RankLearning.InProceedingsofthe33rdACMSIGKDDConferenceon
+KnowledgeDiscoveryandDataMiningV.1(KDD’27),August01–05,2027,
+t-SVD-basedTMCmethodssuffersubstantialperformancedegra-
+SanJose,CA,USA.ACM,NewYork,NY,USA,12pages.https://doi.org/10.
+dation.Thisstrongsensitivitytoclassorderingconflictswiththe
+1145/3862868.3871234
+permutation-invariantnatureofclusteringandindicatesthatpartof
+thereportedperformancemaybeattributedtoaprivilegedsample
+1 Introduction
+arrangementratherthangenuinehigh-orderstructuremodeling.
+Inthispaper,wesystematicallyinvestigatethisphenomenonand Multi-viewclustering(MVC)[25,34]isafundamentaltaskinun-
+itsunderlyingalgebraicandspectralmechanisms.Toaddressthis supervisedlearningthataimstointegratecomplementaryinforma-
+sample-orderdependence,wefurtherproposeagraph-spectrallow- tionfrommultiplesourcesorfeaturespacestoobtainreliabledata
+ranktensorlearningframeworkbasedontheGraphFourierTrans- partitions[5].Byjointlyexploitingtheconsensusandcomplemen-
+form(GFT),whichreplacesthefixedFourierbasisalongthesample taryinformationacrossviews,MVCmethodsoftenachievebetter
+modewithadata-drivengraphspectralbasis,therebycapturingthe clusteringperformancethansingle-viewapproaches,suchas𝑘-
+intrinsicmanifoldstructurewithoutrelyingonaparticularsample means[2].Accordingtohowmulti-viewinformationisrepresented
+ordering.Moreover,wedevelopananchor-basedvarianttoaddress andorganized,existingMVCmethodscanbebroadlydividedinto
+large-scaledatasetsefficiently.Extensiveexperimentsonvarious matrix-basedandtensor-basedapproaches.Matrix-basedmethods
+benchmarksvalidateourfindingsanddemonstratethecompetitive mainlyinclude:(i)co-regularizationmethods[12,32,44],which
+orsuperiorperformanceoftheproposedmethodscomparedwith enforceconsistencyamongview-specificlatentrepresentations;(ii)
+state-of-the-artTMCapproaches.Codeandtheonlineappendix subspacelearningmethods[6,43,46],whichprojectorfactorize
+arepubliclyavailableathttps://github.com/jijintian/GFT-TMVC. multipleviewsintoasharedlow-dimensionalconsensusspace;and
+(iii)graph-basedmethods[8,23,42],whichlearnaunifiedaffinity
+matrixormanifoldstructurefromheterogeneousviews.Despite
+∗Bothauthorscontributedequallytothisresearch. theireffectiveness,matrix-basedmethodsprimarilycharacterize
+†Correspondingauthor. pairwiseorview-wiserelationshipsandmaynotexplicitlycapture
+high-orderdependenciessharedacrossmultipleviews.
+Tensor-basedmulti-viewclustering(TMC)methods[13,14,22,
+39,41,45]addressthisproblembycombiningtherepresentation
+ThisworkislicensedunderaCreativeCommonsAttribution4.0InternationalLicense. matricesofdifferentviewsintoathird-ordertensorandthenlever-
+KDD’27,SanJose,CA,USA agingthelow-ranktensorlearningframeworkforthediscoveryof
+©2027Copyrightheldbytheowner/author(s). consistentclusteringstructure.Thesuccessofthesetensor-based
+ACMISBN979-8-4007-3134-1/2027/08
+https://doi.org/10.1145/3862868.3871234 methodsislargelybuiltuponTensorSingularValueDecomposition
+6202
+ceD
+1
+]GL.sc[
+3v59252.7062:viXra
+========== PAGE 2 ==========
+KDD’27,August01–05,2027,SanJose,CA,USA JintianJi,XingsuLi,andSongheFeng
+D
+Periodicity Assumption
+Feature
+Samples
+Permutation Sensitivity of FFT
+N Stochastic in Reality Feature
+V
+Samples
+Cross-view Consistency
+D
+N
+V
+Z (i, ) j,:
+Toaddressthisgap,wesystematicallyinvestigatethealgebraic
+andspectralfoundationsofFFT-basedlow-ranktensorlearning.
+ForRQ1,weshowthattheFouriertransformimposesacirculant
+structurealongthesamplemodeandisgenerallynon-equivariant
+toarbitrarysamplepermutations.Fromaspectralperspective,ran-
+domreindexingdisruptstheartificiallocalcontinuityinducedby
+categoryorderingandredistributesstructuralenergyacrossFourier
+components.Thisspectralleakageweakenstheenergyconcentra-
+tionandtransform-domainlow-rankstructureexploitedbyexisting
+tensorregularizers,causingdiscriminativeinformationtobeexces-
+Frequency Domain sivelysuppressedduringlow-rankshrinkage.
+ForRQ2,weproposeagraph-spectrallow-ranktensorlearning
+frameworkthatreplacesthefixedFourierbasiswithadata-adaptive
+R (T_(Z)(:,:,k))
+low−rank fft graphFouriertransform(GFT)basis.ThegraphLaplacianiscon-
+structedfromtheintrinsicrelationshipsamongsamplesandtrans-
+formsconsistentlywhenthesamplesarepermuted.Weestablish
+spectral-subspaceequivarianceunderageneralgraphspectrum
+andexactGTRstabilityunderasimplespectrum.Whenrepeated
+Figure 1: The general workflow of t-SVD-based low-rank eigenvalues are present, the equivariance error of the resulting
+tensorlearningformulti-viewclustering. low-rankmappingisboundedbythespectralenergycontained
+intherepeated-eigenvalueeigenspaces.Consequently,therecov-
+eredrepresentationisnolongertiedtoanarbitrarysampleorder.
+(t-SVD)basedontheFastFourierTransform(FFT)[28,29,41].As Toimprovescalability,wefurtherdevelopananchor-basedgraph
+showninFigure1,theseframeworksfirstapplyFFTalongthesam- Fouriertransform(AGFT),whichusesacompactsample-to-anchor
+plemodetoconverttherepresentationtensorintothefrequency graphtoapproximatethegraph-spectralsubspace.Thisconstruc-
+domain,andthenimposealow-rankconstrainttoexploitcross- tionavoidsthefullgrapheigendecompositionandreducesboth
+viewconsistency.ApplyingFFTalongthesamplemodeimplicitly computationalandmemorycostsforlarge-scaledatasets.
+treatsindependent,unorderedsamplesasacircularsequence,intro- Ourmaincontributionsaresummarizedasfollows:
+ducingahiddenPeriodicityAssumption.Class-contiguousordering 1.DiagnosisofSample-OrderBias.Weidentifyanunderex-
+approximatelyinducesthelocalsmoothnessfavoredbytheFourier aminedsample-orderdependenceinFFT-basedtensorialmulti-view
+basis.However,suchanorderingismerelyanartifactofhowbench- clustering,tracingitsalgebraicoriginandconnectingrandomsam-
+markdatasetsarecommonlyorganizedratherthananintrinsic plepermutationstospectralenergyredistributionandthecollapse
+propertyoftheclusteringproblem.Theresultingdependenceof oftransform-domainlow-rankstructure.
+modelperformanceonthisprivilegedarrangementfundamentally 2.Permutation-RobustGraph-SpectralRegularization.We
+conflictswithpermutationinvariance[1],anessentialproperty developagraph-spectrallow-ranktensorlearningframeworkthat
+ofclustering.Consequently,currentTMCmethodsriskreporting replacesthefixedFourierbasiswiththegraphFourierbasis,andes-
+aninflated,index-dependentnotionofeffectiveness:performance tablishspectralsubspaceequivarianceundergeneralgraphspectra
+canappearstrongonclass-ordereddatasetsyetdeterioratesharply andexactGTRstabilityunderthesimplespectrumcondition.
+oncesamplesarerandomlyshuffled,eventhoughtheground-truth 3.ScalableandPlug-and-PlayDesign.Weintroduceananchor-
+clusteringremainsunchanged.Thisobservationmotivatesthefol- basedgraphFouriertransform(AGFT)thatapproximatesthegraph-
+lowingresearchquestions: spectralsubspaceviaacompactsample-to-anchorgraph,improving
+scalabilityoverfull-graphGFT.Theresultingframeworkcanbe
+integratedintoexistingFFT-basedTMCpipelineswithminimal
+RQ1.WhyareFFT-basedtensorregularizersappliedalong
+modificationtotheirlow-ranktensorlearningmodules.
+thesamplemodesensitivetosamplepermutations?
+4.ExtensiveEmpiricalValidation.Weintegratetheproposed
+RQ2.Howcantransform-basedlow-ranktensorlearningbe
+transformsintomultiplerepresentativeTMCmethodsandevalu-
+redesignedtoremainrobusttoarbitrarysampleindexing?
+atethemundercontrolledrandomsamplepermutations,demon-
+stratingsubstantiallyimprovedrobustnesstosampleorderingand
+Answeringthesequestionsrequiresrevisitinghowtransform- consistentlycompetitiveorsuperiorclusteringperformanceacross
+domaintensorregularizationinteractswithsamplepermutations. datasetsandbaselines.
+Recentstudies[18,24]havereportedsample-ordersensitivityin
+tensor-basedMVC,withalternativestrategiessuchasapplyingFFT
+alongthefeatureorviewmodetoavoidsample-modedependence. 2 PreliminariesandRelatedWork
+However,thesestrategiesprimarilycircumventtheissuebychang- Wefirstsummarizethenotationusedthroughoutthispaper.Scalars
+ingthetransformmode,ratherthancharacterizingitsalgebraicand aredenotedbylowercaseletters,e.g.,𝑥;vectorsbyboldlowercase
+spectraloriginsoraddressingthemismatchbetweenfixedFourier letters,e.g.,𝒙;andmatricesbybolduppercaseletters,e.g.,X.For
+basesandarbitrarilyindexedsamples. a matrix, the Frobenius norm, ℓ norm, and nuclear norm are
+2,1
+========== PAGE 3 ==========
+BreakingthePeriodicityAssumption:RobustTensorialMulti-ViewClusteringviaGraph-SpectralLow-RankLearning KDD’27,August01–05,2027,SanJose,CA,USA
+denotedby∥X∥
+𝐹
+,∥X∥
+2,1
+,and∥X∥
+⊛
+,respectively.1andIdenotean 2.1 Tensor-basedMulti-viewClustering(TMC)
+all-onesvectorandtheidentitymatrix,respectively.Third-order Thesuccessoftensor-basedmulti-viewclustering(TMC)heavily
+tensorsarerepresentedbycalligraphicletters,e.g.,X ∈R𝑛1×𝑛2×𝑛3, reliesonexploringglobalconsensusthroughtensorlow-rankness.
+andX(𝑘)denotesits𝑘-thfrontalslice.GiventensorsX ∈R𝑛1×𝑛2×𝑛3
+Shiftingfromearlyspatial-domainmethods[45],modernTMCpre-
+andY ∈ R𝑛2×𝑛4×𝑛3,wenextintroduceseveraltensoroperations dominantlyoperatesinthetransformdomainviatheFastFourier
+anddefinitions[21]usedinourframework: Transform (FFT) [27, 41]. For a multi-view dataset with𝑛 sam-
+Face-wise product: Given tensors X ∈ R𝑛1×𝑛2×𝑛3 and Y ∈ plesand𝑚views,{X(𝑣)}𝑚 ,whereX(𝑣) ∈R𝑑𝑣×𝑛,thegeneralized
+R𝑛2×𝑛4×𝑛3,theface-wiseproductisdefinedas:
+t-SVD-basedTMCframew
+𝑣=
+o
+1
+rkcanbeformulatedas
+Mode-3produ ( c X t: Δ G Y iv ) e ( n 𝑖) a = n X 𝑛 3 (𝑖 × )Y 𝑛 ( 3 𝑖) m , a 𝑖 tr = ix 1 M ,. , . t . h ,𝑛 e 3 m . ode-3produ ( c 1 t ) {Z(𝑣) m ,E i ( n 𝑣)}𝑚 𝑣=1 ∥Z∥ 𝜓 fft−GTR +𝛼R1({E(𝑣)}𝑚 𝑣=1 )+𝛽R2({Z(𝑣)}𝑚 𝑣=1 ) (7)
+oftensorX ∈R𝑛1×𝑛2×𝑛3 is: 𝑠.𝑡.∀𝑣,{Z(𝑣),E(𝑣)}=Ω(X(𝑣)),Z=Φ(Z(1),Z(2),...,Z(𝑚)),
+(X×3M) (𝑖,𝑗,:) =MX (𝑖,𝑗,:) . (2) wheretheoperatorΩ(·)representsgeneralizedfeatureconstruction
+paradigms(e.g.,subspace[11]orgraphlearning[38])thatextract
+TransformofTensor:GivenaninvertiblelineartransformT,the
+TransformofTensorXalongmode-3is
+view-specificrepresentationsZ(𝑣) ∈R𝑑×𝑛andtheircorresponding
+X ¯ =T(X,T,3)=X×3T∈R𝑛1×𝑛2×𝑛3 (3) r iz e a c t o io n n str te u r c m ti s on (e r .g e . s , i s d p u a a r l s s it E y (𝑣 o ) r ∈ lo R w 𝑑 - 𝑣 r × a 𝑛 n , k a n n e d ss R ). 1 Φ ,R (· 2 ) d [4 e 1 n ] o s t t e a r c e k g s u a l n ar d -
+wherethelineartransformT isdefinedbyaninvertiblematrix rotatestheseview-specificrepresentationsintoarepresentation
+T∈R𝑛3×𝑛3.X =T−1(X ¯,T,3)denotesthecorrespondinginverse tensorZ ∈ R𝑑×𝑚×𝑛 (features×views×samples).Thecorecon-
+mapping. straint, ∥Z∥ 𝜓 ,enforcescross-viewconsistencyviaspectral
+fft−GTR
+GeneralizedTensor-Tensorproduct(T-product):Givenan energycompaction.Subsequentresearchhaslargelyevolvedwithin
+invertible linear transform T, tensors X ∈ R𝑛1×𝑛2×𝑛3 and Y ∈ this framework, primarily focusing on anchor-based scalability
+R𝑛2×𝑛4×𝑛3,theT-productofXandYunderT is [4,17,37]toreducetensorscale,andnon-convexranksurrogates
+C=X∗ Y ∈R𝑛1×𝑛4×𝑛3 (4) [10,36,40]tobetterapproximatetruelow-rankness.Tooptimize
+T thisframework,methodstypicallyemploytheAlternatingDirec-
+whereT(C,T,3)=T(X,T,3)ΔT(Y,T,3).
+tionMethodofMultipliers(ADMM),whichisolatesthetensorrank
+GeneralizedTensorTranspose:Foranyinvertiblelineartrans-
+constraintintoaproximalsub-problem:
+formT,thegeneralizedtensortransposeofXunderT,denoted
+1
+byX⊤,satisfiesT(X⊤,T,3)(𝑖) =(T(X,T,3)(𝑖))⊤,𝑖 =1,...,𝑛 3 . min𝜆∥Z∥ 𝜓 fft-GTR + 2 ∥Z−Y∥2 𝐹 (8)
+GeneralizedIdentityTensor:Foranyinvertiblelineartrans- Z
+formT,thegeneralizedidentitytensorI ∈ R𝑛×𝑛×𝑛3 isdefined whereY istheauxiliarytensor.Thisproblemcanbesolvedby
+suchthatT(I,T,3)(𝑖) isanidentitymatrixforeach𝑖. applyingtheSingularValueThresholding(SVT)frameworktoeach
+frequencysliceafterperformingtheFastFourierTransform(FFT)
+Generalized Orthogonal Tensor: For any invertible linear
+transform T,atensor Q ∈ R𝑛×𝑛×𝑛3 isorthogonalunder T ifit alongthesamplemode,assummarizedinAlgorithm1.
+satisfiesQ⊤∗ Q=Q∗ Q⊤=I.
+T T
+f-diagonalTensor:Atensoriscalledf-diagonalifeachofits Algorithm1t-SVD-basedLow-RankTensorLearning
+frontalslicesisadiagonalmatrix. 1: Input:RepresentationtensorY ∈R𝑑×𝑚×𝑛,parameter𝜆,prox-
+Definition2.1. GeneralizedTensorSingularValueDecom- imalpenaltyfunction𝜓(·).
+position(GT-SVD).GivenanyinvertiblelineartransformT,any 2: Output:Recoveredlow-ranktensorZ.
+tensorX ∈R𝑛1×𝑛2×𝑛3 canbefactorizedas 3: Y ¯ ←Tfft(Y,F,3);
+X=U∗ T S∗ T V⊤, (5) 4 5 : : for [U 𝑘 𝑠 = 𝑣𝑑 , 1 Σ ,. , . V . ] ,𝑛 ← do SVD(Y ¯(𝑘));
+whereU ∈ R𝑛1×𝑛1×𝑛3,V ∈ R𝑛2×𝑛2×𝑛3 areorthogonal,andS ∈ 6: Σnew=Prox 𝜓,𝜆(Σ)[3];
+R𝑛1×𝑛2×𝑛3 isanf-diagonaltensor. 7: Z ¯(𝑘) ←U𝑠𝑣𝑑ΣnewV𝐻;
+Definition2.2. GeneralizedTensorRank[28].Givenanyin- 8: endfor
+vertiblelineartransformT,tensorX ∈R𝑛1×𝑛2×𝑛3 anditsGT-SVD 9: Z←T−1(Z ¯,F,3);
+fft
+X=U∗ S∗ V⊤,thegeneralizedtensorrankofXunderT is
+T T
+definedas
+AlthoughAlgorithm1iscomputationallyefficientandwidely
+∥X∥ T−GTR = 𝑛 1 3 ∑︁ 𝑘 𝑛 = 3 1 ∑︁ 𝑖= ℎ 1 𝑟𝑎𝑛𝑘 (cid:16) T(S,T,3)(𝑘)(𝑖,𝑖) (cid:17) , (6) a ex d p o o p s te e d sa in cr m iti o c d a e l r v n ul T n M er C abi m lit e y th :p o a d t s h , o t l h o i g s ic F a F l T s - e b n a s s i e t d ivi s t u y b t - o pr s o am ble p m le
+permutation.TheFFTimplicitlyimposesanartificialperiodic(cir-
+whereℎ=min(𝑛
+1
+,𝑛 2),𝑟𝑎𝑛𝑘(·)meanstherankfunction:𝑟𝑎𝑛𝑘(𝑥)=
+culant) structure along the sample mode, which fundamentally
+1,𝑥 > 0;𝑟𝑎𝑛𝑘(𝑥) = 0,𝑜𝑡ℎ𝑒𝑟𝑤𝑖𝑠𝑒. Here, various surrogate func-
+mismatchestheirregular,manifold-structuredrelationshipsofreal-
+tions𝜓(·)(e.g.,𝜓(𝑥)=𝑥)arecommonlyusedtoapproximatethe
+worldmulti-viewdata.Consequently,modelsoftenyieldinflated
+true rank function [7, 19]. Accordingly, we define ∥X∥ 𝜓 =
+T-GTR performanceon"pre-sorted"benchmarksbutcollapseunderran-
+1/𝑛 3 (cid:205)𝑛 𝑘= 3 1 (cid:205)ℎ 𝑖=1 𝜓 (cid:16) T(S,T,3)(𝑘)(𝑖,𝑖) (cid:17) . domshuffling.Addressingthis"order-inducedbias"necessitates
+========== PAGE 4 ==========
+KDD’27,August01–05,2027,SanJose,CA,USA JintianJi,XingsuLi,andSongheFeng
+1
+0.8
+0.6
+0.4
+0.2
+0
+0 0.2 0.4 0.6 0.8 1 Shuffle Rate (0 to 1)
+ecnamrofreP
+gniretsulC
+1
+0.8
+0.6
+0.4
+0.2
+0
+VT
+dezilamroN
+1
+0.8
+0.6
+0.4
+ACC 0.2 NMI
+Norm. TV
+0
+0 0.2 0.4 0.6 0.8 1 Shuffle Rate (0 to 1)
+ecnamrofreP
+gniretsulC
+1
+0.8
+0.6
+0.4
+0.2
+0
+VT
+dezilamroN
+100
+90
+80
+70
+60 50
+40
+ACC NMI 30
+Norm. TV 20
+10 5 10 15 20 25 30 35 40 45 AC Frequency Index
+(a)ClusteringPerformance
+ygrenE
+lartcepS
+Spectral Energy vs. Sample Permutation
+200
+Shuffle Rate = 0.0 Shuffle Rate = 0.2 180
+Shuffle Rate = 0.4 Shuffle Rate = 0.6 160
+Shuffle Rate = 0.8 Shuffle Rate = 1.0 140
+120
+100
+80
+60
+40 5 10 15 20 25 30 35 40 45 AC Frequency Index
+ygrenE
+lartcepS
+Spectral Energy vs. Sample Permutation
+Shuffle Rate = 0.0 Shuffle Rate = 0.2
+Shuffle Rate = 0.4 Shuffle Rate = 0.6
+Shuffle Rate = 0.8 Shuffle Rate = 1.0
+(b)ACSpectralEnergy
+Figure2:ImpactofsamplepermutationonTLSpNM[15]onMSRCv1(left)andNGs(right).(a)Increasingtheshufflerate
+(theproportionofrandomizedsamples)increasesnormalizedCTVanddegradesclusteringaccuracy.(b)Shufflingweakens
+low-frequencyenergyconcentrationandredistributesenergytowardhigherfrequencies.
+transitioningfromrigidtrigonometricbasestodata-adaptivetrans- as:
+formsthatrespecttheunderlyingdatatopology. 𝑛−1
+𝐶𝑇𝑉(X)= ∑︁ ∥X(𝑡+1) −X(𝑡)∥𝐹 +∥X(1) −X(𝑛)∥𝐹 , (11)
+3 PermutationSensitivityofFFT-Based 𝑡=1
+Low-RankTensorLearning
+whereX(𝑡) denotesthe𝑡-thsampleslice.Whensamplesaresorted
+bycategory,X(𝑡+1) ≈X(𝑡)holdsformost𝑡exceptatclusterbound-
+TheeffectivenessofAlgorithm1dependscriticallyontheenergy-
+aries,soclass-contiguousorderingtypicallyyieldsarelativelysmall
+compactionproperty,underwhichinformativemulti-viewstruc-
+CTV.Incontrast,auniformlyrandompermutationPisunlikely
+turesareconcentratedinalimitednumberofspectralcomponents.
+topreservethislocalsmoothnessandthereforetypicallyincreases
+However,tomathematicallyanswerwhythisframeworkfailsun-
+dersampleshuffling,wemustinvestigatetherelationshipbetween
+𝐶𝑇𝑉(X×3P)relativeto𝐶𝑇𝑉(X).Thefollowingpropositionex-
+plainswhyasmallCTVprovidesafavorableconditionforFFT-
+samplepermutationandspectralenergydistribution.
+basedlow-ranktensorregularization.
+Foramulti-viewrepresentationtensorX ∈ R𝑑×𝑚×𝑛,theFFT
+alongthesamplemodeisdefinedasX ¯ = Tfft(X,F,3) = X×3F, Proposition3.2. (FrequencyEnergyBound)LetX ¯ =Tfft(X,F,3)
+where F ∈ C𝑛×𝑛 is the Discrete Fourier Transform matrix. We betherepresentationofthetensorX ∈R𝑑×𝑚×𝑛intheFourierdomain.
+propose the following theoremto characterize the pathological TheFrobeniusnormofthe𝑘-thalternating-current(AC)frequency
+sensitivityofFFTinthetensordomain. componentisboundedbytheCircularTotalVariation(CTV)defined
+inEq.(11):
+T T a r h r a e e p n o r s r e f e s o e m n rm ta 3 t ) .1 io L . n et ( t P e T e n fft r s m ( o X r u , X F ta , ∈ 3 ti ) R o d n 𝑑 e × n S 𝑚 o e × t n e 𝑛 s t i a h t l i e o v n F i g t a y s i t t o s F f t o h F u i F r r d T ie - r d b i T a m r s a e e n n d s s i f T o o e n r n m . s F o o o r r f ∥X ¯(𝑘)∥𝐹 ≤ 2|sin 𝐶 (𝜋 𝑇 ( 𝑉 𝑘 ( − X 1 ) )/𝑛)| , ∀𝑘 =2,...,𝑛. (12)
+agenericnon-identitypermutationmatrixP ∈ {0,1}𝑛×𝑛,letX′ = Proposition3.2characterizeshowsample-modevariationcon-
+trolsthemagnitudeofthenon-DCFouriercomponents.Itsproof
+X×3PbethepermutedversionofX.ForgenericX,thefollowing
+isprovidedinSectionBoftheOnlineAppendix[20].Notethatthe
+propertieshold:
+1.SpectralNon-Equivariance: DCcomponent(𝑘 = 1)isinvarianttosamplepermutationsand
+primarilycapturestheglobalmean,carryinglimitedinformation
+Tfft(X′,F,3)≠Tfft(X,F,3), fordistinguishingclusterstructures.Thesample-dependentstruc-
+(9)
+Tfft(X′,F,3)≠Tfft(X,F,3)×3P, turalvariationsrelevanttoclusteringareprimarilyencodedinthe
+non-DCcomponents(𝑘 >1),whosemagnitudesareboundedby
+2.EnergyRedistributionSensitivity:Definethenon-direct- Proposition3.2.
+current(non-DC)energyvectoras𝒆(X)=[∥X ¯(2)∥2 𝐹 ,...,∥X ¯(𝑛)∥2 𝐹 ]⊤. Whensamplesare arrangedcontiguouslybycategory, X ex-
+Theenergydistributionisnon-invariantunderagenericpermutation: hibitsanapproximatelypiecewise-smoothstructurewitharela-
+tivelysmall𝐶𝑇𝑉(X).Thistightenstheupperboundonnon-DC
+𝒆(X×3P)≠𝒆(X). (10)
+componentsandisconsistentwithstrongerempiricalenergycon-
+Thisimpliesthatthereexistsatleastonefrequency𝑘 ∈ {2,...,𝑛}
+centration(Figure2(b),shufflerate=0),providingafavorablespec-
+suchthat∥X
+¯′(𝑘)∥2
+≠∥X
+¯(𝑘)∥2. tralstructureforlow-rankregularizationtorecoverthemulti-view
+𝐹 𝐹 consensus.Incontrast,randompermutationsdestroythislocalcon-
+TheproofisprovidedinSectionAoftheOnlineAppendix[20]. tinuityandsubstantiallyincrease𝐶𝑇𝑉(X).Theresultingspectral
+Theorem3.1establishesthesensitivityoftheFFTrepresentationto redistributionspreadsdiscriminativeenergyacrossabroaderrange
+genericsamplepermutations.Tofurthercharacterizeitsspectral offrequencyslices.Consequently,low-rankshrinkagemayexces-
+consequences,weintroducetheCircularTotalVariation(CTV).For sivelysuppressthesedispersedstructuralcomponents,leadingto
+X ∈R𝑑×𝑚×𝑛,wequantifyitssmoothnessalongthesamplemode degradationinclusteringaccuracyobservedinFigure2(a).
+========== PAGE 5 ==========
+BreakingthePeriodicityAssumption:RobustTensorialMulti-ViewClusteringviaGraph-SpectralLow-RankLearning KDD’27,August01–05,2027,SanJose,CA,USA
+4 Graph-SpectralLow-RankTensorLearning Algorithm2t-SVD-basedLow-RankTensorLearningwithGFT
+The preceding analysis underscores that to overcome the "peri- 1: Input:RepresentationtensorY ∈R𝑑×𝑚×𝑛,parameter𝜆,prox-
+odiccurse"offixedtrigonometricbases,arobustlow-ranktensor imalpenaltyfunction𝜓(·),graphFourierbasisU.
+frameworknecessitatesadata-adaptivetransformationcharacter- 2: Output:Low-ranktensorZ.
+izedbypermutationequivariance.Tothisend,weintroducethe 3: Y ¯ ∈R𝑑×𝑚×𝑛 ←Tgft(Y,U⊤,3);
+GraphFourierTransform(GFT)[9,31,33,35]inthet-SVD-based 4: for𝑘 =1,...,𝑛do
+low-ranktensorlearningframework. 5: [U𝑠𝑣𝑑 ,Σ,V] ←SVD(Y ¯(𝑘));
+D gr e a fi ph ni L ti a o p n lac 4 i . a 1 n . m (G a r tr a i p x h L F = o U u Λ ri U er ⊤ T ∈ r R an 𝑛 s × f 𝑛 o , r w m he o r f e T U e = ns [ o 𝒖 r 1 ) , G .. i . v , e 𝒖 n 𝑛 a ] 6 7 : : Z Σ ¯ n ( e 𝑘 w ) = ← Pr U o 𝑠 x 𝑣 𝜓 𝑑 , Σ 𝜆/ n 𝑛 ew (Σ V ) ⊤ ; ;
+istheorthonormalmatrixofeigenvectors,theGraphFourierTrans- 8: endfor
+form(GFT)ofasignal𝒙 ∈R𝑛 isdefinedas𝒙¯ =U⊤𝒙.Forathird- 9: Z←T gf − t 1(Z ¯,U⊤,3);
+ordertensorX ∈ R𝑑×𝑚×𝑛,theGFTalongthethirddimensionis
+definedas:
+X ¯ =Tgft(X,U⊤,3)=X×3U⊤ (13) 4.1 SimpleGraphConstructionStrategy
+AlthoughGFTavoidsafixedsample-orderbasis,itsclusteringper-
+whereeachtubeX(𝑖,𝑗,:)istransformedbyU⊤.
+formancedependsonthequalityoftheconstructedgraph.Weadopt
+ThisGFT-basedformulationfundamentallydepartsfromthe asimple𝑘-nearest-neighborgraph,termedSimG,tocapturelocal
+classicalFFTapproachbyrespectingtheunderlyingtopological samplerelationshipswithmoderatecomputationaloverhead.Since
+structureofthedataratherthanimposinganartificialsequential thegraphisconstructedfromsamplefeaturesratherthantheir
+order.Thesignificanceofthisgeometricawarenessisformalizedin indices,aconsistentsamplepermutationinducesthecorresponding
+Theorem4.2,whichguaranteesrobustnessagainstsampleshuffling. permutationofitsadjacencymatrix.
+Givenanormalizedmulti-viewdataset{X(𝑣)}𝑚 with𝑚views,
+T T h ra e n or s e fo m rm 4. ) 2. L (P et er X mu ∈ ta R ti 𝑑 o × n 𝑚 E ×𝑛 qu b i e va a r t i h a i n rd ce -o o r f d G er FT te - n b s a o s r ed an T d en L so = r w fo h rm ere a X gl ( o 𝑣 b ) a ∈ lr R e 𝑑 p 𝑣 r × e 𝑛 se c n o t n at t i a o i n ns b 𝑛 y s v a e m rt p ic l a e l s ly w c i o th nc 𝑑 a 𝑣 te 𝑣 f = e n 1 a a t t u in re g s a , l w lv e ie fi w rs s t :
+UΛU⊤ ∈R𝑛×𝑛bethegraphLaplaciancharacterizingtherelationships
+alongthethirdmode.ForanypermutationmatrixP∈{0,1}𝑛×𝑛,let X𝑢𝑛𝑖𝑓𝑖𝑒𝑑 =[X(1);...;X(𝑚)] =[𝒙ˆ 1 ,...,𝒙ˆ 𝑛] ∈R𝑑𝑎𝑙𝑙×𝑛, (17)
+X′ =X×3PandL′ =PLP⊤=U′ΛU′⊤bethepermutedtensorand where𝑑
+𝑎𝑙𝑙
+=(cid:205)𝑚
+𝑣=1
+𝑑
+𝑣
+isthetotalfeaturedimensionality.Tocharac-
+Laplacian,respectively.Thefollowingpropertieshold: terizethelocalconnectivityofthesamplemanifold,weconstruct
+1.SpectralSubspaceEquivariance:Thereexistsablock-diagonal a𝑘 -nearest-neighbor(𝑘 -NN)graph.Theentriesoftheunified
+𝑛 𝑛
+orthogonalmatrixQ,whoseblockscorrespondtotheeigenspacesas- adjacencymatrixW𝑢𝑛𝑖𝑓𝑖𝑒𝑑 ∈R𝑛×𝑛aredefinedas:
+sociatedwithrepeatedeigenvalues,suchthatU′ =PUQand
+(cid:40)
+Tgft(X′,U′⊤,3)=Tgft(X,U⊤,3)×3Q⊤. (14) W𝑢𝑛𝑖𝑓𝑖𝑒𝑑(𝑖,𝑗)= 1
+0
+i
+o
+f
+th
+𝒙ˆ
+e
+𝑗
+r
+∈
+w
+N
+ise
+𝑘
+,
+𝑛 (𝒙ˆ 𝑖)or𝒙ˆ 𝑖 ∈N𝑘𝑛 (𝒙ˆ 𝑗), (18)
+foll 2 o . w G in T g R e R qu a a n l k ity St h a o b ld il s i : ty:Underthesimplespectrumcondition,the w 𝒙ˆ
+𝑖
+h b e a re se N d 𝑘 o 𝑛 n (𝒙ˆ t 𝑖 h ) e d E e u n c o l t i e d s ea th n e d s i e st t a o n f c 𝑘 e 𝑛 in ne t a h r e es jo t i n n e t ig fe h a b t o u r r s e o s f pa sa c m e. p B l y e
+∥X′∥
+gft-GTR
+=∥X∥
+gft-GTR
+. (15) employingthenormalizedLaplacianL=I−D−1/2W𝑢𝑛𝑖𝑓𝑖𝑒𝑑D−1/2,
+weobtainthegraphFourierbasisUthrougheigendecomposition.
+TheformalproofisprovidedinAppendixA.1.Byleveragingthis
+permutation-equivarianceproperty,wecanmitigatethesample-
+4.2 Anchor-basedGraphFourierTransform
+ordersensitivityofcurrentTMCframeworks.Wereformulatethe
+FullGFTrequiresO(𝑛2)storageandO(𝑛2)operationspermode-3
+low-ranktensorlearningsub-problembysubstitutingtheFFTcon-
+tube,whiledenseeigendecompositionincursanadditionalO(𝑛3)
+straintwiththeGFT-enhancednorm:
+basis-constructioncost.Toimprovescalability,weintroducethe
+1
+min𝜆∥Z∥ 𝜓 + ∥Z−Y∥2, (16) Anchor-basedGraphFourierTransform(AGFT),whichre-
+gft-GTR 2 𝐹
+Z ducesthetransformcosttoO(𝑛𝑘 𝑎)pertube,with𝑘
+𝑎
+≪𝑛.
+whereYisanauxiliarytensor.Similartotheclassicalframework,
+Definition 4.3. (Anchor-based Graph Fourier Transform,
+thissub-problemisefficientlysolvedbyapplyingSingularValue
+Thresholding(SVT)toeachgraph-spectralsliceY ¯(𝑘) inthegraph- AGFT) Givenaconcatenatedmulti-viewfeaturematrixX𝑢𝑛𝑖𝑓𝑖𝑒𝑑 ∈
+spectraldomain,followedbytheinverseGFT(Algorithm2).Be- R𝑑𝑎𝑙𝑙×𝑛 inEq.(17),letA=[𝒂1 ,...,𝒂𝑘𝑎 ] ∈R𝑑𝑎𝑙𝑙×𝑘𝑎 be𝑘 𝑎 anchors
+causetheGFTbasisadaptstothesamplemanifold,theresulting
+(𝑘
+𝑎
+≪𝑛)obtainedviaanchor-selectionmethods.LetS∈R𝑛×𝑘𝑎 be
+theanchorgraphconstructedfollowingthemethodin[26],where
+low-rankregularizerisbetteralignedwiththeintrinsicdatage-
+ometryandislesslikelytosuppressstructuralcomponentssolely S𝑖𝑗 measuresthesimilaritybetweensample𝒙ˆ 𝑖 andanchor𝒂𝑗 .The
+becauseofarbitrarysampleindexing.Underasimplegraphspec-
+AGFTofatensorX ∈R𝑑×𝑚×𝑛alongthethirddimensionisdefined
+as:
+trum,thespectralslicesdifferonlybysignchanges,preservingtheir
+ranksandsingularvalues.Forrepeatedeigenvalues,theequivari- X ¯ =Tagft(X,U 𝑘 ⊤ 𝑎 ,3)=X×3U 𝑘 ⊤ 𝑎 ∈R𝑑×𝑚×𝑘𝑎, (19)
+anceerrorofthelow-rankmappingisboundedundertheshrinkage whereU𝑘𝑎 ∈R𝑛×𝑘𝑎 istheanchor-basedgraphFourierbasis.Specif-
+conditionsspecifiedinAppendixA.2. ically, let ∆ = diag(S⊤1) ∈ R𝑘𝑎×𝑘𝑎 and D = diag(S1) ∈ R𝑛×𝑛
+========== PAGE 6 ==========
+KDD’27,August01–05,2027,SanJose,CA,USA JintianJi,XingsuLi,andSongheFeng
+bethedegreematrices.Wefirstconstructthenormalizedanchor ImplementationDetails:Toensurearigorouscomparison,
+affinitymatrix:S ˆ =D−1/2S∆−1/2.Then,wecomputetheeigende- weintegratetheGFT-basedtransformintorepresentativeTMC
+compositionofthereducedmatrix:S ˆ⊤S ˆ = VΣ2V⊤,whereVand baselinesbyreplacingtheirsample-modeFFTcomponents.We
+Σcontainthecorrespondingrightsingularvectorsandpositive evaluateourframeworkusingthreegraphconstructionstrategies:a
+singularvalues,respectively.Theanchor-basedgraphFourierbasis 𝑘-nearestneighborgraph(SimG,𝑘
+𝑛
+=10),anadaptivegraph(GMC
+isthenconstructedas:U𝑘𝑎 =S ˆ VΣ−1=D−1/2S∆−1/2VΣ−1. [38]),andanidealgraph(oraclereference).Thesevariantsarere-
+Remark4.4. (PermutationEquivarianceofAGFT)Thepermutation-
+ferredtoasGFT(SimG),GFT(GMC),andGFT(Ideal),respectively.
+equivariance analysis of GFT naturally extends to AGFT under
+WealsoemploytheAGFT(Definition4.3)withanchorsselected
+consistentanchorconstruction.Specifically,whensamplesareper- viaBKHK[30].Thenumberofanchorsissetto𝑘 𝑎 = 2min(𝑐,10),
+where𝑐denotesthenumberofclusters.Furthermore,weinclude
+mutedbyP,thenormalizedanchormatrixsatisfiesS ˆ′ = PS ˆ,up
+anFFT(viewmode)variant[24]thatperformsFFTalongtheview
+toanchor-columnalignment.Iftheretainedsubspacepreserves
+modetospecificallybenchmarkagainstexistingeffortstomitigate
+completesingular-valueblocks,thetruncatedbasessatisfyU′ =
+𝑘𝑎 sample-orderingsensitivity.Maincomparisonresultsareaveraged
+PU𝑘𝑎 Q,whereQisblock-orthogonal.Fordistinctretainedsingu-
+overfiveindependenttrialswithhyperparametersoptimizedvia
+larvalues,Qreducestosignchanges,preservingthesliceranks
+gridsearch.MoredetailsareprovidedinOnlineAppendix[20].
+andsingularvalues.Forrepeatedvalues,thebounded-errorargu-
+mentinAppendixA.2extendsunderthesameassumptionsbecause
+U
+𝑘
+⊤
+𝑎
+U𝑘𝑎 =I.
+5.2 Results
+Remark 4.5. (IntuitiveInterpretationofAGFT)SinceU𝑘𝑎 ∈
+Theresultsofdifferentbaselines(withdifferentvariants)areshown
+R𝑛×𝑘𝑎 is rectangular, AGFT is not an invertible transform over
+theoriginalsamplespace,butatruncatedprojectionontoa𝑘 -
+inTable1,wherethebestandsecond-bestarehighlightedinbold
+𝑎 andunderlined,respectively,excludingtheGFT(Ideal).Basedon
+dimensionalgraph-spectralsubspace.Intuitively,U𝑘𝑎 retainsthe
+theseresults,wemakethefollowingobservations.
+dominantsmoothcomponentscharacterizedbytheanchorgraph,
+whiletheomittedorthogonalcomplementU⊥ isassumedtocontain
+sul
+G
+ts
+e
+r
+n
+e
+e
+v
+r
+e
+a
+a
+l
+l
+S
+th
+u
+a
+p
+t,
+e
+i
+r
+n
+io
+t
+r
+h
+i
+e
+ty
+va
+o
+s
+f
+t
+G
+m
+F
+a
+T
+jo
+o
+ri
+v
+t
+e
+y
+r
+o
+F
+f
+F
+s
+T
+ce
+.
+n
+T
+a
+h
+r
+e
+io
+e
+s
+x
+,
+p
+o
+e
+u
+r
+r
+im
+pr
+e
+o
+n
+p
+ta
+o
+l
+s
+r
+e
+e
+d
+-
+relativelylittlestructuralenergy.Becausethesingular-valueproxi-
+GFT-basedframeworksconsistentlyandsubstantiallyoutperform
+maloperatormapszeromatricestozero,thediscardedcomponents
+thetraditionalFFT-basedframework.Notably,onShuffledMSRCv1,
+remaininactiveduringlow-rankshrinkage.AGFTcantherefore
+GFTimprovestheACCoftheTLSpNMbaselinefrom47.05%to
+be viewed as performing slice-wise low-rank learning within a
+74.48%.Thefundamentalreasonforthisconsistentsuperioritylies
+compactgraph-spectralsubspace.Moreover,itreducestheper-tube
+inthenatureofthetransformbasis.WhilethestandardFFTem-
+costoffullGFTfrom O(𝑛2) to O(𝑛𝑘 𝑎),where𝑘 𝑎 ≪ 𝑛,thereby ploys a fixed trigonometric basis that assumes a rigid, periodic
+improvingscalabilityonlargedatasets.
+structure,ourGFTframeworkleveragesadata-adaptivegraphba-
+sis.Byconstructingagraphthatencapsulatestheintrinsicmanifold
+5 Experiments
+structure,theGFT"aligns"itsspectralatomswiththeunderlying
+5.1 ExperimentalSetup sampleclusters.Consequently,whiletheFFTsuffersfromspectral
+Datasets:Weconductexperimentsoneightbenchmarkdatasets,in- dispersionandthecollapseofthelow-rankpriorwhensample
+cludingMSRCv1,NGs,BBCSport,Caltech101-20,CCV,Caltech101- relationshipsaredisordered,theGFTmaintainsahighlycompact
+all,Aloi-100,andAnimal.Foreachtrial,wegeneratearandom energydistribution,leadingtomorerobustandaccurateclustering.
+permutationofthesampleindicesandapplythesamepermutation LimitationsofFFT(viewmode).PerformingFFTalongthe
+toallviewsandtheground-truthlabels.Thisprocedureremoves viewdimensionavoidssample-ordersensitivity,butitsfixedsi-
+class-contiguousorderingwhilepreservingcross-viewsamplecor- nusoidalbasisisnotadaptedtotheheterogeneousdependencies
+respondenceandtheunderlyingclusteringproblem.Furtherdetails amongviews.AsshowninTable1,itseffectivenessvariescon-
+areprovidedinSectionFoftheOnlineAppendix[20]. siderablyacrossbaselinearchitectures.Forexample,onTLSpNM,
+Baselines:Tocomprehensivelyevaluatetheperformanceofour FFT(viewmode)underperforms+GFT(GMC)by19.53percentage
+GFT-basedframework,webenchmarkitagainstfivestate-of-the- pointsinACC,whereasonASR-ETRityieldsonlya0.22-point
+artTMCmethods.Thesebaselinesrepresentthecurrentfrontierof NMIimprovementovertheoriginalFFTvariant.Theseresultsin-
+FFT-basedlow-ranktensorlearning,includingt-SVD-MVC(IJCV dicate that FFT(view mode) can be effective in some cases, but
+2018)[41],TLSpNM(TPAMI2023)[15],ASR-ETR(ICCV2023) doesnotconsistentlycapturecross-viewdependenciesaswellasa
+[16], ESTMC (TPAMI 2025) [19], and TLRLF4MVC (TPAMI data-adaptivegraph-spectraltransform.
+2025)[26].FurtherdetailsareprovidedinSectionFoftheOnline GraphQualityandtheOracleReference.GFT(Ideal)uses
+Appendix[20]. ground-truthlabelsandservesonlyasanoraclereference,nota
+Evaluation Metrics: To quantitatively assess the clustering practicalunsupervisedcompetitor.Itshighaccuracyillustratesthe
+performance,weadoptfivewidelyrecognizedevaluationmetrics: potentialofinformativegraphsbutisnotanachievablelabel-free
+Accuracy(ACC),NormalizedMutualInformation(NMI),Purity, upperbound.SimGandGMCinsteadconstructgraphswithout
+F-score,andAdjustedRandIndex(ARI).Inadditiontoperformance labels,andtheirdifferingaccuraciesrevealtheinfluenceofgraph
+metrics,wealsorecordtheCPUruntime(includinggraphconstruc- quality.Thisdistinctionmatters:permutationrobustnessfollows
+tion)toevaluatethecomputationalefficiency. fromaconsistentgraph-spectralconstruction,whereasclustering
+========== PAGE 7 ==========
+BreakingthePeriodicityAssumption:RobustTensorialMulti-ViewClusteringviaGraph-SpectralLow-RankLearning KDD’27,August01–05,2027,SanJose,CA,USA
+Table1:Clusteringperformance(mean(std))offivebaselinearchitecturesontheMSRCv1andNGsdatasets.
+ShuffledMSRCv1 ShuffledNGs
+Baselines Variants
+ACC NMI Purity F-score ARI ACC NMI Purity F-score ARI
++FFT 81.43(2.38) 73.35(1.53) 81.81(2.38) 70.82(1.94) 65.99(2.30) 56.36(1.42) 31.48(1.57) 56.44(1.34) 40.61(1.16) 25.40(1.41)
++FFT(viewmode) 86.10(0.21) 77.90(0.50) 86.10(0.21) 75.90(0.28) 71.95(0.33) 99.00(0) 96.52(0) 99.00(0) 98.00(0) 97.51(0)
++GFT(SimG) 88.57(0) 79.33(0) 88.57(0) 78.69(0) 75.52(0) 98.60(0) 95.13(0) 98.60(0) 97.21(0) 96.52(0)
+t-SVD-MVC
++GFT(GMC) 91.90(0) 84.34(0.37) 91.90(0) 84.44(0.04) 81.92(0.04) 98.28(0.11) 94.19(0.38) 98.28(0.11) 96.59(0.22) 95.74(0.27)
++AGFT 88.86(0.43) 80.45(0.44) 88.86(0.43) 79.20(0.76) 75.80(0.90) 92.60(0) 79.37(0) 92.60(0) 85.75(0) 82.30(0)
++GFT(Ideal) 100(0) 100(0) 100(0) 100(0) 100(0) 100(0) 100(0) 100(0) 100(0) 100(0)
++FFT 47.05(3.17) 30.04(2.06) 47.71(2.84) 30.82(1.77) 19.49(2.08) 68.68(1.67) 39.99(1.81) 68.68(1.67) 50.81(1.80) 38.50(2.28)
++FFT(viewmode) 54.95(2.62) 37.79(1.35) 55.14(2.46) 37.10(1.58) 26.75(1.78) 82.24(0.09) 61.22(0.31) 82.24(0.09) 68.50(0.16) 60.63(0.20)
++GFT(SimG) 69.71(0.99) 56.56(1.19) 69.71(0.99) 62.11(0.84) 47.21(1.17) 85.00(0) 67.09(0) 85.00(0) 73.10(0) 66.39(0)
+TLSpNM
++GFT(GMC) 74.48(4.59) 62.76(6.17) 74.86(4.50) 61.02(5.76) 54.57(6.73) 97.56(0.65) 92.23(1.63) 97.56(0.65) 95.20(1.24) 94.01(1.55)
++AGFT 80.10(1.23) 66.56(1.03) 80.10(1.23) 66.36(1.15) 60.85(1.32) 75.00(0) 58.53(0) 75.00(0) 61.84(0) 52.14(0)
++GFT(Ideal) 100(0) 100(0) 100(0) 100(0) 100(0) 99.84(0.09) 99.44(0.31) 99.84(0.09) 99.68(0.18) 99.60(0.22)
++FFT 80.33(0.55) 69.82(1.38) 80.33(0.55) 67.70(2.11) 62.30(1.62) 95.32(0.19) 85.89(0.54) 95.32(0.19) 90.85(0.65) 88.58(0.46)
++FFT(viewmode) 80.29(0.43) 70.04(2.12) 80.29(0.43) 67.88(2.02) 62.59(2.37) 95.80(0) 87.84(0) 95.80(0) 91.78(0) 89.74(0)
++GFT(SimG) 87.81(0.26) 80.03(0.48) 87.81(0.26) 77.58(0.33) 73.85(0.38) 97.16(0.09) 90.79(0.30) 97.16(0.09) 94.39(0.17) 93.00(0)
+ASR-ETR
++GFT(GMC) 91.62(0.26) 83.99(0.50) 91.62(0.26) 83.90(0.41) 81.28(0.48) 98.24(0.09) 94.02(0.23) 98.24(0.09) 96.51(0.17) 95.64(0)
++AGFT 89.05(0) 80.05(0) 89.05(0) 79.07(0) 75.62(0) 90.84(0) 75.56(0) 90.84(0) 82.56(0) 78.21(0)
++GFT(Ideal) 100(0) 100(0) 100(0) 100(0) 100(0) 100(0) 100(0) 100(0) 100(0) 100(0)
++FFT 77.81(1.74) 67.56(2.84) 77.81(1.74) 65.97(1.95) 60.41(2.29) 85.84(0.52) 67.72(0.77) 85.84(0.52) 73.99(1.08) 67.48(1.14)
++FFT(viewmode) 78.29(0.80) 70.23(0.52) 78.29(0.80) 67.28(0.50) 61.97(0.58) 86.44(0.09) 68.59(0.12) 86.44(0.09) 75.07(0.30) 68.64(0.17)
++GFT(SimG) 85.05(1.53) 74.99(1.78) 85.05(1.53) 74.32(1.64) 70.06(1.92) 96.60(0) 89.53(0) 96.60(0) 93.33(0) 91.68(0)
+ESTMC
++GFT(GMC) 88.67(2.72) 79.58(4.08) 88.67(2.72) 78.75(4.75) 75.26(5.55) 98.20(0) 93.92(0) 98.20(0) 96.43(0) 95.54(0)
++AGFT 87.81(0.26) 78.87(0.55) 87.81(0.26) 77.38(0.44) 73.61(0.51) 87.80(0) 71.35(0) 87.80(0) 77.53(0) 71.92(0)
++GFT(Ideal) 100(0) 100(0) 100(0) 100(0) 100(0) 100(0) 100(0) 100(0) 100(0) 100(0)
++FFT 85.24(0) 75.33(0) 85.24(0) 74.60(0) 70.34(0) 88.26(0.19) 70.02(0.72) 88.26(0.19) 78.32(0.34) 72.93(0.42)
++FFT(viewmode) 85.05(0.43) 76.21(0.63) 85.05(0.43) 75.83(1.21) 71.81(1.36) 91.40(0) 77.13(0) 91.40(0) 83.91(0) 79.93(0)
++GFT(SimG) 83.81(2.13) 75.05(0.63) 84.38(0.85) 73.90(0.22) 69.57(0.25) 97.20(0) 91.26(0) 97.20(0) 94.46(0) 93.08(0)
+TLRLF4MVC
++GFT(GMC) 91.90(0) 84.52(0) 91.90(0) 84.48(0) 81.97(0) 98.20(0) 93.92(0) 98.20(0) 96.43(0) 95.54(0)
++AGFT 84.76(0) 76.45(0) 84.76(0) 74.23(0) 69.93(0) 90.80(0) 76.95(0) 90.80(0) 82.86(0) 78.61(0)
++GFT(Ideal) 95.24(0) 90.53(0) 95.24(0) 91.07(0) 89.62(0) 100(0) 100(0) 100(0) 100(0) 100(0)
+Table2:Runtime(mainexecution+graph&basisconstruction)andperformanceofTLRLF4MVCwithdifferenttransforms.
+ShuffledCCV ShuffledAloi-100 ShuffledCaltech101-all ShuffledAnimal
+Methods
+ACC Time(s) ACC Time(s) ACC Time(s) ACC Time(s)
++FFT 26.53 21.55+0 72.08 65.52+0 26.17 110.59+0 19.42 88.09+0
++SimG 27.28 95.67+10.77 74 116.41+25.83 29.1 168.56+17.92 20.53 150.44+37.23
++GMC 28.11 63.75+157.38 75.06 142.09+284.13 28.72 167.91+207.36 21.57 131.58+279.72
++Ideal 65.38 36.7+10.66 82.44 126.91+26.50 65.75 195.85+16.89 68.96 122.93+33.10
++AGFT 26.87 11.68+0.62 75.06 33.17+1.60 30.54 37.98+12.81 20.82 22.48+35.66
+accuracystilldependsonhowfaithfullythegraphreflectssample andFourier-basedmethodsbutalsoprovidesahighlyscalableso-
+relationships. lutionforlarge-scalemulti-viewclustering.
+Efficiency and Scalability of AGFT. As shown in Table 2,
+AGFTachievessubstantiallylowerruntimethanfull-graphGFT 5.3 AblationStudy
+variantsandiscompetitivewithFFTonlarge-scaledatasets.By InfluenceofShuffleRatesonGFT-basedMethods.Toeval-
+reducingthetransformcomplexitypertubefromO(𝑛2)(O(𝑛log𝑛)
+uatetherobustnessofourframeworkagainstdatadisorder,we
+inFFT)toO(𝑛𝑘 𝑎)(𝑘 𝑎 ≪𝑛),AGFTeffectivelyeliminatesthescalabil- conductexperimentswithshuffleratesrangingfrom0to1.As
+itybottleneckoftraditionalGFT.Remarkably,AGFTevensurpasses illustratedinFigure3,withadditionalresultsprovidedinOnline
+FFTinefficiency;forinstance,onCaltech101-all,itreducesmainex- Appendix[20],theperformanceoftheFFT-basedframeworkde-
+ecutiontimefrom110.59sto37.98s—anearly3-foldspeedup—while terioratessharplyasthesampleorderbecomesrandomized;our
+achievingthehighestnon-idealACCof30.54%.Theseresultsdemon- GFT(SimG), GFT(GMC), and AGFT variants exhibit remarkable
+stratethatAGFTnotonlybridgestheefficiencygapbetweengraph stability.Theirclusteringmetricsremainnearlyinvariantasthe
+shufflerateincreases,maintaininganear-constantplateau.This
+========== PAGE 8 ==========
+KDD’27,August01–05,2027,SanJose,CA,USA JintianJi,XingsuLi,andSongheFeng
+empiricallyvalidatesthatthegraph-adaptivebasiseffectivelycap-
+turestheintrinsictopology,makingthespectralrepresentation
+substantiallymorestableundersamplepermutations.
+1
+0.95
+0.9
+0.85
+0.8
+0.750 0.1 0.2 0.3 0.4 0.5 0.6 0.7 0.8 0.9 1
+Shuffle Rate
+)CCA(
+ycaruccA
+gniretsulC
+1
+0.95
+0.9
+0.85
+0.8
+0.75
+0.7
+SimG 0.65
+GMC
+AGFT 0.6
+I F d F e T al 0.55
+0.50 0.1 0.2 0.3 0.4 0.5 0.6 0.7 0.8 0.9 1
+Shuffle Rate
+(a)MSRCv1
+)CCA(
+ycaruccA
+gniretsulC
+1
+0.8
+0.6
+0.4
+0.2
+0 10 20 30 40 50 60
+AC Frequency Index
+SimG
+GMC
+AGFT
+Ideal FFT
+(b)NGs
+Figure3:Influenceofshuffleratesondifferenttransform
+variantswithinthet-SVD-MVCframework.
+SpectralEnergyCompactionAnalysis.Toinvestigatehow
+samplereorderingaffectsthelearnedspectralrepresentation,we
+evaluatedifferentmethodsoverdifferentshuffleratesandanalyze
+theenergyconcentrationofthetransformedtensor.Specifically,the
+CumulativeEnergyRatio(CER)ofthefirst𝐾 non-DCcomponents isdefinedas
+(cid:205)𝐾+1𝐸 CER(𝐾)= 𝑖=2 𝑖, 𝐾 ∈{1,2,...,𝑛−1}, (20) (cid:205)𝑛 𝐸
+𝑖=2 𝑖
+where𝐸 𝑖 =∥Z ¯ (:,:,𝑖)∥2 𝐹 denotestheenergyofthe𝑖-thfrequency
+slice,∥·∥𝐹 istheFrobeniusnorm,andthefirstsliceisexcludedas
+theDCcomponent.AsillustratedinFigure4,withadditionalresults
+providedinOnlineAppendix[20],theCERprofileofFFTchanges
+noticeablyastheshufflerateincreases,indicatingthatitsspectral
+energy allocation is sensitive to the sample order. In particular,
+samplereorderingredistributesenergyacrossabroaderrangeof
+frequencycomponents,weakeningtheconcentrationofenergyin
+theleadingcomponents.Bycontrast,GFT(SimG),GFT(GMC),and
+GFT(Ideal)exhibitsubstantiallymoreconsistentCERcurvesacross
+differentshufflerates.Thisstabilitysuggeststhatgraph-adaptive
+transformsorganizespectralcomponentsaccordingtointrinsic
+samplerelationshipsratherthantheirsequentialindices,thereby
+preservingamoreconsistentenergyrepresentationunderarbitrary
+permutations.
+InfluenceofDifferentTensorTransformBases.Wevisu-
+alize the basis matrices on MSRCv1 (Figure 5) to examine how
+differenttransformsencodesamplerelationships.FortheGFTvari-
+ants,samplecolumnsareorderedbyground-truthlabels,andthe
+first30low-frequencycomponentsareshown.TheFFTbasis(Fig-
+ure5(a))exhibitsfixed,data-independentperiodicpatternsthatare
+notalignedwiththeunderlyingclusters.Asaresult,cluster-related
+variationsmayspreadacrossabroaderspectralrangeratherthan
+concentrateintheleadingcomponents.Incontrast,theGFT-based
+matrices(Figure5(b–d))displayclearblock-wisepatterns,withsev-
+erallow-frequencyvectorsapproximatelyalignedwiththecluster
+structure.Thisalignmentcanconcentratestructuralenergywithin
+acluster-relevantsubspace.AlthoughtheIdealGFTservesasanor-
+aclereference,SimGandGMC(Figure5(b–c))recoverqualitatively
+)REC(
+oitaR
+ygrenE
+evitalumuC
+1
+FFT
+SimG 0.8
+GMC
+Ideal 0.6
+0.4
+0.2
+0 10 20 30 40 50 60
+AC Frequency Index
+(a)MSRCv1
+)REC(
+oitaR
+ygrenE
+evitalumuC
+FFT
+SimG
+GMC
+Ideal
+(b)NGs
+Figure4:ComparisonoftheCumulativeEnergyRatio(CER)
+atshuffleratesof0,0.5,and1,wheredarkercolorsindicate
+highershufflerates.
+similarpatterns,suggestingthatGFTremainsstructure-awareeven
+whenbuiltfromestimatedgraphs.
+Real Part
+20 40
+60
+80 100 120
+140
+160 180 200
+20 40 60 80 100 120 140 160 180 200
+Frequency Index k
+t xednI emiT
+1 GFT Basis Matrix Heatmap (Sorted by Labels)
+0.8 5 0.6
+0.4 10
+0.2 0 15 -0.2
+-0.4 20
+-0.6 25 -0.8
+-1 20 40 60 80 100 120 140 160 180 200
+Sample Index (Grouped by Clusters)
+(a)FFT
+)03<k<0(
+xednI ycneuqerF
+0.3 0.25
+0.2 0.15
+0.1
+0.05
+(b)GFT(SimG)
+GFT Basis Matrix Heatmap (Sorted by Labels)
+5
+10
+15
+20
+25
+20 40 60 80 100 120 140 160 180 200
+Sample Index (Grouped by Clusters)
+)03<k<0(
+xednI
+ycneuqerF
+GFT Basis Matrix Heatmap (Sorted by Labels)
+0.5 0.45 5
+0.4
+0.35 10
+0.3
+0.25 15
+0.2 20
+0.15
+0.1 25 0.05
+0 20 40 60 80 100 120 140 160 180 200
+Sample Index (Grouped by Clusters)
+(c)GFT(GMC)
+)03<k<0(
+xednI
+ycneuqerF
+0.8
+0.7
+0.6
+0.5
+0.4
+0.3
+0.2 0.1
+0
+(d)GFT(Ideal)
+Figure5:Visualizationofthetransformbasismatriceson
+theMSRCv1dataset.
+ComparisonwithOtherTransformations.Toassessthecon-
+tributionofGFT,wereplaceitwiththerandomorthogonalbasis,
+FFT,DCT,andwavelettransformswhilekeepingallothercompo-
+nentsofESTMCunchanged.Bykeepingtheoptimizationframe-
+workandallothersettingsunchanged,thiscontrolledcomparison
+attributesthedifferencessolelytothespectraltransformapplied
+alongthesamplemode.AsshowninTable3,GFTconsistentlyde-
+liversthebestperformanceacrossallfourdatasets.Comparedwith
+FFT,itimprovesACCby7.24,10.76,11.43,and12.39percentage
+points on MSRCv1, NGs, BBCSport, and Caltech101-20, respec-
+tively.Bycontrast,DCTandwaveletgenerallyunderperformFFT,
+suggestingthatreplacingFFTwithanotherfixedtransformdoes
+notconsistentlyimproveclusteringperformanceintheshuffled
+case.TheadvantageofGFTcanbeattributedtoitsdata-adaptive
+========== PAGE 9 ==========
+BreakingthePeriodicityAssumption:RobustTensorialMulti-ViewClusteringviaGraph-SpectralLow-RankLearning KDD’27,August01–05,2027,SanJose,CA,USA
+Table3:ComparisonofdifferenttransformswiththeESTMC [7] YongyongChen,ShuqinWang,ChongPeng,ZhongyunHua,andYicongZhou.
+frameworkonshuffleddatasets(ACC%). 2021. Generalizednonconvexlow-ranktensorapproximationformulti-view
+subspaceclustering.IEEETransactionsonImageProcessing30(2021),4022–4035.
+[8] HaoDai,YangLiu,PengSu,HechengCai,ShudongHuang,andJianchengLv.
+Method MSRCv1 NGs BBCSport Caltech101-20 2024. Multi-viewclusteringbyinter-clusterconnectivityguidedreward.In
+Proceedingsofthe41stInternationalConferenceonMachineLearning.Article390,
++Random 77.62 74.80 80.33 42.46 10pages.
+[9] LeiDeng,Xiao-YangLiu,HaifengZheng,XinxinFeng,andYoujiaChen.2022.
++FFT 77.81 85.84 83.42 41.93
+Graphspectralregularizedtensorcompletionfortrafficdataimputation.IEEE
++GFT(SimG) 85.05 96.60 94.85 54.32 TransactionsonIntelligentTransportationSystems23,8(2022),10996–11010.
++DCT 74.76 69.24 68.64 36.48 [10] MengDing,Jing-HuaYang,Xi-LeZhao,JieZhang,andMichaelKNg.2025.
+Nonconvexlow-ranktensorrepresentationformulti-viewsubspaceclustering
++Wavelet 73.33 74.80 80.33 42.85 withinsufficientobservedsamples.IEEETransactionsonKnowledgeandData
+Engineering37,6(2025),3583–3597.
+[11] LeleFu,ShengHuang,LeiZhang,JinghuaYang,ZibinZheng,ChuanfuZhang,
+basis,whichisconstructedfromthesamplegraphandthusbetter
+andChuanChen.2024.Subspace-contrastivemulti-viewclustering.ACMTrans-
+actionsonKnowledgeDiscoveryfromData18,9(2024),1–35.
+preserves the intrinsic relationships among samples under ran- [12] YuGan,YunningYou,JunjieHuang,SenXiang,ChangTang,WeiHu,andShan
+dompermutations.TheseresultsvalidateGFTasamoresuitable An.2025. Multi-viewclusteringviamulti-stagefusion. IEEETransactionson
+Multimedia27(2025),4571–4583.
+transformforsample-modelow-ranktensorlearning.
+[13] ZhibinGuandSongheFeng.2024.Fromdictionarytotensor:Ascalablemulti-
+viewsubspaceclusteringframeworkwithtripleinformationenhancement.In
+6 Conclusion AdvancesinNeuralInformationProcessingSystems,Vol.37.103545–103573.
+[14] ZhibinGu,ZhendongLi,andSongheFeng.2024.EDISON:Enhanceddictionary-
+In this paper, we investigated the sample-order sensitivity of t- inducedtensorizedincompletemulti-viewclusteringwithGaussianerrorrank
+SVD-basedtensorialmulti-viewclusteringframeworks.Weshowed minimization.InProceedingsofthe41stInternationalConferenceonMachine
+Learning.Article658,20pages.
+theoreticallythatapplyingafixedFourierbasisalongthesample [15] JipengGuo,YanfengSun,JunbinGao,YongliHu,andBaocaiYin.2023.Logarith-
+modedoesnotpreservethespectralrepresentationundergeneric micSchatten-pnormminimizationfortensorialmulti-viewsubspaceclustering.
+samplepermutationsandcanredistributestructuralenergyacross
+IEEETransactionsonPatternAnalysisandMachineIntelligence45,3(2023),3396–
+3410.
+frequencycomponents.Toaddressthisissue,weproposedagraph- [16] JintianJiandSongheFeng.2023.Anchorstructureregularizationinducedmulti-
+spectrallow-ranktensorlearningframeworkthatreplacesthefixed viewsubspaceclusteringviaenhancedtensorrankminimization.InProceedings
+oftheIEEE/CVFInternationalConferenceonComputerVision.19343–19352.
+Fourierbasiswithadata-adaptiveGFTbasis.Wefurtherintroduced
+[17] JintianJiandSongheFeng.2023. High-ordercomplementarityinducedfast
+ananchor-basedvariantthatreducesthetransformcosttoO(𝑛𝑘 𝑎) multi-viewclusteringwithenhancedtensorrankminimization.InProceedingsof
+andimprovesscalability.Experimentsacrossmultipledatasetsand the31stACMInternationalConferenceonMultimedia.328–336.
+[18] JintianJiandSongheFeng.2025. Anchorsbringstabilityandefficiency:Fast
+representativeTMCbaselinesdemonstratethattheproposedgraph- tensorialmulti-viewclusteringonshuffleddatasets.InProceedingsofthe33rd
+basedtransformsaresubstantiallymorerobusttosamplereordering ACMInternationalConferenceonMultimedia.1676–1685.
+[19] JintianJiandSongheFeng.2025.Anchorscrashtensor:Efficientandscalable
+whileachievingcompetitiveorimprovedclusteringperformance.
+tensorialmulti-viewsubspaceclustering.IEEETransactionsonPatternAnalysis
+Theseresultshighlighttheimportanceofrespectingpermutation andMachineIntelligence47,4(2025),2660–2675.
+structurewhenapplyingtransform-domaintensorregularization [20] JintianJi,XingsuLi,andSongheFeng.2026.BreakingthePeriodicityAssumption:
+RobustTensorialMulti-ViewClusteringviaGraph-SpectralLow-RankLearning:
+tounorderedsamples.Thisworkbridgesthegapbetweengraph
+OnlineAppendix.https://github.com/jijintian/GFT-TMVC.OnlineAppendix.
+signalprocessingandtensorlearning,offeringamorerobustand [21] EricKernfeld,MishaKilmer,andShuchinAeron.2015.Tensor–tensorproducts
+scalablefoundationfortheTMCcommunity. withinvertiblelineartransforms.LinearAlgebraAppl.485(2015),545–570.
+[22] JingLi,QuanxueGao,QianqianWang,ChengDeng,andDeyanXie.2024.Label
+learningmethodbasedontensorprojection.InProceedingsofthe30thACM
+Acknowledgments SIGKDDConferenceonKnowledgeDiscoveryandDataMining.1599–1609.
+[23] XuelongLi,HanZhang,RongWang,andFeipingNie.2022.Multiviewclustering:
+Wethanktheanonymousreviewersfortheirconstructivefeedback. Ascalableandparameter-freebipartitegraphfusionmethod.IEEETransactions
+ThisworkwassupportedbytheNaturalScienceFoundationof onPatternAnalysisandMachineIntelligence44,1(2022),330–344.
+[24] JiyuanLiu,XinwangLiu,ChuankunLi,XinhangWan,HaoTan,YiZhang,Weix-
+HebeiProvince(GrantNo.F2025105018).
+uanLiang,QianQu,YuFeng,RenxiangGuan,etal.2025.Large-scalemulti-view
+tensorclusteringwithimplicitlinearkernels.InProceedingsoftheComputer
+References VisionandPatternRecognitionConference.20727–20736.
+[25] XinwangLiu,KeLiang,JunWang,SuyuanLiu,XiangkeWang,andHuaimin
+[1] MargaretaAckerman,ShaiBen-David,andDavidLoker.2010.Towardsproperty- Wang.2026.Twodecadesofmulti-viewclustering:Taxonomy,application,and
+basedclassificationofclusteringparadigms.InAdvancesinNeuralInformation challenge.IEEETransactionsonPatternAnalysisandMachineIntelligence48,3
+ProcessingSystems,Vol.23. (2026),3744–3764.
+[2] MohiuddinAhmed,RaihanSeraj,andSyedMohammedShamsulIslam.2020. [26] ZhenLong,QiyuanWang,YazhouRen,YipengLiu,andCeZhu.2025. TL-
+Thek-meansalgorithm:Acomprehensivesurveyandperformanceevaluation. RLF4MVC:Tensorlow-rankandlow-frequencyforscalablemulti-viewcluster-
+Electronics9,8(2020),1295. ing.IEEETransactionsonPatternAnalysisandMachineIntelligence47,8(2025),
+[3] Jian-FengCai,EmmanuelJCandès,andZuoweiShen.2010. Asingularvalue 6900–6911.
+thresholdingalgorithmformatrixcompletion.SIAMJournalonOptimization20, [27] CanyiLu,JiashiFeng,YudongChen,WeiLiu,ZhouchenLin,andShuichengYan.
+4(2010),1956–1982. 2016.Tensorrobustprincipalcomponentanalysis:Exactrecoveryofcorrupted
+[4] WeiChang,HuiminChen,FeipingNie,RongWang,andXuelongLi.2024.Ten- low-ranktensorsviaconvexoptimization.InIEEEConferenceonComputerVision
+sorizedandcompressedmulti-viewsubspaceclusteringviastructuredconstraint. andPatternRecognition(CVPR).5249–5257.
+IEEETransactionsonPatternAnalysisandMachineIntelligence46,12(2024), [28] CanyiLu,JiashiFeng,YudongChen,WeiLiu,ZhouchenLin,andShuichengYan.
+10434–10451. 2020. Tensorrobustprincipalcomponentanalysiswithanewtensornuclear
+[5] GuoqingChao,ShiliangSun,andJinboBi.2021.Asurveyonmultiviewclustering. norm.IEEETransactionsonPatternAnalysisandMachineIntelligence42,4(2020),
+IEEETransactionsonArtificialIntelligence2,2(2021),146–168. 925–938.
+[6] Man-ShengChen,Chang-DongWang,DongHuang,Jian-HuangLai,andPhilipS [29] TingjinLuo,XiangYaoLi,ZhangqiJiang,ShuanghuiZhang,andDewenHu.2026.
+Yu.2022. Efficientorthogonalmulti-viewsubspaceclustering.InProceedings ESTIM:Efficientandscalabletensorialincompletemulti-viewsemi-supervised
+ofthe28thACMSIGKDDConferenceonKnowledgeDiscoveryandDataMining. classification.InProceedingsofthe32ndACMSIGKDDConferenceonKnowledge
+127–135. DiscoveryandDataMiningV.1.995–1006.
+========== PAGE 10 ==========
+KDD’27,August01–05,2027,SanJose,CA,USA JintianJi,XingsuLi,andSongheFeng
+[30] FeipingNie,JingjingXue,WeizhongYu,andXuelongLi.2024.Fastclusteringwith Thus,PUisanorthogonaleigenvectormatrixofL′.Whenrepeated
+anchorguidance.IEEETransactionsonPatternAnalysisandMachineIntelligence eigenvaluesarepresent,theorthonormalbasiswithineachcorre-
+46,4(2024),1898–1912.
+[31] XiangPan,AndiChen,ChenhuiZhang,JunxiongWang,JieZhou,andWeizeXu.
+spondingeigenspaceisnotunique.SinceU′andPUareorthonor-
+2025.WindturbinebladefaultdetectionbasedongraphFouriertransformand maleigenvectormatricesassociatedwiththesameconsistently
+deeplearning.DigitalSignalProcessing159(2025),105007. orderedeigenvalues,thereexistsablock-diagonalorthogonalma-
+[32] YazhouRen,JunlongKe,ZichenWen,TianyiWu,YangYang,XiaorongPu,
+andLifangHe.2025.Multi-viewgraphclusteringvianode-guidedcontrastive trixQ,withoneblockforeacheigenspace,suchthat
+V
+en
+o
+c
+l.
+o
+2
+d
+6
+in
+7.
+g
+P
+.I
+M
+n
+L
+P
+R
+ro
+,
+c
+5
+e
+1
+e
+4
+d
+2
+in
+1
+g
+–
+s
+5
+o
+1
+f
+4
+t
+3
+h
+5
+e
+.
+42ndInternationalConferenceonMachineLearning, U′ =PUQ. (23)
+[33] AliakseiSandryhailaandJoséMFMoura.2013.Discretesignalprocessingon EachblockofQactsonlywithinaneigenspaceassociatedwiththe
+graphs.IEEETransactionsonSignalProcessing61,7(2013),1644–1656.
+[34] WeiShen,YangYang,andYinanLiu.2022.Multi-viewclusteringforopenknowl- sameeigenvalue;hence,QΛQ⊤=Λ.
+edgebasecanonicalization.InProceedingsofthe28thACMSIGKDDConference UsingX′ =X×3Pandthemode-3productidentity
+onKnowledgeDiscoveryandDataMining.1578–1588.
+[35] DavidIShuman,SunilKNarang,PascalFrossard,AntonioOrtega,andPierre (A×3B)×3C=A×3(CB), (24)
+Vandergheynst.2013. Theemergingfieldofsignalprocessingongraphs:Ex-
+tendinghigh-dimensionaldataanalysistonetworksandotherirregulardomains. weobtain
+[36]
+I
+X
+E
+i
+E
+a
+E
+ol
+S
+i
+i
+S
+g
+u
+n
+n
+a
+,
+l
+R
+P
+u
+ro
+i
+c
+Z
+e
+h
+ss
+u
+in
+,M
+gM
+in
+a
+g
+g
+Y
+a
+a
+z
+n
+in
+g
+e
+,X
+30
+iu
+,3
+ju
+(
+n
+20
+Z
+1
+h
+3
+a
+),
+n
+8
+g
+3
+,
+–
+a
+9
+n
+8
+d
+.
+YuanyanTang.2023.Sliced
+Tgft(X′,U′⊤,3)=X′×3U′⊤=(X×3P)×3(PUQ)⊤
+(25)
+s
+ra
+p
+n
+ar
+k
+se
+m
+g
+in
+ra
+im
+di
+i
+e
+z
+n
+a
+t
+ti
+i
+o
+n
+n
+d
+.
+u
+I
+c
+E
+e
+E
+d
+E
+m
+T
+u
+ra
+lt
+n
+i-
+s
+v
+a
+i
+c
+e
+t
+w
+ion
+su
+s
+b
+o
+s
+n
+p
+K
+ac
+n
+e
+ow
+cl
+l
+u
+e
+s
+d
+t
+g
+e
+e
+ri
+a
+n
+n
+g
+d
+v
+D
+ia
+a
+t
+t
+e
+a
+n
+E
+so
+n
+r
+g
+i
+i
+a
+n
+l
+e
+a
+e
+r
+r
+c
+in
+ta
+g
+n
+3
+g
+5
+e
+,
+n
+7
+t =X×3 (cid:0) Q⊤U⊤P⊤P (cid:1).
+(2023),7483–7496. BecausePisorthogonal,P⊤P=I,andtherefore
+[37] ChuanTang,MiaomiaoLi,JunWang,ChangTang,JiaheJiang,TianyiWang,En
+Zhu,andXinwangLiu.2025.Multi-viewclusteringviahigh-orderbipartitegraph Tgft(X′,U′⊤,3)=X×3 (cid:0) Q⊤U⊤(cid:1) =(cid:0)X×3U⊤(cid:1)×3Q⊤
+learningandtensorlow-rankrepresentation.IEEETransactionsonKnowledge (26)
+andDataEngineering37,11(2025),6521–6534. =Tgft(X,U⊤,3)×3Q⊤.
+[38] HaoWang,YanYang,andBingLiu.2020.GMC:Graph-basedmulti-viewcluster-
+ing.IEEETransactionsonKnowledgeandDataEngineering32,6(2020),1116–1129. Hence,amode-3permutationpreservestheGFTrepresentationup
+[39] ZhongwenWang,XingfengLi,YinghuiSun,QuansenSun,YuanSun,HanLing, toanorthogonalchangeofbasiswithineachrepeated-eigenvalue
+JianDai,andZhenwenRen.2025.TPCH:Tensor-interactedprojectionandcoop- eigenspace.
+erativehashingformulti-viewclustering.InProceedingsoftheAAAIConference
+onArtificialIntelligence,Vol.39.21420–21428. Bycontrast,considerafixedtransformbasisVthatdoesnot
+[40] WeiXia,XiangdongZhang,QuanxueGao,XiaochuangShu,JungongHan,and adapttothesamplepermutation,with
+XinboGao.2022.Multiviewsubspaceclusteringbyanenhancedtensornuclear
+norm.IEEETransactionsonCybernetics52,9(2022),8962–8975. Tfix(X)=X×3V⊤. (27)
+[41] YuanXie,DachengTao,WenshengZhang,YanLiu,LeiZhang,andYanyun
+Qu.2018.Onunifyingmulti-viewself-representationsforclusteringbytensor Afterpermutingthethirdmode,itstransformbecomes
+1
+m
+1
+u
+5
+l
+7
+t
+–
+i-
+1
+ra
+1
+n
+79
+k
+.
+minimization.InternationalJournalofComputerVision126,11(2018),
+Tfix(X×3P)=X×3 (cid:0) V⊤P (cid:1). (28)
+[42] HaonanXin,DanyangWu,JitaoLu,RongWang,FeipingNie,andXuelongLi.
+2025.Multiviewclusteringviablockdiagonalgraphfiltering.IEEETransactions
+SinceVdoesnotadapttoP,thisexpressiongenerallydiffersfrom
+onNeuralNetworksandLearningSystems36,8(2025),14269–14282. X×3V⊤.Therefore,afixedbasissuchastheDFTbasisgenerally
+[43] YesongXu,ShuoChen,JunLi,andJianYang.2025.Asymptotics-awaremulti- producesorder-dependentspectralcoefficientsandspectralenergy
+viewsubspaceclustering.IEEETransactionsonMultimedia27(2025),3650–3663.
+[44] ShengjuYu,ZhibingDong,SiweiWang,XinhangWan,YueLiu,WeixuanLiang, distributions.
+PeiZhang,WenxuanTu,andXinwangLiu.2024. Towardsresource-friendly, ProofofProperty2:AccordingtoDefinition2.2,theGeneral-
+extensibleandstableincompletemulti-viewclustering.InProceedingsofthe41st
+izedTensorRankisdefinedastheaverageofthematrixranksof
+InternationalConferenceonMachineLearning.Article2368,26pages.
+[45] ChangqingZhang,HuazhuFu,SiLiu,GuangcanLiu,andXiaochunCao.2015. thefrontalslicesintheGFTdomain:
+[46] L C C o o h w n a f n - e r g r a e q n n i k n ce g te o n Z n s h o C a r o n c m g o , p n Q u st t i r e n a r g i V n h e i u s d a io m n H u u ( l I , t C i H v C i u V e a w ). z 1 h su 5 u 8 b F 2 sp – u a 1 , c 5 P e 9 e 0 c n l . g u f s e te i r Z in h g u . , In an IE d E X E i I a n o t c e h rn u a n ti C on a a o l . ∥X∥ gft-GTR = 𝑛 1∑︁ 𝑛 rank (cid:16) Tgft(X,U⊤,3)(𝑘) (cid:17) . (29)
+2017. Latentmulti-viewsubspaceclustering.InIEEEConferenceonComputer 𝑘=1
+VisionandPatternRecognition(CVPR).4333–4341. IfLhasasimplespectrum,everyeigenspaceisone-dimensional.
+Consequently,theblock-diagonalorthogonalmatrixQinProperty1
+A AdditionalTheoreticalDetails reducestoadiagonalsignmatrix:
+ProofsofTheorem3.1andProposition3.2,togetherwithsupporting
+Q=diag(𝑠
+1
+,...,𝑠 𝑛), 𝑠
+𝑘
+∈{−1,1}. (30)
+experiments,areprovidedintheOnlineAppendix[20].
+Let X ¯ = Tgft(X,U⊤,3), X ¯′ = Tgft(X′,U′⊤,3). From Prop-
+erty1,
+A.1 ProofofTheorem4.2
+Proof. ProofofProperty1:AccordingtoDefinition4.1,the
+X ¯′ =X ¯ ×3Q⊤. (31)
+GFT-basedtransformiscomputedthroughthemode-3product:
+SinceQ⊤=Qisdiagonal,the𝑘-thfrontalslicesatisfies
+Tgft(X,U⊤,3)=X×3U⊤, (21) X ¯′(𝑘) =𝑠 𝑘X ¯(𝑘), 𝑘 =1,...,𝑛. (32)
+whereU∈R𝑛×𝑛isanorthogonaleigenvectormatrixofL=UΛU⊤. Becausemultiplicationbyanonzeroscalardoesnotchangematrix
+rank,
+ForthepermutedLaplacian,wehave
+L′ =PLP⊤=(PU)Λ(PU)⊤. (22) rank (cid:16) X ¯′(𝑘) (cid:17) =rank (cid:16) X ¯(𝑘) (cid:17) , 𝑘 =1,...,𝑛. (33)
+Summingoverallfrontalslicesanddividingby𝑛gives
+1∑︁ 𝑛 rank (cid:16) X ¯′(𝑘) (cid:17) = 1∑︁ 𝑛 rank (cid:16) X ¯(𝑘) (cid:17) . (34)
+𝑛 𝑛
+𝑘=1 𝑘=1
+========== PAGE 11 ==========
+BreakingthePeriodicityAssumption:RobustTensorialMulti-ViewClusteringviaGraph-SpectralLow-RankLearning KDD’27,August01–05,2027,SanJose,CA,USA
+Therefore, UsingthedefinitioninEq.(38),togetherwithY ¯′ =Y ¯ ×3Q⊤
+∥X′∥
+gft-GTR
+=∥X∥
+gft-GTR
+. (35) andtheorthogonalityofPU,theequivarianceerrorcanbewritten
+Thus,theGTRisinvarianttomode-3permutationsunderthesimple inthegraph-spectraldomainas
+spectrumcondition.Thesameargumentappliestoanyslice-wise Eequiv(Y,P)= (cid:13) (cid:13)𝒟𝜆,𝜓 (cid:0)Y ¯ ×3Q⊤(cid:1)×3Q−𝒟𝜆,𝜓 (cid:0)Y ¯(cid:1)(cid:13) (cid:13)𝐹 . (44)
+ranksurrogatethatdependsonlyonthesingularvaluesofeach
+spectralslice,sincemultiplyingasliceby−1doesnotchangeits Foreachdistincteigenvalue𝜆 ℓ ,defineY ¯ ℓ =Y ¯ (:,:,Iℓ).BecauseQ
+singularvalues. □
+isblockdiagonaland𝒟𝜆,𝜓 actsindependentlyonfrontalslices,the
+errorinEq.(44)decomposesorthogonallyacrosstheeigenspaces:
+A.2 BoundedEquivarianceErrorundera 𝑠
+Non-simpleSpectrum
+E
+e
+2
+quiv
+(Y,P)= ∑︁ 𝜀
+ℓ
+2, (45)
+ℓ=1
+WefurtheranalyzethepermutationbehavioroftheGFT-based where
+low-ranklearningprocedureinAlgorithm2whenthegraphLapla-
+cianhasrepeatedeigenvalues.LetD𝜆,𝜓 denotethematrixspectral 𝜀 ℓ = (cid:13) (cid:13)𝒟𝜆,𝜓 (cid:0)Y ¯ ℓ ×3Qℓ ⊤(cid:1)×3Qℓ −𝒟𝜆,𝜓 (cid:0)Y ¯ ℓ (cid:1)(cid:13) (cid:13)𝐹 . (46)
+shrinkageoperator If𝑟
+ℓ
+=1,thenQℓ =[𝑠 ℓ]with𝑠
+ℓ
+∈{−1,1}.Bysignequivariance,
+D𝜆,𝜓(A)=RProx 𝜓,𝜆/𝑛(Σ)V⊤, (36) 𝒟𝜆,𝜓 (cid:0)𝑠 ℓY ¯ ℓ (cid:1) =𝑠 ℓ𝒟𝜆,𝜓 (cid:0)Y ¯ ℓ (cid:1). (47)
+whereA=RΣV⊤isanSVDofA.Let𝒟𝜆,𝜓 denoteitstensorexten- Since𝑠
+ℓ
+2=1,itfollowsthat
+sionthatappliesD𝜆,𝜓 independentlytoeveryfrontalslice.Givena
+𝜀
+ℓ
+=0, 𝑟
+ℓ
+=1. (48)
+graphFourierbasisU,definetheGFT-basedlow-rankmappingas
+Therefore,onlyeigenspacesassociatedwithrepeatedeigenvalues
+F 𝜆 U ,𝜓 (Y)=𝒟𝜆,𝜓 (cid:0)Y×3U⊤(cid:1)×3U. (37) cancontributetotheequivarianceerror.
+Accordingly,Algorithm2canbewrittenasZ=FU (Y). Wenextbound𝜀 ℓ forℓ ∈R.Addingandsubtracting𝒟𝜆,𝜓(Y ¯ ℓ)×3
+ForapermutationmatrixP,letY′ =Y×3PandU′ 𝜆,𝜓 =PUQ,where Qℓ inEq.(46)andapplyingthetriangleinequalitygive
+Q is the block-diagonal orthogonal matrix induced by the non- 𝜀 ℓ ≤ (cid:13) (cid:13) (cid:2) 𝒟𝜆,𝜓 (cid:0)Y ¯ ℓ ×3Qℓ ⊤(cid:1)−𝒟𝜆,𝜓 (cid:0)Y ¯ ℓ (cid:1)(cid:3) ×3Qℓ (cid:13) (cid:13)𝐹
+(49)
+u ei n g i e q n u s e pa c c h e o s i . c W eo e f d o e r fi t n h e on th o e rm pe a r l m b u as ta e t s io w n i - t e h q in uiv re a p ri e a a n t c e e d- e e r i r g o e r n a v s alue + (cid:13) (cid:13)𝒟𝜆,𝜓 (cid:0)Y ¯ ℓ (cid:1)×3 (cid:0) Qℓ −I𝑟ℓ (cid:1)(cid:13) (cid:13)𝐹 .
+(cid:13) (cid:13)
+SinceQℓ isorthogonalandD𝜆,𝜓 is𝐿
+𝜓
+-Lipschitz,
+Eequiv(Y,P)=(cid:13) (cid:13) F 𝜆 U ,𝜓 ′ (Y×3P)−F 𝜆 U ,𝜓 (Y)×3P(cid:13) (cid:13)𝐹 . (38) (cid:13) (cid:13) (cid:2) 𝒟𝜆,𝜓 (cid:0)Y ¯ ℓ ×3Qℓ ⊤(cid:1)−𝒟𝜆,𝜓 (cid:0)Y ¯ ℓ (cid:1)(cid:3) ×3Qℓ (cid:13) (cid:13)𝐹
+T E th q h a u e t i o t v h r a e e r m c i o a r n r A e c s . e 1 p E . on r ( r d R o in r e ) g p L e g a e r t a te Y p d h - ∈ F E o i R u g 𝑑 r e × i n e 𝑚 r s × p b 𝑛 a as a c e e n s d E s l a n e t t e is Y r f g y ′ y U = B ′ Y o = u × P n 3 U P d Q . f S , o u w r p h p t o e h r s e e e ≤ = (cid:13) (cid:13) 𝐿 𝒟 𝜓 𝜆 (cid:13) (cid:13) , Y 𝜓 ¯ ℓ (cid:0)Y × ¯ 3 ℓ × (cid:0) Q 3 ℓ ⊤ Q − ℓ ⊤(cid:1) I𝑟 − ℓ (cid:1) 𝒟 (cid:13) (cid:13)𝐹 𝜆,𝜓 (cid:0)Y ¯ ℓ (cid:1)(cid:13) (cid:13)𝐹 (50)
+Q=blockdiag(Q1 ,...,Q𝑠)andeachorthogonalblockQℓ ∈R𝑟ℓ×𝑟ℓ ≤𝐿 𝜓 (cid:13) (cid:13)Y ¯ ℓ (cid:13) (cid:13)𝐹 (cid:13) (cid:13)Qℓ −I𝑟ℓ (cid:13) (cid:13)2 .
+actswithintheeigenspaceassociatedwiththedistincteigenvalue𝜆 ℓ. Moreover,becauseD𝜆,𝜓(0)=0,
+L de e fi t n Iℓ e d R en = ot { e ℓ th : e 𝑟 ℓ co > rr 1 e } sp a o s n t d h i e ng se s t p o e f ct r r e a p l e i a n t d e e d x -e s i e g t e , n w v i a t l h u 𝑟 e ℓ ei = ge | n Iℓ sp |, a a c n e d s. (cid:13) (cid:13)𝒟𝜆,𝜓 (cid:0)Y ¯ ℓ (cid:1)(cid:13) (cid:13)𝐹 ≤𝐿 𝜓 (cid:13) (cid:13)Y ¯ ℓ (cid:13) (cid:13)𝐹 . (51)
+LetY ¯ =Y×3U⊤ anddefinethespectralenergycontainedinthe Hence,
+repeated-eigenvalueeigenspacesas (cid:13) (cid:13)𝒟𝜆,𝜓 (cid:0)Y ¯ ℓ (cid:1)×3 (cid:0) Qℓ −I𝑟ℓ (cid:1)(cid:13) (cid:13)𝐹
+(52)
+𝐸 R (Y)= ∑︁(cid:13) (cid:13)Y ¯ (:,:,Iℓ) (cid:13) (cid:13) 2 𝐹 = ∑︁ ∑︁(cid:13) (cid:13) (cid:13) Y ¯(𝑘) (cid:13) (cid:13) (cid:13) 2 𝐹 . (39) Combiningtheseine ≤ qu 𝐿 a 𝜓 li (cid:13) (cid:13) t Y ie ¯ ℓ s (cid:13) (cid:13) y 𝐹 i (cid:13) (cid:13) e Q ld ℓ s −I𝑟ℓ (cid:13) (cid:13)2 .
+ℓ∈R ℓ∈R𝑘∈Iℓ
+AssumethatD𝜆,𝜓(0) =0,thatD𝜆,𝜓 is𝐿 𝜓-Lipschitzcontinuous 𝜀 ℓ ≤2𝐿 𝜓 (cid:13) (cid:13)Y ¯ ℓ (cid:13) (cid:13)𝐹 (cid:13) (cid:13)Qℓ −I𝑟ℓ (cid:13) (cid:13)2 . (53)
+withrespecttotheFrobeniusnorm,andthatitisequivarianttosign AuniformboundfollowsdirectlyfromEq.(46):
+changes:
+D𝜆,𝜓(𝑠A)=𝑠D𝜆,𝜓(A), 𝑠 ∈{−1,1}. (40) 𝜀 ℓ ≤ (cid:13) (cid:13)𝒟𝜆,𝜓 (cid:0)Y ¯ ℓ ×3Qℓ ⊤(cid:1)(cid:13) (cid:13)𝐹 + (cid:13) (cid:13)𝒟𝜆,𝜓 (cid:0)Y ¯ ℓ (cid:1)(cid:13) (cid:13)𝐹
+(54)
+Thenthepermutation-equivarianceerrordefinedinEq.(38)satisfies ≤2𝐿 𝜓 (cid:13) (cid:13)Y ¯ ℓ (cid:13) (cid:13)𝐹 ,
+Eequiv(Y,P)≤2𝐿
+𝜓
+√︁𝐸
+R
+(Y). (41) wheretheorthogonalityofQℓ hasbeenused.Combiningthisuni-
+formboundwithEq.(53)gives
+F if o t r h s e ta g n ra d p a h rd L s a i p n l g a u c l i a a r n v h a a l s ue a s s o im ft- p t l h e r s e p sh ec o t l r d u i m ng , , t 𝐿 h 𝜓 en = R 1. = In ∅ p a a n rt d icular, 𝜀 ℓ ≤2𝐿 𝜓 (cid:13) (cid:13)Y ¯ ℓ (cid:13) (cid:13)𝐹 min(cid:8)1,(cid:13) (cid:13)Qℓ −I𝑟ℓ (cid:13) (cid:13)2 (cid:9). (55)
+Eequiv(Y,P)=0. (42) Finally,substituting(48)and(55)intoEq.(45)yields
+U Pr s o in o g f U . ′ Le = t P Y ¯ U = Q, Y P⊤ × P 3U = ⊤ I, a a n n d d Y t ¯ h ′ e = m ( o Y de × -3 3 p P r ) o × d 3 uc U t ′⊤ id . entity,we Eequiv(Y,P)≤2𝐿 𝜓 (cid:34) ∑︁(cid:13) (cid:13)Y ¯ ℓ (cid:13) (cid:13) 2 𝐹 min (cid:110) 1,(cid:13) (cid:13)Qℓ −I𝑟ℓ (cid:13) (cid:13) 2 2 (cid:111) (cid:35)1/2 (56)
+obtain
+ℓ∈R
+Y ¯′ =(Y×3P)×3(PUQ)⊤=Y×3 (cid:0) Q⊤U⊤P⊤P (cid:1) =Y ¯ ×3Q⊤.
+≤2𝐿
+𝜓
+√︁𝐸
+R
+(Y).
+□
+(43)
+========== PAGE 12 ==========
+KDD’27,August01–05,2027,SanJose,CA,USA JintianJi,XingsuLi,andSongheFeng
+Table4:Clusteringperformance(mean(std))offivebaselinearchitecturesacrossdifferentlow-ranktensorlearningframeworks
+ontheBBCSportandCaltech101-20datasets.
+ShuffledBBCSport ShuffledCaltech101-20
+Baselines Variants
+ACC NMI Purity F-score ARI ACC NMI Purity F-score ARI
++FFT 55.29(5.46) 35.95(5.42) 69.30(4.33) 46.25(4.56) 31.24(5.82) 57.28(1.39) 66.45(0.78) 79.72(1.12) 51.73(0.91) 46.99(1.01)
++FFT(viewmode) 86.21(0) 75.98(0) 86.21(0) 83.32(0) 77.97(0) 56.25(0.89) 67.11(0.49) 80.18(0.74) 50.59(0.85) 45.09(0.89)
++GFT(SimG) 93.20(0) 81.05(0.19) 93.20(0) 86.67(0.18) 82.51(0.10) 53.33(0.49) 65.10(0.62) 80.17(0.79) 44.27(0.63) 38.50(0.65)
+t-SVD-MVC +GFT(GMC) 88.60(0.68) 78.33(1.55) 88.60(0.68) 84.60(1.32) 79.82(1.61) 59.38(1.37) 68.86(0.35) 81.60(0.86) 53.60(0.86) 48.08(0.89)
++AGFT 90.29(0.08) 73.90(0.43) 90.29(0.08) 82.20(0.01) 76.73(0.24) 56.00(0.32) 66.33(0.20) 79.59(0.17) 48.27(0.55) 43.14(0.61)
++GFT(Ideal) 100(0) 100(0) 100(0) 100(0) 100(0) 78.90(1.68) 88.98(1.31) 95.41(0.78) 69.50(1.84) 65.51(1.98)
++FFT 71.86(3.21) 52.10(1.68) 77.00(1.11) 60.99(1.68) 49.95(2.11) 44.17(1.00) 51.13(0.90) 74.95(0.81) 35.80(1.22) 29.92(1.26)
++FFT(viewmode) 76.10(0) 61.94(0.05) 81.25(0.03) 67.23(0.04) 58.01(0.05) 37.31(1.18) 48.76(0.54) 72.51(0.70) 32.82(1.06) 27.01(1.10)
++GFT(SimG) 83.31(0.08) 71.06(0.29) 84.96(0.08) 74.36(0.14) 67.02(0.18) 47.39(2.60) 55.47(1.08) 77.66(0.48) 41.01(2.11) 35.07(2.11)
+TLSpNM +GFT(GMC) 89.34(2.26) 76.33(1.40) 89.34(2.26) 84.22(1.74) 79.33(2.17) 47.60(1.07) 56.58(0.91) 78.07(0.99) 39.81(0.72) 33.96(0.71)
++AGFT 78.97(0.10) 61.23(0.08) 80.15(0.02) 66.42(0.04) 56.72(0.04) 47.50(1.52) 56.89(0.77) 78.09(0.81) 42.02(1.12) 36.35(1.17)
++GFT(Ideal) 99.60(0.08) 98.55(0.23) 99.60(0.08) 99.21(0.16) 98.96(0.21) 65.52(4.36) 77.05(1.77) 92.36(0.99) 57.43(3.55) 52.76(3.46)
++FFT 83.46(0.64) 67.29(1.41) 83.46(0.64) 73.58(3.16) 65.56(3.83) 51.89(0.43) 56.34(0.58) 76.34(1.00) 46.69(1.03) 40.76(1.11)
++FFT(viewmode) 85.11(0) 68.72(0) 85.11(0) 75.52(0) 68.25(0) 51.85(0.55) 56.74(0.80) 77.41(0.55) 45.05(1.45) 38.94(1.51)
++GFT(SimG) 94.63(0.49) 84.15(1.40) 94.63(0.49) 89.19(0.99) 85.73(1.33) 54.12(2.18) 57.73(0.81) 75.14(0.91) 48.05(2.26) 41.26(2.70)
+ASR-ETR
++GFT(GMC) 94.85(0) 85.09(0.01) 94.85(0) 89.72(0.08) 86.50(0.05) 59.72(2.36) 63.28(1.63) 77.21(1.99) 54.78(2.39) 48.22(2.63)
++AGFT 88.35(0.10) 70.64(0.35) 88.35(0.10) 77.64(0.16) 70.25(0.18) 56.89(0.91) 60.20(1.13) 77.66(0.98) 51.18(3.10) 45.14(3.47)
++GFT(Ideal) 100(0) 100(0) 100(0) 100(0) 100(0) 97.52(1.50) 98.37(0.65) 98.12(1.27) 99.22(0.54) 99.07(0.64)
++FFT 83.42(0.85) 64.72(1.62) 83.42(0.85) 71.75(1.38) 63.59(1.75) 41.93(1.17) 51.72(0.74) 75.02(0.73) 35.85(1.39) 30.11(1.43)
++FFT(viewmode) 83.82(0) 64.08(0) 83.82(0) 71.72(0) 63.56(0) 42.08(1.94) 51.55(1.58) 75.24(1.45) 35.95(1.42) 30.24(1.49)
++GFT(SimG) 94.85(0) 85.66(0) 94.85(0) 89.32(0) 86.01(0) 54.32(1.08) 54.95(0.52) 74.73(1.17) 49.85(1.09) 43.64(1.02)
+ESTMC +GFT(GMC) 90.96(3.18) 80.34(3.21) 90.96(3.18) 87.13(1.73) 83.04(2.32) 58.30(2.59) 59.18(2.12) 75.05(2.96) 52.24(3.22) 45.76(3.22)
++AGFT 88.05(0) 71.03(0) 88.05(0) 80.13(0) 74.16(0) 55.55(1.30) 58.33(0.55) 76.96(1.11) 52.83(1.29) 47.19(1.42)
++GFT(Ideal) 100(0) 100(0) 100(0) 100(0) 100(0) 96.68(4.41) 98.57(1.81) 98.04(2.35) 99.27(1.11) 99.13(1.32)
++FFT 75.55(0) 51.53(0) 75.55(0) 63.70(0) 52.87(0) 57.21(1.35) 60.54(2.46) 74.48(2.80) 54.05(2.30) 47.74(2.42)
++FFT(viewmode) 73.35(1.23) 52.35(0) 75.51(0.33) 60.37(0.53) 47.88(1.01) 56.50(0.66) 63.47(0.72) 77.75(0.47) 55.23(0.82) 49.54(0.92)
++GFT(SimG) 81.88(2.71) 75.52(0.48) 84.04(0.49) 76.27(0.93) 67.74(1.24) 57.57(0.90) 59.88(2.37) 73.70(2.66) 54.80(1.23) 48.34(1.69)
+TLRLF4MVC
++GFT(GMC) 84.74(0) 76.24(0) 84.74(0) 78.28(0) 70.22(0) 61.94(0) 65.80(0) 74.10(0) 61.34(0) 54.72(0)
++AGFT 80.33(0) 65.54(0) 80.88(0) 72.10(0) 61.98(0) 60.44(0) 64.51(0) 76.74(0) 57.84(0) 52.11(0)
++GFT(Ideal) 88.79(0) 94.54(0) 88.79(0) 94.91(0) 93.20(0) 88.60(0) 95.24(0) 90.61(0) 97.34(0) 96.82(0)
+Table5:Runtime(mainexecution+graph&basisconstruction)vs.AccuracyofESTMCwithdifferenttransforms.
+ShuffledCCV ShuffledAloi-100 ShuffledCaltech101-all ShuffledAnimal
+Methods
+ACC Time(s) ACC Time(s) ACC Time(s) ACC Time(s)
++FFT 19.23 7.13+0 62.72 50.96+0 26.82 100.93+0 14.82 166.85+0
++SimG 19.75 14.61+10.77 65.13 149.89+25.83 24.14 183.03+17.92 18.33 218.05+37.23
++GMC 26.96 14.08+157.38 63.89 104.32+284.13 25.63 209.99+207.36 19.12 223.90+279.72
++Ideal 96.37 14.9+10.66 88.58 126.53+26.50 88.01 204.11+16.89 100 216.29+33.10
++AGFT 19.98 4.47+0.62 64.89 12.92+1.60 26.19 46.98+12.81 17.21 196.55+35.66
+B AdditionalExperimentalResults Table5furthercomparesESTMCaccuracyandruntimeacross
+Table4reportsadditionalclusteringresultsonshuffledBBCSport fourdatasets,includingbothmainexecutionandgraph/basiscon-
+and Caltech101-20 across five TMC backbones. Overall, graph- struction.AGFTachieveslowertotalruntimethanthefull-graph
+spectraltransformsachievecompetitiveorimprovedperformance GFT variants on all four datasets. On Caltech101-all, AGFT re-
+overFFT,withgainsvaryingacrossbackbonesandgraphconstruc- quires59.79seconds,comparedwith200.95and417.35secondsfor
+tions.Forinstance,GFT(SimG)improvesESTMCaccuracyfrom GFT(SimG)andGFT(GMC),respectively.AlthoughAGFTisnot
+83.42%to94.85%onBBCSport,whileGFT(GMC)increasesaccu- uniformlyfasterthanFFT,itoffersafavorablebalancebetween
+racyfrom41.93%to58.30%onCaltech101-20.Theseresultsfurther computationalefficiencyandclusteringperformance.
+supporttheeffectivenessofgraph-adaptivespectralregularization Detailedexperimentalsettingsandparametersensitivityanaly-
+undersampleshuffling.GFT(Ideal)usesground-truthlabelsandis sesareprovidedinSectionFoftheOnlineAppendix[20].Further
+includedsolelyasanoraclereference. quantitativeresultsandadditionalablationstudiesarepresented
+inSectionsGandH,respectively.

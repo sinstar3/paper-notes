@@ -1,0 +1,472 @@
+\documentclass[UTF8]{ctexart}
+\usepackage{amsmath, amssymb, amsfonts}
+\usepackage{graphicx}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{geometry}
+\usepackage{amsthm}
+\usepackage{algorithm}
+\usepackage{algorithmicx}
+\usepackage{algpseudocode}
+\usepackage{ulem}
+\usepackage{multirow}
+\newtheorem{definition}{定义}[section]  	% 定义环境 “定义”
+\newtheorem{theorem}{定理}[section]   	% 声明定理环境
+\geometry{a4paper, margin=2.5cm}
+\DeclareMathOperator{\fold}{fold}
+\DeclareMathOperator{\bcirc}{bcirc}
+\DeclareMathOperator{\unfold}{unfold}
+\DeclareMathOperator{\rank}{rank}
+\DeclareMathOperator{\Tr}{Tr}
+\DeclareMathOperator{\diag}{diag}
+
+\title{锚点简化计算：一种极简的部分多视图聚类方法}
+\author{}
+\date{}
+
+\begin{document}
+	
+	\maketitle
+	
+	\begin{abstract}
+		过去数十年中，多视图数据聚类受到了越来越多的关注。现有绝大多数研究均假设每个样本完整出现在所有视图中，或至少存在一个视图包含全部样本。但现实场景数据往往存在各视图样本缺失的问题，由此催生了部分多视图聚类这一研究方向。针对该问题，本文提出一种简洁且高效的基于锚点的部分多视图聚类方法（Anchor-based Partial Multi-view Clustering, APMC），该方法借助锚点重构样本间关联以完成聚类任务。APMC方法原理直观、易于工程实现，同时具备清晰的理论逻辑与可靠的实验性能保障。具体实现流程如下：首先依托锚点融合视图内与跨视图相似度，随后在融合后的相似度矩阵上执行谱聚类，得到统一聚类划分结果。与现有部分多视图聚类算法相比，APMC具备三大突出优势：1）基于核相似度可充分挖掘样本间非线性关联；2）非迭代求解框架大幅降低时间复杂度；3）天然支持含负值特征的数据，且可直接扩展至两视图以上场景。本文在五组标准数据集上开展充分对比实验，结果证明APMC性能优于当前主流先进算法。
+	\end{abstract}
+	
+	\textbf{关键词：} 部分多视图聚类; 锚点图; 谱聚类; 多核相似度; 不完整多视图数据
+	
+	\section{引言}
+	
+	近年来，多视图数据学习得到了广泛研究[1-3]。众多聚类模型被相继提出，旨在将来自不同域的无标注数据划分至统一簇结构中[4-7]。然而，真实世界数据普遍存在不完备问题，传统多视图聚类方法会因此性能大幅衰减甚至完全失效。
+	
+	多视图数据的不完备性大致分为两类。第一类是特征层面缺失，即部分样本丢失部分特征维度[8-10]；第二类是样本层面缺失，即部分样本仅存在于部分视图中[11,12]。在工业场景数据中，样本缺失比例甚至可达90\%[13]。除此之外，每个视图都可能存在样本缺失的情况[14-16]，这类场景一般被称为部分多视图数据，在各类实际应用中十分常见[17,18]。
+	
+	MultiNMF[19]等传统完备多视图聚类算法无法适配该场景，因此部分多视图聚类近年来受到越来越多研究者的关注。现有相关工作大多借助矩阵分解挖掘隐空间以实现聚类。PVC[20]是该领域的开创性工作，其采用非负矩阵分解（NMF）与$L_1$稀疏正则项，学习公共隐空间与私有隐空间。IMG[21]结合PVC与流形学习，自适应捕获全部样本的全局结构。MIC[22]基于带$L_{2,1}$正则的加权NMF拓展了MultiNMF模型。DAIMC[23]进一步在MIC基础上引入半非负矩阵分解与$L_{2,1}$正则回归。
+	
+	但上述方法均存在一定缺陷，具体如下：
+	\begin{enumerate}
+		\item 难以捕获样本间非线性关联。这类部分多视图聚类方法均继承矩阵分解的固有局限，仅能开展线性运算，仅可建模样本间线性相关关系，忽略了数据中潜在且有价值的非线性结构。
+		\item 时间开销较高。该类多变量优化问题几乎不存在闭式解，因此必须采用迭代算法求解最优值。多数现有方法在迭代更新变量时涉及矩阵特征分解、矩阵求逆等操作，时间复杂度达到二次甚至三次级别，难以应用于大规模数据集。
+		\item 泛化能力受限。MIC等部分方法无法直接处理特征含负数的数据；PVC、IMG等多数算法仅针对双视图场景设计，难以拓展至多视图任务。前者根源在于NMF仅适用于非负数据，后者则是模型结构专门针对双视图场景定制导致。
+	\end{enumerate}
+	
+	针对上述问题，本文提出一种基于锚点的部分多视图聚类方法（Anchor-based Partial Multi-view Clustering, APMC），利用锚点重构样本间关联用于聚类。本文总结出部分多视图数据的两大核心特性：
+	\begin{enumerate}
+		\item 同时出现在全部视图中的公共样本，可作为桥梁连接仅存在互不重叠视图的样本；
+		\item 带有视图缺失的样本不可直接丢弃，其仍包含对聚类有价值的信息。
+	\end{enumerate}
+	
+	本文所提APMC充分利用上述两点特性，通过锚点融合视图内相似度与跨视图相似度。具体而言，本文将全部视图共有的公共样本作为锚点，搭建不同视图样本之间的关联桥梁，以此解决无公共样本的视图无法直接计算跨视图相似度的难题。基于锚点得到融合相似度矩阵后，对其执行谱聚类，输出统一聚类结果。APMC是一套简洁高效的非迭代式部分多视图聚类方案。大量实验验证，本文APMC整体性能显著优于现有主流算法。
+	
+	相较于现有部分多视图聚类方法，APMC模型概念直观、易于实际部署，同时具备清晰的物理含义与可靠的实验效果保障。本文主要贡献分为四点：
+	\begin{enumerate}
+		\item 构建基于高斯核的样本-锚点相似度，以此搭建跨视图样本间的关联桥梁，有效挖掘数据非线性关系；
+		\item 一步完成视图内与跨视图相似度融合，无需迭代步骤与复杂矩阵运算，大幅降低时间复杂度；
+		\item 提出通用扩展策略，使APMC可直接适配两个以上的部分视图场景，且模型天然支持特征含负数的数据；
+		\item 在五组基准数据集上开展完备实验，验证APMC相较于现有主流部分多视图聚类算法的优越性。
+	\end{enumerate}
+	\section{相关工作}
+	
+	本文研究内容与部分多视图聚类最为相关，下面对现有相关方法进行简要梳理。
+	
+	PVC[20]是该领域的开创性工作，该方法利用跨视图共享样本信息学习公共隐表示，同时借助非负矩阵分解为无对齐样本挖掘私有隐空间。IMG[21]在PVC基础上引入图拉普拉斯项，学习所有视图全部样本的全局结构。GPMVC[24]同样拓展PVC，引入视图专属图拉普拉斯正则项，构建适用于k类部分视图场景的算法。文献[25,26]针对不完整多视图数据学习统一隐表示与投影矩阵。MIC[22]采用加权非负矩阵分解框架并引入$L_{2,1}$正则项；在此基础上，文献[27]设计在线版本OMVC，通过动态权重策略与更快的投影梯度下降算法处理大规模数据。文献[28]提出一种部分多模态稀疏编码框架，挖掘单模态内部与跨模态间的相似结构。Qian等人[29]设计双重约束框架DCNMF，同时引入聚类相似约束与流形保序约束。Gao等人[30]提出IVC算法，基于谱图理论与核对齐原理，可处理超过两个不完整视图的聚类任务。近期，Xu等人[31]通过学习隐空间并完成数据重构，求解部分多视图子空间表示。Yang等人[32]融合数据固有信息与外部监督信息，得到归纳学习器SLIM，可直接用于半监督场景，同时兼容分类与聚类任务。Yang等人[33]将部分多视图聚类建模为稀疏低秩表示问题，联合度量视图内与跨视图关联。Hu与Chen[23]提出基于加权半非负矩阵分解的DAIMC算法，融合PVC与MIC的优势，能够处理含负值特征的数据，同时支持多视图拓展。
+	
+	\section{所提方法框架}
+	\subsection{符号说明与问题定义}
+	若无特殊说明，斜体非加粗字母$(k,K,\dots)$代表标量；小写粗体字母$(\boldsymbol{x},\dots)$代表向量；大写粗体字母$(\boldsymbol{X},\dots)$代表矩阵。$\boldsymbol{I}$为对应维度的单位矩阵，$\boldsymbol{1}$为适配长度的全1向量。
+	
+	为方便阐述且不失一般性，本节以双视图场景为例进行说明。针对部分多视图数据，本文沿用文献[20]的数据划分方式，将原始数据拆分为$\{\boldsymbol{X}^{(1,2)},\boldsymbol{X}^{(1)},\boldsymbol{X}^{(2)}\}$，其中$\boldsymbol{X}^{(1,2)} \in \mathbb{R}^{n_{c} \times(d_{1}+d_{2})}$、$\boldsymbol{X}^{(1)} \in \mathbb{R}^{n_{1} \times d_{1}}$、$\boldsymbol{X}^{(2)} \in \mathbb{R}^{n_{2} \times d_{2}}$分别表示同时存在于两个视图、仅存在于视图1、仅存在于视图2的样本。视图1、视图2的特征维度分别为$d_1$、$d_2$；$n_c$为两个视图共有样本数量，$n_1$为仅属于视图1的样本数，$n_2$同理。全部样本总数$N=n_{c}+n_{1}+n_{2}$。
+	
+	部分多视图聚类的目标是将上述所有样本划分为$K$个簇，其中簇数量$K$由用户预先给定。
+	
+	\subsection{研究动机与整体框架}
+	如第1节所述，部分多视图数据存在两大核心特征：
+	1) 一方面，同时存在于全部视图的公共样本可充当桥梁，连接仅拥有互不重叠视图的样本；
+	2) 另一方面，存在视图缺失的样本不能直接剔除，其仍能为聚类提供关键信息。
+	
+	基于上述分析，本文希望充分利用两种特性，融合视图内相似度与跨视图相似度用于聚类。幸运的是，基于锚点的相关策略[34,35]为本文提供了可行思路。我们选取全部视图共享的公共样本作为锚点，搭建跨视图样本之间的关联桥梁（详见3.3节），以此解决无公共交集的样本无法直接计算跨视图相似度的难题。利用锚点得到融合相似度矩阵后，再执行谱聚类即可得到统一聚类结果（详见3.4节）。下文将详细介绍本文提出的基于锚点的部分多视图聚类（APMC）方法。
+	
+	\subsection{基于锚点的相似度重构}
+	基于锚点的相似度重构分为两个核心步骤：锚点集构建、基于锚点的相似度矩阵构造。图1展示了该模块的完整流程。
+	\begin{figure}[htbp]
+		\centering
+		\caption{本文APMC方法中基于锚点的相似度重构流程示意图}
+		\label{fig:anchor_recon}
+		\includegraphics[width=0.8\textwidth]{1.PNG}
+	\end{figure}
+	\subsubsection{锚点集构建}
+	对于部分多视图数据，直接估算样本两两相似度存在很大困难：部分样本仅出现在单一视图，无法直接获取两两样本关联信息。受锚点图相关思想启发，本文选取同时存在于两个视图的公共样本作为锚点，锚点数量$l=n_c$。如图1中间子图所示，两个视图交集区域内的样本被选为锚点，以此搭建仅存在互不重叠视图样本之间的关联桥梁。
+	
+	\subsubsection{基于锚点相似度矩阵构造}
+	选定锚点后，构建二分图求解样本与锚点间的相似度，该相似度在部分文献中也被称为截断相似度。随后融合视图内、跨视图相似度，构造统一相似度矩阵。
+	
+	\paragraph{视图内相似度}
+	设第$v$个视图内全部样本集合为$\{\boldsymbol{x}_i^{(v)}\}_{i=1}^{n_c+n_v}$，第$v$个视图下的锚点集合为$\{\boldsymbol{u}_j^{(v)}\}_{j=1}^{l}$。样本$\boldsymbol{x}_i^{(v)}$与锚点$\boldsymbol{u}_j^{(v)}$之间的相似度定义为：
+	\[
+	Z_{ij}^{(v)}=
+	\begin{cases}
+		\displaystyle \frac{\exp\left(-\mathcal{D}^2\left(\boldsymbol{x}_i^{(v)},\boldsymbol{u}_j^{(v)}\right)/\sigma^2\right)}
+		{\displaystyle \sum_{j\in <i>^v}\exp\left(-\mathcal{D}^2\left(\boldsymbol{x}_i^{(v)},\boldsymbol{u}_j^{(v)}\right)/\sigma^2\right)}, & j\in <i>^v \\
+		0, & \text{其他}
+	\end{cases}
+	\]
+	其中$<i>^v$代表样本$\boldsymbol{x}_i^{(v)}$根据距离函数$\mathcal{D}(\boldsymbol{x},\boldsymbol{u})$（如$L_2$距离）筛选出的$m(\ll l)$个最近锚点索引集合。该截断相似度基于高斯核函数$K_\sigma(\cdot)$构造，高斯核定义为$K_\sigma(\boldsymbol{x},\boldsymbol{u})=\exp(-\mathcal{D}^2(\boldsymbol{x},\boldsymbol{u})/\sigma^2)$，不失一般性可将参数$\sigma$固定为1。矩阵$\boldsymbol{Z}^{(v)} \in \mathbb{R}^{(n_c+n_v)\times l}$具备高度稀疏特性，矩阵每行仅存在$m$个非零元素，且每行元素求和等于1。
+	
+	\paragraph{跨视图相似度}
+	我们可构造全部样本与锚点间的截断相似度矩阵$\boldsymbol{Z}=[\tilde{\boldsymbol{Z}};\tilde{\boldsymbol{Z}}^{(1)};\tilde{\boldsymbol{Z}}^{(2)}] \in \mathbb{R}^{N\times l}$，其中$\tilde{\boldsymbol{Z}}^{(v)} \in \mathbb{R}^{n_v\times l} \ (v=1,2)$为$\boldsymbol{Z}^{(v)} \in \mathbb{R}^{(n_c+n_v)\times l}$的后$n_v$行；$\tilde{\boldsymbol{Z}} \in \mathbb{R}^{n_c\times l}$表示公共样本与锚点之间的相似度，该相似度可任选其中一个视图计算。为充分利用两个视图的信息，定义$\tilde{\boldsymbol{Z}}$内每个元素满足$\tilde{Z}_{ij}=\frac{1}{2}(Z_{ij}^{(1)}+Z_{ij}^{(2)})$。图1中矩阵$\boldsymbol{W}^{(1)}$、$\boldsymbol{W}^{(2)}$用于实现跨视图信息融合：若第$i$个样本同时存在于两个视图，则$\boldsymbol{W}^{(1)}$第$i$行权重为$1/2$；若样本仅存在于视图1，则权重为1；若样本仅存在于视图2，则权重为0。$\boldsymbol{W}^{(2)}$可通过相同规则计算得到。
+	
+	文献[35,36]指出，锚点图是邻域图一种高效的低秩近似。基于该结论，我们采用低秩锚点图近似构造双视图部分数据下全部样本的相似度矩阵$\boldsymbol{S} \in \mathbb{R}^{N\times N}$：
+	\[
+	\boldsymbol{S}=\boldsymbol{Z}\boldsymbol{\Lambda}^{-1}\boldsymbol{Z}^T
+	\]
+	其中$\boldsymbol{\Lambda}=\text{diag}(\boldsymbol{Z}^T \boldsymbol{1}) \in \mathbb{R}^{l\times l}$为对角矩阵，$\text{diag}(\cdot)$表示以输入向量元素为对角线构造对角矩阵。
+	
+	相似度矩阵$\boldsymbol{S}$具备三条关键性质：
+	1) 对任意$i,j$满足$S_{ij}\ge0$。由于$\boldsymbol{Z}$所有元素非负，相似度矩阵非负，能够保证最终构造的图拉普拉斯矩阵半正定；
+	2) 稀疏的$\boldsymbol{Z}$会生成稀疏、低秩的$\boldsymbol{S}$，大幅减少不相似样本之间的虚假连接，提升图质量[37]；
+	3) $\boldsymbol{S}$为双随机矩阵，行和与列和均为1，因此对应的图拉普拉斯矩阵可写为$\boldsymbol{L}=\boldsymbol{I}-\boldsymbol{S}$[36]。
+	
+	\subsection{基于融合相似度的谱聚类}
+	得到融合相似度矩阵$\boldsymbol{S}$后，即可开展谱聚类。首先对拉普拉斯矩阵$\boldsymbol{L}$做特征分解，最小化式(2)得到前$K$个最小特征向量，再对特征向量执行$k$均值聚类，输出离散聚类标签。
+	\[
+	\min_{\boldsymbol{F}^T \boldsymbol{F}=\boldsymbol{I}} \mathrm{tr}\left(\boldsymbol{F}^T \boldsymbol{L} \boldsymbol{F}\right) \tag{2}
+	\]
+	式中$\mathrm{tr}(\cdot)$为矩阵迹运算，$\boldsymbol{F} \in \mathbb{R}^{N \times K}$，$K$为聚类簇数。图论中$\boldsymbol{L}=\boldsymbol{D}-\boldsymbol{S}$为拉普拉斯矩阵，对角度矩阵$\boldsymbol{D} \in \mathbb{R}^{N \times N}$满足$D_{ii}=\sum_{j=1}^N S_{ij}$。
+	
+	\textbf{注1：} 直接对$N$阶拉普拉斯矩阵$\boldsymbol{L}$做特征分解的时间复杂度为$O(N^3)$，难以适配大规模数据集。
+	
+	幸运的是，3.3节已证明$\boldsymbol{S}$非负且为双随机矩阵，可推导得到：
+	\[
+	\begin{aligned}
+		\mathrm{diag}(\boldsymbol{S}\boldsymbol{1}) &= \mathrm{diag}\left(\boldsymbol{Z}\boldsymbol{\Lambda}^{-1}\boldsymbol{Z}^T \boldsymbol{1}\right) \\
+		&= \mathrm{diag}\left(\boldsymbol{Z}\boldsymbol{\Lambda}^{-1}\boldsymbol{\Lambda}\boldsymbol{1}\right) \\
+		&= \mathrm{diag}(\boldsymbol{Z}\boldsymbol{1}) \\
+		&= \mathrm{diag}(\boldsymbol{1}) \\
+		&= \boldsymbol{I}.
+	\end{aligned}
+	\]
+	由此可见$\boldsymbol{S}$天然归一化，度矩阵$\boldsymbol{D}=\mathrm{diag}(\boldsymbol{S}\boldsymbol{1})=\boldsymbol{I}$。
+	
+	\textbf{注2：} 此时拉普拉斯矩阵简化为$\boldsymbol{L}=\boldsymbol{I}-\boldsymbol{S}$，式(2)等价于式(4)：
+	\[
+	\max_{\boldsymbol{F}^T \boldsymbol{F}=\boldsymbol{I}} \mathrm{tr}\left(\boldsymbol{F}^T \boldsymbol{S} \boldsymbol{F}\right) \tag{4}
+	\]
+	注意到$\boldsymbol{S}=\boldsymbol{Z}\boldsymbol{\Lambda}^{-1}\boldsymbol{Z}^T=\boldsymbol{Z}\boldsymbol{\Lambda}^{-1/2}\boldsymbol{\Lambda}^{-1/2}\boldsymbol{Z}^T=\boldsymbol{A}\boldsymbol{A}^T$，其中$\boldsymbol{A}=\boldsymbol{Z}\boldsymbol{\Lambda}^{-1/2}$。对$\boldsymbol{A}$做奇异值分解（SVD）：$\boldsymbol{A}=\boldsymbol{P}\boldsymbol{\Sigma}\boldsymbol{Q}^T$，$\boldsymbol{\Sigma} \in \mathbb{R}^{N \times l}$为奇异值矩阵，$\boldsymbol{P}$、$\boldsymbol{Q}$分别为左、右奇异向量矩阵。由此推导：
+	\[
+	\begin{aligned}
+		\boldsymbol{S} &= \boldsymbol{A}\boldsymbol{A}^T \\
+		&= \left(\boldsymbol{P}\boldsymbol{\Sigma}\boldsymbol{Q}^T\right)\left(\boldsymbol{P}\boldsymbol{\Sigma}\boldsymbol{Q}^T\right)^T \\
+		&= \boldsymbol{P}\boldsymbol{\Sigma}\boldsymbol{Q}^T \boldsymbol{Q}\boldsymbol{\Sigma}^T \boldsymbol{P}^T \\
+		&= \boldsymbol{P}\left(\boldsymbol{\Sigma}\boldsymbol{\Sigma}^T\right)\boldsymbol{P}^T.
+	\end{aligned}
+	\]
+	$\boldsymbol{\Sigma}\boldsymbol{\Sigma}^T$是对角矩阵，对角线元素为$\boldsymbol{S}$的全部特征值，$\boldsymbol{P}$的列向量为$\boldsymbol{S}$对应的特征向量，该结论在快速谱聚类文献[38]中已给出证明。为降低计算开销，可对小规模矩阵$\boldsymbol{A}$做SVD获取$\boldsymbol{F}$，替代直接对大矩阵$\boldsymbol{S}$特征分解。
+	
+	另一种高效方案参考文献[35]，对$l \times l$阶小矩阵$\boldsymbol{R}=\boldsymbol{\Lambda}^{-1/2}\boldsymbol{Z}^T \boldsymbol{Z}\boldsymbol{\Lambda}^{-1/2}=\boldsymbol{A}^T \boldsymbol{A}$做特征分解，取前$K$组特征值与特征向量$\{(\boldsymbol{b}_i,\theta_i)\}_{i=1}^K$，满足$1>\theta_1 \ge \dots \ge \theta_K>0$。记$\boldsymbol{\Theta} \in \mathbb{R}^{K \times K}$为特征值对角矩阵，列正交矩阵$\boldsymbol{B}=[\boldsymbol{b}_1,\dots,\boldsymbol{b}_K] \in \mathbb{R}^{l \times K}$存储前$K$个特征向量，则最终所需低维嵌入矩阵$\boldsymbol{F}$为：
+	\[
+	\boldsymbol{F}=\boldsymbol{Z}\boldsymbol{\Lambda}^{-1/2}\boldsymbol{B}\boldsymbol{\Theta}^{-1/2}.
+	\]
+	
+	\begin{algorithm}[H]
+		\caption{基于锚点的部分多视图聚类算法 (APMC)}
+		\textbf{输入:} 部分双视图数据 $\{\boldsymbol{X}^{(1,2)},\boldsymbol{X}^{(1)},\boldsymbol{X}^{(2)}\}$，聚类簇数 $K$，近邻锚点数量 $m$。\\
+		\textbf{输出:} 全部样本聚类标签。\\
+		\begin{algorithmic}[1]
+			\State 初始化锚点集合，构建锚点图并计算样本-锚点相似度矩阵 $\boldsymbol{Z}$；
+			\State 依据 $\boldsymbol{S}=\boldsymbol{Z}\boldsymbol{\Lambda}^{-1}\boldsymbol{Z}^T$ 求解全局融合相似度矩阵；
+			\State 对低维矩阵 $\boldsymbol{R}=\boldsymbol{\Lambda}^{-1/2}\boldsymbol{Z}^T\boldsymbol{Z}\boldsymbol{\Lambda}^{-1/2}$ 特征分解，得到前$K$个特征向量与特征值；
+			\State 计算低维嵌入矩阵 $\boldsymbol{F}=\boldsymbol{Z}\boldsymbol{\Lambda}^{-1/2}\boldsymbol{B}\boldsymbol{\Theta}^{-1/2}$；
+			\State 在嵌入矩阵 $\boldsymbol{F}$ 上执行$k$均值聚类；
+			\State \textbf{输出:} 所有样本的聚类划分标签。
+		\end{algorithmic}
+	\end{algorithm}
+	
+	\subsection{计算复杂度分析}
+	算法1完整概括APMC整体流程，该方法无迭代步骤，计算分为两大阶段，各阶段时间开销如下：
+	
+	第一阶段为基于锚点的相似度重构，生成截断相似度矩阵$\boldsymbol{Z}$的时间复杂度为$O(N l \sum_v d_v)$，其中$l$为锚点总数，$d_v$为第$v$个视图特征维度。
+	
+	第二阶段在融合相似度上执行谱聚类。若直接对$\boldsymbol{L} \in \mathbb{R}^{N \times N}$特征分解，复杂度为$O(N^3)$。借助相似度矩阵$\boldsymbol{S}$的特殊性质，对$\boldsymbol{A} \in \mathbb{R}^{N \times l}$做SVD可将复杂度降至$O(\min\{N l^2,N^2 l\})$；若仅保留前$K$个最大奇异值，复杂度可进一步优化为$O(N K^2)$[39]。若采用对小矩阵$\boldsymbol{R} \in \mathbb{R}^{l \times l}$特征分解的方案，复杂度仅为$O(l^3)$。最后在嵌入矩阵$\boldsymbol{F} \in \mathbb{R}^{N \times K}$上执行$k$均值聚类，迭代$t$次的时间开销为$O(t N K^2)$。
+	
+	\section{多视图扩展方案}
+	本文提出的APMC算法不仅能够处理双视图部分多视图聚类任务，还可以通过分治策略简单扩展至两个以上不完整视图场景。本节以三视图为例介绍完整扩展流程，如图2所示，验证3节提出的APMC模型可直接推广到多视图场景。
+	\begin{figure}[htbp]
+		\centering
+		\caption{三视图部分多视图数据的分治融合锚点相似度重构整体框架}
+		\label{fig:three_view_extend}
+		\includegraphics[width=0.8\textwidth]{2.PNG}
+	\end{figure}
+	\subsection{分治拆分}
+	图2展示了三视图部分多视图数据的全部样本类型：无视图缺失样本、缺失单视图样本、缺失两个视图样本。沿用3.1节问题定义，设三视图场景总样本数量为$N$；$n_c$为同时存在于全部三个视图的样本数量；$n_{12}$代表仅在视图1、视图2中出现的样本，$n_{13}$、$n_{23}$定义同理；$n_v(v=1,2,3)$为仅存在于第$v$个视图的样本。
+	
+	首先将三视图完整任务拆分为三组双视图子任务。为适配双视图锚点相似度构造流程，需要按照样本存在视图的类型重新排列样本。观察图2第三列可以发现，每一组子任务均可等效为标准双视图部分数据形式，并附带一组在当前子任务中缺失的样本。以第一组子任务为例：同时存在于视图1、视图2的样本总数为$n_c+n_{12}$；仅属于视图2的样本为$n_{23}+n_2$；仅属于视图1的样本为$n_{13}+n_1$；剩余$n_3$个样本在该子任务中完全缺失。其余两组子任务可按照相同逻辑分析。
+	
+	\subsection{融合合并}
+	完成三视图任务拆分后，分别为每组双视图子任务构造相似度矩阵，各组子任务的锚点相似度重构流程可并行执行。针对每一组等效双视图子任务，选取同时存在于该两视图的样本作为锚点，分别求解截断相似度矩阵与对应子任务相似度矩阵。
+	
+	为融合三组子任务得到的相似度矩阵，将所有子矩阵对齐至原始样本顺序，得到维度统一的对齐相似度矩阵。为缓解每组子任务中缺失样本带来的偏差，采用加权融合策略拼接全部子矩阵，得到最终全局相似度矩阵$\boldsymbol{S}\in\mathbb{R}^{N\times N}$，具体融合规则如图2所示：浅紫色区域取三组对齐相似度均值，深紫色区域取两组对齐相似度均值，深黑色区域仅存在单一可用相似度。
+	
+	得到全局相似度矩阵后，沿用3.4节的谱聚类流程即可输出统一的多视图聚类结果。
+	\section{实验}
+	本节在一组合成数据集与四组真实数据集上，将本文APMC方法与多种主流对比算法开展对比实验。
+	
+	\subsection{数据集介绍}
+	\subsubsection{合成数据集}
+	该合成数据集来自文献[40]，包含两个视图。每个视图从二元高斯混合模型中随机选取200个样本，共分为2个聚类簇。视图1中两类簇均值分别为$\boldsymbol{\mu}_1^{(1)}=[1,1]$、$\boldsymbol{\mu}_2^{(1)}=[4,2]$；视图2中两类簇均值为$\boldsymbol{\mu}_1^{(2)}=[1,3]$、$\boldsymbol{\mu}_2^{(2)}=[3,1]$。对应的协方差矩阵如下：
+	\[
+	\boldsymbol{\Sigma}_1^{(1)}=
+	\begin{bmatrix}
+		0.3 & 0 \\
+		0 & 0.4
+	\end{bmatrix},\quad
+	\boldsymbol{\Sigma}_2^{(1)}=
+	\begin{bmatrix}
+		0.2 & 0.15 \\
+		0.15 & 0.35
+	\end{bmatrix};
+	\]
+	\[
+	\boldsymbol{\Sigma}_1^{(2)}=
+	\begin{bmatrix}
+		0.25 & -0.05 \\
+		-0.05 & 0.2
+	\end{bmatrix},\quad
+	\boldsymbol{\Sigma}_2^{(2)}=
+	\begin{bmatrix}
+		0.4 & 0.1 \\
+		0.1 & 0.3
+	\end{bmatrix}.
+	\]
+	
+	\subsubsection{真实数据集}
+	1. USPS-MNIST数据集。该数据集融合两种经典手写数字数据集USPS[41]与MNIST[42]。USPS包含9298张16×16尺寸的手写数字图像，共10类；MNIST包含70000张28×28尺寸手写数字图像。两类数据集内相同数字可视为两个不同视图。本文参照文献[40]，每类数字从两个数据集各随机选取50张图像，因此每个视图均包含500个样本。
+	
+	2. Oxford Flowers花卉数据集[43]。数据集包含17类花卉，每类80张图像，提供颜色、形状、纹理三类特征。本文沿用文献[22]的设置，采用颜色特征与形状特征的$\chi^2$距离矩阵作为两个视图。
+	
+	3. 手写数字多特征数据集Digit[44]。数据集包含10类手写数字，每类200个样本，总计2000个样本，提供6组不同特征。参照文献[5,26]，选取76维字符形状傅里叶系数作为视图1，216维轮廓相关特征作为视图2。
+	
+	4. 3Sources新闻数据集[45]。数据来源于BBC、路透社、卫报三家线上新闻平台，共948篇新闻，对应416条独立新闻事件，分为6个主题。其中169条新闻同时出现在三个平台，194条仅存在于两个平台，53条仅单平台收录，天然构成部分多视图数据。
+	
+	\subsection{对比算法}
+	本文选取以下主流算法作为对比基线：
+	\begin{enumerate}
+		\item MultiNMF[19]：基于联合非负矩阵分解学习公共隐空间的完备多视图聚类算法。
+		\item PVC[20]：部分多视图聚类开创性工作，利用共享样本学习公共隐空间，为不重合样本构建私有隐空间。
+		\item MIC[22]：在MultiNMF基础上引入加权非负矩阵分解与$L_{2,1}$正则项。
+		\item IMG[21]：融合PVC与流形学习，自适应捕获全部样本的全局结构信息。
+		\item DAIMC[23]：基于加权半非负矩阵分解并搭配$L_{2,1}$正则回归，同时兼容负值特征与多视图场景。
+	\end{enumerate}
+	另外设置两组简单谱聚类基线：
+	\begin{enumerate}
+		\item SC[C]：将每个样本所有视图特征直接拼接为单向量，构建相似度矩阵后执行谱聚类。
+		\item SC[A]：对每个视图单独计算相似度矩阵，等权平均融合后执行谱聚类。
+	\end{enumerate}
+	
+	\subsection{实验参数设置}
+	3Sources数据集本身天然为部分多视图数据；其余四组原始数据集均为完整多视图数据。本文参照文献[22]构造缺失样本：对完整数据集统一删除等量样本，设置部分数据比例（Partial Data Ratio, PDR）区间为10\%~90\%，间隔20\%；PDR=0\%代表无样本缺失的完整视图场景。缺失样本均匀分布在各个视图，且每个样本至少保留一个视图。
+	
+	MultiNMF无法直接处理不完整数据，实验中采用各视图特征均值填充缺失样本。由于合成数据集、USPS-MNIST、Digit数据集存在负值特征，MultiNMF与MIC无法直接运行，因此先将全部数据缩放至$[0,1]$区间并归一化后再执行上述两种算法。
+	
+	评价指标采用聚类精度ACC与归一化互信息NMI综合衡量性能；每组实验重复20次，输出平均值与标准差。所有对比算法均采用作者公开代码实现，受参数区间与预处理方式影响，部分实验结果可能与原论文存在小幅差异。
+	
+	\subsection{实验结果与分析}
+	图3与表1分别展示不同PDR下合成数据集、四组真实数据集的ACC、NMI指标结果。从曲线与表格数据可得到如下结论：
+	\begin{figure}[htbp]
+		\centering
+		\caption{合成数据集、USPS-MNIST、Flowers、Digit数据集在不同部分数据比例PDR下，各对比算法ACC与NMI性能曲线}
+		\label{fig:pdr_curve}
+		\includegraphics[width=0.8\textwidth]{3.png}
+	\end{figure}
+	\begin{table}[htbp]
+		\centering
+		\caption{3Sources数据集上各算法聚类结果（ACC\%±标准差 / NMI\%±标准差），“-”代表该算法无法处理三视图场景}
+		\label{tab:3sources_result}
+		\resizebox{\textwidth}{!}{
+			\begin{tabular}{c|cccc}
+				& BBC-Guardian & BBC-Reuters & Guardian-Reuters & 3Sources（全部视图）\\
+				\hline
+				MultiNMF & 42.59 ± 1.72 / 37.70 ± 1.44 & 27.00 ± 1.03 / 13.36 ± 0.71 & 40.61 ± 3.76 / 32.34 ± 2.59 & 66.67 ± 2.52 / 52.96 ± 3.59 \\
+				PVC & 61.38 ± 9.28 / 60.64 ± 5.14 & 61.05 ± 5.03 / 49.75 ± 2.75 & 59.65 ± 5.30 / 56.96 ± 2.55 & - \\
+				MIC & 70.95 ± 4.89 / 55.19 ± 2.69 & 42.97 ± 2.74 / 29.93 ± 2.60 & 66.54 ± 3.19 / 57.04 ± 3.01 & 74.64 ± 6.08 / 58.68 ± 6.75 \\
+				IMG & 54.73 ± 1.05 / 44.97 ± 1.24 & 44.77 ± 2.85 / 34.42 ± 2.35 & 54.36 ± 0.65 / 48.96 ± 1.38 & - \\
+				DAIMC & 56.63 ± 7.25 / 50.20 ± 6.06 & 53.25 ± 5.45 / 41.17 ± 3.98 & 55.42 ± 5.11 / 49.32 ± 4.02 & 57.98 ± 8.00 / 46.84 ± 5.64 \\
+				SC[C] & 41.51 ± 0.30 / 23.66 ± 0.16 & 36.89 ± 0.42 / 20.23 ± 0.41 & 35.68 ± 0.48 / 16.97 ± 0.53 & 45.37 ± 0.80 / 24.54 ± 0.59 \\
+				SC[A] & 53.48 ± 0.95 / 33.02 ± 0.27 & 48.29 ± 1.16 / 30.82 ± 0.99 & 50.86 ± 0.63 / 32.92 ± 0.36 & 44.78 ± 0.38 / 27.83 ± 0.61 \\
+				本文APMC & 78.28 ± 1.57 / 63.86 ± 0.61 & 75.27 ± 1.42 / 65.93 ± 0.68 & 74.37 ± 1.49 / 66.20 ± 0.59 & 80.31 ± 1.47 / 68.12 ± 0.65 \\
+			\end{tabular}
+		}
+	\end{table}
+	1. 算法性能变化趋势具有分组相似性：\{MultiNMF, MIC, DAIMC\}、\{PVC, IMG\}、\{SC[C], SC[A]\}三组算法各自性能变化规律相近。原因在于模型框架存在继承关系：MIC基于加权NMF拓展MultiNMF，DAIMC在MIC基础上引入半NMF；IMG在PVC模型中增加流形图拉普拉斯项；SC[C]与SC[A]仅采用两种简单方式融合相似度。
+	
+	2. 随着PDR（缺失样本比例）升高，所有算法聚类性能均出现下降，且APMC相对SC[C]、SC[A]、PVC、IMG的性能优势持续扩大。当数据完整（PDR=0\%）时，所有算法效果均较好，这也证明部分多视图聚类相比传统完备多视图聚类更具挑战性。
+	
+	3. APMC大幅优于SC[C]、SC[A]两组简单基线，说明性能提升来源于本文设计的锚点相似度重构策略，而非基础谱聚类操作本身。
+	
+	4. 在3Sources三视图数据集上，APMC在三组双视图子场景与完整三视图场景下均稳定优于所有对比算法；视图数量从两组增加至三组时，APMC性能进一步提升，验证了该方法拓展至多视图场景的有效性。
+	
+	APMC性能优势根源分析：近邻锚点作为一组基向量表征全部样本，样本-锚点核相似度等价于数据隐表示，内在逻辑与传统矩阵分解类算法学习隐空间的思路相似。二者核心区别在于，APMC借助高斯核能够捕获非线性关联，而对比算法仅能建模线性相关关系。
+	
+	参数敏感性分析：APMC仅存在唯一超参数$m$（近邻锚点数量）。实验设置PDR从0\%至90\%，在Digit数据集上遍历$m\in\{2,4,\dots,14\}$测试性能，结果如图4所示。在较宽取值区间内，APMC的ACC、NMI波动幅度很小，算法对$m$不敏感，调参难度低，其余数据集可观察到相同规律。
+	\begin{figure}[htbp]
+		\centering
+		\caption{Digit数据集上不同缺失比例PDR下，近邻锚点数量$m$对APMC聚类ACC、NMI指标的影响}
+		\label{fig:param_m}
+		\includegraphics[width=0.8\textwidth]{4.PNG}
+	\end{figure}
+	\section{结论与未来工作}
+	本文提出一种简洁高效的基于锚点的部分多视图聚类方法APMC。该方法首先利用锚点构造样本与锚点之间的相似度矩阵，融合视图内相似度与跨视图相似度得到全局统一相似矩阵，最后通过谱聚类得到全部样本的聚类划分结果。本文所提APMC有效解决了现有基于矩阵分解的部分多视图聚类算法存在的各类缺陷。多组对比实验充分验证了该方法相较于当前主流算法的优越性。
+	
+	针对后续研究，存在两个值得深入探索的方向：第一，引入自适应图学习策略[21,46]实现多视图截断相似度的自适应融合；第二，优化模型以更好地适配部分多视图数据中存在的异常值与噪声干扰。例如，可以采用相关熵诱导度量[47,48]与自步学习[49,50]提升模型鲁棒性。
+	
+	\begin{thebibliography}{50}
+		\bibitem[1]{Lahat2015Multimodal}
+		Lahat D, Adali T, Jutten C. Multimodal data fusion: an overview of methods, challenges, and prospects[J]. Proceedings of the IEEE, 2015, 103(9): 1449-1477.
+		
+		\bibitem[2]{Bai2016Smooth}
+		Bai S, Sun S, Bai X, et al. Smooth neighborhood structure mining on multiple affinity graphs with applications to context-sensitive similarity[C]//European Conference on Computer Vision. Springer, 2016: 592-608.
+		
+		\bibitem[3]{Bai2017Ensemble}
+		Bai S, Zhou Z, Wang J, et al. Ensemble diffusion for retrieval[C]//IEEE International Conference on Computer Vision. IEEE, 2017: 774-783.
+		
+		\bibitem[4]{Kumar2011Co-training}
+		Kumar A, Daume H. A co-training approach for multi-view spectral clustering[C]//International Conference on Machine Learning. 2011: 393-400.
+		
+		\bibitem[5]{Kumar2011Co-regularized}
+		Kumar A, Rai P, Daume H. Co-regularized multi-view spectral clustering[C]//Advances in Neural Information Processing Systems. 2011: 1413-1421.
+		
+		\bibitem[6]{Zhang2018Highly}
+		Zhang Z, Liu L, Qin J, et al. Highly-economized multi-view binary compression for scalable image clustering[C]//European Conference on Computer Vision. Springer, 2018: 717-732.
+		
+		\bibitem[7]{Zhang2018Binary}
+		Zhang Z, Liu L, Shen F, et al. Binary multi-view clustering[J]. IEEE Transactions on Pattern Analysis and Machine Intelligence, 2018.
+		
+		\bibitem[8]{Williams2005Analytical}
+		Williams D, Carin L. Analytical kernel matrix completion with incomplete multi-view data[C]//ICML Workshop, 2005.
+		
+		\bibitem[9]{Williams2007Classification}
+		Williams D, Liao X, Xue Y, et al. On classification with incomplete data[J]. IEEE Transactions on Pattern Analysis and Machine Intelligence, 2007, 29(3): 427-436.
+		
+		\bibitem[10]{Dick2008Learning}
+		Dick U, Haider P, Scheffer T. Learning from incomplete data with infinite imputations[C]//International Conference on Machine Learning, 2008: 232-239.
+		
+		\bibitem[11]{Yuan2012Multi-source}
+		Yuan L, Wang Y, Thompson P M, et al. Multi-source learning for joint analysis of incomplete multimodality neuroimaging data[C]//ACM SIGKDD International Conference on Knowledge Discovery and Data Mining, 2012: 1149-1157.
+		
+		\bibitem[12]{Shao2013Clustering}
+		Shao W, Shi X, Yu P S. Clustering on multiple incomplete datasets via collective kernel learning[C]//IEEE International Conference on Data Mining, 2013: 1181-1186.
+		
+		\bibitem[13]{Little2014Statistical}
+		Little R J A, Rubin D B. Statistical analysis with missing data[M]. John Wiley \& Sons, 2014.
+		
+		\bibitem[14]{Xiang2013Multi-source}
+		Xiang S, Yuan L, Fan W, et al. Multi-source learning with block-wise missing data for alzheimer's disease prediction[C]//ACM SIGKDD International Conference on Knowledge Discovery and Data Mining, 2013: 185-193.
+		
+		\bibitem[15]{Xu2015Multi-view}
+		Xu C, Tao D, Xu C. Multi-view learning with incomplete views[J]. IEEE Transactions on Image Processing, 2015, 24(12): 5812-5825.
+		
+		\bibitem[16]{Yang2018Incomplete-data}
+		Yang W, Shi Y, Gao Y, et al. Incomplete-data oriented multiview dimension reduction via sparse low-rank representation[J]. IEEE Transactions on Neural Networks and Learning Systems, 2018.
+		
+		\bibitem[17]{Cai2018Deep}
+		Cai L, Wang Z, Gao H, et al. Deep adversarial learning for multi-modality missing data completion[C]//ACM SIGKDD International Conference on Knowledge Discovery and Data Mining, 2018: 1158-1166.
+		
+		\bibitem[18]{Zheng2018Robust}
+		Zheng W, Zhu X, Zhu Y, et al. Robust feature selection on incomplete data[C]//International Joint Conference on Artificial Intelligence, 2018: 3191-3197.
+		
+		\bibitem[19]{Liu2013Multi-view}
+		Liu J, Wang C, Gao J, et al. Multi-view clustering via joint nonnegative matrix factorization[C]//SIAM International Conference on Data Mining, 2013: 252-260.
+		
+		\bibitem[20]{Li2014Partial}
+		Li S, Jiang Y, Zhou Z. Partial multi-view clustering[C]//AAAI Conference on Artificial Intelligence, 2014: 1968-1974.
+		
+		\bibitem[21]{Zhao2016Incomplete}
+		Zhao H, Liu H, Fu Y. Incomplete multi-modal visual data grouping[C]//International Joint Conference on Artificial Intelligence, 2016: 2392-2398.
+		
+		\bibitem[22]{Shao2015Multiple}
+		Shao W, He L, Yu P S. Multiple incomplete views clustering via weighted NMF with L2,1 regularization[C]//European Conference on Machine Learning and Principles and Practice of Knowledge Discovery in Databases, 2015: 318-334.
+		
+		\bibitem[23]{Hu2018Doubly}
+		Hu M, Chen S. Doubly aligned incomplete multi-view clustering[C]//International Joint Conference on Artificial Intelligence, 2018: 2262-2268.
+		
+		\bibitem[24]{Rai2016Partial}
+		Rai N, Negi S, Chaudhury S, et al. Partial multi-view clustering using graph regularized NMF[C]//International Conference on Pattern Recognition, 2016: 2192-2197.
+		
+		\bibitem[25]{Yin2015Incomplete}
+		Yin Q, Wu S, Wang L. Incomplete multi-view clustering via subspace learning[C]//ACM International Conference on Information and Knowledge Management, 2015: 383-392.
+		
+		\bibitem[26]{Yin2017Unified}
+		Yin Q, Wu S, Wang L. Unified subspace learning for incomplete and unlabeled multi-view data[J]. Pattern Recognition, 2017, 67: 313-327.
+		
+		\bibitem[27]{Shao2016Online}
+		Shao W, He L, Lu C T, et al. Online multi-view clustering with incomplete views[C]//IEEE International Conference on Big Data, 2016: 1012-1017.
+		
+		\bibitem[28]{Zhao2016Partial}
+		Zhao Z, Lu H, Cai D, et al. Partial multi-modal sparse coding via adaptive similarity structure regularization[C]//ACM Multimedia, 2016: 152-156.
+		
+		\bibitem[29]{Qian2016Double}
+		Qian B, Shen X, Gu Y, et al. Double constrained NMF for partial multi-view clustering[C]//International Conference on Digital Image Computing: Techniques and Applications, 2016: 1-7.
+		
+		\bibitem[30]{Gao2016Incomplete}
+		Gao H, Peng Y, Jian S. Incomplete multi-view clustering[C]//International Conference on Intelligent Information Processing, 2016: 245-255.
+		
+		\bibitem[31]{Xu2018Partial}
+		Xu N, Guo Y, Zheng X, et al. Partial multi-view subspace clustering[C]//ACM Multimedia, 2018: 1794-1801.
+		
+		\bibitem[32]{Yang2018Semisupervised}
+		Yang Y, Zhan D, Sheng X, et al. Semisupervised multi-modal learning with incomplete modalities[C]//International Joint Conference on Artificial Intelligence, 2018: 2998-3004.
+		
+		\bibitem[33]{Yang2018Incomplete-data}
+		Yang W, Shi Y, Gao Y, et al. Incomplete-data oriented multiview dimension reduction via sparse low-rank representation[J]. IEEE Transactions on Neural Networks and Learning Systems, 2018.
+		
+		\bibitem[34]{Sa2010Multi-view}
+		Sa V R D, Gallagher P W, Lewis J M, et al. Multi-view kernel construction[J]. Machine Learning, 2010, 79(1): 47-71.
+		
+		\bibitem[35]{Liu2011Hashing}
+		Liu W, Wang J, Kumar S, et al. Hashing with graphs[C]//IEEE International Conference on Computer Vision, 2011: 1-8.
+		
+		\bibitem[36]{Liu2010Large}
+		Liu W, He J, Chang S F. Large graph construction for scalable semi-supervised learning[C]//International Conference on Machine Learning, 2010: 679-686.
+		
+		\bibitem[37]{Zhu2006Semi}
+		Zhu X. Semi-supervised learning literature survey[R]. University of Wisconsin-Madison, 2006.
+		
+		\bibitem[38]{Wang2017Fast}
+		Wang R, Nie F, Yu W. Fast spectral clustering with anchor graph for large hyperspectral images[J]. IEEE Geoscience and Remote Sensing Letters, 2017, 14(11): 2003-2007.
+		
+		\bibitem[39]{Holmes2007Fast}
+		Holmes M, Gray A, Isbell C. Fast svd for large-scale matrices[C]//NIPS Workshop, 2007.
+		
+		\bibitem[40]{Guo2018Partial}
+		Guo J, Zhu W. Partial multi-view outlier detection based on collective learning[C]//AAAI Conference on Artificial Intelligence, 2018: 774-783.
+		
+		\bibitem[41]{Hull1994Database}
+		Hull J J. A database for handwritten text recognition research[J]. IEEE Transactions on Pattern Analysis and Machine Intelligence, 1994, 16(5): 550-554.
+		
+		\bibitem[42]{LeCun1998Gradient}
+		LeCun Y, Bottou L, Bengio Y, et al. Gradient-based learning applied to document recognition[J]. Proceedings of the IEEE, 1998, 86(11): 2278-2324.
+		
+		\bibitem[43]{Nilsback2006Visual}
+		Nilsback M E, Zisserman A. A visual vocabulary for flower classification[C]//IEEE Conference on Computer Vision and Pattern Recognition, 2006: 1447-1454.
+		
+		\bibitem[44]{Jain2000Statistical}
+		Jain A K, Duin R P W, Mao J. Statistical pattern recognition: a review[J]. IEEE Transactions on Pattern Analysis and Machine Intelligence, 2000, 22(1): 4-37.
+		
+		\bibitem[45]{Greene2009Matrix}
+		Greene D, Cunningham P. A matrix factorization approach for integrating multiple data views[C]//European Conference on Machine Learning and Principles and Practice of Knowledge Discovery in Databases, 2009: 423-438.
+		
+		\bibitem[46]{Zhang2018Marginal}
+		Zhang Z, Shao L, Xu Y, et al. Marginal representation learning with graph structure self-adaptation[J]. IEEE Transactions on Neural Networks and Learning Systems, 2018, 29(10): 4645-4659.
+		
+		\bibitem[47]{He2011Maximum}
+		He R, Zheng W, Hu B. Maximum correntropy criterion for robust face recognition[J]. IEEE Transactions on Pattern Analysis and Machine Intelligence, 2011, 33(8): 1561-1576.
+		
+		\bibitem[48]{Guo2016Discriminative}
+		Guo J, Guo Y, Kong X, et al. Discriminative analysis dictionary learning[C]//AAAI Conference on Artificial Intelligence, 2016: 1617-1623.
+		
+		\bibitem[49]{Liang2016Self-paced}
+		Liang J, Li Z, Cao D, et al. Self-paced cross-modal subspace matching[C]//ACM SIGIR Conference on Research and Development in Information Retrieval, 2016: 569-578.
+		
+		\bibitem[50]{Fan2017Self-paced}
+		Fan Y, He R, Liang J, et al. Self-paced learning: an implicit regularization perspective[C]//AAAI Conference on Artificial Intelligence, 2017: 1877-1883.
+	\end{thebibliography}
+
+\end{document}

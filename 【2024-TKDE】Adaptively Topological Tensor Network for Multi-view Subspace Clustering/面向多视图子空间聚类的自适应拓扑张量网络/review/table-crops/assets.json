@@ -1,0 +1,143 @@
+{
+  "source_pdf": "Adaptively Topological Tensor Network for Multi-view Subspace Clustering.pdf",
+  "source_sha256": "7d61229d718059dee770a5e6627c282ddb26bcef3f4b57ce19d652572d719648",
+  "coordinate_system": "displayed-page PDF points, one-based page numbers",
+  "scale": 3.0,
+  "assets": [
+    {
+      "file": "original-table-2.png",
+      "page": 16,
+      "bbox": [
+        130,
+        150,
+        480,
+        632
+      ],
+      "label": "Table 2",
+      "description": "Image reconstruction results of Tucker, TT, TR, FCTN, ATN, ATTN on five images (RSE / Time / Storage Cost)",
+      "width": 1050,
+      "height": 1446,
+      "sha256": "4f24285fc9cbc0fbad411ddde001e93eff57e214e212fef5e7800680654387a9"
+    },
+    {
+      "file": "original-table-3.png",
+      "page": 17,
+      "bbox": [
+        130,
+        120,
+        480,
+        200
+      ],
+      "label": "Table 3",
+      "description": "Real iteration number of TT, TR, FCTN, ATN, ATTN in image reconstruction",
+      "width": 1050,
+      "height": 240,
+      "sha256": "1701aca259e98f72ab9236790379090782f5fe55aee08d33603de4f927ca0fda"
+    },
+    {
+      "file": "original-table-4.png",
+      "page": 17,
+      "bbox": [
+        130,
+        390,
+        480,
+        495
+      ],
+      "label": "Table 4",
+      "description": "Statistics of six multi-view datasets (samples, views, clusters, objective, 5-D tensor size)",
+      "width": 1050,
+      "height": 315,
+      "sha256": "e9ec8c516de4bac1d85b8f41805731e3ec7663bb67028e2455f71b8684d7042d"
+    },
+    {
+      "file": "original-table-5.png",
+      "page": 17,
+      "bbox": [
+        130,
+        505,
+        480,
+        650
+      ],
+      "label": "Table 5",
+      "description": "Clustering results on Yale dataset (lambda=0.5), six metrics",
+      "width": 1050,
+      "height": 435,
+      "sha256": "7d4e23082f6ca11525e67c629cef6df0523d6c23afe392776a1bf4dd9195dfa4"
+    },
+    {
+      "file": "original-table-6.png",
+      "page": 32,
+      "bbox": [
+        130,
+        494,
+        480,
+        650
+      ],
+      "label": "Table 6",
+      "description": "Clustering results on UCI Digits dataset (lambda=0.1), six metrics",
+      "width": 1050,
+      "height": 468,
+      "sha256": "6e56e0b3c8c8bc8d4ed7732f67414a815acee6e9e1c51c3b96d650198a2bbe7d"
+    },
+    {
+      "file": "original-table-7.png",
+      "page": 33,
+      "bbox": [
+        130,
+        132,
+        480,
+        276
+      ],
+      "label": "Table 7",
+      "description": "Clustering results on Reuters dataset (lambda=0.1), six metrics",
+      "width": 1050,
+      "height": 432,
+      "sha256": "95017ec96696211fbe588de56ee0912194d96b4daf5727b6437211366addd362"
+    },
+    {
+      "file": "original-table-8.png",
+      "page": 33,
+      "bbox": [
+        130,
+        309,
+        480,
+        465
+      ],
+      "label": "Table 8",
+      "description": "Clustering results on 100leaves dataset (lambda=0.1), six metrics",
+      "width": 1050,
+      "height": 468,
+      "sha256": "36a7ebdbd2caeb770998e0fc4d8ec224f73ade0d43fbe709a64c5d464ff010b2"
+    },
+    {
+      "file": "original-table-9.png",
+      "page": 33,
+      "bbox": [
+        130,
+        498,
+        480,
+        655
+      ],
+      "label": "Table 9",
+      "description": "Clustering results on Caltech101-7 dataset (lambda=0.01), six metrics",
+      "width": 1050,
+      "height": 471,
+      "sha256": "21f2e75eae87b9b388c2d1e4876c01f41199c1b1946b998a23d976dd15f7d956"
+    },
+    {
+      "file": "original-table-10.png",
+      "page": 34,
+      "bbox": [
+        130,
+        315,
+        480,
+        472
+      ],
+      "label": "Table 10",
+      "description": "Clustering results on MSRCV1 dataset (lambda=0.1), six metrics",
+      "width": 1050,
+      "height": 471,
+      "sha256": "1fd9ebda132fa7c77a6ff3a3968dfcf65e5fa939d63abde55f92a6e85916bc2d"
+    }
+  ]
+}

@@ -1,0 +1,866 @@
+
+========== PAGE 1 ==========
+TheThirty-FifthAAAIConferenceonArtificialIntelligence(AAAI-21)
+Unified Tensor Framework for Incomplete Multi-view Clustering and
+Missing-view Inferring
+JieWen,y1 ZhengZhang,y(cid:3)1,2 ZhaoZhang,(cid:3)3 LeiZhu,4 LunkeFei,5 BobZhang,6 YongXu1,2
+1ShenzhenKeyLaboratoryofVisualObjectDetectionandRecognition,HarbinInstituteofTechnology,Shenzhen,Shenzhen
+518055,China
+2PengChengLaboratory,Shenzhen518055,China
+3SchoolofComputerScienceandInformationEngineering,HefeiUniversityofTechnology,Hefei230006,China
+4SchoolofInformationScienceandEngineering,ShandongNormalUniversity,Jinan250358,China
+5SchoolofComputerScienceandTechnology,GuangdongUniversityofTechnology,Guangzhou510006,China
+6PAMIResearchGroup,Dept.ofComputerandInformationScience,UniversityofMacau,Taipa,Macau
+jiewen pr@126.com,darrenzz219@gmail.com,cszzhang@gmail.com,leizhu0608@gmail.com,flksxm@126.com,
+bobzhang@um.edu.mo,yongxu@ymail.com
+Abstract Wang et al. 2019a; Zhang et al. 2020, 2019). For instance,
+not all webpages are composed of links, images, and texts
+Inthispaper,weproposeanovelmethod,referredtoasin-
+in web document analysis. Clustering on such incomplete
+completemulti-viewtensorspectralclusteringwithmissing-
+multi-viewdataiscalledincompleteMVC(IMVC)(Huand
+view inferring (IMVTSC-MVI) to address the challenging
+Chen2019a;Wenetal.2020).Themissingviewsnotonly
+multi-viewclusteringproblemwithmissingviews.Different
+leadtoinformationloss,butalsoincreasethedifficultiesof
+fromtheexistingmethodswhichcommonlyfocusonexplor-
+ing the certain information of the available views while ig- theexcavationofcomplementaryinformation.Thesefactors
+noring both of the hidden information of the missing views makeIMVCachallengingproblem.
+andtheintra-viewinformationofdata,IMVTSC-MVIseeks ForIMVC,Trivedietal.proposedatwo-stepkernellearn-
+torecoverthemissingviewsandexplorethefullinformation
+ingbasedapproach,whichfirstrecoverstheincompleteker-
+of such recovered views and available views for data clus-
+nelandthenperformsthekernelcanonicalcorrelationanal-
+tering.Inparticular,IMVTSC-MVIincorporatesthefeature
+ysis for clustering (Trivedi et al. 2010). Since this method
+spacebasedmissing-viewinferringandmanifoldspacebased
+needsonecompleteviewasareferenceforthemissingview
+similaritygraphlearningintoaunifiedframework.Insucha
+way,IMVTSC-MVIallowsthesetwolearningtaskstofacil- completion, it is inapplicable to practical applications. In
+itateeachotherandcanwellexplorethehiddeninformation recent years, many more flexible multiple kernel learning
+of the missing views. Moreover, IMVTSC-MVI introduces basedmethodshavebeenproposedtoaddresstheaboveis-
+thelow-ranktensorconstrainttocapturethehigh-ordercor- sue (Liu et al. 2019c,b, 2020, 2019a; Wang et al. 2019b).
+relations of multiple views. Experimental results on several Forinstance,incompletemultiplekernelk-meanswithmu-
+datasetsdemonstratetheeffectivenessofIMVTSC-MVIfor tual kernel completion (IMKKM-IK-MKC) designs a joint
+incompletemulti-viewclustering.
+frameworkforincompletekernelcompletionandclustering
+(Liu et al. 2019c). Besides of these methods, several graph
+Introduction learningandmatrixfactorization(MF)basedmethodshave
+alsobeenproposedforIMVC.Representatively,incomplete
+Multi-viewclustering(MVC)whichattemptstogroupaset
+multi-view spectral clustering with adaptive graph learning
+of data points by adaptively exploring the information of
+(IMVSC AGL) explores the certain self-representation in-
+multiple views without the guidance of label information,
+formationlearnedfromtheavailableinstancestoobtainthe
+haswitnessedgreatdevelopmentinthepastdecades(Yang
+consensus representation (Wen, Xu, and Liu 2020). Differ-
+and Wang 2018; Zhang et al. 2018; Gao et al. 2020; Tang
+ent from the graph learning based methods which transfer
+et al. 2020; Li et al. 2020b; Huang, Kang, and Xu 2020;
+the view missing problem from the feature space to graph
+Zhan et al. 2018). Generally, conventional MVC performs
+space, MF based methods focus on obtaining the consen-
+modellearningandclusteringbasedontheassumptionthat
+susrepresentationsharedbyallviewsfromtheoriginalfea-
+allviewsarefullyobservedandstrictlyaligned.However,it
+ture space. Partial multi-view clustering (PMVC) is one of
+is common that some views are unavailable in many prac-
+the pioneer works, which jointly decomposes all available
+tical applications, which forms incomplete multi-view data
+views into one consensus representation whose uniformity
+(Xu, Tao, and Xu 2015; Liu et al. 2018; Wen et al. 2021;
+is guaranteed by the connections among paired views (Li,
+Jiang,andZhou2014).BasedonPMVC,incompletemulti-
+(cid:3)‘y’ indicates co-first authors; ‘(cid:3)’ indicates the corresponding
+modal grouping (IMG) (Zhao, Liu, and Fu 2016), partial
+authors.
+Copyright(cid:13)c 2021,AssociationfortheAdvancementofArtificial multi-viewsubspaceclustering(Xuetal.2018),andIMVC
+Intelligence(www.aaai.org).Allrightsreserved. via graph regularized matrix factorization (IMVC GRMF)
+10273
+========== PAGE 2 ==========
+(Wen et al. 2019b) seek to improve the clustering perfor- NotationsandPreliminaries
+mance by introducing the manifold structure based graph
+In this paper, the matrix and tensor matrix are denoted by
+constraint.Multipleincompletemulti-viewclustering(MIC) A2Rn1(cid:2)n2 andA2Rn1(cid:2)n2(cid:2)n3,respectively.Thenucle-
+(Shao, He, and Philip 2015), online multi-view clustering arnormofmatrixA2Rm(cid:2)n isdenotedaskAk = P (cid:27) ,
+(OMVC) (Shao et al. 2016), doubly aligned incomplete (cid:3) i i
+where(cid:27) denotestheithsingularvalueofmatrixA.Thel
+i F
+multi-viewclustering(DAIMC)(HuandChen2019a),and q
+normoftensorAisdefinedaskAk = P (A )2,
+one-pass incomplete multi-view clustering (OPIMC) (Hu F i;j;k i;j;k
+andChen2019b)designedmoreflexibleweightedMFbased where A is the (i;j;k)th element. I 2 Rn(cid:2)n denotes
+i;j;k
+models for IMVC, which commonly fill the missing views the identity matrix. The identity tensor is denoted by I 2
+withthecorrespondingaverageinstanceorzerovectorand Rn(cid:2)n(cid:2)n3 whose superdiagnonal elements I
+i;i;i
+= 1 (1 (cid:20)
+then impose the prior view-available information as the di- i (cid:20) min(n;n
+3
+)).ThetransposetensorofA 2 Rn1(cid:2)n2(cid:2)n3
+agonal matrix on the joint matrix factorization. The core isAT 2 Rn2(cid:2)n1(cid:2)n3,whichisthetransposingofallfrontal
+ideaoftheseweightedMFbasedmethodsisalsotoexplore slices.1denotesavectorwhoseelementsareall1.
+the certain paired connections among those aligned views The tensor singular value decomposition operation (t-
+toguaranteethesemanticconsistencyofthecommonrepre- SVD) andtensor nuclearnorm are definedas follows (Wu,
+sentationacrossviews. Lin,andZha2019;Kilmeretal.2013).
+Recently,someIMCmethodsattemptedtosolvetheview Definition 1 (t-SVD): The SVD of tensor A 2
+missing and view unaligned problems by recovering the Rn1(cid:2)n2(cid:2)n3 is defined as: A = U (cid:3) S (cid:3) VT, where U 2
+missing views. For instance, Wen et al. proposed a unified Rn1(cid:2)n1(cid:2)n3 andV 2Rn2(cid:2)n2(cid:2)n3 areorthogonaltensor,i.e.,
+embedding alignment framework (UEAF) based on the or- UT (cid:3) U = U (cid:3) UT = I and VT (cid:3) V = V (cid:3) VT = I.
+thogonalMF(Wenetal.2019a).Twogenerativeadversarial S 2 Rn1(cid:2)n2(cid:2)n3 isaf-diagonaltensorwhoseentirefrontal
+networks (GANs) based deep methods were also proposed slicesarediagonalmatrices.‘*’denotesthe‘t-product’.
+for missing view recovery and IMC (Xu et al. 2019; Wang Definition 2 (t-SVD based tensor nuclear norm): For
+etal.2018).However,thesemethodsareinflexibleandon- a tensor A 2 Rn1(cid:2)n2(cid:2)n3, the t-SVD based tensor nu-
+ly applicable to the special incomplete data, where UEAF clear norm is defined as: kAk = P
+n3 (cid:13)
+(cid:13)A(k)
+(cid:13)
+(cid:13) =
+~ (cid:13) f (cid:13)
+requires that the feature dimensions of all views are larger k=1 (cid:3)
+t
+s
+h
+u
+a
+it
+n
+ab
+th
+le
+e
+t
+c
+o
+lu
+th
+st
+e
+er
+ca
+n
+s
+u
+e
+m
+w
+b
+i
+e
+th
+ra
+s
+n
+u
+d
+ffi
+t
+c
+h
+i
+e
+en
+tw
+tly
+o
+a
+d
+l
+e
+ig
+e
+n
+p
+e
+m
+d
+e
+s
+t
+a
+h
+m
+od
+p
+s
+le
+a
+s
+r
+w
+e
+h
+o
+o
+n
+s
+ly
+e
+min(
+P
+n1;n2)
+P
+n3 (cid:12)
+(cid:12) (cid:12) S f (k)(i;i)
+(cid:12)
+(cid:12) (cid:12) ,whereA f denotesthefastFouri-
+viewsareallfullyobserved. i=1 k=1
+ertransformation(FFT)oftensorAalongthethirddimen-
+(cid:13) (cid:13)
+Recovering the missing views based on the available sion,i.e.,A =fft(A;[];3).(cid:13)A(k)(cid:13) denotesthenuclear
+views is interesting and intuitive to address the IMC prob- f (cid:13) f (cid:13) (cid:3)
+lem. It not only naturally addresses the incomplete prob- norm of the kth frontal slice of tensor A . S(k)(i;i) is the
+f f
+lem, but also has the potential to utilize the hidden infor- ith singular value of A(k) calculated by SVD on A(k), i.e.,
+mation of the missing views to enhance the clustering per- f f
+formance.Tothisend,weproposeanovelmissing-viewre-
+A(k) =U(k)S(k)V(k)T.
+f f f f
+coverybasedIMCframework,calledIMVTSC-MVI,toad-
+dressthechallengingproblemonMVCwithmissingviews. TheProposedMethod
+Specifically, IMVTSC-MVI designs a new low-rank repre-
+Recovering the missing views is significant for addressing
+sentation model to learn the similarity graphs of all views
+the IMC problem. However, it is impossible to obtain rea-
+and recover the missing instances simultaneously. Then, to
+sonable missing views by just borrowing the information
+guaranteethesemanticconsistencyofthemultipleviews,a
+from the other views in the existing methods, especially
+consensusconstraintisimposedonthegraphs.Moreover,a
+for the case with less aligned information among views. If
+tensorconstraintisintroducedtoIMVTSC-MVItoexplore
+we can simultaneously explore the inter-view information
+the high-order correlations of multiple views. By integrat-
+and intra-view information of different views, we may ob-
+ingtheaboveconstraintsintoajointlow-ranktensorlearn-
+tainquitegoodresults.Tothisend,averynewmethod,i.e.,
+ing framework, IMVTSC-MVI can sufficiently explore the
+IMVTSC-MVI, is proposed to infer the missing views and
+inter-view and intra-view information for missing-view re-
+partitiontheincompletemulti-viewdatainthissection.The
+coveryandsimilaritygraphlearning.Themaincontributions
+pipelineofIMVTSC-MVIisshowninFig.1.
+ofthispaperaresummarizedasfollows:
+1) IMVTSC-MVI provides a very novel and effective ModelofIMVTSC-MVI
+modelformissingviewrecoveryandincompletemulti-view
+In fields of clustering, graph learning based methods are
+clustering.
+popular and have received lots of attention in recent years
+2) Different from the existing methods that only explore (Nieetal.2016;WanandMeila2016;Wang,Wu,andKit-
+information across different views, IMVTSC-MVI suffi- tler 2020; Wang et al. 2020b; Xie et al. 2020). For a given
+ciently explores the intra-view and inter-view information set of data points, it seeks to construct the intrinsic graph
+by integrating the consensus graph constraint and tensor whose every element represents a kind of similarity of the
+rankconstraintintotherepresentationbasedgraphlearning correspondingtwopointsforclustering.Inthisbranch,low-
+model. rankrepresentationiswidelyconsideredforobtainingsuch
+10274
+========== PAGE 3 ==========
+x 1 (cid:2)1(cid:3) x n (cid:2)1(cid:3)
+View 1
+View 2
+View l
+Original data Recovered missing views X(cid:2)v(cid:3) E(cid:2)v(cid:3)W(cid:2)v(cid:3)
+…
+View alignment
+x(cid:2)1(cid:3) n
+? ? ? 0 0 0 0 0 0
+? ? ? 0 0 0 0 0 0
+? ? ? ? 0 0 0 0 0
+X(cid:2)v(cid:3)(cid:4)E(cid:2)v(cid:3)W(cid:2)v(cid:3)
+…
+…
+Intra-view Inter-view information
+information Low-rank tensor
+Joint
+learningg
+Graph consistency
+constraint
+Z(cid:2)v(cid:3) (cid:6) Z(cid:2)v(cid:3)(cid:5)1(cid:6) Z(cid:2)j(cid:3) v l j
+View recovery
+Feature space Graph space
+Graph completion
+Figure1:ThepipelineofIMVTSC-MVI.
+agraph(VidalandFavaro2014;Fengetal.2014;Liuetal. isintroducedtoguaranteethatallinstancescanbeconnect-
+2012; Chen, Wu, and Kittler 2020). For multi-view data, a ed with at least one instance. Tensor kZk is constructed
+~
+naive low-rank representation based graph learning model
+by
+(cid:8) Z(v)(cid:9)l
+. Introducing the tensor low-rank constraints
+canbeformulatedasfollows(Zhangetal.2015): v=1
+kZk is beneficial to capture the high-level correlations a-
+~
+X l (cid:13) (cid:13) (cid:16) (cid:17) mong different views (Wu, Lin, and Zha 2019; Xu et al.
+min (cid:13) (cid:13) Z(v)(cid:13) (cid:13) +(cid:21) v B(v) 2020).W(v) 2 Rnv(cid:2)n isapriormatrixdefinedasfollows,
+fZ(v);B(v)gl
+v=1
+(cid:3) (1)
+whichindicatestheviewavailableandmissinginformation
+v=1
+s:t:X(v) =X(v)Z(v)+B(v) ofthevthview:
+whereX(v) 2 Rmv(cid:2)n denotesthesetofdatapointsinthe W(v) = (cid:26) 1; if theithmissinginstanceisx( j v)
+vthview,m denotesthefeaturedimensionofthevthview, i;j 0; otherwise
+v
+n denotes the number of data points. Z(v) 2 Rn(cid:2)n is the (3)
+similarity graph of the vth view to learn. B(v) 2 Rmv(cid:2)n wherex(
+j
+v)denotesthejthinstanceofthevthview.
+denotes the reconstruction errors,
+(cid:0) B(v)(cid:1)
+is a function to In fact, W(v) can be regarded as a mapping matrix to
+simulate different kinds of noises. (cid:21) v > 0 is a penalty pa- transform the recovered missing views E(v) to their corre-
+rametertobalancetheimportanceofthecorrespondingitem. sponding locations in X(v). In this way, X(v) +E(v)W(v)
+This naive model requires all views to be complete. Be- can be regarded as a complete view, with all views being
+sidesthis,itignoresthecomplementaryinformationamong naturallyalignedformulti-viewlearning.
+differentviews.Toaddresstheseissues,weproposethefol-
+Notably,differentviewsnotonlycontaincomplementary
+lowingtensorbasedincompletemulti-viewlow-rankrepre-
+information,butalsosharethesemanticconsistency,where
+sentation model, which seeks to recover the missing views
+such consistency guarantees that all views have the same
+andobtainstheintrinsicgraphsofallviewssimultaneously:
+cluster decision to those data points (Wen et al. 2021; Li
+min X l (cid:18) (cid:21) (cid:13) (cid:13)E(v) (cid:13) (cid:13) 2 +(cid:21) (cid:13) (cid:13)B(v) (cid:13) (cid:13) (cid:19) +kZk e se t m al a . nt 2 i 0 c 2 c 0 o a n ) s . is T t h en er c e y fo in re m , i u t lt i i s -v i i m ew po c r l t u a s n t t er t i o ng p . re T s o er t v h e is s e u n c d h ,
+1(cid:13) (cid:13) 2(cid:13) (cid:13) ~
+fE(v);Z(v);B(v)gl v=1v=1 F 1 weintroduceasemanticconsistencybasedconstraintonthe
+(cid:16) (cid:17) graphs.Asaresult,thefinalmodelisexpressedasfollows:
+s:t:X(v)+E(v)W(v)= X(v)+E(v)W(v) Z(v)+B(v);
+Z(v) >0;diag (cid:16) Z(v) (cid:17) =0;Z(v)1=1 0 (cid:21) 1 (cid:13) (cid:13) (cid:13) E(v) (cid:13) (cid:13) (cid:13) 2 +(cid:21) 2 (cid:13) (cid:13) (cid:13) B(v) (cid:13) (cid:13) (cid:13) 1
+X l B F 1 C
+whereX(v) 2Rmv(cid:2)ndenotesthesetofavailableinstanc ( e 2 s ) fE(v);Z( m v) i ; n B(v)gl v=1v=1 B B @+(cid:21) 3 (cid:13) (cid:13) (cid:13) (cid:13) Z(v)(cid:0) 1 l X l Z(k) (cid:13) (cid:13) (cid:13) (cid:13) 2C C A +kZk ~
+and missing instances of the vth view, in which the miss- (cid:13) (cid:13)
+k=1 F
+ing instances are filled as a zero vector. E(v) 2 Rmv(cid:2)nv s:t:X(v)+E(v)W(v)= (cid:16) X(v)+E(v)W(v) (cid:17) Z(v)+B(v);
+denotes the missing instances to recover, where n is the
+v
+(cid:16) (cid:17)
+number of missing instances in the vth view. Error matrix Z(v) >0;diag Z(v) =0;Z(v)1=1
+B(v) 2 Rmv(cid:2)n is used to compensate the sparse noises.
+(4)
+Nonnegative constraint Z(v) > 0 explicitly enforces the where(cid:21) ,(cid:21) ,and(cid:21) arepositivepenaltyparameters.
+1 2 3
+representation coefficients to be the graph weights that de- IMVTSC-MVI performs the spectral clustering (Elham-
+notethesimilaritydegreeofthecorrespondingtwosamples. ifar and Vidal 2013) on the average graph (i.e., Z(cid:3) =
+diag
+(cid:0) Z(v)(cid:1)
+= 0 is introduced to avoid the negative con- l
+1 P Z(v))toobtainthefinalclusteringresults.
+tributionofsamplesinrepresentingthemselves.Z(v)1 = 1 l
+v=1
+10275
+========== PAGE 4 ==========
+SolutiontoIMTSC-MVI whereH(v) = Y(v)T (cid:0) (cid:22) (cid:0) Y(v)(cid:0)B(v)(cid:1) +C(v)(cid:1) .Then,we
+Alternating direction method of multipliers (ADMM) is cansolvethefollowingproblemtoobtaintheoptimalZ(v):
+adoptedtooptimizethenon-convexproblem(4)(Boydetal.
+(cid:13) (cid:13)2
+2011). To make problem (4) separable, several auxiliary Z(v) = argmin (cid:13)Z(v)(cid:0)Z~(v)(cid:13) (9)
+(cid:13) (cid:13)
+variables (cid:8) P(v)(cid:9)l areintroducedasfollows: Z(v)1=1;Z(v)>0;diag(Z(v))=0 F
+v=1
+0 (cid:21) (cid:13) (cid:13)E(v) (cid:13) (cid:13) 2 +(cid:21) (cid:13) (cid:13)B(v) (cid:13) (cid:13) 1 Theoptimalsolutiontoproblem(9)is(Nieetal.2016):
+1(cid:13) (cid:13) 2(cid:13) (cid:13)
+m (cid:9) in X v= l 1 B B B @+(cid:21) 3 (cid:13) (cid:13) (cid:13) (cid:13) Z(v) F (cid:0) 1 l X l Z(k) (cid:13) (cid:13) (cid:13) (cid:13) 1 2 C C C A +kPk ~ Z i ( ; v j ) = ( (cid:16) Z~ i ( ; v j ) 0 + ; (cid:17) (cid:17) ; i i= 6= j j (10)
+(cid:13) (cid:13) +
+k=1 F
+(cid:16) (cid:17)
+s:t:X(v)+E(v)W(v)= X(v)+E(v)W(v) Z(v)+B(v); where(a)
++
+isafunctiontotransformthenegativeelements
+invectorainto0andpreservethenon-negativeelements.(cid:17)
+(cid:16) (cid:17)
+Z(v) =P(v);Z(v) >0;diag Z(v) =0;Z(v)1=1 iscalculatedas:
+(5) n
+where P 2 Rn(cid:2)n(cid:2)l is a 3-order tensor collected by all (cid:17) = 1 (cid:0) 1 X Z~(v) (11)
+(cid:8) P(v)(cid:9)l
+.(cid:9)=
+(cid:8) E(v);Z(v);B(v);P(v)(cid:9)l
+.
+n(cid:0)1 n(cid:0)1
+j=1;j6=i
+i;j
+v=1 v=1
+TheaugmentedLagrangianfunctionofproblem(5)is:
+Step 2:
+(cid:8) P(v)(cid:9)l
+is obtained by solving the following
+L((cid:9))=kPk + v=1
+~ sub-problem:
+0 (cid:13) (cid:13)2 (cid:13) (cid:13) 1
+B (cid:21) 1 (cid:13) (cid:13) E(v)(cid:13) (cid:13) F +(cid:21) 2 (cid:13) (cid:13) B(v)(cid:13) (cid:13) 1 C n P(v) ol
+B (cid:13) (cid:13)2 C v=1
+X l B B B B B B +(cid:21) 3 (cid:13) (cid:13) (cid:13) (cid:13) Z(v)(cid:0) 1 l k X = l 1 Z(k) (cid:13) (cid:13) (cid:13) (cid:13) F C C C C C C (6) = f a P r ( g v) m gl in kPk ~ + X v= l 1 (cid:22) 2 (cid:13) (cid:13) (cid:13) (cid:13) Z(v)(cid:0)P(v)+ A (cid:22) (v)(cid:13) (cid:13) (cid:13) (cid:13) 2 F
+v=1 B B B+ (cid:22) (cid:13) (cid:13) (cid:13)Y(v)(cid:0)Y(v)Z(v)(cid:0)B(v)+ C(v)(cid:13) (cid:13) (cid:13) 2C C C v=1 (cid:22) (cid:13) (cid:13) A (cid:13) (cid:13) 2
+B B 2 (cid:13) (cid:22) (cid:13) F C C ,P = argminkPk ~ + 2 (cid:13) (cid:13) Z (cid:0)P + (cid:22) (cid:13) (cid:13) (12)
+B
+@ + (cid:22) 2
+(cid:13)
+(cid:13) (cid:13) (cid:13) Z(v)(cid:0)P(v)+ A (cid:22)
+(v)(cid:13)
+(cid:13) (cid:13) (cid:13)
+2 C
+A whereA 2 R
+P
+n(cid:2)n(cid:2)l isatensorcollectedbyal
+F
+l (cid:8) A(v)(cid:9)l .
+F v=1
+Problem (12) is a typical t-SVD based tensor nuclear nor-
+where Y(v) = X(v)+E(v)W(v), (cid:9) denotes the set of al-
+mminimizationproblemandhasthefollowingclosed-form
+l variables to compute, (cid:22) > 0 is a penalty parameter,
+solution(Coates,Ng,andLee2011;Huetal.2016):
+(cid:8) A(v)(cid:9)l
+and
+(cid:8) C(v)(cid:9)l
+are Lagrange multiplier. Then,
+all varia v b = l 1 es can be obta v i = ne 1 d by iteratively solving the cor- P =U (cid:3)’ (cid:22)~ (S)(cid:3)VT (13)
+respondingsub-problemsasfollows(Fangetal.2020;Chen
+where (cid:22)~ = n(cid:22), Z +A/(cid:22) = U (cid:3)S (cid:3)VT is obtained by t-
+etal.2020):
+SVDoperation(Coates,Ng,andLee2011).’ (S)=S(cid:3)J,
+Step 1: Z(v) can be obtained by solving the following (cid:22)~
+whereJ 2Rn(cid:2)l(cid:2)n isadiagonaltensorwhosediagonalel-
+sub-problem:
+ementsintheFourierdomainareexpressedasJ (i;i;j)=
+(cid:16) (cid:17) f
+Z(v) = argmin L Z(v) (7) max (cid:16) 1(cid:0)(cid:22)~ . S(j)(i;i);0 (cid:17) .
+Z(v)1=1;Z(v)>0;diag(Z(v))=0 f
+Step3:E(v)canbeobtainedbyoptimizingthefollowing
+where problem:
+L (cid:16) Z(v) (cid:17) = (cid:22) (cid:13) (cid:13) (cid:13)Y(v)(cid:0)Y(v)Z(v)(cid:0)B(v)+ C(v)(cid:13) (cid:13) (cid:13) 2 E(v) =argminL (cid:16) E(v) (cid:17) (14)
+2 (cid:13) (cid:22) (cid:13) E(v)
+F
++(cid:21) 3 (cid:13) (cid:13) (cid:13) (cid:13) (cid:13) Z(v)(cid:0) 1 l k X = l 1 Z(k) (cid:13) (cid:13) (cid:13) (cid:13) (cid:13) 2 F + (cid:22) 2 (cid:13) (cid:13) (cid:13) (cid:13) Z(v)(cid:0)P(v)+ A (cid:22) (v)(cid:13) (cid:13) (cid:13) (cid:13) 2 F : (cid:21) w 1 h (cid:13) (cid:13) (cid:13) e E re (v L ) (cid:13) (cid:13) (cid:13) (cid:16) 2 E . (v) (cid:17) By = (cid:22) 2 s (cid:13) (cid:13) (cid:13) e Y tt ( i v n ) g (cid:0)Y t ( h v) e Z(v) p (cid:0) ar B tia (v l )+ d C e (cid:22) (v ri ) v (cid:13) (cid:13) (cid:13) a 2 F tiv + e
+By setting the partial derivative @L (cid:0) Z(v)(cid:1)(cid:14) @Z(v) = 0, @L (cid:0) E(v)(cid:1)F(cid:14) @E(v) = 0, we can obtain the following
+wecanobtainthat: closed-formsolutiontoE(v):
+Z~(v) = (cid:18) 2(cid:21) 3 (l(cid:0)1)2 I+(cid:22)I+(cid:22)Y(v)TY(v) (cid:19)(cid:0)1 E(v) =(cid:22)Q(v)R(v)T (cid:16) (cid:22)R(v)R(v)T +2(cid:21) I (cid:17)(cid:0)1 (15)
+l2 1
+0 1 (8)
+@2 l(cid:0) l2 1 (cid:21) 3 X l Z(k)+(cid:22)P(v)(cid:0)A(v)+H(v) A w W h ( e v r ) e (cid:0) Q W (v) (v = )Z X (v ( ) v . )Z(v)(cid:0)X(v)+B(v)(cid:0)C(v)(cid:14) (cid:22),R(v) =
+k=1;k6=v
+10276
+========== PAGE 5 ==========
+Step4:B(v)isupdatedbysolvingtheproblem: Algorithm1:IMVTSC-MVI(solving(4))
+min(cid:21) 2 (cid:13) (cid:13) (cid:13) B(v) (cid:13) (cid:13) (cid:13) 1 + (cid:22) 2 (cid:13) (cid:13) (cid:13) (cid:13) Y(v)(cid:0)Y(v)Z(v)(cid:0)B(v)+ C (cid:22) (v)(cid:13) (cid:13) (cid:13) (cid:13) 2 F I R n m p v u (cid:2) t: n I ) n , c i o n m de p x le m te a m tri u x lti (cid:8) -v W ie ( w v) d (cid:9) a l ta (cid:8) ( X W (v ( ) v (cid:9) ) l v= 2 1 R (X nv (v (cid:2) ) n 2 ),
+(16) v=1
+parameters (cid:21) , (cid:21) , (cid:21) , penalty parameter (cid:22) = 0:01,
+Problem(16)hasthefollowingclosed-formsolution: 1 2 3
+(cid:22) =108,(cid:26)=1:2.
+0
+(cid:16) . (cid:17) Initialization:E(v) =0,B(v) =0,A(v) =0,C(v) =0.
+B(v) =# Y(v)(cid:0)Y(v)Z(v)+C(v) (cid:22) (17)
+(cid:21)2/(cid:22) Z(v) is initialized as the binary KNN-graph constructed
+fromX(v),wheretheelementsassociatedwiththemiss-
+where#istheshrinkageoperator.
+ingviewsaresetas0.
+Step 5: Update multipliers
+(cid:8) A(v)(cid:9)l
+,
+(cid:8) C(v)(cid:9)l
+and whilenotconvergeddo
+v=1 v=1
+parameter(cid:22)asfollows:
+1.Updatevariables
+(cid:8) Z(v)(cid:9)l
+using(10);
+(cid:16) (cid:17) v=1
+A(v) =A(v)+(cid:22) Z(v)(cid:0)P(v) (18) 2.Updatevariables (cid:8) P(v)(cid:9)l using(13);
+v=1
+(cid:16) (cid:17) 3.Updatevariables
+(cid:8) E(v)(cid:9)l
+using(15);
+C(v) =C(v)+(cid:22) Y(v)(cid:0)Y(v)Z(v)(cid:0)B(v) (19)
+4.Updatevariables
+(cid:8) B(v)(cid:9) v l =1
+using(17);
+v=1
+(cid:22)=min((cid:22)(cid:26);(cid:22)
+0
+) (20)
+5.Updatevariables
+(cid:8) A(v)(cid:9)l
+,
+(cid:8) C(v)(cid:9)l
+,and(cid:22)us-
+v=1 v=1
+where(cid:26)and(cid:22) areconstants. ing(18),(19),and(20).
+0
+In Algorithm 1, we summarize the above computation endwhile
+proceduresofobjectiveproblem(4). Output: (cid:8) Z(v)(cid:9)l
+v=1
+ComputationalComplexityAnalysis
+In the first step w.r.t. Z(v), the major computational cost is
+objectdataset(Fei-Fei,Fergus,andPerona2004).Itiscom-
+the inverse operation in (8), which takes O(n3) for an n
+posedof7objects,1474samples,andsixkindsoffeatures,
+by n matrix. Thus, the computational complexity in Step 1
+i.e.,Gabor,waveletmoments,CENTRIST,HOG,GIST,and
+is about O(ln3). In Step 2, the major computational cost-
+LBP (Li et al. 2015). 3) MNIST dataset exploited in our
+s are the FFT, inverse FFT, and t-SVD operations. For an
+work is composed of 4000 samples and two kinds of fea-
+n(cid:2)l(cid:2)ntensormatrix,thetotalcomputationalcomplexity
+tures, i.e., pixel feature and edge feature, following (Wang
+ofFFTandinverseFFTisaboutO(ln2log(n)),andthatof
+et al. 2018). 4) NUSWIDE is a popular large-scale object
+thet-SVDisaboutO(l2n2)(Wu,Lin,andZha2019).Asa
+recognitiondataset(Chuaetal.2009).Inourwork,weran-
+result,thetotalcomputationalcomplexityofStep2isabout
+domly construct a subset which consists of 31 classes and
+O(ln2log(n)+l2n2).Consideringthattheotherstepsonly
+70samplesperclassforevaluation,wherefivekindsoffea-
+havesomebasicmatrixoperations,weignoretheircompu-
+tures, i.e., color Histogram, color moments, color correla-
+tationalcosts.Insummary,thecomputationalcomplexityof
+tion,edgedistribution,andwavelettexture,areextractedas
+Algorithm1isaboutO((cid:28)(ln3+ln2log(n)+l2n2)),where
+thefiveviews.5)Notting-Hillfacedataset(NH face)iscol-
+(cid:28) denotestheiterationnumber.
+lectedfromthemovie‘Notting-Hill’,whichiscomposedof
+4660facesfrom5persons(Wuetal.2013).Threekindsof
+Experiments
+features, i.e., LBP, gray pixels features, and Gabor are ex-
+ExperimentalSettings tractedasthreeviews(Caoetal.2015).
+Compared Methods. Several state-of-the-art IMC
+Incomplete Data Construction. On MNIST dataset, we
+methods, including PMVC, IMG, IMVC GRMF, MIC,
+randomly select p% (p = f10;30;50;70g) samples as
+OMVC, DAIMC, OPIMC, UEAF, IMKKM-IK-MKC,
+pairedsamplesthathavefullviews,andthendividethere-
+IMVSC AGL, and PMVC via consistent GAN (P-
+mainingsamplesintotwogroups,followedbyremovingthe
+MVC CGAN) (Wang et al. 2018), are compared with the
+first view from one group and removing the second view
+proposed method to validate its effectiveness. Besides this,
+fromtheothergroup.Ontheotherfourdatsets,werandom-
+twobaselinemethods,BSV(BestSingleView)andConcat
+lyremovep%instancesfromeveryviewunderthecondition
+are also evaluated, where BSV reports the best Kmeans
+thatallsampleshaveatleastoneview.
+clusteringresultsonallsingleviews.Concatstacksfeatures
+ofallviewsintooneviewandthenimplementsKmeanson EvaluationMetrics. Clusteringaccuracy(ACC),normal-
+ittoobtaintheclusteringresults(Zhao,Liu,andFu2016). ized mutual information (NMI), and purity are adopted as
+theevaluationmetricsfollowing(Shaoetal.2016).
+Datasets. Five multi-view datasets listed in Table 1 are
+selected. Specifically, 1) Handwritten contains 10 class-
+ExperimentalResultsandAnalysis
+es (i.e., digits ‘0-9’) and five kinds of features, i.e., Fouri-
+er coefficients, profile correlations, Karhunen-Love coeffi- Tables 2-3 list the experimental results of different IMC
+cient,pixelaverages,andZernikemoments(Asuncionetal. methodsonthefivedatasets.Fromtheexperimentalresults,
+2003). 2) Caltech7 is a subset of the popular Caltech101 followingpointscanbeobserved:
+10277
+========== PAGE 6 ==========
+Dataset #Class #View #Samples #Features
+Handwritten 10 5 2000 76,216,64,240,47
+Caltech7 7 6 1474 48,40,254,1984,512,928
+MNIST 10 2 4000 784,784
+NUSWIDE 31 5 2170 65,226,145,74,129
+NHface 5 3 4660 6750,2000,3304
+Table1:Descriptionofthedatasets.
+(1) Our method achieves the best performance on
+these datasets. Compared with the second best method
+(IMVSC AGL) on the Caltech7 and Handwritten datasets
+withamissing-viewrateof30%,ourmethodachievesabout
+11%and8%improvementintermsofNMI,respectively.
+(2)Withtheincreasingofthemissing-viewrate,theclus-
+tering results of all methods decrease. For instance, when
+missing-view rate changes from 10% to 70% on the Hand-
+written dataset, the ACC of BSV and Concat decrease by
+about41%and47%,respectively.
+(3) On the NH face dataset with a missing-view rate of
+50%, the ACC of our method is about 14% higher than
+thatofIMVSC AGL.Thisdemonstratesthatcomparedwith
+IMVSC AGL,theproposedmethodcanobtainhigherqual-
+itygraphsthatcapturetheintrinsicstructuresofallviews.
+(4) Our method performs better than two view-recovery
+basedmethods,i.e.,UEAFandPMVC CGAN.Thisdemon-
+strates that our method is superior to the two methods on
+missing-viewrecoveryandhiddeninformationexcavation.
+100
+50
+0
+1e-3
+1e1 1e0 1e-1 1e-2 1e0 1e- 1 1 e-2
+1e-3 1e1
+)%(
+CCA
+1e-6 1e-4 1e-2 1e0 1e2
+(a)
+)%(
+CCA
+(a)Missinginstances (b)Recoveredinstances
+Figure3:Theperformanceofmissing-viewrecovery,where
+imagesofthefirsttwocolumnsandlasttwocolumnsin(a)
+arethemissinginstancesofthefirstviewfromtheHandwrit-
+ten dataset and the second view from the NH face dataset,
+respectively.Imagesin(b)arethecorrespondingrecovered
+instancesobtainedbyourmethod.Notably,1)Imagesin(a)
+are not used in the model learning phase. 2) We have re-
+shaped the original vector based features into images and
+thenre-normalizedthemforbetterpresentation.
+(a) (b) (c)
+Figure4:Graphsofthe(a)first,(b)third,and(c)fifthviews
+75 obtained by our method on the Handwritten dataset with a
+70 missing-viewrateof30%.
+65
+60
+55
+(b)
+Figure 2: ACC (%) of our method w.r.t (a) (cid:21) and (cid:21) with
+2 3
+(cid:21) =1e(cid:0)5and(b)(cid:21) with(cid:21) =5e(cid:0)3and(cid:21) =5e(cid:0)3
+1 1 2 3
+ontheCaltech7datasetwithamissing-viewrateof30%.
+(a) (b)
+Figure 5: Objective function loss v.s. iteration of the pro-
+ParameterAnalysis
+posedmethodonthe(a)NH faceand(b)Caltech7datasets
+From the experimental results shown in Fig.2, we can ob- withamissing-viewrateof30%.
+serve that the proposed method is sensitive to parameter
+(cid:21) to some extent, where the best performance is obtained
+2
+when (cid:21) = 0:005. This indicates that selecting a suitable
+2 wellrecoverthemissing-viewswiththesamecontour,pos-
+(cid:21) forthesparseerroritemisimportantinourmethod.Be-
+2 ture,andexpressionastheoriginaldata.Thisdemonstrates
+sidesthis,onecanseethattheproposedmethodisinsensi-
+theeffectivenessofourmethodonmissing-viewinferring.
+tive to parameters (cid:21) and (cid:21) to some extent, where select-
+1 3
+ing the two parameters from the range of [10(cid:0)5;10(cid:0)2] and Graph Recovery. Fig.4 shows three affinity graphs ob-
+[10(cid:0)3;10(cid:0)2]canguaranteeagoodperformance. tained by our method on the Handwritten dataset. One can
+observethat:1)allgraphshaveaclearblockdiagonalstruc-
+ViewInferringandGraphRecovery
+ture, where the number the blocks is equal to the clus-
+ViewInferring. Fig.3showsthemissinginstancesofthe ter number. 2) The connected weights corresponding to
+twodatasetsandthecorrespondingrecoveredinstancesob- the missing views are all well completed. The above phe-
+tainedbyourmethod.Wecanobservethatourmethodcan nomenonsdemonstratethatourmethodcandiscoverthein-
+10278
+========== PAGE 7 ==========
+ACC NMI Purity
+Data Method 0.1 0.3 0.5 0.7 0.1 0.3 0.5 0.7 0.1 0.3 0.5 0.7
+Handwritten
+BSV 68.27(cid:6)5.66 51.49(cid:6)2.29 38.24(cid:6)2.25 27.15(cid:6)1.31 62.82(cid:6)3.24 47.01(cid:6)1.71 32.21(cid:6)1.00 19.48(cid:6)0.69 70.72(cid:6)4.67 53.69(cid:6)1.54 39.54(cid:6)2.04 27.76(cid:6)1.09
+Concat 75.06(cid:6)3.86 55.48(cid:6)1.57 42.19(cid:6)0.99 28.31(cid:6)0.75 73.08(cid:6)2.05 51.66(cid:6)0.99 38.24(cid:6)1.59 23.50(cid:6)0.95 77.86(cid:6)2.79 57.32(cid:6)1.15 44.21(cid:6)0.98 30.45(cid:6)0.80
+MIC 77.59(cid:6)2.41 73.29(cid:6)3.41 61.27(cid:6)3.16 41.34(cid:6)2.69 70.84(cid:6)2.08 65.39(cid:6)2.08 52.95(cid:6)1.33 34.71(cid:6)2.11 78.72(cid:6)2.14 74.31(cid:6)3.15 62.89(cid:6)3.08 43.25(cid:6)2.86
+OMVC 65.04(cid:6)6.50 55.00(cid:6)5.06 36.40(cid:6)4.93 29.80(cid:6)4.63 56.72(cid:6)5.05 44.99(cid:6)4.56 35.16(cid:6)4.62 25.83(cid:6)8.37 65.80(cid:6)6.48 55.89(cid:6)4.72 38.51(cid:6)4.87 31.95(cid:6)5.22
+DAIMC 88.86(cid:6)0.63 86.73(cid:6)0.79 81.92(cid:6)0.88 60.44(cid:6)6.87 79.78(cid:6)0.71 76.65(cid:6)1.07 68.77(cid:6)0.99 47.10(cid:6)4.79 88.86(cid:6)0.63 86.73(cid:6)0.79 81.92(cid:6)0.88 61.24(cid:6)0.42
+OPIMC 80.20(cid:6)5.40 76.45(cid:6)5.15 69.50(cid:6)6.54 56.66(cid:6)10.06 77.26(cid:6)3.11 73.74(cid:6)3.42 66.57(cid:6)4.18 51.86(cid:6)7.97 81.19(cid:6)4.60 78.96(cid:6)3.37 72.00(cid:6)6.39 58.16(cid:6)10.35
+UEAF 85.80(cid:6)5.62 76.11(cid:6)7.74 65.39(cid:6)5.09 61.11(cid:6)1.41 77.74(cid:6)3.83 69.37(cid:6)3.31 55.09(cid:6)2.05 50.56(cid:6)1.11 86.07(cid:6)5.02 76.51(cid:6)7.17 66.49(cid:6)4.18 61.60(cid:6)1.09
+IMKKM-IK-MKC 71.78(cid:6)1.74 69.07(cid:6)0.73 66.08(cid:6)3.25 55.55(cid:6)1.39 69.43(cid:6)1.28 65.42(cid:6)0.61 59.04(cid:6)2.69 47.36(cid:6)1.78 75.53(cid:6)1.10 73.12(cid:6)0.61 66.58(cid:6)3.26 56.26(cid:6)1.07
+IMVSCAGL 97.15(cid:6)0.43 95.50(cid:6)0.48 93.19(cid:6)0.72 84.08(cid:6)5.16 93.68(cid:6)0.53 90.55(cid:6)0.76 86.39(cid:6)1.27 75.44(cid:6)2.68 97.15(cid:6)0.43 95.50(cid:6)0.48 93.19(cid:6)0.72 84.74(cid:6)3.74
+Ours 99.89(cid:6)0.07 99.31(cid:6)0.13 99.56(cid:6)0.15 98.84(cid:6)0.19 99.71(cid:6)0.19 98.21(cid:6)0.35 98.84(cid:6)0.40 97.08(cid:6)0.45 99.89(cid:6)0.07 99.31(cid:6)0.13 99.56(cid:6)0.15 98.84(cid:6)0.19
+MNIST
+BSV 33.25(cid:6)1.79 37.37(cid:6)0.69 42.76(cid:6)1.30 47.95(cid:6)1.36 27.20(cid:6)0.89 31.39(cid:6)1.28 37.45(cid:6)1.42 42.49(cid:6)1.47 36.28(cid:6)1.69 40.75(cid:6)0.96 47.00(cid:6)1.37 52.62(cid:6)1.30
+Concat 36.88(cid:6)1.96 39.24(cid:6)1.47 43.79(cid:6)1.71 47.37(cid:6)1.08 34.48(cid:6)1.09 33.38(cid:6)0.54 37.42(cid:6)1.38 43.17(cid:6)0.69 41.96(cid:6)1.30 43.15(cid:6)0.93 47.72(cid:6)1.41 52.44(cid:6)1.04
+PMVC 41.36(cid:6)2.29 43.42(cid:6)2.99 44.68(cid:6)1.23 45.84(cid:6)1.59 35.46(cid:6)0.25 38.51(cid:6)1.63 39.43(cid:6)1.37 39.83(cid:6)1.71 46.42(cid:6)2.06 48.31(cid:6)2.78 49.07(cid:6)0.81 49.93(cid:6)2.09
+IMG 46.34(cid:6)3.36 47.13(cid:6)2.24 46.88(cid:6)1.51 48.31(cid:6)1.22 39.74(cid:6)2.42 40.71(cid:6)2.56 39.87(cid:6)1.05 44.16(cid:6)1.09 51.61(cid:6)3.47 52.12(cid:6)2.01 51.55(cid:6)1.75 53.43(cid:6)1.06
+IMVCGRMF 49.12(cid:6)2.46 50.59(cid:6)2.59 52.37(cid:6)1.67 52.46(cid:6)1.59 47.36(cid:6)0.97 48.18(cid:6)1.57 50.73(cid:6)0.98 51.57(cid:6)1.03 54.59(cid:6)1.74 56.36(cid:6)1.81 57.96(cid:6)1.18 58.24(cid:6)1.19
+MIC 43.96(cid:6)2.38 44.42(cid:6)2.28 44.17(cid:6)1.37 45.38(cid:6)2.82 38.77(cid:6)1.35 40.81(cid:6)1.28 40.53(cid:6)0.67 41.61(cid:6)1.50 48.68(cid:6)2.06 49.18(cid:6)1.37 49.05(cid:6)1.34 50.52(cid:6)2.18
+OMVC 40.44(cid:6)2.95 42.23(cid:6)2.17 40.36(cid:6)2.20 41.44(cid:6)3.39 36.21(cid:6)1.47 36.68(cid:6)2.16 35.64(cid:6)1.89 32.25(cid:6)2.95 45.95(cid:6)2.31 47.49(cid:6)2.52 45.02(cid:6)3.14 45.51(cid:6)2.93
+DAIMC 45.33(cid:6)4.12 48.19(cid:6)1.38 49.25(cid:6)1.67 49.36(cid:6)1.87 37.46(cid:6)3.04 41.09(cid:6)1.58 43.47(cid:6)0.82 44.15(cid:6)0.75 48.70(cid:6)4.04 52.70(cid:6)1.76 54.41(cid:6)1.69 55.13(cid:6)1.18
+OPIMC 41.40(cid:6)2.51 48.02(cid:6)2.63 47.77(cid:6)3.39 48.71(cid:6)2.44 34.29(cid:6)2.33 43.98(cid:6)1.98 44.63(cid:6)1.47 45.65(cid:6)1.15 43.91(cid:6)2.08 52.95(cid:6)2.33 53.07(cid:6)2.86 54.38(cid:6)2.21
+UEAF 34.75(cid:6)1.19 49.87(cid:6)0.91 50.56(cid:6)1.63 51.07(cid:6)0.86 32.66(cid:6)0.74 44.25(cid:6)1.28 44.31(cid:6)1.32 45.50(cid:6)0.99 41.06(cid:6)0.75 54.86(cid:6)0.70 55.41(cid:6)1.48 56.04(cid:6)0.87
+IMKKM-IK-MKC 47.56(cid:6)2.18 51.02(cid:6)0.66 51.72(cid:6)0.58 52.45(cid:6)0.41 40.39(cid:6)1.17 42.76(cid:6)0.70 43.88(cid:6)0.54 45.10(cid:6)0.39 53.08(cid:6)1.53 56.02(cid:6)0.72 56.73(cid:6)0.50 57.42(cid:6)0.47
+IMVSCAGL 54.77(cid:6)2.95 55.44(cid:6)1.63 55.23(cid:6)2.61 57.71(cid:6)1.34 54.10(cid:6)1.90 55.85(cid:6)1.17 55.92(cid:6)2.52 58.68(cid:6)1.04 60.96(cid:6)2.29 60.39(cid:6)1.10 61.17(cid:6)1.63 63.25(cid:6)0.50
+PMVCCGAN 45.17(cid:6)0.86 48.36(cid:6)0.71 52.80(cid:6)0.78 52.02(cid:6)0.70 39.33(cid:6)-- 43.22(cid:6)-- 49.61(cid:6)-- 48.22(cid:6)-- 49.09(cid:6)-- 51.81(cid:6)-- 58.5(cid:6)-- 55.45(cid:6)--
+Ours 56.64(cid:6)2.46 56.60(cid:6)0.84 55.64(cid:6)0.12 62.65(cid:6)0.85 56.24(cid:6)0.83 57.73(cid:6)0.58 57.18(cid:6)2.15 59.37(cid:6)1.10 62.74(cid:6)0.28 63.39(cid:6)1.11 62.91(cid:6)0.94 65.74(cid:6)0.97
+NUSWIDE
+BSV 13.16(cid:6)0.23 11.50(cid:6)0.18 9.66(cid:6)0.35 7.72(cid:6)0.20 15.86(cid:6)0.23 13.51(cid:6)0.23 11.09(cid:6)0.26 8.45(cid:6)0.24 14.36(cid:6)0.28 11.49(cid:6)0.18 10.39(cid:6)0.23 8.23(cid:6)0.26
+Concat 16.24(cid:6)0.28 13.92(cid:6)0.31 11.35(cid:6)0.44 10.39(cid:6)0.34 19.45(cid:6)0.17 17.29(cid:6)0.39 13.93(cid:6)0.52 12.14(cid:6)0.37 17.83(cid:6)0.18 15.14(cid:6)0.29 12.28(cid:6)0.57 11.12(cid:6)0.46
+MIC 14.24(cid:6)0.29 12.21(cid:6)0.64 10.69(cid:6)0.54 9.88(cid:6)0.25 16.44(cid:6)0.56 14.29(cid:6)0.40 12.20(cid:6)0.54 10.89(cid:6)0.51 15.52(cid:6)0.26 13.34(cid:6)0.45 11.57(cid:6)0.59 10.59(cid:6)0.34
+OMVC 13.48(cid:6)0.45 11.98(cid:6)0.37 11.98(cid:6)0.37 9.88(cid:6)0.41 15.86(cid:6)0.43 14.16(cid:6)0.32 12.15(cid:6)0.42 10.75(cid:6)0.55 14.74(cid:6)0.36 13.34(cid:6)0.45 11.57(cid:6)0.59 10.59(cid:6)0.34
+DAIMC 14.21(cid:6)0.46 14.36(cid:6)0.47 12.26(cid:6)0.42 10.46(cid:6)0.56 17.20(cid:6)0.36 16.48(cid:6)0.45 13.97(cid:6)0.51 11.29(cid:6)1.01 15.65(cid:6)0.40 14.68(cid:6)0.35 13.44(cid:6)0.55 11.39(cid:6)0.67
+OPIMC 14.98(cid:6)0.31 14.36(cid:6)0.47 12.62(cid:6)1.06 10.55(cid:6)0.59 16.80(cid:6)0.61 16.03(cid:6)0.29 14.15(cid:6)0.75 11.05(cid:6)0.29 15.85(cid:6)0.28 14.97(cid:6)0.37 13.54(cid:6)1.14 10.99(cid:6)0.55
+UEAF 16.19(cid:6)0.38 15.21(cid:6)0.35 12.82(cid:6)0.46 10.71(cid:6)0.27 19.17(cid:6)0.30 18.27(cid:6)0.12 15.65(cid:6)0.58 12.68(cid:6)0.11 18.07(cid:6)0.66 16.44(cid:6)0.29 14.04(cid:6)0.49 11.48(cid:6)0.28
+IMKKM-IK-MKC 13.73(cid:6)0.19 12.71(cid:6)0.58 11.49(cid:6)0.46 10.73(cid:6)0.21 15.38(cid:6)0.22 14.63(cid:6)0.67 13.81(cid:6)0.43 12.83(cid:6)0.26 14.76(cid:6)0.17 13.68(cid:6)0.63 12.49(cid:6)0.59 11.51(cid:6)0.27
+IMVSCAGL 15.63(cid:6)0.43 14.42(cid:6)0.15 13.39(cid:6)0.67 11.57(cid:6)0.71 18.25(cid:6)0.32 16.85(cid:6)0.37 16.12(cid:6)0.65 13.18(cid:6)0.72 16.89(cid:6)0.42 15.43(cid:6)0.17 14.45(cid:6)0.52 12.49(cid:6)0.73
+Ours 16.82(cid:6)0.35 16.21(cid:6)0.58 14.21(cid:6)0.71 11.35(cid:6)0.29 20.23(cid:6)0.57 19.19(cid:6)0.41 16.86(cid:6)0.49 13.80(cid:6)0.14 18.46(cid:6)0.44 17.57(cid:6)0.32 15.28(cid:6)0.72 12.18(cid:6)0.35
+Table2:ExperimentalresultsofdifferentmethodsontheHandwritten,MNIST,andNUSWIDEdatasets.Notably,theclustering
+resultsofPMVC CGANarefromtheoriginalpaper(Wangetal.2018,2020a)and‘--’denotestheunreportednumbers.
+ACC NMI Purity
+Data Method 0.1 0.3 0.5 0.1 0.3 0.5 0.1 0.3 0.5
+Caltech7
+BSV 43.89(cid:6)1.37 39.06(cid:6)1.26 38.31(cid:6)1.68 39.66(cid:6)2.23 31.63(cid:6)1.51 26.81(cid:6)1.38 84.08(cid:6)1.23 75.25(cid:6)0.71 68.97(cid:6)0.49
+Concat 41.25(cid:6)1.67 40.55(cid:6)1.89 38.06(cid:6)0.88 43.48(cid:6)0.92 37.99(cid:6)2.17 30.28(cid:6)0.66 84.91(cid:6)0.50 82.54(cid:6)1.12 77.56(cid:6)0.98
+MIC 44.07(cid:6)4.97 38.01(cid:6)2.12 35.80(cid:6)2.34 33.71(cid:6)2.66 27.35(cid:6)1.69 20.44(cid:6)0.98 78.12(cid:6)1.76 73.31(cid:6)0.72 68.26(cid:6)1.40
+OMVC 40.88(cid:6)1.54 36.82(cid:6)1.65 33.28(cid:6)4.40 28.13(cid:6)2.54 25.32(cid:6)1.03 18.76(cid:6)4.22 79.21(cid:6)1.77 77.73(cid:6)1.35 74.05(cid:6)4.74
+DAIMC 48.29(cid:6)6.76 47.46(cid:6)3.42 44.89(cid:6)4.88 44.61(cid:6)3.88 38.45(cid:6)2.88 36.28(cid:6)2.34 83.32(cid:6)1.31 76.83(cid:6)3.23 75.50(cid:6)1.17
+OPIMC 49.24(cid:6)2.89 48.34(cid:6)4.36 44.12(cid:6)5.85 42.98(cid:6)1.02 41.54(cid:6)2.38 35.98(cid:6)2.77 84.89(cid:6)0.69 83.70(cid:6)1.80 80.64(cid:6)2.06
+UEAF 50.82(cid:6)4.05 42.71(cid:6)0.84 36.32(cid:6)4.22 39.44(cid:6)2.07 31.07(cid:6)1.99 24.02(cid:6)1.37 81.49(cid:6)1.78 78.26(cid:6)2.12 76.29(cid:6)1.93
+IMKKM-IK-MKC 36.54(cid:6)0.51 34.87(cid:6)1.53 36.05(cid:6)0.45 24.09(cid:6)0.98 23.45(cid:6)0.52 22.91(cid:6)0.67 72.98(cid:6)0.80 73.82(cid:6)0.53 72.52(cid:6)1.55
+IMVSCAGL 54.72(cid:6)1.01 54.61(cid:6)2.04 51.78(cid:6)3.03 44.05(cid:6)0.97 42.61(cid:6)1.92 37.35(cid:6)0.32 84.27(cid:6)0.81 83.98(cid:6)0.93 82.31(cid:6)0.30
+Ours 64.18(cid:6)0.49 63.19(cid:6)2.41 54.17(cid:6)2.04 55.97(cid:6)0.71 53.84(cid:6)2.72 51.37(cid:6)1.40 89.09(cid:6)0.52 88.69(cid:6)1.06 88.19(cid:6)1.82
+NHface
+BSV 69.09(cid:6)4.76 56.82(cid:6)2.28 46.54(cid:6)1.90 56.26(cid:6)4.07 39.29(cid:6)2.63 26.20(cid:6)1.09 73.59(cid:6)2.96 60.13(cid:6)1.52 50.15(cid:6)1.28
+Concat 85.87(cid:6)2.64 63.14(cid:6)2.78 52.99(cid:6)1.84 81.46(cid:6)1.70 59.12(cid:6)1.14 47.42(cid:6)1.29 87.39(cid:6)1.57 87.39(cid:6)1.57 62.21(cid:6)1.04
+MIC 78.83(cid:6)4.07 77.22(cid:6)0.76 75.77(cid:6)4.05 73.04(cid:6)2.78 66.82(cid:6)0.80 62.84(cid:6)3.20 82.54(cid:6)1.66 78.83(cid:6)0.64 77.40(cid:6)3.48
+OMVC 75.35(cid:6)2.11 72.85(cid:6)3.17 70.61(cid:6)2.77 68.45(cid:6)3.22 65.44(cid:6)2.89 63.34(cid:6)4.36 80.89(cid:6)3.05 77.96(cid:6)2.33 74.52(cid:6)3.55
+DAIMC 87.42(cid:6)4.15 85.35(cid:6)3.44 84.57(cid:6)3.49 78.37(cid:6)3.42 74.71(cid:6)2.91 70.09(cid:6)5.08 87.03(cid:6)2.74 85.66(cid:6)2.91 84.66(cid:6)3.41
+OPIMC 79.82(cid:6)8.32 74.57(cid:6)3.81 71.25(cid:6)6.27 69.92(cid:6)6.36 66.87(cid:6)1.86 64.65(cid:6)6.94 81.56(cid:6)5.12 79.02(cid:6)1.27 78.21(cid:6)4.01
+UEAF 80.36(cid:6)0.10 71.22(cid:6)0.68 64.37(cid:6)1.13 67.11(cid:6)0.52 55.52(cid:6)2.55 47.97(cid:6)1.50 81.67(cid:6)0.13 73.32(cid:6)0.70 68.49(cid:6)1.21
+IMKKM-IK-MKC 74.34(cid:6)0.34 75.92(cid:6)0.93 71.22(cid:6)1.19 65.21(cid:6)0.32 66.83(cid:6)1.24 65.27(cid:6)1.66 78.96(cid:6)0.07 79.18(cid:6)0.16 79.94(cid:6)1.03
+IMVSCAGL 87.04(cid:6)1.84 84.33(cid:6)2.02 81.21(cid:6)8.96 78.26(cid:6)1.73 77.59(cid:6)0.75 73.34(cid:6)3.59 87.33(cid:6)1.22 85.55(cid:6)1.35 85.38(cid:6)3.24
+Ours 95.66(cid:6)2.84 95.79(cid:6)1.98 95.21(cid:6)2.34 91.99(cid:6)4.87 91.68(cid:6)4.62 90.35(cid:6)3.97 95.66(cid:6)2.84 95.79(cid:6)1.98 95.21(cid:6)2.34
+Table3:ExperimentalresultsofdifferentmethodsontheCaltech7andNH facedatasets.
+trinsicview-consistentgraphsfromtheincompletedata. proposedoptimizationalgorithm.
+ConvergenceAnalysis
+Conclusion
+Aspresentedintheprevioussection,thecomplexobjective
+functionisdividedintofourconvexsub-problems.Optimiz- WeproposedIMVTSC-MVIformissing-viewinferringand
+ingeveryminimizationsubproblemwilldecreasetheobjec- incomplete multi-view clustering. To obtain more reason-
+tivevalue.Thisindicatesthatthelossofobjectiveproblem able missing-views, IMVTSC-MVI jointly introduced the
+(5)ismonotonicallydecreasingduringtheupdatingprocess tensorlow-rankrepresentationconstraintandsemanticcon-
+ofthesevariablesalternately.InFig.5,weplottheobjective sistency based graph constraint, which not only enable the
+function loss v.s. the iteration number on the Caltech7 and modeltoexploretheinter-viewandintra-viewinformation,
+NH facedatasetswithamissing-viewrateof30%.Fromthe butalsobridgesthegapbetweenthefeaturespaceandman-
+figures,wecanalsoobservethattheobjectivelossismono- ifold space. Experimental results show that IMVTSC-MVI
+tonically decreasing and fast converges to a stable point, canwellrecoverthemissingviewsandgreatlyenhancethe
+which demonstrate the good convergence property of the clusteringperformance.
+10279
+========== PAGE 8 ==========
+Acknowledgments Hu, W.; Tao, D.; Zhang, W.; Xie, Y.; and Yang, Y. 2016.
+Thetwisttensornuclearnormforvideocompletion.TNNLS
+This work is partially supported by Shenzhen Fundamen-
+28(12):2961–2973.
+talResearchFund(JCYJ20190806142416685),ChinaPost-
+doctoralScienceFoundation(2020M681099),NationalNat- Huang,S.;Kang,Z.;andXu,Z.2020.Auto-weightedmulti-
+ural Science Foundation of China (62006059, 62002085, view clustering via deep matrix decomposition. PR 97:
+61672365,&62072151),ChinaNationalPostdoctoralPro- 107015.
+gram for Innovative Talents (BX20190100), and Anhui
+Kilmer, M. E.; Braman, K.; Hao, N.; and Hoover, R. C.
+Provincial Natural Science Fund for Distinguished Young
+2013. Third-order tensors as operators on matrices: A the-
+Scholars(2008085J30).
+oretical and computational framework with applications in
+imaging. SIMAX34(1):148–172.
+References
+Li, J.; Li, M.; Lu, G.; Zhang, B.; Yin, H.; and Zhang, D.
+Asuncion, A.; Newman, D.; Bache, K.; and Lichman, M. 2020a. Similarity and diversity induced paired projection
+2003. UCIMachineLearningRepository. Meta2003. for cross-modal retrieval. Information Sciences 539: 215–
+228.
+Boyd,S.;Parikh,N.;Chu,E.;Peleato,B.;Eckstein,J.;etal.
+2011. Distributed optimization and statistical learning via Li, J.; Yong, H.; Wu, F.; and Li, M. 2020b. Online Multi-
+thealternatingdirectionmethodofmultipliers. Foundations view Subspace Learning with Mixed Noise. In ACM MM,
+andTrends(cid:13)R inMachinelearning3(1):1–122. 3838–3846.
+Cao,X.;Zhang,C.;Zhou,C.;Fu,H.;andForoosh,H.2015. Li,S.-Y.;Jiang,Y.;andZhou,Z.-H.2014.Partialmulti-view
+Constrained multi-view video face clustering. TIP 24(11): clustering. InAAAI,1969–1974.
+4381–4393.
+Li,Y.;Nie,F.;Huang,H.;andHuang,J.2015. Large-scale
+Chen, Z.; Wu, X.-J.; and Kittler, J. 2020. Low-rank dis- multi-viewspectralclusteringviabipartitegraph. InAAAI,
+criminativeleastsquaresregressionforimageclassification. 2750–2756.
+SignalProcessing173:107485. Liu, G.; Lin, Z.; Yan, S.; Sun, J.; Yu, Y.; and Ma, Y. 2012.
+Chen,Z.;Wu,X.-J.;Yin,H.-F.;andKittler,J.2020. Noise- Robust recovery of subspace structures by low-rank repre-
+robust dictionary learning with slack block-diagonal struc- sentation. TPAMI35(1):171–184.
+tureforfacerecognition. PR100:107118. Liu, X.; Li, M.; Tang, C.; Xia, J.; Xiong, J.; Liu, L.; Kloft,
+M.; and Zhu, E. 2020. Efficient and effective regularized
+Chua,T.-S.;Tang,J.;Hong,R.;Li,H.;Luo,Z.;andZheng,
+incompletemulti-viewclustering. TPAMI.
+Y. 2009. NUS-WIDE: a real-world web image database
+fromNationalUniversityofSingapore. InACMCIVR,1–9. Liu,X.;Wang,L.;Zhu,X.;Li,M.;Zhu,E.;Liu,T.;Liu,L.;
+Dou,Y.;andYin,J.2019a. Absentmultiplekernellearning
+Coates,A.;Ng,A.;andLee,H.2011. Ananalysisofsingle-
+algorithms. TPAMI42(6):1303–1316.
+layernetworksinunsupervisedfeaturelearning. InAISTAT-
+S,215–223. Liu, X.; Zhu, X.; Li, M.; Tang, C.; Zhu, E.; Yin, J.; and
+Gao, W. 2019b. Efficient and effective incomplete multi-
+Elhamifar, E.; and Vidal, R. 2013. Sparse subspace clus-
+viewclustering. InAAAI,1–8.
+tering:Algorithm,theory,andapplications. TPAMI 35(11):
+2765–2781. Liu,X.;Zhu,X.;Li,M.;Wang,L.;Tang,C.;Yin,J.;Shen,
+D.; Wang, H.; and Gao, W. 2018. Late fusion incomplete
+Fang, X.; Han, N.; Zhou, G.; Teng, S.; Xu, Y.; and Xie, S.
+multi-viewclustering. TPAMI41(10):2410–2423.
+2020. Dynamicdoubleclassifiersapproximationforcross-
+domainrecognition. TCYB. Liu, X.; Zhu,X.; Li, M.; Wang, L.;Zhu, E.; Liu, T.; Kloft,
+M.; Shen, D.; Yin, J.; and Gao, W. 2019c. Multiple kernel
+Fei-Fei,L.;Fergus,R.;andPerona,P.2004. Learninggen-
+k-meanswithincompletekernels. TPAMI.
+erativevisualmodelsfromfewtrainingexamples:Anincre-
+Nie,F.;Wang,X.;Jordan,M.I.;andHuang,H.2016. The
+mental bayesian approach tested on 101 object categories.
+InCVPRWorkshop,178–178.IEEE. ConstrainedLaplacianRankalgorithmforgraph-basedclus-
+tering. InAAAI,1969–1976.
+Feng,J.;Lin,Z.;Xu,H.;andYan,S.2014.Robustsubspace
+Shao, W.; He, L.; Lu, C.-t.; and Philip, S. Y. 2016. On-
+segmentation with block-diagonal prior. In CVPR, 3818–
+linemulti-viewclusteringwithincompleteviews. InICBD,
+3825.
+1012–1017.IEEE.
+Gao, Q.; Xia, W.; Wan, Z.; Xie, D.; and Zhang, P. 2020.
+Shao, W.; He, L.; and Philip, S. Y. 2015. Multiple Incom-
+Tensor-SVD based graph learning for multi-view subspace
+plete Views Clustering via Weighted Nonnegative Matrix
+clustering. InAAAI,volume34,3930–3937.
+Factorization with L 2;1 Regularization. In ECML PKD-
+Hu, M.; and Chen, S. 2019a. Doubly aligned incomplete D,318–334.Springer.
+multi-viewclustering. InIJCAI,2262–2268.
+Tang,C.;Liu,X.;Zhu,X.;Zhu,E.;Luo,Z.;Wang,L.;and
+Hu, M.; and Chen, S. 2019b. One-Pass Incomplete Multi- Gao,W.2020.CGD:Multi-ViewClusteringviaCross-View
+viewClustering. InAAAI,3838–3845. GraphDiffusion. InAAAI,5924–5931.
+10280
+========== PAGE 9 ==========
+Trivedi,A.;Rai,P.;Daume´ III,H.;andDuVall,S.L.2010. Xu,C.;Tao,D.;andXu,C.2015. Multi-viewlearningwith
+Multiviewclusteringwithincompleteviews. InNIPSWork- incompleteviews. TIP24(12):5812–5825.
+shop,volume224.
+Xu, H.; Zhang, X.; Xia, W.; Gao, Q.; and Gao, X.
+Vidal,R.;andFavaro,P.2014.Lowranksubspaceclustering 2020. Low-rank tensor constrained co-regularized multi-
+(LRSC). PRL43:47–61. viewspectralclustering. NeuralNetworks132:245–252.
+Wan, Y.; and Meila, M. 2016. Graph Clustering: Block- Xu, N.; Guo, Y.; Zheng, X.; Wang, Q.; and Luo, X. 2018.
+modelsandmodelfreeresults. InNIPS,2478–2486. Partial Multi-view Subspace Clustering. In ACM MM,
+Wang,Q.;Ding,Z.;Tao,Z.;Gao,Q.;andFu,Y.2018. Par- 1794–1801.ACM.
+tial Multi-view Clustering via Consistent GAN. In ICDM, Yang,Y.;andWang,H.2018. Multi-viewclustering:asur-
+1290–1295.IEEE. vey. BigDataMiningandAnalytics1(2):83–107.
+Wang,Q.;Ding,Z.;Tao,Z.;Gao,Q.;andFu,Y.2020a.Gen- Zhan, K.; Niu, C.; Chen, C.; Nie, F.; Zhang, C.; and Yang,
+erative Partial Multi-View Clustering. arXiv preprint arX- Y. 2018. Graph structure fusion for multiview clustering.
+iv:2003.13088. TKDE31(10):1984–1993.
+Wang, R.; Wu, X.-J.; Chen, K.-X.; and Kittler, J. 2020b.
+Zhang,C.;Cui,Y.;Han,Z.;Zhou,J.T.;Fu,H.;andHu,Q.
+Multiple Riemannian Manifold-valued Descriptors based 2020. DeepPartialMulti-ViewLearning. TPAMI.
+Image Set Classification with Multi-Kernel Metric Learn-
+Zhang,C.;Fu,H.;Liu,S.;Liu,G.;andCao,X.2015. Low-
+ing. TBD.
+rank tensor constrained multiview subspace clustering. In
+Wang,R.;Wu,X.-J.;andKittler,J.2020.GraphEmbedding
+ICCV,1582–1590.
+Multi-Kernel Metric Learning for Image Set Classification
+Zhang,C.;Han,Z.;Fu,H.;Zhou,J.T.;Hu,Q.;etal.2019.
+withGrassmannManifold-valuedFeatures. IEEETMM.
+CPM-Nets: Cross Partial Multi-View Networks. In NIPS,
+Wang,S.;Li,M.;Hu,N.;Zhu,E.;Hu,J.;Liu,X.;andYin,
+559–569.
+J. 2019a. K-means clustering with incomplete data. IEEE
+Access7:69162–69171. Zhang,Z.;Liu,L.;Shen,F.;Shen,H.T.;andShao,L.2018.
+Binarymulti-viewclustering. TPAMI41(7):1774–1782.
+Wang, S.; Liu, X.; Zhu, E.; Tang, C.; Liu, J.; Hu, J.; Xi-
+a, J.; and Yin, J. 2019b. Multi-view clustering via late fu- Zhao,H.;Liu,H.;andFu,Y.2016. Incompletemulti-modal
+sionalignmentmaximization. InIJCAI,3778–3784.AAAI visualdatagrouping. InIJCAI,2392–2398.
+Press.
+Wen, J.; Xu, Y.; and Liu, H. 2020. Incomplete multiview
+spectral clustering with adaptive graph learning. TCYB
+50(4):1418–1429.
+Wen, J.; Yan, K.; Zhang, Z.; Xu, Y.; Wang, J.; Fei, L.; and
+Zhang,B.2020. AdaptiveGraphCompletionBasedIncom-
+pleteMulti-viewClustering. TMM.
+Wen, J.; Zhang, Z.; Xu, Y.; Zhang, B.; Fei, L.; and Liu, H.
+2019a. Unified embedding alignment with missing views
+inferring for incomplete multi-view clustering. In AAAI,
+5395–5400.
+Wen,J.;Zhang,Z.;Xu,Y.;andZhong,Z.2019b.Incomplete
+multi-viewclusteringviagraphregularizedmatrixfactoriza-
+tion. InECCVWorkshops,593–608.
+Wen,J.;Zhang,Z.;Zhang,Z.;Fei,L.;andWang,M.2021.
+GeneralizedIncompleteMultiviewClusteringWithFlexible
+LocalityStructureDiffusion. TCYB51(1):101–114.
+Wu,B.;Zhang,Y.;Hu,B.-G.;andJi,Q.2013. Constrained
+clusteringanditsapplicationtofaceclusteringinvideos. In
+CVPR,3507–3514.
+Wu,J.;Lin,Z.;andZha,H.2019. Essentialtensorlearning
+formulti-viewspectralclustering. TIP28(12):5910–5922.
+Xie, D.; Gao, Q.; Wang, Q.; Zhang, X.; and Gao, X. 2020.
+Adaptivelatentsimilaritylearningformulti-viewclustering.
+NeuralNetworks121:409–418.
+Xu, C.; Guan, Z.; Zhao, W.; Wu, H.; Niu, Y.; and Ling, B.
+2019. Adversarial Incomplete Multi-view Clustering. In
+IJCAI,3933–3939.AAAIPress.
+10281

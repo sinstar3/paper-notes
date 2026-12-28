@@ -1,0 +1,1031 @@
+
+========== PAGE 1 ==========
+Diffusion-based Missing-view Generation With the Application on Incomplete
+Multi-view Clustering
+JieWen1 ShijieDeng1 WaikeungWong*23 GuoqingChao4 ChaoHuang5 LunkeFei6 YongXu1
+Abstract machinelearninganddatamining(Wangetal.,2022;Wen
+etal.,2023a;Zhouetal.,2023;Renetal.,2021). Forexam-
+Asabranchofclustering,multi-viewclustering
+ple,forfacerecognition,researchersdesignedmorerobust
+has received much attention in recent years. In
+recognitionsystemsbasedonmulti-modalfaceimagescol-
+practicalapplications,acommonphenomenonis
+lectedbydifferentsensors,suchasthevisualcameraand
+thatpartialviewsofsomesamplesmaybemissing
+infraredcamera(Kortlietal.,2020). Forsocialmediaanal-
+in the collected multi-view data, which poses a
+ysis, ithasbeenprovedthatcombiningtext, images, and
+severechallengetodesignthemulti-viewlearning
+user behavior data enables the model to understand user
+modelandexplorecomplementaryandconsistent
+interactionsandsocialtrendsbetter(Chandrasekaranetal.,
+information. Currently, most of the incomplete
+2021). Audiovisualandtimeinformationareconsideredfor
+multi-viewclusteringmethodsonlyfocusonex-
+acousticeventclassification(Liuetal.,2023b). Similarly,
+ploringtheinformationofavailableviewswhile
+multi-viewdataoftenyieldsbetterresultsinclusteringtasks
+few works study the missing view recovery for
+(Wangetal.,2023;Kangetal.,2021;Zhuetal.,2020;Zhou
+incompletemulti-viewlearning. Tothisend,we
+etal.,2020;Liuetal.,2023a;Renetal.,2020).
+propose an innovative diffusion-based missing
+viewgeneration(DMVG)network. Moreover,for Clusteringisaclassicprobleminunsupervisedlearning(Liu
+thescenarioswithhighmissingrates,wefurther etal.,2023c). Pastresearchworksonmulti-viewclustering
+proposeanincompletemulti-viewdataaugmen- generallyfocusonexploringthecomplementaryandconsis-
+tation strategy to enhance the recovery quality tentinformationofmulti-viewdatabasedontheassumption
+for the missing views. Extensive experimental thatallviewsofdatapointsarefullycollected(Duetal.,
+results show that the proposed DMVG can not 2023; Ren & Sun, 2020; Yang et al., 2023; Zhou & Du,
+only accurately predict missing views, but also 2023;Liangetal.,2020). Thesemethodscommonlyignore
+furtherenhancethesubsequentclusteringperfor- thescenarioswithmissingviewsandthuscannotbeapplied
+manceincomparisonwithseveralstate-of-the-art toincompletemulti-viewclusteringtasks. Consideringthe
+incompletemulti-viewclusteringmethods. universalityofmissingviewsinpracticalapplications(Wen
+etal.,2023b),westudyincompletemulti-viewclustering
+(IMVC)inthispaper. ForIMVC,researchershavealsode-
+signedvariousmethods(Zhangetal.,2021;Liuetal.,2021;
+1.Introduction
+Lietal.,2022b;Zhangetal.,2024;Wangetal.,2021). Gen-
+Inrecentyears,multi-viewdata,representingthesameob- erallyspeaking,withtheincreaseofmissingviewratesor
+jectfromdifferentviews,hasplayedanimportantrolein thedecreaseofpairedviewrates,theclusteringperformance
+ofnearlyallIMVCmethodsdeclines,someevendrastically.
+1Shenzhen Key Laboratory of Visual Object Detection and
+Basedontheideathatrecoveringmissingviewsandthen
+Recognition, Harbin Institute of Technology, Shenzhen, China
+conductingclusteringcouldpotentiallyenhancethecluster-
+2School of Fashion and Textiles, The Hong Kong Polytech-
+nic University, Hong Kong 3Laboratory for Artificial Intelli- ingperformanceandreducethesensitivitytomissingview
+gence in Design, Hong Kong 4School of Computer Science rates,researchersproposedsomegenerativeIMVCmeth-
+andTechnology,HarbinInstituteofTechnology,Weihai,China ods,suchasAIMC(Xuetal.,2021),GP-MVC(Wangetal.,
+5School of Cyber Science and Technology, Shenzhen Campus
+2021),COMPLETER(Linetal.,2021),andDCP(Linetal.,
+of Sun Yat-sen University, Shenzhen, China 6School of Com-
+2023). However,thesemethodsintegratemissingviewre-
+puterScienceandTechnology, GuangdongUniversityofTech-
+nology,Guangzhou,China.Correspondenceto:WaikeungWong coveryandclusteringintoasingleframework,whichmay
+<calvin.wong@polyu.edu.hk>. resultinmoreuncertaintyandevenverypoorperformance
+onbothtasks. Abetterapproachistodecomposeincom-
+Proceedings of the 41st International Conference on Machine
+pletemulti-viewlearningintotwoindependentsub-tasks:
+Learning,Vienna,Austria.PMLR235,2024.Copyright2024by
+missingviewgenerationandmulti-viewlearning(MVL).
+theauthor(s).
+1
+========== PAGE 2 ==========
+Diffusion-basedMissing-viewGenerationWiththeApplicationonIncompleteMulti-viewClustering
+Thisallowsanymissing-viewgenerationmethodtobecom- x(0)∼q(x),noiseisprogressivelyaddedasfollows:
+bined easily with any MVL method. In existing works, √ √
+tworepresentativestudiesonmissingviewgenerationare x(t)= α t x(t−1)+ 1−α t ε, (1)
+VIGAN(Shangetal.,2017)andCRA(Tranetal.,2017).
+wheretrepresentsthestepofnoiseaddition,x(t)represents
+VIGANcanonlyperformmutualgenerationfordual-view
+theresultafteraddingttimesnoise. ε∼N(0,1)israndom
+dataandhasarelativelycomplexmodelcomposedofmulti-
+noisefromastandardGaussiandistribution. α controlsthe
+plesub-networks,whichmakesmodeltrainingchallenging t
+magnitudeofnoiseaddedatstept.
+andpronetomodelcollapse. CRAiscomposedofmulti-
+plerepetitiveresidualautoencoders(RA).AlthoughCRA Theprocessofaddingnoisefromx tox canbeeffectively
+0 t
+showsflexibilityinrecoveringmissingviews,itstraining achievedbyanequivalentprocessasfollows:
+processiscomplexandunstable.
+√ √
+x(t)= α¯ x(0)+ 1−α¯ ε, (2)
+Toaddresstheaboveissues,weproposedanewDiffusion- t t
+basedMissing-viewGeneration(DMVG)network. Asan
+where α¯ =
+(cid:81)t
+α . The posterior distribution of the
+unsupervised learning method, DMVG aims to learn the t i=1 i
+noiseddatax(t)followsEquations(3)and(4):
+intrinsicconnectionsbetweenviewsandusetheseconnec-
+tionstogeneratemissingviewsfromavailableviews. Then p(x(t)|x(t−1))=
+fortheincompletemulti-viewclusteringtasks,wecansub- N (cid:0) x(t); √ α x(t−1),(1−α )I (cid:1) , (3)
+t t
+sequentlyperformexistingMVCmethodsonthefilleddata.
+√
+(cid:0) (cid:1)
+Specifically,DMVGtreatstheviewtobegeneratedasthe p(x(t)|x(0))=N x(t); α¯ x(0),(1−α¯ )I . (4)
+t t
+targetviewandotherviewsasconditionalviews. Then,it
+progressivelyaddsnoisetothetargetview.Oncesufficiently If t → +∞, then α¯ → 0, i.e., p(x(t)|x(0)) ∼ N(0,1).
+t
+noised, the target view is encoded as standard Gaussian Thus, the reverse process is gradually denoising from
+noise. Furthermore,byleveragingtheinformationfromits x(T) ∼ N(0,1)backtox(0). DDPMdemonstratedthat
+conditionalviews,themodelgraduallyrestorestheoriginal thedenoisingprocessalsofollowsaGaussiandistribution
+datafromthenoisedtargetview. Inourpaper,tostrengthen formulatedasfollows:
+themodel’srecoveryqualityunderahighmissingrate, a
+dataaugmentationmethodisdesignedforDMVG,termed p(x(t−1)|x(t))=N (cid:0) x(t−1);µ t (x(t),t),σ t 2I (cid:1) , (5)
+DA-DMVG.Experimentsonmissingviewgenerationand
+subsequentMVCshowthatDMVGnotonlyexcelsinre- whereµ t andσ t arethemeanandstandarddeviationofthe
+coveringmissingviewsbutalsoenhancestheperformance Gaussiandistribution,respectively,asshowninEquations
+ofsubsequentMVC.Themaincontributionsofthispaper (6)and(7):
+aresummarizedasfollows: (cid:18) (cid:19)
+1 1−α
+µ (x(t),t)= √ x(t)− √ t ε (x(t),t) , (6)
+(1) A novel diffusion-based missing view generation t α 1−α¯ θ
+t t
+method,DMVG,isproposed. Itisthefirstworktoapply
+(cid:114)
+thediffusionmodelforthetaskofmissingviewgeneration. 1−α¯
+σ = t−1(1−α ), (7)
+Unlikemostmodelsthatonlyachievemutualgenerationfor t 1−α¯ t
+t
+dualviews,DMVGfullyexploitstheinformationfromall
+whereε representsthenoisepredictormodeltopredictthe
+availableviewstoguidethegenerationofmissingviews. θ
+noise ε added before. θ represents the model parameters.
+(2)Amulti-viewdataaugmentationmethodisproposedfor Andthelossfunctionofε isthemeansquareerrorbetween
+θ
+theincompletemulti-viewdatawithahighmissingview thepredictednoiseandthenoiseaddedbefore,asshownin
+rate. Theproposeddataaugmentationmethodcanenhance Equation(8):
+theabilityofDMVGtolearnthelatentconnectionsbetween
+conditionalviewsandthetargetview,whichimprovesthe L=∥ε−ε θ (x(t),t)∥2 F . (8)
+predictioneffectofmissingviews,especiallyforcaseswith
+ahighmissingviewrate. Consequently, the denoising process is achieved by sam-
+plingfromthedistribution(5)asfollows:
+2.Preliminaries
+x(t−1)=µ (x(t),t)+σ ε. (9)
+t t
+2.1.DiffusionModel
+2.2.ConditionalDiffusionModel
+The diffusion model, Denoising Diffusion Probabilistic
+Model (DDPM) (Ho et al., 2020), is defined as a series
+Diffusionmodelsgeneraterandomsamples,whilethegoal
+ofnoiseadditionandremovalprocesses. Givenasample
+of missing-view generation is to predict missing-views
+2
+========== PAGE 3 ==========
+Diffusion-basedMissing-viewGenerationWiththeApplicationonIncompleteMulti-viewClustering
+based on available views. This requires that the gener- 3.1.MotivationoftheMissing-viewGeneration
+ated view match the other available views of the sample,
+Assume that X = {X(1),X(2),...,X(l)} represents in-
+rather than randomly generating a sample conforming to
+complete multi-view data with l views, where X(v) =
+thedatadistributionofthetargetview. Toachievethis,one
+shouldstartwithconditionaldiffusionmodels(Ho&Sal-
+[x(
+1
+v),x(
+2
+v),...,x(
+n
+v)] ∈ Rdv×n denotes the data in the v-th
+view. ndenotesthenumberofsamplesandd denotesthe
+imans,2021;Dhariwal&Nichol,2021). Unlikediffusion v
+featuredimensionofthev-thview. Ifthev-thviewofsam-
+modelswhereε isonlyrelatedtox(t)andt, ε alsode-
+θ θ pleiismissing,thenx(v) = ∅. Here,∅representsempty
+pends on the condition c in conditional diffusion models, i
+data, whichisfilledwithameaninglessfeatureencoding
+i.e.,ε (x(t),t,c).
+θ
+duringthetrainingprocess,suchasazerovector. Thetask
+In conditional diffusion models, the condition c can take ofmissing-viewgenerationistopredict/recoverthemissing
+variousforms,suchastext,labels,images,andotherfea- informationinthedataset. Sincedifferentviewsofasam-
+tures,whichisintegratedintoeachstepofthemodeland pledescribethesamesample,therearesomeconnections
+influencetheentiregeneratingprocess. So,thedenoising betweentheseviews. Oncethemodelgraspstheunderlying
+processoftheconditionaldiffusionmodelfollowsaGaus- associationsofdifferentviews,itacquiresthecapabilityto
+siandistributionasfollows: generatemissingviewsfromtheavailableones.
+p(x(t−1)|x(t),c)=
+N (cid:0) x(t−1);µ (x(t),t,c),σ2I (cid:1) , (10) 3.2.ModelStructureandTrainingLoss
+t t
+Model Structure. our DMVG is based on a UNet archi-
+where the condition c is used to adjust the mean µ and tecture(Ronnebergeretal.,2015),whichincorporatescas-
+t
+standarddeviationσ duringthedenoisingprocess,making cading down-samplers and up-samplers, along with skip
+t
+connectionsforefficientinformationflow. Thecondition
+the generated data related not only to the denoising step
+butalsototheconditionc. Notingthatsincethestandard viewdataisconcatenatedatthelowestlayerofthedown-
+deviationσ isonlyrelatedtothepredefinednoiseaddition sampling path, and the embedding of the time step t is
+t
+schemeα,conditioncdoesnotchangethestandarddevia- integratedduringboththedown-samplingandup-sampling
+tionduringthedenoisingprocess. Therefore,themeanµ phases.
+t
+ofthedenoisingprocessoftheconditionaldiffusionmodel In our work, conditional diffusion models are apt for the
+canbemodifiedasfollows: taskofgeneratingmissingviews. Themissingviewswill
+betreatedasthegenerationtargetandotherviewsaresetas
+µ (x(t),t,c)=
+t theconditionsfortheconditionaldiffusionmodel. Forthe
+(cid:16) (cid:17) (11)
+√1 αt x t − √1 1 − − α α¯ t t ε θ (x(t),t,c) . datasetXcontaininglviews,eachsamplepotentiallyhas
+somemissinginstances. Therefore,thedesigneddiffusion
+model needs to be trained for each view, specifically for
+Inthesameway,thelossfunctionoftheconditionaldiffu- generating that view. For example, if we need to predict
+sionmodelcanbemodifiedas: thev-thview, i.e., thetargetviewtogenerateisx(v), the
+corresponding conditional views c(v) will be (cid:8) x(j)(cid:9) .
+j̸=v
+L =∥ε−ε (x(t),t,c)∥2. (12) Wedefinethatthemodelforgeneratingviewvisdenoted
+cond θ F
+asε(v). Letx(v)(t)betheresultofaddingnoisettimesto
+θ
+thev-thviewofthesample,asshowninEquation(13):
+3.Diffusion-basedMissing-viewGeneration
+√ √
+x(v)(t)= α¯ x(v)(0)+ 1−α¯ ε. (13)
+t t
+In the previous section, we have analyzed that the condi-
+tionaldiffusionmodelismoresuitableforgeneratingthe
+During the training process, sample pairs
+(cid:0) x(v),c(v)(cid:1)
+are
+targetmissingviewsundercertaingivenconditions. And
+requiredastrainingdatatosupervisethemodeltogenerate
+thusweattempttoaddressthemissingviewgenerationissue
+realdata. Therefore,thismethodfirstselectsallsamples,
+basedontheconditionaldiffusionmodel.Inthissection,we
+whose v-th view is not missing, to serve as training data,
+willintroduceourinnovativeDiffusion-basedMissing-view
+enablingthemodeltograsptheintrinsicconnectionfrom
+Generationmethod,referredtoasDMVG,andpresenthow
+conditionalviewsc(v)tothetargetviewx(v).Aftertraining,
+to apply conditional diffusion models to predict missing
+themodelcanpredictsampleswhosev-thviewismissing.
+viewsindetail. Subsequently,wewillfurtherpresentadata
+augmentationmethodbasedonDMVG,termedDA-DMVG Sincemissingviewsarerandomanduncontrollable,thecon-
+(Data-Augmented DMVG), for missing view generation ditionalviewsetc(v) = (cid:8) x(j)(cid:9) mayalsohavemissing
+j̸=v
+with a high missing rate. The framework of DMVG and views. Inourpaper,wedefinethreescenariosforcondition
+dataaugmentationisshowninFigure1. c(v)accordingtothepracticalview-missingcases:FullCon-
+3
+========== PAGE 4 ==========
+Diffusion-basedMissing-viewGenerationWiththeApplicationonIncompleteMulti-viewClustering
+Data Augmentation DMVG --Training
+ℒ(𝑣)= 𝜀−𝜀(𝑣) 2
+Target Conditional 𝜃 𝐹
+𝜺
+View Views
+𝑥(𝑣) 𝑐(𝑣) …
+… … 𝒙(𝒗)
+esio
+se lp m FullCondition … … 𝑡 N d d A 𝒙(𝒗)(𝒕) 𝒛(𝒗) … … 𝜺 𝜽 (𝒗)
+a
+S
+g n … … 𝒄(𝒗)
+in
+ia rT NoCondition …
+DMVG --Generation
+…
+… 𝒙(𝒗)
+…
+PartialCondition )sem
+se
+lp m
+a
+S
+…
+it
+T
+( esio
+n
+𝒙(𝒗)(𝒕) 𝒛(𝒗) … 𝜺 𝜽 (𝒗)
+g n … e D …
+itse
+T
+𝒄(𝒗) 𝒕
+Figure1.TheframeworkofDMVGanddataaugmentationmethod.Fordatapreprocessing,weinitiallyselectsampleswherethetarget
+viewisnotmissingtoserveasthetrainingdata.ThesetrainingsamplesarethenaugmentedasdescribedinSection3.4.Duringmodel
+training,arandomnoiseisaddedtothetargetview,andthenoisytargetviewalongwithallconditionalviewsarefedintoDMVGto
+fitthisnoise. Inthemodelinferencephase,thetrainedmodelisusedtopredictthemissingsamplesofthetargetview. Thedetailed
+generationprocessisdiscussedinSection3.3.
+dition,NoCondition,andPartialCondition. Fortheabove themodellearnthedistributionunderpartialconditions. On
+threecases,thev-thviewofsamplesshouldbeavailableto onehand,thismatchesthetaskofpredictingmissing-views.
+trainthegenerationmodelofthev-thview. Ontheotherhand,itenhancesthemodel’sgeneralization
+abilitylikeunconditionaltraining.
+FullCondition. Therearesomecomplementsampleswith
+fullyobservedviews. Inthiscase, allavailableviewsex- To ensure the generalization ability, the model training
+ceptthetargetv-thviewofthosesamplesareusedasthe shouldcoverfull,no,andpartialconditions. Indeed,thereis
+conditionalviewc(v)formodeltraining. noneedtodeliberatelydifferentiatethesethreetypesinthe
+practicaltrainingprocess(simplysetthemissingpartsof
+NoCondition. Forsomesamples,onlythetargetv-thview theconditionalviewsc(v) = (cid:8) x(j)(cid:9) to∅). Furthermore,
+is available, and all of the other views are missing. For j̸=v
+consideringthatunconditionaltrainingcanberegardedasa
+thesesamples,itisimpossibletolearnthemappingfrom
+conditionalviewsc(v) = (cid:8) x(j)(cid:9) =∅tothetargetview regularizationtopreventthemodelfromover-relyingonthe
+j̸=v condition,wealsoadditionallytrainthemodelbysetting
+x(v). However,Classifier-freeDiffusionGuidance(CFG) theconditionalviewsc(v)to∅withacertainprobabilitypin
+(Ho&Salimans,2021)pointedoutthattrainingdiffusion
+additiontounconditionaltrainingcausedbymissingviews.
+modelswithunconditionalsamplescanleadtolowerloss
+Basedontheaboveanalysis,wedesignourDMVGnetwork
+andbettergenerationeffects,becauseunconditionaltrain-
+withaunifiedstructureasshowninthe‘DMVG–Training’
+ingenablesthemodeltolearnthebasicdistributionofthe
+phaseofFigure1,whichisanexampleforgeneratingthe
+data,preventingmodelbiasbyjustlearningthedistribution
+v-thviewofsamples.Forthissub-networkcorrespondingto
+underspecificconditions. Thishelpsthemodelunderstand thev-thview,theinputsarex(v)(t),c(v) = (cid:8) x(j)(cid:9) ,and
+theoverallstructureandfeaturesofthedatabetter,improv- j̸=v
+t,andtheoutputisthepredictednoiseε(v)(x(v)(t),t,c(v)).
+ingitsgeneralizationperformanceandthusenhancingits θ
+The backbone of the model is based on UNet, where the
+performanceinconditionalgenerationtasks.
+noised data x(v)(t) is encoded into a feature vector z(v)
+PartialCondition. Anothercaseforincompletedataisthat by the encoder of UNet, concatenated with the encoded
+someincompletesampleshavetwoobservedviewsatleast, conditionc(v),andthendecodedbythedecoderwithskip
+includingthev-thview. Formissing-viewgenerationmodel connectionsandnoisestept.
+training, these samples are the most critical. Inspired by
+unconditionaltraining,webelievethattrainingwith‘partial TrainingLoss. ThelossfunctionL(v) forthemodelε(v)
+θ
+condition’isakintotrainingwith‘nocondition’,helping
+4
+========== PAGE 5 ==========
+Diffusion-basedMissing-viewGenerationWiththeApplicationonIncompleteMulti-viewClustering
+correspondingtothev-thviewisdesignedasfollows: Algorithm1TrainingofDMVG
+(cid:13) (cid:16) (cid:17)(cid:13)2 input: incomplete multi-view data X =
+(cid:8) X(v)(cid:9)l
+,
+L(v) =(cid:13)ε−ε(v) x(v)(t),t,c(v) (cid:13) . (14) v=1
+(cid:13) θ (cid:13) steps T, noise scheme {α }T , probability of no-
+F t t=1
+conditionaltrainingp.
+3.3.ModelTrainingandMissingViewGeneration whilenotconvergeddo
+RandomlysampleabatchofxfromX.
+ReferringtothelossfunctionshowninEquation(14),we Constructx(v)andc(v) = (cid:8) x(j)(cid:9) fromx.
+summarizethetrainingprocessofDMVGinAlgorithm1. j̸=v
+Setc(v)to∅withprobabilityp.
+Itisevidentfromthetrainingprocessthatthecoreideaof
+DMVGistoaddnoisetox(v) throughEquation(13)and Sampletfrom[1,2,...,T].
+SampleεfromN(0,1).
+predictthenoiseaddedpreviously,basedonthenoisydata
+x(v)(t), the noise step t, and the conditional information
+Calculatex(v)(t)viaEquation(13).
+c(v). Theoutputofthemodelismerelyapredictednoise. CalculateLviaEquation(14).
+Calculategradientsandupdatethemodelweightsθ.
+Topredictthemissing-view,itisnecessarytoprogressively
+denoisex(v)(t)basedonthepredictednoise. Thesimplest endwhile
+output: noisepredictorε(v)forthev-thview.
+denoisingmethodisshownasfollows: θ
+(cid:16) (cid:17)
+x(v)(t−1)=µ x(v)(t),t,c(v) +σ ε, (15)
+t t Algorithm2GenerationofDMVG
+whereσ isthestandarddeviationasshowninEquation(7). input: noisepredictorε(v)forthev-thview,conditional
+t θ
+µ t isthemeancalculatedasfollows: viewc(v) = (cid:8) x(j)(cid:9) j̸=v ,stepsT,noisescheme{α t }T t=1 ,
+ω.
+µ t (x(v)(t),t,c(v))= Samplex(v)(T)fromN(0,1).
+(cid:16) (cid:17) (16)
+√1 x(v)(t)− √1−αt ε(v)(x(v)(t),t,c(v)) . fort=T to1do
+αt 1−α¯t θ
+SampleεfromN(0,1)(ift=1,ε=0).
+To fully leverage the benefits of no condition training in Calculateε( θ v)(cid:0) x(v)(t),c(v)(cid:1) andε( θ v)(cid:0) x(v)(t) (cid:1) .
+enhancingthegenerationquality,following(Ho&Salimans, Synthesizethenoiseεˆ(v)viaEquation(17).
+θ
+2021), we further introduce a sampling method from the Calculateµ viaEquation(18).
+t
+modelε(
+θ
+v)asfollows: Calculateσ
+t
+viaEquation(7).
+Calculatex(v)(t−1)viaEquation(15).
+εˆ(v)(cid:0) x(v)(t),t,c(v)(cid:1) = endfor
+θ
+(1+ω)ε(v)(cid:0) x(v)(t),t,c(v)(cid:1) −ωε(v)(cid:0) x(v)(t),t (cid:1) , output: x(v) =x(v)(0).
+θ θ
+(17)
+where ε(v)(x(v)(t),t,c(v)) denotes conditional sampling,
+θ
+ε(v)(x(v)(t),t)denotesunconditionalsampling. ω ≥0isa 3.4.DataAugmentationforIncompleteMulti-viewData
+θ
+hyperparametertocontrolhowmuchthegenerationprocess
+Fortheproposedmethod,missingviewsaresetto∅during
+followsunconditionalsampling. Byadjustingω,onecan
+thetrainingprocess. However,thisapproachintroducesa
+tunethedegreeofmatchbetweenthegeneratedresultsand
+newchallenge. Whenweusethemodeltogeneratethev-th
+theconditionc(v) aswellasthequalityofgeneration. In
+view,ifthemissingrateislow,themodelmayidentifyone
+ourDMVG,ω =1.
+orafewviewsthatarestronglycorrelatedwiththev-thview
+Therefore,µ inthedenoisingprocessofDMVGismodified andfocusmoreattentionontheseviews. Inotherwords,the
+t
+fromEquation(16)toEquation(18): performanceofthegenerationmodelmayhighlydependon
+thesefewover-attendedviewswithstrongcorrelationswith
+µ (x(v)(t),t,c(v))=
+t thetargetview. Therefore,fortheincompletemulti-view
+(cid:16) (cid:17) (18)
+√1 x(v)(t)− √1−αt εˆ(v)(x(v)(t),t,c(v)) . datawithahighmissingrate,themodelmightstruggleto
+αt 1−α¯t θ
+producegoodresultswhenthesefewover-attendedviews
+stronglycorrelatedwiththetargetviewareunavailablefor
+Insummary,themissing-viewgenerationprocessisillus-
+generatingtheirmissingviews.
+tratedinAlgorithm2. Aftergeneratingthemissingviews
+byAlgorithm2,allconventionalmulti-viewlearningmeth- Toaddresstheabovechallenge,wefurtherproposeanin-
+ods and the incomplete multi-view learning methods can novativedataaugmentationstrategyshownin‘DataAug-
+be implemented on the new data composed of recovered mentation’ofFigure1,andrefertotheDMVGemploying
+missingviewsandoriginalun-missingviews. thisstrategyasDataAugmentationDMVG(DA-DMVG).
+5
+========== PAGE 6 ==========
+Diffusion-basedMissing-viewGenerationWiththeApplicationonIncompleteMulti-viewClustering
+Thecoreofthisstrategyliesinconstructingpairsofsam- aspossibletotherecommendedparametersettingsspeci-
+pleswithhighermissingviewratesfromexistingsamples fied in the original literature. For clustering experiments,
+as supplemental training data. In detail, if there are m wecomparedfourMVCmethodsandeightpopularIMVC
+availableviewsinatrainingsample,i.e.,m−1available methods. ThecomparedMVCmethodsare: BestSingle
+viewsinconditionalviews,wecancreate2m−1−2training View(BSV)(Zhaoetal.,2016),Concat(Zhaoetal.,2016),
+samples additionally. Training the model with these aug- Multi-viewNon-negativeMatrixFactorization(MultiNMF)
+mentedsupplementalincompletedataenhancesitsability (Liuetal.,2013),andCo-regularizedMulti-viewSpectral
+topredictmissingviews,particularlyinthecaseswithhigh Clustering (CCR-MVSC) (Kumar et al., 2011). For the
+missingviewrate. Thisdataaugmentationmethodenables compared IMVC methods, Doubly Aligned Incomplete
+the model to learn more knowledge from limited condi- Multi-viewClustering(DAIMC)(Hu&Chen,2018)and
+tionalinformation,ensuringrobustpredictiveperformance One-PassIncompleteMulti-ViewClustering(OPIMC)(Hu
+across diverse data-missing scenarios. This strategy not &Chen,2019)arebasedonmatrixfactorization. Efficient
+onlybolstersmodelrobustnessbutalsobroadensitspracti- andEffectiveIncompleteMulti-ViewClustering(EEIMVC)
+calapplicability,especiallywhereconditionalinformation (Liu et al., 2019) and One-Stage Late Fusion Incomplete
+issignificantlylacking. Multi-viewClustering(OSLF-IMVC)(Zhangetal.,2021)
+are kernel-based methods. Perturbation-oriented Incom-
+pletemulti-viewClustering(PIC)(Wangetal.,2019),Self-
+4.Experiments
+representationSubspaceClusteringforIncompleteMulti-
+4.1.ExperimentSetup view(IMSR)(Liuetal.,2021), andSimultaneousRepre-
+sentation Learning and Clustering (SRLC) (Zhuge et al.,
+Datasets.Caltech7(Lietal.,2022a;2015)consistsof1474
+2019)arebasedongraphlearning. ProjectiveIncomplete
+imagesof7kindsofobjects,eachwith6featureviewspro-
+Multi-view Clustering (PIMVC) (Deng et al., 2023) is a
+ducedbyGabor,Waveletmoments,CENTRIST,Histogram
+representativeworkbasedonprojectionlearning.
+oforientedgradients,GIST,andLocalbinarypatternfeature
+extractors,respectively. NH-face(Caoetal.,2015)isde- Parameter Settings. In DMVG, we set T = 1000 and
+rivedfromthefilm“NottingHill”andcontains4660facial interpolate α t in the range of [1−10−6,1−2×10−2].
+imageswith3viewsrepresentedbygray,gabor,andLBP The batch size is adapted based on the dataset size, with
+features. Multi-ModalCelebA-HQ(Xiaetal.,2021)con- a learning rate as 10−4. We utilize the Adam optimizer,
+tains30000pairsofhumanfaces,includingRGBandsketch withthelearningratelinearlydecreasingtozeroover1000
+images. Duetothehighcomputationalcostassociatedwith training epochs. As for the initialization, we employ a
+applyingdiffusiontotheoriginalimages,wetrainedanAu- straightforward random initialization approach.The code
+toencoder(AE)foreachoftheRGBandsketchmodalities ofourDMVGisreleasedat: https://github.com/
+tocompressthedatato512dimensions. Thenetworkarchi- ckghostwj/DMVG/tree/main.
+tectureofthisAEissimilartoUNet. Theirkeydifferences
+aretheabsenceofskipconnections,theembeddingofstept, 4.2.ExperimentsonMissing-viewGeneration
+andtheconcatenatingoftheconditionalviewinthebottom
+Formissing-viewgeneration,wecarriedoutexperimentson
+ofdown-samplers. Carl(Espinosa-Duro´ etal.,2013)isa
+Multi-ModalCelebA-HQ,Carl,andNH-facedatasets.
+multi-view facial dataset with 2460 pairs, each including
+gray,infrared,andthermalimages. Asthesame,wetrain3
+4.2.1.EXPERIMENTALRESULTS
+AEstogettheirfeaturesof512dimensions,respectively.
+Experiment 1: Compare with VIGAN. We compare
+Metrics. Formissing-viewgenerationexperiments,follow-
+DMVGwithVIGANonMulti-ModalCelebA-HQdataset
+ingVIGANandCRA,weselectrootmeansquarederror
+with0.1missinginstancesineachviewunderthecondition
+(RMSE),normalizedmeansquarederror(NMSE),andpeak
+that each sample should have at least one view. Several
+signal-to-noiseratio(PSNR)asevaluationmetrics. Forclus-
+missingviewrecoveryresultsareshowninFigures2and
+teringexperiments,wefollowpopularexperimentalsettings
+3,whichintuitivelydemonstratethatDMVGsuccessfully
+in (Wang et al., 2019; Wen et al., 2019) and select accu-
+recoversthemissingviewswhileVIGANfailsbecauseof
+racy (ACC), normalized mutual information (NMI), and
+modecollapse. Moreexperimentalresultsintermsofthe
+purity(PUR)asevaluationmetrics.
+RMSE, NMSE, and PSNR metrics are shown in Table 1,
+Baselines. Formissing-viewgenerationexperiments, we whichdemonstratesthatDMVGsignificantlyoutperforms
+comparedourmethodwithtwopopularmissingviewgener- VIGANinpredictingRGBandsketchmissingimageson
+ationmethods(i.e.,VIGANandCRA),andamethodcom- Multi-ModalCelebA-HQdataset.
+bined with missing view generation and clustering: DCP.
+Experiment2: ComparewithCRA.WecompareDMVG
+Forthesebaselinemethods,westrivedtoadhereasclosely
+withCRAonCarlandNH-facedatasetswiththemissing
+6
+========== PAGE 7 ==========
+Diffusion-basedMissing-viewGenerationWiththeApplicationonIncompleteMulti-viewClustering
+views,whereFigures4,5,and6aretherecoveredresultof
+classic,infrared,andthermalimageexamplesaccordingto
+theircorrespondingavailableimagesfromothermodalities,
+respectively. We can observe that although the results of
+(a) Originalsketchimages DMVGarealittleblurry,almostallimportantinformation
+is recovered. Importantly, it is obvious that our recovery
+resultslookmuchbetterthanCRAforthemissingimages.
+Experiments 3: compare with DCP. DCP is a method
+combined with missing view generation and clustering.
+(b) OriginalRGBmissingimages(notusedinmodeltraining)
+Howerver,thislimitsitsapplicationtootherMVLmethods.
+Ontheotherhand,comparingtheexperimentalresultsof
+DCPandoursshowninTables1,2and3,DCPgetspoor
+generationquality. Thismaybeattributedtoitsdesignonly
+focusingonenhancingtheclusteringaccuracyratherthan
+(c) GeneratedRGBimagesviaDMVG preciselyrestoringmissingviews.
+Formoreexperimentsonmissing-viewgeneration,please
+refertoSectionAintheappendix.
+Table1.RMSE,NMSE,andPSNRofDCP,VIGANandDMVG
+(d) GeneratedRGBimagesviaVIGAN
+onMulti-ModalCelebA-HQwith10%missingviews.
+Figure2.Generating RGB missing images according to their
+sketchimagesonMulti-ModalCelebA-HQ. VIEW METHOD RMSE↓ NMSE↓ PSNR↑
+3*RGB DCP 0.83 2.05 1.64
+VIGAN 0.25 0.74 12.10
+DMVG 0.24 0.70 12.34
+3*SKETCH DCP 0.66 1.49 3.58
+VIGAN 0.33 1.50 9.57
+DMVG 0.29 1.14 10.76
+(a) OriginalRGBimages
+(b) Originalsketchmissingimages(notusedinmodeltraining)
+(a) (b) (c) (d) (e)
+Figure4.Generatingclassicimageaccordingtotheinfraredand
+(c) GeneratedsketchimagesviaDMVG thermalimagesonCarldataset. (a)Classicmissingimage, (b)
+infrared,(c)thermal,(d)generatedclassicimageviaDMVG,(e)
+generatedclassicimageviaCRA.
+(d) GeneratedsketchimagesviaVIGAN
+Figure3.Generating sketch missing images according to their
+RGBimagesonMulti-ModalCelebA-HQ.
+instancerateof0.1,0.3,and0.5foreachview. Thequan-
+(a) (b) (c) (d) (e)
+titative results in terms of RMSE, NMSE, and PSNR are Figure5.Generatinginfraredimageaccordingtoclassicandther-
+showninTables2and3,whichalsodemonstratethatour malimagesonCarldataset.(a)Classic,(b)infraredmissingimage,
+method can get better recovery results than CRA for the (c)thermal,(d)generatedinfraredimageviaDMVG,(e)generated
+missingviews. TovisuallycompareDMVGandCRA,we infraredimageviaCRA.
+show 3 visualization examples of Carl with 0.1 missing
+7
+========== PAGE 8 ==========
+Diffusion-basedMissing-viewGenerationWiththeApplicationonIncompleteMulti-viewClustering
+Table2. RMSE,NMSE,andPSNRofDCP,CRAandDMVGonCarlwith10%,30%,and50%missingviews.
+RMSE↓ NMSE↓ PSNR↑
+VIEW METHOD 0.1 0.3 0.5 0.1 0.3 0.5 0.1 0.3 0.5
+3*CLASSIC DCP 0.60 0.60 0.61 5.34 5.66 5.74 4.49 4.49 4.36
+CRA 0.16 0.17 0.18 0.36 0.47 0.53 16.18 15.30 14.68
+DMVG 0.11 0.13 0.17 0.18 0.30 0.44 19.28 17.24 15.53
+3*INFRARED DCP 0.57 0.60 0.65 5.92 6.91 8.09 4.82 4.45 3.78
+CRA 0.18 0.19 0.20 0.56 0.72 0.81 15.09 14.25 13.80
+DMVG 0.12 0.14 0.15 0.26 0.33 0.45 18.37 17.70 16.35
+3*THERMAL DCP 0.62 0.66 0.67 5.62 6.48 6.71 4.17 3.57 3.42
+CRA 0.14 0.15 0.17 0.27 0.32 0.41 17.35 16.60 15.53
+DMVG 0.08 0.09 0.11 0.10 0.13 0.19 21.48 20.65 18.95
+Table3.RMSE,NMSE,andPSNRofDCP,CRA,DMVG500,DMVG1000,andDA-DMVG1000onNH-facewith10%,30%,and50%
+missingviews.
+RMSE↓ NMSE↓ PSNR↑
+VIEW METHOD 0.1 0.3 0.5 0.1 0.3 0.5 0.1 0.3 0.5
+5*GREY DCP 0.32 0.29 0.29 2.75 2.51 2.62 9.92 10.88 10.70
+CRA 0.18 0.18 0.22 1.02 1.03 1.34 13.04 14.78 14.77
+DMVG500 0.06 0.08 0.17 0.11 0.18 0.88 24.02 22.43 15.46
+DMVG1000 0.06 0.08 0.12 0.10 0.20 0.44 24.51 21.87 18.45
+DA-DMVG500 0.05 0.07 0.10 0.07 0.15 0.28 26.02 23.19 20.44
+5*GABOR DCP 0.31 0.34 0.40 3.28 3.90 5.29 10.13 9.39 8.05
+CRA 0.19 0.19 0.20 1.21 1.24 1.36 13.93 14.49 14.37
+DMVG500 0.04 0.06 0.08 0.06 0.13 0.19 27.87 24.30 22.40
+DMVG1000 0.04 0.05 0.08 0.06 0.07 0.21 28.06 26.73 22.10
+DA-DMVG500 0.03 0.04 0.08 0.04 0.07 0.19 29.30 27.01 22.40
+5*LBP DCP 0.10 0.22 0.19 0.81 3.73 2.92 19.88 13.21 14.30
+CRA 0.11 0.28 0.38 1.01 6.39 11.33 18.89 10.91 8.39
+DMVG500 0.07 0.08 0.08 0.39 0.44 0.52 23.05 22.46 21.83
+DMVG1000 0.07 0.07 0.08 0.38 0.43 0.51 23.15 22.62 21.88
+DA-DMVG500 0.07 0.07 0.08 0.40 0.41 0.48 22.97 22.79 22.16
+augmentationwasemployedinDA-DMVG500,thenumber
+oftrainingsamplesincreased,leadingtomorefrequentup-
+datesofthemodelparametersunderthesamebatchsize. To
+comparetheeffectsofdataaugmentationmorefairly,DA-
+DMVG500 and DMVG1000 were analyzed side by side.
+(a) (b) (c) (d) (e) QuantitativeresultsintermsofRMSE,NMSE,andPSNR
+Figure6.Generatingthermalimageaccordingtoclassicandin- areshowninTable3. WecanobservethatDA-DMVGis
+fraredimagesonCarldataset.(a)Classic,(b)infrared,(c)thermal alwaysbetterthanDMVG,whichconfirmsthepositiveim-
+missingimage,(d)generatedthermalimageviaDMVG,(e)gener- pactoftheproposeddataaugmentationstrategyformissing
+atedthermalimageviaCRA.
+viewgeneration. Inaddition,Figure7showsseveralgener-
+atedgrayimagesfromasingleview,i.e.,LBPorGABOR,
+with0.3missingviews. TheresultsshowthatDA-DMVG
+4.2.2.ABLATIONSTUDYFORDATAAUGMENTATION cangetclearerresults,alsoindicatingthatthedataaugmen-
+tationstrategyiseffectiveinimprovingtherecoveryquality
+To verify the effectiveness of the proposed data augmen-
+forthemissingviews.
+tationstrategy, wecomparethreevariantsofourmethod,
+i.e.,DA-DMVG500,DMVG500,andDMVG1000onthe
+4.3.IMVCExperimentsafterMissing-viewGeneration
+NH-face dataset with different missing rates. For DA-
+DMVG500,weapplieddataaugmentationandtrainedthe To verify whether DA-DMVG is beneficial to the down-
+model for 500 epochs. For DMVG500 and DMVG1000, stream tasks, we take the IMVC task as an example and
+nodataaugmentationwasused,andthemodelwastrained comparetheclusteringperformancewithseveralstate-of-
+for500epochsand1000epochs,respectively. Sincedata
+8
+========== PAGE 9 ==========
+Diffusion-basedMissing-viewGenerationWiththeApplicationonIncompleteMulti-viewClustering
+Table4. ACC(%),NMI(%),andPUR(%)ofdifferentmethodsonCaltech7with10%,30%,and50%missingviews.
+ACC NMI PUR
+METHOD 0.1 0.3 0.5 0.1 0.3 0.5 0.1 0.3 0.5
+BSV 43.89 39.06 38.31 39.66 31.63 26.81 84.08 75.25 68.97
+DAD+BSV 50.05 50.65 49.06 46.53 45.59 42.13 87.67 84.53 85.60
+CONCAT 41.25 40.55 38.06 43.48 37.99 30.28 84.91 82.54 77.56
+DAD+CONCAT 44.76 44.60 43.72 46.43 44.77 43.58 86.05 85.18 84.97
+MULTINMF 46.39 40.61 37.92 30.16 28.52 28.88 79.80 78.43 78.03
+DAD+MULTINMF 50.80 51.64 45.69 35.77 34.10 32.48 81.28 80.30 78.09
+CCR-MVSC 38.47 38.16 37.35 35.53 34.18 31.52 78.33 77.89 76.21
+DAD+CCR-MVSC 41.33 38.91 40.01 36.08 34.60 35.32 78.48 77.98 78.79
+DAIMC 48.29 47.46 44.89 44.61 38.45 36.28 83.32 76.83 75.50
+DAD+DAIMC 48.97 45.06 44.44 43.05 42.08 43.12 83.88 84.03 84.59
+OPIMC 49.24 48.34 44.12 42.98 41.54 35.98 84.89 83.70 80.64
+DAD+OPIMC 57.41 54.15 56.36 49.26 45.03 46.09 84.21 83.93 83.64
+EEIMVC 41.02 42.35 40.69 35.34 33.23 28.92 80.62 78.89 76.47
+DAD+EEIMVC 44.11 45.02 43.08 36.55 35.92 34.38 81.41 79.92 80.03
+PIC 58.82 58.24 56.50 41.73 44.44 43.51 83.99 83.89 83.64
+DAD+PIC 65.70 63.74 62.74 51.94 50.29 48.66 86.07 86.28 85.09
+IMSR 55.13 38.81 24.60 44.16 27.96 9.12 82.58 74.02 62.75
+DAD+IMSR 69.20 69.20 69.20 58.37 58.37 58.37 88.26 88.26 88.26
+SRLC 54.21 51.74 48.09 38.99 42.56 32.78 83.22 83.56 80.27
+DAD+SRLC 57.38 56.61 54.75 47.36 43.89 41.37 85.32 83.65 83.36
+OSLF-IMVC 42.78 38.93 34.91 28.94 24.50 20.63 76.07 74.38 73.53
+DAD+OSLF-IMVC 46.36 46.08 44.91 32.82 32.64 31.80 76.07 78.26 78.06
+PIMVC 67.50 67.35 66.40 55.95 55.02 52.22 87.30 87.44 86.47
+DAD+PIMVC 67.88 68.40 66.81 56.31 55.92 53.73 87.76 88.33 87.39
+5.Conclusion
+Inthispaper,weproposeDMVG,whichisthefirstdiffusion-
+basedworkformissingviewgeneration. Inaddition, we
+also propose a data augmentation strategy to further im-
+provethegenerationqualityofDMVGformissingviews,
+especiallyforcaseswithahighmissingviewrate. Experi-
+mentalresultsontheIMVCtasksshowthataftergenerating
+andfillingthemissingviewsviaourmethod,betterresults
+canbeobtainedinmostcases,especiallywhenthemissing
+view rate is high. However, it is worth noting that filling
+in missing views may not always improve clustering per-
+formancebecauseofthenoiseintroducedbythegenerated
+Figure7.AblationexperimentonNH-facedataset. (a)Original
+data. Therefore, developing more efficient missing-view
+missingimages. (b), (c), and(d)arerecoveredresultsviaDA-
+generationmodelsthatcanminimizedatanoiseanddesign-
+DMVG500,DMVG500,andDMVG1000,respectively.
+ingclusteringmethodsthatarerobusttonoisydatawillbe
+importantdirectionsforfutureresearch.
+the-artIMVCmethods. Specifically,“DAD+”denotesthe
+processesoffillingmissingviewsviaDA-DMVGfirstand Acknowledgements
+thenobtainingtheclusteringresultviathecorresponding
+clustering methods. The clustering results of the popu- ThisworkwassupportedbytheNationalNaturalScience
+lar IMVC methods with/without DA-DMVG method on Foundation of China (Grant No. 62372136), the Shen-
+Caltech7datasetwith0.1,0.3,and0.5missingviewsare zhenHigherEducationStabilitySupportProgramProject
+shown in Table 4. We can find that almost all clustering (GrantNo. GXWD20220811173317002),GuangdongBa-
+resultsarefurtherimprovedbyadoptingDA-DMVGasa sic and Applied Basic Research Foundation (Grant No.
+pre-processingsteptofillthemissingviews. Formoreex- 2024A1515030213),andtheChineseAssociationforArti-
+perimentalcomparisonsandanalysis,pleaserefertoSection ficialIntelligence(CAAI)-HuaweiMindSporeOpenFund
+Bintheappendix. underGrantNoCAAIXSJLJJ-2022-011C.
+9
+========== PAGE 10 ==========
+Diffusion-basedMissing-viewGenerationWiththeApplicationonIncompleteMulti-viewClustering
+ImpactStatement Kang, Z., Lin, Z., Zhu, X., andXu, W. Structuredgraph
+learning for scalable subspace clustering: From single
+Thispaperpresentsworkwhosegoalistoadvancethefield
+viewtomultiview. IEEETransactionsonCybernetics,52
+of Machine Learning. There are many potential societal
+(9):8976–8986,2021.
+consequencesofourwork,noneofwhichwefeelmustbe
+specificallyhighlightedhere. Kortli,Y.,Jridi,M.,AlFalou,A.,andAtri,M. Facerecog-
+nitionsystems: Asurvey. Sensors,20(2):342,2020.
+References
+Kumar,A.,Rai,P.,andDaume,H. Co-regularizedmulti-
+viewspectralclustering. InProceedingsoftheAdvances
+Cao,X.,Zhang,C.,Zhou,C.,Fu,H.,andForoosh,H. Con-
+inNeuralInformationProcessingSystems,pp.1–9,2011.
+strainedmulti-viewvideofaceclustering. IEEETransac-
+tionsonImageProcessing,24(11):4381–4393,2015. Langley,P.Craftingpapersonmachinelearning.InLangley,
+P.(ed.),Proceedingsofthe17thInternationalConference
+Chandrasekaran, G., Nguyen, T. N., and Hemanth D, J.
+onMachineLearning(ICML2000),pp.1207–1216,Stan-
+Multimodalsentimentalanalysisforsocialmediaappli-
+ford,CA,2000.MorganKaufmann.
+cations: Acomprehensivereview. WileyInterdisciplinary
+Reviews: DataMiningandKnowledgeDiscovery,11(5): Li,F.-F.,Andreeto,M.,Ranzato,M.,andPerona,P. Caltech
+e1415,2021. 101, 2022a. URLhttps://data.caltech.edu/
+records/20086.
+Deng, S., Wen, J., Liu, C., Yan, K., Xu, G., and Xu, Y.
+Projectiveincompletemulti-viewclustering. IEEETrans- Li,Y.,Nie,F.,Huang,H.,andHuang,J. Large-scalemulti-
+actionsonNeuralNetworksandLearningSystems,1(1): viewspectralclusteringviabipartitegraph. InProceed-
+1–13,2023. ingsoftheAAAIConferenceonArtificialIntelligence,pp.
+2750–2756,2015.
+Dhariwal, P. and Nichol, A. Diffusion models beat gans
+onimagesynthesis. InProceedingsoftheAdvancesin Li,Z.,Tang,C.,Zheng,X.,Liu,X.,Zhang,W.,andZhu,
+NeuralInformationProcessingSystems,pp.8780–8794, E. High-order correlation preserved incomplete multi-
+2021. viewsubspaceclustering. IEEETransactionsonImage
+Processing,31(1):2067–2080,2022b.
+Du,G.,Zhou,L.,Li,Z.,Wang,L.,andLu¨,K. Neighbor-
+awaredeepmulti-viewclusteringviagraphconvolutional Liang,W.,Zhou,S.,Xiong,J.,Liu,X.,Wang,S.,Zhu,E.,
+network. InformationFusion,93:330–343,2023. Cai,Z.,andXu,X. Multi-viewspectralclusteringwith
+high-orderoptimalneighborhoodlaplacianmatrix. IEEE
+Espinosa-Duro´, V., Faundez-Zanuy, M., and Mekyska, J. TransactionsonKnowledgeandDataEngineering, 34
+Anewfacedatabasesimultaneouslyacquiredinvisible, (7):3418–3430,2020.
+near-infraredandthermalspectrums. CognitiveCompu-
+Lin,Y.,Gou,Y.,Liu,Z.,Li,B.,Lv,J.,andPeng,X. Com-
+tation,5(1):119–135,2013.
+pleter: Incompletemulti-viewclusteringviacontrastive
+Greene,D.andCunningham,P. Practicalsolutionstothe prediction. InProceedingsoftheIEEE/CVFConference
+problemofdiagonaldominanceinkerneldocumentclus- onComputerVisionandPatternRecognition,pp.11174–
+tering. InProceedingsoftheInternationalConference 11183,2021.
+onMachineLearning,pp.377–384,2006.
+Lin,Y.,Gou,Y.,Liu,X.,Bai,J.,Lv,J.,andPeng,X. Dual
+Ho,J.andSalimans,T. Classifier-freediffusionguidance. contrastivepredictionforincompletemulti-viewrepresen-
+In Proceedings of the Advances in Neural Information tationlearning. IEEETransactionsonPatternAnalysis
+ProcessingSystems,pp.1–8,2021. andMachineIntelligence,45(4):4447–4461,2023. doi:
+10.1109/TPAMI.2022.3197238.
+Ho,J.,Jain,A.,andAbbeel,P. Denoisingdiffusionproba-
+bilisticmodels. InProceedingsoftheAdvancesinNeural Liu,J.,Wang,C.,Gao,J.,andHan,J. Multi-viewclustering
+InformationProcessingSystems,pp.6840–6851,2020. viajointnonnegativematrixfactorization.InProceedings
+oftheSIAMInternationalConferenceonDataMining,
+Hu,M.andChen,S. Doublyalignedincompletemulti-view pp.252–260.SIAM,2013.
+clustering. InProceedingsoftheInternationalJointCon-
+Liu, J., Liu, X., Zhang, Y., Zhang, P., Tu, W., Wang, S.,
+ferenceonArtificialIntelligence,pp.2262–2268,2018.
+Zhou, S., Liang, W., Wang, S., and Yang, Y. Self-
+Hu,M.andChen,S. One-passincompletemulti-viewclus- representationsubspaceclusteringforincompletemulti-
+tering. InProceedingsoftheAAAIConferenceonArtifi- view data. In Proceedings of the ACM International
+cialIntelligence,pp.3838–3845,2019. ConferenceonMultimedia,pp.2726–2734,2021.
+10
+========== PAGE 11 ==========
+Diffusion-basedMissing-viewGenerationWiththeApplicationonIncompleteMulti-viewClustering
+Liu,J.,Liu,X.,Yang,Y.,Liao,Q.,andXia,Y. Contrastive ProceedingsoftheInternationalJointConferenceonAr-
+multi-view kernel learning. IEEE Trans. Pattern Anal. tificialIntelligence,pp.3677–3683,2019.
+Mach. Intell., 45(8):9552–9566, 2023a. doi: 10.1109/
+Wang,Q.,Ding,Z.,Tao,Z.,Gao,Q.,andFu,Y. Generative
+TPAMI.2023.3253211.URLhttps://doi.org/10.
+partialmulti-viewclusteringwithadaptivefusionandcy-
+1109/TPAMI.2023.3253211.
+cleconsistency. IEEETransactionsonImageProcessing,
+Liu,M.,Liang,K.,Hu,D.,Yu,H.,Liu,Y.,Meng,L.,Tu,W., 30(1):1771–1783,2021.
+Zhou,S.,andLiu,X.Tmac:Temporalmulti-modalgraph
+Wang,Q.,Tao,Z.,Gao,Q.,andJiao,L. Multi-viewsub-
+learningforacousticeventclassification. InProceedings
+space clustering via structured multi-pathway network.
+ofthe31stACMInternationalConferenceonMultimedia,
+IEEE Transactions on Neural Networks and Learning
+pp.3365–3374,2023b.
+Systems,2022. doi: 10.1109/TNNLS.2022.3213374.
+Liu, M., Liu, Y., LIANG, K., Tu, W., Wang, S., Liu, X.,
+Wang,Q.,Tao,Z.,Xia,W.,Gao,Q.,Cao,X.,andJiao,L.
+et al. Deep temporal graph clustering. In The Twelfth
+Adversarialmultiviewclusteringnetworkswithadaptive
+InternationalConferenceonLearningRepresentations,
+fusion. IEEEtransactionsonneuralnetworksandlearn-
+2023c.
+ingsystems,34:7635–7647,2023. doi: 10.1109/TNNLS.
+Liu, X., Zhu, X., Li, M., Tang, C., Zhu, E., Yin, J., and 2022.3145048.
+Gao, W. Efficientandeffectiveincompletemulti-view
+Wen,J.,Zhang,Z.,Xu,Y.,Zhang,B.,Fei,L.,andLiu,H.
+clustering. In Proceedings of the AAAI Conference on
+Unifiedembeddingalignmentwithmissingviewsinfer-
+ArtificialIntelligence,pp.4392–4399,2019.
+ringforincompletemulti-viewclustering. InProceed-
+Newman,D. Ucimachinelearningrepository. http://www. ings of the AAAI Conference on Artificial Intelligence,
+ics.uci.edu/˜mlearn/MLRepository.html,2007. volume33,pp.5393–5400,2019.
+Ren,Z.andSun,Q. Simultaneousglobalandlocalgraph Wen, J., Liu, C., Deng, S., Liu, Y., Fei, L., Yan, K., and
+structurepreservingformultiplekernelclustering. IEEE Xu,Y. Deepdoubleincompletemulti-viewmulti-label
+transactionsonneuralnetworksandlearningsystems,32 learningwithincompletelabelsandmissingviews. IEEE
+(5):1839–1851,2020. TransactionsonNeuralNetworksandLearningSystems,
+2023a.
+Ren,Z.,Yang,S.X.,Sun,Q.,andWang,T.Consensusaffin-
+itygraphlearningformultiplekernelclustering. IEEE Wen,J.,Zhang,Z.,Fei,L.,Zhang,B.,Xu,Y.,Zhang,Z.,
+TransactionsonCybernetics,51(6):3273–3284,2020. andLi,J. Asurveyonincompletemultiviewclustering.
+IEEETransactionsonSystems, Man, andCybernetics:
+Ren, Z., Sun, Q., andWei, D. Multiplekernelclustering
+Systems,53(2):1136–1149,2023b.
+withkernelk-meanscoupledgraphtensorlearning. In
+ProceedingsoftheAAAIconferenceonartificialintelli- Xia,W.,Yang,Y.,Xue,J.-H.,andWu,B. Towardsopen-
+gence,volume35,pp.9411–9418,2021. worldtext-guidedfaceimagegenerationandmanipula-
+tion. arXivpreprintarXiv:2104.08910,2021.
+Ronneberger, O., Fischer, P., and Brox, T. U-net: Con-
+volutionalnetworksforbiomedicalimagesegmentation. Xu, C., Liu, H., Guan, Z., Wu, X., Tan, J., and Ling, B.
+InMedicalImageComputingandComputer-AssistedIn- Adversarial incomplete multiview subspace clustering
+tervention–MICCAI2015, pp.234–241, Cham, 2015. networks. IEEE Transactions on Cybernetics, 52(10):
+Springer International Publishing. ISBN 978-3-319- 10490–10503,2021.
+24574-4.
+Yang, X., Jiaqi, J., Wang, S., Liang, K., Liu, Y., Wen, Y.,
+Shang,C.,Palmer,A.,Sun,J.,Chen,K.-S.,Lu,J.,andBi,J. Liu,S.,Zhou,S.,Liu,X.,andZhu,E. Dealmvc: Dual
+Vigan:Missingviewimputationwithgenerativeadversar- contrastivecalibrationformulti-viewclustering. InPro-
+ialnetworks. InProceedingsoftheIEEEInternational ceedingsofthe31stACMInternationalConferenceon
+ConferenceonBigData,pp.766–775.IEEE,2017. Multimedia,pp.337–346,2023.
+Tran, L., Liu, X., Zhou, J., and Jin, R. Missing modal- Zhang,C.,Han,Z.,Fu,H.,Zhou,J.T.,Hu,Q.,etal. Cpm-
+ities imputation via cascaded residual autoencoder. In nets:crosspartialmulti-viewnetworks.InProceedingsof
+ProceedingsoftheIEEE/CVFConferenceonComputer theAdvancesinNeuralInformationProcessingSystems,
+VisionandPatternRecognition,pp.1405–1414,2017. pp.559–569,2019.
+Wang,H.,Zong,L.,Liu,B.,Yang,Y.,andZhou,W. Spec- Zhang,Q.,Wei,Y.,Han,Z.,Fu,H.,Peng,X.,Deng,C.,Hu,
+tralperturbationmeetsincompletemulti-viewdata. In Q.,Xu,C.,Wen,J.,Hu,D.,etal. Multimodalfusionon
+11
+========== PAGE 12 ==========
+Diffusion-basedMissing-viewGenerationWiththeApplicationonIncompleteMulti-viewClustering
+low-qualitydata:Acomprehensivesurvey.arXivpreprint
+arXiv:2404.18947,2024.
+Zhang, Y., Liu, X., Wang, S., Liu, J., Dai, S., and Zhu,
+E. One-stageincompletemulti-viewclusteringvialate
+fusion. InProceedingsoftheACMInternationalConfer-
+enceonMultimedia,pp.2717–2725,2021.
+Zhao,H.,Liu,H.,andFu,Y. Incompletemulti-modalvisual
+datagrouping. InProceedingsoftheInternationalJoint
+Conference on Artificial Intelligence, pp. 2392–2398,
+2016.
+Zhou,P.andDu,L. Learnablegraphfilterformulti-view
+clustering. InProceedingsofthe31stACMInternational
+ConferenceonMultimedia,pp.3089–3098,2023.
+Zhou,P.,Du,L.,andLi,X. Adaptiveconsensusclustering
+for multiple k-means via base results refining. IEEE
+TransactionsonKnowledgeandDataEngineering,2023.
+Zhou,S.,Liu,X.,Liu,J.,Guo,X.,Zhao,Y.,Zhu,E.,Zhai,
+Y.,Yin,J.,andGao,W. Multi-viewspectralclustering
+withoptimalneighborhoodlaplacianmatrix. InProceed-
+ings of the AAAI conference on artificial intelligence,
+volume34,pp.6965–6972,2020.
+Zhu,X.,Zhang,S.,Zhu,Y.,Zheng,W.,andYang,Y. Self-
+weightedmulti-viewfuzzyclustering. ACMtransactions
+onknowledgediscoveryfromdata,14(4):1–17,2020.
+Zhuge, W., Hou, C., Liu, X., Tao, H., and Yi, D. Si-
+multaneous representation learning and clustering for
+incompletemulti-viewdata. InProceedingsoftheInter-
+nationalJointConferenceonArtificialIntelligence,pp.
+4482–4488,2019.
+12
+========== PAGE 13 ==========
+Diffusion-basedMissing-viewGenerationWiththeApplicationonIncompleteMulti-viewClustering
+A.MoreExperimentsonMissing-viewGeneration
+Firstly,weshowmoregeneratedexamplesonMulti-ModalCelebA-HQinFigures8and9.
+(a) Originalsketchimages
+(b) OriginalRGBmissingimages(notusedinmodeltraining)
+(c) GeneratedRGBimagesviaDMVG
+(d) GeneratedRGBimagesviaVIGAN
+Figure8. GeneratingRGBmissingimagesaccordingtotheirsketchimagesonMulti-ModalCelebA-HQ.
+(a) OriginalRGBimages
+(b) Originalsketchmissingimages(notusedinmodeltraining)
+(c) GeneratedsketchimagesviaDMVG
+(d) GeneratedsketchimagesviaVIGAN
+Figure9. GeneratingsketchmissingimagesaccordingtotheirRGBimagesonMulti-ModalCelebA-HQ.
+Secondly, we compare our proposed method with VIGAN and CRA on several datasets usually used in IMVC, i.e.,
+BBCSports(Greene&Cunningham,2006),Handwritten(Newman,2007),Caltech7(Lietal.,2015),andAnimal(Zhang
+13
+========== PAGE 14 ==========
+Diffusion-basedMissing-viewGenerationWiththeApplicationonIncompleteMulti-viewClustering
+etal.,2019). BecauseBBCSports,Handwritten,andCaltech7havemorethantwoviews,wecompareDA-DMVGwith
+CRAonthesedatasetswith0.1,0.3,and0.5missingviews. ThequantitativeresultsintermsofRMSE,NMSE,andPSNR
+areshowninTables5,6,and7,respectively. ItisobviousthatDA-DMVGisalwaysbetterthanCRA.Furthermore,Figure
+10showsmanyvisualizationresultsonHandwrittenwith0.1missingviews. DA-DMVGnearlyrecoveredthemissingview
+1perfectly.
+Table5. RMSE,NMSE,andPSNRofCRAandDA-DMVGonBBCSportwith10%,30%,and50%missingviews.
+RMSE↓ NMSE↓ PSNR↑
+VIEW METHOD 0.1 0.3 0.5 0.1 0.3 0.5 0.1 0.3 0.5
+2*1 CRA 0.06 0.06 0.06 2.33 3.89 4.87 24.90 25.03 24.91
+DA-DMVG 0.05 0.03 0.03 1.60 1.42 1.53 26.54 29.41 29.94
+2*2 CRA 0.06 0.06 0.05 4.21 4.74 3.88 24.79 24.93 25.96
+DA-DMVG 0.03 0.03 0.04 1.16 1.26 1.99 30.39 30.70 28.85
+2*3 CRA 0.05 0.06 0.05 3.52 6.71 5.04 26.11 24.75 26.16
+DA-DMVG 0.03 0.04 0.03 1.46 2.49 1.65 29.92 29.05 31.01
+2*4 CRA 0.06 0.05 0.06 2.17 10.16 11.74 24.59 25.59 24.89
+DA-DMVG 0.04 0.02 0.02 1.10 2.30 1.85 27.51 32.05 32.91
+Table6. RMSE,NMSE,andPSNRofCRAandDA-DMVGonHandwrittenwith10%,30%,and50%missingviews.
+RMSE↓ NMSE↓ PSNR↑
+VIEW METHOD 0.1 0.3 0.5 0.1 0.3 0.5 0.1 0.3 0.5
+2*1 CRA 0.45 0.46 0.50 1.00 1.02 1.22 6.86 6.78 5.99
+DA-DMVG 0.25 0.22 0.29 0.31 0.22 0.41 11.91 13.25 10.72
+2*2 CRA 0.35 0.30 0.38 6.43 5.31 9.21 9.17 10.41 8.30
+DA-DMVG 0.08 0.08 0.09 0.37 0.40 0.52 21.56 21.64 20.74
+2*3 CRA 0.06 0.06 0.06 0.05 0.05 0.05 24.22 24.90 24.91
+DA-DMVG 0.02 0.02 0.05 0.00 0.01 0.03 35.27 32.36 26.62
+2*4 CRA 0.10 0.10 0.09 0.39 0.41 0.39 19.86 19.82 20.55
+DA-DMVG 0.02 0.03 0.04 0.02 0.04 0.09 33.07 30.47 27.14
+2*5 CRA 0.11 0.15 0.17 2.07 3.61 4.25 18.80 16.48 15.56
+DA-DMVG 0.03 0.04 0.06 0.13 0.26 0.54 30.67 27.85 24.53
+Table7. RMSE,NMSE,andPSNRofCRAandDA-DMVGonCaltech7with10%,30%,and50%missingviews.
+RMSE↓ NMSE↓ PSNR↑
+VIEW METHOD 0.1 0.3 0.5 0.1 0.3 0.5 0.1 0.3 0.5
+2*1 CRA 0.20 0.22 0.14 9.90 10.82 6.00 13.80 13.15 17.22
+DA-DMVG 0.05 0.06 0.03 0.62 0.89 0.34 25.39 23.99 29.67
+2*2 CRA 0.19 0.20 0.23 0.46 0.49 0.67 14.33 13.94 12.70
+DA-DMVG 0.14 0.13 0.11 0.24 0.20 0.16 17.07 17.93 18.83
+2*3 CRA 0.10 0.13 0.14 5.05 9.59 10.78 20.02 17.80 17.36
+DA-DMVG 0.03 0.03 0.02 0.45 0.21 0.16 30.56 34.46 35.74
+2*4 CRA 0.28 0.31 0.31 1.01 1.18 1.17 10.93 10.24 10.28
+DA-DMVG 0.20 0.21 0.21 0.50 0.55 0.58 13.93 13.51 13.35
+2*5 CRA 0.25 0.34 0.34 5.38 12.40 11.92 12.16 9.26 9.48
+DA-DMVG 0.08 0.06 0.07 0.54 0.42 0.52 22.15 23.93 23.07
+2*6 CRA 0.35 0.43 0.28 15.99 25.80 10.84 9.04 7.28 11.01
+DA-DMVG 0.04 0.08 0.06 0.24 0.79 0.49 27.20 22.40 24.44
+BecauseAnimalisadual-viewdataset,wecannotaugmentmoredataviatheproposeddataaugmentationstrategy. Sowe
+compareDMVGwithVIGANonthisdatasetwith0.3,0.5,and0.7pairedviews. ThequantitativeresultsintermsofRMSE,
+NMSE,andPSNRareshowninTable8,whichdemonstratethatDMVGoutperformsVIGANallthetime.
+14
+========== PAGE 15 ==========
+Diffusion-basedMissing-viewGenerationWiththeApplicationonIncompleteMulti-viewClustering
+(a) Originalmissingview1 (b) Recoveredview1viaDA-DMVG (c) Recoveredview1viaCRA
+Figure10.Generatingmissingview1accordingtootheravailableviewsonHandwrittendatasetwith10%missingviews.
+Table8. RMSE,NMSE,andPSNRofVIGANandDMVGonAnimalwith30%,50%,and70%pairedviews.
+RMSE↓ NMSE↓ PSNR↑
+VIEW METHOD 0.3 0.5 0.7 0.3 0.5 0.7 0.3 0.5 0.7
+2*1 VIGAN 0.08 0.07 0.07 1.55 1.24 1.28 21.99 22.83 23.49
+DMVG 0.07 0.07 0.06 1.15 1.18 1.15 23.28 23.08 23.93
+2*2 VIGAN 0.08 0.08 0.09 1.20 1.22 1.20 21.88 21.70 21.31
+DMVG 0.07 0.08 0.08 0.88 1.16 1.01 23.22 21.92 22.06
+B.MoreExperimentsonIMVCafterMissing-viewGeneration
+HerearemoreexperimentsonIMVCaftermissing-viewgeneration. Specifically,wefilledBBCSportandHandwritten
+via DA-DMVG, and Animal via DMVG (since Animal is a dual-view dataset and cannot undergo data augmentation).
+Specifically,“D”/“DAD+”denotestheprocessesoffillingmissingviewsviaDMVG/DA-DMVGfirstandthenclustering
+viathecorrespondingclusteringmethods. TheclusteringresultsofthepopularIMVCmethodswith/withoutourproposed
+DMVG/DA-DMVGmethodsonBBCSports,Handwritten,andAnimalareshowninTables9,10,and11,respectively.
+CombinedwiththeresultsonCaltech7showninTable4,weobtainthefollowingconclusions:
+(1)DMVGandDA-DMVGgenerallyenhanceclusteringperformancewhilearelesseffectivefordatasetswithfewer
+samples. Inallexperiments,DMVGorDA-DMVGimprovedincompletemulti-viewclusteringperformanceinabout76%
+cases,indicatingthegreatpotentialofmissing-viewgenerationforIMVC.Specifically,clusteringperformanceimprovedby
+about46%onBBCSport,70%onHandwritten,96%onCaltech7,and88%onAnimal,respectively. However,experiments
+onBBCSportsuggestthatmissing-viewgenerationdoesnotalwaysyieldbenefits,becausewejustuseasmallnumberof
+samplesonBBCSport,whichmayhinderDA-DMVGfromeffectivelylearningtheintrinsiccorrelationsfromconditional
+viewstothetargetview.
+(2) Empirical filling methods like zero-filling and mean-filling negatively impact clustering. Except experiments
+onBBCSport,allexperimentscombiningthemissing-viewgenerationwithMVCalgorithmsshowimprovedclustering
+performance, becausetheseMVCalgorithmshavetorelyonzero-fillingormean-fillingforIMVCwithoutDMVGor
+DA-DMVGintegration. Zero-fillingandmean-fillingtendtoclustersampleswithmissing-viewstogether,significantly
+affecting clustering results. In contrast, DMVG and DA-DMVG accurately predict missing views, often significantly
+improvingperformancewhencombinedwithmethodslikeBSV,whereACCimprovesbyexceeding10%acrossdifferent
+datasetsandmissingrates.
+(3)ExistingIMVCmethodsoftenfailtofullyexploittheinformationcontainedinavailableviews. ExceptBBCSport,
+about75%experimentscombiningmissing-viewgenerationwithIMVCmethodsshowimprovedclusteringperformance.
+AlthoughIMVCmethodscanindependentlyperformIMVC,DMVGorDA-DMVGoftenfurtherimprovetheirclustering
+performance. ThisindicatesthatexistingIMVCmethodsdonotfullyexploitinformationfromavailableviews,thatis,
+focusingonconsistentinformationacrossviewswhileneglectingcomplementaryinformation. Onthecontrary,DMVGand
+15
+========== PAGE 16 ==========
+Diffusion-basedMissing-viewGenerationWiththeApplicationonIncompleteMulti-viewClustering
+Table9. ACC(%)andNMI(%)ofdifferentmethodsonBBCSportwith10%,30%,50%,and70%missingviews.
+ACC NMI
+METHOD 0.1 0.3 0.5 0.7 0.1 0.3 0.5 0.7
+BSV 58.62 51.31 44.03 36.43 43.73 31.03 21.40 12.05
+DAD+BSV 62.41 62.59 53.97 39.31 42.22 40.24 29.94 12.67
+CONCAT 70.62 58.72 33.21 35.95 61.69 38.92 18.61 8.58
+DAD+CONCAT 62.41 63.97 49.83 33.28 49.99 48.88 29.42 8.29
+MULTINMF 48.58 42.75 40.34 35.69 23.48 18.25 14.79 7.84
+DAD+MULTINMF 45.86 46.67 42.24 36.03 21.09 20.50 15.92 8.67
+CCR-MVSC 72.76 70.06 61.38 35.86 62.79 57.69 39.55 14.11
+DAD+CCR-MVSC 72.41 65.69 60.00 36.55 63.54 52.71 37.40 13.34
+DAIMC 68.62 63.45 56.89 39.59 56.62 50.17 37.89 17.16
+DAD+DAIMC 71.03 66.55 52.93 35.00 57.49 51.49 32.34 12.55
+OPIMC 54.14 52.93 45.69 44.34 35.66 31.56 21.75 14.65
+DAD+OPIMC 35.17 43.10 36.55 33.10 11.15 20.68 13.18 4.51
+EEIMVC 76.03 73.45 62.76 47.41 65.34 61.25 46.91 25.95
+DAD+EEIMVC 76.90 67.24 56.90 34.48 67.26 53.92 33.36 9.56
+PIC 75.52 74.48 69.48 31.89 70.94 64.18 53.91 9.99
+DAD+PIC 75.34 72.59 68.62 39.31 68.89 65.61 53.73 16.28
+IMSR 78.45 72.41 63.45 41.21 69.39 61.56 43.35 20.00
+DAD+IMSR 84.31 84.31 84.14 84.43 72.02 72.02 72.79 72.85
+SRLC 69.83 57.24 43.28 34.83 50.76 35.96 21.37 9.12
+DAD+SRLC 66.03 61.21 59.66 37.93 52.54 42.19 35.36 11.88
+OSLF-IMVC 75.86 75.34 61.21 45.52 67.17 67.30 44.73 21.47
+DAD+OSLF-IMVC 77.59 73.45 63.10 37.24 68.36 60.71 40.98 12.41
+PIMVC 79.66 75.17 73.97 52.07 71.12 64.22 60.81 29.32
+DAD+PIMVC 79.66 71.55 67.07 39.14 70.86 58.71 49.07 15.64
+Table10. ACC(%)andNMI(%)ofdifferentmethodsonHandwrittenwith10%,30%,50%,and70%missingviews.
+ACC NMI
+METHOD 0.1 0.3 0.5 0.7 0.1 0.3 0.5 0.7
+BSV 68.27 51.49 38.24 27.15 62.82 47.01 32.21 19.48
+DAD+BSV 79.89 82.08 76.15 66.09 75.18 74.83 67.05 51.72
+CONCAT 75.06 55.48 42.19 28.31 73.08 51.66 38.24 23.50
+DAD+CONCAT 88.73 89.56 85.62 67.38 81.97 81.34 75.61 53.10
+MULTINMF 82.35 71.74 52.03 31.85 72.05 60.11 41.99 20.88
+DAD+MULTINMF 82.46 80.40 81.12 69.00 72.93 71.32 69.55 56.45
+CCR-MVSC 74.61 73.17 70.15 64.62 70.90 68.23 62.86 53.14
+DAD+CCR-MVSC 75.92 76.15 74.46 73.09 71.51 71.18 67.70 60.44
+DAIMC 88.86 86.73 81.92 60.44 79.78 76.65 68.77 47.10
+DAD+DAIMC 85.81 82.36 80.57 70.69 76.82 74.26 70.22 54.17
+OPIMC 80.20 76.45 69.50 56.66 77.26 73.74 66.57 51.86
+DAD+OPIMC 75.63 72.92 72.62 63.06 73.53 70.54 67.41 51.39
+EEIMVC 88.60 85.23 76.70 51.74 78.64 73.30 62.26 40.21
+DAD+EEIMVC 86.12 83.22 84.19 77.71 76.82 74.19 72.90 62.90
+PIC 84.20 83.90 83.24 80.97 85.41 84.79 82.25 77.56
+DAD+PIC 83.69 83.25 80.76 75.17 86.16 84.77 82.04 70.26
+IMSR 90.36 89.74 83.68 62.10 83.26 81.57 72.81 53.92
+DAD+IMSR 87.03 86.98 86.99 87.05 79.79 79.77 79.75 79.81
+SRLC 95.09 88.62 81.04 69.46 90.15 84.27 75.33 62.70
+DAD+SRLC 96.06 94.84 87.62 81.10 91.66 89.27 81.14 69.00
+OSLF-IMVC 75.04 70.21 55.17 35.79 67.16 60.98 44.70 27.07
+DAD+OSLF-IMVC 79.60 81.46 80.66 69.33 74.68 73.58 69.92 57.99
+PIMVC 94.88 93.79 91.23 88.61 89.74 87.71 83.88 79.56
+DAD+PIMVC 94.97 93.99 91.27 79.51 89.25 87.92 83.25 67.96
+DA-DMVGutilizeallinformationfromavailableviewstopredictmissingviewsasaccuratelyaspossible.
+16
+========== PAGE 17 ==========
+Diffusion-basedMissing-viewGenerationWiththeApplicationonIncompleteMulti-viewClustering
+Table11. ACC(%),NMI(%),andPUR(%)ofdifferentmethodsonAnimalwith30%,50%,and70%pairedviews.
+ACC NMI PUR
+METHOD 0.3 0.5 0.7 0.3 0.5 0.7 0.3 0.5 0.7
+BSV 42.05 48.63 56.22 48.16 55.91 63.99 45.20 52.26 60.31
+D+BSV 55.75 60.49 64.95 63.23 67.16 71.73 61.20 65.42 70.14
+CONCAT 42.79 49.34 53.99 55.46 59.31 63.88 48.12 53.24 59.26
+D+CONCAT 52.91 58.02 59.63 60.06 64.75 68.25 58.11 62.78 65.46
+CCR-MVSC 52.03 54.72 56.73 55.31 58.31 61.71 56.28 59.36 61.98
+D+CCR-MVSC 54.17 57.83 58.29 57.48 60.87 63.43 58.25 61.94 63.33
+DAIMC 50.18 53.87 56.42 55.03 59.36 62.76 54.82 59.51 62.12
+D+DAIMC 53.75 58.27 59.25 59.60 64.16 67.14 58.75 63.41 65.62
+OPIMC 46.33 53.14 53.88 52.34 58.51 62.04 49.49 56.23 57.91
+D+OPIMC 53.58 57.70 58.52 60.32 64.40 67.77 58.43 62.15 64.42
+EEIMVC 45.90 53.34 57.15 53.72 57.92 62.02 51.30 57.40 61.74
+D+EEIMVC 56.07 59.41 61.15 59.94 63.40 66.37 60.57 63.21 65.61
+PIC 55.94 56.84 57.67 62.35 64.37 65.82 63.07 64.75 65.42
+D+PIC 56.01 51.48 55.36 62.71 60.75 65.51 63.64 60.81 65.30
+IMSR 47.02 53.15 58.38 55.87 60.00 65.43 52.61 57.80 63.78
+D+IMSR 59.60 60.03 59.72 68.02 68.10 67.44 65.63 65.75 65.47
+SRLC 51.14 53.93 55.76 56.77 60.43 63.54 58.08 61.24 63.90
+D+SRLC 51.42 54.17 57.87 57.14 61.16 65.12 58.26 62.18 65.48
+OSLF-IMVC 40.53 48.24 55.07 50.53 54.23 58.51 45.31 51.68 56.93
+D+OSLF-IMVC 54.64 58.19 57.99 57.23 61.00 62.91 56.82 59.98 60.36
+PIMVC 55.56 57.47 59.24 61.54 63.92 65.84 60.45 63.04 64.75
+D+PIMVC 54.09 57.54 59.28 60.23 62.61 65.88 59.31 61.83 64.44
+(4)Missing-viewgenerationsignificantlyreducessensitivitytomissingviewratesinexistingmethods. Aftercombining
+DMVGorDA-DMVGwithexistingclusteringmethods,modelsshowedmuchlowersensitivitytomissingviewrates.
+(5)Noiseintroducedbymissingviewgenerationcannegativelyimpactclustering. Wealsoobservedthatinsome
+experiments(exceptexperimentsonBBCSport),DMVGandDA-DMVGnotonlyfailedtoenhanceclusteringperformance,
+but even degraded clustering performance, such as the experimental results of DAIMC and PIC on Handwritten. It is
+speculated that the impact of missing-view generation for IMVC is two-sided. On one hand, missing-view generation
+essentiallylearnscorrelationsbetweendifferentviews,aidingclusteringmodelsineasilylearningconsistentrepresentations
+sharedacrossviews. Ontheotherhand,noiseintroducedbyDMVGorDA-DMVGcanreduceclusteringperformance.
+Whenthedisadvantagesofnoiseoutweighthebenefitsofmissing-viewgeneration,clusteringperformancemaydecline.
+17

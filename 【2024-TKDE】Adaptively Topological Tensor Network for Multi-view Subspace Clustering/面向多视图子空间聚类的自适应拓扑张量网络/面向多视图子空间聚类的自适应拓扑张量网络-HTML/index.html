@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>面向多视图子空间聚类的自适应拓扑张量网络</title>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="katex/katex.min.css">
+<style>
+.content{min-width:0;overflow-wrap:anywhere}
+.content img{max-width:100%;height:auto}
+.content .table-scroll{max-width:100%;overflow-x:auto}
+.content .katex-display{max-width:100%;overflow-x:auto;overflow-y:hidden;padding-bottom:.25em}
+.content h2{scroll-margin-top:54px}
+</style>
+<script defer src="katex/katex.min.js"></script>
+<script defer src="katex/contrib/auto-render.min.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  renderMathInElement(document.querySelector('main'), {
+    delimiters: [{left:'$$',right:'$$',display:true},{left:'\\(',right:'\\)',display:false}],
+    throwOnError: false
+  });
+  const button = document.getElementById('navtoggle');
+  const sidebar = document.getElementById('sidebar');
+  function setOpen(open) {
+    sidebar.classList.toggle('open',open);
+    button.setAttribute('aria-expanded',String(open));
+  }
+  button.addEventListener('click',()=>setOpen(!sidebar.classList.contains('open')));
+  sidebar.querySelectorAll('a').forEach(link=>link.addEventListener('click',()=>setOpen(false)));
+  document.addEventListener('keydown',event=>{if(event.key==='Escape')setOpen(false)});
+});
+</script>
+</head>
+<body>
+<button id="navtoggle" aria-controls="sidebar" aria-expanded="false">☰ 目录</button>
+<nav id="sidebar" aria-label="文章目录"><div class="brand">论文阅读笔记</div><ul><li><a href="#基本信息">基本信息</a></li><li><a href="#核心问题">核心问题</a></li><li><a href="#方法">方法</a></li><li><a href="#具体算法">具体算法</a></li><li><a href="#实验">实验</a></li><li><a href="#局限">局限</a></li><li><a href="#来源">来源</a></li></ul></nav>
+<main class="content"><h1>面向多视图子空间聚类的自适应拓扑张量网络</h1>
+<blockquote>
+<p>阅读笔记（CARD 风格）。所有数字、公式与实验结论均来自原文；引用采用 <code>[N]</code> 编号，对应文末来源。</p>
+</blockquote>
+<h2 id="基本信息">基本信息</h2>
+<ul>
+<li><strong>题目</strong>：面向多视图子空间聚类的自适应拓扑张量网络（<em>Adaptively Topological Tensor Network for Multi-view Subspace Clustering</em>）。</li>
+<li><strong>作者与发表</strong>：Zhihua Li、Le Sun、Yanchun Zhang、Xianzhe Wang、Pengwei Hu、Jie Chen；发表于 IEEE Transactions on Knowledge and Data Engineering（TKDE）卷 36 第 11 期，第 5562–5575 页，2024 年，DOI <code>10.1109/TKDE.2024.3391627</code>[S1]。所提供 PDF 为 2023 年 arXiv 预印本版本（5 位作者，未含第 6 位作者 Jie Chen），发表版本新增作者并在卷期页码上有所更新，此为两个版本的差异。</li>
+<li><strong>任务类别</strong>：多视图子空间聚类（Multi-view Subspace Clustering, MSC），属于无监督学习；核心是把多个视图的自表示矩阵堆叠为三阶张量，并用张量网络约束挖掘视图间高阶相关性。</li>
+<li><strong>核心产出</strong>：提出自适应拓扑张量网络（ATTN）及其求解算法 ATTNA，并将其用于多视图子空间聚类形成 ATTN-MSC[4]。</li>
+</ul>
+<h2 id="核心问题">核心问题</h2>
+<ol>
+<li><strong>现有张量分解的结构局限</strong>：CP 分解秩计算通常是 NP 难，带来病态性与计算问题；Tucker 分解秩本质是沿单一模态矩阵化得到的&quot;秩和&quot;范数，高度不平衡，且描述的是矩阵 SVD 空间中的低秩信息，导致次优表示[3][49]。t-SVD 的张量核范数存在旋转敏感性，难以同时挖掘自表示张量的视图内与视图间信息[31]。张量环（TR）只建立相邻因子之间的连接，对高阶张量相关性的刻画有限，且对模态置换高度敏感[60]。</li>
+<li><strong>拓扑固定</strong>：已有张量网络方法的拓扑结构是预先固定的，不能依据数据自适应地剪除冗余连接或增加必要连接，限制了对高阶相关性的表达。</li>
+<li><strong>问题定义</strong>：给定 \(V\) 个视图的数据矩阵 \(\{X_v\}_{v=1}^{V}\)，为每个视图学习自表示 \(X_v \approx X_v Z_v\)（并含噪声 \(E_v\)），将 \(\{Z_v\}\) 堆叠成三阶表示张量 \(\mathcal{Z}\in\mathbb{R}^{I\times I\times V}\)，再以自适应张量网络约束挖掘其低秩结构，最终由相似度矩阵做谱聚类[4]。</li>
+</ol>
+<h2 id="方法">方法</h2>
+<p>论文方法由两部分构成：</p>
+<h3 id="一-ATTN-模型-自适应拓扑张量网络">一、ATTN 模型（自适应拓扑张量网络）</h3>
+<p>将三阶表示张量重排为五阶张量 \(\mathcal{Z}\in\mathbb{R}^{I_1\times I_2\times I_3\times I_4\times V}\)（其中 \(I=I_1I_2\)，样本按簇结构拆分），并用**任意拓扑张量网络（TTN）**做分解：网络由 \(N\) 个核张量 \(\{G^{(n)}\}\) 组成，每条边连接一对核张量，边秩为 \(R_{i,j}\)。与 TR 的环状固定拓扑不同，TTN 的邻接矩阵允许任意成对连接，因此可以表示更丰富的相关性。</p>
+<p>ATTNA 的关键机制（对应原文第 3 节与算法 2、附录 B）：</p>
+<ul>
+<li><strong>连接剪枝</strong>：对每条边 \((i,j)\)，计算其张开矩阵的条件数 \(\mathrm{cond}(G_{(i,j)})\) 与相对标准误差（RSE）。若相对标准误差超过阈值 \(\epsilon\)，即认为两相邻因子间相关性很弱，则<strong>剪断该边</strong>（去掉冗余连接）。</li>
+<li><strong>秩增策略</strong>：采用基于贪心算法的秩增加策略——若边rank增长能降低重构误差，则 \(R_{i,j}=R_{i,j}+1\)，并在 \(G^{(i)}\)、\(G^{(j)}\) 各增加一个新切片。</li>
+<li>由此同时优化&quot;拓扑结构&quot;与&quot;因子秩&quot;，得到数据依赖的最优张量网络结构，而非预先固定拓扑。</li>
+</ul>
+<h3 id="二-ATTN-MSC-模型">二、ATTN-MSC 模型</h3>
+<p>把 ATTN 约束嵌入多视图子空间聚类，形成整体优化问题：对每个视图做自表示并叠加噪声项，对堆叠的表示张量施加自适应张量网络低秩约束。论文将其转化为增广拉格朗日形式，交替更新各视图表示矩阵 \(Z_v\)、噪声 \(E_v\)、拉格朗日乘子 \(Y_v,W\)，并通过 ATTNA 更新表示张量 \(\mathcal{S}\)（由 \(\{Z_v\}\) 堆叠并reshape得到）。最终相似度矩阵取
+$$M=\frac{1}{V}\sum_{v=1}^{V}\left(|Z_v|+|Z_v^{\mathsf{T}}|\right),$$
+送入谱聚类得到最终聚类结果[4]。</p>
+<h2 id="具体算法">具体算法</h2>
+<h3 id="1-核心符号与形状">1. 核心符号与形状</h3>
+<div class="table-scroll"><table>
+<thead>
+<tr>
+<th>符号</th>
+<th>含义</th>
+<th>形状/取值</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>\(X_v\)</td>
+<td>第 \(v\) 个视图的数据矩阵</td>
+<td>\(\mathbb{R}^{I\times d_v}\)</td>
+</tr>
+<tr>
+<td>\(Z_v\)</td>
+<td>第 \(v\) 个视图的自表示矩阵</td>
+<td>\(\mathbb{R}^{I\times I}\)</td>
+</tr>
+<tr>
+<td>\(E_v\)</td>
+<td>第 \(v\) 个视图的噪声矩阵</td>
+<td>\(\mathbb{R}^{I\times d_v}\)</td>
+</tr>
+<tr>
+<td>\(\mathcal{Z}\)</td>
+<td>堆叠表示张量</td>
+<td>\(\mathbb{R}^{I\times I\times V}\)</td>
+</tr>
+<tr>
+<td>\(\mathcal{S}\)</td>
+<td>重排后的五阶表示张量</td>
+<td>\(\mathbb{R}^{I_1\times I_2\times I_3\times I_4\times V}\)，\(I_1I_2=I\)</td>
+</tr>
+<tr>
+<td>\(G^{(n)}\)</td>
+<td>张量网络的第 \(n\) 个核张量</td>
+<td>依边秩 \(R_{i,j}\) 而定</td>
+</tr>
+<tr>
+<td>\(R_{i,j}\)</td>
+<td>核 \(i\) 与核 \(j\) 之间的边秩</td>
+<td>整数，贪心增长</td>
+</tr>
+<tr>
+<td>\(\lambda,\epsilon\)</td>
+<td>平衡参数与相对标准误差阈值</td>
+<td>见实验设置</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="2-ATTNA-算法-2-求最优张量网络拓扑">2. ATTNA（算法 2，求最优张量网络拓扑）</h3>
+<p>输入：初始张量网络各核 \(\{G^{(n)}\}\)、阈值 \(\epsilon\)、搜索步长 \(a\)。主要步骤：</p>
+<ol>
+<li>遍历每对相邻核 \((i,j)\)，计算连接 \(G_{(i,j)}\) 的相对标准误差；</li>
+<li>若 RSE \(&gt;\epsilon\)，剪断边 \((i,j)\)；</li>
+<li>否则按贪心策略尝试增大边秩：\(R_{i,j}=R_{i,j}+1\)，在 \(G^{(i)}\)、\(G^{(j)}\) 各插入一个新切片；</li>
+<li>按步长 \(a\) 推进索引 \(i\leftarrow i+a\)，循环直至遍历完成；</li>
+<li>输出更新后的核 \(\{G^{(1)},\dots,G^{(N)}\}\) 与拓扑连接关系。</li>
+</ol>
+<h3 id="3-ATTN-MSC-优化-算法-1">3. ATTN-MSC 优化（算法 1）</h3>
+<p>输入：多视图数据 \(\{X_v\}\)、张量尺寸 \([I_1,I_2,I_3,I_4,V]\)、阈值 \(\epsilon\)、\(B=10\)。初始化 \(S=W=0\)、\(Z_v=0\)、\(E_v=0\)，\(\rho=10^{-4}\)、\(\mu=10^{-5}\)、\(\mathrm{tol}=10^{-7}\)、\(\eta=2\)，\(\mu_{\max}=\rho_{\max}=10^{10}\)。循环（\(t\le \mathrm{iter}_{\max}\)）：</p>
+<ol>
+<li>对每个视图按式(12)更新 \(Z_v^{t+1}\)；</li>
+<li>按式(14)更新 \(E^{t+1}\)；</li>
+<li>对每个视图按式(18)更新 \(Y_v^{t+1}\)；</li>
+<li>堆叠得 \(\mathcal{Z}^{t+1}=\Phi(\Omega(Z_v^{t+1}),[I_1,I_2,I_3,I_4,V])\)；</li>
+<li>用 ATTNA 更新 \(\mathcal{S}^{t+1}\)；</li>
+<li>重塑 \(\mathcal{Z}^{t+1}=\Phi(\mathcal{Z}^{t+1},[I,I,V])\)；</li>
+<li>收敛判据满足时停止（\(\mathrm{RecErr}=\max_v\|X_v-X_vS_v-E_v\|_\infty\)、\(\mathrm{MatErr}=\max_v\|Z_v-S_v\|_\infty\)，见式(19)），并更新乘子 \(Y_v^{t+1}=Y_v^t+\mu(X_v-X_vZ_v^{t+1}-E_v^{t+1})\)、\(W^{t+1}=W^t+\rho(Z^{t+1}-S^{t+1})\)；</li>
+<li>输出各视图表示矩阵 \(Z_v\)，构造相似度矩阵 \(M\) 并做谱聚类。</li>
+</ol>
+<p>ATTN 的拓扑 \(\Psi\) 每间隔 \(t\) 次迭代学习一次（如间隔 5），后续迭代复用已学到的 \(\Psi\) 近似张量 \(\mathcal{F}\)[4]。</p>
+<h2 id="实验">实验</h2>
+<h3 id="数据集与设置">数据集与设置</h3>
+<p>实验在 6 个公开多视图数据集上进行：Yale（165 张 15 人灰度人脸，3 视图：4096 维原始像素、3304 维 LBP、6750 维 Gabor）、UCI Digits（2000 张 0–9 手写数字，3 视图：240 维 PIX、76 维 Fourier、6 维形态学）、Reuters（2000 篇 6 类文档，5 种语言视图，维数 4819/4810/4892/4858/4777）、100leaves（1600 个样本，3 视图各 64 维）、Caltech101-7（6 视图：48 维 Gabor、40 维 Wm、254 维 CENTRIST、1984 维 HOG、512 维 Gist、928 维 LBP）、MSRCV1（210 张 7 类图像，6 视图：1302/48/512/100/256/210 维）。数据集规模与视图维数见<strong>原文表 4</strong>[4]。</p>
+<p><img src="images/original-table-4.png" alt="原文表4：六个多视图数据集的规模与视图维数" /></p>
+<p>对比方法包括单视图 SPC、LRR，以及多视图 Co-reg、DiMSC、RMSC、LMSC、ECMSC、CoMSC、JMSC、LTMSC、t-SVD-MSC、ETLMSC、HLR-M2VS 等。评价指标 6 项：F-score、Precision、Recall、NMI、AR、ACC。每个实验独立运行 10 次，报告&quot;均值（标准差）&quot;，最优加粗、次优下划线[4]。</p>
+<h3 id="主要结果">主要结果</h3>
+<ul>
+<li><strong>总体</strong>：ATTN-MSC 在 6 个数据集、6 项指标上取得最优结果[4]。</li>
+<li><strong>Yale</strong>：相对 t-SVD-MSC，ATTN-MSC 在 6 项指标上分别提升 10.86%、12.23%、9.29%、5.71%、11.61%、7.07%（<strong>原文表 5</strong>）[4]。</li>
+</ul>
+<p><img src="images/original-table-5.png" alt="原文表5：Yale 数据集上各算法的聚类结果" /></p>
+<ul>
+<li><strong>UCI Digits</strong>：ATTN-MSC 在 6 项指标上均达到 1（与 ETLMSC 相同）；相对 t-SVD-MSC 提升 5.26%、5.26%、5.15%、5.60%、5.82%、2.56%（<strong>原文表 6</strong>）[4]。</li>
+<li><strong>100leaves</strong>：相对 t-SVD-MSC 的 F-score、Precision、Recall、NMI、AR、ACC 分别提升 4.13%、7.27%、1.04%、0.61%、4.24%、4.98%（<strong>原文表 8</strong>）[4]。</li>
+<li><strong>Reuters</strong>：相对 ETLMSC，6 项指标分别提升约 11.36%、12.23%、10.25%、11.61%、14.03%、8.70%（<strong>原文表 7</strong>）[4]。</li>
+<li><strong>Caltech101-7 与 MSRCV1</strong>：最具竞争力的对比方法为 HLR-M2VS，ATTN-MSC 在这两个数据集上平均高出约 8.73% 与 0.96%（<strong>原文表 9、表 10</strong>）[4]。</li>
+<li><strong>非平衡数据</strong>：CoMSC 在 100leaves 与 Caltech101-7 的 Recall 上表现好，但综合其余 5 项指标，ATTN-MSC 相对 CoMSC 分别总体提升 4.82% 与 24.61%[4]。</li>
+</ul>
+<h3 id="图像重构实验-验证-ATTN-框架">图像重构实验（验证 ATTN 框架）</h3>
+<p>在 Lena、Peppers、House、Sailboat、Baboon 五幅真实图像上比较 Tucker、TT、TR、FCTN、ATN、ATTN 的重构误差 RSE、运行时间与存储代价。ATTN 取得最低存储代价（如 Lena 上 1356、Peppers 上 2610、House 上 2130、Baboon 上 3058），且时间开销具有竞争力（<strong>原文表 2</strong>）[4]。迭代次数比较见<strong>原文表 3</strong>[4]。</p>
+<p><img src="images/original-table-2.png" alt="原文表2：五种真实图像上的重构实验结果对比" /></p>
+<h3 id="参数与收敛分析">参数与收敛分析</h3>
+<ul>
+<li>两个主要自由参数：平衡参数 \(\lambda\) 与阈值 \(\epsilon\)。在 100leaves、MSRCV1、Reuters 上 \(\lambda\) 分别于 \(\{0.01,0.05,0.1,1,10,50,100\}\)、\(\{0.01,1,10,50,100\}\)、\(\{0.01,0.05,0.1\}\) 范围内性能稳定；Caltech101-7 上 \(\epsilon=0.76\) 时结果较好（图 5、图 6）[4]。</li>
+<li>收敛性：在 Yale、MSRCV1、100leaves 上绘制重构误差与匹配误差（式(19)）随迭代次数变化的曲线，曲线下降并趋于稳定，表明算法收敛（图 4）[4]。</li>
+<li>可视化：Yale 上 top-2 方法的混淆矩阵（图 2）、Reuters 上 LTMSC/HLR-M2VC/ATTN-MSC 的相似度矩阵（图 3）进一步支持 ATTN-MSC 的优势[4]。</li>
+</ul>
+<h2 id="局限">局限</h2>
+<ol>
+<li><strong>参数敏感性</strong>：方法含平衡参数 \(\lambda\) 与阈值 \(\epsilon\)，需针对不同数据集调节；原文仅展示了 \(\lambda\) 在三个数据集上的稳定区间与 Caltech101-7 上 \(\epsilon=0.76\) 的经验取值，未给出统一的自适应选参准则[4]。</li>
+<li><strong>拓扑学习开销</strong>：ATTNA 需要每隔若干迭代重新学习张量网络拓扑与边秩（贪心增秩、剪枝），相比固定拓扑的 TR/Tucker 类方法引入额外计算；虽然图像重构实验显示其时间具有竞争力，但大规模数据上的可扩展性仍需在更多场景验证[4]。</li>
+<li><strong>理论保证有限</strong>：文章主要从建模与实验角度论证有效性，对交替优化收敛到全局最优、拓扑搜索的最优性缺乏严格理论证明，仅给出经验收敛曲线[4]。</li>
+<li><strong>重置代价</strong>：每条边剪枝/增秩都需重排张量并重新计算核，对高维张量可能较耗时；论文未系统报告该部分在更多数据集上的时间占比。</li>
+</ol>
+<h2 id="来源">来源</h2>
+<p>[S1] Zhihua Li, Le Sun, Yanchun Zhang, Xianzhe Wang, Pengwei Hu, and Jie Chen. Adaptively Topological Tensor Network for Multi-view Subspace Clustering. <em>IEEE Transactions on Knowledge and Data Engineering</em>, 36(11):5562–5575, Nov. 2024. DOI: 10.1109/TKDE.2024.3391627. https://doi.org/10.1109/TKDE.2024.3391627</p>
+<p>[3] Bengua et al. Efficient tensor completion for color image and video recovery: Low-rank tensor train. <em>IEEE TIP</em>, 26(5):2466–2479, 2017.（用于说明 Tucker/TR 类分解的低秩与秩和局限）</p>
+<p>[4] Li et al. Adaptively Topological Tensor Network for Multi-view Subspace Clustering（本文，arXiv 2023 预印本版本，含算法、实验与附录）.</p>
+<p>[31] 引自原文对 t-SVD 旋转敏感性缺陷的论述（原文参考文献 [31]）.</p>
+<p>[49] 引自原文对 Tucker 秩和范数次优表示的论述（原文参考文献 [49]）.</p>
+<p>[60] 引自原文对 TR 对模态置换敏感性的论述（原文参考文献 [60]）.</p>
+
+</main>
+</body>
+</html>

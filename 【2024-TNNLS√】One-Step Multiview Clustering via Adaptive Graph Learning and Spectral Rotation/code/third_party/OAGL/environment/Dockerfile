@@ -1,0 +1,5 @@
+# hash:sha256:f0637c44f33f41531b237d9548759f2f321a1c02db722190f4f0d27932dab985
+FROM registry.codeocean.com/codeocean/matlab:2022b-ubuntu20.04
+
+ARG DEBIAN_FRONTEND=noninteractive
+ARG MLM_LICENSE_FILE

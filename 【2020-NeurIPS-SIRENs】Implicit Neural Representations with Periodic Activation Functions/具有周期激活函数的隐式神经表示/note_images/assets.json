@@ -1,0 +1,83 @@
+{
+  "source_pdf": "Implicit Neural Representations with Periodic Activation Functions.pdf",
+  "source_sha256": "35e460d4bbf083d63291fc4d04e0bf7eff545e7dc4dc608dad6326af00f25286",
+  "coordinate_system": "displayed-page PDF points, one-based page numbers",
+  "scale": 3.0,
+  "assets": [
+    {
+      "file": "table1_main.png",
+      "page": 8,
+      "bbox": [
+        286,
+        609,
+        506,
+        705
+      ],
+      "label": "Table 1",
+      "description": "CelebA 32x32 inpainting MSE vs CNP",
+      "width": 660,
+      "height": 288,
+      "sha256": "55bbae96eecde4e638b3f652fa991c47a8888b22c3beb2dce25eb2e40f7326d7"
+    },
+    {
+      "file": "table1_supp.png",
+      "page": 20,
+      "bbox": [
+        107,
+        68,
+        505,
+        167
+      ],
+      "label": "Table 1 (supp)",
+      "description": "Poisson reconstruction/gradient/Laplace PSNR",
+      "width": 1194,
+      "height": 297,
+      "sha256": "5db17b48840ccd5d5313aab51bf65f8f4bedd2fcd6a961513cbe67523074ef49"
+    },
+    {
+      "file": "table2_supp.png",
+      "page": 27,
+      "bbox": [
+        107,
+        68,
+        505,
+        145
+      ],
+      "label": "Table 2 (supp)",
+      "description": "Texture PSNR mean/std with priors",
+      "width": 1194,
+      "height": 231,
+      "sha256": "b803e1c205eda32bf2d0ac5e28f9318bb84c57d308f9b1bdd949cb6c4d5f5c2d"
+    },
+    {
+      "file": "table3_supp.png",
+      "page": 29,
+      "bbox": [
+        107,
+        68,
+        505,
+        175
+      ],
+      "label": "Table 3 (supp)",
+      "description": "Raw audio waveform MSE",
+      "width": 1194,
+      "height": 321,
+      "sha256": "e78a1d2e29faec49acef32959ec480cec2413aae829ebedd7d69c0102468a76c"
+    },
+    {
+      "file": "table4_supp.png",
+      "page": 32,
+      "bbox": [
+        107,
+        385,
+        505,
+        505
+      ],
+      "label": "Table 4 (supp)",
+      "description": "CelebA inpainting full comparison",
+      "width": 1194,
+      "height": 360,
+      "sha256": "69864f9737b04d92b63c7c5c773662c7a7596ba6f59a66d3dcc0cb10e4463320"
+    }
+  ]
+}

@@ -1,0 +1,408 @@
+\documentclass[UTF8]{ctexart}
+\usepackage{amsmath, amssymb, amsfonts}
+\usepackage{graphicx}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{geometry}
+\usepackage{amsthm}
+\usepackage{algorithm}
+\usepackage{algorithmicx}
+\usepackage{algpseudocode}
+\usepackage{ulem}
+\usepackage{multirow}
+\usepackage{subcaption} % 替代旧subfigure宏
+\newtheorem{definition}{定义}[section]  	% 定义环境 “定义”
+\newtheorem{theorem}{定理}[section]   	% 声明定理环境
+\geometry{a4paper, margin=2.5cm}
+\DeclareMathOperator{\fold}{fold}
+\DeclareMathOperator{\bcirc}{bcirc}
+\DeclareMathOperator{\unfold}{unfold}
+\DeclareMathOperator{\rank}{rank}
+\DeclareMathOperator{\Tr}{Tr}
+\DeclareMathOperator{\diag}{diag}
+
+\title{基于锚点图的深度多视图子空间聚类}
+\author{}
+\date{}
+
+\begin{document}
+	
+	\maketitle
+	
+	\begin{abstract}
+		深度多视图子空间聚类凭借出色的聚类效果获得广泛关注，但现有方法仍存在两处关键缺陷：其一，多数模型仅使用自编码器完成数据非线性嵌入，训练过程未引入聚类目标，学习得到的表征对聚类任务并非最优；其二，传统算法时间、空间复杂度为二次甚至三次，难以处理大规模数据集。针对上述问题，本文提出一种基于锚点图的深度多视图子空间聚类方法DMCAG。具体而言，DMCAG首先为每个视图独立学习嵌入特征，用于构建对应子空间表示；为显著降低计算开销，为各视图构造小规模锚点图；随后在融合后的锚点图上执行谱聚类，得到聚类伪标签。为缓解次优嵌入特征带来的负面影响，本文利用伪标签反向优化嵌入过程，使深度表征更适配聚类任务，伪标签与嵌入特征交替更新。此外，本文基于对比学习设计标签一致性约束策略，进一步提升聚类性能。在多组真实数据集上的大量实验结果表明，本文所提DMCAG相较当前主流对比算法具备更优的聚类效果。
+	\end{abstract}
+	
+	\textbf{关键词：} 多视图聚类; 子空间聚类; 深度自编码器; 锚点图; 自监督学习
+	
+	\section{引言}
+	子空间聚类经过多年研究得到广泛发展，该类方法假设全部样本均取自若干低维子空间，且每个样本能够由同一子空间内其余样本线性组合表示。其中稀疏子空间聚类（SSC）[Elhamifar and Vidal, 2013]能够求解对应同一子空间样本的稀疏表示，在得到子空间表征后执行谱聚类即可输出聚类划分。Liu等人[2012]提出低秩子空间分割方法用于学习低秩子空间表征。尽管上述浅层子空间聚类取得不错效果，但大多仅适用于单视图聚类任务。
+	
+	在诸多实际应用场景中，数据规模呈指数级增长，数据描述形式也由单源逐步演化为多源模态。例如一段视频同时包含文本、图像、音频三种信息；同一段文本可翻译为多种语言；同一场景能够从不同视角进行描述。不同视图往往携带互补信息，充分挖掘多视图间互补与一致性特征，能够有效提升聚类性能。
+	
+	鉴于多视图数据蕴含信息的多样性，多视图子空间聚类（MVSC）受到学界越来越多的关注。多视图子空间聚类旨在融合多视图数据学习统一子空间表征，再基于该表征完成样本划分。现有大量多视图子空间聚类算法相继被提出[Zhang et al., 2015; Luo et al., 2018; Li et al., 2019; Wang et al., 2019; Zheng et al., 2020; Liu et al., 2021; Si et al., 2022]，但现有方法普遍存在一大缺陷：时间与空间复杂度均与样本数量呈二次甚至三次关系，难以处理大规模数据集。近年来一系列基于锚点的多视图子空间聚类方法被提出[Chen and Cai, 2011; Kang et al., 2020; Sun et al., 2021; Wang et al., 2022; Liu et al., 2022]，该类方法通过构造锚点图大幅降低存储与计算开销，通常将各视图锚点图等权融合为统一共识图后执行谱聚类得到聚类结果。
+	
+	另一方面，深度神经网络的快速发展催生了深度多视图子空间聚类（DMVSC）算法[Peng et al., 2020; Wang et al., 2020; Kheirandishfard et al., 2020; Sun et al., 2019; Zhu et al., 2019; Ji et al., 2017]。但绝大多数深度多视图聚类模型仅依靠网络完成特征提取，特征学习过程独立于聚类任务，最终学到的表征对聚类任务并非最优，模型性能存在明显上限。
+	
+	针对上述两类方法存在的缺陷，本文提出基于锚点图的深度多视图子空间聚类算法DMCAG。DMCAG首先为每个视图搭建独立自编码器，优化重构损失以学习低维嵌入特征；基于各视图深度特征执行K-Means采样得到锚点集，构建小规模锚点图替代全样本相似度矩阵；融合多视图锚点图后执行谱聚类，得到全局聚类伪标签。与现有深度多视图聚类不同，本文并非直接输出谱聚类结果，而是由聚类分布构造统一目标分布。相较于仅依靠K-Means生成目标分布的方式，该分布对非凸、边界模糊聚类簇具备更强鲁棒性[Xie et al., 2016; Xu et al., 2022]。本文以自监督方式最小化统一目标分布与各视图软聚类分配之间的KL散度，利用谱聚类得到的伪标签迭代优化深度嵌入特征，挖掘多视图互补信息，得到更精准的目标分布。此外，为避免一致性约束与重构损失相互冲突、破坏原始特征还原效果，本文不对隐特征施加对齐约束，转而针对伪标签设计对比学习策略，保证多视图聚类分配一致性。本文主要创新点总结如下：
+	\begin{enumerate}
+		\item 提出一种全新深度自监督多视图子空间聚类框架DMCAG。基于谱聚类构造全局统一目标分布，能够精准引导深度特征学习；目标分布与嵌入特征交替迭代更新，形成闭环优化流程。
+		\item 引入锚点图机制替代$n\times n$全相似度矩阵，通过采样少量锚点大幅降低计算复杂度，使模型适配大规模数据场景。
+		\item 在聚类伪标签上设计对比学习损失，缓解视图一致性约束与原始特征重构目标之间的冲突，使不同视图输出的软聚类分配保持一致。
+		\item 在多组真实数据集上开展完备对比实验，充分验证本文算法的有效性与运算效率。
+	\end{enumerate}
+	
+	\section{相关工作}
+	本节将从深度嵌入多视图聚类、多视图子空间聚类两个方向梳理现有相关研究。
+	\subsection{深度嵌入多视图聚类}
+	近些年深度学习在多视图聚类领域得到大量应用。深度嵌入聚类（DEC）采用自编码器提取原始数据低维隐表征，再优化学生t分布与目标分布完成聚类[Xie et al., 2016]。传统多视图聚类大多基于浅层线性嵌入，无法挖掘数据内部复杂非线性结构，而深度模型能够有效弥补这一短板[Ren et al., 2022]。
+	
+	协同训练深度嵌入多视图聚类（DEMVC）设计辅助分布共享机制提升聚类效果[Xu et al., 2021a]。自监督判别多视图聚类（SDMVC）认为高判别性聚类结构对划分至关重要，利用全部视图的全局信息引导单视图特征学习[Xu et al., 2022]。基于收缩自编码器的深度嵌入聚类（DECCA）在保留原始关键信息的同时拉近样本与其增广样本，解耦表征学习任务，得到鲁棒性更强的特征[Diallo et al., 2021]。隐图联合学习深度多视图聚类（DMVCJ）同时学习隐表征与图结构，充分挖掘图中隐含信息提升聚类精度[Huang et al., 2022]。上述深度聚类方法均采用自监督范式，但大多未结合轻量化锚点机制，处理大规模数据时开销巨大。
+	
+	\subsection{多视图子空间聚类}
+	稀疏子空间聚类（SSC）、低秩表示（LRR）是经典单视图子空间算法，现有多视图子空间聚类大多依托自表征思想构造视图专属子空间。低秩张量多视图子空间聚类（LMSC）基于多视图特征学习全局统一子空间，而非各视图独立表征[Zhang et al., 2017]。灵活多视图表征学习（FMR）避免仅使用局部信息重构样本，让隐表示更适配子空间聚类任务[Li et al., 2019]。
+	
+	上述传统子空间方法复杂度高，难以拓展至大规模场景。为此一系列锚点类多视图算法被提出：大规模多视图子空间聚类（LMVSC）为每个视图采样少量锚点构建二分图，在线性复杂度下完成聚类[Kang et al., 2020]；共识锚点单阶段多视图聚类（CGMSC）将锚点学习与图融合纳入统一框架[Liu et al., 2022]；快速锚点匹配多视图聚类（FMVACC）发现多视图锚点不匹配会降低融合精度，设计锚点对齐模块加以解决[Wang et al., 2022]。
+	
+	也有学者将深度网络与子空间学习结合，如$\ell_1$正则深度子空间聚类（DSCL1）、统一判别深度多视图聚类（DMSC-UDL）[Peng et al., 2020; Wang et al., 2020]。与现有深度子空间方法不同，本文将锚点图轻量化、谱自监督、标签对比一致性三者融合，利用聚类伪标签反向引导深度特征迭代优化，实现精度与效率双重提升。
+	
+	\section{方法}
+	\subsection{问题定义}
+	给定包含$V$个视图的多视图数据集$X=\{X^v \in \mathbb{R}^{d_v \times n}\}_{v=1}^V$，其中$d_v$代表第$v$个视图的特征维度，$n$为样本总数。多视图子空间聚类的目标是将全部样本划分为$k$个簇。
+	
+	\subsection{动机分析}
+	子空间聚类的核心思路是挖掘数据底层子空间，将每个样本表示为同子空间其余样本的线性组合，在学习得到子空间表征后执行谱聚类输出划分结果，数学形式可写为：
+	\[
+	\begin{aligned}
+		\min_{S^v} &\sum_{v=1}^V \left\| X^v - X^v S^v \right\|_F^2 + \gamma \left\| S^v \right\|_F^2 \\
+		\text{s.t. } &S^v \ge 0,\ S^v \boldsymbol{1}=\boldsymbol{1},
+	\end{aligned}
+	\]
+	式中$S^v \in \mathbb{R}^{n\times n}$为第$v$视图的自表征子空间矩阵，$\gamma$为平衡系数，约束条件保证子空间矩阵非负且行和为1。得到邻接图$S^v$后即可开展谱聚类。现有多视图子空间方法旨在学习精准的子空间表征、挖掘多视图全局信息，但仍存在三点关键缺陷：
+	1. 传统方法基于原始特征计算子空间，时间复杂度至少为$O(n^2k)$，存储与计算开销巨大，无法适配大规模数据集；部分深度多视图聚类仅做非线性嵌入，隐表征与聚类任务关联薄弱，学习特征聚类效果较差。
+	2. 多数自监督多视图聚类算法融合全部视图特征后采用K-Means生成全局目标分布，但K-Means对非凸、边界模糊的数据分布适应性差，对比谱聚类难以挖掘清晰簇结构，生成的伪标签无法有效监督特征学习。
+	3. 部分样本在不同视图中易出现聚类分配不一致问题，现有方法直接在隐特征层面施加统一约束，会破坏各视图独有互补信息，造成重构损失与一致性目标相互冲突。
+	
+	针对上述不足，本文提出DMCAG整体框架，如图1所示。本文在各视图隐特征上采用锚点图替代全邻接矩阵，大幅降低计算与存储消耗；在融合锚点图上执行谱聚类得到全局伪标签，依托谱聚类对各类数据分布的鲁棒性开展自监督训练；最后针对聚类软分配标签设计对比学习约束，在保证多视图聚类一致性的同时保留各视图独有信息。
+	
+	\begin{figure}[htbp]
+		\centering
+		\includegraphics[width=0.7\textwidth]{1.png}
+		\caption{DMCAG整体框架。$X^v$为第$v$视图输入数据，$Z^v$是编码器输出隐特征，$A^v$代表K-Means得到的$m$个锚点中心，$Q^v$为单视图软聚类分配，$P$为融合锚点图经谱聚类得到的全局统一目标分布。模型由自编码器锚点图学习、谱自监督、标签对比一致性学习三部分构成。}
+		\label{fig:framework}
+	\end{figure}
+	\subsection{基于自编码器的锚点图学习}
+	原始数据存在大量冗余信息，本文采用深度自编码器提取各视图低维隐特征。对第$v$视图，编码器$f_{\theta^v}$、解码器$g_{\phi^v}$为可学习网络参数，原始数据$X^v$经编码器映射得到隐特征$Z^v \in \mathbb{R}^{l\times n}$，再由解码器还原重构样本$\hat{X}^v$，重构损失定义为：
+	\[
+	L_r = \sum_{v=1}^V L_r^v = \sum_{v=1}^V \left\| X^v - g_{\phi^v}\big(f_{\theta^v}(X^v)\big) \right\|_F^2.
+	\]
+	借鉴现有大规模多视图聚类工作，使用锚点图替代尺寸为$n\times n$的完整相似度矩阵，优化目标如下：
+	\[
+	\begin{gathered}
+		\min_{C^v} L_a^v = \sum_{v=1}^V \left\| Z^v - A^v (C^v)^T \right\|_F^2 + \gamma \left\| C^v \right\|_F^2 \\
+		\text{s.t. } C^v \ge 0,\ (C^v)^T \boldsymbol{1}=\boldsymbol{1},
+	\end{gathered}
+	\]
+	其中$A^v \in \mathbb{R}^{l\times m}$为在隐特征$Z^v$上执行K-Means得到的$m$个锚点中心，$C^v \in \mathbb{R}^{n\times m}$为锚点图矩阵，记录样本与锚点之间的关联关系。该凸二次规划问题可采用标准二次规划算法求解。
+	
+	\subsection{谱自监督学习}
+		Ng等人[2001]证明，对于非凸、簇边界模糊的数据分布，谱聚类依然能够稳定输出可靠聚类分配结果。因此本文利用谱聚类生成全局统一目标分布，开展自监督训练。谱聚类的优化目标可写作求解矩阵$Q$：
+		\[
+		\max_{Q}\mathrm{Tr}(Q^T S Q),\quad \mathrm{s.t.}\ Q^T Q = I
+		\]
+		借鉴Chen与Cai[2011]、Kang等人[2020]提出的定理1，可借助锚点矩阵$C$近似完整相似度矩阵$S$的特征向量。
+		
+		\textbf{定理1} 设相似度矩阵可分解为$S=CC^T$，对$C$做奇异值分解$C=U\Lambda V^T$，则最大化$\mathrm{Tr}(Q^T S Q)$等价于下述优化问题：
+		\[
+		\max_{Q}\mathrm{Tr}(Q^T S Q) \Leftrightarrow \min_{Q,H}\left\| C-QH^T \right\|_F^2,\quad \mathrm{s.t.}\ Q^T Q=I
+		\]
+		最优解$Q^*$为$C$左奇异向量矩阵$U$。
+		
+		\textbf{证明}
+		将最优$H^*=C^T Q$代入右侧最小化目标：
+		\[
+		\begin{aligned}
+			\min_{Q,H}\left\| C-QH^T \right\|_F^2
+			&\Leftrightarrow \min_{Q}\left\| C-QQ^T C \right\|_F^2 \\
+			&\Leftrightarrow \max_{Q}\mathrm{Tr}\big(Q^T CC^T Q\big)
+			=\max_{Q}\mathrm{Tr}(Q^T S Q)
+		\end{aligned}
+		\]
+		又$S=CC^T=U\Lambda V^T(U\Lambda V^T)^T=U\Lambda^2 U^T$，因此$C$的左奇异向量即为相似度矩阵$S$的特征向量，定理得证。
+		
+		根据定理1，分别对每个视图的锚点矩阵$C^v$做奇异分解得到左奇异向量$U^v$，拼接全部视图特征$U=\{U^1,U^2,\dots,U^V\}\in\mathbb{R}^{n\times Vk}$作为全局融合特征。在$U$上执行K-Means得到$k$个聚类中心$\{\mu_j\}_{j=1}^k$，最小化如下目标：
+		\[
+		\min_{\mu_1,\dots,\mu_k}\sum_{i=1}^n\sum_{j=1}^k\left\|U(i,:)-\mu_j\right\|^2
+		\]
+		参考DEC[Xie et al., 2016]使用学生t分布计算全局软分配$t_{ij}$：
+		\[
+		t_{ij}=\frac{\big(\alpha+\|U(i,:)-\mu_j\|^2\big)^{-1}}{\sum_{j}\big(\alpha+\|U(i,:)-\mu_j\|^2\big)^{-1}}
+		\]
+		为提升目标分布的判别性，对$t_{ij}$归一化构造统一目标分布$P$：
+		\[
+		p_{ij}=\frac{t_{ij}^2/\sum_{i}t_{ij}}{\sum_{j}\big(t_{ij}^2/\sum_{i}t_{ij}\big)}
+		\]
+		同理，对第$v$视图隐特征$Z^v$计算单视图软分配$q_{ij}^v$：
+		\[
+		q_{ij}^v=\frac{\big(1+\|z_i^v-\mu_j^v\|^2\big)^{-1}}{\sum_{j}\big(1+\|z_i^v-\mu_j^v\|^2\big)^{-1}}
+		\]
+		其中$\mu_j^v$为第$v$视图的聚类中心。
+		采用KL散度约束各视图软分配与全局目标分布对齐，自监督损失定义为：
+		\[
+		L_{c}^v=D_{KL}\big(P\|Q^v\big)=\sum_{v=1}^V\sum_{i=1}^n\sum_{j=1}^k p_{ij}\log\frac{p_{ij}}{q_{ij}^v}
+		\]
+		联合自编码器重构损失与自监督KL损失，得到整体特征学习损失：
+		\[
+		L_s=\sum_{v=1}^V \big(L_r^v + L_c^v\big)
+		\]
+
+	\subsection{标签一致性对比学习}
+	为保证不同视图生成的软聚类分配对应同一聚类划分，需要实现各视图伪标签的一致性。本文针对式(9)得到的软分配分布设计对比学习损失。对于第$m$个视图的聚类分布$Q^m(:,j)$，可构造$(Vk-1)$组样本对：其中$(V-1)$组正样本对$\{Q^m(:,j),Q^n(:,j)\}_{m \neq n}$代表不同视图下同一簇的分配分布，剩余$V(k-1)$组为负样本对。定义对比损失如下：
+	\[
+	L_{Q}^{mn}=-\frac{1}{k} \sum_{j=1}^{k} \log \frac{e^{d\left(Q^{m}(:, j), Q^{n}(:, j)\right) / \tau}}{\sum_{k'=1}^{k} \sum_{v=m, n} e^{d\left(Q^{m}\left(:, k'\right), Q^{r}\left(:, k'\right)\right) / \tau}-e^{1 / \tau}}
+	\]
+	式中$d(\cdot,\cdot)$代表余弦距离，用于衡量两组软标签分布相似度，$\tau$为温度超参数。同时引入交叉熵正则项，避免所有样本被划分至同一簇。综合所有视图对的对比损失与正则项，完整标签一致性损失为：
+	\[
+	L_{Q}=\frac{1}{2} \sum_{m=1}^{V} \sum_{n \neq m} L_{Q}^{m n}+\sum_{m=1}^{V} \sum_{j=1}^{k} s_{j}^{m} \log s_{j}^{m}
+	\]
+	其中$s_{j}^{m}=\frac{1}{N} \sum_{i=1}^{N} q_{i j}^{m}$。通过该损失微调各视图软分配，拉近跨视图同簇标签分布、拉开异簇分布，让隐特征拥有更清晰的聚类边界。最终根据全局目标分布$P$输出聚类标签：
+	\[
+	y_{i}=\underset{j}{\arg \max }\left(p_{i j}\right)
+	\]
+	
+	\subsection{整体优化流程}
+	\begin{algorithm}[H]
+		\caption{DMCAG 完整优化算法}
+		\textbf{输入：}多视图数据集$X$，聚类簇数$k$\\
+		\textbf{初始化：}预训练各视图自编码器，采用K-Means初始化网络参数$\{\theta^{v},\phi^{v}\}$、聚类中心$\{\mu^{v}\}$与锚点集$\{A^{v}\}$；通过二次规划初始化锚点图$\{C^{v}\}$。
+		\begin{algorithmic}[1]
+			\While{未达到收敛条件}
+			\State 根据式(11)最小化$L_s$，更新编码器、解码器参数与各视图软分配$\{Q^{v}\}$；
+			\State 根据式(13)最小化标签对比损失$L_Q$，对齐多视图聚类分布；
+			\State 求解式(3)更新所有视图锚点图$\{C^{v}\}$；
+			\EndWhile
+			\State 根据全局目标分布$P$，通过$y_{i}=\arg\max(p_{ij})$输出最终聚类划分$y$。
+		\end{algorithmic}
+	\end{algorithm}
+	
+	本文采用Adam优化器训练自编码器网络。完整迭代流程如下：首先通过重构损失预训练网络得到初始隐特征；其次求解锚点图优化问题，对锚点矩阵做奇异分解，拼接各视图特征得到全局融合表征$U$，计算全局目标分布$P$；随后执行谱自监督学习，利用$P$反向更新网络提取判别性更强的隐特征；再引入对比学习约束统一多视图软标签分布；循环迭代直至收敛，最后在全局特征$U$上运行K-Means得到聚类结果。
+	
+	\section{实验}
+	\subsection{实验设置}
+	\subsubsection{数据集}
+	本文在6个标准多视图数据集上开展实验，数据集基础统计信息如表1所示：
+	\begin{itemize}
+		\item MNIST-USPS：由MNIST、USPS两组手写数字图像构成，共2个视图；
+		\item Multi-COIL-10：包含10类物体的多角度灰度图像，共计720个样本，多视图对应不同拍摄姿态；
+		\item BD：果蝇基因表达数据集，包含图像、文本两类视图；
+		\item UCI-digits：手写数字多特征数据集，包含3种特征视图，共2000个样本；
+		\item Fashion-MV：时尚物品多模态数据集，采用3种不同风格作为视图；
+		\item HW：手写数字六视图数据集，共2000个样本、10个类别。
+	\end{itemize}
+	
+	\begin{table}[htbp]
+		\centering
+		\caption{实验数据集统计信息}
+		\label{tab:dataset_info}
+		\resizebox{\textwidth}{!}{
+			\begin{tabular}{c|c|c|c}
+				数据集 & 样本数量 & 视图数 & 各视图特征维度 \\
+				\hline
+				Multi-COIL-10 & 720 & 3 & [32,32], [32,32], [32,32] \\
+				MNIST-USPS & 2500 & 2 & [28,28], [28,28] \\
+				BDGP & 5000 & 2 & [1750, 79] \\
+				UCI-digits & 2000 & 3 & [240, 76, 64] \\
+				Fashion-MV & 10000 & 3 & [784, 784, 784] \\
+				HW & 2000 & 6 & [216, 76, 64, 6, 240, 47] \\
+			\end{tabular}
+		}
+	\end{table}
+	
+	\subsubsection{对比算法}
+	本文选取单视图基线与主流多视图聚类算法进行对比：
+	\begin{enumerate}
+		\item 单视图基线：K-Means、谱聚类SC、深度嵌入聚类DEC；
+		\item 浅层多视图子空间：CSMSC、FMR、SAMVC；
+		\item 基于锚点大规模多视图：LMVSC、CGMSC、FMVACC。
+	\end{enumerate}
+	
+	\subsubsection{评价指标}
+	采用聚类领域通用三项指标：聚类精度ACC、归一化互信息NMI、调整兰德指数ARI，指标取值范围$[0,1]$，数值越高代表聚类效果越好。
+	
+	\subsubsection{实验实现细节}
+	图像类数据集（MNIST-USPS、Multi-COIL-10）使用卷积自编码器CAE，编码器结构为输入-32卷积-64卷积-64卷积-全连接10；向量型数据集（BDGP、UCI-digits、Fashion-MV、HW）采用全连接自编码器，编码器结构：输入-500全连接-500全连接-2000全连接-10。所有解码器与编码器对称。
+	超参数设置：锚点数量取值范围$[10,100]$；锚点图正则系数$\gamma \in \{0.1,1,10\}$；对比学习温度系数$\tau=1$；学生t分布尺度参数$\alpha=0.001$。
+	实验硬件环境：Intel i5-12600K处理器、32G内存、RTX3070Ti 8G显卡，软件基于MATLAB与PyTorch实现，所有对比算法按照原文推荐参数调至最优结果。
+	
+	\subsection{实验结果与分析}
+	各算法在6个数据集上ACC、NMI、ARI完整结果如表2所示，表格中加粗为最优结果，下划线为次优结果。受限于高时间复杂度，FMR算法在Fashion-MV数据集运行24小时仍未完成，故无对应结果。
+	从实验数据可以得到如下结论：
+	1. 本文DMCAG在全部6组数据集上均取得最优聚类指标。在Multi-COIL-10、Fashion-MV数据集上提升幅度尤为明显。原因是本文结合锚点图轻量化、谱自监督与跨视图标签对比学习，能够挖掘更清晰的全局聚类结构；
+	2. BDGP某一视图特征维度极高，传统子空间算法极易受高维噪声干扰，而本文深度自编码器可有效过滤冗余信息，因此优势显著；
+	3. 传统K-Means生成目标分布仅适配凸簇，谱聚类生成的全局目标分布对不规则、非凸样本分布鲁棒性更强，大幅提升监督有效性。
+	
+	\begin{table}[htbp]
+		\centering
+		\caption{各算法聚类指标对比结果}
+		\label{tab:full_result}
+		\resizebox{\textwidth}{!}{
+			\begin{tabular}{lccccccccccc}
+				数据集 & Kmeans & SC & DEC & CSMSC & FMR & SAMVC & LMVSC & CGMSC & FMVACC & DMCAG \\
+				\hline
+				\multicolumn{11}{c}{ACC(\%)} \\
+				MNIST-USPS & 76.78 & 65.96 & 73.10 & 72.68 & 63.02 & 69.65 & 38.54 & 91.22 & 98.67 & \textbf{99.58} \\
+				Multi-COIL-10 & 73.36 & 33.75 & 74.01 & 97.64 & 78.06 & 84.31 & 63.79 & 99.86 & 93.20 & \textbf{100.00} \\
+				BDGP & 43.24 & 51.72 & 94.78 & 53.48 & 95.12 & 51.31 & 35.85 & 45.60 & 58.63 & \textbf{98.00} \\
+				UCI-digits & 79.50 & 63.35 & 87.35 & 88.20 & 80.10 & 74.20 & 74.60 & 76.95 & 89.47 & \textbf{95.60} \\
+				Fashion-MV & 70.93 & 53.54 & 67.07 & 77.61 & - & 62.86 & 43.43 & 82.79 & 79.62 & \textbf{97.89} \\
+				HW & 75.45 & 77.69 & 81.13 & 89.80 & 86.05 & 76.37 & 91.65 & 69.10 & 89.45 & \textbf{97.90} \\
+				\hline
+				\multicolumn{11}{c}{NMI(\%)} \\
+				MNIST-USPS & 72.33 & 58.11 & 71.46 & 72.64 & 60.90 & 60.99 & 63.09 & 88.24 & 96.74 & \textbf{99.86} \\
+				Multi-COIL-10 & 76.91 & 12.31 & 77.43 & 96.17 & 80.04 & 92.09 & 75.83 & 99.68 & 93.39 & \textbf{100.00} \\
+				BDGP & 56.94 & 58.91 & 86.92 & 39.92 & 87.69 & 45.15 & 36.69 & 27.15 & 36.81 & \textbf{94.69} \\
+				UCI-digits & 77.30 & 66.60 & 79.50 & 80.68 & 72.13 & 74.73 & 74.93 & 77.62 & 84.35 & \textbf{91.10} \\
+				Fashion-MV & 65.61 & 57.72 & 72.34 & 77.91 & - & 68.78 & 46.02 & 86.48 & 76.31 & \textbf{95.40} \\
+				HW & 78.58 & 86.91 & 82.61 & 82.95 & 76.49 & 84.41 & 84.43 & 81.83 & 85.98 & \textbf{95.25} \\
+				\hline
+				\multicolumn{11}{c}{ARI(\%)} \\
+				MNIST-USPS & 63.53 & 48.64 & 63.23 & 64.08 & 49.73 & 74.58 & 27.74 & 86.46 & 97.65 & \textbf{99.07} \\
+				Multi-COIL-10 & 64.85 & 14.02 & 65.66 & 94.89 & 70.59 & 88.75 & 55.05 & 99.69 & 92.47 & \textbf{100.00} \\
+				BDGP & 26.04 & 31.56 & 87.02 & 33.59 & 88.38 & 19.60 & 35.06 & 21.99 & 44.25 & \textbf{95.11} \\
+				UCI-digits & 71.02 & 54.07 & 75.69 & 76.72 & 65.53 & 74.25 & 74.27 & 70.08 & 83.33 & \textbf{90.59} \\
+				Fashion-MV & 56.89 & 42.61 & 62.91 & 70.28 & - & 56.65 & 41.12 & 78.27 & 72.92 & \textbf{95.48} \\
+				HW & 66.72 & 75.26 & 74.25 & 79.50 & 72.59 & 73.87 & 83.20 & 69.54 & 85.04 & \textbf{95.40} \\
+			\end{tabular}
+		}
+	\end{table}
+	
+	\subsection{消融实验}
+	为验证本文各损失模块的有效性，本节在MNIST-USPS、Fashion-MV、BDGP三个数据集上开展消融实验，消融设置如下：
+	(A) 仅保留自编码器重构损失$L_r$，移除谱自监督损失$L_s$与标签对比损失$L_Q$；
+	(B) 保留重构损失$L_r$与谱自监督损失$L_s$，移除标签一致性对比损失$L_Q$；
+	(C) 保留重构损失$L_r$与标签对比损失$L_Q$，移除谱自监督学习分支$L_s$；
+	(D) 完整模型，同时包含$L_r、L_s、L_Q$三项损失。
+	
+	\begin{table}[htbp]
+		\centering
+		\caption{消融实验结果对比}
+		\label{tab:ablation}
+		\resizebox{\textwidth}{!}{
+			\begin{tabular}{c|ccc|ccc|ccc}
+				模型模块 & \multicolumn{3}{c|}{MNIST-USPS} & \multicolumn{3}{c|}{Fashion-MV} & \multicolumn{3}{c}{BDGP} \\
+				& ACC & NMI & ARI & ACC & NMI & ARI & ACC & NMI & ARI \\
+				\hline
+				(A)仅$L_r$ & 64.26 & 65.37 & 52.03 & 62.80 & 71.57 & 55.56 & 37.96 & 36.42 & 14.10 \\
+				(B)$L_r+L_s$ & 83.44 & 82.34 & 73.67 & 75.12 & 79.65 & 67.08 & 61.88 & 65.13 & 46.56 \\
+				(C)$L_r+L_Q$ & 84.10 & 90.21 & 82.79 & 93.38 & 90.78 & 87.55 & 71.28 & 64.34 & 56.15 \\
+				(D)完整DMCAG & \textbf{99.58} & \textbf{98.86} & \textbf{99.07} & \textbf{97.89} & \textbf{95.40} & \textbf{95.48} & \textbf{98.00} & \textbf{94.69} & \textbf{95.11} \\
+			\end{tabular}
+		}
+	\end{table}
+	
+	由消融表可得到三点结论：
+	1. 仅使用自编码器重构损失的模型(A)聚类效果最差，说明仅以还原原始数据为目标学习到的隐特征不具备聚类判别性，缺少监督信号无法挖掘样本簇结构；
+	2. 模型(B)、模型(C)效果明显优于模型(A)，证明谱自监督分支与标签对比分支均可独立提升聚类性能。其中移除对比损失的(B)性能弱于移除自监督的(C)，说明多视图标签不一致问题会严重降低划分精度；
+	3. 完整模型(D)在全部数据集上三项指标均达到最优，证明重构损失、谱自监督损失、标签对比损失三者相互配合、缺一不可，联合优化能够充分发挥深度特征、锚点图、跨视图一致性三者的优势。
+	
+	\subsection{参数敏感性分析}
+	\begin{figure}[htbp]
+		\centering
+		\includegraphics[width=0.65\textwidth]{2.png}
+		\caption{HW数据集上不同超参数对应的聚类精度曲线。分别展示锚点数量、锚点图正则系数$\gamma$对ACC指标的影响，可见模型在较宽参数区间内性能稳定。}
+		\label{fig:param_sensitivity}
+	\end{figure}
+	本文核心超参数为锚点数量$m$、锚点图正则系数$\gamma$，本节以HW数据集为例，固定其余参数，分别遍历两组超参数观测聚类ACC变化，结果如图2。
+	从实验曲线可观察到：
+	1. 在合理区间内，聚类指标波动幅度很小，说明DMCAG对超参数不敏感，实际使用时调参成本低；
+	2. 锚点数量$m$过大时性能下降，过多锚点会引入冗余噪声，破坏锚点代表性；锚点过少则无法完整刻画样本分布；
+	3. 正则系数$\gamma$取值过大或过小都会降低精度：$\gamma$太小无法约束锚点图稀疏性，$\gamma$过大会丢失样本局部关联信息。综合实验，本文后续实验统一将锚点数量设置在$[k,5k]$区间，$\gamma$选取$\{0.1,1,10\}$网格搜索最优值。
+	
+	\subsection{t-SNE可视化分析}
+	为直观验证本文模型学到的特征区分度，采用t-SNE降维至二维空间对HW、Multi-COIL-10、BDGP、MNIST-USPS四组数据集的嵌入特征可视化，对应图3(a)~(d)。
+	图中不同颜色代表不同聚类簇，可以直观看出：
+	1. DMCAG输出的低维特征簇内紧凑、簇间边界清晰，同类样本聚集、异类样本完全分离；
+	2. 对于姿态多变的Multi-COIL-10、模态差异大的MNIST-USPS数据集，依然能够形成无重叠聚类区域，证明锚点图+谱自监督的组合可以提取高判别性表征。
+	\begin{figure}[htbp]
+		\centering
+		\begin{subfigure}{0.45\textwidth}
+			\centering
+			\includegraphics[width=\linewidth]{3a.png}
+			\caption{HW数据集}
+			\label{subfig:hw}
+		\end{subfigure}
+		\hfill
+		\begin{subfigure}{0.45\textwidth}
+			\centering
+			\includegraphics[width=\linewidth]{3b.png}
+			\caption{Multi-COIL-10数据集}
+			\label{subfig:coil}
+		\end{subfigure}
+		
+		\vspace{4mm}
+		\begin{subfigure}{0.45\textwidth}
+			\centering
+			\includegraphics[width=\linewidth]{3c.png}
+			\caption{BDGP数据集}
+			\label{subfig:bdgp}
+		\end{subfigure}
+		\hfill
+		\begin{subfigure}{0.45\textwidth}
+			\centering
+			\includegraphics[width=\linewidth]{3d.png}
+			\caption{MNIST-USPS数据集}
+			\label{subfig:mnistusps}
+		\end{subfigure}
+		\caption{四组数据集隐特征t-SNE二维可视化，不同颜色代表不同聚类簇。可以观察到各类样本聚集紧密、簇间边界清晰，验证本文模型提取特征具备强判别性。}
+		\label{fig:tsne_vis}
+	\end{figure}
+	\section{结论}
+	本文提出一种基于锚点图的深度多视图子空间聚类框架DMCAG。该方法引入隐锚点图降低计算开销，同时结合谱自监督学习生成鲁棒的全局目标分布，反向引导深度网络学习更适合聚类的判别性隐特征。此外，本文在聚类软分配标签上设计对比学习损失，保证不同视图聚类结果保持一致。在6个公开多视图数据集上开展对比实验、消融实验、参数分析与特征可视化，充分验证了所提方法的有效性。
+	
+	未来研究方向主要有两点：一是优化锚点图构造方式，进一步提升模型处理超大规模数据集的运行效率；二是设计更稳定、自适应的全局目标分布生成策略，持续提升复杂数据下聚类鲁棒性。
+	
+	\section{致谢}
+	本研究得到四川省科技计划项目（2022YFS0047、2022YFS0055）、电子科技大学医工交叉基金（ZYGX2021YGLH022）、美国国家科学基金会项目（MRI 2215789）以及里海大学科研基金（S00010293、001250）资助。
+	
+	\begin{thebibliography}{50}
+		\bibitem[Cai et al., 2012] Xiao Cai, Hua Wang, Heng Huang, and Chris Ding. Joint stage recognition and anatomical annotation of drosophila gene expression patterns. Bioinformatics, 28(12):i16–i24, 2012.
+		\bibitem[Chen and Cai, 2011] Xinlei Chen and Deng Cai. Large scale spectral clustering with landmark-based representation. In AAAI, pages 313–318, 2011.
+		\bibitem[Cheng et al., 2021] Jiafeng Cheng, Qianqian Wang, Zhiqiang Tao, Deyan Xie, and Quanxue Gao. Multi-view attribute graph convolution networks for clustering. In IJCAI, pages 2973–2979, 2021.
+		\bibitem[Diallo et al., 2021] Bassoma Diallo, Jie Hu, Tianrui Li, Ghufran Ahmad Khan, Xinyan Liang, and Yimiao Zhao. Deep embedding clustering based on contractive autoencoder. Neurocomputing, 433:96–107, 2021.
+		\bibitem[Elhamifar and Vidal, 2013] Ehsan Elhamifar and Ren´e Vidal. Sparse subspace clustering: Algorithm, theory, and applications. TPAMI, 35(11):2765–2781, 2013.
+		\bibitem[Huang et al., 2022] Zongmo Huang, Yazhou Ren, Xiaorong Pu, and Lifang He. Deep embedded multi-view clustering via jointly learning latent representations and graphs. arXiv preprint arXiv:2205.03803, 2022.
+		\bibitem[Ji et al., 2017] Pan Ji, Tong Zhang, Hongdong Li, Mathieu Salzmann, and Ian Reid. Deep subspace clustering networks. NeurIPS, 30, 2017.
+		\bibitem[Kang et al., 2020] Zhao Kang, Wangtao Zhou, Zhitong Zhao, Junming Shao, Meng Han, and Zenglin Xu. Large-scale multi-view subspace clustering in linear time. In AAAI, pages 4412–4419, 2020.
+		\bibitem[Kheirandishfard et al., 2020] Mohsen Kheirandishfard, Fariba Zohrizadeh, and Farhad Kamangar. Multi-level representation learning for deep subspace clustering. In WACVW, pages 2039–2048, 2020.
+		\bibitem[Li et al., 2019] Ruihuang Li, Changqing Zhang, Qinghua Hu, Pengfei Zhu, and Zheng Wang. Flexible multi-view representation learning for subspace clustering. In IJCAI, pages 2916–2922, 2019.
+		\bibitem[Li et al., 2021] Kai Li, Hongfu Liu, Yulun Zhang, Kunpeng Li, and Yun Fu. Self-guided deep multiview subspace clustering via consensus affinity regularization. IEEE T CYBERNETICS, 2021.
+		\bibitem[Liu et al., 2012] Guangcan Liu, Zhouchen Lin, Shuicheng Yan, Ju Sun, and Yi Ma. Robust recovery of subspace structures by low-rank representation. TPAMI, 35(1):171–184, 2012.
+		\bibitem[Liu et al., 2021] Xiaolan Liu, Gan Pan, and Mengying Xie. Multi-view subspace clustering with adaptive locally consistent graph regularization. Neural Computing and Applications, 33(22):15397–15412, 2021.
+		\bibitem[Liu et al., 2022] Suyuan Liu, Siwei Wang, Pei Zhang, Kai Xu, Xinwang Liu, Changwang Zhang, and Feng Gao. Efficient one-pass multi-view subspace clustering with consensus anchors. In AAAI, pages 7576–7584, 2022.
+		\bibitem[Luo et al., 2018] Shirui Luo, Changqing Zhang, Wei Zhang, and Xiaochun Cao. Consistent and specific multiview subspace clustering. In AAAI, 2018.
+		\bibitem[MacQueen, 1967] James MacQueen. Classification and analysis of multivariate observations. In BSMSP, pages 281–297, 1967.
+		\bibitem[Ng et al., 2001] Andrew Ng, Michael Jordan, and Yair Weiss. On spectral clustering: Analysis and an algorithm. In NeurIPS, pages 1–8, 2001.
+		\bibitem[Peng et al., 2019] Xi Peng, Zhenyu Huang, Jiancheng Lv, Hongyuan Zhu, and Joey Tianyi Zhou. Comic: Multi-view clustering without parameter selection. In ICML, pages 5092–5101, 2019.
+		\bibitem[Peng et al., 2020] Xi Peng, Jiashi Feng, Joey Tianyi Zhou, Yingjie Lei, and Shuicheng Yan. Deep subspace clustering. TNNLS, 31(12):5509–5521, 2020.
+		\bibitem[Ren et al., 2020] Yazhou Ren, Shudong Huang, Peng Zhao, Minghao Han, and Zenglin Xu. Self-paced and auto-weighted multi-view clustering. Neurocomputing, 383:248–256, 2020.
+		\bibitem[Ren et al., 2022] Yazhou Ren, Jingyu Pu, Zhimeng Yang, Jie Xu, Guofeng Li, Xiaorong Pu, Philip S Yu, and Lifang He. Deep clustering: A comprehensive survey. arXiv preprint arXiv:2210.04142, 2022.
+		\bibitem[Si et al., 2022] Xiaomeng Si, Qiyue Yin, Xiaojie Zhao, and Li Yao. Consistent and diverse multi-view subspace clustering with structure constraint. Pattern Recognition, 121:108196, 2022.
+		\bibitem[Sun et al., 2019] Xiukun Sun, Miaomiao Cheng, Chen Min, and Liping Jing. Self-supervised deep multi-view clustering. In ACML, pages 1001–1016, 2019.
+		\bibitem[Sun et al., 2021] Mengjing Sun, Pei Zhang, Siwei Wang, Sihang Zhou, Wenxuan Tu, Xinwang Liu, En Zhu, and Changjian Wang. Scalable multi-view subspace clustering with unified anchors. In ACM MM, pages 3528–3536, 2021.
+		\bibitem[Van der Maaten and Hinton, 2008] Laurens Van der Maaten and Geoffrey Hinton. Visualizing data using t-sne. JMLR, 9(11), 2008.
+		\bibitem[Wang et al., 2019] Xiaobo Wang, Zhen Lei, Xiaojie Guo, Changqing Zhang, Hailin Shi, and Stan Z Li. Multi-view subspace clustering with intactness-aware similarity. Pattern Recognition, 88:50–63, 2019.
+		\bibitem[Wang et al., 2020] Qianqian Wang, Jiafeng Cheng, Quanxue Gao, Guoshuai Zhao, and Licheng Jiao. Deep multi-view subspace clustering with unified and discriminative learning. TMM, 23:3483–3493, 2020.
+		\bibitem[Wang et al., 2022] Siwei Wang, Xinwang Liu, Suyuan Liu, Jiaqi Jin, Wenxuan Tu, Xinzhong Zhu, and En Zhu. Align then fusion: Generalized large-scale multi-view clustering with anchor matching correspondences. arXiv preprint arXiv:2205.15075, 2022.
+		\bibitem[Wolfe, 1959] Philip Wolfe. The simplex method for quadratic programming. Econometrica: Journal of the Econometric Society, pages 382–398, 1959.
+		\bibitem[Xiao et al., 2017] Han Xiao, Kashif Rasul, and Roland Vollgraf. Fashion-mnist: a novel image dataset for benchmarking machine learning algorithms. arXiv preprint arXiv:1708.07747, 2017.
+		\bibitem[Xie et al., 2016] Junyuan Xie, Ross Girshick, and Ali Farhadi. Unsupervised deep embedding for clustering analysis. In ICML, pages 478–487, 2016.
+		\bibitem[Xu et al., 2021a] Jie Xu, Yazhou Ren, Guofeng Li, Lili Pan, Ce Zhu, and Zenglin Xu. Deep embedded multi-view clustering with collaborative training. Information Sciences, 573:279–290, 2021.
+		\bibitem[Xu et al., 2021b] Jie Xu, Yazhou Ren, Huayi Tang, Xiaorong Pu, Xiaofeng Zhu, Ming Zeng, and Lifang He. Multi-vae: Learning disentangled view-common and view-peculiar visual representations for multi-view clustering. In ICCV, pages 9234–9243, 2021.
+		\bibitem[Xu et al., 2022] Jie Xu, Yazhou Ren, Huayi Tang, Zhimeng Yang, Lili Pan, Yang Yang, Xiaorong Pu, S Yu Philip, and Lifang He. Self-supervised discriminative feature learning for deep multi-view clustering. TKDE, 2022.
+		\bibitem[Zhang et al., 2015] Changqing Zhang, Huazhu Fu, Si Liu, Guangcan Liu, and Xiaochun Cao. Low-rank tensor constrained multiview subspace clustering. In ICCV, pages 1582–1590, 2015.
+		\bibitem[Zhang et al., 2017] Changqing Zhang, Qinghua Hu, Huazhu Fu, Pengfei Zhu, and Xiaochun Cao. Latent multi-view subspace clustering. In ICCV, pages 4279–4287, 2017.
+		\bibitem[Zheng et al., 2020] Qinghai Zheng, Jihua Zhu, Zhongyu Li, Shanmin Pang, Jun Wang, and Yaochen Li. Feature concatenation multi-view subspace clustering. Neurocomputing, 379:89–102, 2020.
+		\bibitem[Zhu et al., 2019] Pengfei Zhu, Binyuan Hui, Changqing Zhang, Dawei Du, Longyin Wen, and Qinghua Hu. Multiview deep subspace clustering networks. arXiv preprint arXiv:1908.01978, 2019.
+	\end{thebibliography}
+
+\end{document}

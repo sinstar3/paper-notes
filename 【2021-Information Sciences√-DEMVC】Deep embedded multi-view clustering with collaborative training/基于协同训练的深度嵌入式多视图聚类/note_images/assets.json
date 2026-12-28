@@ -1,0 +1,143 @@
+{
+  "source_pdf": "Deep embedded multi-view clustering with collaborative training.pdf",
+  "source_sha256": "897a079638799b0155d37fa355c905c4636d52af2d64f025e88ddb4e605cebc4",
+  "coordinate_system": "displayed-page PDF points, one-based page numbers",
+  "scale": 3.0,
+  "assets": [
+    {
+      "file": "fig1.png",
+      "page": 4,
+      "bbox": [
+        80,
+        70,
+        535,
+        210
+      ],
+      "label": "图1",
+      "description": "深度嵌入式聚类最小化 KL 散度的机制示意图",
+      "width": 1365,
+      "height": 420,
+      "sha256": "7e9201943370826666f43f2594bf5cd09ff6e522dfa99520ed8e58f36b8e021e"
+    },
+    {
+      "file": "fig2.png",
+      "page": 5,
+      "bbox": [
+        80,
+        70,
+        535,
+        220
+      ],
+      "label": "图2",
+      "description": "DEMVC 协同训练机制（参考视图坐标对齐）",
+      "width": 1365,
+      "height": 450,
+      "sha256": "eb3daae7b7e46175047d945eed6759fe9483e1dfb17b4ed7847dbb943d6f714e"
+    },
+    {
+      "file": "fig3.png",
+      "page": 6,
+      "bbox": [
+        70,
+        60,
+        545,
+        340
+      ],
+      "label": "图3",
+      "description": "DEMVC 框架：V 个编码器/解码器/聚类层，第一视图为参考视图",
+      "width": 1425,
+      "height": 840,
+      "sha256": "954c35cf4c48088496d105791ba9975815fc23a46603f24affb5b38514af04ae"
+    },
+    {
+      "file": "table1.png",
+      "page": 8,
+      "bbox": [
+        70,
+        75,
+        540,
+        210
+      ],
+      "label": "表1",
+      "description": "多视图聚类算法对比（Noisy-Rotating 与 Mnist-USPS，ACC/NMI）",
+      "width": 1410,
+      "height": 405,
+      "sha256": "b981f83f8da35ee96639d4d1514d0977ce7b2916294f6d6bc5a96963582835df"
+    },
+    {
+      "file": "table2.png",
+      "page": 9,
+      "bbox": [
+        70,
+        75,
+        540,
+        185
+      ],
+      "label": "表2",
+      "description": "单视图深度聚类方法对比（Mnist-10K 与 Fashion-10K，ACC/NMI）",
+      "width": 1410,
+      "height": 330,
+      "sha256": "e602c2af2a20d1f094efd5626aa67cafca46d40f33f964b7cdad5b8b4a068171"
+    },
+    {
+      "file": "fig4.png",
+      "page": 9,
+      "bbox": [
+        110,
+        240,
+        540,
+        505
+      ],
+      "label": "图4",
+      "description": "多视图解码器重建结果（去噪、补全、轮廓）",
+      "width": 1290,
+      "height": 795,
+      "sha256": "9d89dbb79e0b98e455e97a5f63a3b5ccacc9ac583e5c7f42287386ade36c62fb"
+    },
+    {
+      "file": "fig5.png",
+      "page": 10,
+      "bbox": [
+        80,
+        70,
+        535,
+        480
+      ],
+      "label": "图5",
+      "description": "四个数据集嵌入特征的 t-SNE 可视化",
+      "width": 1365,
+      "height": 1230,
+      "sha256": "66e3a95c8d30cf56dfc3746297b1d5f71d0bfa18dae63846a1fd5e8e34cb0370"
+    },
+    {
+      "file": "fig6.png",
+      "page": 11,
+      "bbox": [
+        80,
+        70,
+        535,
+        462
+      ],
+      "label": "图6",
+      "description": "训练过程与不同模块对比（IDEC/Coo/Coo+SetC）",
+      "width": 1365,
+      "height": 1176,
+      "sha256": "7ea59e2e2e65d5fd7305a38e24816296e6e59042ea6458397ae709e2ec1dee37"
+    },
+    {
+      "file": "table3.png",
+      "page": 12,
+      "bbox": [
+        70,
+        75,
+        540,
+        240
+      ],
+      "label": "表3",
+      "description": "DEMVC 不同模块影响消融（4 数据集 × ACC/NMI/ARI）",
+      "width": 1410,
+      "height": 495,
+      "sha256": "626020a23d7c492c4bc16d96615b4bae01a10bf2ca060e956250188fd9601cd7"
+    }
+  ]
+}

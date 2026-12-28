@@ -1,0 +1,691 @@
+
+========== PAGE 1 ==========
+ProceedingsoftheTwenty-EighthInternationalJointConferenceonArtificialIntelligence(IJCAI-19)
+Spectral Perturbation Meets Incomplete Multi-view Data
+HaoWang1;3, LinlinZong2, BingLiu3, YanYang1(cid:3) and WeiZhou1
+1SchoolofInformationScienceandTechnology,SouthwestJiaotongUniversity,Chengdu,China
+2SchoolofSoftware,DalianUniversityofTechnology,Dalian,China
+3DepartmentofComputerScience,UniversityofIllinoisatChicago,Chicago,USA
+hwang@my.swjtu.edu.cn,llzong@dlut.edu.cn,liub@uic.edu,yyang@swjtu.edu.cn
+Abstract The problem of clustering incomplete multi-view data is
+knownasincompletemulti-viewclustering(orpartialmulti-
+Beyond existing multi-view clustering, this paper viewclustering)[HuandChen,2018;Lietal.,2014].Based
+studiesamorerealisticclusteringscenario,referred
+ontheexistingworks,themainchallengeofthisproblemis
+to as incomplete multi-view clustering, where a
+2-fold:(1)howtopartitioneachinstancewithmviewsinto
+number of data instances are missing in certain
+itsgroup,and(2)howtodealwithincompleteviews.Toad-
+views. To tackle this problem, we explore spec-
+dress these two challenges, existing incomplete multi-view
+tral perturbation theory. In this work, we show a
+clusteringmethodsbuiltuponnon-negativematrixfactoriza-
+strong link between perturbation risk bounds and
+tion,kernellearningorspectralclusteringtolearnaconsen-
+incomplete multi-view clustering. That is, as the
+susrepresentationforallviewsandtackledincompleteviews
+similarity matrix fed into spectral clustering is a
+by exploring two main directions. The first direction is to
+quantity bounded in magnitude O(1), we trans-
+project each incomplete view data into a common subspace
+fer the missing problem from data to similarity or a specific subspace [Li et al., 2014; Zhao et al., 2016;
+and tailor a matrix completion method for incom-
+Yin et al., 2017; Zhao et al., 2018; Cai et al., 2018; Wang
+pletesimilaritymatrix.Moreover,weshowthatthe et al., 2018]. However, these methods only work for two-
+minimization of perturbation risk bounds among
+viewdata.Theseconddirectionistofillthemissinginstances
+different views maximizes the final fusion result using matrix completion [Xu et al., 2015; Zhu et al., 2018;
+acrossallviews.Thisprovidesasolidfusioncrite-
+Wenetal.,2018;Liuetal.,2018;Shaoetal.,2015;Huand
+riaformulti-viewdata.Wemotivateandproposea Chen, 2018; Zhou et al., 2019]. Most of them still fill the
+Perturbation-oriented Incomplete multi-view Clus-
+missingfeatureswithaveragefeaturevalues.However,such
+tering(PIC)method.Experimentalresultsdemon-
+afillingmethodisnaiveasthefeaturesinbothinter-classand
+stratetheeffectivenessoftheproposedmethod.
+intra-classmayhavelargevariances.Inaddition,mostexist-
+ingapproachesonlyevaluatetheirclusteringperformanceon
+1 Introduction toy(randomlygenerated)incompletemulti-viewdata.
+To address the limitations discussed above, this paper
+Many applications face the situation where each data in-
+builds a strong link between the spectral perturbation the-
+stance in a set fx ;:::;x g is sampled from multiple views.
+1 n ory and incomplete multi-view clustering. Specifically, we
+Hereeachx jn isdenotedbymultipleviews,e.g.,mviews
+i i=1 propose a new approach, denoted by Perturbation-oriented
+fx1;:::;xmg.Suchformsofdataarereferredtoasmulti-view
+i i Incompletemulti-viewClustering(PIC).Ittransfersfeature-
+data. Multi-view clustering aims to provide a more accurate
+value missing to similarity-value missing and reduces the
+andstablepartitionthansingleviewclusteringbyconsidering
+spectral perturbation risk among different views to generate
+data from multi-views [Chao et al., 2017; Yang and Wang,
+the final clustering results by exploiting the key characteris-
+2018]. To date, most existing multi-view clustering meth-
+ticsofspectralclustering.Theproposedapproachconsistsof
+ods,eventhemostrecentmethodssuchas[Taoetal.,2018;
+twomainphases.
+Zong et al., 2018; Nie et al., 2018; Wang et al., 2019;
+Phase1issimilaritymatrixcompletion.Giventhedatama-
+Huangetal.,2019]workundertheassumptionthateverydata
+trixofeachview,itfirstgeneratesasimilaritymatrix(oraffin-
+instance is sampled from all views. We call this assumption
+itymatrix)foreachview.Thenitcompletesthemissingsim-
+the complete sampling assumption. However, the complete
+ilarity entries using average similarity values of other views
+sampling assumption is too strong as it frequently happens
+whichhavethosemissinginstances.
+thatsomedatainstancesarenotsampledincertainviewsbe-
+Phase2isconsensusmatrixlearning.Itfirstcomputesthe
+causeofsensorfaultsormachinemalfunctions.Thisleadsto
+Laplacian matrix of each completed similarity matrix, and
+theresultthatthecollectedmulti-viewdataareincompletein
+then weights each Laplacian matrix using the perturbation
+someviews.Wecallsuchdataincompletemulti-viewdata.
+theorytolearnaconsensusLaplacianmatrix.Finally,itper-
+(cid:3)Correspondingauthor. formsclusteringontheconsensusLaplacianmatrix.
+3677
+========== PAGE 2 ==========
+ProceedingsoftheTwenty-EighthInternationalJointConferenceonArtificialIntelligence(IJCAI-19)
+TheproposedmethodPICcanworkbecausespectralclus- Toexplainwhytheeigenvectorsofspectralclusteringcan
+teringpartitionsdatainstancesaccordingtotheirsimilarities, work,[Ngetal.,2001]gavean“ideal”casetoexplainitac-
+wherethesimilarityvalueofanytwodatainstancesisaquan- cordingtothefollowingproposition.
+tityboundedinmagnitudeO(1).Anothercrucialpointisthat
+Proposition 1. [Ng et al., 2001]1 Given n data instances
+the perturbation of spectral clustering is determined by the
+with c clusters of sizes n^ ;:::;n^ respectively, let the off-
+1 c
+eigenvectorsoftheLaplacianmatrix,whichcanbemeasured diagonalblocksA^(ij) bezero.Alsoassumethateachcluster
+by the canonical angle between the subspaces of different
+is connected. Then there exist k (k =c) orthogonal vectors
+eigenvectors. Thus, we can reduce the perturbations among
+u ;:::;u (uTu =1ifi=j,0otherwise)sothateachrowof
+different views by optimizing the canonical angle. We will 1 k i j
+discussthedetailsinthesubsequentsections. Y^ satisfiesy^ j (i)=u i foralli=1;:::;kandj=1;:::;n i .
+Insummary,thispapermakesthefollowingcontributions. Proposition 1 states that there are k (k =c) mutually or-
+(1) It proposes a novel incomplete multi-view clustering thogonal points on the surface of the unit k-sphere around
+method by exploiting the spectral perturbation theory. The which Y^’s rows will cluster. These clusters correspond ex-
+proposedmethodtransfersfeaturemissingtosimilaritymiss-
+actlytothetrueclusteringresultsoftheoriginaldata.
+ingandweightstheLaplacianmatrixofeachviewbasedon
+However, in a general case, the off-diagonal blocks A(ij)
+perturbationtheorytolearnaconsensusLaplacianmatrixfor
+are non-zero. Suppose E = A+A^ as perturbations to the
+the final clustering. To our knowledge, this is the first such
+formulation. (2) It provides an upper bound of the spectral
+“ideal”A^ thatmakesA=A^+E.Earlierresults[Hunterand
+perturbationriskamongdifferentviewsandformulatesakey Strohmer, 2010] have shown that small perturbations in the
+taskintheproposedmodelintoastandardquadraticprogram- similaritymatrixcanaffectthespectralcoordinatesandclus-
+ming problem. (3) It experimentally evaluates the proposed teringability.Theresultsarebasedonthefollowingproposi-
+methodonbothtoy/syntheticincompletemulti-viewdataand
+tionby[HunterandStrohmer,2010].
+real-life incomplete multi-view data. The experimental re- Proposition2. Supposeka (cid:0)a^ k(cid:20)(cid:15),then
+ij ij
+sultsshowthattheproposedmethodmakesconsiderableim-
+provementoverthestate-of-the-artbaselines.
+kA(cid:0)A^k(cid:20)n(cid:15):
+Beforegoingfurther,weexplainsomenotationalconven-
+Proposition 2 is a reformulation of the Corollary 10 in
+tionsusedthroughoutthepaper.Wewilluseboldfacecapital
+[HunterandStrohmer,2010].Itiseasytoprovethisproposi-
+letters(e.g.,X),boldfacelowercaseletters(e.g.,x)andlow-
+tionasfollows
+ercaseletters(e.g.,x)todenotematrices,vectorsandscalars,
+respectively.Further,Idenotestheidentitymatrix,and1de- s X s X p
+kA(cid:0)A^k= (a (cid:0)a^ )(cid:20) (cid:15)2 = n2(cid:15)2 =n(cid:15):
+notes a column vector with all the entries as one. For a ma- ij ij
+trixX 2 Rn1(cid:2)n2,thej-thcolumnvectorandtheij-thentry ij ij
+are denoted by x and x , respectively. The trace and the
+j ij Ascanbeseen,ifnisverylarge(even(cid:15)issmall),thenn(cid:15)
+FrobeniusnormofXaredenotedbyTr(X) andkXk ,re-
+F cannotbeignored.Thisproblemismoreacuteinmulti-view
+spectively.Foracolumnvectorx 2 Rn1(cid:2)1,thej-thentryis
+setting because the constructed similarity matrices of differ-
+denotedbyx ,andl -normisdenotedbykxk .
+j p p entviewsmayvarygreatly.Givenalltheabove,inanincom-
+pletemulti-viewdataclusteringsetting,weaskthefollowing
+2 Preliminaries questions:
+In this paper, we build upon the work of [Ng et al., 2001] (cid:15) Howtohandleincompletemulti-viewdata?
+(denotedasNgSC),whichanalyzedthespectralclusteringal- (cid:15) HowtofindaconsensusmatrixY(cid:3)forallviews?
+gorithmusingthetopkeigenvectorsoftheLaplacianmatrix
+ofthesimilaritymatrixtopartitiondata.Givenasingleview (cid:15) How to make the resulting rows of Y(cid:3) to cluster simi-
+datamatrixX 2 Rd(cid:2)n,wheredisthedimensionoffeatures larlytotherowsofY^(cid:3)?
+andnisthenumberofdatainstances,NgSCpartitionsthen
+Thefirstoneisourkeyquestion.Wewillproposeourso-
+datainstancesintocclustersasfollows:
+lutionstothesequestionsinthenextsection.
+Step1. ConstructthedatasimilaritymatrixA2Rn(cid:2)n,whereeach
+entrya ij inAdenotestherelationshipbetweenx i andx j ; 3 ProposedMethod
+Step2. Compute the normalized graph Laplacian matrix L =
+ThissectionpresentstheproposedPICmethodtogetherwith
+D(cid:0)1=2ATD(cid:0)1=2,whereDisadiagonalmatrixwhosei-th
+P itsoptimizationalgorithm.
+diagonalelementis a ;
+j ij
+Step3. Let (cid:21) (cid:21) ::: (cid:21) (cid:21) be the k largest eigenvalues of L and 3.1 SimilarityMatrixGeneration
+1 k
+u ;:::;u denotethecorrespondingeigenvectors.Normal-
+1 k Givenasetofunlabeleddatainstancesfx ;:::;x gsampled
+izealleigenvectorstohaveunitlengthandformthematrix 1 n
+frommviews,letX1;:::;Xm bethedatamatricesofthem
+U=[u ;:::;u ]bystackingtheeigenvectorsincolumns;
+1 k views and Xv = fxv;:::;xv g 2 Rdv(cid:2)nv be the v-th view
+Step4. Form the matrix Y from U by normalizing each of U’s 1 nv
+data matrix, where d is the dimension of the features and
+rowstohaveunitlength; v
+Step5. TreateachrowofYasadatainstance,andpartitionthem 1HerewedenoteAandY asA^ andY^ respectivelyasitisan
+usingK-meanstoproducethefinalclusteringresults. “ideal”case.
+3678
+========== PAGE 3 ==========
+ProceedingsoftheTwenty-EighthInternationalJointConferenceonArtificialIntelligence(IJCAI-19)
+n (n (cid:20)n) is the number of data instances. Like most ex- Specifically,wecompletethoseNaNsusingtheaveragesim-
+v v
+isting work, we make the assumption that at least one view ilarityvaluesofthevalidview(s).Wealsotakethev-thview
+is available for each data instance in the data matrix. Now as an example. Similar to P (xv), we define a completion
+M i
+we generate each view’s similarity matrix from each view’s operatoroneachav as
+i
+datamatrixrespectively.Aseachviewisindependentinthis
+(
+phase,wetakethev-thviewasanexample. P (av) d = ef av i ; ifeveryiteminav i isnotaNaN;
+The intuition here is that if two data instances are close, (cid:10) i aave; otherwise;
+i
+theyshouldbealsoclosetoeachotherinthesimilaritygraph.
+Thus,weproposetolearnasimilaritymatrixasfollows whereaave= P aj=N .Hereaj denotesthesimilarityvalue
+i j i v i
+n n vectorintheviewj (whichhasvalidsimilarityvaluevector
+X X
+min kx i (cid:0)x j k2 2 a ij +(cid:11) ka i k2 2 forthei-thentry)andN v isthenumberofsuchviews.
+A (1) According to the following theorem, we discuss why our
+i;j=1 i=1
+completionschemeisstableandeffective.
+s:t:a =0; 0(cid:20)a (cid:20)1; 1Tav =1:
+ii ij i Theorem 1. [Candes and Plan, 2010] Let Z2Rt1(cid:2)t2 be a
+Theaboveoptimization,i.e.,Eq.(1),isabletolearnasim- fixedrankmatrixwithstrongincoherenceparameter(cid:22).Sup-
+ilarity matrix (whose size is n(cid:2)n as there are n instances) posethereare}observedentriesofZwithlocationssampled
+fromacompletedatamatrix(whosesizeisalson(cid:2)n).How- uniformly at random with noise kP (Z)(cid:0)Z^k (cid:20) (cid:14). Then
+(cid:10) F
+ever,itcannotlearnsuchasimilaritymatrixfromanincom-
+withhighprobability,theresultingcompletionZ^ obeys
+pletedatamatrix(whosesizeisnotn(cid:2)n).OurXvfallsinthis
+caseassomeinstancesmaybemissinginviewv,resultingin r (2+})min(t ;t )
+n (cid:20) n. To handle missing instances, we define a missing kZ(cid:0)Z^k (cid:20)4 1 2 (cid:14)+2(cid:14):
+v F }
+operatoroneachinstancex asbelow
+i
+( The details of Theorem 1 are introduced in [Candes and
+P (xv) d = ef xv i ; ifx i issampledinthev-thview; Plan, 2010; Hunter and Strohmer, 2010]. The theorem pro-
+M i NaN; otherwise; videsanupperbound(whichisproportionaltothenoiselevel
+(cid:14))ontherecoveryerrorfrommatrixcompletion.Itstatesthe
+where NaN denotes “not a number”, which can be seen as following:whenperfectnoiselessrecoveryoccurs,thenma-
+aninvalidnumber.BasedonP M (xv i )jn i=1 ,weformulateour trixcompletionisstablevis-a(cid:18)-visperturbations.OurAv isa
+similaritymatrixgenerationtaskasfollows specialcaseofZwitht =t =n.Asdiscussedearly,similar-
+1 2
+n n ityvalueisaquantityboundedinmagnitudeO(1),resulting
+X X
+min kP (xv)(cid:0)P (xv)k2av +(cid:11) kavk2 inasmall(cid:14).Thus,ourcompletionschemeusingtheaverage
+M i M j 2 ij i 2
+Av (2) similarityvaluesmakescompletionstableandeffective.
+i;j=1 i=1
+Here we have proposed our solution to the key question,
+s:t:av =0; 0(cid:20)av (cid:20)1; 1Tav =1:
+ii ij i i.e.,howtohandleincompletemulti-vewdata.Next,wedis-
+In such a way, Eq. (2) can learn a similarity matrix Av2 cusshowtofindaconsensusmatrixY(cid:3)forallviews.
+Rn(cid:2)nwithadaptiveneighborsforeachview.Moreprecisely,
+3.3 ConsensusLearning
+itassignsNaN toav ifeitherx orx ismissinginviewv;
+ij i j
+otherwiseitassignsasimilarityvaluetoav usingthefollow- Recall the framework of NgSC, see Section 2. Y is gener-
+ij
+ingsolution. ated from U by normalizing each of U’s rows to have unit
+Wedenotedv =kP (xv)(cid:0)P (xv)k2andfurtherdenote length.UisformedbytheeigenvectorsofLaplacianmatrix
+ij M i M j 2
+dv asavectorwithj-thelementasdv .HereweassignNaN L.Ascanbeseen,theaboveprocessesfromLtoYaresim-
+i ij
+to dv if either P (xv)=NaN or P (xv)=NaN. Then ple yet solid but nothing can be changed. Thus, we transfer
+ij M i M j learningaconsensusY(cid:3)tolearningaconsensusL(cid:3).Another
+werewriteEq.(2)inavectorformasfollows,
+crucialreasonisthattheperturbationofspectralclusteringis
+m a i v n (cid:13) (cid:13) (cid:13) (cid:13) av i + 2 d (cid:11) v i (cid:13) (cid:13) (cid:13) (cid:13) 2 ; s:t:av ii =0; 0(cid:20)av ij (cid:20)1; 1Tav i =1: (3) d S e tr t o er h m m i e n r e , d 20 b 1 y 0 e ]. ig H e o n w ve e c v t e o r r , o sm f L al a l p p l e a r c t i u a r n ba m ti a o t n ri s x in [H th u e nt e e n r t a ri n e d s
+i 2 of a Laplacian matrix can lead to large perturbations in the
+Thisproblemcanbesolvedwithaclosedformsolutionas eigenvectors.Wewilldetailthisinthenextsubsection.
+introducedin[Nieetal.,2016].So,wegenerateasimilarity SupposewehavecomputedthenormalizedLaplacianma-
+matrixAv 2 Rn(cid:2)n foreachviewv (v=1;:::;m).Weshow trix Lv 2 Rn(cid:2)k for each completed similarity matrix Av
+thatthesimilarityvalueofanytwodatainstances(exceptfor using Lv = (Dv)(cid:0)1=2(Av)T(Dv)(cid:0)1=2, then we propose to
+missinginstances)isaquantityboundedinmagnitudeO(1)
+solveourconsensuslearningtaskasbelow
+becausewemaketheconstraint0(cid:20)av (cid:20)1.Thisallowsfor
+ij m m
+completing those NaNs using average similarity values to X X
+L(cid:3) = ! Lv s:t: ! =1;! (cid:21)0 (4)
+reducestoperturbationsfrommissinginstances. v v
+v=1 v=1
+3.2 SimilarityMatrixCompletion
+where ! is the weight of the v-th view. Note that each
+v
+Given the learned similarity matrices A1;:::;Am, we now ! jm isdeterminedautomaticallybyreducingperturbation
+v v=1
+focus on completing those NaNs in each similarity matrix. riskamongdifferentviews,whichwillbeclearshortly.
+3679
+========== PAGE 4 ==========
+ProceedingsoftheTwenty-EighthInternationalJointConferenceonArtificialIntelligence(IJCAI-19)
+3.4 PerturbationRisk Then,weconcludetheproofas
+Now we respond to the previous subsection and answer the 1p
+last question, i.e., how to make the resulting rows of L(cid:3) to ksin(cid:2)k F (cid:20) (cid:24) kn(cid:15):
+clustersimilarlytotherowsof“ideal”L^(cid:3)asinProposition2.
+Thestudyin[HunterandStrohmer,2010]showsthatsmall
+Nowthekeytaskistominimizetheupperboundofsin(cid:2)
+perturbations in the entries of Laplacian matrix can lead to
+as it is equivalent to reduce the perturbation risk. Consider-
+large perturbations in the eigenvectors. Matrix perturbation
+ing the “ideal” Laplacian matrix L^(cid:3), we have the following
+theory [Stewart and Sun, 1990] indicates that the pertur-
+theoremby[Moharetal.,1991].
+bations can be captured by the closeness of the subspaces
+spanned by the eigenvectors. Let uv;:::;uv and u(cid:3);:::;u(cid:3) Theorem 3. [Mohar et al., 1991] The multiplicity of the
+1 k 1 k
+denote the first k eigenvectors of Lv and L(cid:3), respectively. eigenvalue 0 of the Laplacian matrix L^(cid:3) is exactly equal to
+The subspaces spanned by the eigenvectors uv;:::;uv and thenumberofclustersc.
+1 k
+u(cid:3) 1 ;:::;u(cid:3) k areformedas[uv 1 ;:::;uv k ]and[u(cid:3) 1 ;:::;u(cid:3) k ].Follow- Theorem 3 indicates that the “ideal” Laplacian matrix L^(cid:3)
+ing[StewartandSun,1990;HunterandStrohmer,2010],we
+has c positive eigenvalues and n (cid:0) c zero eigenvalues. Let
+defineclosenessofthesesupspacesusingcanonicalangles.
+k=c. As we aim to make our L(cid:3) approximate L^(cid:3), the rank
+Definition 1. Let (cid:13) 1 (cid:20) ::: (cid:20) (cid:13) k be the singular values of ofL(cid:3)isexpectedtok,(cid:21)(cid:3) (cid:25)0andj(cid:21)v(cid:0)(cid:21)(cid:3) j(cid:25)(cid:21)v.Thus,
+[uv 1 ;:::;uv k ]T[u(cid:3) 1 ;:::;u(cid:3) k ].Thenthevalues, giventheLaplacianmatr k i + x 1 ofeachview k ,(cid:24) in k+ T 1 heore k m2can
+beseenasaconstant.ThismotivatesustorewriteEq.(4)into
+(cid:18) jk =arccos(cid:13)
+i i=1 i thefollowingobjectivefunctiontoreduceperturbationrisk.
+arecalledthecanonicalanglesbetweenthesesubspaces.
+m
+Thelargestcanonicalangleindicatestheperturbationlevel. min X kL(cid:3)Uv(cid:0)Uv(cid:6)vk2
+F
+Next we make L(cid:3) close to the “ideal” L^(cid:3) according to the L(cid:3);! v=1 (5)
+followingtheoremofcanonicalangle. s:t:L(cid:3)= Pm ! Lv; Pm ! =1; !(cid:21)0:
+v=1 v v=1 v
+Theorem2. [HunterandStrohmer,2010]Let(cid:21)v i ;uv i ;(cid:21)(cid:3) i ;u(cid:3) i Hereanothermotivationisthatviewshavingsimilarclus-
+bethei-theigenvalueandeigenvectorofLv andL(cid:3) respec- teringabilityshouldbeassignedsimilarweights.According
+tively. Let (cid:2) = diag((cid:18) 1 ;:::;(cid:18) k ) be the diagonal matrix of to Definition 1 and Theorem 2, we conclude that the largest
+canonicalanglesbetweenthesubspacesofUv=[uv 1 ;:::;uv k ] canonicalanglebetweensubspacesspannedbytheeigenvec-
+andU(cid:3)=[u(cid:3) 1 ;:::;u(cid:3) k ].Ifthereisagap(cid:24)suchthat torsindicatesthesimilarityoftheclusteringability.Thus,the
+j(cid:21)v (cid:0)(cid:21)(cid:3) j(cid:21)(cid:24) and (cid:21)v (cid:21)(cid:24) difference in weights between the views should be small if
+k k+1 k thelargestcanonicalanglebetweencorrespondingsubspaces
+then is small. This is exactly what manifold learning aims to do
+1
+ksin(cid:2)k F (cid:20) (cid:24) kL(cid:3)Uv(cid:0)Uv(cid:6)vk F [ g C le ai b e e t tw a e l. e , n 20 su 0 b 8 s ]. p L ac e e t s o ij f 2 th [ e 0 i ; - (cid:25) th ]b v e ie t w he a l n a d rg t e h s e t j c - a t n h o v n i i e c w al a a n n d -
+wheresin(cid:2)istakenentry-wiseand(cid:6)v=diag((cid:21)v 1 ;:::;(cid:21)v k ). s ij =(cid:25)(cid:0) ij .Weproposetoperformourtaskusingmanifold
+learningasfollows
+This is a reformulation of the Theorem 3 in [Hunter and
+Strohmer,2010].BasedonProposition2andTheorem2,we
+1X
+m
+furthergiveanupperboundofsin(cid:2). m ! in 2 s ij (! i (cid:0)! j )2 =m ! in!TH! (6)
+Corollary1. WiththenotationsofTheorem2,supposekl(cid:3) (cid:0) i;j
+ij
+lvk(cid:20)(cid:15).Then whereH=D(cid:21)(cid:0)SandD(cid:21) 2Rm(cid:2)misadiagonalmatrixwith
+ij
+1p eachdiagonalelementasd(cid:21) = Pm s .
+ksin(cid:2)k (cid:20) kn(cid:15): ii j=1 ij
+F (cid:24) Plugging the right item of Eq. (6) into Eq. (5), formally,
+ourobjectivefunctionisformulatedas
+Proof. Recallksin(cid:2)k (cid:20) 1kL(cid:3)Uv(cid:0)Uv(cid:6)vk .
+F (cid:24) F m
+Asthediagonalelementsof(cid:6)v andthecolumnvectorsof min X kL(cid:3)Uv(cid:0)Uv(cid:6)vk2 +(cid:12)!TH!
+Uv areexactlythefirstkeigenvaluesandeigenvectorsofLv
+L(cid:3);!
+F
+(7)
+respectively,wehaveLvUv =Uv(cid:6)v.Then v=1
+s:t:L(cid:3)= Pm ! Lv; Pm ! =1; !(cid:21)0
+1 1 v=1 v v=1 v
+ksin(cid:2)k F (cid:20) (cid:24) kL(cid:3)Uv(cid:0)Uv(cid:6)vk F = (cid:24) kL(cid:3)Uv(cid:0)LvUvk F where (cid:12) is a trade-off parameter. We will analyze (cid:12) in the
+experimentsection.Given(cid:12),herewecanrewriteEq.(7)as
+1
+(cid:20) (cid:24) kUvk F kL(cid:3)(cid:0)Lvk F : X m X m
+min!T( Qv+(cid:12)I)!(cid:0)2!T( fv)
+AccordingtotheorthogonalityofUv,wehave L(cid:3);! (8)
+v=1 v=1
+q p s:t:L(cid:3)= Pm ! Lv; Pm ! =1; !(cid:21)0:
+kUvk = Tr((Uv)TUv)= k: v=1 v v=1 v
+F
+Note, each entry qv in Qv and each entry fv in fv come
+ij i
+BasedonProposition2,wehavekL(cid:3)(cid:0)Lvk (cid:20)n(cid:15). shortly on the next page. It is easy to see that Eq. (8) is a
+F
+3680
+========== PAGE 5 ==========
+ProceedingsoftheTwenty-EighthInternationalJointConferenceonArtificialIntelligence(IJCAI-19)
+Algorithm1:Theproposedoverallalgorithm. Dataset m c n nv(v=1;:::;m) dv(v=1;:::;m)
+Input :DatamatriceswithmviewsX1;:::;Xm,the 100Leaves2 3 100 1600 1600,1600,1600 64,64,64
+numberofclustersc,andparameter(cid:12). Flowers173 7 17 1360 1360,1360,...,1360 1360,1360,...,1360
+begin Mfeat4 2 10 10000 10000,10000 784,256
+1 GeneratesimilaritymatrixAv fromeachdatamatrix ORL5 4 40 400 400,400,400,400 256,256,256,256
+2
+Xv bysolvingEq.(2); 3Sources6 3 6 416 352,302,294 3560,3631,3068
+CompletesimilaritymatrixAv usingcompletion BBC7 4 5 2225 1543,1524,1574,1549 4659,4633,4665,4684
+3 BBCSport7 2 5 737 644,637 3183,3203
+operatorP (av)jn ;
+(cid:10) i i=1
+4 ComputenormalizedLaplacianmatrixLv ofeach Table1:Summaryofthedatasets.fm,c,n,n,n v ,d v gdenotesthe
+completedsimilaritymatrixAv; numberoffviews,clusters,instances,observedinstances,featuresg
+5 CalculatetheeigendecompositionUv and(cid:6)v of ineachview,respectively.
+eachnormalizedLaplacianmatrixLv;
+Calculate!bysolvingEq.(8);
+6
+CalculateconsensusLaplacianmatrixL(cid:3)usingEq. Baselines. We consider the following algorithms as the
+7 baselines:BSV8 (BestSingleView)[Ngetal.,2001],PVC
+(4);
+[Li et al., 2014], IMG [Zhao et al., 2016], MIC [Shao et
+Producethefinalclusteringresultsbyperforming
+8 al.,2015]andDAIMC[HuandChen,2018].NotethatBSV
+spectralclusteringalgorithm(e.g.,NgSC)onthe
+learnedconsensusLaplacianmatrixL(cid:3);
+onlyworksforcompletesingleviewdata.Following[Shaoet
+al.,2015;Zhaoetal.,2016],wefirstfillthemissinginstance
+end
+9 in each incomplete view using the average feature values of
+Output:Theclusteringresultswithcclusters.
+thatincompleteview.PVCandIMGonlyworkfortwo-view
+data.Following[HuandChen,2018],weevaluatePVCand
+IMGonalltwo-viewcombinationsandreportthebestresults.
+standard quadratic programming problem with respect to !
+SinceDAIMCworksformulti-viewdata,weuseitasitis.
+andcanbesolvedbyaclassictechnique,e.g.,thetechnique
+calledquadproginMATLAB.WeusedMATLABbecauseall
+4.2 ExperimentalSettingsandResults
+baselinesusedit.
+InEq.(8),eachentryqv inQv andeachentryfv infv is ExperimentalSettings
+ij i
+respectivelydefinedas To generate incomplete multi-view datasets from complete
+multi-view datasets, we follow all the above baselines and
+qv =Tr(LiUv(Uv)T(Lv)T);fv=Tr(LiUv((cid:6)v)T(Uv)T):
+ij i useageneralsetting.Sameasthebaselines,wefirstrandomly
+Hereto,wepresentedtheproposedPICapproachwithfour selectpartialexamplesunderdifferentPartialExampleRatio
+tasks.Wenowcoupleoverallsolutionsintoajointframework (PER).Thenweadditionallygeneratearandombinaryvector
+and optimize the joint framework using Algorithm 1. The b=(b ;:::;b )foreachpartialexample(e.g.,x ).Ifb =0,
+1 m j i
+convergenceofouralgorithminvolvestwoparts,i.e.,generat- wedelete/removeexamplex fromviewi.
+j
+ingsimilaritymatrixAvjm usingEq.(2)andcalculatingthe For the baselines, we obtained the original systems from
+v=1
+weights! usingEq.(8).Eq.(2)isclearlyaconvexfunction their authors and used their default parameter settings. For
+asitssecondorderderivativew.r.t.av isapositivevalue.Eq. PIC,wesettheparameter(cid:12)using(cid:12)=(cid:12)~(cid:2)k P Qvk =kIk
+i v F F
+(8) is a standard quadratic programming problem w.r.t. the tobalanceEq.5andEq.6.Thenweempiricallyset(cid:12)~=0:1
+weights!.Thus,theconvergenceoftheproposedalgorithm
+inevaluation.Theparameterstudywillcomeshortly.
+is guaranteed. Compared to single view spectral clustering
+Followingthebaselines,twometrics,accuracy(ACC)and
+algorithm,PICneedstooptimizeEq.(8).Thecomputational
+normalized mutual information (NMI) are used to measure
+complexityofoptimizingEq.(8)isO(m3n2k+m3)intotal,
+theclusteringperformance.Inordertorandomizetheexperi-
+where m(cid:28)n and k (cid:28)n. Thus, PIC does not increase the
+ments,weruneachalgorithm20timesandreporttheaverage
+computationalcomplexityofspectralclustering,i.e.,O(n3).
+valuesoftheperformancemeasures.
+Forlarge-scaledata,datasamplingasin[CaiandChen,2015;
+Lietal.,2015]isapotentialwaytospeedupourmethod.In ExperimentalResults
+addition, the proposed algorithm can be implemented with Wefirstperformevaluationusingfourtoyincompletemulti-
+data on disk as it runs without iterative optimization. Thus, view datasets (generated from complete multi-view datasets
+ouralgorithmcanbedeployedonasmallmemorymachine. as introduced above). In this experiment, PER varies from
+0.1to0.9withanintervalof0.2,sameasbaselinesPVCand
+4 Experiments IMG.WealsosetPER=0,i.e.,everydatainstanceissampled
+4.1 DatasetsandBaselines
+2https://archive.ics.uci.edu/ml/datasets/One-hundred+plant+
+Datasets. We perform evaluation using four complete species+leaves+data+set
+multi-view datasets and three natural incomplete multi-view 3http://www.robots.ox.ac.uk/(cid:24)vgg/data/flowers/17/index.html
+datasets. The datasets are summarized in Table 1, where the 4https://cs.nyu.edu/(cid:24)roweis/data.html
+firstfourdatasetsarecompleteandthelastthreedatasetsare 5www.cad.zju.edu.cn/home/dengcai/Data/FaceData.html
+naturally incomplete. For the dataset Mfeat, we collected it 6http://mlg.ucd.ie/datasets/3sources.html
+fromtwoHandwrittenDigitssources,i.e.,MNISTandUSPS. 7http://mlg.ucd.ie/datasets/segment.html
+3681
+========== PAGE 6 ==========
+ClusteringperformanceintermsofACC ClusteringperformanceintermsofNMI
+Method
+BSV PVC IMG MIC DAIMC PIC BSV PVC IMG MIC DAIMC PIC
+3Sources 22.50(cid:6)0.63 26.45(cid:6)0.39 25.59(cid:6)0.13 43.73(cid:6)6.28 58.68(cid:6)8.12 88.08(cid:6)1.22 5.30(cid:6)0.27 1.77(cid:6)0.25 2.00(cid:6)0.12 38.94(cid:6)5.58 48.80(cid:6)7.27 73.50(cid:6)1.45
+BBC 40.79(cid:6)1.02 37.80(cid:6)0.97 29.92(cid:6)0.01 57.07(cid:6)9.74 51.34(cid:6)7.44 87.03(cid:6)0.05 25.99(cid:6)2.33 14.72(cid:6)0.11 6.24(cid:6)0.01 39.19(cid:6)6.54 37.74(cid:6)7.23 70.12(cid:6)0.02
+BBCSport 40.99(cid:6)0.81 44.33(cid:6)1.46 37.86(cid:6)0.07 58.66(cid:6)9.39 75.16(cid:6)8.82 76.02(cid:6)5.28 26.60(cid:6)0.48 13.77(cid:6)1.67 7.55(cid:6)0.03 46.26(cid:6)6.74 57.80(cid:6)9.53 75.12(cid:6)2.05
+Table2:Clusteringperformanceonthreenaturalincompletemulti-viewdatasets.
+BSV PVC IMG MIC DAIMC PIC
+90
+80
+70
+60
+50 40
+30
+20
+0 0.1 0.3 0.5 0.7 0.9
+)%(
+CCA
+55
+50
+45
+40
+35 30
+25
+20
+15
+0 0.1 0.3 0.5 0.7 0.9
+PER on Dataset 100Leaves
+)%(
+CCA
+100
+90
+80
+70
+60 50
+40
+30
+20
+0 0.1 0.3 0.5 0.7 0.9
+PER on Dataset Flowers17
+)%(
+CCA
+75
+70 65
+60
+55
+50 45 40
+35
+30
+25
+0 0.1 0.3 0.5 0.7 0.9
+PER on Dataset Mfeat
+)%(
+CCA
+PER on Dataset ORL
+95
+90
+85
+80 75
+70 65
+60
+55 50 45
+0 0.1 0.3 0.5 0.7 0.9
+)%(
+IMN
+55
+50
+45
+40
+35 30
+25
+20 15
+0 0.1 0.3 0.5 0.7 0.9
+PER on Dataset 100Leaves
+)%(
+IMN
+100
+90
+80
+70
+60 50
+40
+30 20
+0 0.1 0.3 0.5 0.7 0.9
+PER on Dataset Flowers17
+)%(
+IMN
+90
+85
+80
+75
+70 65
+60
+55 50
+0 0.1 0.3 0.5 0.7 0.9
+PER on Dataset Mfeat
+)%(
+IMN
+PER on Dataset ORL
+Figure1:ClusteringperformanceresultswithdifferentPERsettingsonfourtoyincompletemulti-viewdatasets.(Forinterpretationofthe
+referencestocolorinthisfigurelegend,thereaderisreferredtothewebversionofthisarticle.)
+inallviews.Figure1showstheperformanceresultsinterms 4.3 ParameterStudy
+of ACC and NMI. From Figure 1, we make the following In the above experiments, parameter (cid:12)~is set to 0.1 for PIC.
+observations: Hereweexploretheeffectofparameter(cid:12)~.Duetothespace
+(cid:15) Our PIC significantly outperforms the baselines in all limit, we only show the results on three natural incomplete
+the PER settings. As the PER increases, the clustering multi-view data. Figure 2 shows how the average perfor-
+performanceofallthemethodsdrops. mance of PIC varies with different (cid:12)~ values. From Figure
+(cid:15) All baselines are inferior to our model. One reason is 2, we can see that PIC achieves consistently good perfor-
+that they complete the missing instances with the aver- mance when (cid:12)~ is around 0:1 (i.e., 1e-1) on three datasets.
+agefeaturevalues,whichresultsinalargedeviation,es- As introduced early, we use a balance scheme, i.e., (cid:12) =
+pecially when the PER is large. In this work, we trans- (cid:12)~(cid:2)k P Qvk =kIk . This is the reason why we can use
+ferfeaturemissingtosimilaritymissing,thencomplete v F F
+thesameparameter(cid:12)~(i.e.,0:1)foralldatasets.
+themissingsimilarityentries(markedwithNaN)using
+theaveragesimilarityvaluesofallthevalidviews.This 3Sources BBC BBCSport
+showsthatourcompletionschemeispowerfulindealing 88
+86
+withmissinginstances. 84
+(cid:15) The recent baseline DAIMC performs better than other 82 80 baselines, but worse than our method. This shows that 78
+ourmethodpresentsanewmargintobeat. 76
+74
+Wethenperformevaluationusingthreenaturalincomplete 72
+1e-41e-31e-21e-11e0 1e1 1e2 1e3
+multi-view data. The results, i.e., the average values and the
+standarddeviations(denotedasave(cid:6)std),areshowninTable
+2.Fromthetable,wemakethefollowingobservations:
+(cid:15) OurPICagainoutperformsthebaselinesmarkedly.PIC
+achievesthebestACCandNMIoneachdataset.There-
+sultsclearlyshowthatourPICisapromisingincomplete
+multi-viewclusteringmethod.
+(cid:15) Multi-viewclusteringmethods(MIC,DAIMCandPIC)
+are superior to two-view clustering methods (PVC and
+IMG),buttwo-viewclusteringmethods(PVCandIMG)
+are not always superior to the single-view clustering
+method(BSV).AllofthemareinferiortoourPIC.This
+indicates that multi-view data boost clustering results
+withmulti-viewclusteringtechniques.
+)%( CCA
+75
+74
+73
+72 71 70
+69
+68
+67
+66
+1e-41e-31e-21e-11e0 1e1 1e2 1e3
+β
+)%( IMN
+ProceedingsoftheTwenty-EighthInternationalJointConferenceonArtificialIntelligence(IJCAI-19)
+β
+Figure2:Parameterstudyonthreenaturalincompletedatasets.
+5 Conclusions
+This paper built a bridge between spectral perturbation and
+incomplete multi-view clustering. We explored spectral per-
+turbation theory and proposed a novel Perturbation-oriented
+Incomplete multi-view Clustering (PIC) method. The key
+idea is to transfer the missing problem from data matrix to
+similarity matrix and reduce the spectral perturbation risk
+among different views while balancing all views to learn a
+consensusrepresentationforthefinalclusteringresults.Both
+theoreticalresultsandexperimentalresultsshowedtheeffec-
+tivenessoftheproposedmethod.
+3682
+========== PAGE 7 ==========
+ProceedingsoftheTwenty-EighthInternationalJointConferenceonArtificialIntelligence(IJCAI-19)
+Acknowledgments [Nieetal.,2016] Feiping Nie, Xiaoqian Wang, Michael I.
+Jordan,andHengHuang. TheconstrainedLaplacianrank
+This work was partially supported by the National Natural
+algorithm for graph-based clustering. In AAAI, pages
+ScienceFoundationofChina(No.61572407),andtheProject
+1969–1976,2016.
+of National Science and Technology Support Program (No.
+2015BAH19F02). Hao Wang would like to thank the China [Nieetal.,2018] Feiping Nie, Lai Tian, and Xuelong Li.
+ScholarshipCouncil(No.201707000064). Multiview clustering via adaptively weighted procrustes.
+InKDD,pages2022–2030,2018.
+References [Shaoetal.,2015] WeixiangShao,LifangHe,andPhilipS.
+Yu. Multiple incomplete views clustering via weighted
+[CaiandChen,2015] Deng Cai and Xinlei Chen. Large nonnegative matrix factorization with l regularization.
+2;1
+scalespectralclusteringvialandmark-basedsparserepre- InECML-PKDD,pages318–334,2015.
+sentation. IEEETrans.Cybern.,45(8):1669–1680,2015.
+[StewartandSun,1990] G. W. Stewart and Jiguang Sun.
+[Caietal.,2008] DengCai,XiaofeiHe,XiaoyunWu,andJi- Matrixperturbationtheory. AcademicPress,1990.
+aweiHan. Non-negativematrixfactorizationonmanifold.
+[Taoetal.,2018] Hong Tao, Chenping Hou, Xinwang Liu,
+InICDM,pages63–72,2008.
+TongliangLiu,DongyunYi,andJuboZhu.Reliablemulti-
+[Caietal.,2018] Yang Cai, Yuanyuan Jiao, Wenzhang viewclustering. InAAAI,pages4123–4130,2018.
+Zhuge,HongTao,andChenpingHou. Partialmulti-view
+[Wangetal.,2018] Qianqian Wang, Zhengming Ding,
+spectralclustering. Neurocomputing,311:316–324,2018.
+Zhiqiang Tao, Quanxue Gao, and Yun Fu. Partial multi-
+[CandesandPlan,2010] Emmanuel J Candes and Yaniv view clustering via consistent GAN. In ICDM, pages
+Plan. Matrix completion with noise. Proceedings of the 1290–1295,2018.
+IEEE,98(6):925–936,2010. [Wangetal.,2019] Hao Wang, Yan Yang, and Bing Liu.
+[Chaoetal.,2017] Guoqing Chao, Shiliang Sun, and Jinbo Gmc: Graph-based multi-view clustering. IEEE Trans.
+Bi. A survey on multi-view clustering. arXiv preprint Knowl.DataEng.,pages1–14,2019.
+arXiv:1712.06246,2017. [Wenetal.,2018] JieWen,YongXu,andHongLiu. Incom-
+[HuandChen,2018] MengleiHuandSongcanChen. Dou- plete multiview spectral clustering with adaptive graph
+learning. IEEETrans.Cybern.,pages1–12,2018.
+bly aligned incomplete multi-view clustering. In IJCAI,
+pages2262–2268,2018. [Xuetal.,2015] Chang Xu, Dacheng Tao, and Chao Xu.
+Multi-view learning with incomplete views. IEEE Trans
+[Huangetal.,2019] Shudong Huang, Zhao Kang, Ivor W
+ImageProcess.,24(12):5812–5825,2015.
+Tsang, and Zenglin Xu. Auto-weighted multi-view clus-
+tering via kernelized graph learning. Pattern Recognit., [YangandWang,2018] Yan Yang and Hao Wang. Multi-
+88:174–184,2019. viewclustering:Asurvey.BigDataMiningandAnalytics,
+1(2):83–107,2018.
+[HunterandStrohmer,2010] Blake Hunter and Thomas
+Strohmer. Performance analysis of spectral clustering [Yinetal.,2017] QiyueYin,ShuWu,andLiangWang.Uni-
+oncompressed,incompleteandinaccuratemeasurements. fiedsubspacelearningforincompleteandunlabeledmulti-
+arXivpreprintarXiv:1011.0997,2010. viewdata. PatternRecognit.,67:313–327,2017.
+[Lietal.,2014] Shao-Yuan Li, Yuan Jiang, and Zhi-Hua [Zhaoetal.,2016] HandongZhao,HongfuLiu,andYunFu.
+Incomplete multi-modal visual data grouping. In IJCAI,
+Zhou.Partialmulti-viewclustering.InAAAI,pages1968–
+pages2392–2398,2016.
+1974,2014.
+[Zhaoetal.,2018] Liang Zhao, Zhikui Chen, Yi Yang,
+[Lietal.,2015] Yeqing Li, Feiping Nie, Heng Huang, and
+Z Jane Wang, and Victor CM Leung. Incomplete multi-
+Junzhou Huang. Large-scale multi-view spectral cluster-
+view clustering via deep semantic mapping. Neurocom-
+ingviabipartitegraph. InAAAI,pages2750–2756,2015.
+puting,275:1053–1062,2018.
+[Liuetal.,2018] Xinwang Liu, Xinzhong Zhu, Miaomiao
+[Zhouetal.,2019] Wei Zhou, Hao Wang, and Yan Yang.
+Li,LeiWang,ChangTang,JianpingYin,DinggangShen,
+Consensusgraphlearningforincompletemulti-viewclus-
+Huaimin Wang, and Wen Gao. Late fusion incomplete
+tering. InPAKDD,pages529–540,2019.
+multi-view clustering. IEEE Trans. Pattern Anal. Mach.
+Intell.,pages1–14,2018. [Zhuetal.,2018] Xinzhong Zhu, Xinwang Liu, Miaomiao
+Li, En Zhu, Li Liu, Zhiping Cai, Jianping Yin, and Wen
+[Moharetal.,1991] Bojan Mohar, Y Alavi, G Chartrand,
+Gao. Localized incomplete multiple kernel k-means. In
+and OR Oellermann. The Laplacian spectrum of
+IJCAI,pages3271–3277,2018.
+graphs. GraphTheory,Combinatorics,andApplications,
+[Zongetal.,2018] Linlin Zong, Xianchao Zhang, Xinyue
+2(12):871–898,1991.
+Liu,andHongYu. Weightedmulti-viewspectralcluster-
+[Ngetal.,2001] AndrewY.Ng,MichaelI.Jordan,andYair ingbasedonspectralperturbation. InAAAI,pages4621–
+Weiss. Onspectralclustering:Analysisandanalgorithm. 4628,2018.
+InNIPS,pages849–856,2001.
+3683

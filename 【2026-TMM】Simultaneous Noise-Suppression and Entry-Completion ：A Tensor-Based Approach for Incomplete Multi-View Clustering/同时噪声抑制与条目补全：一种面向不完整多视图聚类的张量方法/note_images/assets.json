@@ -1,0 +1,158 @@
+{
+  "source_pdf": "同时噪声抑制与条目补全：一种面向不完整多视图聚类的张量方法.pdf",
+  "source_sha256": "e9bc9254ba0ff66a285cda4bfd9490cb05c639f4692658bc5e3bdc727ff6bfe2",
+  "coordinate_system": "displayed-page PDF points, one-based page numbers",
+  "scale": 3.0,
+  "assets": [
+    {
+      "file": "table2.png",
+      "page": 7,
+      "bbox": [
+        300,
+        615,
+        525,
+        692
+      ],
+      "label": "表2",
+      "description": "所用基准数据集概览",
+      "width": 675,
+      "height": 231,
+      "sha256": "cc77a99ab988fefa0679440ea0cc0ba88dc06f0ffe3d8628de04a8536ac78aab"
+    },
+    {
+      "file": "table3.png",
+      "page": 9,
+      "bbox": [
+        71,
+        78,
+        524,
+        280
+      ],
+      "label": "表3",
+      "description": "MSRC数据集上不同方法的ACC/NMI，四个缺失率",
+      "width": 1359,
+      "height": 606,
+      "sha256": "e852e8df601e3215506f98a6001f15c8211fb52d51c2a1e4becbe2f81e52d709"
+    },
+    {
+      "file": "table4.png",
+      "page": 9,
+      "bbox": [
+        71,
+        296,
+        524,
+        496
+      ],
+      "label": "表4",
+      "description": "ORL数据集上不同方法的ACC/NMI，四个缺失率",
+      "width": 1359,
+      "height": 600,
+      "sha256": "9b50afea408434544f186c14dbab49b6698e8eb4613175c755fcd51499a458fe"
+    },
+    {
+      "file": "table7.png",
+      "page": 11,
+      "bbox": [
+        71,
+        78,
+        524,
+        280
+      ],
+      "label": "表7",
+      "description": "四个数据集上的ACC/NMI综合比较",
+      "width": 1359,
+      "height": 606,
+      "sha256": "18320a16e86aaf65af123b6d810d121090a2a40cb8f157b4d48caab9ce850d95"
+    },
+    {
+      "file": "table8.png",
+      "page": 11,
+      "bbox": [
+        68,
+        323,
+        295,
+        630
+      ],
+      "label": "表8",
+      "description": "受污染MSRC数据集上的鲁棒性比较",
+      "width": 681,
+      "height": 921,
+      "sha256": "e6c31c645b05c025c695b9ba779461e200757272ac8c2f37a64e82f1132062cd"
+    },
+    {
+      "file": "table9.png",
+      "page": 11,
+      "bbox": [
+        68,
+        679,
+        295,
+        755
+      ],
+      "label": "表9",
+      "description": "90%缺失率下消融实验NMI比较",
+      "width": 681,
+      "height": 228,
+      "sha256": "71d602b5cff354c554e121c9058cadc39f1f40903ea0783e5ce6c4f3d23445fe"
+    },
+    {
+      "file": "fig3.png",
+      "page": 10,
+      "bbox": [
+        68,
+        378,
+        296,
+        500
+      ],
+      "label": "图3",
+      "description": "UTLF_IMC/AGC_IMC/TCIMC在MSRC上的共识图可视化",
+      "width": 684,
+      "height": 366,
+      "sha256": "912c0145b1947e7100ded28b59886e2cd1eb47165288e5d4d71f20cf06c4759e"
+    },
+    {
+      "file": "fig4.png",
+      "page": 10,
+      "bbox": [
+        68,
+        594,
+        296,
+        727
+      ],
+      "label": "图4",
+      "description": "TTGL和SCSL在MSRC上的共识图可视化",
+      "width": 684,
+      "height": 399,
+      "sha256": "f0c71416b9a8d6b8108ad75b5e5f5e4c63ddcd2971f5a6e348895e8e1c75bc08"
+    },
+    {
+      "file": "fig6.png",
+      "page": 12,
+      "bbox": [
+        68,
+        68,
+        300,
+        175
+      ],
+      "label": "图6",
+      "description": "参数λ敏感性分析",
+      "width": 696,
+      "height": 321,
+      "sha256": "9f5d2344062a2dc2614e8e7a83a5f0489108d8b2b76bc243420b7283a456c265"
+    },
+    {
+      "file": "fig7.png",
+      "page": 12,
+      "bbox": [
+        68,
+        184,
+        300,
+        298
+      ],
+      "label": "图7",
+      "description": "邻居数k敏感性分析",
+      "width": 696,
+      "height": 342,
+      "sha256": "addcc81e8c3fb4e72dbfe2afdc669c81ba2e47dba980114c655b7b79bdc5d7de"
+    }
+  ]
+}

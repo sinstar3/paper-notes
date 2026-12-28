@@ -1,0 +1,447 @@
+% !TEX program = xelatex
+% 按 pdf-to-chinese-latex 技能模板规范对齐（UTF-8 ctexart，双栏，A4，2.5cm 页边距，空日期）。
+% 保留原文公式编号与章节结构；正文引用形如 \cite{ref1} 对应原文 [1]。
+\documentclass[UTF8,twocolumn]{ctexart}
+\usepackage[a4paper,margin=2.5cm]{geometry}
+\usepackage{amsmath,amssymb,amsfonts,amsthm,mathtools}
+\usepackage{graphicx}
+\usepackage{booktabs,array,multirow,tabularx}
+\usepackage{algorithm}
+\usepackage{algorithmicx}
+\usepackage{algpseudocode}
+\usepackage[normalem]{ulem}
+\usepackage{float}
+\usepackage{rotating}
+\usepackage{adjustbox}
+\usepackage[hidelinks]{hyperref}
+
+\graphicspath{{./}{note_images/}}
+
+% 中文定理标签使用独立计数器（与模板一致）。
+\newtheorem{definition}{定义}
+\newtheorem{theorem}{定理}
+\newtheorem{proposition}{命题}
+\newtheorem{corollary}{推论}
+\newtheorem{lemma}{引理}
+\newtheorem{assumption}{假设}
+\theoremstyle{remark}
+\newtheorem*{remark}{注}
+
+\title{不完全多视图聚类的一致锚图学习方法}
+\author{Seungmin Lee, Yejin Kan, Dongyeon Kim, Minseop Kim, and Gangman Yi}
+\date{}
+
+% 双栏下避免长段落出现过满盒子。
+\setlength\emergencystretch{12em}
+
+\begin{document}
+	
+	\maketitle
+	
+	\begin{abstract}
+		多视图聚类（MVC）是一种整合来自不同视角的异构领域特定信息的常用方法。然而，大多数MVC方法假设所有视图都拥有完整的观测数据，这在实际应用中往往不可行，因为存在缺失或损坏的数据。为解决这一局限性，不完整多视图聚类（IMC）被提出以处理部分观测数据。最近，基于锚点图的IMC方法被提出，因为传统的IMC方法通常涉及二次或更高复杂度，这严重限制了其在大规模和复杂数据集上的可扩展性。尽管这些方法通过近似样本-锚点关系提升了效率，但在高缺失率条件下其性能仍然会下降。因此，我们提出了一种专为大规模数据集设计的可扩展锚点图基于IMC算法。我们的方法通过结合两种策略来提升在严重不完整数据下的聚类性能。首先，双亲锚点学习策略在几乎线性时间内最小化计算成本，同时保持视图间的结构。其次，共识图学习项整合了各视图的判别性与跨视图一致性。动态锚点更新使得框架能够有效适应不同数据集规模和缺失模式。通过在16个跨多个领域的数据集上的实验，我们评估了该框架的聚类准确率和执行时间。所提出方法的有效性通过其在代表性IMC基线方法上的优越性能以及对大规模数据集的扩展能力得到验证。即使在高不完整程度下，其可靠性也得以保持，突显了其在大规模、真实世界应用中的实用性。源代码和实现细节可在以下地址获取：https://datalab.dongguk.edu/IMC
+	\end{abstract}
+	
+	\noindent\textbf{关键词（Index Terms）：}不完整多视图聚类，双图学习，锚点图，共识学习，图学习。
+	
+	\section{引言}
+	
+	随着数据源种类日益丰富，多视图数据集受到越来越多的关注。多视图数据从多个不同领域采集得到，或是通过不同特征提取方式生成。例如网页内容能够通过文本、图像、视频、音频等多种模态进行表征。多视图学习通过将每种模态视作独立视图，充分挖掘各类数据独有的领域信息\cite{ref1}。
+	
+	多视图聚类（Multi-view Clustering, MVC）旨在从各视图专属聚类结果中学习统一的聚类表征\cite{ref2},\cite{ref3},\cite{ref4}。该类算法可融合单视图内部判别信息与跨视图互补信息，因此在复杂数据集上具备优良的聚类性能。
+	
+	但在实际场景中，完整数据很难获取。医疗数据、社交媒体数据与金融数据等各类数据在传输和处理阶段均容易出现样本缺失问题。现有绝大多数多视图聚类算法均假设所有视图数据完整可观测，无法有效处理缺失样本。传统处理手段主要包含剔除残缺样本、常数填充缺失值（如零填充）\cite{ref5}两类，要么造成有效信息浪费，要么破坏聚类划分结果\cite{ref6}。因此传统多视图聚类方法难以适配普遍存在数据缺失的实际应用场景。
+	
+	针对上述缺陷，不完备多视图聚类（Incomplete Multi-view Clustering, IMC）被提出，用于处理含部分缺失样本的数据。该类方法依托聚类表征或图结构挖掘跨视图关联信息，是更加贴合实际需求的解决方案。从技术实现角度，不完备多视图聚类算法主要分为基于矩阵分解与基于图学习两大类\cite{ref7}，两类方法均能够适配现实场景中各类缺失模式的数据建模。
+	
+	基于矩阵分解的方法最早由PVC\cite{ref5}提出，其核心思想是将数据压缩至隐空间以学习聚类表示\cite{ref8},\cite{ref9},\cite{ref10}。这类方法能够生成关键模式的紧凑表示，但难以精准捕捉复杂数据集中的视图间关联关系。以IMV\cite{ref11}为开创性工作的基于图的方法，此后发展出多种不同方案，这些方法强调数据的连通性，并能有效揭示潜在的数据结构\cite{ref12},\cite{ref13}。尽管这类方法非常适用于高维复杂数据，但其计算开销通常为$O(n^2)$甚至更高，过高的计算开销限制了算法的可扩展性。为提升效率，研究者提出了基于锚图的方法，使其能够用于大规模应用\cite{ref14},\cite{ref15},\cite{ref16}。然而，在高缺失率情况下，由于锚点退化问题，其性能会下降，从而降低了鲁棒性。
+	
+	本研究提出了一种新型算法，用以解决现有不完备多视图聚类方法存在的局限性。该算法将一致性锚点项与一致性图学习项相结合，能够同时捕捉视图专属判别信息与跨视图互补信息。不同于现有固定锚点的方法，本文方法通过学习动态更新锚点，即使在数据严重缺失的情况下，仍能输出稳定、一致的结果。该方法针对性解决了基于锚点的不完备多视图聚类方法的核心缺陷，有效平衡了视图内判别性与跨视图一致性。本文的互补图框架从根本上解决了这一结构难题，实现了稳健且具有实际应用价值的性能提升。
+	
+	本文主要贡献总结如下：
+	\begin{enumerate}
+		\item 依托锚图架构设计，提出一种低复杂度算法，在高数据缺失率下仍可保持模型鲁棒性，能够适配大规模数据集。
+		\item 所提框架联合学习各视图锚图与一致性图，融合判别信息和互补信息，实现残缺数据的稳定聚类学习。
+		\item 在多组真实数据集上开展对比实验，结果表明所提算法聚类效果优于当前主流不完备多视图聚类方法。
+	\end{enumerate}
+	
+	论文后续章节安排如下：第二节梳理相关研究工作，第三节详细介绍所提算法与优化求解过程，第四节开展实验验证，第五节对全文进行总结。
+	
+
+	\section{相关工作}
+	\subsection{不完备多视图聚类}
+	受数据采集与处理条件限制，现实数据集普遍存在缺失值。不完备多视图聚类通过挖掘多视图间共享信息、优化残缺数据表征来解决该难题，现有算法大体分为基于矩阵分解和基于图学习两类。
+	
+	矩阵分解类方法将多视图数据分解为隐特征矩阵与聚类表征矩阵，进而学习低维特征\cite{ref17}。PVC\cite{ref5}是首个基于非负矩阵分解(NMF)的框架，但仅支持双视图数据。MIC\cite{ref8}对其进行拓展，融合多视图隐特征得到统一一致性矩阵，可处理三个及以上视图。DAIMC\cite{ref18}借助样本对齐信息同步学习隐特征与一致性基矩阵，并采用半非负矩阵分解解决NMF无法处理负数元素的缺陷。IMCRV\cite{ref19}基于重构策略，通过最大化样本跨视图关联关系实现隐特征学习。
+	
+	矩阵分解算法能够简化数据结构、聚类结果可解释性强，但该类方法默认数据和聚类之间呈线性关联，在样本或视图存在非线性关系的数据集上性能受限。
+	
+	图学习类方法借助图结构建模样本关联，通过各类图学习算法优化关系表征。例如GIMC\cite{ref20}依托单视图相似度图构建全局数据图；AGC-IMC\cite{ref21}利用跨视图关联重构残缺相似度图，依据缺失程度自适应加权学习最优公共表征；NGSP\_IMVC\cite{ref22}融合成对与分组邻域信息构建一致性图，更好挖掘数据底层结构。尽管上述算法效果优异，但相似度图构建往往带来平方甚至立方阶时空复杂度，难以面向大规模多视图数据落地。
+	
+	随着深度学习发展，深度不完备多视图聚类成为热门方向。SURE\cite{ref23}利用对比学习，在视图匹配信息缺失或数据大量残缺时保持稳定性；DICNet\cite{ref24}依托自编码器提取高层语义特征，提升复杂残缺数据的聚类精度。深度学习虽擅长处理高维结构化数据，但黑盒特性导致可解释性差，资源受限场景下计算开销巨大。
+	
+	现有各类IMC算法从不同角度处理数据残缺问题，但适用数据集类型均存在局限性。
+	
+	\begin{table}[!htbp]
+	\centering
+	\caption{符号汇总表}
+	\label{tab:notation}
+	\begin{tabularx}{\linewidth}{@{}lX@{}}
+		\toprule
+		符号 & 含义说明 \\
+		\midrule
+		$n$ & 样本总数 \\
+		$V$ & 视图数量 \\
+		$d_v$ & 第 $v$ 个视图特征维度 \\
+		$k$ & 聚类数目 \\
+		$m$ & 锚点数量 \\
+		$X^{(v)}\in\mathbb{R}^{d_v\times n}$ & 第 $v$ 个视图原始数据矩阵 \\
+		$\hat{X}^{(v)}\in\mathbb{R}^{d_v\times n_v}$ & 第 $v$ 个视图有效观测数据矩阵 \\
+		$A^{(v)}\in\mathbb{R}^{n\times n_v}$ & 第 $v$ 个视图指示矩阵 \\
+		$P^{(v)}\in\mathbb{R}^{d_v\times k}$ & 第 $v$ 个视图投影矩阵 \\
+		$C\in\mathbb{R}^{k\times m}$ & 一致性锚点矩阵 \\
+		$Z^{(v)}\in\mathbb{R}^{m\times n}$ & 第 $v$ 个视图锚图 \\
+		$W^{(v)}\in\mathbb{R}^{m\times m}$ & 第 $v$ 个视图权重矩阵 \\
+		$Z\in\mathbb{R}^{m\times n}$ & 全局一致性锚图 \\
+		\bottomrule
+	\end{tabularx}
+\end{table}
+
+	\subsection{二分图学习}
+	二分图将节点划分为两个互不相交集合，仅在不同集合节点间建立连边，该结构非常适合大规模多视图学习中样本与锚点的关系建模。
+	
+	构建二分锚图时，选取部分样本作为锚点代表，高效建模样本-锚点关联，多视图二分图学习框架可写作：
+	\[
+\adjustbox{max width=\linewidth}{\(\displaystyle\min _{Z^{(v)}}\left\| X^{(v)}-C^{(v)} Z^{(v)}\right\| _{F}^{2},\quad \text{s.t. } Z^{(v)} \geq 0,\ Z^{(v)} \boldsymbol{1}=1\)}
+	\]
+	式中$C^{(v)}$代表第$v$个视图的锚点矩阵，$Z^{(v)}$为对应锚图，刻画样本和锚点之间的关联。通常视图专属锚点$C^{(v)}$通过随机采样或K-means聚类固定取值。
+	
+	IMVC-CBG\cite{ref15}首次将二分锚图引入IMC，复杂度降至$O(n)$，可适配大规模数据并衍生大量改进算法。然而现有锚图方法大多依靠统一一致性锚图实现信息融合，忽略各视图独有特征，聚类性能受限；在高缺失率数据集上，信息匮乏会进一步造成锚点质量劣化，最终聚类精度大幅下滑。
+	
+	针对上述短板，本文设计改进算法，弥补现有锚图类IMC的缺陷，拓宽算法适用场景。
+	
+	\section{所提方法}
+	本节给出全文所用符号定义、模型整体构造、分步学习策略以及优化求解与复杂度分析。
+	
+	\subsection{预备知识}
+	小写符号（如$x$）代表标量，大写普通符号（如$X$）代表向量，加粗大写$\boldsymbol{X}$代表矩阵。对于$\boldsymbol{X}\in\mathbb{R}^{a\times b}$，$\boldsymbol{x}_{:,j}$表示第$j$列，$\boldsymbol{x}_{i,j}$代表矩阵第$i$行第$j$列元素。$\|\boldsymbol{X}\|_F$、$\boldsymbol{X}^T$、$\mathrm{Tr}(\boldsymbol{X})$分别为Frobenius范数、转置与迹；$\boldsymbol{I}_k$是$k$阶单位矩阵，$\boldsymbol{1}$为全1向量。
+	
+	\setcounter{equation}{1}
+\subsection{模型构造}
+	本文提出一种低复杂度、抗高缺失的不完备多视图聚类算法，整体分为锚点学习与一致性图学习两大模块。锚点学习挖掘各视图独有判别特征，一致性图学习融合多视图互补信息，算法流程如图1所示。
+	
+	\subsubsection{1）锚点学习}
+	传统锚图IMC固定锚点，高缺失场景锚点质量退化、聚类结果波动大。本文采用动态更新一致性锚点$\boldsymbol{C}$，引入投影矩阵$\boldsymbol{P}^{(v)}$对齐各视图维度；采用指示矩阵$\boldsymbol{A}^{(v)}$屏蔽缺失样本干扰，$\boldsymbol{A}^{(v)}$定义：
+	\begin{equation}
+\label{eq:c2}
+\adjustbox{max width=\linewidth}{\(\displaystyle
+	A_{ij}^{(v)}=
+	\begin{cases}
+		1, & \text{第}i\text{个样本在第}v\text{视图存在对应观测},\\
+		0, & \text{其他}.
+	\end{cases}
+\)}
+\end{equation}
+	$\boldsymbol{X}^{(v)}\boldsymbol{A}^{(v)}$代表视图已观测数据，锚点学习目标函数：
+	\begin{equation}
+\label{eq:c3}
+\adjustbox{max width=\linewidth}{\(\displaystyle
+\begin{aligned}
+		\min_{\boldsymbol{P}^{(v)},\boldsymbol{C},\boldsymbol{Z}^{(v)},\boldsymbol{Z}}&\sum_{v=1}^V \alpha^{(v)}\big\|\boldsymbol{X}^{(v)}\boldsymbol{A}^{(v)}-\boldsymbol{P}^{(v)}\boldsymbol{C}\boldsymbol{Z}^{(v)}\boldsymbol{A}^{(v)}\big\|_F^2+\Omega(\boldsymbol{Z}^{(v)},\boldsymbol{Z})\\
+		\mathrm{s.t.}&\ \boldsymbol{P}^{(v)T}\boldsymbol{P}^{(v)}=\boldsymbol{I}_k,\boldsymbol{C}^T\boldsymbol{C}=\boldsymbol{I}_m,\boldsymbol{Z}^{(v)}\ge0,\boldsymbol{Z}^{(v)T}\boldsymbol{1}=\boldsymbol{1}.
+	\end{aligned}
+\)}
+\end{equation}
+	$\alpha^{(v)}$为各视图自适应权重系数。
+\begin{figure}[!htbp]
+		\centering
+		\includegraphics[width=0.85\linewidth]{1.png}
+		\caption{所提算法整体流程图}
+		\label{fig:flowchart}
+\end{figure}
+	\subsubsection{2）一致性图学习}
+	现有方法\cite{ref15,ref25}仅学习单一全局锚图，丢失单视图独有特征。本文引入权重矩阵$\boldsymbol{W}^{(v)}$扩充单视图锚图，由各视图$\boldsymbol{Z}^{(v)}$联合求解统一一致性锚图$\boldsymbol{Z}$：
+	\begin{equation}
+\label{eq:c4}
+\adjustbox{max width=\linewidth}{\(\displaystyle
+\min_{\boldsymbol{Z}^{(v)},\boldsymbol{Z}} \sum_{v=1}^V\lambda_1\big\|\boldsymbol{W}^{(v)}\boldsymbol{Z}^{(v)}-\boldsymbol{Z}\big\|_F^2+\lambda_2\|\boldsymbol{Z}\|_F^2,\ \mathrm{s.t.}\ \boldsymbol{W}^{(v)T}\boldsymbol{W}^{(v)}=\boldsymbol{I}_m,\boldsymbol{Z}\ge0,\boldsymbol{Z}^T\boldsymbol{1}=\boldsymbol{1}.
+\)}
+\end{equation}
+	$\lambda_1,\lambda_2$为正则超参数。
+	
+	\subsubsection{3）统一目标框架}
+	融合式\eqref{eq:c3}与\eqref{eq:c4}得到完整优化模型：
+	\begin{equation}
+\label{eq:c5}
+\adjustbox{max width=\linewidth}{\(\displaystyle
+\begin{aligned}
+		\min_{\alpha^{(v)},\boldsymbol{P}^{(v)},\boldsymbol{Z}^{(v)},}
+\boldsymbol{W}^{(v)},\boldsymbol{C},\boldsymbol{Z}& \sum_{v=1}^V\alpha^{(v)}\big\|\boldsymbol{X}^{(v)}\boldsymbol{A}^{(v)}-\boldsymbol{P}^{(v)}\boldsymbol{C}\boldsymbol{Z}^{(v)}\boldsymbol{A}^{(v)}\big\|_F^2+\lambda_1\big\|\boldsymbol{W}^{(v)}\boldsymbol{Z}^{(v)}-\boldsymbol{Z}\big\|_F^2+\lambda_2\|\boldsymbol{Z}\|_F^2\\
+		\mathrm{s.t.}&\ \alpha^T\boldsymbol{1}=1,\alpha\ge0,\boldsymbol{P}^{(v)T}\boldsymbol{P}^{(v)}=\boldsymbol{I}_k,\boldsymbol{C}^T\boldsymbol{C}=\boldsymbol{I}_m,\\
+		&\boldsymbol{W}^{(v)T}\boldsymbol{W}^{(v)}=\boldsymbol{I}_m,\boldsymbol{Z}^{(v)}\ge0,\boldsymbol{Z}^{(v)T}\boldsymbol{1}=\boldsymbol{1},\boldsymbol{Z}\ge0,\boldsymbol{Z}^T\boldsymbol{1}=\boldsymbol{1}.
+	\end{aligned}
+\)}
+\end{equation}
+	
+	\subsection{交替优化求解}
+	目标函数非凸，采用交替迭代优化，固定其余变量逐个更新待求参数。
+	
+	\paragraph{更新$\boldsymbol{P}^{(v)}$}
+	固定其余变量，化简：
+	\begin{equation}
+\label{eq:c6}
+\adjustbox{max width=\linewidth}{\(\displaystyle
+\min_{\boldsymbol{P}^{(v)}}\sum_{v=1}^V\big\|\boldsymbol{X}^{(v)}\circ\mathcal{M}^{(v)}-\boldsymbol{P}^{(v)}\boldsymbol{C}\boldsymbol{Z}^{(v)}\big\|_F^2,\ \mathrm{s.t.}\boldsymbol{P}^{(v)T}\boldsymbol{P}^{(v)}=\boldsymbol{I}_k,
+\)}
+\end{equation}
+	$\mathcal{M}^{(v)}$为掩码矩阵，$\circ$表示哈达玛积，转化为迹最大化后通过SVD求解最优$\boldsymbol{P}^{(v)}$。
+	
+	\paragraph{更新一致性锚点$\boldsymbol{C}$}
+	\begin{equation}
+\label{eq:c10}\tag{10}
+\adjustbox{max width=\linewidth}{\(\displaystyle
+\max_{\boldsymbol{C}}\mathrm{Tr}(\boldsymbol{C}^T\boldsymbol{B}),\ \mathrm{s.t.}\boldsymbol{C}^T\boldsymbol{C}=\boldsymbol{I}_m,\quad \boldsymbol{B}=\sum_{v=1}^V\boldsymbol{P}^{(v)T}(\boldsymbol{X}^{(v)}\circ\mathcal{M}^{(v)})\boldsymbol{Z}^{(v)T},
+\)}
+\end{equation}
+	对$\boldsymbol{B}$奇异值分解得到$\boldsymbol{C}$。
+	
+	\paragraph{更新$\boldsymbol{Z}^{(v)}$、$\boldsymbol{Z}$}
+	按列独立优化，借助KKT条件非负约束求解：
+	\[
+	\boldsymbol{Z}_{:,j}^{(v)}=\max(\boldsymbol{Y}_{:,j}^{(v)}-\mu_j\boldsymbol{1},0),\quad \mu_j=\frac{1-\boldsymbol{Y}_{:,j}^{(v)T}\boldsymbol{1}}{m}.
+	\]
+	一致性锚图$\boldsymbol{Z}$采用相同列式优化策略。
+	
+	\paragraph{更新$\boldsymbol{W}^{(v)}$与$\alpha^{(v)}$}
+	$\boldsymbol{W}^{(v)}$通过SVD求解；视图权重$\alpha^{(v)}\propto 1/\Psi^{(v)}$，$\Psi^{(v)}$为第$v$视图重构误差。
+	
+	迭代直至目标收敛，在最终$\boldsymbol{Z}$上完成图聚类得到划分结果，整体优化流程见算法1。
+\begin{algorithm}[H]
+	\caption{本文优化算法}
+	\label{alg:algorithm}
+	\textbf{输入:} 不完备多视图数据 $\{\mathbf{X}^{(v)}\}_{v=1}^V$，缺失指示矩阵 $\{\mathbf{A}^{(v)}\}$，聚类数 $k$，锚点数 $m$，参数 $\lambda_1,\lambda_2$，最大迭代次数 $T_{\max}$。\\
+	\begin{algorithmic}[1]
+		\State 初始化锚点矩阵 $\mathbf{C}$，视图投影矩阵 $\{\mathbf{P}^{(v)}\}$，锚图 $\{\mathbf{Z}^{(v)}\}$，一致性锚图 $\mathbf{Z}$，权重矩阵 $\{\mathbf{W}^{(v)}\}$
+		\State 初始化视图权重 $\{\alpha^{(v)}\}$，收敛阈值 $\epsilon=10^{-6}$，迭代次数 $t=1$
+		
+		\Repeat
+		\State // 更新各视图投影矩阵 $\mathbf{P}^{(v)}$
+		\For{$v=1$ \textbf{to} $V$}
+		\State 根据闭式解更新 $\mathbf{P}^{(v)}$
+		\EndFor
+		
+		\State // 更新一致性锚点矩阵 $\mathbf{C}$
+		\State 通过奇异值分解更新 $\mathbf{C}$
+		
+		\State // 更新各视图锚图 $\mathbf{Z}^{(v)}$
+		\For{$v=1$ \textbf{to} $V$}
+		\State 基于非负约束求解 $\mathbf{Z}^{(v)}$
+		\EndFor
+		
+		\State // 更新全局一致性锚图 $\mathbf{Z}$
+		\State 根据多视图融合规则更新 $\mathbf{Z}$
+		
+		\State // 更新权重矩阵 $\mathbf{W}^{(v)}$
+		\For{$v=1$ \textbf{to} $V$}
+		\State 通过正交约束更新 $\mathbf{W}^{(v)}$
+		\EndFor
+		
+		\State // 更新视图自适应权重 $\alpha^{(v)}$
+		\State 根据重构误差更新 $\{\alpha^{(v)}\}$
+		
+		\State // 检查收敛条件
+		\State 计算目标函数值 $\mathcal{L}^{(t)}$
+		\State $t = t + 1$
+		\Until{$t > T_{\max}$ \textbf{或} $\frac{|\mathcal{L}^{(t)} - \mathcal{L}^{(t-1)}|}{|\mathcal{L}^{(t-1)}|} < \epsilon$}
+		
+		\State // 最终聚类
+		\State 基于一致性锚图 $\mathbf{Z}$ 执行谱聚类
+	\end{algorithmic}
+	\textbf{输出:} 聚类结果 $\mathbf{Y}$
+\end{algorithm}
+	
+	\subsection{复杂度分析}
+	单次迭代整体计算复杂度$O\big(n(dm+dk+km+m^2)+kdm\big)$，迭代$t$轮后总复杂度$O\big(tn(dm+dk+km+m^2)\big)$。由于$n\gg k,n\gg m$，算法关于样本量$n$呈近线性复杂度，空间开销同样随$n$线性增长，适配大规模数据集。
+	
+
+\section{实验与结果分析}
+
+\subsection{数据集与实验设置}
+实验采用10个UniProt数据集（含PseAAC\cite{ref26} 20维、k-mer自然向量\cite{ref27} 25200维、FEGS\cite{ref28} 578维三个视图）与6个基准数据集（Cifar10、Cifar100、Animal、BDGP\cite{ref29}、Reuters、Cornell）。数据集属性分别见表2、表3。
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=0.95\linewidth]{note_images/table2.png}
+\caption{10个UniProt数据集的属性汇总，视图含20维PseAAC、25200维k-mer自然向量与578维FEGS。}
+\label{tab:table2}
+\end{figure}
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.95\linewidth]{note_images/table3.png}
+\caption{6个基准数据集的属性汇总，涵盖图像、文本、网页等多领域数据。}
+\label{tab:table3}
+\end{figure*}
+
+实验对比10种不完备多视图聚类方法：IMVC-CBG\cite{ref15}、FIMVC-VIA\cite{ref25}、SIMC-ADC\cite{ref30}、IMSC-AGL\cite{ref31}、HCP-IMSC\cite{ref32}、UEAF\cite{ref33}、LSIMVC\cite{ref34}、PIMVC\cite{ref35}、TCIMC\cite{ref36}、TCLIMC\cite{ref37}。对UniProt与小规模基准数据集按10\%步长设置10\%--90\%缺失率，对样本数超过10000的大规模数据集按2\%步长设置2\%--10\%缺失率。所提方法超参数$\lambda_1\in[10^{-2},10^{-1},1,10,100]$、$\lambda_2\in[1,10,100,1000]$通过网格搜索确定，锚点数取$m=k$，最大迭代次数50。评价指标为聚类准确率（ACC）、归一化互信息（NMI）与纯度（Purity）\cite{ref38}，每项实验独立重复10次取平均值。实验在Intel Xeon E5-2695 CPU、128GB RAM的MATLAB R2023b环境下运行。
+
+\subsection{聚类性能}
+表4、表5给出各数据集在不同缺失率下三项指标的均值与标准差，其中最优结果加粗、次优结果加下划线，"--"表示因内存不足无法得到结果。
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.95\linewidth]{note_images/table4.png}
+\caption{10个UniProt数据集上的平均聚类性能，含各指标均值$\pm$标准差与平均排名。}
+\label{tab:table4}
+\end{figure*}
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.95\linewidth]{note_images/table5.png}
+\caption{6个基准数据集上的平均聚类性能，含各指标均值$\pm$标准差与平均排名。}
+\label{tab:table5}
+\end{figure*}
+
+作者报告的关键结论如下：所提方法在所有数据集与全部评价指标上均优于其他IMC方法——在S. cerevisiae 70（表4）上相对次优的FIMVC-VIA提升ACC 2.38\%，在Cornell与BDGP（表5）上分别提升6.61\%与14.94\%。矩阵分解类方法（UEAF、LSIMVC、PIMVC）在多数数据集上排名低于图方法，仅在Rat 70（226个样本、2个类别，数据较简单）上为例外；UniProt的高维复杂关系更适合图方法建模。IMSC-AGL、HCP-IMSC在小规模数据上表现良好，但其复杂度使其难以处理50000以上样本。张量方法TCIMC、TCLIMC在高缺失率（超过40\%）与大规模数据上明显受限。原文的图2显示：随缺失率升高，所提方法相对IMVC-CBG、SIMC-ADC的精度偏差超过10\%，且在样本数超过2000的Human、Mouse数据集上，该偏差随缺失率进一步增大。
+
+\subsection{消融实验}
+设置$\lambda_1=0$去除一致性项，并对各视图锚图取平均作为消融基线。原文图3显示：所有数据集上含一致性项（$\lambda_1>0$）的方法均优于消融基线，且差距随缺失率增大而扩大，说明一致性项在高信息丢失情形下提升了聚类鲁棒性；Cifar100在2\%--10\%的小缺失率下同样取得明显增益。
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.95\linewidth]{note_images/fig3.png}
+\caption{四个代表性数据集上含/不含一致性项的聚类精度对比（原文图3）。}
+\label{fig:fig3}
+\end{figure*}
+
+\subsection{运行时间分析}
+表6、表7为各算法在每个数据集上运行10次的平均执行时间。锚图类IMC的执行时间随数据规模近似线性增长，而传统IMC呈指数级增长；所提方法在样本数超过2000的数据集上快于其他锚图方法，在Cifar10、Cifar100上速度最快。PIMVC在基准数据集上较快，但在含25200维视图的UniProt上，因逐视图k近邻相似度计算与邻接矩阵构建开销而效率下降。
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.95\linewidth]{note_images/table6.png}
+\caption{UniProt数据集上的执行时间分析（原文表6）。}
+\label{tab:table6}
+\end{figure*}
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.95\linewidth]{note_images/table7.png}
+\caption{基准数据集上的执行时间分析（原文表7）。}
+\label{tab:table7}
+\end{figure*}
+
+\subsection{收敛性、参数敏感性与可视化}
+原文的图4显示目标函数在四个不同规模的数据集上快速下降，并在约10次迭代内收敛，与单调收敛的理论分析一致。
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.95\linewidth]{note_images/fig4.png}
+\caption{四个代表性数据集上的目标函数收敛曲线（原文图4）。}
+\label{fig:fig4}
+\end{figure*}
+
+原文的图5显示：$\lambda_1$对小规模数据影响更大（精度波动更明显），随数据规模增大其依赖性减弱；$\lambda_2$主要用于稳定一致性图$\boldsymbol{Z}$，在测试范围内仅在极端取值时引起明显变化。
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=0.95\linewidth]{note_images/fig5.png}
+\caption{四个数据集上$\lambda_1$与$\lambda_2$的敏感性分析（原文图5）。}
+\label{fig:fig5}
+\end{figure}
+
+原文的图6对S. cerevisiae 50（10\%缺失率）的最终锚图做t-SNE\cite{ref39}可视化，所提方法给出最清晰的三个簇分离。
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=0.95\linewidth]{note_images/fig6.png}
+\caption{S. cerevisiae 50数据集上三种锚图IMC方法的t-SNE聚类可视化（原文图6）。}
+\label{fig:fig6}
+\end{figure}
+
+\section{结论}
+本文针对现有IMC方法在高缺失率下锚点退化、以及图方法难以扩展到大规模数据的问题，提出一致锚图学习方法（CAGL）。该方法以动态一致性锚点与视图专属锚图构成双图结构，用掩码矩阵替代昂贵的$\boldsymbol{A}^{(v)}\boldsymbol{A}^{(v)T}$计算，并结合一致性图学习项同时保留视图判别信息与跨视图互补信息，实现关于样本数近线性的时间与空间复杂度。16个数据集上的实验从聚类精度、消融、运行时间、收敛性、参数敏感性与可视化多个维度验证了其相对10种主流方法的优势，尤其在高缺失率与大规模场景下保持稳定。方法的局限在于仍需预设锚点数$m$与聚类数$k$，且一致性项参数$\lambda_1$在小规模数据上较为敏感。
+
+\begin{thebibliography}{99}
+
+\bibitem{ref1} S. Sun, ‘‘A survey of multi-view machine learning,’’ Neural Comput. Appl., vol. 23, nos. 7–8, pp. 2031–2038, Dec. 2013, doi: 10.1007/s00521-013- 1362-6.
+
+\bibitem{ref2} S. Bickel and T. Scheffer, ‘‘Multi-view clustering,’’ in Proc. ICDM, 2005, pp. 19–26, doi: 10.1109/ICDM.2004.10095.
+
+\bibitem{ref3} H. Gao, F. Nie, X. Li, and H. Huang, ‘‘Multi-view subspace clustering,’’ in Proc. ICCV, Nov. 2005, pp. 4238–4246, doi: 10.1109/iccv.2015.482.
+
+\bibitem{ref4} K. Zhan, C. Zhang, J. Guan, and J. Wang, ‘‘Graph learning for multiview clustering,’’ IEEE Trans. Cybern., vol. 48, no. 10, pp. 2887–2895, Oct. 2018, doi: 10.1109/TCYB.2017.2751646.
+
+\bibitem{ref5} S.-Y. Li, Y. Jiang, and Z. Zhou, ‘‘Partial multi-view clustering,’’ in Proc. AAAI Conf. Artif. Intell., 2014, vol. 28, no. 1, pp. 1968–1974, doi: 10.1609/aaai.v28i1.8973.
+
+\bibitem{ref6} J. Wen, Z. Zhang, L. Fei, B. Zhang, Y. Xu, Z. Zhang, and J. Li, ‘‘A survey on incomplete multiview clustering,’’ IEEE Trans. Syst., Man, Cybern., Syst., vol. 53, no. 2, pp. 1136–1149, Feb. 2023, doi: 10.1109/TSMC.2022.3192635.
+
+\bibitem{ref7} J. Tang, Q. Yi, S. Fu, and Y. Tian, ‘‘Incomplete multi-view learning: Review, analysis, and prospects,’’ Appl. Soft Comput., vol. 153, Mar. 2024, Art. no. 111278, doi: 10.1016/j.asoc.2024.111278.
+
+\bibitem{ref8} W. Shao, L. He, and P. S. Yu, ‘‘Multiple incomplete views clustering via weighted nonnegative matrix factorization with L2,1 regularization,’’ in Proc. Mach. Learn. Knowl. Discovery Databases, 2015, pp. 318–334, doi: 10.1007/978-3-319-23528-8\_20.
+
+\bibitem{ref9} N. Rai, S. Negi, S. Chaudhury, and O. Deshmukh, ‘‘Partial multi-view clustering using graph regularized NMF,’’ in Proc. IEEE Int. Conf. Pattern Recognit. (ICPR), Dec. 2016, vol. 2016, no. 12, pp. 2192–2197, doi: 10.1109/ICPR.2016.7899961.
+
+\bibitem{ref10} N. Xu, Y. Guo, X. Zheng, Q. Wang, and X. Luo, ‘‘Partial multi-view subspace clustering,’’ in Proc. 26th ACM Int. Conf. Multimedia, Oct. 2018, pp. 1794–1801, doi: 10.1145/3240508.3240679.
+
+\bibitem{ref11} H. Gao, Y. Peng, and S. Jian, ‘‘Incomplete multi-view clustering,’’ Pattern Recognit., vol. 61, pp. 157–169, Apr. 2017, doi: 10.1007/978-3-319- 48390-0\_25.
+
+\bibitem{ref12} H. Wang, L. Zong, B. Liu, Y. Yang, and W. Zhou, ‘‘Spectral perturbation meets incomplete multi-view data,’’ in Proc. Int. Joint Conf. Artif. Intell., Aug. 2019, pp. 3677–3683, doi: 10.24963/IJCAI.2019/510.
+
+\bibitem{ref13} L. Li, Z. Wan, and H. He, ‘‘Incomplete multi-view clustering with joint partition and graph learning,’’ IEEE Trans. Knowl. Data Eng., vol. 35, no. 1, pp. 589–602, Jan. 2023, doi: 10.1109/TKDE.2021.3082470.
+
+\bibitem{ref14} J. Guo and J. Ye, ‘‘Anchors bring ease: An embarrassingly simple approach to partial multi-view clustering,’’ in Proc. AAAI Conf. Artif. Intell., Jul. 2019, pp. 118–125, doi: 10.1609/aaai.v33i01.3301118.
+
+\bibitem{ref15} S. Wang, X. Liu, L. Liu, W. Tu, X. Zhu, J. Liu, S. Zhou, and E. Zhu, ‘‘Highly-efficient incomplete largescale multiview clustering with consensus bipartite graph,’’ in Proc. IEEE/CVF Conf. Com- put. Vis. Pattern Recognit. (CVPR), Jun. 2022, pp. 9766–9775, doi: 10.1109/CVPR52688.2022.00955.
+
+\bibitem{ref16} X. Li, Y. Sun, Q. Sun, Z. Ren, and Y. Sun, ‘‘Cross-view graph matching guided anchor alignment for incomplete multi-view clus- tering,’’ Inf. Fusion, vol. 100, Dec. 2023, Art. no. 101941, doi: 10.1016/j.inffus.2023.101941.
+
+\bibitem{ref17} J. Yin and S. Sun, ‘‘Incomplete multi-view clustering with cosine similarity,’’ Pattern Recognit., vol. 123, Mar. 2022, Art. no. 108371, doi: 10.1016/j.patcog.2021.108371.
+
+\bibitem{ref18} M. Hu and S. Chen, ‘‘Doubly aligned incomplete multi-view clustering,’’ in Proc. Int. Joint Conf. Artif. Intell., Jul. 2018, pp. 2262–2268, doi: 10.24963/IJCAI.2018/313.
+
+\bibitem{ref19} J. Yin and S. Sun, ‘‘Incomplete multi-view clustering with reconstructed views,’’ IEEE Trans. Knowl. Data Eng., vol. 35, no. 3, pp. 2671–2682, Mar. 2023, doi: 10.1109/TKDE.2021.3112114.
+
+\bibitem{ref20} W. Zhou, H. Wang, and Y. Yang, ‘‘Consensus graph learning for incomplete multi-view clustering,’’ IEEE Trans. Neural Netw. Learn. Syst., vol. 30, no. 5, pp. 1415–1428, May 2019, doi: 10.1007/978-3-030-16148- 4\_41.
+
+\bibitem{ref21} J. Wen, K. Yan, Z. Zhang, Y. Xu, J. Wang, L. Fei, and B. Zhang, ‘‘Adaptive graph completion based incomplete multi-view cluster- ing,’’ IEEE Trans. Multimedia, vol. 23, pp. 2493–2504, 2021, doi: 10.1109/TMM.2020.3013408.
+
+\bibitem{ref22} W. K. Wong, C. Liu, S. Deng, L. Fei, L. Li, Y. Lu, and J. Wen, ‘‘Neighbor group structure preserving based consensus graph learning for incomplete multi-view clustering,’’ Inf. Fusion, vol. 100, Dec. 2023, Art. no. 101917, doi: 10.1016/j.inffus.2023.101917.
+
+\bibitem{ref23} M. Yang, Y. Li, P. Hu, J. Bai, J. Lv, and X. Peng, ‘‘Robust multi- view clustering with incomplete information,’’ IEEE Trans. Pattern Anal. Mach. Intell., vol. 45, no. 1, pp. 1055–1069, Jan. 2023, doi: 10.1109/TPAMI.2022.3155499.
+
+\bibitem{ref24} C. Liu, J. Wen, X. Luo, C. Huang, Z. Wu, and Y. Xu, ‘‘DICNet: Deep instance-level contrastive network for double incomplete multi-view multi- label classification,’’ in Proc. AAAI Conf. Artif. Intell., Jun. 2023, vol. 37, no. 7, pp. 8807–8815, doi: 10.1609/aaai.v37i7.26059. VOLUME 14, 2026 18167 S. Lee et al.: Method for Consensus Anchor Graph Learning for Incomplete Multi-View Clustering
+
+\bibitem{ref25} S. Liu, X. Liu, S. Wang, X. Niu, and E. Zhu, ‘‘Fast incomplete multi- view clustering with view-independent anchors,’’ IEEE Trans. Neural Netw. Learn. Syst., vol. 35, no. 6, pp. 7740–7751, Jun. 2024, doi: 10.1109/TNNLS.2022.3220486.
+
+\bibitem{ref26} H.-B. Shen and K.-C. Chou, ‘‘PseAAC: A flexible web server for generating various kinds of protein pseudo amino acid composition,’’ Anal. Biochemistry, vol. 373, no. 2, pp. 386–388, Feb. 2008, doi: 10.1016/j.ab.2007.10.012.
+
+\bibitem{ref27} J. Wen, R. H. F. Chan, S.-C. Yau, R. L. He, and S. S. T. Yau, ‘‘K-mer natural vector and its application to the phylogenetic analysis of genetic sequences,’’ Gene, vol. 546, no. 1, pp. 25–34, Aug. 2014, doi: 10.1016/j.gene.2014.05.043.
+
+\bibitem{ref28} Z. Mu, T. Yu, X. Liu, H. Zheng, L. Wei, and J. Liu, ‘‘FEGS: A novel feature extraction model for protein sequences and its applications,’’ BMC Bioinf., vol. 22, no. 1, pp. 297–311, Jun. 2021, doi: 10.1186/s12859-021-04223-3.
+
+\bibitem{ref29} X. Cai, H. Wang, H. Huang, and C. Ding, ‘‘Joint stage recognition and anatomical annotation of Drosophila gene expression patterns,’’ Bioinformatics, vol. 28, no. 12, pp. i16–i24, Jun. 2012, doi: 10.1093/bioin- formatics/bts220.
+
+\bibitem{ref30} W.-J. He, Z. Zhang, and Y. Wei, ‘‘Scalable incomplete multi-view clustering with adaptive data completion,’’ Inf. Sci., vol. 649, Nov. 2023, Art. no. 119562, doi: 10.1016/j.ins.2023.119562.
+
+\bibitem{ref31} J. Wen, Y. Xu, and H. Liu, ‘‘Incomplete multiview spectral clustering with adaptive graph learning,’’ IEEE Trans. Cybern., vol. 50, no. 4, pp. 1418–1429, Apr. 2020, doi: 10.1109/TCYB.2018.2884715.
+
+\bibitem{ref32} Z. Li, C. Tang, X. Zheng, X. Liu, W. Zhang, and E. Zhu, ‘‘High- order correlation preserved incomplete multi-view subspace clustering,’’ IEEE Trans. Image Process., vol. 31, pp. 2067–2080, 2022, doi: 10.1109/TIP.2022.3147046.
+
+\bibitem{ref33} J. Wen, Z. Zhang, Y. Xu, B. Zhang, L. Fei, and H. Liu, ‘‘Unified embedding alignment with missing views inferring for incomplete multi- view clustering,’’ in Proc. AAAI Conf. Artif. Intell., vol. 33, Jul. 2019, pp. 5393–5400, doi: 10.1609/aaai.v33i01.33015393.
+
+\bibitem{ref34} C. Liu, Z. Wu, J. Wen, Y. Xu, and C. Huang, ‘‘Localized sparse incomplete multi-view clustering,’’ IEEE Trans. Multimedia, vol. 25, pp. 5539–5551, 2023, doi: 10.1109/TMM.2022.3194332.
+
+\bibitem{ref35} S. Deng, J. Wen, C. Liu, K. Yan, G. Xu, and Y. Xu, ‘‘Projective incomplete multi-view clustering,’’ IEEE Trans. Neural Netw. Learn. Syst., vol. 35, no. 8, pp. 10539–10551, Aug. 2024, doi: 10.1109/TNNLS.2023.3242473.
+
+\bibitem{ref36} W. Xia, Q. Gao, Q. Wang, and X. Gao, ‘‘Tensor completion-based incomplete multiview clustering,’’ IEEE Trans. Cybern., vol. 52, no. 12, pp. 13635–13644, Dec. 2022, doi: 10.1109/TCYB.2021.3140068.
+
+\bibitem{ref37} J. Mu, P. Song, Y. Yu, and W. Zheng, ‘‘Tensor-based consensus learning for incomplete multi-view clustering,’’ Expert Syst. Appl., vol. 234, Dec. 2023, Art. no. 121013, doi: 10.1016/j.eswa.2023.121013.
+
+\bibitem{ref38} C. Yang, Z. Ren, Q. Sun, M. Wu, M. Yin, and Y. Sun, ‘‘Joint correntropy metric weighting and block diagonal regularizer for robust multiple kernel subspace clustering,’’ Inf. Sci., vol. 500, pp. 48–66, Oct. 2019, doi: 10.1016/j.ins.2019.05.063.
+
+\bibitem{ref39} L. V. D. Maaten and G. E. Hinton, ‘‘Visualizing data using t-SNE,’’ J. Mach. Learn. Res., vol. 9, no. 86, pp. 2579–2605, 2008. [Online]. Available: http://isplab.tudelft.nl/sites/default/files/\newline vandermaaten08a.pdf
+
+\end{thebibliography}
+
+\end{document}

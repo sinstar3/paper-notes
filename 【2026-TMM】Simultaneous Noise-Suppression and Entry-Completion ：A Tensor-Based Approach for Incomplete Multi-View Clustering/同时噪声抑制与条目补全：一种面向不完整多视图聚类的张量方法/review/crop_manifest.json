@@ -1,0 +1,14 @@
+{
+  "assets": [
+    {"file": "table2.png", "page": 7, "bbox": [300, 615, 525, 692], "label": "表2", "description": "所用基准数据集概览"},
+    {"file": "table3.png", "page": 9, "bbox": [71, 78, 524, 280], "label": "表3", "description": "MSRC数据集上不同方法的ACC/NMI，四个缺失率"},
+    {"file": "table4.png", "page": 9, "bbox": [71, 296, 524, 496], "label": "表4", "description": "ORL数据集上不同方法的ACC/NMI，四个缺失率"},
+    {"file": "table7.png", "page": 11, "bbox": [71, 78, 524, 280], "label": "表7", "description": "四个数据集上的ACC/NMI综合比较"},
+    {"file": "table8.png", "page": 11, "bbox": [68, 323, 295, 630], "label": "表8", "description": "受污染MSRC数据集上的鲁棒性比较"},
+    {"file": "table9.png", "page": 11, "bbox": [68, 679, 295, 755], "label": "表9", "description": "90%缺失率下消融实验NMI比较"},
+    {"file": "fig3.png", "page": 10, "bbox": [68, 378, 296, 500], "label": "图3", "description": "UTLF_IMC/AGC_IMC/TCIMC在MSRC上的共识图可视化"},
+    {"file": "fig4.png", "page": 10, "bbox": [68, 594, 296, 727], "label": "图4", "description": "TTGL和SCSL在MSRC上的共识图可视化"},
+    {"file": "fig6.png", "page": 12, "bbox": [68, 68, 300, 175], "label": "图6", "description": "参数λ敏感性分析"},
+    {"file": "fig7.png", "page": 12, "bbox": [68, 184, 300, 298], "label": "图7", "description": "邻居数k敏感性分析"}
+  ]
+}

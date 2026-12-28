@@ -1,0 +1,488 @@
+% !TEX program = xelatex
+% Chinese translation of "Incomplete Contrastive Multi-View Clustering with High-Confidence Guiding"
+% Guoqing Chao, Yi Jiang, Dianhui Chu — Harbin Institute of Technology — AAAI 2024.
+% Source: AAAI-24 proceedings version (arXiv:2312.08697v1).
+\documentclass[UTF8,twocolumn]{ctexart}
+\usepackage[a4paper,margin=2.5cm]{geometry}
+\usepackage{amsmath,amssymb,amsfonts,mathtools}
+\usepackage{graphicx}
+\usepackage{adjustbox}
+\usepackage{booktabs,array,multirow,tabularx}
+\usepackage{algorithm}
+\usepackage{algorithmicx}
+\usepackage{algpseudocode}
+\usepackage{float}
+\usepackage[hidelinks]{hyperref}
+
+\graphicspath{{images/}}
+\setlength\emergencystretch{6em}
+
+\newcommand{\fitmath}[1]{\adjustbox{max width=\linewidth,center}{$\displaystyle #1$}}
+\newcommand{\fitrow}[1]{\fitmath{\begin{aligned}#1\end{aligned}}}
+\newcommand{\vect}[1]{\boldsymbol{#1}}
+
+\title{高置信度引导的不完整对比多视图聚类}
+\author{Guoqing Chao, Yi Jiang, Dianhui Chu\\[1mm]
+哈尔滨工业大学}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+不完整多视图聚类已成为一个重要研究问题，因为含缺失值的多视图数据在现实应用中无处不在。尽管人们已为此付出大量努力，仍存在若干挑战：1）现有大多数方法未充分利用多视图信息来处理缺失值；2）多数方法仅利用多视图数据中的一致信息而忽略互补信息；3）对已有的不完整多视图聚类方法而言，不完整多视图表示学习与聚类被视为彼此独立的过程，这会造成性能落差。本文提出一种高置信度引导的不完整对比多视图聚类方法（incomplete contrastive multi-view clustering with high-confidence guiding，ICMVC）。首先，提出多视图一致性关系迁移结合图卷积网络来处理缺失值问题。其次，提出实例级注意力融合与高置信度引导以挖掘互补信息，同时设计面向潜在表示的实例级对比学习来利用一致信息。第三，提出一个端到端框架，将多视图缺失值处理、多视图表示学习与聚类分配统一起来联合优化。与当前先进方法的对比实验证明了本方法的有效性与优越性。代码已在 \url{https://github.com/liunian-Jay/ICMVC} 公开。
+\end{abstract}
+
+\noindent\textbf{关键词：}不完整多视图聚类；对比学习；高置信度引导；图卷积网络；注意力融合
+
+\section{引言}
+\label{sec:intro}
+
+在实际应用中，多数数据可视为多视图数据（Chao、Sun 与 Bi 2021；Yang 与 Wang 2018），并且由于数据采集、传输或存储过程中一些不可控因素而存在缺失值。不完整多视图聚类（incomplete multi-view clustering，IMVC）的目标是基于含缺失值的多视图数据学习最终的聚类结果。
+
+已有许多 IMVC 算法被提出以解决多视图数据中的缺失值问题（Wen 等 2023）。现有 IMVC 方法通常基于非负矩阵分解（Hu 与 Chen 2018；Chao 等 2022）、子空间聚类方法（Wang 等 2019；Ye 等 2017）、核学习（Liu 等 2019；Ye 等 2017）、图谱聚类（Zhou、Wang 与 Yang 2019）或深度学习（Lin 等 2021；Wen 等 2021；Ke 等 2023a,b）。流行的 IMVC 方法 PVC（Li、Jiang 与 Zhou 2014）与 MIC（Shao、He 与 Yu 2015）通过忽略缺失值来进行多视图聚类，导致性能欠佳。另有一些 IMVC 方法采用缺失值填补策略来填充每个视图中的缺失位置（Wen 等 2023），随后执行多视图聚类；这些方法仅利用各视图内特征之间的关系，而忽略多个视图之间的关系。
+
+多视图融合在 IMVC 过程中起关键作用，需要利用一致信息与互补信息来完成该任务。然而，当前多数 IMVC 方法，例如（Xu、Tao 与 Xu 2015），很好地利用了多视图数据中的一致信息，却忽略互补信息。因此，如何挖掘多视图数据中的互补信息，乃至同时充分利用互补信息与一致信息，值得进一步研究。
+
+近年来，深度 IMVC 方法因其强大的表示学习能力而取得进展。基于自编码器（AE）、生成对抗网络（GAN）、图神经网络（GNN），这类方法首先用已有数据部分推断并填补缺失数据，再用传统 MVC 方法进行聚类。例如，Completer（Lin 等 2021）用成对样本训练模型，再通过双重预测补全缺失数据；SDIMC-net（Wen 等 2021）使用 GNN 处理不完整多视图数据。由于缺失数据处理与多视图聚类是分离的过程，其性能并不理想。
+
+为解决上述问题，我们提出一种高置信度引导的端到端不完整对比多视图聚类方法。首先，提出多视图一致性关系迁移结合图卷积网络（GCN），处理多视图数据中的缺失值。其次，设计实例级注意力模块与高置信度引导来挖掘互补信息，同时开展实例级对比学习以利用一致信息。第三，将多视图缺失数据处理、多视图表示学习与聚类分配统一起来联合优化，直接得到聚类结果。三个阶段的新奇之处可能为 IMVC 的更系统研究提供启发。
+
+\section{所提出的方法}
+\label{sec:method}
+
+\begin{figure*}[!htbp]
+\centering
+\includegraphics[width=0.88\linewidth]{fig1.png}
+\caption{所提出网络结构 ICMVC 的示意图（以两个视图为例）。三个模块以不同颜色表示。首先，通过多视图一致性关系迁移处理缺失数据，并采用 GCN 编码不完整多视图数据，其中缺失数据的表示通过 GCN 消息传递逐步学习得到。其次，通过注意力模块获得用于多视图融合的公共表示，并将各视图特有的隐藏表示投影到嵌入空间进行实例级对比学习。最后，通过权重共享的伪分类器获得聚类预测，并计算目标分布以进行高置信度引导。}
+\label{fig:f1}
+\end{figure*}
+
+\subsection{符号记法}
+我们将包含 $N$ 个样本、$V$ 个视图的多视图数据定义为 $X=\{X^1,\cdots,X^v,\cdots,X^V\}$，其中 $X^v=\{x_1^v,\cdots,x_i^v,\cdots,x_N^v\}\in\mathbb{R}^{N\times d_v}$ 表示第 $v$ 个视图的特征矩阵，$x_i^v$ 表示第 $i$ 个样本的第 $v$ 视图特征，$d_v$ 为第 $v$ 个视图的特征维度。数据的图结构表示为邻接矩阵 $A=\{A^1,\cdots,A^v,\cdots,A^V\}$，其中 $A^v\in\mathbb{R}^{N\times N}$ 表示 $x_i^v$ 与 $x_j^v$ 之间是否存在边。为方便起见，本文只讨论两个视图的情形，模型可容易地扩展到两个以上视图；对于扩展到多于两个视图的情形，可将某样本任意已有视图的图结构的并集或交集迁移到缺失视图。
+
+\subsection{多视图缺失值处理}
+为构建图结构，我们首先在每个视图按径向基函数计算相似度矩阵 $S^v\in\mathbb{R}^{N\times N}$：$S^v_{ij}=e^{-\|x_i^v-x_i^v\|^2}$（原文如此），其中 $S^v_{ij}$ 表示第 $v$ 视图中 $x_i$ 与 $x_j$ 的相似度。随后基于该相似度使用 $K$ 近邻构建图结构 $A$。
+
+\textbf{多视图一致性关系迁移。}多视图数据的缺失视图情形以及如何获得缺失视图的邻接矩阵如图~\ref{fig:f2} 所示。虚线表示缺失的视图，因此无法获得缺失视图中样本的邻接关系。然而，基于多视图数据各视图之间的一致性假设，同一样本已有视图得到的邻接矩阵可作为缺失视图的邻接矩阵。例如，若样本 $i$ 因第一视图信息缺失而无法获得其图结构，可将第二视图的图结构迁移到第一视图，即 $A^1_i=A^2_i,\ i=1,2,\cdots,N$，其中 $A^1_i$ 与 $A^2_i$ 分别表示 $A^1$ 与 $A^2$ 的第 $i$ 行。
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.75\linewidth]{fig2.png}
+\caption{多视图数据缺失视图的示意图，以及如何通过多视图一致性关系迁移获得缺失视图的邻接矩阵。}
+\label{fig:f2}
+\end{figure}
+
+\textbf{GCN 缺失处理。}获得邻接矩阵后，将含缺失值的 $A^v$ 与 $X^v$ 送入 GCN 编码器。在编码过程中，得益于 GCN 的消息传递机制，缺失的潜在表示会被逐渐补全。具体而言，它基于缺失样本邻居的聚合信息来估计。应当注意，由于 $A^v$ 中对应位置为零、相乘后不起作用，$X^v$ 中的缺失值不参与图卷积运算。GCN 编码器模块将在下一小节详细解释。
+
+\subsection{网络结构}
+如图~\ref{fig:f1} 所示，模型结构由三个模块组成：图编码器模块、多视图融合模块、聚类模块。高置信度引导用于挖掘多视图数据中的互补信息。下面逐一详述。
+
+
+
+\textbf{图编码器模块。}图自编码器不仅捕获节点的属性信息，也捕获图结构信息（Scarselli 等 2008；Salehi 与 Davulcu 2020；Wang 等 2019）。为学习有用表示并处理缺失数据，我们使用堆叠 GCN 层作为编码器。该模块由 $V$ 个视图特有的编码器组成，分别对 $V$ 个视图编码。第 $v$ 视图的映射函数可表示为 $f^v(A^v,X^v;\theta^v)\to H^v$，其中 $H^v$ 是第 $v$ 视图的潜在表示，$\theta^v$ 表示编码器参数。第 $m$ 层的图卷积运算表示为
+\begin{equation}\label{eq:c1}
+\fitmath{H^v_{(m)}=\phi\!\left(\tilde D^{v-\frac12}\tilde A^v\tilde D^{v-\frac12}H^v_{(m-1)}W^v_{(m)}\right)}
+\tag{1}
+\end{equation}
+其中 $\tilde A^v=A^v+I$、$\tilde D^v_{ii}=\sum_j \tilde A^v_{ij}$，$I$ 为单位矩阵，$W^v_{(m)}$ 表示第 $v$ 视图编码器第 $m$ 层的可训练参数，$\phi$ 为激活函数，如 Relu（Nair 与 Hinton 2010）等。注意这里 $H^v_{(0)}=X^v$，$A^v$ 是多视图一致性关系迁移后从第 $v$ 视图获得的完整图结构，$X^v$ 是第 $v$ 视图含缺失值的特征矩阵。为避免学习到平凡解，引入跳跃连接（He 等 2016）：
+\begin{equation}\label{eq:c2}
+H^v_{(m)}=H^v_{(m)}+H^v_{(m-1)},
+\tag{2}
+\end{equation}
+其中 $H^v_{(m-1)}$ 是第 $m-1$ 层学到的特征表示。
+
+\textbf{多视图融合模块。}多视图融合模块由两部分组成：实例级注意力模块，以及利用实例级对比学习的视图对齐模块。
+
+直接拼接或平均融合多视图特征通常导致次优的聚类性能。为充分利用不同视图的互补信息，受（Vaswani 等 2017）启发，我们提出一种细粒度的实例级注意力方法，自动感知视图融合权重，其权重可用于引导网络中的各模块相互强化。具体地，我们通过如下实例级注意力融合公式计算多视图公共表示 $H$：
+\begin{equation}\label{eq:c3}
+H=\sum_{v=1}^{V}\Lambda^v\odot H^v,
+\tag{3}
+\end{equation}
+其中 $\odot$ 表示逐元素相乘，$\Lambda^v=[\lambda^v,\ldots,\lambda^v]\in\mathbb{R}^{N\times d}$（$v=1,\ldots,V$），$\lambda^v\in\mathbb{R}^{N\times 1}$ 是计算得到的注意力系数：
+\begin{align}\label{eq:c4}
+\widetilde H&=[H^1,H^2,\ldots,H^V],\tag{4}\\[1mm]
+\widetilde G&=f_u(\widetilde H),\\[1mm]
+[\lambda^1,\ldots,\lambda^v,\ldots,\lambda^V]&=\mathrm{softmax}(\mathrm{sigmoid}(\widetilde G)/\tau),
+\end{align}
+其中 $f_u$ 表示如 MLP 的非线性映射，$d$ 是 $H$ 的特征维度，$[\cdot,\ldots,\cdot]$ 表示一组矩阵或向量沿行方向的水平拼接。Softmax 之前使用 Sigmoid 函数是一个技巧，可避免给某个视图赋接近 1 的分数（Zhou 与 Shen 2020）。
+
+借助实例级注意力模块，多视图数据中的互补信息得到充分利用。为充分探索一致信息，引入视图表示分布对齐作为辅助任务，以正则化编码器保持局部几何结构（Trosten 等 2021）。为此，我们采用实例级对比学习。具体地，用两个实例级对比头（ICH）（各由两个堆叠的非线性 MLP 组成）将两视图的潜在表示投影到嵌入空间：$z_i^v=g^v_I(h_i^v)$。在嵌入空间中，用同一实例的不同视图构造正样本对，用不同实例构造负样本对。通过最大化正样本对相似度、最小化负样本对相似度实现视图对齐。为此，第 $i$ 个样本 $x_i$ 的第一视图损失为
+\begin{equation}\label{eq:c5}
+\fitmath{\ell^1_i=-\log\frac{\exp\left(s(z_i^1,z_i^2)/\tau_I\right)}{\sum_{j=1}^{N}\left[\exp\left(s(z_i^1,z_j^1)/\tau_I\right)+\exp\left(s(z_i^1,z_j^2)/\tau_I\right)\right]}}
+\tag{5}
+\end{equation}
+其中 $\tau_I$ 是控制软度的实例级温度参数。对整个数据集，损失函数为
+\begin{equation}\label{eq:c6}
+\mathcal{L}_{ins}=\frac{1}{2N}\sum_{i=1}^{N}\left(\ell_i^1+\ell_i^2\right).
+\tag{6}
+\end{equation}
+
+\textbf{聚类模块。}为直接获得簇标签并实现端到端联合优化，设计一个在不同视图间共享权重的伪分类器用于聚类。样本通过伪分类器得到对簇的软分配，即 $Y^v=g_C(H^v)$，其中 $Y^v\in\mathbb{R}^{N\times C}$，$C$ 为簇数。为便于表述，将 $Y^v$ 的第 $j$ 列记为 $y^v_j$：
+\begin{equation}\label{eq:c7}
+y^v_j=\left[\begin{array}{c}Y^v_{1j}\\ \cdots\\ Y^v_{Nj}\end{array}\right],
+\tag{7}
+\end{equation}
+$y^v_j$ 收集所有样本被分配到第 $j$ 个簇的概率值，可代表相应簇。与（Huang、Gong 与 Zhu 2020）相同，我们称之为按簇的分配统计向量（cluster-wise Assignment Statistics Vector，ASV）。
+
+不同簇的 ASV 应互斥（理想情况下正交），而同一簇不同视图的 ASV 应一致。为此，将对比聚类扩展到多视图数据。具体地，第一视图中第 $j$ 个 ASV 的对比损失计算如下：
+\begin{equation}\label{eq:c8}
+\fitmath{\hat\ell^1_j=-\log\frac{\exp\left(s(y^1_j,y^2_j)/\tau_C\right)}{\sum_{k=1}^{C}\left[\exp\left(s(y^1_j,y^1_k)/\tau_C\right)+\exp\left(s(y^1_j,y^2_k)/\tau_C\right)\right]}}
+\tag{8}
+\end{equation}
+其中 $\tau_C$ 是控制软度的簇级温度参数。对整个数据，簇级对比损失表示为
+\begin{equation}\label{eq:c9}
+\mathcal{L}_{clu}=\frac{1}{2C}\sum_{j=1}^{C}\left(\hat\ell^1_j+\hat\ell^2_j\right)-H(Y^1)-H(Y^2),
+\tag{9}
+\end{equation}
+其中 $H(Y^v)=-\sum_{j=1}^{C}\left[P(y^v_j)\log P(y^v_j)\right]$ 为信息熵，$P(y^v_j)=\frac{1}{N}\sum_{i=1}^{N}Y^v_{ij}$。最大化熵是避免将所有样本分配到同一簇的策略（Hu 等 2017；Huang、Gong 与 Zhu 2020）。
+
+\textbf{高置信度引导。}对无监督学习任务，一些工作引入自监督辅助目标，如 DEC（Xie、Girshick 与 Farhadi 2016）。对聚类模块输出的概率分配，我们希望设计一个辅助目标实现三个目的：1）一致且高置信度的样本可自监督以进一步增强自身表示学习；2）某一视图为高置信度概率分配、其他视图为近似均匀分布分配的样本，可自监督得到高置信度概率的簇分配；3）对所有视图均为近似均匀分布分配的样本，辅助目标可进一步将它们模糊化，使其落在簇边界。
+
+受上述动机启发，设计一种强调高置信度样本的目标引导，它可利用互补信息。具体地，由每个视图获得的每个潜在表示及其融合表示都被送入权重共享的伪分类器以得到多个簇分配，即 $Y^v=g_C(H^v)$（$v=1,2$）及 $Y=g_C(H)$，$g_C$ 为权重共享的伪分类器。基于这些簇分配结果，可得到目标分配：
+\begin{equation}\label{eq:c10}
+q_{ij}=\max\{Y^1_{ij},Y^2_{ij},Y_{ij}\},
+\tag{10}
+\end{equation}
+这保证高置信度样本被强调。具有最高概率的置信目标分配被选为目标分配。高置信度分配被增强、簇边界处的样本被进一步模糊化，通过如下操作实现：
+\begin{equation}\label{eq:c11}
+p_{ij}=\frac{q_{ij}^2}{\sum_{j=1}^{k}q_{ij}^2},
+\tag{11}
+\end{equation}
+它作为辅助目标分布引导聚类结果，优化目标写为
+\begin{equation}\label{eq:c12}
+\mathcal{L}_{hg}=KL(Y\|P)=\sum_i\sum_j p_{ij}\log\frac{p_{ij}}{y_{ij}}.
+\tag{12}
+\end{equation}
+
+\subsection{目标函数}
+本模型是端到端聚类方法，不需要预先训练以补全缺失视图（Lin 等 2021），不需要预训练初始化簇中心（Xie、Girshick 与 Farhadi 2016），也不需要额外的 k-means 聚类来获得最终聚类结果。因此可同时优化整个模型，总损失为
+\begin{equation}\label{eq:c13}
+\mathcal{L}=\mathcal{L}_{ins}+\mathcal{L}_{clu}+\mathcal{L}_{hg}.
+\tag{13}
+\end{equation}
+虽然可加入权衡参数以平衡不同损失，我们仅施加相同权重即取得良好性能。算法~\ref{alg:a1} 总结了训练过程。
+
+\begin{algorithm}[!htbp]
+\caption{所提出 ICMVC 的优化过程}
+\label{alg:a1}
+\begin{algorithmic}[1]
+\State \textbf{输入：}数据集 $X=\{X^v,v=1,\ldots,V\}$，簇数 $C$，超参数 $K$，温度参数 $\tau_I,\tau_C$，总迭代次数 $\mathit{epoches}$
+\State \textbf{输出：}聚类预测
+\State 计算邻接矩阵 $A^1,A^2$
+\State 将邻接矩阵迁移到缺失视图。
+\For{$\mathit{epoch}=1\to \mathit{epoches}$}
+  \State 计算表示与软分配：
+  \State $H^1=f_1(X^1,A^1),\ Z^1=g_I(H^1),\ Y^1=g_C(H^1)$
+  \State $H^2=f_2(X^2,A^2),\ Z^2=g_I(H^2),\ Y^2=g_C(H^2)$
+  \State 按式~\eqref{eq:c3} 计算融合表示 $H$
+  \State 计算软分配 $Y=g_C(H)$
+  \State 按式~\eqref{eq:c6} 计算损失 $\mathcal{L}_{ins}$
+  \State 按式~\eqref{eq:c9} 计算损失 $\mathcal{L}_{clu}$
+  \State 按式~\eqref{eq:c10}、\eqref{eq:c11} 计算目标分布 $P$
+  \State 按式~\eqref{eq:c12} 计算损失 $\mathcal{L}_{hg}$
+  \State 按式~\eqref{eq:c13} 计算总损失 $\mathcal{L}$
+  \State 通过梯度下降更新以最小化 $\mathcal{L}$
+\EndFor
+\State \Return $Y$（输出）
+\end{algorithmic}
+\end{algorithm}
+
+\section{实验}
+\label{sec:exp}
+
+\subsection{实验设置}
+我们用 PyTorch 1.12.1 实现 ICMVC，在 Ubuntu 20.04、NVIDIA 2080Ti GPU 上完成所有实验。采用 Adam 优化器，学习率设为 0.001，超参数 $K$ 设为 10。实例级温度参数 $\tau_I$ 固定为 1.0，簇级参数 $\tau_C$ 固定为 0.5。观察到网络训练 500 个 epoch 后可完全收敛，因此设置 500 个 epoch 终止。
+
+为在不完整多视图数据上评估所提方法，随机删除一个视图以构造缺失数据。缺失率定义为 $\eta=(n-m)/n$，其中 $m$ 为完整样本数，$n$ 为全部样本数。
+
+\subsection{数据集与指标}
+实验使用五个常用数据集。HandWritten：由 2000 个手写数字 0-9 样本组成，采用字符形状的傅里叶系数与 Karhunen-Love 系数作为两个视图。Scene-15：4485 幅图像，分属 15 个场景类别，以 GIST 与 LBP 特征为两个视图。LandUse-21：2100 幅卫星图像，来自 21 个类别，两个视图为 PHOG 与 LBP。MSRC-V1：图像数据集，含 210 幅图像、7 个类别（树木、建筑、飞机、牛、人脸、汽车与自行车），以 GIST 与 HOG 特征为两个视图。Noisy MNIST：原始图像作为视图 1，采样得到的类内图像加高斯白噪声作为视图 2，实验中使用其含 10k 样本的子集。
+
+为评估性能，采用三个常用聚类指标：准确率（ACC）、归一化互信息（NMI）与调整兰德指数（ARI）。这些指标越大，聚类性能越好。
+
+对基线方法 BSV 与 Concat，用已有样本对应视图的平均特征值计算缺失值；其他对比方法的超参数设为其原论文推荐值。
+
+\subsection{基线与实验结果}
+为验证方法的有效性与优越性，采用两种常用单视图聚类方法与六种先进 IMVC 方法与所提 ICMVC 对比。这些方法列举如下：
+\begin{itemize}
+  \item BSV：对每个视图分别执行 k-means 聚类，并选最佳结果作为最终结果。
+  \item Concat：拼接所有视图后执行 k-means 聚类得到结果。
+  \item PVC（Li、Jiang 与 Zhou 2014）：基于 NMF 在不完整多视图数据的子空间中学习潜在表示。
+  \item MIC（Shao、He 与 Yu 2015）：基于加权 NMF 为每个视图学习潜在表示，并用协同正则获得公共表示。
+  \item DAIMC（Hu 与 Chen 2018）：通过加权 NMF 与缺失指示矩阵为所有视图学习一致表示。
+  \item Completer（Lin 等 2021）：用双重预测补全缺失视图的潜在表示，再对潜在表示执行 k-means 聚类。
+  \item DSIMVC（Tang 与 Liu 2022）：通过从学习到的语义邻域动态填充缺失视图实现安全 IMVC。
+  \item DIMVC（Xu 等 2022）：通过挖掘簇互补性实现的免填补、免融合 IMVC 方法。
+\end{itemize}
+
+设置缺失率 $\eta=0.3$ 比较所有方法，并在完整数据上也运行它们。为避免随机性，所有方法运行五次并报告聚类结果的平均值，如表~\ref{tab:t1} 所示。
+
+\begin{table*}[!htbp]
+\centering
+\caption{九种方法在五个完整数据集及缺失率 $\eta=0.3$ 的不完整数据集上的聚类结果；加粗与下划线分别表示最佳与次佳结果。“$-$”表示因违反非负约束而结果不可用。}
+\label{tab:t1}
+\small
+\setlength{\tabcolsep}{3pt}
+\resizebox{\linewidth}{!}{% table1: shrink 17 numeric columns to text width
+\begin{tabular}{llccccccccccccccc}
+\toprule
+\multirow{3}{*}{$\eta$} & \multirow{3}{*}{Method}
+ & \multicolumn{3}{c}{HandWritten} & \multicolumn{3}{c}{Scene-15} & \multicolumn{3}{c}{LandUse-21} & \multicolumn{3}{c}{MSRC-V1} & \multicolumn{3}{c}{NoisyMNIST}\\
+\cmidrule(lr){3-5}\cmidrule(lr){6-8}\cmidrule(lr){9-11}\cmidrule(lr){12-14}\cmidrule(lr){15-17}
+ & & ACC & NMI & ARI & ACC & NMI & ARI & ACC & NMI & ARI & ACC & NMI & ARI & ACC & NMI & ARI\\
+\midrule
+\multirow{9}{*}{0}
+& BSV & 70.03 & 69.99 & 59.40 & 26.88 & 25.38 & 11.47 & 19.70 & 22.46 & 6.40 & 63.43 & 53.80 & 44.46 & 54.40 & 48.49 & 37.12\\
+& Concat & 73.20 & 71.82 & 62.70 & 28.93 & 28.11 & 12.85 & 19.24 & 24.11 & 6.91 & 67.33 & 58.72 & 49.49 & 44.56 & 46.64 & 31.83\\
+& PVC & -- & -- & -- & 30.39 & 32.76 & 15.67 & 26.93 & 31.40 & 12.60 & 70.67 & 63.19 & 54.43 & 40.83 & 35.50 & 23.00\\
+& MIC & -- & -- & -- & 33.09 & 32.75 & 16.51 & 22.95 & 28.86 & 9.41 & 74.57 & 65.29 & 57.88 & 32.79 & 31.91 & 16.02\\
+& DAIMC & -- & -- & -- & 29.08 & 26.20 & 12.47 & 24.33 & 29.25 & 10.44 & 78.76 & 69.32 & 62.73 & 39.68 & 37.11 & 24.95\\
+& Completer & 76.10 & 77.56 & 61.94 & 33.55 & 31.84 & 18.18 & 25.32 & 30.28 & 10.32 & 74.19 & 62.55 & 53.40 & 81.82 & 82.44 & 74.76\\
+& DSIMVC & 74.79 & 71.48 & 61.95 & 19.95 & 17.63 & 7.95 & 19.70 & 21.39 & 6.67 & 47.14 & 39.53 & 25.09 & 85.59 & 80.10 & 76.51\\
+& DIMVC & 61.81 & 63.48 & 48.45 & 27.92 & 23.45 & 12.91 & 24.27 & 31.40 & 11.56 & 77.05 & 70.82 & 63.22 & 51.38 & 52.66 & 38.65\\
+& Ours & 84.95 & 83.62 & 78.01 & 38.29 & 36.13 & 21.60 & 27.76 & 31.57 & 14.50 & 89.24 & 79.94 & 77.50 & 97.94 & 94.57 & 95.51\\
+\midrule
+\multirow{9}{*}{0.3}
+& BSV & 66.01 & 60.24 & 46.60 & 26.47 & 23.54 & 9.30 & 18.53 & 20.89 & 5.17 & 60.19 & 50.10 & 37.58 & 49.99 & 46.35 & 34.08\\
+& Concat & 66.51 & 63.15 & 50.52 & 26.78 & 25.06 & 10.42 & 17.38 & 21.36 & 5.34 & 60.00 & 49.22 & 36.98 & 44.96 & 45.30 & 31.58\\
+& PVC & -- & -- & -- & 29.51 & 27.90 & 13.62 & 24.80 & 28.04 & 10.64 & 50.10 & 44.44 & 29.06 & 45.32 & 35.19 & 24.03\\
+& MIC & -- & -- & -- & 28.32 & 28.18 & 12.28 & 21.90 & 25.79 & 7.81 & 68.29 & 59.45 & 49.05 & 29.26 & 28.84 & 12.76\\
+& DAIMC & -- & -- & -- & 26.49 & 22.25 & 10.40 & 22.84 & 25.93 & 8.47 & 76.76 & 68.51 & 60.82 & 39.67 & 33.79 & 22.60\\
+& Completer & 76.61 & 77.84 & 63.16 & 31.90 & 30.24 & 17.12 & 24.09 & 31.24 & 7.35 & 71.24 & 61.93 & 52.09 & 79.96 & 80.08 & 73.57\\
+& DSIMVC & 73.05 & 69.64 & 60.16 & 19.78 & 17.44 & 7.82 & 18.87 & 19.91 & 6.01 & 48.10 & 39.0 & 24.52 & 73.83 & 67.25 & 60.06\\
+& DIMVC & 53.28 & 50.29 & 36.71 & 28.26 & 22.73 & 12.82 & 23.70 & 29.14 & 10.05 & 73.43 & 63.38 & 55.24 & 57.30 & 55.89 & 44.11\\
+& Ours & 82.34 & 80.24 & 73.22 & 36.20 & 34.21 & 19.69 & 26.94 & 29.67 & 12.92 & 87.72 & 76.97 & 74.03 & 96.82 & 91.96 & 93.13\\
+\bottomrule
+\end{tabular}}%
+\end{table*}
+
+由表~\ref{tab:t1} 可见，与两种单视图方法相比，所提 ICMVC 在完整与不完整设置下均表现更好，证明了多视图融合与缺失值处理的有效性。与其余六种先进基线相比，ICMVC 几乎在每种情形下均优于它们。尤其在缺失率 $\eta=0.3$ 的 MSRC-V1 数据集上，本方法在 ACC、NMI 与 ARI 指标上分别以 10.96\%、8.46\% 与 13.21\% 的优势超过先进基线，验证了所提 ICMVC 的优越性。
+
+\subsection{不同缺失率下的性能}
+为进一步验证模型有效性，在 MSRC-V1 上将缺失率从 0.1 变化到 0.9、间隔 0.2，并以完整数据集结果作为起点。误差带图如图~\ref{fig:f3} 所示。可以清楚看到，在低缺失率下本方法大幅优于其他基线，且性能不会随缺失率升高而显著下降；当缺失率高于 0.5 时，本方法性能下降较快。作者推测：当缺失率过高时，通过多视图一致关系迁移难以获得正确的图结构，因而性能快速下降。此外，观察到深度学习基线方法的标准差较大，作者猜测深度学习方法可能因参数初始化等随机因素容易陷入局部最优；相比之下，本方法标准差较小，因为对参数初始化与训练过程随机性的依赖较少，因而更稳健。
+
+\begin{figure*}[!htbp]
+\centering
+\includegraphics[width=0.9\linewidth]{fig3.png}
+\caption{MSRC-V1 上随缺失率增加的性能误差带图，填充部分表示标准差。}
+\label{fig:f3}
+\end{figure*}
+
+\subsection{消融实验}
+为考察模型各模块的有效性，在缺失率 $\eta=0.3$ 的 MSRC-V1 上进行消融实验。具体地，分别拆分各模块并重新训练。应当注意，由于使用伪分类器预测簇标签，若去除 $\mathcal{L}_{clu}$，聚类结果将不再有效，目标引导也会失去意义。因此同时去除这两个模块，并对潜在表示执行 k-means 聚类，结果如表~\ref{tab:t2} 所示。可以清楚看到，每个模块都起重要作用。
+
+\begin{table}[!htbp]
+\centering
+\caption{MSRC-V1 上的消融研究。引导模块仅在聚类模块存在时有效；若去除 $\mathcal{L}_{clu}$，则使用 k-means 进行聚类。}
+\label{tab:t2}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{ccccccc}
+\toprule
+Missing Rate & $\mathcal{L}_{ins}$ & $\mathcal{L}_{hg}$ & $\mathcal{L}_{clu}$ & ACC & NMI & ARI\\
+\midrule
+\multirow{4}{*}{0.3}
+& $\checkmark$ & $\checkmark$ & $\checkmark$ & 87.72 & 76.97 & 74.03\\
+& $\times$ & $\checkmark$ & $\checkmark$ & 80.38 & 70.30 & 64.35\\
+& $\checkmark$ & $\times$ & $\checkmark$ & 85.62 & 76.27 & 72.56\\
+& $\checkmark$ & $\times$ & $\times$ & 70.67 & 63.94 & 46.83\\
+\bottomrule
+\end{tabular}}%
+\end{table}
+
+\subsection{可视化分析}
+为与其他有竞争力的方法比较，使用 t-SNE 对另一先进方法 DAIMC 的潜在表示可视化，如图~\ref{fig:f5} 所示。可以看到 DAIMC 学到的潜在表示看起来不错，但不同簇之间仍有重叠；相比之下，本方法 ICMVC 表现更好，可能是因为其充分利用了多视图数据中的一致与互补信息。
+
+基于学到的潜在表示 $H,H^1,H^2$，用余弦距离计算相似度矩阵并可视化于图~\ref{fig:f4}。从图中可清楚看到矩阵的块结构：同一簇内样本相似度高、不同簇间样本相似度低。还观察到融合视图得到的相似度矩阵结构优于各单视图。例如，单视图中有些样本难以区分，如视图 1 中的红框与视图 2 中的黄框所示；实例级注意力融合与高置信度引导充分利用了这种互补性，得到的表示均具有判别性，如融合视图所示。
+
+\begin{figure*}[!htbp]
+\centering
+\includegraphics[width=0.85\linewidth]{fig4.png}
+\caption{缺失率 0.3 的 MSRC-V1 上各视图及融合视图所得相似度矩阵的可视化。}
+\label{fig:f4}
+\end{figure*}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.85\linewidth]{fig5.png}
+\caption{缺失率 $\eta=0.3$ 的 MSRC-V1 上由 DAIMC 与 ICMVC 学到的潜在表示的 t-SNE 可视化。}
+\label{fig:f5}
+\end{figure}
+
+\subsection{参数敏感性分析}
+该研究中，在多视图缺失数据处理阶段构建图结构时只有一个超参数 $K$。在缺失率 0.3 的 MSRC-V1 上对 $K$ 做参数敏感性分析，如图~\ref{fig:f6} 所示。由于 MSRC-V1 每簇有 30 个样本，将 $K$ 从 1 取到 30 如 x 轴所示，通过变化 $K$ 展示聚类性能如 y 轴所示。容易看出，当 $K$ 太小或太大时聚类性能较差；这可能是因为 $K$ 太小时邻居太少、无法捕获精确结构信息，$K$ 太大时又会建立错误的邻接关系。作者认为，当 $K$ 取值不太小且不超过每簇样本数的一半时处于合理范围。在该合理范围内，模型性能随 $K$ 轻微波动，整体稳定，故在此合适范围内模型对 $K$ 不敏感。
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.85\linewidth]{fig6.png}
+\caption{$K$ 在 MSRC-V1 上的敏感性分析示意图，x 轴表示 $K$ 的取值，y 轴表示聚类性能。}
+\label{fig:f6}
+\end{figure}
+
+\subsection{收敛性分析}
+在图~\ref{fig:f7} 中展示 ICMVC 在缺失率 0.3 的 MSRC-V1 上的收敛性。可清楚观察到：前 100 个 epoch 损失快速下降，ACC、NMI、ARI 稳步上升；之后随 epoch 增加，损失带波动缓慢下降，而 ACC、NMI、ARI 稳步上升并最终收敛。
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.85\linewidth]{fig7.png}
+\caption{收敛性分析示意图，x 轴表示训练 epoch 数，左、右 y 轴分别表示聚类性能与损失。}
+\label{fig:f7}
+\end{figure}
+
+\section{结论}
+本文提出一种高置信度引导的不完整多视图聚类端到端框架。设计多视图一致性关系迁移结合 GCN 处理缺失值，并通过实例级注意力模块与高置信度引导充分利用互补信息。此外，本方法将多视图缺失数据处理、多视图表示学习与聚类统一到一个框架中，无需预训练或后处理即可得到聚类结果。五个数据集上的实验验证了所提 ICMVC 的有效性与优越性。未来工作中，该方法可容易地扩展到多于两个视图，但计算复杂度会随视图数增加而急剧上升，因此将继续探索更高效的方案。当前工作对三个损失一视同仁并取得优异性能，下一步可考虑施加不同权重并自适应学习权重。
+
+\section*{致谢}
+作者承诺将有一名作者亲临 AAAI-24 现场报告论文；若特殊情况导致作者无法亲临，将立即通知 AAAI。若未通知，论文将不收录于论文集。本研究部分得到国家自然科学基金（No. 62276079）、哈尔滨工业大学青年教师发展基金（IDGA10002071）、哈尔滨工业大学科研创新基金（IDGAZMZ00210325）、山东省重点研发计划（2021SFGC0104）及山东省泰山学者专项基金资助。
+
+\begin{thebibliography}{99}
+\bibitem{chao2019} Chao, G.; Sun, J.; Lu, J.; Wang, A.-L.; Langleben, D. D.; Li, C.-S.; and Bi, J. 2019. Multi-view cluster analysis with incomplete data to understand treatment effects. \emph{Information Sciences}, 494.
+\bibitem{chao2021survey} Chao, G.; Sun, S.; and Bi, J. 2021. A survey on multiview clustering. \emph{IEEE Transactions on Artificial Intelligence}, 2(2): 146--168.
+\bibitem{chao2022} Chao, G.; Wang, S.; Yang, S.; Li, C.; and Chu, D. 2022. Incomplete multi-view clustering with multiple imputation and ensemble clustering. \emph{Applied Intelligence}, 52(13): 14811--14821.
+\bibitem{he2016} He, K.; Zhang, X.; Ren, S.; and Sun, J. 2016. Deep residual learning for image recognition. In \emph{Proceedings of the IEEE Conference on Computer Vision and Pattern Recognition}, 770--778.
+\bibitem{hu2018} Hu, M.; and Chen, S. 2018. Doubly aligned incomplete multi-view clustering. In \emph{International Joint Conference on Artificial Intelligence}, 2262--2268.
+\bibitem{hu2017} Hu, W.; Miyato, T.; Tokui, S.; Matsumoto, E.; and Sugiyama, M. 2017. Learning discrete representations via information maximizing self-augmented training. In \emph{International Conference on Machine Learning}, 1558--1567.
+\bibitem{huang2020} Huang, J.; Gong, S.; and Zhu, X. 2020. Deep semantic clustering by partition confidence maximisation. In \emph{Proceedings of the IEEE Conference on Computer Vision and Pattern Recognition}, 8849--8858.
+\bibitem{ke2023a} Ke, G.; Chao, G.; Wang, X.; Xu, C.; Zhu, Y.; and Yu, Y. 2023a. A Clustering-guided Contrastive Fusion for Multi-view Representation Learning. \emph{IEEE Transactions on Circuits and Systems for Video Technology}.
+\bibitem{ke2023b} Ke, G.; Yu, Y.; Chao, G.; Wang, X.; Xu, C.; and He, S. 2023b. Disentangling Multi-view Representations Beyond Inductive Bias. In \emph{Proceedings of the 31st ACM International Conference on Multimedia}, 2582--2590.
+\bibitem{li2014} Li, S.-Y.; Jiang, Y.; and Zhou, Z.-H. 2014. Partial multi-view clustering. In \emph{Proceedings of the AAAI Conference on Artificial Intelligence}, 1968--1974.
+\bibitem{lin2021} Lin, Y.; Gou, Y.; Liu, Z.; Li, B.; Lv, J.; and Peng, X. 2021. Completer: Incomplete multi-view clustering via contrastive prediction. In \emph{Proceedings of the IEEE Conference on Computer Vision and Pattern Recognition}, 11174--11183.
+\bibitem{liu2019} Liu, X.; Zhu, X.; Li, M.; Wang, L.; Zhu, E.; Liu, T.; Kloft, M.; Shen, D.; Yin, J.; and Gao, W. 2019. Multiple kernel k-means with incomplete kernels. \emph{IEEE Transactions on Pattern Analysis and Machine Intelligence}, 42(5): 1191--1204.
+\bibitem{nair2010} Nair, V.; and Hinton, G. E. 2010. Rectified linear units improve restricted boltzmann machines. In \emph{International Conference on Machine Learning}, 807--814.
+\bibitem{salehi2020} Salehi, A.; and Davulcu, H. 2020. Graph attention autoencoders. In \emph{International Conference on Tools with Artificial Intelligence (ICTAI)}, 989--996.
+\bibitem{scarselli2008} Scarselli, F.; Gori, M.; Tsoi, A. C.; Hagenbuchner, M.; and Monfardini, G. 2008. The graph neural network model. \emph{IEEE Transactions on Neural Networks}, 20(1): 61--80.
+\bibitem{shao2015} Shao, W.; He, L.; and Yu, P. S. 2015. Multiple Incomplete Views Clustering via Weighted Nonnegative Matrix Factorization with $L_{2,1}$ Regularization. In \emph{Lecture Notes in Computer Science}, 318--334.
+\bibitem{tang2022} Tang, H.; and Liu, Y. 2022. Deep safe incomplete multi-view clustering: Theorem and algorithm. In \emph{International Conference on Machine Learning}, 21090--21110.
+\bibitem{trosten2021} Trosten, D. J.; Lokse, S.; Jenssen, R.; and Kampffmeyer, M. 2021. Reconsidering representation alignment for multi-view clustering. In \emph{Proceedings of the IEEE Conference on Computer Vision and Pattern Recognition}, 1255--1265.
+\bibitem{vaswani2017} Vaswani, A.; Shazeer, N.; Parmar, N.; Uszkoreit, J.; Jones, L.; Gomez, A. N.; Kaiser, L.; and Polosukhin, I. 2017. Attention is all you need. In \emph{Neural Information Processing Systems}, 6000--6010.
+\bibitem{wang2019} Wang, C.; Pan, S.; Hu, R.; Long, G.; Jiang, J.; and Zhang, C. 2019. Attributed graph clustering: A deep attentional embedding approach. In \emph{International Joint Conference on Artificial Intelligence}, 3670--3676.
+\bibitem{wang2022} Wang, S.; Chen, Y.; Yi, S.; and Chao, G. 2022. Frobenius norm-regularized robust graph learning for multi-view subspace clustering. \emph{Applied Intelligence}, 52(13): 14935--14948.
+\bibitem{wen2021} Wen, J.; Wu, Z.; Zhang, Z.; Fei, L.; Zhang, B.; and Xu, Y. 2021. Structural deep incomplete multi-view clustering network. In \emph{Proceedings of the ACM International Conference on Information \& Knowledge Management}, 3538--3542.
+\bibitem{wen2023survey} Wen, J.; Zhang, Z.; Fei, L.; Zhang, B.; Xu, Y.; Zhang, Z.; and Li, J. 2023. A survey on incomplete multiview clustering. \emph{IEEE Transactions on Systems, Man, and Cybernetics: Systems}, 53(2): 1136--1149.
+\bibitem{xie2016} Xie, J.; Girshick, R.; and Farhadi, A. 2016. Unsupervised deep embedding for clustering analysis. In \emph{International Conference on Machine Learning}, 478--487.
+\bibitem{xu2015} Xu, C.; Tao, D.; and Xu, C. 2015. Multi-view learning with incomplete views. \emph{IEEE Transactions on Image Processing}, 24(12): 5812--5825.
+\bibitem{xu2022} Xu, J.; Li, C.; Ren, Y.; Peng, L.; Mo, Y.; Shi, X.; and Zhu, X. 2022. Deep incomplete multi-View clustering via mining cluster complementarity. In \emph{Proceedings of the AAAI Conference on Artificial Intelligence}, 8761--8769.
+\bibitem{yang2018} Yang, Y.; and Wang, H. 2018. Multi-view clustering: A survey. \emph{Big Data Mining and Analytics}, 1(2): 83--107.
+\bibitem{ye2017} Ye, Y.; Liu, X.; Liu, Q.; and Yin, J. 2017. Consensus kernel-means clustering for incomplete multiview data. \emph{Computational Intelligence and Neuroscience}, 2017: 1--11.
+\bibitem{zhou2020} Zhou, R.; and Shen, Y.-D. 2020. End-to-end adversarial-attention network for multi-modal clustering. In \emph{Proceedings of the IEEE Conference on Computer Vision and Pattern Recognition}, 14619--14628.
+\bibitem{zhou2019} Zhou, W.; Wang, H.; and Yang, Y. 2019. Consensus graph learning for incomplete multi-view clustering. In \emph{Lecture Notes in Computer Science}, 529--540.
+\end{thebibliography}
+
+\appendix
+\section{数据集统计}
+\begin{table}[!htbp]
+\centering
+\caption{五个数据集的统计信息。}
+\label{tab:t3}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{lcccc}
+\toprule
+数据集 & 样本数 & 类别数 & 视图数 & 维度\\
+\midrule
+HandWritten & 2000 & 10 & 2 & 76, 64\\
+Scene-15 & 4485 & 15 & 2 & 59, 40\\
+LandUse-21 & 2100 & 21 & 2 & 59, 40\\
+MSRC-V1 & 210 & 7 & 2 & 576, 512\\
+NoisyMNIST & 10000 & 10 & 2 & 784, 784\\
+\bottomrule
+\end{tabular}}%
+\end{table}
+
+\section{补充可视化}
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.55\linewidth]{fig8.png}
+\caption{缺失率 0.3 的 MSRC-V1 上不同训练 epoch 学到的潜在表示的 t-SNE 可视化。}
+\label{fig:f8}
+\end{figure}
+
+\begin{figure*}[!htbp]
+\centering
+\includegraphics[width=0.8\linewidth]{fig9.png}
+\caption{缺失率 0.3 的 MSRC-V1 上不同方法学到的潜在表示的 t-SNE 可视化。}
+\label{fig:f9}
+\end{figure*}
+
+\section{详细实验结果}
+应当注意，当运行多次实验计算标准差时，发现不同方法使用了不同的实验设置：一些方法（如 Completer 等）采用固定模型随机性与随机缺失数据的策略，另一些方法采用每次初始化模型不同、输入同一批缺失数据的策略。为公平起见，采用后者，并将所有对比方法重置为后者设置进行实验。由于篇幅限制，正文仅给出实验结果的平均值，此处补充完整实验结果：每个数据集运行五次计算标准差，完整结果如表~\ref{tab:t4} 所示。
+
+\begin{table*}[!htbp]
+\centering
+\caption{五个数据集上的聚类结果，加粗与下划线分别表示最佳与次佳结果。“$-$”表示因违反非负约束而结果不可用。}
+\label{tab:t4}
+\small
+\setlength{\tabcolsep}{2.5pt}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{llcccccc}
+\toprule
+\multirow{2}{*}{数据集} & \multirow{2}{*}{方法}
+ & \multicolumn{3}{c}{完整} & \multicolumn{3}{c}{不完整（30\% 缺失）}\\
+\cmidrule(lr){3-5}\cmidrule(lr){6-8}
+ & & ACC & NMI & ARI & ACC & NMI & ARI\\
+\midrule
+\multirow{9}{*}{MSRC-V1}
+& BSV & 63.43$\pm$2.09 & 53.80$\pm$1.52 & 44.46$\pm$2.01 & 60.19$\pm$4.54 & 50.10$\pm$2.43 & 37.58$\pm$3.80\\
+& Concat & 67.33$\pm$2.81 & 58.72$\pm$2.06 & 49.49$\pm$2.19 & 60.00$\pm$7.72 & 49.22$\pm$4.84 & 36.98$\pm$6.22\\
+& PVC & 70.67$\pm$2.15 & 63.19$\pm$3.43 & 54.43$\pm$3.69 & 50.10$\pm$2.92 & 44.44$\pm$1.58 & 29.06$\pm$1.85\\
+& MIC & 74.57$\pm$2.37 & 65.29$\pm$1.73 & 57.88$\pm$2.20 & 68.29$\pm$5.34 & 59.45$\pm$2.60 & 49.05$\pm$3.73\\
+& DAIMC & 78.76$\pm$5.33 & 69.32$\pm$2.81 & 62.73$\pm$4.06 & 76.76$\pm$6.37 & 68.51$\pm$1.43 & 60.82$\pm$4.02\\
+& Completer & 74.19$\pm$2.70 & 62.55$\pm$2.21 & 53.40$\pm$2.52 & 71.24$\pm$6.27 & 61.93$\pm$3.98 & 52.09$\pm$5.69\\
+& DSIMVC & 47.14$\pm$3.33 & 39.53$\pm$1.31 & 25.09$\pm$2.48 & 48.10$\pm$3.19 & 39.02$\pm$1.95 & 24.52$\pm$2.69\\
+& DIMVC & 77.05$\pm$5.80 & 70.82$\pm$4.06 & 63.22$\pm$5.98 & 73.43$\pm$5.47 & 63.38$\pm$4.56 & 55.24$\pm$6.57\\
+& ICMVC & 89.24$\pm$0.77 & 79.94$\pm$1.05 & 77.50$\pm$1.35 & 87.72$\pm$0.47 & 76.97$\pm$0.88 & 74.03$\pm$1.06\\
+\midrule
+\multirow{9}{*}{Scene-15}
+& BSV & 26.88$\pm$1.22 & 25.38$\pm$1.18 & 11.47$\pm$0.52 & 26.47$\pm$1.18 & 23.54$\pm$0.37 & 9.30$\pm$0.55\\
+& Concat & 28.93$\pm$0.50 & 28.11$\pm$0.99 & 12.85$\pm$0.28 & 26.78$\pm$0.60 & 25.06$\pm$0.32 & 10.42$\pm$0.24\\
+& PVC & 30.39$\pm$0.70 & 32.76$\pm$0.68 & 15.67$\pm$0.58 & 29.51$\pm$0.63 & 27.90$\pm$0.14 & 13.62$\pm$0.35\\
+& MIC & 33.09$\pm$1.10 & 32.75$\pm$1.41 & 16.51$\pm$0.83 & 28.32$\pm$0.85 & 28.18$\pm$0.97 & 12.28$\pm$0.88\\
+& DAIMC & 29.08$\pm$1.13 & 26.20$\pm$0.90 & 12.47$\pm$0.63 & 26.49$\pm$1.29 & 22.25$\pm$0.72 & 10.40$\pm$0.36\\
+& Completer & 33.55$\pm$1.55 & 31.84$\pm$1.09 & 18.18$\pm$0.79 & 31.90$\pm$1.31 & 30.24$\pm$0.51 & 17.12$\pm$0.74\\
+& DSIMVC & 19.95$\pm$0.65 & 17.63$\pm$0.15 & 7.95$\pm$0.23 & 19.78$\pm$0.13 & 17.44$\pm$0.12 & 7.82$\pm$0.17\\
+& DIMVC & 27.92$\pm$1.57 & 23.45$\pm$0.89 & 12.91$\pm$0.94 & 28.26$\pm$0.93 & 22.73$\pm$0.54 & 12.82$\pm$1.23\\
+& ICMVC & 38.29$\pm$1.75 & 36.13$\pm$0.49 & 21.60$\pm$0.94 & 36.20$\pm$1.47 & 34.21$\pm$0.52 & 19.69$\pm$0.86\\
+\midrule
+\multirow{9}{*}{LandUse-21}
+& BSV & 19.70$\pm$1.34 & 22.46$\pm$0.93 & 6.40$\pm$0.74 & 18.53$\pm$1.11 & 20.89$\pm$1.43 & 5.17$\pm$1.00\\
+& Concat & 19.24$\pm$1.54 & 24.11$\pm$2.07 & 6.91$\pm$1.36 & 17.38$\pm$0.46 & 21.36$\pm$0.90 & 5.34$\pm$0.35\\
+& PVC & 26.93$\pm$0.40 & 31.40$\pm$0.73 & 12.60$\pm$0.20 & 24.80$\pm$1.05 & 28.04$\pm$1.18 & 10.64$\pm$0.63\\
+& MIC & 22.95$\pm$1.15 & 28.86$\pm$1.09 & 9.41$\pm$0.45 & 21.90$\pm$1.27 & 25.79$\pm$1.05 & 7.81$\pm$0.73\\
+& DAIMC & 24.33$\pm$1.30 & 29.25$\pm$1.71 & 10.44$\pm$1.02 & 22.84$\pm$0.80 & 25.93$\pm$1.17 & 8.47$\pm$0.65\\
+& Completer & 25.32$\pm$0.86 & 30.28$\pm$0.61 & 10.32$\pm$0.90 & 24.09$\pm$0.97 & 31.24$\pm$1.58 & 7.35$\pm$1.08\\
+& DSIMVC & 19.70$\pm$0.76 & 21.39$\pm$0.55 & 6.67$\pm$0.23 & 18.87$\pm$0.34 & 19.91$\pm$0.55 & 6.01$\pm$0.29\\
+& DIMVC & 24.27$\pm$1.22 & 31.32$\pm$1.06 & 11.56$\pm$0.70 & 23.70$\pm$1.50 & 29.14$\pm$1.28 & 10.05$\pm$1.30\\
+& ICMVC & 27.76$\pm$0.97 & 31.57$\pm$1.08 & 14.50$\pm$0.68 & 26.94$\pm$0.46 & 29.67$\pm$1.14 & 12.92$\pm$0.26\\
+\midrule
+\multirow{9}{*}{Handwritten}
+& BSV & 70.03$\pm$5.33 & 69.99$\pm$2.56 & 59.40$\pm$4.42 & 66.01$\pm$8.04 & 60.24$\pm$4.72 & 46.60$\pm$7.65\\
+& Concat & 73.20$\pm$8.43 & 71.82$\pm$4.99 & 62.70$\pm$7.81 & 66.51$\pm$4.92 & 63.15$\pm$3.41 & 50.52$\pm$4.02\\
+& PVC\\
+& MIC\\
+& DAIMC\\
+& Completer & 76.10$\pm$3.25 & 77.56$\pm$3.05 & 61.94$\pm$6.96 & 76.61$\pm$4.89 & 77.84$\pm$1.54 & 63.16$\pm$6.04\\
+& DSIMVC & 74.79$\pm$3.15 & 71.48$\pm$2.16 & 61.95$\pm$3.59 & 73.05$\pm$3.81 & 69.64$\pm$1.99 & 60.16$\pm$3.28\\
+& DIMVC & 61.81$\pm$4.69 & 63.48$\pm$3.96 & 48.45$\pm$5.74 & 53.28$\pm$4.84 & 50.29$\pm$7.82 & 36.71$\pm$7.92\\
+& ICMVC & 84.95$\pm$1.31 & 83.62$\pm$1.72 & 78.01$\pm$2.28 & 82.34$\pm$1.62 & 80.24$\pm$1.58 & 73.22$\pm$2.41\\
+\midrule
+\multirow{9}{*}{NoisyMNIST}
+& BSV & 54.40$\pm$2.31 & 48.49$\pm$1.33 & 37.12$\pm$2.06 & 51.96$\pm$5.11 & 46.98$\pm$1.40 & 35.07$\pm$2.69\\
+& Concat & 44.56$\pm$3.90 & 46.64$\pm$2.22 & 31.83$\pm$2.73 & 45.17$\pm$4.38 & 46.20$\pm$1.55 & 31.98$\pm$2.71\\
+& PVC & 40.83$\pm$1.24 & 35.50$\pm$0.46 & 23.00$\pm$0.48 & 45.32$\pm$2.30 & 35.19$\pm$1.29 & 24.03$\pm$1.15\\
+& MIC & 32.79$\pm$1.65 & 31.91$\pm$0.74 & 16.02$\pm$0.68 & 29.26$\pm$1.25 & 28.84$\pm$1.37 & 12.76$\pm$0.68\\
+& DAIMC & 39.68$\pm$0.67 & 37.11$\pm$0.49 & 24.95$\pm$0.35 & 39.67$\pm$1.94 & 33.79$\pm$1.37 & 22.60$\pm$1.40\\
+& Completer & 81.82$\pm$11.02 & 82.44$\pm$4.27 & 74.76$\pm$10.83 & 79.96$\pm$2.23 & 80.08$\pm$1.13 & 73.57$\pm$2.52\\
+& DSIMVC & 85.59$\pm$8.27 & 80.10$\pm$7.40 & 76.51$\pm$10.38 & 73.83$\pm$4.62 & 67.25$\pm$2.65 & 60.06$\pm$4.22\\
+& DIMVC & 51.38$\pm$12.03 & 52.66$\pm$13.89 & 38.65$\pm$13.13 & 57.30$\pm$6.23 & 55.89$\pm$8.44 & 44.11$\pm$9.13\\
+& ICMVC & 97.94$\pm$0.05 & 94.57$\pm$0.12 & 95.51$\pm$0.11 & 96.82$\pm$0.11 & 91.96$\pm$0.21 & 93.13$\pm$0.23\\
+\bottomrule
+\end{tabular}}%
+\end{table*}
+
+\begin{figure*}[!htbp]
+\centering
+\includegraphics[width=0.9\linewidth]{fig10.png}
+\caption{其他数据集上随缺失率增加的性能误差带图。}
+\label{fig:f10}
+\end{figure*}
+
+\end{document}

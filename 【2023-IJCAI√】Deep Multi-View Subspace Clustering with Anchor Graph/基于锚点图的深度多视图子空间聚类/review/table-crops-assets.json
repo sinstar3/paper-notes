@@ -1,0 +1,53 @@
+{
+  "source_pdf": "Deep Multi-View Subspace Clustering with Anchor.pdf",
+  "source_sha256": "016f7bc18018a8aff97a6b8f09c851db3f2e02d6a22a46bafe2605f168f1910a",
+  "coordinate_system": "displayed-page PDF points, one-based page numbers",
+  "scale": 4.0,
+  "assets": [
+    {
+      "file": "original-table-1.png",
+      "page": 5,
+      "bbox": [
+        318,
+        403,
+        555,
+        521
+      ],
+      "label": "Table 1",
+      "description": "The statistics of experimental datasets.",
+      "width": 948,
+      "height": 472,
+      "sha256": "5fb9733765da666a398b23ad71ad4d8fa881e8fe3f581a355e650a0b528dc690"
+    },
+    {
+      "file": "original-table-2.png",
+      "page": 6,
+      "bbox": [
+        54,
+        52,
+        558,
+        322
+      ],
+      "label": "Table 2",
+      "description": "Results of all methods on six datasets (ACC/NMI/ARI).",
+      "width": 2016,
+      "height": 1080,
+      "sha256": "56b4d8e06fca74f23b5614187230378e636e82d1332bbe2cb537041f6b1c7c6d"
+    },
+    {
+      "file": "original-table-3.png",
+      "page": 6,
+      "bbox": [
+        103,
+        328,
+        502,
+        422
+      ],
+      "label": "Table 3",
+      "description": "Ablation studies on DMCAG.",
+      "width": 1596,
+      "height": 376,
+      "sha256": "be6716df715e8002c20888d29692fb7d32c368044da4199e9a19cdbe8502bc10"
+    }
+  ]
+}

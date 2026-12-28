@@ -1,0 +1,1117 @@
+% !TEX program = xelatex
+\documentclass[UTF8,twocolumn]{ctexart}
+\usepackage[a4paper,margin=2.5cm]{geometry}
+\usepackage{amsmath,amssymb,amsfonts,amsthm,mathtools}
+\usepackage{graphicx}
+\usepackage{adjustbox}
+\usepackage{booktabs,array,multirow,tabularx}
+\usepackage{algorithm}
+\usepackage{algorithmicx}
+\usepackage{algpseudocode}
+\usepackage[normalem]{ulem}
+\usepackage{float}
+\usepackage{rotating}
+\usepackage[hidelinks]{hyperref}
+\setlength\emergencystretch{12em}
+
+\graphicspath{{images/}}
+
+\newtheorem{definition}{定义}
+\newtheorem{theorem}{定理}
+\newtheorem{proposition}{命题}
+\newtheorem{corollary}{推论}
+\newtheorem{lemma}{引理}
+\newtheorem{assumption}{假设}
+\theoremstyle{remark}
+\newtheorem*{remark}{注}
+
+\title{基于鲁棒子空间学习的正交非负Tucker分解不完备多视图聚类}
+\author{Jingfeng Su, Hangjun Che, You Zhao, Deqiang Ouyang\\[1mm] Xing He, Man-Fai Leung, Shiping Wen}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+不完备多视图聚类（incomplete multiview clustering, IMVC）近年来受到广泛关注，其目标是对存在数据缺失的样本进行补全与划分。现有的大多数 IMVC 方法利用矩阵分解获得低维表示以执行聚类任务。然而，这些方法往往忽略跨视图的高阶关系，且所得表示缺乏判别性。针对上述问题，本文提出一种基于正交非负 Tucker 分解（orthogonal nonnegative Tucker decomposition, ONTD）的 IMVC 方法，命名为 SONTDML。具体而言，首先利用不完备子空间学习获得鲁棒的自表达表示；其次，对堆叠的自表达张量施加张量核范数约束以保持低秩性质；同时，对自表达张量进行 Tucker 分解，并对两个因子矩阵的 Kronecker 积施加正交约束，从而获得具有判别性的低维表示；随后设计迭代算法求解所提模型，并从理论上分析其计算复杂度与收敛性。在七个基准数据集上、不同缺失率下进行的大量实验验证了所提 SONTDML 相对于若干先进方法的有效性与优越性。
+\end{abstract}
+
+\noindent\textbf{关键词（Index Terms）：}不完备多视图聚类，正交非负 Tucker 分解，自表达学习，张量核范数。
+
+\section*{符号表（NOMENCLATURE）}
+\addcontentsline{toc}{section}{符号表}
+
+\noindent$\|\cdot\|_F$：Frobenius 范数，$\|A\|_F=\sqrt{\sum_{i,j}A_{i,j}^2}$。\\
+\noindent$\|\cdot\|_{2,1}$：$l_{2,1}$ 范数，$\|A\|_{2,1}=\sum_j\|A_{(:,j)}\|_2$。\\
+\noindent$\|\cdot\|_{\circledast}$：核范数，即奇异值之和。\\
+\noindent$A\otimes B$：$A$ 与 $B$ 的 Kronecker 积。\\
+\noindent$A\odot B$：$A$ 与 $B$ 的 Hadamard 积。\\
+\noindent$N$：样本总数。\quad $H$：视图总数。\\
+\noindent$d_h$：第 $h$ 个视图的特征维度。\quad $N_h$：第 $h$ 个视图中缺失样本的数量。\\
+\noindent$A^{(h)}\in\mathbb{R}^{d_h\times N_h}$：第 $h$ 个视图的补全数据矩阵。\\
+\noindent$P^{(h)}\in\mathbb{R}^{N_h\times N}$：第 $h$ 个视图的索引矩阵。\\
+\noindent$Z^{(h)}\in\mathbb{R}^{N\times N}$：第 $h$ 个视图的自表达矩阵。\\
+\noindent$E^{(h)}\in\mathbb{R}^{d_h\times N}$：第 $h$ 个视图的重构误差矩阵。\\
+\noindent$S^{(h)}\in\mathbb{R}^{N\times N}$：第 $h$ 个视图的相似度矩阵。\\
+\noindent$G\in\mathbb{R}^{m_1\times m_2\times m_3}$：Tucker 分解的核心张量。\\
+\noindent$U\in\mathbb{R}^{N\times m_1}$、$V\in\mathbb{R}^{N\times m_2}$、$W\in\mathbb{R}^{H\times m_3}$：Tucker 分解的三个因子矩阵。
+
+\section{引言}
+
+随着多模态与异质数据的广泛普及，多视图聚类（multiview clustering, MVC）近年来吸引了大量关注。与传统的单视图聚类方法\cite{ref1}相比，MVC 能够利用来自多个视图的互补信息与一致性信息。文献\cite{ref2}提出了一种融合多视图学习、k-means 与离散聚类标签的框架。为克服数据低维投影造成的信息压缩，Zhang 等\cite{ref3}提出了一种基于张量的协同嵌入学习（collaborative embedding learning via tensor, CELT）方法，通过同时学习源自原始空间的视图内亲和图来缓解该问题。Xu 等\cite{ref4}提出了一种突破传统多视图图结构局限、直接挖掘高阶相关性的新方法。Zhang 等\cite{ref5}设计了多视图嵌入模块与一致性质心模块以提升聚类质量。
+
+现有大多数 MVC 方法假设每个视图中所有样本均可用\cite{ref6,ref7,ref8}。然而，在实际应用中，由于人为因素、传感器故障或设备失灵，数据不完备是不可避免的。缺失样本会导致严重的信息损失，使传统 MVC 方法难以从不完备多视图数据中有效学习潜在的聚类结构\cite{ref9}。这一问题对不完备多视图聚类（IMVC）提出了重大挑战\cite{ref10,ref11,ref12,ref13,ref14}。
+
+近年来，IMVC 受到越来越多的关注，大量方法被提出以应对不完备观测带来的挑战，并在各类基准数据集上取得了有前景的聚类性能\cite{ref15,ref16,ref17,ref18,ref19,ref20,ref21}。现有的 IMVC 方法大致可分为三类：基于核的方法、基于子空间的方法以及基于非负矩阵分解（nonnegative matrix factorization, NMF）的方法。
+
+基于核的方法通过在被变换到高维特征空间中挖掘样本间的非线性关系来处理 IMVC。具体而言，每个视图被变换为一个不完备核矩阵，在此基础上学习用于聚类的一致性表示。Zhang 等\cite{ref15}将核学习引入不完备子空间聚类框架，并采用低秩正则化捕获观测样本与缺失样本之间的潜在相关性。Wu 等\cite{ref16}进一步提出一种核张量框架以刻画跨视图依赖关系。
+
+基于子空间的方法因其在揭示数据潜在低维结构方面的有效性，成为 IMVC 中研究最广泛的类别之一。通过利用自表达性质与子空间结构，这类方法能够有效整合来自不完备视图的互补信息，并学习有判别力的一致性表示。例如，Zhong 与 Pun\cite{ref17}在一个统一框架内联合优化相似度图学习、拉普拉斯嵌入与离散簇指示学习。Deng 等\cite{ref18}进一步将图正则化引入一致性表示学习，以保留数据的内在几何结构并提升聚类性能。
+
+基于 NMF 的方法是 IMVC 的一类经典方法，在处理不完备多视图数据方面展现出良好的性能。例如，Shao 等\cite{ref19}提出了一种基于加权 NMF 的 IMVC 框架以应对视图缺失问题。Liu 等\cite{ref20}将 NMF 与低秩张量整合到一个统一框架中，获得了鲁棒且有竞争力的聚类性能。Wen 等\cite{ref21}提出了一种具有自适应特征加权的矩阵分解方法，以增强判别性表示学习。
+
+尽管现有 IMVC 方法取得了显著进展，仍有若干挑战尚未解决。第一，大多数方法通过对齐约束（如 $\sum_{i,j=1}^{H}\|Z^{(i)}-Z^{(j)}\|_F^2$）强制跨视图一致性，无法充分捕获不同视图之间的高阶相关性。第二，现有方法大多采用 Frobenius 范数 $\|\cdot\|_F$ 建模重构误差，然而众所周知 Frobenius 范数对异常值与复杂污染敏感，限制了所学表示的鲁棒性。第三，现有方法往往不够重视提升子空间表示的判别能力，这可能对最终聚类结果的质量产生负面影响。
+
+为解决上述挑战，本文提出一种新颖的 IMVC 框架 SONTDML，将子空间学习、正交非负 Tucker 分解与流形学习无缝集成于一个统一框架中。进一步地，对自表达张量 $Z$ 实施 Tucker 分解，以显式建模多视图之间的高阶相关性；通过联合利用核心张量 $G$ 与因子矩阵 $V$，学习一致性表示。为保持张量的内在低秩结构，将张量核范数 $\|Z\|_{\circledast}$ 作为正则项引入。此外，引入 $l_{2,1}$ 范数以提升对噪声与异常值的鲁棒性，并施加正交约束以增强所学表示的判别能力。所提 SONTDML 的整体框架如图~\ref{fig:fig1}~所示。
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.75\linewidth]{fig1.png}
+\caption{所提 SONTDML 的整体框架。第一步表示对原始不完备数据进行收集与补全；随后对恢复的数据进行自表达学习，得到自表达张量。在自表达张量上执行正交非负 Tucker 分解（ONTD），以寻求唯一的低维表示，并对自表达张量施加张量核范数约束，以捕获不同视图的高阶相关性。从核心张量 $G$ 到因子矩阵 $V$ 的线性映射得到原始数据的低维表示 $VG_{(2)}$。为获得内在几何关系，在 $VG_{(2)}$ 上应用图拉普拉斯学习，其中 $S^{*}$ 表示基于 $\{S^{(1)},S^{(2)},\ldots,S^{(H)}\}$ 的融合图结构。最后，在 $VG_{(2)}$ 上执行 K-means 以获得聚类结果。}
+\label{fig:fig1}
+\end{figure}
+
+综上，本文主要贡献如下：
+\begin{enumerate}
+\item 提出了一种新的 IMVC 框架（SONTDML），通过挖掘视图间的高阶关系获得具有判别性的表示。
+\item 通过子空间学习获得每个视图的自表达矩阵，并将其堆叠为自表达张量；施加张量核范数以保持低秩性质，从而增强表示的鲁棒性。
+\item 为获得判别性更强的低维表示，对 Tucker 因子矩阵的 Kronecker 积施加了一种新的正交约束。
+\end{enumerate}
+
+本文其余部分组织如下：第 \ref{sec:notation} 节介绍符号与相关工作；第 \ref{sec:method} 节描述所提 SONTDML 模型，第 \ref{sec:opt} 节介绍优化过程；第 \ref{sec:exp} 节给出实验结果与分析；第 \ref{sec:conc} 节给出结论。
+
+\section{符号与相关工作}
+\label{sec:notation}
+
+\subsection{符号与预备知识}
+
+本节介绍全文使用的符号与定义。
+
+\begin{definition}[（文献\cite{ref22}）Mode-$n$ 展开]
+对于张量 $\mathcal{A}\in\mathbb{R}^{I_1\cdots I_N}$，其沿第 $n$ 个模式的矩阵表示为 $\mathcal{A}_{(n)}\in\mathbb{R}^{I_n\times I_1I_2\cdots I_{n-1}I_{n+1}\cdots I_N}$。
+\end{definition}
+
+\begin{definition}[（文献\cite{ref22}）Mode-$n$ 积]
+张量 $\mathcal{A}\in\mathbb{R}^{I_1\times I_2\times\cdots\times I_N}$ 与矩阵 $B\in\mathbb{R}^{J\times I_n}$ 的 mode-$n$ 积定义为
+$X=\mathcal{A}\times_n B\in\mathbb{R}^{I_1\times\cdots\times I_{n-1}\times J\times I_{n+1}\times\cdots\times I_N}$。
+\end{definition}
+
+\begin{definition}[（文献\cite{ref23}）张量核范数]
+对于张量 $\mathcal{A}\in\mathbb{R}^{I_1\times I_2\times I_3}$，其核范数定义如下：
+\begin{equation}
+\label{eq:cTn}
+\adjustbox{max width=\linewidth}{$\displaystyle
+\|\mathcal{A}\|_{\circledast}=\sum_{i=1}^{I_3}\|\mathcal{A}^{(i)}\|_{\circledast}
+=\sum_{i=1}^{I_3}\sum_{j=1}^{\min(I_1,I_2)}\sigma_j\!\left(\mathcal{A}^{(i)}\right),
+$}
+\end{equation}
+其中 $\mathcal{A}^{(i)}$ 是张量 $\mathcal{A}$ 沿第三维（频域）的第 $i$ 个切片，$\sigma_j(\mathcal{A}^{(i)})$ 是 $\mathcal{A}^{(i)}$ 的第 $j$ 大奇异值。
+\end{definition}
+
+\begin{definition}[（文献\cite{ref23}）T-SVD]
+对于 $\mathcal{A}\in\mathbb{R}^{I_1\times I_2\times I_3}$，其张量奇异值分解（tensor-SVD, T-SVD）为
+\begin{equation}
+\adjustbox{max width=\linewidth}{$\displaystyle
+\mathcal{A}=\mathcal{U}*\mathcal{S}*\mathcal{V}^{T},
+$}
+\end{equation}
+其中 $\mathcal{U}\in\mathbb{R}^{I_1\times I_1\times I_3}$ 与 $\mathcal{V}\in\mathbb{R}^{I_2\times I_2\times I_3}$ 为正交张量，$\mathcal{S}\in\mathbb{R}^{I_1\times I_2\times I_3}$ 为矩形对角张量，$*$ 表示 t-乘积：$\mathcal{A}*\mathcal{B}=\mathrm{fold}(\mathrm{bcirc}(\mathcal{A})\,\mathrm{bvec}(\mathcal{B}))$。
+\end{definition}
+
+其他基本符号已在符号表中汇总。
+
+\subsection{自表达学习}
+
+自表达学习旨在将每个样本表示为其他样本的线性组合，从而捕获数据的潜在子空间结构。给定完备的多视图数据集 $\{\bar{X}^{(1)},\ldots,\bar{X}^{(H)}\}\in\mathbb{R}^{d_h\times N}$，其中 $N$ 为样本数，$d_h$ 为第 $h$ 个视图的特征维度，多视图子空间聚类可表述为
+\begin{equation}
+\label{eq:c1}
+\adjustbox{max width=\linewidth}{$\displaystyle
+\begin{aligned}
+\min_{Z^{(h)},E^{(h)}}\ &\sum_{h=1}^{H}\Psi\!\left(Z^{(h)}\right)+\omega\,\Omega\!\left(E^{(h)}\right)\\
+\mathrm{s.t.}\ &\bar{X}^{(h)}=\bar{X}^{(h)}Z^{(h)}+E^{(h)}.
+\end{aligned}
+$}
+\end{equation}
+其中 $Z^{(h)}\in\mathbb{R}^{N\times N}$ 表示第 $h$ 个视图的表达矩阵，$E^{(h)}\in\mathbb{R}^{d_h\times N}$ 表示重构误差矩阵。$\Psi(\cdot)$ 与 $\Omega(\cdot)$ 分别表示施加于 $Z^{(h)}$ 与 $E^{(h)}$ 的正则化函数，$\omega$ 为权衡参数。
+
+为处理不完备多视图数据，引入索引矩阵 $P^{(h)}\in\mathbb{R}^{N_h\times N}$，其定义为
+\begin{equation}
+\adjustbox{max width=\linewidth}{$\displaystyle
+P^{(h)}_{i,j}=
+\begin{cases}
+1, & \text{若第 $i$ 个缺失实例是第 $h$ 个视图中的第 $j$ 个实例},\\
+0, & \text{否则}.
+\end{cases}
+$}
+\end{equation}
+此外，学习补全矩阵 $A^{(h)}\in\mathbb{R}^{d_h\times N_h}$ 以刻画第 $h$ 个视图中的缺失信息。通过纳入每个视图的不完备数据，问题~\eqref{eq:c1}~被改写为
+\begin{equation}
+\label{eq:c2}
+\adjustbox{max width=\linewidth}{$\displaystyle
+\begin{aligned}
+\min_{Z^{(h)},E^{(h)}}\ &\sum_{h=1}^{H}\Psi\!\left(Z^{(h)}\right)+\omega\,\Omega\!\left(E^{(h)}\right)\\
+\mathrm{s.t.}\ &X^{(h)}+A^{(h)}P^{(h)}=\left(X^{(h)}+A^{(h)}P^{(h)}\right)Z^{(h)}+E^{(h)}.
+\end{aligned}
+$}
+\end{equation}
+其中 $X^{(h)}$ 表示第 $h$ 个视图的不完备数据，其缺失项以零填充；矩阵 $A^{(h)}P^{(h)}$ 表示缺失样本的补全矩阵。
+
+\subsection{正交非负 Tucker 分解}
+
+为捕获视图间的高阶相关性与潜在结构，将非负 Tucker 分解（NTD）引入多视图数据。给定自表达张量 $\mathcal{Z}\in\mathbb{R}_+^{N\times N\times H}$ 且 $\mathcal{Z}=\Phi(Z^{(1)},Z^{(2)},\ldots,Z^{(H)})$，NTD 模型表述为
+\begin{equation}
+\label{eq:c3}
+\adjustbox{max width=\linewidth}{$\displaystyle
+\begin{aligned}
+\min_{G,U,V,W}\ &\|\mathcal{Z}-G\times_1 U\times_2 V\times_3 W\|_F^2\\
+\mathrm{s.t.}\ &G,U,V,W\geq 0.
+\end{aligned}
+$}
+\end{equation}
+其中 $U\in\mathbb{R}^{N\times m_1}$、$V\in\mathbb{R}^{N\times m_2}$、$W\in\mathbb{R}^{H\times m_3}$ 表示沿不同模式的因子矩阵，$G\in\mathbb{R}^{m_1\times m_2\times m_3}$ 为核心张量，编码不同模式之间的潜在交互。为书写方便，优化问题~\eqref{eq:c3}~可改写为
+\begin{equation}
+\label{eq:c4}
+\adjustbox{max width=\linewidth}{$\displaystyle
+\begin{aligned}
+\min_{G_{(2)},U,V,W}\ &\left\|Z_{(2)}-VG_{(2)}(W\otimes U)^T\right\|_F^2\\
+\mathrm{s.t.}\ &G_{(2)},U,V,W\geq 0,
+\end{aligned}
+$}
+\end{equation}
+其中 $Z_{(2)}$ 与 $G_{(2)}$ 分别表示 $\mathcal{Z}$ 与 $G$ 的 mode-2 展开，$W\otimes U\in\mathbb{R}^{N^2\times m_3m_1}$ 表示 $W$ 与 $U$ 的 Kronecker 积。mode-1 与 mode-3 展开可类似推导。
+
+为消除矩阵分解中的冗余并提升聚类性能，Ding 等\cite{ref24}对 NMF 的非负因子矩阵施加正交约束，提出单侧 G-正交 NMF：
+\begin{equation}
+\label{eq:c5}
+\adjustbox{max width=\linewidth}{$\displaystyle
+\min_{F\geq 0,\,G\geq 0}\ \|X-FG^T\|_F^2,\quad \mathrm{s.t.}\ G^TG=I.
+$}
+\end{equation}
+本文对 NTD 施加一种新的正交约束，表述为
+\begin{equation}
+\label{eq:c6}
+\adjustbox{max width=\linewidth}{$\displaystyle
+\begin{aligned}
+\min_{G_{(2)},U,V,W}\ &\left\|Z_{(2)}-VG_{(2)}(W\otimes U)^T\right\|_F^2\\
+\mathrm{s.t.}\ &G_{(2)},U,V,W\geq 0,\quad (W\otimes U)^T(W\otimes U)=I.
+\end{aligned}
+$}
+\end{equation}
+其中在正交约束下 $VG_{(2)}$ 具有较强的低维表示能力。具体而言，约束 $(W\otimes U)^T(W\otimes U)=I$ 意味着投影矩阵 $U$ 与 $W$ 起刚性旋转的作用。因此，所得表示 $VG_{(2)}$ 表现出增强的判别能力，有助于发现不完备多视图数据中的簇结构。
+
+\subsection{流形学习}
+
+为揭示数据的内在几何结构，通过构建捕获样本间局部关系的邻域图引入流形学习\cite{ref25}。对于多视图数据集 $\{X^{(h)}\}_{h=1}^{H}\in\mathbb{R}^{d_h\times N}$，在不同视图中为所有样本 $x_i$（$i=1,2,\ldots,N$）构建无向图，记为 $G(V,E;S^{(h)})$。每个节点 $v_i$ 对应样本 $x_i$，每条边 $e_{ij}$ 连接节点 $v_i$ 与 $v_j$。权重矩阵 $S^{(h)}\in\mathbb{R}^{N\times N}$ 用于度量每个视图中 $x_i$ 与 $x_j$ 的相似度，定义为
+\begin{equation}
+\adjustbox{max width=\linewidth}{$\displaystyle
+S^{(h)}_{ij}=
+\begin{cases}
+1, & \text{若 } x_i\in\mathcal{N}_k(x_j) \text{ 且 } x_j\in\mathcal{N}_k(x_i),\\
+0, & \text{否则},
+\end{cases}
+$}
+\end{equation}
+其中 $\mathcal{N}_k(x_i)$ 由 $x_i$ 的 $k$ 个近邻组成。
+
+随后，对各视图的相似图 $S^{(h)}$ 进行归一化与融合，$S^{*}\in\mathbb{R}^{N\times N}$ 定义为
+\begin{equation}
+\label{eq:c7}
+\adjustbox{max width=\linewidth}{$\displaystyle
+S^{*}=\frac{1}{H}\sum_{h=1}^{H}S^{(h)}.
+$}
+\end{equation}
+对新低维表示的图拉普拉斯正则化构建如下：
+\begin{equation}
+\label{eq:c8}
+\adjustbox{max width=\linewidth}{$\displaystyle
+\begin{aligned}
+f(F,S^{*})&=\frac{1}{2}\sum_{i,j=1}^{N}\|f_i-f_j\|_2^2\,S^{*}_{i,j}\\
+&=\sum_{i=1}^{N}f_i^Tf_iD_{S_{ii}}-\sum_{i,j=1}^{N}f_i^Tf_jS^{*}_{ij}\\
+&=\mathrm{Tr}\!\left(\left(VG_{(2)}\right)^T L\,VG_{(2)}\right).
+\end{aligned}
+$}
+\end{equation}
+其中 $F=VG_{(2)}\in\mathbb{R}^{N\times m_1m_3}$ 为低维矩阵，$f_i$ 与 $f_j$ 表示 $F$ 中不同的样本。$L=D_S-S^{*}$ 为拉普拉斯矩阵，用于刻画数据流形；$D_S$ 为对角矩阵，其对角元素为 $S^{*}$ 的列和，即 $D_S(i,i)=\sum_{j=1}^{N}S^{*}_{i,j}$。
+
+\section{方法}
+\label{sec:method}
+
+\subsection{SONTDML 模型}
+
+在传统子空间聚类方法中，仅对自表达张量施加低秩约束以保持高阶相关性。为进一步利用此类相关性并获得判别性更强的一致性表示，对自表示张量执行 ONTD。此外，为保留数据的内在几何结构，将图拉普拉斯正则化引入所学低维表示；为增强对噪声与异常值的鲁棒性，引入 $l_{2,1}$ 正则化。综合考虑上述因素，最终模型表述为
+\begin{equation}
+\label{eq:c9}
+\adjustbox{max width=\linewidth}{$\displaystyle
+\begin{aligned}
+\min_{\Pi}\ &\|\mathcal{Z}-G\times_1 U\times_2 V\times_3 W\|_F^2+\lambda_1\sum_{h=1}^{H}\|E^{(h)}\|_{2,1}\\
+&+\lambda_2\mathrm{Tr}\!\left(\left(VG_{(2)}\right)^T L\,VG_{(2)}\right)
++\lambda_3\sum_{h=1}^{H}\|A^{(h)}\|_F^2+\lambda_4\|\mathcal{Z}\|_{\circledast}\\
+\mathrm{s.t.}\ &X^{(h)}+A^{(h)}P^{(h)}=\left(X^{(h)}+A^{(h)}P^{(h)}\right)Z^{(h)}+E^{(h)},\\
+&\mathcal{Z}=\Phi\!\left(Z^{(1)},Z^{(2)},\ldots,Z^{(H)}\right),\\
+&(W\otimes U)^T(W\otimes U)=I,\\
+&G,U,V,W\geq 0,\\
+&Z^{(h)}\geq 0,\ \mathrm{diag}\!\left(Z^{(h)}\right)=0,\ Z^{(h)}\mathbf{1}=1.
+\end{aligned}
+$}
+\end{equation}
+其中 $\Pi=\{Z^{(h)},A^{(h)},E^{(h)},G,U,V,W\}$，$\lambda_1,\lambda_2,\lambda_3,\lambda_4$ 为超参数。
+
+在模型~\eqref{eq:c9}~中，ONTD 用于学习紧凑的低维表示；$l_{2,1}$ 范数用于提升对噪声与异常值的鲁棒性；图拉普拉斯正则化用于保留原始数据的内在几何结构；对 $A^{(h)}$ 施加 Frobenius 范数正则化项以缓解过拟合；最后一项对 $\mathcal{Z}$ 施加张量核范数以保持其潜在低秩结构。第一个约束对应自表示重构，其中索引矩阵 $P^{(h)}$ 标识缺失样本的位置，补全矩阵 $A^{(h)}P^{(h)}$ 用于恢复缺失数据，详细补全过程如图~\ref{fig:fig2}~所示。第二个约束由多视图构建自表示张量。第三个约束施加正交性以增强所学表示的判别能力。第四个约束强制核心张量与因子矩阵非负，从而得到更具可解释性的潜在表示。最后一个约束保留自表示矩阵的基本性质。
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.75\linewidth]{fig2.png}
+\caption{不完备数据补全过程的详细说明。}
+\label{fig:fig2}
+\end{figure}
+
+\section{优化算法}
+\label{sec:opt}
+
+由于模型~\eqref{eq:c9}~中非负约束与正交约束的耦合，直接求解目标函数具有挑战性。为便于优化，引入两个辅助变量
+\begin{equation}
+\adjustbox{max width=\linewidth}{$\displaystyle
+\begin{cases}
+D=Z, & \text{得到 }\|D-G\times_1 U\times_2 V\times_3 W\|_F^2,\\
+C=Z, & \text{得到 }\|C\|_{\circledast}.
+\end{cases}
+$}
+\end{equation}
+采用乘子交替方向法（alternating direction method of multipliers, ADMM）求解问题~\eqref{eq:c9}~，其增广拉格朗日函数为
+\begin{equation}
+\label{eq:c10}
+\adjustbox{max width=\linewidth}{$\displaystyle
+\begin{aligned}
+\mathcal{L}(\bar{\Pi})
+=&\ \|D-G\times_1 U\times_2 V\times_3 W\|_F^2+\lambda_4\|C\|_{\circledast}\\
+&+\sum_{h=1}^{H}\Bigg[
+\frac{\mu}{2}\Big\|Y^{(h)}-Y^{(h)}Z^{(h)}-E^{(h)}+\frac{Q_1^{(h)}}{\mu}\Big\|_F^2
++\frac{\mu}{2}\Big\|Z^{(h)}-C^{(h)}+\frac{Q_2^{(h)}}{\mu}\Big\|_F^2\\
+&\qquad\qquad\ +\frac{\mu}{2}\Big\|Z^{(h)}-D^{(h)}+\frac{Q_3^{(h)}}{\mu}\Big\|_F^2
++\lambda_1\|E^{(h)}\|_{2,1}+\lambda_3\|A^{(h)}\|_F^2\Bigg]
++\lambda_2\mathrm{Tr}\!\left(F^T L F\right)\\
+\mathrm{s.t.}\ & Z^{(h)}\geq 0,\ \mathrm{diag}\!\left(Z^{(h)}\right)=0,\ Z^{(h)}\mathbf{1}=1,\\
+& G,U,V,W\geq 0,\quad (W\otimes U)^T(W\otimes U)=I.
+\end{aligned}
+$}
+\end{equation}
+其中 $Y^{(h)}=X^{(h)}+A^{(h)}P^{(h)}$，$\bar{\Pi}=\{Z^{(h)},A^{(h)},E^{(h)},G,U,V,W,D^{(h)},C^{(h)}\}$，$F=VG_{(2)}$，$C=\Phi(C^{(1)},C^{(2)},\ldots,C^{(H)})$，$D=\Phi(D^{(1)},D^{(2)},\ldots,D^{(H)})$，$\mu$ 为惩罚参数，$Q_1^{(h)},Q_2^{(h)},Q_3^{(h)}$ 为拉格朗日乘子。
+
+\subsection{更新 $Z^{(h)}$}
+
+固定其他变量，对第 $h$ 个视图，$Z^{(h)}$ 可通过求解以下子问题得到：
+\begin{equation}
+\label{eq:c11}
+\adjustbox{max width=\linewidth}{$\displaystyle
+\begin{aligned}
+\min_{Z^{(h)}}\
+&\frac{\mu}{2}\Big\|Y^{(h)}-Y^{(h)}Z^{(h)}-E^{(h)}+\frac{Q_1^{(h)}}{\mu}\Big\|_F^2
++\frac{\mu}{2}\Big\|Z^{(h)}-D^{(h)}+\frac{Q_3^{(h)}}{\mu}\Big\|_F^2\\
+&+\frac{\mu}{2}\Big\|Z^{(h)}-C^{(h)}+\frac{Q_2^{(h)}}{\mu}\Big\|_F^2\\
+\mathrm{s.t.}\ & Z^{(h)}\geq 0,\ \mathrm{diag}\!\left(Z^{(h)}\right)=0,\ Z^{(h)}\mathbf{1}=1.
+\end{aligned}
+$}
+\end{equation}
+令 $Y^{(h)}=X^{(h)}+A^{(h)}P^{(h)}$，将问题~\eqref{eq:c11}~对 $Z^{(h)}$ 的偏导置零，得到
+\begin{equation}
+\label{eq:c12}
+\adjustbox{max width=\linewidth}{$\displaystyle
+\breve{Z}^{(h)}=\left(\mu Y^{(h)T}Y^{(h)}+2\mu I_N\right)^{-1} Z_1^{(h)},
+$}
+\end{equation}
+其中
+\begin{equation}
+\adjustbox{max width=\linewidth}{$\displaystyle
+Z_1^{(h)}=\mu Y^{(h)T}Y^{(h)}-\mu Y^{(h)T}E^{(h)}+Y^{(h)T}Q_1^{(h)}+\mu C^{(h)}+\mu D^{(h)}-Q_3^{(h)}-Q_2^{(h)}.
+$}
+\end{equation}
+进而求解以下问题获得 $Z^{(h)}$：
+\begin{equation}
+\label{eq:c13}
+\adjustbox{max width=\linewidth}{$\displaystyle
+Z^{(h)}=\arg\min_{Z^{(h)}\geq 0,\ \mathrm{diag}(Z^{(h)})=0,\ Z^{(h)}\mathbf{1}=1}\ \left\|Z^{(h)}-\breve{Z}^{(h)}\right\|_F^2.
+$}
+\end{equation}
+根据文献\cite{ref26}，问题~\eqref{eq:c13}~的最优解为
+\begin{equation}
+\label{eq:c14}
+\adjustbox{max width=\linewidth}{$\displaystyle
+Z^{(h)}_{i,j}=
+\begin{cases}
+0, & i=j,\\
+\left(\breve{Z}^{(h)}_{i,j}+\vartheta\right)_+, & i\neq j,
+\end{cases}
+$}
+\end{equation}
+其中 $(\cdot)_+$ 表示将向量或矩阵中的负元素置零并保留非负元素，$\vartheta$ 计算为
+\begin{equation}
+\label{eq:c15}
+\adjustbox{max width=\linewidth}{$\displaystyle
+\vartheta=\frac{1}{n-1}-\frac{1}{n-1}\sum_{j=1,\,j\neq i}^{n}\breve{Z}^{(h)}_{i,j}.
+$}
+\end{equation}
+
+\subsection{更新 $E^{(h)}$}
+
+固定其他变量，对第 $h$ 个视图，$E^{(h)}$ 可通过求解以下子问题得到：
+\begin{equation}
+\label{eq:c16}
+\adjustbox{max width=\linewidth}{$\displaystyle
+J\!\left(E^{(h)}\right)=\arg\min_{E^{(h)}}\ \lambda_1\|E^{(h)}\|_{2,1}+\frac{\mu}{2}\left\|E^{(h)}-E_1^{(h)}\right\|_F^2,
+$}
+\end{equation}
+其中 $E_1^{(h)}=X^{(h)}+A^{(h)}P^{(h)}-\left(X^{(h)}+A^{(h)}P^{(h)}\right)Z^{(h)}+Q_1^{(h)}/\mu$。
+
+\textbf{引理 1}（文献\cite{ref27}）：对于以下问题：
+\begin{equation}
+\label{eq:c17}
+\adjustbox{max width=\linewidth}{$\displaystyle
+\min_{E^{(h)}}\ \frac{1}{2}\left\|E^{(h)}-E_1^{(h)}\right\|_F^2+\lambda\|E^{(h)}\|_{2,1},
+$}
+\end{equation}
+假设 $E^*$ 为最优解，则 $E^*$ 的第 $i$ 列为
+\begin{equation}
+\label{eq:c18}
+\adjustbox{max width=\linewidth}{$\displaystyle
+E^*_{(:,i)}=
+\begin{cases}
+E_1^{(h)}{}_{(:,i)}-\dfrac{\lambda}{2}\left\|E_1^{(h)}{}_{(:,i)}\right\|_2, & \left\|E_1^{(h)}{}_{(:,i)}\right\|_2>\dfrac{\lambda}{2},\\[2mm]
+0, & \text{否则}.
+\end{cases}
+$}
+\end{equation}
+类似地，可根据引理 1 得到 $E^{(h)}$ 的更新。
+
+\subsection{更新 $A^{(h)}$}
+
+固定其他变量，对第 $h$ 个视图，$A^{(h)}$ 可通过求解以下子问题得到：
+\begin{equation}
+\label{eq:c19}
+\adjustbox{max width=\linewidth}{$\displaystyle
+\min_{A^{(h)}}\ \lambda_3\|A^{(h)}\|_F^2+\frac{\mu}{2}\left\|Y_1^{(h)}+A^{(h)}Y_2^{(h)}\right\|_F^2,
+$}
+\end{equation}
+其中 $Y_1^{(h)}=X^{(h)}-X^{(h)}Z^{(h)}-E^{(h)}+Q_1^{(h)}/\mu$，$Y_2^{(h)}=P^{(h)}-P^{(h)}Z^{(h)}$。将问题~\eqref{eq:c19}~的偏导置零，得到
+\begin{equation}
+\label{eq:c20}
+\adjustbox{max width=\linewidth}{$\displaystyle
+A^{(h)}=-\mu Y_1^{(h)}Y_2^{(h)T}\left[2\lambda_3 I_{N_h}+\mu Y_2^{(h)}Y_2^{(h)T}\right]^{-1}.
+$}
+\end{equation}
+
+\subsection{更新 $U$}
+
+固定其他变量，通过求解以下子问题得到 $U$ 的更新：
+\begin{equation}
+\label{eq:c21}
+\adjustbox{max width=\linewidth}{$\displaystyle
+\begin{aligned}
+\min_{U}\ &\|D-G\times_1 U\times_2 V\times_3 W\|_F^2\\
+\mathrm{s.t.}\ &(W\otimes U)^T(W\otimes U)=I,\quad U\geq 0.
+\end{aligned}
+$}
+\end{equation}
+将问题~\eqref{eq:c21}~展开为 mode-1 形式并转化为无约束问题：
+\begin{equation}
+\label{eq:c22}
+\adjustbox{max width=\linewidth}{$\displaystyle
+\begin{aligned}
+J(U)=\min_{U}\ &\left\|D_{(1)}-UG_{(1)}(W\otimes V)^T\right\|_F^2+\mathrm{Tr}\!\left(\psi_1 U^T\right)\\
+&+\beta\,\mathrm{Tr}\!\left[(W\otimes U)^T(W\otimes U)-I\right].
+\end{aligned}
+$}
+\end{equation}
+注意到
+\begin{equation}
+\adjustbox{max width=\linewidth}{$\displaystyle
+\mathrm{Tr}\!\left[(W\otimes U)^T(W\otimes U)-I\right]
+=\mathrm{Tr}(W^TW)\mathrm{Tr}(U^TU)-I.
+$}
+\end{equation}
+根据问题~\eqref{eq:c22}~的 KKT 条件 $\partial J/\partial U=0$，并结合 $\psi_1\odot U=0$，得到
+\begin{equation}
+\label{eq:c23}
+\adjustbox{max width=\linewidth}{$\displaystyle
+UG_{(1)}(W\otimes V)^T(W\otimes V)G_{(1)}^T+\beta U\,\mathrm{Tr}(W^TW)
+-D_{(1)}(W\otimes V)G_{(1)}^T=0.
+$}
+\end{equation}
+因此得到 $U$ 的更新规则：
+\begin{equation}
+\label{eq:c24}
+\adjustbox{max width=\linewidth}{$\displaystyle
+U^*_{ij}\leftarrow U_{ij}\odot
+\frac{\left[D_{(1)}(W\otimes V)G_{(1)}^T\right]_{ij}}
+{\left[UG_{(1)}(W\otimes V)^T(W\otimes V)G_{(1)}^T+\beta U\,\mathrm{Tr}(W^TW)\right]_{ij}}.
+$}
+\end{equation}
+式~\eqref{eq:c24}~的张量形式为
+\begin{equation}
+\label{eq:c25}
+\adjustbox{max width=\linewidth}{$\displaystyle
+U^*\leftarrow U\odot
+\frac{\left[D\times_2 V^T\times_3 W^T\right]_{(1)}G_{(1)}^T}
+{\left[G\times_1 U\times_2 V^TV\times_3 W^TW\right]_{(1)}G_{(1)}^T+\beta U\,\mathrm{Tr}(W^TW)}.
+$}
+\end{equation}
+
+\subsection{更新 $V$ 与 $W$}
+
+类似地，将张量 $D$ 分别沿 mode-2 与 mode-3 展开，可得 $V$ 与 $W$ 的更新规则：
+\begin{equation}
+\label{eq:c26}
+\adjustbox{max width=\linewidth}{$\displaystyle
+V^*\leftarrow V\odot
+\frac{\left[D\times_1 U^T\times_3 W^T\right]_{(2)}G_{(2)}^T+\lambda_2 S^*VG_{(2)}G_{(2)}^T}
+{\left[G\times_1 U^TU\times_2 V\times_3 W^TW\right]_{(2)}G_{(2)}^T+\lambda_2 D_SVG_{(2)}G_{(2)}^T},
+$}
+\end{equation}
+其中 $D_S$ 为度矩阵，$S^*$ 为相似度矩阵，拉普拉斯矩阵 $L=D_S-S^*$。
+\begin{equation}
+\label{eq:c27}
+\adjustbox{max width=\linewidth}{$\displaystyle
+W^*\leftarrow W\odot
+\frac{\left[D\times_1 U^T\times_2 V^T\right]_{(3)}G_{(3)}^T}
+{\left[G\times_1 U^TU\times_2 V^TV\times_3 W\right]_{(3)}G_{(3)}^T+\beta W\,\mathrm{Tr}(U^TU)}.
+$}
+\end{equation}
+
+\subsection{更新 $G$}
+
+固定其他变量，通过求解以下子问题得到 $G$ 的更新：
+\begin{equation}
+\label{eq:c28}
+\adjustbox{max width=\linewidth}{$\displaystyle
+\begin{aligned}
+\min_{G}\ &\|D-G\times_1 U\times_2 V\times_3 W\|_F^2+\lambda_2\mathrm{Tr}\!\left(F^T L F\right)\\
+\mathrm{s.t.}\ &G\geq 0,\quad F=VG_{(2)}.
+\end{aligned}
+$}
+\end{equation}
+将问题~\eqref{eq:c28}~向量化：
+\begin{equation}
+\label{eq:c29}
+\adjustbox{max width=\linewidth}{$\displaystyle
+J(\mathrm{vec}(G))=\|\mathrm{vec}(D)-T_1\mathrm{vec}(G)\|_F^2+\lambda_2\mathrm{Tr}\!\left(F^TLF\right)
++\mathrm{vec}(\psi_4)^T\mathrm{vec}(G),
+$}
+\end{equation}
+其中 $T_1=W\otimes V\otimes U$，$F=VG_{(2)}$。考虑 KKT 条件 $\partial J/\partial\,\mathrm{vec}(G)=0$ 及 $\mathrm{vec}(\psi_4)\odot\mathrm{vec}(G)=0$，得到
+\begin{equation}
+\label{eq:c30}
+\adjustbox{max width=\linewidth}{$\displaystyle
+\mathrm{vec}(G)^*_i\leftarrow \mathrm{vec}(G)_i\odot
+\frac{\left[T_1^T\mathrm{vec}(D)+\lambda_2\mathrm{vec}\!\left(G_{(2)}^TV^TS^*V\right)\right]_i}
+{\left[T_1^TT_1\mathrm{vec}(G)+\lambda_2\mathrm{vec}\!\left(D_{(2)}^TV^TD_SV\right)\right]_i}.
+$}
+\end{equation}
+式~\eqref{eq:c30}~可改写为张量形式：
+\begin{equation}
+\label{eq:c31}
+\adjustbox{max width=\linewidth}{$\displaystyle
+G^*\leftarrow G\odot
+\frac{D\times_1 U^T\times_2 V^T\times_3 W^T+\lambda_2\,G\times_2 V^TS^*V}
+{G\times_1 U^TU\times_2 V^TV\times_3 W^TW+\lambda_2\,G\times_2 V^TD_SV}.
+$}
+\end{equation}
+
+\subsection{更新 $D^{(h)}$}
+
+固定其他变量，$\{D^{(h)}\}_{h=1}^{H}$ 可通过求解以下子问题得到：
+\begin{equation}
+\label{eq:c32}
+\adjustbox{max width=\linewidth}{$\displaystyle
+\min_{D}\ \|D-K\|_F^2+\frac{\mu}{2}\left\|Z-D+\frac{Q_3}{\mu}\right\|_F^2,
+$}
+\end{equation}
+其中 $K=G\times_1 U\times_2 V\times_3 W$。为求解问题~\eqref{eq:c32}~，将所有张量向量化并令导数为零，最后重塑为 $D^*$：
+\begin{equation}
+\label{eq:c33}
+\adjustbox{max width=\linewidth}{$\displaystyle
+\begin{aligned}
+\mathrm{vec}(D^*)&=\frac{1}{2+\mu}\left(2\,\mathrm{vec}(K)+\mu\,\mathrm{vec}(Z)+\mathrm{vec}(Q_3)\right),\\
+D^*&=\mathrm{reshape}\!\left(\mathrm{vec}(D^*),[N,N,H]\right).
+\end{aligned}
+$}
+\end{equation}
+
+\subsection{更新 $C^{(h)}$}
+
+固定其他变量，$\{C^{(h)}\}_{h=1}^{H}$ 可通过求解以下子问题得到：
+\begin{equation}
+\label{eq:c34}
+\adjustbox{max width=\linewidth}{$\displaystyle
+\begin{aligned}
+\min_{C^{(h)}}\ &\lambda_4\|C\|_{\circledast}+\sum_{h=1}^{H}\frac{\mu}{2}\left\|Z^{(h)}-C^{(h)}+\frac{Q_2^{(h)}}{\mu}\right\|_F^2\\
+\Longleftrightarrow\ &\min_{C}\ \lambda_4\|C\|_{\circledast}+\frac{\mu}{2}\left\|C-Z+\frac{Q_2}{\mu}\right\|_F^2.
+\end{aligned}
+$}
+\end{equation}
+
+\textbf{引理 2}（文献\cite{ref27}）：给定两个张量 $L,M\in\mathbb{R}^{n_1\times n_2\times n_3}$ 与常数 $\eta>0$，对于以下问题：
+\begin{equation}
+\adjustbox{max width=\linewidth}{$\displaystyle
+\min_{L}\ \eta\|L\|_{\circledast}+\frac{1}{2}\|L-M\|_F^2,
+$}
+\end{equation}
+可由张量 tubal-收缩算子求解：
+\begin{equation}
+\adjustbox{max width=\linewidth}{$\displaystyle
+L=\mathcal{B}_{n_3\eta}(M)=\mathcal{U}*\mathcal{B}_{n_3\eta}(\mathcal{S})*\mathcal{V}^T,
+$}
+\end{equation}
+其中 $M=\mathcal{U}*\mathcal{S}*\mathcal{V}^T$，$\mathcal{B}_{n_3\eta}(\mathcal{S})=\mathcal{S}*\mathcal{F}$，$\mathcal{F}$ 为 $n_1\times n_2\times n_3$ 的 f-对角张量，其在频域中的对角元素为 $\mathcal{F}^{(f)}(i,i,j)=\left[1-\frac{n_3\eta}{\mathcal{S}^{(j)}(i,i)}\right]_+$。根据引理 2 可得问题~\eqref{eq:c34}~的解。
+
+\subsection{更新 $Q_1^{(h)},Q_2^{(h)},Q_3^{(h)}$ 与 $\mu$}
+\begin{equation}
+\label{eq:c35}
+\adjustbox{max width=\linewidth}{$\displaystyle
+\begin{cases}
+Q_1^{(h)}=Q_1^{(h)}+\mu\left(Y^{(h)}-Y^{(h)}Z^{(h)}-E^{(h)}\right),\\
+Q_2^{(h)}=Q_2^{(h)}+\mu\left(Z^{(h)}-C^{(h)}\right),\\
+Q_3^{(h)}=Q_3^{(h)}+\mu\left(Z^{(h)}-D^{(h)}\right),\\
+\mu=\min(\mu_{\max},\rho\mu),
+\end{cases}
+$}
+\end{equation}
+其中 $Y^{(h)}=X^{(h)}+A^{(h)}P^{(h)}$，$\rho>1$ 为惩罚参数的乘法因子，$\mu_{\max}$ 为惩罚参数的预设上界。
+
+收敛条件设置如下：
+\begin{equation}
+\label{eq:c36}
+\adjustbox{max width=\linewidth}{$\displaystyle
+\begin{cases}
+\left\|Y^{(h)}-Y^{(h)}Z^{(h)}-E^{(h)}\right\|_\infty\\
+\left\|Z^{(h)}-C^{(h)}\right\|_\infty\\
+\left\|Z^{(h)}-D^{(h)}\right\|_\infty
+\end{cases}<\varepsilon,
+$}
+\end{equation}
+其中 $Y^{(h)}=X^{(h)}+A^{(h)}P^{(h)}$，$\varepsilon$ 为收敛阈值。问题~\eqref{eq:c9}~的优化算法总结于算法~\ref{alg:1}~。
+
+\begin{algorithm}[!t]
+\caption{SONTDML 的优化算法}
+\label{alg:1}
+\begin{algorithmic}[1]
+\State \textbf{输入：}不完备多视图数据 $\{X^{(h)}\}_{h=1}^{H}$，索引矩阵 $\{P^{(h)}\}_{h=1}^{H}$，参数 $\lambda_1,\lambda_2,\lambda_3,\lambda_4,\beta$，$\mu=10^{-2}$，$\mu_{\max}=10^{8}$，$\rho=1.2$，$\varepsilon=10^{-8}$，$m_1=m_2=30$，$m_3=\{2,3\}$。
+\State \textbf{初始化：}$E^{(h)}=0$，$A^{(h)}=0$，$C^{(h)}=0$，$D^{(h)}=Z^{(h)}$，随机生成因子矩阵 $U,V,W$ 与核心张量 $G$；$Z^{(h)}$ 初始化为从 $X^{(h)}$ 构建的二值 KNN 图，其中与缺失样本关联的元素设为 0。
+\State 计算度矩阵 $D_S$。
+\State 计算拉普拉斯矩阵 $L$。
+\While{未收敛}
+  \For{$h=1$ to $H$}
+    \State 按式~\eqref{eq:c14}~更新 $Z^{(h)}$；
+    \State 按式~\eqref{eq:c18}~更新 $E^{(h)}$；
+    \State 按式~\eqref{eq:c20}~更新 $A^{(h)}$；
+  \EndFor
+  \State 按式~\eqref{eq:c25}~更新 $U$；
+  \State 按式~\eqref{eq:c26}~更新 $V$；
+  \State 按式~\eqref{eq:c27}~更新 $W$；
+  \State 按式~\eqref{eq:c31}~更新 $G$；
+  \State 按式~\eqref{eq:c33}~更新 $D$；
+  \State 按式~\eqref{eq:c34}~更新 $C$；
+  \State 按式~\eqref{eq:c35}~更新乘子 $Q_1^{(h)},Q_2^{(h)},Q_3^{(h)}$；
+  \State 按式~\eqref{eq:c35}~更新惩罚参数 $\mu$；
+  \State 按式~\eqref{eq:c36}~检查收敛条件。
+\EndWhile
+\State \textbf{输出：}$V$ 与 $G$。获得新的表示 $F=VG_{(2)}$，并在 $F$ 上执行 K-means 以获得聚类结果。
+\end{algorithmic}
+\end{algorithm}
+
+\subsection{复杂度分析}
+
+在 $Z^{(h)}$ 的更新中，主要计算开销来自式~\eqref{eq:c12}~中的求逆运算，计算复杂度为 $O(HN^3)$。在 $E^{(h)}$ 的更新中，式~\eqref{eq:c18}~的计算复杂度为 $O(HN^2d_h)$。在 $A^{(h)}$ 的更新中，式~\eqref{eq:c20}~的主要计算复杂度为 $O(Hd_hN^2+Hd_hNN_h)$。在 $U$ 的更新中，$\left(D\times_2 V^T\times_3 W^T\right)_{(1)}G_{(1)}^T$ 的复杂度为 $O(2m_2N^2H+2NHm_2m_3+Nm_1m_2m_3)$，$\left(G\times_1U\times_2V^TV\times_3W^TW\right)_{(1)}G_{(1)}^T+\beta U\,\mathrm{Tr}(W^TW)$ 的复杂度为 $O(2Nm_1m_2m_3+2Nm_2m_3^2+2Nm_3m_2^2+Nm_2^2+Hm_2^3+Nm_1)$，因此取最高阶者为 $O(2m_2N^2H)$；考虑 Hadamard 积为逐元素操作，$U$ 更新的整体复杂度为 $O(Nm_1+2m_2N^2H)$。类似地，$V$ 与 $W$ 更新的复杂度分别为 $O(Nm_2+2N^2Hm_1)$ 与 $O(Hm_3+2N^2Hm_1)$。在 $G$ 的更新中，部分计算开销来自 Hadamard 积，为 $O(m_1m_2m_3)$；另一部分来自矩阵与张量的乘积，为 $O(2N^2m_1H)$，故整体复杂度为 $O(m_1m_2m_3+2N^2m_1H)$。在 $C$ 的更新中，主要计算开销来自 FFT 与 t-SVD 运算，复杂度为 $O(HN^2\log N+H^2N^2)$。在 $D$ 的更新中，主要计算开销来自式~\eqref{eq:c33}~中向量与张量之间的转换，复杂度为 $O(HN^2)$。其余步骤仅涉及基本矩阵运算，忽略其计算开销。事实上，$N_h,d_h,\{m_i\}_{i=1}^{3},H\leq N$。最终，算法~\ref{alg:1}~的计算复杂度为 $O(HN^2\log N+HN^3)$。
+
+\subsection{收敛性分析}
+
+\begin{sloppypar}
+本节分析算法~\ref{alg:1}~的收敛性。由于所提优化问题具有非凸性与多块结构，ADMM 的理论分析具有挑战性\cite{ref28,ref29}。尽管如此，我们证明算法~\ref{alg:1}~生成的序列 $\{P^k\}$ 是有界的。此外，变量序列 $\{Z^{(h)k},A^{(h)k},E^{(h)k},C^{(h)k},D^{(h)k}\}$ 与 $\{U^k,V^k,W^k,G^k\}$ 满足 Cauchy 性质，因而收敛。因此，序列 $\{P^k\}$ 收敛到极限点 $P^*$，该极限点是所提优化问题的一个驻点。详细证明见补充材料附录 A 与附录 B。
+\end{sloppypar}
+
+\section{实验}
+\label{sec:exp}
+
+本节在七个基准数据集上进行大量实验，以评估所提 SONTDML 模型的有效性，并采用若干先进 IMVC 方法作为对比基线。
+
+\subsection{多视图数据集}
+
+\begin{itemize}
+\item \textbf{YaleA}：包含来自 15 个主体的 165 幅人脸图像，由三个视图表示。
+\item \textbf{MSRC-v1 与 MSRC-v6}：原始数据集包含 240 个样本，分属 8 个类别，本文选取其中属于 7 个类别的 210 个样本。前者包含 5 个特征矩阵，后者包含 6 个特征矩阵。
+\item \textbf{COIL20}：包含属于 20 个不同类别的 1440 个样本，每个样本由三种特征表示。
+\item \textbf{100Leaves}：由 100 种不同植物组成，每种植物选取 16 片叶子。每个样本给出形状描述子、细尺度边缘与纹理直方图。
+\item \textbf{Hdigit}：手写数字数据集，包含 10\,000 个样本，来自两个来源：MNIST 手写数字与 USPS 手写数字。
+\item \textbf{Cifar}：包含 60\,000 个样本，选取其中 20\,000 个用于测试，包括十个类别：飞机、汽车、鸟、猫、鹿、狗、青蛙、马、船与卡车。
+\end{itemize}
+所有数据集的汇总见表~\ref{tab:t1}~。
+
+\begin{table}[!t]
+\centering
+\caption{不同数据集的汇总}
+\label{tab:t1}
+\footnotesize
+\begin{tabularx}{\linewidth}{lXcccc}
+\toprule
+数据集 & 内容 & 类别数 & 样本数 & 视图数 \\
+\midrule
+YaleA & 人脸 & 15 & 165 & 3 \\
+MSRC-v1 & 场景 & 7 & 210 & 5 \\
+COIL20 & 通用物体 & 20 & 1440 & 3 \\
+MSRC-v6 & 场景 & 7 & 210 & 6 \\
+100Leaves & 植物叶片 & 100 & 1600 & 3 \\
+Hdigit & 手写数字 & 10 & 10000 & 2 \\
+Cifar & 通用物体 & 10 & 20000 & 3 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{table}[!t]
+\centering
+\caption{不同 IMVC 方法的能力比较}
+\label{tab:t2}
+\scriptsize
+\setlength{\tabcolsep}{2pt}
+\begin{tabularx}{\linewidth}{lccccc}
+\toprule
+方法 & 张量化 & 高阶相关性 & 图结构 & 一致性学习 & 大规模 \\
+\midrule
+HCLS\_CGL [30] & & & & & \\
+SLESC [17] & & & & & \\
+IMSC\_AGL [31] & & & $\surd$ & & \\
+FIMVC-VIA [32] & & & $\surd$ & & \\
+SIMVC-SA [33] & & & $\surd$ & & \\
+SIMC\_ADC [34] & & & $\surd$ & & \\
+MIMB [35] & & & & $\surd$ & \\
+PIMVC [18] & & & & & \\
+TAA-IMC [36] & & & & & \\
+ASRC [37] & & & & & \\
+PBDAL [38] & & & & & \\
+本文方法 & & & & & \\
+\midrule
+\multicolumn{6}{l}{\footnotesize 注：$\surd$ 表示支持该性质，空白表示未考虑该性质。}\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{table*}[!t]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{2.5pt}
+\caption{不同缺失率下各方法在 MSRC-v6 数据集上的聚类性能}
+\label{tab:t3}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{ll|cccccccccccc}
+\toprule
+\multirow{2}{*}{指标} & \multirow{2}{*}{缺失率} & \multicolumn{12}{c}{方法} \\
+\cmidrule{3-14}
+ & & HCLS\_CGL & FIMVC-VIA & SIMVC-SA & MIMB & IMSC\_AGL & SLESC & SIMC\_ADC & PIMVC & TAA-IMC & ASCR & PBDAL & Ours \\
+\midrule
+ACC & 0.1 & 51.43±0.00 & 47.90±0.04 & 89.66±0.00 & 45.70±0.01 & 80.24±0.75 & 81.90±0.00 & 74.76±0.00 & 89.59±1.02 & 60.57±2.06 & 100.00±0.00 & 28.76±1.86 & 94.67±0.00 \\
+ & 0.2 & 62.87±0.01 & 35.67±0.00 & 88.23±0.00 & 28.80±0.01 & 85.79±0.73 & 85.24±0.00 & 62.38±0.00 & 86.92±1.57 & 53.81±0.26 & 99.05±0.35 & 32.19±1.76 & 93.16±0.50 \\
+ & 0.3 & 67.62±0.00 & 34.33±0.01 & 86.94±0.00 & 73.71±0.02 & 79.25±0.76 & 90.95±0.00 & 53.81±0.00 & 86.19±0.00 & 44.29±3.73 & 99.10±0.15 & 21.43±0.95 & 92.83±1.45 \\
+ & 0.4 & 66.49±0.00 & 31.90±0.00 & 85.99±0.00 & 29.78±0.03 & 77.38±0.68 & 84.29±0.00 & 49.52±0.00 & 77.32±3.06 & 45.43±0.43 & 99.05±0.00 & 24.86±1.20 & 92.73±0.16 \\
+ & 0.5 & 65.83±0.00 & 32.81±0.01 & 81.43±0.00 & 51.84±0.02 & 67.33±0.46 & 64.29±0.00 & 46.19±0.00 & 71.56±1.28 & 32.67±2.45 & 97.10±0.20 & 27.33±1.97 & 91.83±0.92 \\
+\cmidrule{1-14}
+NMI & 0.1 & 43.38±0.00 & 35.55±0.02 & 88.20±0.00 & 32.60±0.01 & 74.68±4.67 & 75.01±0.00 & 59.34±0.00 & 82.03±1.29 & 44.69±2.17 & 100.00±0.00 & 8.82±0.85 & 88.39±0.00 \\
+ & 0.2 & 57.19±0.01 & 29.94±0.01 & 78.88±0.00 & 11.16±0.02 & 77.52±4.82 & 75.82±0.00 & 50.45±0.00 & 79.59±1.49 & 42.91±0.12 & 97.85±0.42 & 14.94±1.09 & 85.51±0.96 \\
+ & 0.3 & 64.82±0.00 & 26.97±0.01 & 76.31±0.00 & 60.26±0.02 & 70.71±5.35 & 81.98±0.00 & 40.00±0.00 & 77.29±0.00 & 31.95±2.14 & 97.95±0.34 & 4.58±0.98 & 84.80±1.60 \\
+ & 0.4 & 53.21±0.00 & 27.64±0.00 & 75.47±0.00 & 14.70±0.05 & 65.64±3.93 & 74.30±0.00 & 35.65±0.00 & 66.38±2.68 & 31.23±1.07 & 97.85±0.00 & 6.11±0.71 & 86.98±0.37 \\
+ & 0.5 & 51.80±0.00 & 30.20±0.01 & 72.94±0.00 & 37.18±0.01 & 55.12±3.03 & 54.44±0.00 & 33.80±0.00 & 57.58±0.80 & 19.56±1.18 & 93.45±0.46 & 8.76±1.44 & 85.46±0.95 \\
+\cmidrule{1-14}
+Purity & 0.1 & 55.71±0.00 & 50.19±0.03 & 89.66±0.00 & 46.73±0.02 & 81.60±5.85 & 81.90±0.00 & 74.76±0.00 & 89.59±1.02 & 63.43±2.34 & 100.00±0.00 & 29.14±2.15 & 94.67±0.00 \\
+ & 0.2 & 67.35±0.01 & 37.19±0.00 & 88.23±0.00 & 29.29±0.01 & 86.75±5.71 & 85.24±0.00 & 62.38±0.00 & 86.92±1.57 & 60.57±0.26 & 99.05±0.35 & 33.24±1.24 & 93.16±0.50 \\
+ & 0.3 & 73.81±0.00 & 37.23±0.00 & 86.94±0.00 & 74.22±0.02 & 80.67±5.99 & 90.95±0.00 & 53.81±0.00 & 86.19±0.00 & 48.19±2.06 & 99.10±0.15 & 21.62±1.41 & 92.83±1.45 \\
+ & 0.4 & 67.94±0.00 & 37.14±0.00 & 85.99±0.00 & 31.06±0.03 & 78.60±5.47 & 84.29±0.00 & 49.52±0.00 & 77.32±3.06 & 47.62±0.80 & 99.05±0.00 & 25.71±1.20 & 92.73±0.16 \\
+ & 0.5 & 67.19±0.00 & 37.61±0.00 & 81.43±0.00 & 52.73±0.02 & 69.94±4.07 & 64.29±0.00 & 46.19±0.00 & 71.56±1.28 & 49.90±5.74 & 97.10±0.20 & 28.10±1.98 & 91.83±0.92 \\
+\cmidrule{1-14}
+F-score & 0.1 & 38.26±0.00 & 38.66±0.02 & 80.69±0.00 & 33.67±0.01 & 71.81±6.20 & 73.93±0.00 & 58.25±0.00 & 80.12±1.46 & 46.95±2.40 & 99.95±0.00 & 17.37±0.89 & 89.53±0.00 \\
+ & 0.2 & 52.24±0.01 & 31.49±0.00 & 78.69±0.00 & 19.61±0.00 & 77.41±6.06 & 75.70±0.00 & 48.69±0.00 & 76.87±2.09 & 40.65±0.11 & 98.05±0.98 & 19.06±0.62 & 86.64±0.94 \\
+ & 0.3 & 60.19±0.00 & 28.27±0.00 & 76.02±0.00 & 61.31±0.02 & 68.75±6.25 & 82.81±0.00 & 39.13±0.00 & 73.97±0.00 & 30.58±1.33 & 97.12±0.30 & 13.83±0.46 & 85.95±2.00 \\
+ & 0.4 & 50.53±0.00 & 26.87±0.00 & 75.05±0.00 & 24.25±0.02 & 66.06±5.29 & 74.57±0.00 & 32.78±0.00 & 62.69±3.12 & 28.29±0.71 & 97.68±0.00 & 14.93±0.42 & 86.63±0.29 \\
+ & 0.5 & 51.20±0.00 & 28.54±0.01 & 69.96±0.00 & 38.03±0.01 & 55.22±3.69 & 53.91±0.00 & 30.17±0.00 & 54.85±0.97 & 22.32±0.61 & 95.21±0.40 & 15.74±0.93 & 84.34±1.68 \\
+\cmidrule{1-14}
+Precision & 0.1 & 27.45±0.00 & 34.13±0.02 & 80.37±0.00 & 28.67±0.01 & 69.86±7.07 & 72.88±0.00 & 57.75±0.00 & 78.30±1.53 & 47.89±2.31 & 100.00±0.00 & 18.00±0.91 & 89.40±0.00 \\
+ & 0.2 & 46.94±0.01 & 24.47±0.01 & 77.82±0.00 & 16.72±0.01 & 75.60±7.56 & 75.13±0.00 & 47.40±0.00 & 74.32±3.16 & 42.36±0.21 & 98.50±0.40 & 19.33±0.63 & 86.39±0.97 \\
+ & 0.3 & 52.51±0.00 & 21.67±0.00 & 75.34±0.00 & 56.66±0.02 & 66.87±6.81 & 82.50±0.00 & 38.33±0.00 & 70.90±0.00 & 34.61±1.27 & 97.20±0.31 & 14.05±0.58 & 85.63±2.57 \\
+ & 0.4 & 46.13±0.01 & 21.70±0.00 & 74.48±0.00 & 18.95±0.03 & 64.59±5.65 & 72.00±0.00 & 31.37±0.00 & 58.75±3.50 & 35.49±0.75 & 97.71±0.00 & 15.26±0.62 & 86.14±0.28 \\
+ & 0.5 & 47.49±0.01 & 23.24±0.00 & 69.29±0.00 & 33.26±0.01 & 53.88±4.35 & 52.00±0.00 & 28.48±0.00 & 53.03±0.86 & 32.41±4.66 & 95.29±0.41 & 15.85±0.89 & 83.05±2.17 \\
+\cmidrule{1-14}
+Recall & 0.1 & 63.10±0.00 & 44.69±0.04 & 81.02±0.00 & 40.89±0.02 & 73.98±5.54 & 75.01±0.00 & 59.90±0.00 & 82.02±1.46 & 46.04±2.49 & 100.00±0.00 & 16.78±0.88 & 89.65±0.00 \\
+ & 0.2 & 58.90±0.01 & 44.16±0.00 & 79.58±0.00 & 23.82±0.01 & 79.43±4.40 & 76.29±0.00 & 49.89±0.00 & 79.65±0.87 & 39.07±0.26 & 96.79±0.50 & 18.79±0.61 & 86.88±0.92 \\
+ & 0.3 & 70.51±0.00 & 40.74±0.02 & 76.73±0.00 & 66.84±0.01 & 70.80±5.77 & 83.12±0.00 & 39.97±0.00 & 77.31±0.00 & 27.39±1.40 & 97.04±0.36 & 13.62±0.38 & 86.27±1.41 \\
+ & 0.4 & 55.86±0.00 & 35.28±0.00 & 75.64±0.00 & 34.14±0.01 & 67.62±4.98 & 77.34±0.00 & 34.32±0.00 & 67.22±2.65 & 23.51±0.66 & 97.66±0.00 & 14.61±0.30 & 87.13±0.31 \\
+ & 0.5 & 55.54±0.00 & 36.99±0.01 & 70.64±0.00 & 44.46±0.02 & 56.68±3.02 & 55.96±0.00 & 32.09±0.00 & 56.81±1.13 & 17.25±2.21 & 95.14±0.47 & 15.64±0.98 & 85.68±1.23 \\
+\cmidrule{1-14}
+ARI & 0.1 & 23.45±0.00 & 27.21±0.03 & 77.57±0.00 & 20.74±0.01 & 67.10±7.30 & 69.66±0.00 & 51.45±0.00 & 76.83±1.71 & 38.21±2.82 & 100.00±0.00 & 3.51±1.05 & 87.84±0.00 \\
+ & 0.2 & 43.52±0.01 & 16.59±0.01 & 75.21±0.00 & 3.96±0.01 & 73.63±7.20 & 71.76±0.00 & 40.08±0.00 & 72.98±2.53 & 30.64±0.16 & 97.13±0.87 & 5.80±0.73 & 84.47±1.09 \\
+ & 0.3 & 52.66±0.00 & 12.41±0.00 & 72.12±0.00 & 54.47±0.02 & 63.53±7.36 & 80.03±0.00 & 29.08±0.00 & 69.56±0.00 & 17.85±1.70 & 96.66±0.31 & -0.30±0.45 & 83.68±2.36 \\
+ & 0.4 & 41.66±0.01 & 11.70±0.00 & 71.00±0.00 & 7.72±0.04 & 60.43±6.24 & 70.30±0.00 & 21.38±0.00 & 56.20±3.74 & 13.92±0.90 & 97.31±0.00 & 0.88±0.36 & 84.46±0.33 \\
+ & 0.5 & 42.61±0.00 & 13.86±0.00 & 65.06±0.00 & 26.34±0.01 & 47.78±4.45 & 46.16±0.00 & 16.68±0.00 & 47.29±1.12 & 5.19±2.41 & 94.44±0.41 & 2.06±1.13 & 81.77±1.97 \\
+\cmidrule{1-14}
+\bottomrule
+\end{tabular}}
+\end{table*}
+
+\begin{table*}[!t]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\caption{不同方法在 YaleA 数据集上的聚类结果（指标：ACC、NMI、Purity、F-score、Precision、Recall）}
+\label{tab:t4}
+\begin{tabular}{l|ccccccccc}
+\toprule
+方法 & \multicolumn{3}{c|}{ACC} & \multicolumn{3}{c|}{NMI} & \multicolumn{3}{c|}{Purity} \\
+\cmidrule{2-10}
+ & 0.1 & 0.3 & 0.5 & 0.1 & 0.3 & 0.5 & 0.1 & 0.3 & 0.5 \\
+\midrule
+HCLS\_CGL & 45.07 & 47.78 & 46.42 & 50.64 & 52.83 & 52.68 & 48.97 & 49.92 & 50.36 \\
+FIMVC-VIA & 20.00 & 12.73 & 16.36 & 25.29 & 15.42 & 18.98 & 25.45 & 18.79 & 22.42 \\
+SIMVC-SA & 71.69 & 56.28 & 49.61 & 74.62 & 60.03 & 51.84 & 72.21 & 57.06 & 50.39 \\
+MIMB & 34.28 & 27.90 & 42.55 & 41.78 & 30.96 & 42.41 & 38.89 & 30.34 & 43.90 \\
+IMSC\_AGL & 63.76 & 60.79 & 55.54 & 68.30 & 64.91 & 58.31 & 66.24 & 62.44 & 57.47 \\
+SLESC & 70.30 & 60.61 & 55.15 & 70.91 & 63.93 & 57.66 & 72.12 & 62.42 & 56.36 \\
+SIMC\_ADC & 72.73 & 53.33 & 43.03 & 77.06 & 58.61 & 45.81 & 73.94 & 55.76 & 43.64 \\
+PIMVC & 32.77 & 23.19 & 24.22 & 42.18 & 27.10 & 26.53 & 37.74 & 25.88 & 25.13 \\
+TAA-IMC & 45.45 & 30.06 & 27.52 & 50.09 & 38.24 & 31.59 & 61.21 & 49.09 & 47.15 \\
+ASCR & 69.39 & 62.12 & 70.18 & 78.16 & 75.69 & 78.43 & 71.76 & 66.73 & 72.36 \\
+PBDAL & 72.00 & 46.55 & 39.27 & 75.35 & 54.95 & 42.57 & 72.73 & 48.61 & 40.61 \\
+Ours & 91.88 & 82.67 & 79.56 & 90.99 & 85.28 & 80.90 & 92.06 & 83.47 & 80.56 \\
+\bottomrule
+\end{tabular}
+\vspace{2mm}
+\begin{tabular}{l|ccccccccc}
+\toprule
+方法 & \multicolumn{3}{c|}{Fscore} & \multicolumn{3}{c|}{Precision} & \multicolumn{3}{c|}{Recall} \\
+\cmidrule{2-10}
+ & 0.1 & 0.3 & 0.5 & 0.1 & 0.3 & 0.5 & 0.1 & 0.3 & 0.5 \\
+\midrule
+HCLS\_CGL & 27.81 & 30.54 & 29.35 & 26.64 & 29.24 & 28.28 & 29.09 & 31.96 & 30.51 \\
+FIMVC-VIA & 13.67 & 12.50 & 12.97 & 8.00 & 6.79 & 7.06 & 46.91 & 79.15 & 80.00 \\
+SIMVC-SA & 58.31 & 40.84 & 30.44 & 56.33 & 39.06 & 26.87 & 60.43 & 42.81 & 35.15 \\
+MIMB & 22.93 & 16.19 & 18.57 & 17.84 & 10.29 & 13.54 & 32.28 & 39.49 & 29.92 \\
+IMSC\_AGL & 49.36 & 44.86 & 37.76 & 46.99 & 42.89 & 36.22 & 52.03 & 47.06 & 39.47 \\
+SLESC & 52.84 & 44.23 & 35.31 & 50.22 & 40.32 & 33.30 & 55.76 & 48.97 & 37.58 \\
+SIMC\_ADC & 60.89 & 37.85 & 21.05 & 58.57 & 35.45 & 17.11 & 64.00 & 40.61 & 27.76 \\
+PIMVC & 20.33 & 9.66 & 9.36 & 15.48 & 7.76 & 7.75 & 29.96 & 12.85 & 11.84 \\
+TAA-IMC & 31.92 & 18.16 & 15.28 & 40.97 & 28.99 & 29.94 & 26.24 & 13.24 & 10.29 \\
+ASCR & 60.24 & 51.10 & 56.86 & 63.09 & 54.44 & 59.61 & 57.66 & 48.16 & 54.36 \\
+PBDAL & 55.38 & 31.58 & 20.37 & 57.62 & 34.21 & 24.02 & 53.32 & 29.34 & 17.74 \\
+Ours & 82.92 & 71.42 & 63.01 & 79.82 & 67.27 & 54.80 & 86.83 & 76.19 & 74.80 \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{table*}[!t]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\caption{不同方法在 MSRC-v1 数据集上的聚类结果（指标：ACC、NMI、Purity、F-score、Precision、Recall）}
+\label{tab:t5}
+\begin{tabular}{l|ccccccccc}
+\toprule
+方法 & \multicolumn{3}{c|}{ACC} & \multicolumn{3}{c|}{NMI} & \multicolumn{3}{c|}{Purity} \\
+\cmidrule{2-10}
+ & 0.1 & 0.3 & 0.5 & 0.1 & 0.3 & 0.5 & 0.1 & 0.3 & 0.5 \\
+\midrule
+HCLS\_CGL & 70.00 & 69.98 & 66.81 & 56.58 & 57.44 & 56.76 & 70.95 & 72.37 & 70.03 \\
+FIMVC-VIA & 54.29 & 45.24 & 32.86 & 45.31 & 33.24 & 21.33 & 56.67 & 48.10 & 35.24 \\
+SIMVC-SA & 75.24 & 77.76 & 77.82 & 64.75 & 67.18 & 69.72 & 75.99 & 78.10 & 77.82 \\
+MIMB & 77.13 & 43.27 & 47.63 & 69.63 & 31.25 & 32.89 & 79.79 & 43.89 & 48.27 \\
+IMSC\_AGL & 81.52 & 77.02 & 74.38 & 73.71 & 68.10 & 61.20 & 83.29 & 79.00 & 75.54 \\
+SLESC & 75.71 & 83.81 & 66.67 & 71.98 & 71.39 & 59.51 & 80.95 & 83.81 & 69.05 \\
+SIMC\_ADC & 66.67 & 58.57 & 41.43 & 51.08 & 47.91 & 30.78 & 66.67 & 60.95 & 42.86 \\
+PIMVC & 84.29 & 81.19 & 76.06 & 74.97 & 71.50 & 61.20 & 84.29 & 81.19 & 76.06 \\
+TAA-IMC & 37.71 & 33.14 & 29.52 & 27.61 & 19.42 & 15.17 & 39.90 & 37.05 & 49.71 \\
+ASCR & 97.95 & 98.71 & 97.67 & 99.05 & 97.43 & 94.77 & 98.57 & 98.71 & 97.67 \\
+PBDAL & 26.38 & 25.90 & 25.62 & 8.77 & 10.39 & 8.62 & 27.33 & 26.57 & 26.38 \\
+Ours & 86.49 & 90.33 & 92.24 & 77.21 & 81.59 & 84.78 & 86.63 & 90.33 & 92.24 \\
+\bottomrule
+\end{tabular}
+\vspace{2mm}
+\begin{tabular}{l|ccccccccc}
+\toprule
+方法 & \multicolumn{3}{c|}{Fscore} & \multicolumn{3}{c|}{Precision} & \multicolumn{3}{c|}{Recall} \\
+\cmidrule{2-10}
+ & 0.1 & 0.3 & 0.5 & 0.1 & 0.3 & 0.5 & 0.1 & 0.3 & 0.5 \\
+\midrule
+HCLS\_CGL & 54.66 & 56.71 & 53.77 & 52.51 & 55.00 & 51.16 & 56.98 & 58.53 & 56.67 \\
+FIMVC-VIA & 36.24 & 29.15 & 25.00 & 26.34 & 19.67 & 15.18 & 58.06 & 56.26 & 63.15 \\
+SIMVC-SA & 63.48 & 65.53 & 67.52 & 62.27 & 65.04 & 66.82 & 64.73 & 66.02 & 68.24 \\
+MIMB & 67.73 & 32.08 & 32.63 & 64.32 & 27.69 & 28.71 & 71.60 & 38.18 & 37.83 \\
+IMSC\_AGL & 73.00 & 66.07 & 59.97 & 70.92 & 63.63 & 57.64 & 75.30 & 68.81 & 62.56 \\
+SLESC & 70.14 & 70.87 & 56.00 & 66.97 & 70.39 & 54.75 & 73.63 & 71.36 & 57.31 \\
+SIMC\_ADC & 48.84 & 44.55 & 28.41 & 48.08 & 41.55 & 25.07 & 51.92 & 48.01 & 33.43 \\
+PIMVC & 72.69 & 68.00 & 58.45 & 70.37 & 65.37 & 55.69 & 75.16 & 70.86 & 61.50 \\
+TAA-IMC & 28.16 & 21.70 & 21.25 & 28.37 & 24.33 & 32.87 & 27.95 & 19.58 & 15.70 \\
+ASCR & 98.25 & 97.42 & 95.31 & 98.19 & 96.18 & 95.48 & 98.67 & 94.97 & 95.33 \\
+PBDAL & 17.62 & 15.45 & 16.53 & 19.06 & 15.80 & 16.95 & 16.38 & 15.12 & 16.14 \\
+Ours & 75.84 & 82.07 & 85.55 & 74.18 & 81.70 & 85.27 & 77.58 & 82.44 & 85.83 \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{table*}[!t]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{2.5pt}
+\caption{五种缺失率下各方法在 COIL20 数据集上的聚类结果}
+\label{tab:t6}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{ll|cccccccccccc}
+\toprule
+\multirow{2}{*}{指标} & \multirow{2}{*}{缺失率} & \multicolumn{12}{c}{方法} \\
+\cmidrule{3-14}
+ & & HCLS\_CGL & FIMVC-VIA & SIMVC-SA & MIMB & IMSC\_AGL & SLESC & SIMC\_ADC & PIMVC & TAA-IMC & ASCR & PBDAL & Ours \\
+\midrule
+ACC & 0.1 & 80.39±0.01 & 49.93±0.01 & 73.62±0.00 & 55.99±0.02 & 53.47±2.11 & 61.53±0.00 & 64.03±0.00 & 72.78±1.91 & 58.75±3.27 & 69.71±3.71 & 81.24±2.37 & 82.73±2.74 \\
+ & 0.2 & 77.70±0.01 & 44.24±0.02 & 74.56±0.00 & 69.66±0.04 & 53.45±2.44 & 65.14±0.00 & 64.93±0.00 & 72.82±2.30 & 50.49±2.10 & 71.08±3.04 & 82.76±1.65 & 81.09±3.05 \\
+ & 0.3 & 82.78±0.01 & 46.39±0.01 & 69.98±0.00 & 40.28±0.01 & 38.23±31.9 & 57.08±0.00 & 55.28±0.00 & 72.21±2.17 & 44.90±0.49 & 69.37±2.60 & 83.46±1.28 & 80.61±2.99 \\
+ & 0.4 & 79.99±0.01 & 40.49±0.03 & 71.14±0.00 & 70.55±0.00 & 53.99±2.44 & 67.64±0.00 & 44.51±0.00 & 74.89±2.01 & 37.49±1.92 & 71.51±2.50 & 87.14±2.20 & 80.95±2.88 \\
+ & 0.5 & 77.97±0.01 & 35.14±0.01 & 71.72±0.00 & 43.97±0.01 & 56.74±2.31 & 68.54±0.00 & 40.49±0.00 & 73.38±2.05 & 34.76±2.62 & 68.38±2.54 & 85.36±3.75 & 80.14±3.20 \\
+\cmidrule{1-14}
+NMI & 0.1 & 89.36±0.00 & 56.45±0.00 & 80.46±0.00 & 67.47±0.01 & 71.25±1.29 & 77.87±0.00 & 71.54±0.00 & 81.03±1.09 & 65.51±2.03 & 80.21±1.39 & 88.03±0.96 & 90.20±0.88 \\
+ & 0.2 & 87.94±0.01 & 53.46±0.01 & 81.44±0.00 & 78.55±0.02 & 69.83±1.19 & 77.40±0.00 & 69.13±0.00 & 81.61±1.10 & 58.08±0.91 & 81.47±1.48 & 88.53±0.56 & 90.24±0.24 \\
+ & 0.3 & 90.56±0.01 & 52.47±0.00 & 79.35±0.00 & 45.87±0.00 & 72.73±2.17 & 72.09±0.00 & 63.51±0.00 & 81.39±0.84 & 50.22±0.92 & 81.04±1.51 & 90.28±0.45 & 90.09±0.97 \\
+ & 0.4 & 88.24±0.00 & 44.61±0.01 & 79.40±0.00 & 78.35±0.01 & 68.96±1.49 & 78.25±0.00 & 54.52±0.00 & 82.31±0.91 & 42.24±2.97 & 82.00±1.08 & 90.84±1.08 & 90.24±0.88 \\
+ & 0.5 & 87.50±0.01 & 39.07±0.00 & 80.49±0.00 & 51.14±0.02 & 70.84±1.54 & 81.13±0.00 & 51.58±0.00 & 81.70±0.98 & 36.37±2.88 & 79.43±1.07 & 90.76±1.36 & 90.15±0.98 \\
+\cmidrule{1-14}
+Purity & 0.1 & 84.96±0.00 & 51.67±0.00 & 73.79±0.00 & 57.28±0.01 & 61.55±1.62 & 68.61±0.00 & 65.07±0.00 & 74.94±1.90 & 61.81±2.59 & 72.67±1.48 & 83.07±1.71 & 84.84±1.75 \\
+ & 0.2 & 82.22±0.00 & 45.69±0.01 & 74.82±0.00 & 72.00±0.00 & 60.80±2.06 & 69.58±0.00 & 66.18±0.00 & 74.85±2.18 & 56.33±0.76 & 73.43±2.03 & 83.35±0.89 & 83.24±2.33 \\
+ & 0.3 & 87.30±0.00 & 47.15±0.00 & 71.98±0.00 & 41.16±0.02 & 63.72±2.90 & 60.97±0.00 & 57.64±0.00 & 74.47±1.68 & 49.10±1.15 & 72.62±1.56 & 84.28±1.07 & 82.84±2.23 \\
+ & 0.4 & 83.17±0.01 & 40.90±0.01 & 72.42±0.00 & 72.42±0.00 & 59.94±1.96 & 72.08±0.00 & 46.53±0.00 & 76.59±1.56 & 47.03±0.43 & 74.42±1.65 & 88.43±0.99 & 83.16±2.13 \\
+ & 0.5 & 81.04±0.00 & 36.88±0.00 & 72.76±0.00 & 47.11±0.00 & 61.64±1.92 & 73.13±0.00 & 43.68±0.00 & 74.99±1.86 & 52.56±0.90 & 71.43±1.85 & 86.78±2.50 & 82.87±2.28 \\
+\cmidrule{1-14}
+F-score & 0.1 & 77.52±0.01 & 39.78±0.00 & 68.88±0.01 & 51.34±0.00 & 49.41±2.08 & 59.26±0.00 & 54.14±0.00 & 68.01±2.20 & 46.20±2.19 & 64.28±3.37 & 76.54±2.88 & 80.53±2.01 \\
+ & 0.2 & 75.13±0.01 & 31.66±0.01 & 70.37±0.00 & 65.28±0.01 & 49.17±1.82 & 59.39±0.00 & 52.71±0.00 & 68.49±2.13 & 34.39±0.94 & 65.91±2.50 & 81.31±2.03 & 79.80±1.84 \\
+ & 0.3 & 79.79±0.00 & 25.10±0.00 & 66.03±0.00 & 31.84±0.00 & 52.16±3.56 & 48.64±0.00 & 45.40±0.00 & 68.17±1.76 & 22.15±0.63 & 66.75±2.75 & 81.49±0.97 & 79.46±1.87 \\
+ & 0.4 & 78.59±0.01 & 17.51±0.00 & 67.12±0.02 & 64.87±0.00 & 48.36±2.55 & 61.16±0.00 & 31.58±0.00 & 70.33±1.79 & 16.02±2.09 & 67.82±2.04 & 81.41±2.07 & 76.69±1.83 \\
+ & 0.5 & 76.42±0.00 & 13.94±0.00 & 67.40±0.01 & 28.55±0.02 & 49.02±2.33 & 65.08±0.00 & 28.82±0.00 & 69.05±1.81 & 17.83±1.96 & 63.06±2.64 & 81.93±2.86 & 78.98±1.87 \\
+\cmidrule{1-14}
+Precision & 0.1 & 70.96±0.01 & 37.08±0.00 & 68.26±0.00 & 45.86±0.00 & 41.98±5.65 & 53.22±0.00 & 50.01±0.00 & 65.95±3.03 & 48.74±2.21 & 68.79±1.33 & 77.78±2.63 & 77.72±3.11 \\
+ & 0.2 & 69.31±0.02 & 29.73±0.00 & 69.84±0.00 & 63.11±0.00 & 43.80±2.25 & 54.22±0.00 & 50.08±0.00 & 66.59±2.92 & 43.20±0.89 & 69.94±2.06 & 82.17±1.05 & 74.56±3.12 \\
+ & 0.3 & 72.17±0.00 & 19.00±0.01 & 63.80±0.02 & 29.38±0.01 & 47.67±4.16 & 43.91±0.00 & 43.56±0.00 & 66.10±2.44 & 36.77±1.07 & 70.43±1.72 & 82.34±0.55 & 73.82±3.17 \\
+ & 0.4 & 74.92±0.01 & 11.65±0.01 & 65.19±0.01 & 62.39±0.01 & 43.32±3.16 & 56.17±0.00 & 29.88±0.00 & 68.56±2.66 & 36.15±0.54 & 71.87±1.79 & 83.28±1.47 & 74.03±0.00 \\
+ & 0.5 & 72.88±0.01 & 8.54±0.01 & 66.08±0.01 & 23.65±0.01 & 43.91±2.85 & 61.10±0.00 & 26.42±0.00 & 67.25±2.29 & 38.75±0.97 & 67.62±2.04 & 82.81±2.42 & 72.33±0.00 \\
+\cmidrule{1-14}
+Recall & 0.1 & 85.43±0.00 & 42.90±0.00 & 69.51±0.03 & 58.42±0.01 & 60.23±2.25 & 66.86±0.00 & 59.67±0.00 & 70.26±1.53 & 43.92±2.31 & 60.40±4.99 & 75.33±3.12 & 83.61±1.03 \\
+ & 0.2 & 82.04±0.01 & 33.86±0.01 & 70.90±0.00 & 67.66±0.00 & 56.10±1.59 & 65.66±0.00 & 55.92±0.00 & 70.55±1.68 & 28.57±0.94 & 62.39±3.20 & 80.48±3.13 & 85.95±1.76 \\
+ & 0.3 & 89.20±0.00 & 36.96±0.01 & 68.44±0.00 & 34.84±0.00 & 57.69±3.26 & 54.53±0.00 & 48.78±0.00 & 70.41±1.35 & 15.85±0.45 & 63.47±3.72 & 80.68±1.92 & 86.15±1.95 \\
+ & 0.4 & 82.66±0.00 & 35.26±0.00 & 69.23±0.01 & 67.65±0.01 & 54.82±1.99 & 67.13±0.00 & 37.28±0.00 & 72.24±1.19 & 10.29±1.86 & 64.29±2.64 & 79.64±2.61 & 86.44±1.93 \\
+ & 0.5 & 80.34±0.01 & 37.86±0.00 & 68.83±0.00 & 36.13±0.00 & 55.56±2.02 & 69.62±0.00 & 31.70±0.00 & 70.89±1.54 & 11.78±1.57 & 59.19±3.46 & 81.08±3.30 & 87.03±1.58 \\
+\cmidrule{1-14}
+ARI & 0.1 & 76.24±0.01 & 36.42±0.01 & 67.25±0.01 & 48.49±0.01 & 46.28±2.27 & 56.89±0.00 & 52.01±0.01 & 66.30±2.34 & 43.25±2.32 & 62.29±3.64 & 75.30±3.04 & 79.48±2.14 \\
+ & 0.2 & 73.73±0.01 & 27.87±0.00 & 68.82±0.01 & 63.41±0.01 & 46.19±1.96 & 57.07±0.00 & 52.08±0.00 & 66.80±2.27 & 30.25±1.02 & 64.03±2.67 & 80.33±2.15 & 78.68±1.96 \\
+ & 0.3 & 78.62±0.00 & 19.88±0.02 & 64.20±0.00 & 27.98±0.00 & 49.43±3.91 & 45.67±0.00 & 45.56±0.00 & 66.46±1.87 & 16.38±0.68 & 64.92±2.93 & 80.52±1.03 & 78.30±1.99 \\
+ & 0.4 & 77.42±0.01 & 10.90±0.01 & 65.36±0.00 & 62.96±0.01 & 45.34±2.77 & 58.96±0.00 & 31.88±0.00 & 68.75±1.91 & 9.03±2.52 & 66.04±2.17 & 80.42±2.19 & 78.55±1.95 \\
+ & 0.5 & 75.14±0.00 & 6.41±0.01 & 65.67±0.01 & 24.01±0.00 & 46.04±2.52 & 63.15±0.00 & 28.42±0.00 & 67.40±1.92 & 11.07±2.41 & 61.00±2.82 & 80.98±3.01 & 77.78±1.99 \\
+\cmidrule{1-14}
+\bottomrule
+\end{tabular}}
+\end{table*}
+
+\begin{table*}[!t]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{2.5pt}
+\caption{五种缺失率下各方法在 100Leaves 数据集上的聚类结果}
+\label{tab:t7}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{ll|cccccccccccc}
+\toprule
+\multirow{2}{*}{指标} & \multirow{2}{*}{缺失率} & \multicolumn{12}{c}{方法} \\
+\cmidrule{3-14}
+ & & HCLS\_CGL & FIMVC-VIA & SIMVC-SA & MIMB & IMSC\_AGL & SLESC & SIMC\_ADC & PIMVC & TAA-IMC & ASCR & PBDAL & Ours \\
+\midrule
+ACC & 0.1 & 62.09±0.01 & 47.56±0.01 & 55.63±0.00 & 43.20±0.01 & 77.65±1.89 & 66.13±0.00 & 52.44±0.00 & 67.18±1.05 & 46.52±0.88 & 77.92±2.11 & 72.10±2.69 & 71.32±1.41 \\
+ & 0.2 & 63.13±0.01 & 40.71±0.02 & 52.52±0.00 & 32.49±0.01 & 71.83±1.65 & 60.00±0.00 & 42.56±0.00 & 55.54±1.08 & 40.06±1.36 & 78.79±1.76 & 73.20±3.26 & 70.78±1.61 \\
+ & 0.3 & 60.85±0.01 & 36.13±0.01 & 49.22±0.00 & 21.86±0.01 & 65.81±1.65 & 59.69±0.00 & 35.63±0.00 & 45.50±1.10 & 35.86±1.62 & 79.86±1.80 & 70.17±1.65 & 69.49±1.74 \\
+ & 0.4 & 58.46±0.01 & 28.23±0.00 & 47.13±0.00 & 32.14±0.01 & 60.04±1.01 & 55.94±0.00 & 31.88±0.00 & 38.98±0.97 & 31.09±0.96 & 79.79±2.24 & 72.28±1.89 & 68.91±1.49 \\
+ & 0.5 & 49.77±0.01 & 22.91±0.01 & 47.65±0.00 & 30.41±0.01 & 51.71±1.37 & 47.81±0.00 & 31.00±0.00 & 32.47±0.91 & 26.19±0.66 & 79.17±1.58 & 73.84±2.64 & 68.34±1.77 \\
+\cmidrule{1-14}
+NMI & 0.1 & 78.83±0.00 & 70.83±0.01 & 76.56±0.00 & 67.59±0.01 & 88.62±0.55 & 81.19±0.00 & 74.05±0.00 & 82.40±0.42 & 68.05±0.71 & 92.72±0.74 & 89.13±0.62 & 86.44±0.55 \\
+ & 0.2 & 78.23±0.00 & 64.70±0.01 & 74.23±0.00 & 60.50±0.01 & 83.91±0.52 & 76.80±0.00 & 67.55±0.00 & 75.47±0.40 & 62.19±1.78 & 93.15±0.69 & 89.22±0.75 & 86.09±0.50 \\
+ & 0.3 & 76.69±0.00 & 63.10±0.01 & 72.11±0.00 & 49.94±0.01 & 80.32±0.53 & 75.55±0.00 & 63.01±0.00 & 69.00±0.53 & 56.59±0.78 & 93.29±0.62 & 88.58±0.33 & 85.58±0.65 \\
+ & 0.4 & 75.60±0.00 & 43.71±0.00 & 70.93±0.00 & 61.10±0.00 & 76.48±0.36 & 73.24±0.00 & 59.42±0.00 & 64.79±0.45 & 52.83±1.50 & 93.45±0.83 & 89.19±0.73 & 84.81±0.62 \\
+ & 0.5 & 71.23±0.00 & 36.77±0.00 & 72.20±0.00 & 60.11±0.00 & 71.50±0.49 & 67.94±0.00 & 61.03±0.00 & 60.15±0.55 & 50.87±1.96 & 92.83±0.61 & 90.35±0.99 & 84.99±0.60 \\
+\cmidrule{1-14}
+Purity & 0.1 & 64.95±0.01 & 50.06±0.01 & 58.56±0.00 & 45.57±0.01 & 80.24±1.43 & 67.56±0.00 & 54.25±0.00 & 69.58±0.93 & 53.34±0.97 & 81.68±1.95 & 74.54±2.18 & 74.52±1.15 \\
+ & 0.2 & 65.20±0.01 & 42.71±0.02 & 55.03±0.00 & 35.32±0.01 & 73.95±1.28 & 62.38±0.00 & 45.13±0.00 & 58.30±0.95 & 47.65±1.28 & 82.19±1.08 & 75.10±3.02 & 73.68±1.32 \\
+ & 0.3 & 62.87±0.01 & 38.48±0.02 & 51.73±0.00 & 23.50±0.01 & 68.23±1.43 & 62.06±0.00 & 38.00±0.00 & 48.19±0.95 & 43.50±1.09 & 82.97±0.55 & 72.49±1.25 & 73.33±1.33 \\
+ & 0.4 & 60.44±0.01 & 29.94±0.00 & 49.96±0.00 & 34.04±0.01 & 62.37±0.76 & 57.69±0.00 & 33.69±0.00 & 42.10±0.87 & 40.64±0.49 & 82.76±1.04 & 74.83±1.70 & 72.29±1.27 \\
+ & 0.5 & 52.30±0.01 & 24.86±0.01 & 50.80±0.00 & 32.62±0.01 & 54.13±1.20 & 49.56±0.00 & 33.00±0.00 & 35.43±0.85 & 36.95±1.00 & 82.33±0.83 & 76.72±3.05 & 72.17±1.38 \\
+\cmidrule{1-14}
+F-score & 0.1 & 49.32±0.01 & 34.13±0.01 & 42.87±0.00 & 27.94±0.01 & 69.52±1.56 & 53.86±0.00 & 38.37±0.00 & 55.40±0.90 & 26.23±2.07 & 73.76±2.12 & 65.10±2.41 & 62.06±1.70 \\
+ & 0.2 & 48.37±0.01 & 26.01±0.01 & 39.14±0.00 & 18.11±0.01 & 59.55±1.39 & 45.33±0.00 & 27.42±0.00 & 41.12±1.00 & 16.14±4.52 & 75.00±2.38 & 63.97±3.00 & 62.54±1.37 \\
+ & 0.3 & 45.56±0.01 & 22.76±0.01 & 34.98±0.00 & 9.43±0.00 & 52.21±1.34 & 44.49±0.00 & 20.71±0.00 & 29.89±0.86 & 10.89±1.26 & 76.25±2.02 & 62.54±1.14 & 59.93±1.77 \\
+ & 0.4 & 42.68±0.01 & 3.13±0.00 & 32.63±0.00 & 17.85±0.00 & 44.65±0.85 & 40.35±0.00 & 15.84±0.00 & 22.70±0.63 & 8.71±1.27 & 76.24±2.54 & 61.04±2.42 & 58.60±1.61 \\
+ & 0.5 & 32.91±0.01 & 2.42±0.00 & 34.49±0.00 & 16.05±0.01 & 34.80±0.98 & 29.20±0.00 & 17.80±0.01 & 16.05±0.63 & 8.33±1.39 & 74.96±1.73 & 67.24±3.06 & 58.78±1.65 \\
+\cmidrule{1-14}
+Precision & 0.1 & 46.69±0.01 & 31.38±0.01 & 39.54±0.00 & 24.56±0.01 & 65.29±2.03 & 45.82±0.00 & 34.87±0.00 & 50.59±1.20 & 35.91±0.92 & 83.36±1.75 & 66.28±2.51 & 55.33±2.16 \\
+ & 0.2 & 45.80±0.01 & 22.56±0.01 & 35.44±0.00 & 13.05±0.01 & 56.43±1.57 & 38.92±0.00 & 24.61±0.00 & 36.98±1.31 & 29.27±1.30 & 84.83±1.41 & 64.88±3.20 & 57.01±1.73 \\
+ & 0.3 & 43.28±0.01 & 18.94±0.01 & 31.65±0.00 & 6.87±0.01 & 49.31±1.66 & 40.60±0.00 & 18.05±0.00 & 26.36±0.91 & 25.13±1.36 & 84.69±0.87 & 63.48±1.03 & 52.82±2.17 \\
+ & 0.4 & 40.22±0.01 & 1.66±0.00 & 29.01±0.00 & 15.74±0.00 & 42.36±1.02 & 36.63±0.00 & 13.55±0.00 & 19.67±0.71 & 23.54±0.60 & 85.66±1.51 & 62.39±2.35 & 52.24±2.18 \\
+ & 0.5 & 30.52±0.01 & 1.25±0.00 & 30.79±0.00 & 14.08±0.01 & 32.91±1.10 & 26.63±0.00 & 14.63±0.00 & 13.56±0.68 & 20.22±0.72 & 83.21±1.01 & 73.06±3.60 & 51.54±2.36 \\
+\cmidrule{1-14}
+Recall & 0.1 & 52.27±0.01 & 37.41±0.01 & 46.82±0.00 & 32.42±0.01 & 74.35±1.58 & 65.32±0.00 & 43.36±0.00 & 61.25±1.00 & 20.86±2.37 & 66.85±2.61 & 63.97±2.32 & 70.70±1.43 \\
+ & 0.2 & 51.26±0.01 & 30.73±0.01 & 43.73±0.01 & 29.74±0.01 & 63.05±1.33 & 54.26±0.00 & 30.95±0.00 & 46.32±0.99 & 11.21±4.24 & 69.02±3.05 & 63.09±2.82 & 69.30±1.32 \\
+ & 0.3 & 48.10±0.01 & 28.57±0.01 & 39.10±0.00 & 15.18±0.01 & 55.48±1.04 & 49.19±0.00 & 24.29±0.00 & 34.52±0.90 & 7.00±1.07 & 67.52±2.81 & 61.63±1.26 & 69.29±1.56 \\
+ & 0.4 & 45.46±0.01 & 26.30±0.00 & 37.28±0.00 & 20.64±0.01 & 47.21±0.76 & 44.90±0.00 & 20.12±0.00 & 26.84±0.67 & 5.40±0.88 & 68.67±3.25 & 59.75±2.51 & 66.77±1.22 \\
+ & 0.5 & 35.70±0.01 & 32.59±0.00 & 39.21±0.00 & 18.66±0.01 & 36.93±0.89 & 32.33±0.00 & 23.88±0.00 & 19.68±0.62 & 5.25±1.01 & 66.98±2.70 & 62.28±2.72 & 68.49±1.11 \\
+\cmidrule{1-14}
+ARI & 0.1 & 48.81±0.01 & 33.45±0.01 & 42.28±0.01 & 27.16±0.01 & 69.21±1.58 & 53.34±0.00 & 37.71±0.00 & 59.94±0.91 & 26.68±2.12 & 73.48±2.15 & 63.59±2.43 & 61.65±1.72 \\
+ & 0.2 & 47.85±0.01 & 25.20±0.01 & 38.51±0.00 & 17.02±0.01 & 59.15±1.41 & 44.72±0.00 & 26.65±0.00 & 40.50±1.02 & 15.52±4.70 & 75.26±2.41 & 64.04±3.03 & 62.15±1.39 \\
+ & 0.3 & 45.02±0.01 & 21.88±0.01 & 34.30±0.00 & 8.25±0.00 & 51.73±1.35 & 43.91±0.00 & 19.85±0.00 & 29.14±0.87 & 9.73±1.33 & 76.00±2.04 & 61.52±1.15 & 59.50±1.79 \\
+ & 0.4 & 42.10±0.01 & 1.39±0.00 & 31.91±0.00 & 16.97±0.00 & 44.10±0.86 & 39.72±0.00 & 14.89±0.00 & 21.85±0.64 & 6.92±1.34 & 75.99±2.58 & 63.72±2.44 & 58.16±1.63 \\
+ & 0.5 & 32.22±0.01 & 0.62±0.00 & 33.79±0.00 & 15.14±0.01 & 34.15±1.00 & 28.47±0.00 & 16.85±0.00 & 15.11±0.64 & 6.40±1.47 & 74.69±1.76 & 68.29±3.09 & 58.33±1.67 \\
+\cmidrule{1-14}
+\bottomrule
+\end{tabular}}
+\end{table*}
+
+\subsection{对比方法}
+
+将 SONTDML 的聚类性能与十一种先进 IMVC 方法进行比较：HCLS\_CGL2023、SLESC2023、IMSC\_AGL2020、FIMVC-VIA2022、SIMVC-SA2023、SIMC\_ADC2023、MIMB2024、PIMVC2023、TAA-IMC2026、ASRC2025 与 PBDAL2025。各对比方法的特性汇总见表~\ref{tab:t2}~。
+
+对于基于锚点的方法，采用对应论文中建议的默认锚点数。对于涉及降维的方法，降维后的维度由簇数与所有视图中最小特征维度之间的较小值确定。除非另有说明，所有超参数均按照相应文献中报告的默认配置设置。SONTDML 的源代码已公开在线发布\footnote{https://github.com/suxiao1824308603/SONTDML}。
+
+\subsection{评价指标}
+
+为全面评估聚类性能，采用七个广泛使用的指标：准确率（Accuracy, ACC）、归一化互信息（Normalized Mutual Information, NMI）、纯度（Purity）、F-score、精确率（Precision）、召回率（Recall）与调整兰德指数（Adjusted Rand Index, ARI）。对所有指标而言，数值越高表示聚类性能越好。
+
+\subsection{实验结果}
+
+本节报告 SONTDML 的聚类性能，并将其与若干先进 IMVC 方法在不同缺失率设置下进行比较。（在 Hdigit 与 Cifar 数据集上的实验结果分别见补充材料表 II 与表 III。）
+
+\textbf{1) 评价指标分析：}所有 11 种对比方法在不同数据集上的实验结果记录于表~\ref{tab:t3}~--~\ref{tab:t7}~。每个指标下的最佳结果以粗体突出显示，第二佳与第三佳结果分别以蓝色和下划线标示。
+
+由表~\ref{tab:t3}~可见，SONTDML 在 MSRC-v6 数据集的每个指标上均取得第二佳结果，并在不同缺失率下保持约 90\% 的 ACC。具体而言，在缺失率为 0.1 时，与第三佳模型相比，SONTDML 的 ACC 提高了 4\%，NMI 提高了 6\%，Purity 提高了 4\%；其中 Fscore、Precision 与 Recall 均提高 9\%，ARI 提高 10\%，反映出其优异的聚类有效性。
+
+在表~\ref{tab:t4}~与表~\ref{tab:t5}~中，与其他方法相比，该模型在所有指标上均取得显著结果。部分指标甚至超过 90\%，例如 YaleA 数据集在 0.1 缺失率下的 ACC。总体而言，与其他模型相比，该模型有显著提升。
+
+在表~\ref{tab:t6}~与表~\ref{tab:t7}~中，与其他方法相比，SONTDML 在 COIL20 与 100Leaves 数据集上也取得了显著结果。同时可以观察到，PBDAL 在 COIL 数据集上同样表现良好，ASCR 对 100Leaves 数据集的适应性也相对较高。
+
+在补充材料表 II 中，HCLS\_CGL 模型获得了较好的聚类效果，所提模型也取得了可比的聚类结果。在补充材料表 III 中，ASCR 方法获得了更好的聚类效果，SONTDML 同样实现了良好的聚类性能。
+
+\subsection{可视化分析}
+
+本节采用三种可视化方法对九种方法的聚类指标进行比较。
+
+\textbf{1) 雷达图分析：}为更直观地比较聚类性能，采用雷达图可视化不同缺失率设置下的七个评价指标。如图~\ref{fig:fig3}~所示，SONTDML 在 MSRC-v6 数据集上始终取得最优的整体性能，这在大多数指标上表现为更大的包围面积。
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.95\linewidth]{fig3.png}
+\caption{不同缺失率下 MSRC-v6 数据集的雷达图结果。(a) MSRC-v6 $r=0.1$；(b) MSRC-v6 $r=0.2$；(c) MSRC-v6 $r=0.3$；(d) MSRC-v6 $r=0.4$；(e) MSRC-v6 $r=0.5$。}
+\label{fig:fig3}
+\end{figure}
+
+图~\ref{fig:fig4}~给出了八种方法在六种评价指标与三种缺失率设置下的雷达图。可以看出，SONTDML 在所有数据集的大多数指标上始终取得优越性能。此外，随着缺失率的增加，所提方法保持明显优势，体现出其在处理不完备多视图数据时的鲁棒性与稳定性。
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.95\linewidth]{fig4.png}
+\caption{聚类指标与缺失率组合下不同数据集的雷达图。(a) ACC $r=0.1$；(b) Purity $r=0.3$；(c) Precision $r=0.5$；(d) NMI $r=0.1$；(e) Fscore $r=0.3$；(f) Recall $r=0.5$。}
+\label{fig:fig4}
+\end{figure}
+
+\textbf{2) 热力图分析：}聚类热力图展示了每个样本与聚类中心之间的距离关系。热力图中的每个网格表示样本到某个聚类中心的距离，颜色反映距离大小。明亮的颜色表示样本更接近聚类中心，聚类效果更好。通过热力图可直观识别样本与聚类中心之间的接近程度，有助于分析聚类质量与簇的分布。结合图~\ref{fig:fig5}~与表~\ref{tab:t4}~，所有样本被划分为 15 个类；图中显示的 15 个黄色方块代表 15 个簇。与其他方法相比，显然 SONTDML 表现出明显更优的聚类性能，因为本文模型的黄色方块比其他模型更完整。图~\ref{fig:fig5}~(d) 与 (h) 呈现明显的大亮块，缺乏清晰的块对角结构；其他方法则产生杂乱的图案或模糊的块。
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.75\linewidth]{fig5.png}
+\caption{YaleA 数据集上缺失率为 0.1 时九种方法的热力图。(a) HCLS\_CGL；(b) FIMVC-VIA；(c) SIMVC-SA；(d) MIMB；(e) IMSC\_AGL；(f) SLESC；(g) SIMC\_ADC；(h) PIMVC；(i) 本文方法。}
+\label{fig:fig5}
+\end{figure}
+
+\subsection{收敛性结果}
+
+本节分析 SONTDML 的收敛行为。图~\ref{fig:fig6}~显示了式~\eqref{eq:c36}~定义的三个残差项在七个基准数据集上的演化过程。同时，当因不同残差之间的数值差异而无法清晰观察收敛时，对重叠区域进行了放大。结果表明，所提算法在所有数据集上均在第 80 次迭代内达到稳定。
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.75\linewidth]{fig6.png}
+\caption{缺失率为 0.1 时不同数据集上的误差演化曲线。(a) YaleA；(b) MSRC-v1；(c) COIL20；(d) MSRC-v6；(e) 100Leaves；(f) Hdigit；(g) Cifar。}
+\label{fig:fig6}
+\end{figure}
+
+\subsection{参数分析}
+
+为研究参数敏感性，采用三维直方图可视化 SONTDML 在缺失率为 0.2 的 MSRC-v1 数据集上、不同参数设置下的性能变化（见补充材料图 1 与图 2）。
+
+\textbf{1) $\lambda_1$ 与 $\lambda_2$：}在补充材料图 1 中，设置 $\lambda_3=\lambda_4=10^{-3}$、$\beta=10$ 为默认值。对于 ACC，当 $\lambda_2=10^{-3}$ 时取值最高（90\%），其他指标亦然。除 Recall 外，其他指标在 $\lambda_1=10^{-1}$、$\lambda_2=10^{-3}$ 时达到最大值。对于 Recall，当 $\lambda_2=10^{-3}$、$\lambda_1=10^{2}$ 时取值最高。
+
+\textbf{2) $\lambda_3$ 与 $\lambda_4$：}在补充材料图 2 中，设置 $\lambda_1=1$、$\lambda_2=10^{-3}$、$\beta=10$ 为默认值。对于 ACC，当 $\lambda_4=10$ 时取值高于其他设置，其他指标亦然。但可以观察到，当 $\lambda_4=10^{2}$ 时取值最小。此外，当 $\lambda_3\in\{10^{-3},10^{-2},10^{-1}\}$ 时，所有指标均达到最大值。
+
+\textbf{3) $\beta$：}在补充材料图 2 中，设置 $\lambda_1=\lambda_2=\lambda_3=\lambda_4=10^{-3}$ 为默认值，以观察各指标随参数 $\beta$ 的变化。对于所有指标，可以发现当 $\beta\geq 100$ 时更多指标出现显著下降。此外，当 $\beta=10$ 时所有指标均达到最大值。
+
+\subsection{消融实验}
+
+基于所提模型，构建四个退化模型以验证各模块的有效性，并在不同缺失率的 YaleA 数据集上开展七个指标的消融实验。实验结果如图~\ref{fig:fig7}~所示（完整图见补充材料图 3），实验分析见补充材料（E. 消融实验）部分。
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.75\linewidth]{fig7.png}
+\caption{SONTDML 与退化模型在 YaleA 上的聚类性能。(a) ACC；(b) NMI。}
+\label{fig:fig7}
+\end{figure}
+
+四个退化模型分别对应四个超参数的正则化项，称为 SONTDML-d1、SONTDML-d2、SONTDML-d3 与 SONTDML-d4。实验结果表明，所提模型在噪声处理、流形学习、拟合度与低秩特性方面均有极大改善（具体分析见补充材料）。这说明所提模型在处理不完备缺失数据、提取低秩特征、捕获数据的几何流形以及设计新颖低维表示方面表现出优异性能。
+
+\section{结论}
+\label{sec:conc}
+
+本文提出了一种新的 IMVC 模型（SONTDML）。通过不完备多视图子空间学习增强了模型的鲁棒性。随后，获得自表达张量并实施 Tucker 分解以得到低维表示。此外，为提升表示的判别性能，对两个因子矩阵的 Kronecker 积施加正交约束。大量实验验证了所提模型的优越性能。总体而言，SONTDML 为 IMVC 提供了一种鲁棒且具判别性的解决方案，推动了张量分解在该领域的应用。未来工作可聚焦于将模型扩展到动态数据场景，并融合深度学习技术进行特征提取。
+
+\section*{参考文献}
+\addcontentsline{toc}{section}{参考文献}
+\begin{thebibliography}{99}
+\bibitem{ref1} M. Li, Z. Yang, X. Zhou, Y. Fang, K. Li, and K. Li, ``Clustering on attributed graphs: From single-view to multi-view,'' ACM Comput. Surv., vol. 57, no. 7, pp. 1--36, Jul. 2025.
+\bibitem{ref2} X. Wan et al., ``One-step multi-view clustering with diverse representation,'' IEEE Trans. Neural Netw. Learn. Syst., vol. 36, no. 3, pp. 5774--5786, Mar. 2025.
+\bibitem{ref3} Y. Zhang et al., ``Collaborative embedding learning via tensor integration for multi-view clustering,'' IEEE Trans. Emerg. Topics Comput. Intell., vol. 8, no. 2, pp. 1841--1852, Apr. 2024.
+\bibitem{ref4} D. Xu, C. Zhang, Z. Li, C. Chen, and H. Li, ``Fast disentangled slim tensor learning for multi-view clustering,'' IEEE Trans. Multimedia, vol. 27, pp. 1254--1265, 2025.
+\bibitem{ref5} C. Zhang, Z. Wang, X. Jia, Z. Li, C. Chen, and H. Li, ``Multi-view clustering with incremental instances and views,'' IEEE Trans. Image Process., vol. 34, pp. 4203--4214, 2025.
+\bibitem{ref6} H. Liu, X. Yu, Y. Lin, X. Song, and L. Nie, ``Similarity-induced weighted consensus Laplacian matrix learning for multiview clustering,'' IEEE Trans. Syst., Man, Cybern., Syst., vol. 54, no. 10, pp. 6113--6126, Oct. 2024.
+\bibitem{ref7} R. Wang, Y. Jiang, X. Luo, X.-J. Wu, N. Sebe, and Z. Chen, ``Wasserstein-aligned hyperbolic multi-view clustering,'' in Proc. AAAI Conf. Artif. Intell., Mar. 2026, vol. 40, no. 31, pp. 26444--26452.
+\bibitem{ref8} Z. Xue, B. Yang, X. Zhang, F. Wang, and Z. Lin, ``One-step multi-view clustering with adaptive low-rank anchor-graph learning,'' IEEE Trans. Multimedia, vol. 28, pp. 3768--3780, 2026.
+\bibitem{ref9} Y. Cai, H. Che, B. Pan, M.-F. Leung, C. Liu, and S. Wen, ``Projected cross-view learning for unbalanced incomplete multi-view clustering,'' Inf. Fusion, vol. 105, May 2024, Art. no. 102245.
+\bibitem{ref10} J. Wen et al., ``A survey on incomplete multiview clustering,'' IEEE Trans. Syst., Man, Cybern., Syst., vol. 53, no. 2, pp. 1136--1149, Feb. 2023.
+\bibitem{ref11} W. Keung Wong, L. Li, L. Fei, B. Zhang, A. Toomey, and J. Wen, ``Confident local structure-aware incomplete multiview spectral clustering,'' IEEE Trans. Syst., Man, Cybern., Syst., vol. 55, no. 4, pp. 3013--3025, Apr. 2025.
+\bibitem{ref12} M. Yang, Y. Li, P. Hu, J. Bai, J. Lv, and X. Peng, ``Robust multi-view clustering with incomplete information,'' IEEE Trans. Pattern Anal. Mach. Intell., vol. 45, no. 1, pp. 1055--1069, Jan. 2023.
+\bibitem{ref13} S. Wang et al., ``Highly-efficient incomplete large-scale multi-view clustering with consensus bipartite graph,'' in Proc. IEEE/CVF Conf. Comput. Vis. Pattern Recognit., Jul. 2022, pp. 9776--9785.
+\bibitem{ref14} H. Wang, L. Cui, M. Yao, and X. Fu, ``Tensorized fine-grained incomplete multiview clustering via intrinsic structure recovery,'' IEEE Trans. Syst., Man, Cybern., Syst., vol. 56, no. 7, pp. 4370--4383, Jul. 2026.
+\bibitem{ref15} G.-Y. Zhang, D. Huang, and C.-D. Wang, ``Tensorized incomplete multi-view kernel subspace clustering,'' Neural Netw., vol. 179, Nov. 2024, Art. no. 106529.
+\bibitem{ref16} T. Wu, S. Feng, and J. Yuan, ``Low-rank kernel tensor learning for incomplete multi-view clustering,'' in Proc. AAAI Conf. Artif. Intell., 2024, vol. 38, no. 14, pp. 15952--15960.
+\bibitem{ref17} G. Zhong and C.-M. Pun, ``Simultaneous Laplacian embedding and subspace clustering for incomplete multi-view data,'' Knowl.-Based Syst., vol. 262, Feb. 2023, Art. no. 110244.
+\bibitem{ref18} S. Deng, J. Wen, C. Liu, K. Yan, G. Xu, and Y. Xu, ``Projective incomplete multi-view clustering,'' IEEE Trans. Neural Netw. Learn. Syst., vol. 35, no. 8, pp. 10539--10551, Aug. 2024.
+\bibitem{ref19} W. Shao, L. He, and P. S. Yu, ``Multiple incomplete views clustering via weighted nonnegative matrix factorization with L2,1 regularization,'' in Machine Learning and Knowledge Discovery in Databases. Cham, Switzerland: Springer, 2015, pp. 318--334.
+\bibitem{ref20} Z. Liu et al., ``IMC-NLT: Incomplete multi-view clustering by NMF and low-rank tensor,'' Expert Syst. Appl., vol. 221, Jul. 2023, Art. no. 119742.
+\bibitem{ref21} J. Wen, G. Xu, Z. Tang, W. Wang, L. Fei, and Y. Xu, ``Graph regularized and feature aware matrix factorization for robust incomplete multi-view clustering,'' IEEE Trans. Circuits Syst. Video Technol., vol. 34, no. 5, pp. 3728--3741, May 2024.
+\bibitem{ref22} Y. Fang, Y. Liu, Z. Long, C.-Y. Chi, and C. Zhu, ``Unfolding degradation-aware transformer for low-light hyperspectral image super-resolution,'' IEEE Trans. Comput. Imag., vol. 12, pp. 732--746, 2026.
+\bibitem{ref23} Y. Fu, Z. Wang, D. Hu, T. Jia, C. Gao, and Z. Wang, ``A unified framework with capped tensor norm minimization for multiview subspace learning,'' IEEE Trans. Knowl. Data Eng., early access, May 20, 2026, doi: 10.1109/TKDE.2026.3694749.
+\bibitem{ref24} C. Ding, T. Li, W. Peng, and H. Park, ``Orthogonal nonnegative matrix T-factorizations for clustering,'' in Proc. 12th ACM SIGKDD Int. Conf. Knowl. Discovery Data Mining, Aug. 2006, pp. 126--135.
+\bibitem{ref25} M. Mohammadi, K. Berahmand, S. Azizi, R. Sheikhpour, and H. Khosravi, ``Semi-supervised adaptive symmetric nonnegative matrix factorization for multi-view clustering,'' IEEE Trans. Netw. Sci. Eng., vol. 12, no. 6, pp. 4967--4981, Nov. 2025.
+\bibitem{ref26} J. Wen et al., ``Unified tensor framework for incomplete multi-view clustering and missing-view inferring,'' in Proc. AAAI Conf. Artif. Intell., 2021, pp. 10273--10281.
+\bibitem{ref27} X.-L. Li, M.-S. Chen, C.-D. Wang, and J.-H. Lai, ``Refining graph structure for incomplete multi-view clustering,'' IEEE Trans. Neural Netw. Learn. Syst., vol. 35, no. 2, pp. 2300--2313, Feb. 2024.
+\bibitem{ref28} J. Guo, Y. Sun, J. Gao, Y. Hu, and B. Yin, ``Logarithmic Schatten-p norm minimization for tensorial multi-view subspace clustering,'' IEEE Trans. Pattern Anal. Mach. Intell., vol. 45, no. 3, pp. 3396--3410, Mar. 2023.
+\bibitem{ref29} F. Shang, J. Cheng, Y. Liu, Z.-Q. Luo, and Z. Lin, ``Bilinear factor matrix norm minimization for robust PCA: Algorithms and applications,'' IEEE Trans. Pattern Anal. Mach. Intell., vol. 40, no. 9, pp. 2066--2080, Sep. 2018.
+\bibitem{ref30} J. Wen et al., ``Highly confident local structure based consensus graph learning for incomplete multi-view clustering,'' in Proc. IEEE/CVF Conf. Comput. Vis. Pattern Recognit. (CVPR), Jun. 2023, pp. 15712--15721.
+\bibitem{ref31} J. Wen, Y. Xu, and H. Liu, ``Incomplete multiview spectral clustering with adaptive graph learning,'' IEEE Trans. Cybern., vol. 50, no. 4, pp. 1418--1429, Apr. 2020.
+\bibitem{ref32} S. Liu, X. Liu, S. Wang, X. Niu, and E. Zhu, ``Fast incomplete multi-view clustering with view-independent anchors,'' IEEE Trans. Neural Netw. Learn. Syst., vol. 35, no. 6, pp. 7740--7751, Jun. 2024.
+\bibitem{ref33} Y. Wen et al., ``Scalable incomplete multi-view clustering with structure alignment,'' in Proc. 31st ACM Int. Conf. Multimedia, Oct. 2023, pp. 3031--3040.
+\bibitem{ref34} W.-J. He, Z. Zhang, and Y. Wei, ``Scalable incomplete multi-view clustering with adaptive data completion,'' Inf. Sci., vol. 649, Nov. 2023, Art. no. 119562.
+\bibitem{ref35} H. Wang et al., ``Manifold-based incomplete multi-view clustering via bi-consistency guidance,'' IEEE Trans. Multimedia, vol. 26, pp. 10001--10014, 2024.
+\bibitem{ref36} Y. Cai, H. Che, W. Guo, B. Pan, and M.-F. Leung, ``Tensorized anchor alignment for incomplete multi-view clustering,'' Neural Netw., vol. 193, Jan. 2026, Art. no. 107981.
+\bibitem{ref37} D. Xu, C. Zhang, C. Guo, C. Chen, and H. Li, ``Fast incomplete multi-view clustering with adaptive similarity completion and reconstruction,'' in Proc. AAAI Conf. Artif. Intell., vol. 39, no. 20, 2025, pp. 21734--21742.
+\bibitem{ref38} X. Li et al., ``Incomplete multi-view clustering with paired and balanced dynamic anchor learning,'' IEEE Trans. Multimedia, vol. 27, pp. 1486--1497, 2025.
+\end{thebibliography}
+
+\end{document}

@@ -1,0 +1,457 @@
+% !TEX program = xelatex
+\documentclass[UTF8,twocolumn]{ctexart}
+\usepackage[a4paper,margin=2.5cm]{geometry}
+\usepackage{amsmath,amssymb,amsfonts,amsthm,mathtools}
+\usepackage{graphicx}
+\usepackage{booktabs,array,multirow,tabularx}
+\usepackage{algorithm}
+\usepackage{algorithmicx}
+\usepackage{algpseudocode}
+\usepackage[normalem]{ulem}
+\usepackage{float}
+\usepackage{rotating}
+\usepackage[hidelinks]{hyperref}
+
+\graphicspath{{images/}}
+
+\newtheorem{definition}{定义}
+\newtheorem{theorem}{定理}
+\newtheorem{proposition}{命题}
+\newtheorem{corollary}{推论}
+\newtheorem{lemma}{引理}
+\newtheorem{assumption}{假设}
+\theoremstyle{remark}
+\newtheorem*{remark}{注}
+
+\newcommand{\mb}[1]{\mathbf{#1}}
+\newcommand{\mc}[1]{\mathcal{#1}}
+
+\title{基于张量补全的不完整多视图聚类}
+\author{Wei Xia（夏伟），Quanxue Gao（高通学），Qianqian Wang（王倩倩），Xinbo Gao（高新波）}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+不完整多视图聚类是无监督学习领域中一个具有挑战性的问题。然而，现有的不完整多视图聚类方法仅考虑视图内（intraview）的相似度结构，而忽略了视图间（interview）的相似度结构。因此，它们无法同时利用互补信息以及嵌入在不同视图相似度矩阵中的空间结构。为此，我们以张量补全为手段，对含缺失数据的不完整图进行补全，提出了一种新颖而有效的模型来处理不完整多视图聚类任务。具体而言，我们通过基于张量 Schatten $p$-范数的补全技术来考虑视图间图的相似性，从而同时利用互补信息与空间结构。与此同时，我们对不同视图的相似度矩阵施加连通性约束，使得连通分量近似地表示簇。因此，所学习到的完整图不仅具有低秩结构，而且能够很好地刻画未缺失数据之间的关系。在聚类任务中，与若干不完整多视图方法相比，大量实验表明了所提方法具有良好的性能。
+\end{abstract}
+
+\noindent\textbf{关键词：}不完整数据；多视图聚类；张量补全。
+
+\section{引言}
+\label{sec:intro}
+
+多视图数据在现实场景中无处不在，即由多个视图提供的有用互补性与判别性信息有助于提升算法的鲁棒性\cite{xie2020hyper,xie2020joint,xia2021enhanced,nie2020submanifold,zhang2020generalized,xia2021enhanced}。迄今为止，人们已经发展出许多有效的聚类方法并取得了可观的聚类性能。然而，所有聚类方法都假定给定数据的各视图条目是被完整观测的。在实际应用中，这一假设可能并不成立，因为某些局部视图会缺失，例如在疾病诊断和网页聚类等场景中。这使得现有多视图聚类方法的性能显著下降。因此，人们对不完整多视图学习产生了日益增长的兴趣\cite{trivedi2010multiview,li2014partial,shao2015multiple,guo2018partial}。
+
+基于图的不完整多视图聚类（GIMC）因能够揭示数据之间的关系与数据的复杂分布而备受关注\cite{liu2021efficient}。其中最具代表性的方法之一是文献\cite{trivedi2010multiview}：它利用来自部分完整视图的不完整图，学习包含缺失视图在内的全部数据的拉普拉斯矩阵，然后通过核典型相关分析（kernel CCA）学习低维嵌入。然而，它不能很好地利用不同视图图中所嵌入的互补信息与低秩结构，而这些对多视图聚类非常重要\cite{zhang2020generalized,xie2020hyper}。另一个局限性是它要求至少存在一个完整视图。为此，Wen 等人\cite{wen2020incomplete}结合自适应图学习，提出了一种新的不完整多视图谱聚类（SC）方法（IMSC-AGL）。该方法利用低秩表示技术来探索由每个不完整视图构造的图中所嵌入的低秩结构。尽管 IMSC-AGL 取得了令人满意的结果，但它仍存在以下缺点：
+
+\begin{enumerate}
+	\item 所学习到的图不能很好地刻画包含缺失视图在内的全部数据的簇结构。对每个视图而言，IMSC-AGL 只考虑未缺失数据之间的关系，因此所学习到的图无法刻画簇结构。
+	\item 它忽略了视图间（interview）的相似度结构。IMSC-AGL 只考虑视图内未缺失数据的相似度结构，因此所学习到的图无法充分挖掘嵌入在多个视图中的互补信息。
+	\item 它隐含地假定每个视图对聚类任务的贡献相同，这在实际应用中并无道理。每个视图都包含对象某些其他视图所不含的内容，因此不同视图在聚类上可能存在显著差异。然而 IMSC-AGL 忽略了这一事实，导致算法的鲁棒性与灵活性下降。
+\end{enumerate}
+
+受图的低秩结构启发，本文提出一种新的有效多视图聚类方法，以张量补全技术为手段，对含缺失数据的不完整图进行补全。据我们所知，这是首个采用张量补全技术来学习视图共识图的工作。具体而言，我们采用基于张量 Schatten $p$-范数\cite{gao2021enhanced,xia2021enhanced}的补全技术来学习共识图，这有助于同时利用嵌入在不同视图相似度矩阵中的空间结构与互补信息。这可以保证所学习到的完整图既能刻画视图间的相似度结构，又能很好地刻画视图间的相似度结构（译注：原文如此，疑为“视图内”之笔误）。随后，对所学习到的图施加连通性约束，以保证连通分量近似地指示簇，这也有助于引导张量补全。通过交替优化，两个过程被无缝衔接以获得更好的聚类性能。总之，我们的贡献有三方面：
+
+\begin{enumerate}
+	\item 我们利用基于张量 Schatten $p$-范数的补全技术来构造包含缺失视图在内的全部数据的图。因此，所学习到的图既能刻画视图间的相似度结构，又能保持未缺失数据之间的关系。
+	\item 我们对不同视图的相似度矩阵施加连通性约束。因此，连通分量近似地指示簇，这有助于刻画多视图数据的簇结构。
+	\item 所提方法通过自适应加权机制显式地考虑了不同视图之间的差异。这有助于编码嵌入在图中的判别信息。与若干先进的不完整多视图方法相比，大量实验表明了所提方法在聚类任务中的良好性能。
+\end{enumerate}
+
+\subsection{符号说明}
+矩阵与向量分别用粗体大写字母与粗体小写字母表示。对于三阶张量 $\mb{Z}\in\mathbb{R}^{n_1\times n_2\times n_3}$、矩阵 $\mb{Z}\in\mathbb{R}^{n_1\times n_2}$ 与 $n$ 维向量 $\mb{z}\in\mathbb{R}^{n}$，其分别以相应的字母表示。此外，我们用 $\bar{\mb{Z}}=\mathrm{fft}(\mb{Z},[],3)$ 表示 $\mb{Z}$ 的离散快速傅里叶变换（FFT），用 $\mb{Z}=\mathrm{ifft}(\bar{\mb{Z}},[],3)$ 表示沿第 3 维的逆 FFT。$\mathrm{tr}(\mb{Z})$ 表示矩阵 $\mb{Z}$ 的迹，$\mb{I}$ 为单位矩阵，$\mb{1}$ 为元素全为 1 的向量。
+
+\section{相关工作}
+\label{sec:related}
+多视图聚类旨在将多视图数据划分为若干个不同的簇，使得同一簇中的样本彼此具有高度相关性\cite{xie2020hyper,xie2020joint,zhang2020generalized}。在真实应用中，往往只能获得多视图数据的不完整部分\cite{sun2021continual,huang2020partially}，这使得大多数方法的性能显著下降。鉴于此，人们对不完整多视图聚类产生了日益增长的兴趣，大致可分为三类：1）基于矩阵分解的方法（MFIMC）；2）基于核学习的方法（KIMC）；3）基于图的方法（GIMC）。MFIMC 旨在为不同视图学习一个低维公共表示。部分多视图聚类（PMVC）\cite{li2014partial}是最具代表性的 MFIMC 方法之一：对同一样本的不同视图，PMVC 强制它们具有相同的表示，最终学习一个共识潜在子空间。与 PMVC 不同，Shao 等人\cite{shao2015multiple}首先采用数据预处理技术补全缺失视图，然后引入加权非负矩阵分解，同时学习视图特定的潜在表示与视图共识表示。然而，上述方法在学习数据的共识表示时忽略了数据中嵌入的局部几何结构，因而无法获得能很好地编码判别信息的紧致表示。为解决该问题，Wen 等人\cite{wen2021generalized}提出了一种充分利用局部几何结构的广义不完整多视图学习方法。
+
+KIMC 将核矩阵填补任务与聚类任务整合到统一的优化框架中并交替求解。例如，Liu 等人\cite{liu2019late}提出了后期融合不完整多视图聚类（LF-IMVC）：先学习视图共识聚类矩阵，再用所学共识矩阵补全其中的不完整信息。尽管取得了较好的聚类结果，但 KIMC 方法对预构造核的质量敏感。
+
+与 MFIMC 与 KIMC 不同，GIMC 能揭示数据之间的关系与数据的复杂分布，已成为不完整多视图学习的研究热点，其目标是从不同图中学习潜在特征，而这些图利用了样本之间的关系。关键挑战在于如何利用不完整多视图数据中蕴含的信息有效地学习一个合理的完整相似度图。为解决该问题，Trivedi 等人\cite{trivedi2010multiview}提出用完整视图的拉普拉斯矩阵来填补含缺失样本视图的不完整图。Zhao 等人\cite{zhao2016incomplete}借鉴 PMVC 的思想来学习潜在共识表示，并从潜在表示中学习面向不完整多视图聚类的完整图。然而，它们都要求少数样本包含全部视图，这降低了算法的灵活性。对每个视图，Zhou 等人\cite{zhou2019consensus}提出构造一个完整图，并利用各视图特定的图自动学习视图共识图。Wang 等人\cite{wang2019spectral}探索了谱扰动理论，将缺失视图问题从数据层面转移到相似度图层面，提出了一种面向不完整图的矩阵补全方法。然而，它们无法利用图中嵌入的低秩结构，而这聚类非常重要。为此，Wen 等人\cite{wen2020incomplete}提出了 IMSC-AGL，通过低秩约束同时进行图构造与共识表示学习。然而它忽略了视图间的相似度结构，导致结果较差。
+
+近年来，基于深度学习的不完整多视图聚类方法\cite{huang2020partially,wen2020diminishing,wen2020cdimc,lin2021completer,wang2021icmsc,wang2021generative}不断涌现。这些方法的基本思想是利用完整视图中剩余的信息来预测缺失样本。例如，Wen 等人\cite{wen2020diminishing}提出了一种带视图指示矩阵的加权融合层来处理多视图聚类的不完整问题，其中填补的缺失视图在框架优化中不起作用。Lin 等人\cite{lin2021completer}将视图一致性学习与视图补全整合到统一框架中，提出基于对比预测的不完整多视图聚类（COMPLETER）。COMPLETER 旨在通过最小化视图特定表示之间的条件熵，从一个视图恢复另一个视图。尽管这些方法取得了令人瞩目的聚类结果，但它们无法同时考虑互补信息与空间结构。
+
+综上，所提方法与现有的不完整多视图聚类方法在以下方面显著不同：
+\begin{enumerate}
+	\item 据我们所知，这可能是首个基于张量补全的不完整多视图聚类方法。所提方法通过基于张量 Schatten $p$-范数的补全技术考虑视图间图的相似性来学习共识图。因此，所学习到的完整图既能很好地刻画嵌入在多视图数据中的互补信息与空间结构，又能很好地刻画未缺失数据之间的关系，而现有的不完整多视图聚类方法均未考虑视图间图的相似度结构。
+	\item 同时，为很好地刻画簇结构，我们对相似度矩阵施加连通性约束。相比之下，现有方法未能考虑这一点。
+	\item 此外，我们的方法考虑了多个视图之间的差异，这有助于编码嵌入在多个图中的判别信息，而现有大多数方法对所有视图一视同仁。
+\end{enumerate}
+
+\section{方法}
+\label{sec:method}
+
+\subsection{问题表述}
+记多视图数据为 $\{\mb{X}^{(v)}\}_{v=1}^{V}$，$\{\mb{Y}^{(v)}\}_{v=1}^{V}$ 为相应的未缺失样本集合，其中 $\mb{X}^{(v)}\in\mathbb{R}^{d_v\times N}$，$\mb{Y}^{(v)}\in\mathbb{R}^{m_v\times N_u}$；$d_v$ 与 $N$ 分别为第 $v$ 个视图的维数与数据点数；$V$ 为视图数，$N_u$ 与 $m_v$ 分别为未缺失样本数与第 $v$ 个视图的特征维数。带自适应图学习的不完整多视图谱聚类\cite{wen2020incomplete}的目标函数为
+\begin{equation}\label{eq:c1}
+\begin{aligned}
+\min_{\mb{D}^{(v)},\mb{E}^{(v)},\mb{F}} \;& \sum_{v=1}^{V}\|\mb{D}^{(v)}\|_* + \frac{\lambda_1}{2}\|\mb{E}^{(v)}\|_1 \\
+& + \frac{\lambda_2}{2}\sum_{v=1}^{V}\mathrm{tr}\big(\mb{F}^{(v)T}\mb{G}^{(v)T}\mb{L}^{(v)}\mb{G}^{(v)}\mb{F}^{(v)}\big)
+ + \frac{\lambda_3}{2}\sum_{v=1}^{V}\Delta\big(\mb{F}^{(v)},\mb{U}\big) \\
+\mathrm{s.t.}\;& \mb{Y}^{(v)}=\mb{Y}^{(v)}\mb{D}^{(v)}+\mb{E}^{(v)},\quad \mb{D}^{(v)}\mb{1}=\mb{1},\\
+& 0\le \mb{D}^{(v)},\quad \mb{D}^{(v)}_i(\mb{D}^{(v)}_i)^T=0,\quad \mb{F}^{(v)T}\mb{F}^{(v)}=\mb{I},\quad \mb{U}^T\mb{U}=\mb{I},
+\end{aligned}
+\end{equation}
+其中 $\mb{D}^{(v)}\in\mathbb{R}^{N_u\times N_u}$ 为从未缺失样本中学习到的自表达系数矩阵，$\bar{\mb{D}}^{(v)}=\mb{G}^{(v)T}\mb{D}^{(v)}\mb{G}^{(v)}$ 为补全后的图，$\mb{L}^{(v)}$ 为 $\mb{D}^{(v)}$ 的拉普拉斯矩阵且 $\bar{\mb{L}}^{(v)}=\mb{G}^{(v)T}\mb{L}^{(v)}\mb{G}^{(v)}$；$\mb{F}^{(v)}$ 与 $\mb{U}$ 分别表示第 $v$ 个视图的簇指示矩阵与共识簇指示矩阵；$\lambda_i\;(i=1,2,3)$ 为惩罚参数；$\Delta(\cdot)$ 用于度量 $\mb{F}^{(v)}$ 与共识簇指示矩阵 $\mb{U}$ 之间的不一致程度。$\mb{G}^{(v)}\in\mathbb{R}^{N_u\times N}$ 为用于补全图的索引矩阵，定义为
+\begin{equation}\label{eq:c2}
+G^{(v)}_{ij}=
+\begin{cases}
+1, & \text{若 } y_i^{(v)}=x_j^{(v)},\\
+0, & \text{否则},
+\end{cases}
+\end{equation}
+其中 $y_i^{(v)}\in\mathbb{R}^{m_v}$ 为第 $v$ 个视图中第 $i$ 个未缺失样本，$x_j^{(v)}\in\mathbb{R}^{d_v}$ 为第 $v$ 个视图中第 $j$ 个样本。
+
+尽管 IMSC-AGL 取得了较好的聚类性能，尤其适用于所有样本都存在缺失视图的情形，但它仍有以下缺点。首先，在模型 ~\eqref{eq:c1} 中，对每个视图，IMSC-AGL 仅通过核范数最小化考虑未缺失数据之间的关系。因此，所学习到的完整图 $\bar{\mb{D}}^{(v)}$ 不能刻画视图间图的相似度结构。对多视图聚类而言，不同视图的相似度图不仅应具有较高的相似度，还应具有相似的空间结构。遗憾的是，IMSC-AGL 没有考虑这一点。换言之，它忽略了视图间图的相似度结构，而这对提升聚类性能非常重要。因此，所学习到的图无法充分利用嵌入在多个视图中的互补信息。其次，所学习到的图中的连通分量并不能近似地指示簇。因此，所学习到的图无法利用数据的簇结构。第三，从模型 ~\eqref{eq:c1} 的第一项与最后一项很容易看出，IMSC-AGL 隐式地同等对待每个视图，这在实际应用中并不合理。对多视图数据而言，不同视图的特征包含对象某些其他视图所不含的内容，因此不同视图的聚类性能存在较大差异。然而 IMSC-AGL 忽略了这一事实，导致鲁棒性与灵活性下降。为学习一个既能充分利用嵌入在不同视图中的互补信息又能刻画簇结构的完整图，我们采用带连通性约束的张量补全技术来解决上述问题。
+
+\subsection{目标函数}
+多视图聚类旨在将数据划分为 $K$ 个簇，理想的相似度图应具有低秩结构与 $K$ 个连通分量。此外，为获得最佳聚类性能，不同视图之间的相似度图不仅应具有较高的相似度，而且它们之间的空间几何结构也应相似。对不完整多视图聚类，我们还希望所学习到的图能够很好地刻画未缺失数据之间的关系。受张量补全技术的启发，所提出的目标函数为
+\begin{equation}\label{eq:c3}
+\min_{\mb{Z}}\ \|\mb{Z}\|_{\mathrm{Sp}}^p\quad
+\mathrm{s.t.}\quad \mathcal{C}_{\Omega}(\mb{Z})=\mathcal{C}_{\Omega}(\bar{\mb{S}}),\quad 0\le \mb{Z}^{(v)},\quad \mb{Z}^{(v)}\mb{1}=\mb{1},
+\end{equation}
+其中 $\mb{Z}\in\mathbb{R}^{N\times V\times N}$ 且 $\mb{Z}(:,v,:)=\mb{Z}^{(v)}$，$\bar{\mb{S}}^{(v)}=\mb{G}^{(v)T}\mb{S}^{(v)}\mb{G}^{(v)}$，$\mb{S}^{(v)}\in\mathbb{R}^{N_u\times N_u}$ 为第 $v$ 个视图的相似度矩阵，$\|\cdot\|_{\mathrm{Sp}}$ 为张量 Schatten $p$-范数（见定义 1），$\Omega$ 为原始数据中未缺失数据的索引集合，$\mathcal{C}_{\Omega}$ 为补全算子，定义为
+\begin{equation}\label{eq:c4}
+\mathcal{C}_{\Omega}(\mb{Z})_{i,j,k}=
+\begin{cases}
+Z_{i,j,k}, & (i,j,k)\in\Omega,\\
+0, & (i,j,k)\notin\Omega.
+\end{cases}
+\end{equation}
+
+\begin{remark}
+目标函数 ~\eqref{eq:c3} 中的张量 Schatten $p$-范数用于探索嵌入在视图间图 $\mb{Z}^{(v)}$ 中的互补信息。对张量 $\mb{Z}$（如图 \ref{fig:fig1} 所示），其第 $n$ 个正面切片 $\mb{Z}_{r}^{(n)}\in\mathbb{R}^{N\times V}$ 描述了 $N$ 个样本点在不同视图之间的相似度。好的图 $\mb{Z}^{(v)}$ 应保证 $N$ 个数据点之间的关系在不同视图中是一致的。考虑到不同视图通常表现出不同的簇结构，我们对 $\mb{Z}$ 施加基于张量 Schatten $p$-范数最小化\cite{gao2021enhanced}的补全技术，即张量多秩最小化约束，以确保每个 $\mb{Z}_{r}^{(n)}$ 都具有空间低秩结构。此后，$\mb{Z}_{r}^{(n)}$ 便能很好地刻画视图间所嵌入的互补信息。
+\end{remark}
+
+\begin{definition}[\cite{gao2021enhanced}]
+给定 $\mb{Z}\in\mathbb{R}^{N\times V\times N}$，$h=\min(N,V)$，$\mb{Z}$ 的张量 Schatten $p$-范数定义为
+\begin{equation}\label{eq:c5}
+\|\mb{Z}\|_{\mathrm{Sp}}=\left(\sum_{i=1}^{N}\|\mb{Z}^{(i)}\|_{S_p}^p\right)^{1/p}
+=\left(\sum_{i=1}^{N}\sum_{j=1}^{h}\sigma_j\big(\mb{Z}^{(i)}\big)^p\right)^{1/p},
+\end{equation}
+其中 $p\in(0,1]$ 为幂参数，$\sigma_j(\mb{Z}^{(i)})$ 为 $\mb{Z}^{(i)}$ 的第 $j$ 个奇异值。
+\end{definition}
+
+\begin{remark}
+注意，当 $p=1$ 时，$\mb{Z}$ 的张量 Schatten $p$-范数即为张量核范数\cite{lu2020tensor}：$\|\mb{Z}\|_{\mathrm{Sp}}=\sum_{i=1}^{N}\sum_{j=1}^{h}\sigma_j(\mb{Z}^{(i)})$。以矩阵为例，设 $\mb{Z}\in\mathbb{R}^{N\times V}$，$\sigma_1,\ldots,\sigma_h$ 为 $\mb{Z}$ 按降序排列的奇异值，则对 $0<p\le 1$，可考虑 $\|\mb{Z}\|_{\mathrm{Sp}}^p=\sigma_1^p+\cdots+\sigma_h^p$。若令 $p\to 0$，则 $\|\mb{Z}\|_{\mathrm{Sp}}^p$ 成为 $\mb{Z}$ 的秩。因此，Schatten $p$-范数被引入用于秩逼近。
+\end{remark}
+
+然而，由模型 ~\eqref{eq:c3} 学习到的 $\mb{Z}^{(v)}$ 并不满足 $K$ 个连通分量的要求。为获得理想的相似度图，应约束模型 ~\eqref{eq:c3} 中的元素 $Z_{ij}$，使补全后的图具有近似 $K$ 个刻画簇结构的连通分量。受引理 1 的启发，我们用约束 $\mathrm{rank}(\mb{L}^{(v)})=n-K$ 代替连通约束，得到
+\begin{equation}\label{eq:c6}
+\min_{0\le \mb{Z}^{(v)},\;\mb{Z}^{(v)}\mb{1}=\mb{1}}\ \|\mb{Z}\|_{\mathrm{Sp}}^p
+\quad \mathrm{s.t.}\quad
+\mathcal{C}_{\Omega}(\mb{Z})=\mathcal{C}_{\Omega}(\bar{\mb{S}}),\quad \mathrm{rank}(\mb{L}^{(v)})=n-K.
+\end{equation}
+
+\begin{lemma}[\cite{chung1997spectral}]
+非负拉普拉斯矩阵 $\mb{L}$ 的零特征值的重数 $K$ 等于以相似度矩阵 $\mb{Z}$ 为权的图中的连通分量个数。
+\end{lemma}
+
+记 $\sigma_j(\mb{L}^{(v)})$ 为 $\mb{L}^{(v)}$ 的第 $j$ 个最小特征值。注意 $\sigma_j(\mb{L}^{(v)})\ge 0$，因为 $\mb{L}^{(v)}$ 是半正定的。根据 Ky Fan 定理\cite{fan1949theorem}，带秩约束的 $\mb{Z}$ 的最优解可通过求解
+\begin{equation}\label{eq:c7}
+\min_{\mb{F}^T\mb{F}=\mb{I}}\ \mathrm{tr}(\mb{F}^T\mb{L}^{(v)}\mb{F})
+\end{equation}
+得到。因此，所提出的模型 ~\eqref{eq:c6} 可重写为
+\begin{equation}\label{eq:c8}
+\begin{aligned}
+\min_{\mb{Z}^{(v)},\mb{F}}\ & \|\mb{Z}\|_{\mathrm{Sp}}^p + \beta\sum_{v=1}^{V}\mathrm{tr}(\mb{F}^T\mb{L}^{(v)}\mb{F})\\
+\mathrm{s.t.}\ & \mathcal{C}_{\Omega}\big(\mb{Z}^{(v)}\big)=\mathcal{C}_{\Omega}\big(\bar{\mb{S}}^{(v)}\big),\quad \mb{F}^T\mb{F}=\mb{I},\\
+& 0\le \mb{Z}^{(v)},\quad \mb{Z}^{(v)}\mb{1}=\mb{1}.
+\end{aligned}
+\end{equation}
+
+可以看出，模型 ~\eqref{eq:c8} 隐式假定不同视图对聚类的贡献相同，导致方法的灵活性下降。为进一步提升鲁棒性，我们采用如下自适应加权策略来编码差异，提出最终目标函数：
+\begin{equation}\label{eq:c9}
+\begin{aligned}
+\min_{\mb{Z}^{(v)},\alpha^{(v)},\mb{F}}\ & \|\mb{Z}\|_{\mathrm{Sp}}^p + \beta\sum_{v=1}^{V}\frac{1}{\alpha^{(v)}}\mathrm{tr}\big(\mb{F}^T\mb{L}_{\mb{W}^{(v)}}\mb{F}\big)\\
+\mathrm{s.t.}\ & \mathcal{C}_{\Omega}\big(\mb{Z}^{(v)}\big)=\mathcal{C}_{\Omega}\big(\bar{\mb{S}}^{(v)}\big),\quad \mb{F}^T\mb{F}=\mb{I},\\
+& 0\le \mb{Z}^{(v)},\quad \mb{Z}^{(v)}\mb{1}=\mb{1},\quad \sum_{v=1}^{V}\alpha^{(v)}=1,\quad \alpha^{(v)}\ge 0,
+\end{aligned}
+\end{equation}
+其中非负的 $\alpha^{(v)}$ 表示第 $v$ 个视图的归一化权重值。
+
+\subsection{优化}
+受不精确增广拉格朗日乘子（ALM）方法\cite{lin2010augmented}的启发，我们引入辅助变量 $\mb{M}$ 与 $\mb{W}^{(v)}$，将模型 ~\eqref{eq:c9} 改写为如下无约束问题：
+\begin{equation}\label{eq:c10}
+\begin{aligned}
+\mathcal{L}=\;& \|\mb{M}\|_{\mathrm{Sp}}^p+\beta\sum_{v=1}^{V}\frac{1}{\alpha^{(v)}}\mathrm{tr}\big(\mb{F}^T\mb{L}_{\mb{W}^{(v)}}\mb{F}\big)
++\frac{\mu}{2}\Big\|\mb{Z}-\mb{M}+\frac{\mb{Q}_1}{\mu}\Big\|_F^2
++\frac{\mu}{2}\sum_{v=1}^{V}\Big\|\mb{Z}^{(v)}-\mb{W}^{(v)}+\frac{\mb{Q}_2^{(v)}}{\mu}\Big\|_F^2\\
+\mathrm{s.t.}\;& \mathcal{C}_{\Omega}\big(\mb{Z}^{(v)}\big)=\mathcal{C}_{\Omega}\big(\bar{\mb{S}}^{(v)}\big),\quad \mb{F}^T\mb{F}=\mb{I},\\
+& \mb{W}^{(v)}\ge 0,\quad \mb{W}^{(v)}\mb{1}=\mb{1},\quad \mb{Z}^{(v)}\ge 0,\quad \mb{Z}^{(v)}\mb{1}=\mb{1},
+\end{aligned}
+\end{equation}
+其中 $\mb{Q}_1$ 与 $\mb{Q}_2^{(v)}$ 为拉格朗日乘子，$\mu>0$ 为惩罚参数，且随迭代过程自适应更新。
+
+\subsubsection{$\mb{Z}^{(v)}$ 子问题}
+固定其他变量，求解该子问题需更新 $\mb{M}$、$\mb{Q}_1$、$\mb{Q}_2^{(v)}$、$\mb{F}$ 与 $\mb{W}^{(v)}$。对 $\mb{Z}^{(v)}$ 求导并令其为零，有
+\begin{equation}\label{eq:c11}
+\mb{Z}^{(v)*}=\arg\min_{\mb{Z}^{(v)}}\ \frac{\mu}{2}\Big\|\mb{Z}^{(v)}-\frac{1}{2}\mb{J}^{(v)}+\frac{1}{2\mu}\mathcal{C}_{\Omega}\big(\mb{Q}_3^{(v)T}\big)\Big\|_F^2
+-\mb{Q}_3^{(v)T}\mathcal{C}_{\Omega}\big(\mb{Z}^{(v)}-\bar{\mb{S}}^{(v)}\big),
+\end{equation}
+其中 $\mb{J}^{(v)}=\mb{M}^{(v)}-\mb{Q}_1^{(v)}/\mu+\mb{W}^{(v)}-\mb{Q}_2^{(v)}/\mu$，$\mb{Q}_3^{(v)}$ 为拉格朗日乘子。其最优解为
+\begin{equation}\label{eq:c12}
+\mb{Z}^{(v)*}=\frac{1}{2}\mb{J}^{(v)}-\frac{1}{2\mu}\mathcal{C}_{\Omega}\big(\mb{Q}_3^{(v)T}\big).
+\end{equation}
+
+\subsubsection{$\mb{M}$ 子问题}
+此时模型 ~\eqref{eq:c10} 变为
+\begin{equation}\label{eq:c13}
+\mb{M}^*=\arg\min_{\mb{M}}\ \|\mb{M}\|_{\mathrm{Sp}}^p+\frac{\mu}{2}\Big\|\mb{Z}-\mb{M}+\frac{\mb{Q}_1}{\mu}\Big\|_F^2.
+\end{equation}
+为求解模型 ~\eqref{eq:c13}，引入定理 1。
+
+\begin{theorem}[\cite{gao2021enhanced}]
+设 $\mb{Z}\in\mathbb{R}^{n_1\times n_2\times n_3}$，$h=\min(n_1,n_2)$，$\mb{Z}=\mb{U}*\mb{S}*\mb{V}^T$。对如下模型
+\begin{equation}\label{eq:c14}
+\arg\min_{\mb{M}}\ \frac{1}{2}\|\mb{M}-\mb{Z}\|_F^2+\tau\|\mb{M}\|_{\mathrm{Sp}}^p,
+\end{equation}
+其最优解为
+\begin{equation}\label{eq:c15}
+\mb{M}^*=\Theta_{\tau\cdot n_3}(\mb{Z})=\mb{U}*\mathrm{ifft}\big(\mathcal{B}_{\tau\cdot n_3}(\bar{\mb{Z}})\big)*\mb{V}^T,
+\end{equation}
+其中 $\mathcal{B}_{\tau\cdot n_3}(\bar{\mb{Z}})$ 表示对 $\bar{\mb{Z}}$ 的每个切片 $\bar{\mb{Z}}^{(i)}$ 应用软阈值算子 $\mathcal{B}_{\tau\cdot n_3}$。因此，模型 ~\eqref{eq:c13} 的最优解为
+\begin{equation}\label{eq:c16}
+\mb{M}^*=\Theta_{1/\mu}\Big(\mb{Z}+\frac{\mb{Q}_1}{\mu}\Big).
+\end{equation}
+\end{theorem}
+
+\subsubsection{$\mb{W}^{(v)}$ 子问题}
+此时模型 ~\eqref{eq:c10} 变为
+\begin{equation}\label{eq:c17}
+\begin{aligned}
+\min_{0\le \mb{W}^{(v)},\;\mb{W}^{(v)}\mb{1}=\mb{1}}\ & \beta\sum_{v=1}^{V}\frac{1}{\alpha^{(v)}}\mathrm{tr}\big(\mb{F}^T\mb{L}_{\mb{W}^{(v)}}\mb{F}\big)
++\frac{\mu}{2}\sum_{v=1}^{V}\Big\|\mb{Z}^{(v)}-\mb{W}^{(v)}+\frac{\mb{Q}_2^{(v)}}{\mu}\Big\|_F^2.
+\end{aligned}
+\end{equation}
+通过简单代数运算，有
+\begin{equation}\label{eq:c18}
+\min_{\mb{W}^{(v)}}\ \frac{\beta}{\alpha^{(v)}}\sum_{i,j=1}^{n}W^{(v)}_{ij}\|\mb{F}_{i,:}-\mb{F}_{j,:}\|_2^2
++\frac{\mu}{2}\|\mb{W}^{(v)}-\mb{R}^{(v)}\|_F^2+\mb{\phi}^{(v)T}(\mb{W}^{(v)}\mb{1}-\mb{1}),
+\end{equation}
+其中 $\mb{F}_{i,:}$ 与 $\mb{F}_{j,:}$ 为 $\mb{F}$ 的第 $i$ 行与第 $j$ 行。令 $\mb{R}^{(v)}=\mb{Z}^{(v)}+\mb{Q}_2^{(v)}/\mu$ 且 $D_{ij}=\|\mb{F}_{i,:}-\mb{F}_{j,:}\|_2^2$，问题 ~\eqref{eq:c18} 可化简为
+\begin{equation}\label{eq:c19}
+\min_{W^{(v)}_{i,:}}\ \frac{\beta}{\alpha^{(v)}}\sum_{j=1}^{n}D^{(v)}_{ij}W^{(v)}_{ij}
++\frac{\mu}{2}\Big\|W^{(v)}_{i,:}-R^{(v)}_{i,:}-\frac{\beta}{\mu\alpha^{(v)}}D^{(v)}_{i,:}\Big\|_2^2
+-\phi_i^{(v)T}\big(W^{(v)}_{i,:}\mb{1}-1\big).
+\end{equation}
+问题 ~\eqref{eq:c19} 的最优解为
+\begin{equation}\label{eq:c20}
+w^{(v)}_{ij}=R^{(v)}_{ij}-\frac{\beta}{\mu\alpha^{(v)}}D^{(v)}_{ij}+\frac{\phi_i^{(v)}}{\mu}.
+\end{equation}
+由于 $\mb{W}^{(v)}=\max(\mb{W}^{(v)},0)$，矩阵 $\mb{W}^{(v)}$ 中所有小于 0 的元素置为 0，其余元素保留。由于 $\mb{W}^{(v)}\mb{1}=\mb{1}$，拉格朗日乘子 $\mb{\phi}^{(v)}$ 可按
+\begin{equation}\label{eq:c21}
+\phi^{(v)}=\mu\left(1-\sum_{j=1}^{n}\Big(R^{(v)}_{i,j}-\frac{\beta}{2\mu\alpha^{(v)}}D^{(v)}_{i,j}\Big)\right)/(V-1)
+\end{equation}
+更新。
+
+\subsubsection{$\mb{F}$ 子问题}
+矩阵 $\mb{F}$ 通过求解
+\begin{equation}\label{eq:c22}
+\mb{F}=\arg\min_{\mb{F}^T\mb{F}=\mb{I}}\ \mathrm{tr}\left(\mb{F}^T\Big(\sum_{v=1}^{V}\frac{1}{\alpha^{(v)}}\mb{L}_{\mb{W}^{(v)}}\Big)\mb{F}\right)
+=\arg\min_{\mb{F}^T\mb{F}=\mb{I}}\ \mathrm{tr}\left(\mb{F}^T\Big[\sum_{v=1}^{V}\frac{1}{\alpha^{(v)}}\mb{L}_{\mb{W}^{(v)}}\Big]\mb{F}\right)
+\end{equation}
+优化，最优解 $\mb{F}$ 由 $[\mb{L}_{\mb{W}^{(v)}}/\alpha^{(v)}]$ 的 $K$ 个最小特征值所对应的 $K$ 个特征向量构成。
+
+\subsubsection{$\alpha^{(v)}$ 子问题}
+为求解 $\alpha^{(v)}$，模型 ~\eqref{eq:c10} 变为
+\begin{equation}\label{eq:c23}
+\begin{aligned}
+\min_{\alpha^{(v)}}\ & \sum_{v=1}^{V}\frac{1}{\alpha^{(v)}}\mathrm{tr}\big(\mb{F}^T\mb{L}_{\mb{W}^{(v)}}\mb{F}\big)\\
+\mathrm{s.t.}\ & \sum_{v=1}^{V}\alpha^{(v)}=1,\quad \alpha^{(v)}\ge 0.
+\end{aligned}
+\end{equation}
+令 $\psi^{(v)}=\mathrm{tr}\big(\mb{F}^T\mb{L}_{\mb{W}^{(v)}}\mb{F}\big)$，则 ~\eqref{eq:c23} 可写为
+\begin{equation}\label{eq:c24}
+\min_{\alpha^{(v)}}\ \sum_{v=1}^{V}\frac{\psi^{(v)}}{\alpha^{(v)}}\quad \mathrm{s.t.}\quad \sum_{v=1}^{V}\alpha^{(v)}=1,\quad \alpha^{(v)}\ge 0.
+\end{equation}
+由于 $\sum_{v=1}^{V}\alpha^{(v)}=1$，根据 Cauchy--Schwarz 不等式，有
+\begin{equation}\label{eq:c25}
+\left(\sum_{v=1}^{V}\psi^{(v)}\right)^2=\left(\sum_{v=1}^{V}\frac{\psi^{(v)}}{\sqrt{\alpha^{(v)}}}\sqrt{\alpha^{(v)}}\right)^2\ge \sum_{v=1}^{V}\psi^{(v)2},
+\end{equation}
+等号成立当且仅当 $\alpha^{(v)}\propto\sqrt{\psi^{(v)}}$。由于 ~\eqref{eq:c25} 右侧为常数，因此对所有 $v=1,\ldots,V$，最优的 $\alpha^{(v)}$ 为
+\begin{equation}\label{eq:c26}
+\alpha^{(v)}=\psi^{(v)}\Big/\sum_{v=1}^{V}\psi^{(v)}.
+\end{equation}
+
+\subsubsection{乘子与惩罚参数问题}
+拉格朗日乘子 $\mb{Q}_1$、$\mb{Q}_2^{(v)}$、$\mb{Q}_3^{(v)}$ 与惩罚参数 $\mu$ 按
+\begin{equation}\label{eq:c27}
+\begin{aligned}
+\mb{Q}_1&=\mb{Q}_1+\mu(\mb{Z}-\mb{M}),\\
+\mb{Q}_2^{(v)}&=\mb{Q}_2^{(v)}+\mu\big(\mb{Z}^{(v)}-\mb{W}^{(v)}\big),\\
+\mb{Q}_3^{(v)}&=\mb{Q}_3^{(v)}+\mu\mathcal{C}_{\Omega}\big(\mb{Z}^{(v)}-\mb{G}^{(v)T}\mb{S}^{(v)}\mb{G}^{(v)}\big),\\
+\mu&=\min(\rho\mu,\ \mu_{\max}),
+\end{aligned}
+\end{equation}
+更新，其中 $\rho>1$ 为正数。最后，求解模型 ~\eqref{eq:c10} 的伪代码见算法 1。在得到 $\mb{F}$ 后，可用 $K$-means 获得指示矩阵 $\mb{H}$。
+
+\begin{algorithm}[!t]
+\caption{基于张量补全的不完整多视图聚类}
+\label{alg:1}
+\begin{algorithmic}[1]
+\State 输入：数据矩阵 $\{\mb{X}^{(v)}\}_{v=1}^{V}$，索引矩阵 $\mb{G}^{(v)}$，参数 $\beta$。
+\State 输出：指示矩阵 $\mb{H}$。
+\State 按文献\cite{nie2018auto}的方式构造 $\mb{S}^{(v)}$，$\bar{\mb{S}}^{(v)}=\mb{G}^{(v)T}\mb{S}^{(v)}\mb{G}^{(v)}$；
+\State 初始化 $\mb{Q}_1=\mb{0}$，$\mb{Q}_2^{(v)}=\mb{0}$，$\mb{Q}_3^{(v)}=\mb{0}$，$\rho=1.1$，$\mu_0=10^{-5}$，$\alpha^{(v)}=1/V$；
+\While{未收敛}
+\State 按 ~\eqref{eq:c12} 更新 $\mb{Z}^{(v)}$；
+\State 按 ~\eqref{eq:c20} 更新 $\mb{W}^{(v)}$；
+\State 按 ~\eqref{eq:c16} 更新 $\mb{M}$；
+\State 按 ~\eqref{eq:c22} 更新 $\mb{F}$；
+\State 按 ~\eqref{eq:c26} 更新 $\alpha^{(v)}$；
+\State 按 ~\eqref{eq:c27} 更新 $\mu$、$\mb{Q}_1$、$\mb{Q}_2^{(v)}$、$\mb{Q}_3^{(v)}$；
+\EndWhile
+\State 返回：指示矩阵 $\mb{H}$。
+\end{algorithmic}
+\end{algorithm}
+
+\subsection{计算复杂度}
+由于在 ~\eqref{eq:c12} 中求解 $\mb{Z}^{(v)}$ 时 $\mb{J}^{(v)}$ 可预先计算，所提算法（算法 1）的计算瓶颈仅在于求解两个变量（$\mb{M}$ 与 $\mb{F}$）。首先，求解 $\mb{M}$ 子问题涉及计算一个 $N\times V\times N$ 张量的 3D FFT 与 3D 逆 FFT，以及在傅里叶域中对 $N\times V$ 矩阵进行 $N$ 次 SVD，二者的复杂度分别为 $O(2N^2V\log N)$ 与 $O(N^2V^2)$。更新 $\mb{F}$ 的计算量为 $O(N^3)$，因为它涉及对 $N\times N$ 矩阵的特征分解。由于在多视图场景中 $N\gg V$ 且 $\log N>V$\cite{xie2018unifying}，所提方法每次迭代的总复杂度为 $O(N^3+2N^2V\log N)$。
+
+\section{实验与分析}
+\label{sec:exp}
+
+\subsection{实验设置}
+
+\textbf{数据集。}我们开展不同的聚类任务以考察所提方法的优越性，包括以下多视图基准数据集：
+\begin{enumerate}
+	\item \textbf{HandWritten（HW）数字数据集}\cite{van1998handwritten}：由 0 到 9 的手写数字组成，每个数字包含 200 幅图像，共 2000 幅图像。实验中，为每个数字选取两个视图进行聚类：一个视图由 76 维傅里叶系数构成，另一个视图由 216 维数字轮廓相关系数构成。
+	\item \textbf{BDGP 数据集}\cite{cai2012joint}：包含 2500 幅采自 5 个不同类别的果蝇胚胎图像。每类有两个视图：视觉视图（1750 维向量）与文本视图（79 维向量）。实验中使用全部样本评估聚类性能。
+	\item \textbf{ORL 数据集}\footnote{http://www.cl.cam.ac.uk/research/dtg/attarchive/facedatabase.html}：包含 40 个不同个体，每个个体有 10 幅图像。实验中，将每幅图像调整为 $32\times32$，提取三种特征：1024 维 LBP、512 维 GIST 与 1024 维方向梯度直方图金字塔（PHOG）。之后，将这三种特征与原始灰度图像结合，得到用于多视图聚类的四个视图。
+	\item \textbf{3 Sources 数据集}\footnote{http://erdos.ucd.i.e.,/datasets/3sources.html}：由来自三个来源（Reuters、BBC、Guardian）的 984 篇新闻文章组成。实验中选取 169 篇故事作为图库，这些故事属于体育、商业、健康、科技、娱乐与政治六个不同主题标签。
+	\item \textbf{BBCSport 数据集}\cite{greene2008practical}：包含来自 BBC Sport 网站的 737 篇体育新闻文章，属于五个类别。每篇文档由 2--5 个视图表示。实验中选取 116 篇具有四个视图的文档\footnote{https://github.com/GPMVCDummy/GPMVC/tree/master/partialMV/PVC/recreateResults/data}来评估聚类性能。
+\end{enumerate}
+
+\textbf{两类不完整多视图。}构造如下两类不完整视图数据：
+\begin{enumerate}
+	\item \textit{部分样本具有完整视图}：在 HW 与 BDGP 数据集上，为构造不完整多视图数据集，随机选取 10\%、30\%、50\% 与 70\% 的配对数据。然后，对剩余数据中 50\% 的样本移除其第 1 个视图，对另外 50\% 的剩余样本移除其第 2 个视图。
+	\item \textit{没有样本具有完整视图}：对 ORL、3 Sources 与 BBCSport 数据集，对每个视图随机移除 55\% 的数据，构造没有任何配对样本的不完整多视图图库用于聚类。
+\end{enumerate}
+
+\textbf{对比方法。}为评估所提方法的性能，采用以下方法：1）SC\cite{ng2001spectral}；2）特征拼接的 SC（ConSC）；3）自适应加权多图学习（AMGL）\cite{nie2016parameter}；4）鲁棒多视图 SC（RMSC）\cite{xia2014robust}；5）使用图正则化 NMF 的 PMVC（GPVC）\cite{rai2016partial}；6）不完整多模态视觉数据分组（IMG）\cite{zhao2016incomplete}；7）最佳单视图（BSV）；8）将所有视图拼接为单一视图的 BSV（Concat）；9）IMSC-AGL\cite{wen2020incomplete}。
+
+\textbf{评价指标。}采用三个指标评估不同方法的有效性：1）Purity（纯度）；2）归一化互信息（NMI）；3）准确率（ACC）。对这三个指标，值越高表示聚类性能越好。实验中，每个实验重复 5 次，列出三个指标的均值。
+
+\textbf{实现细节。}所提方法用 MATLAB R2018a 实现。所提方法有两个超参数：张量 Schatten $p$-范数的幂 $p$ 与连通性约束参数 $\beta$。实验中，将 $p$ 从 0.1 到 1.0 以步长 0.1 调节，并在 $[0.0001,0.001,0.005,0.01,0.05,0.1,0.5,1,1.1,1.5,5]$ 范围内调节 $\beta$ 以取得最佳结果。
+
+\subsection{实验结果与分析}
+我们在两类不完整视图数据下，将所提方法的聚类结果与若干方法进行比较。具体而言，表 \ref{tab:t1} 报告了第一类不完整视图数据下不同方法的聚类结果，表 \ref{tab:t2} 报告了第二类不完整视图数据下不同方法的聚类结果。由表 \ref{tab:t1} 与表 \ref{tab:t2}，有如下有趣的观察：
+
+\begin{enumerate}
+	\item 多数情况下，单视图方法（即 SC 与 ConSC）的聚类结果总体劣于多视图方法。原因可能是多视图方法可以利用嵌入在多视图数据中的互补信息，而单视图方法不能。同时，使用拼接视图特征时，在 HW 数据集上 ConSC 的性能优于使用单视图特征的方法，甚至某些结果优于采用多视图设置的方法。相比之下，所提方法取得的结果优于 SC 与 ConSC，其背后的关键原因是所提模型通过基于张量 Schatten $p$-范数的补全技术探索了单视图特征中更具信息量的知识。
+	\item 在处理不完整数据时，如表 \ref{tab:t1} 所示，若干多视图方法（例如 AMGL 与 RMSC）的聚类结果劣于单视图方法。这些结果表明数据缺失很容易影响这些方法的性能。此外，为处理不完整多视图聚类问题，这些方法使用平均样本来填补缺失样本，这些结果也表明在此类数据补全技术下获得的聚类结果较差。
+	\item 相较而言，所提方法总体上优于次优对比方法 IMSC-AGL。原因可能是我们采用基于张量 Schatten $p$-范数的补全技术来学习共识图，这有助于刻画视图间图的相似度结构。因此，所学习到的图充分利用了嵌入在不同视图图中的空间结构与互补信息。同时，对所学习到的图的连通性约束有助于刻画数据的簇结构。
+	\item 在处理没有样本具有完整视图的数据时，所提方法的性能仍然令人满意。例如，在表 \ref{tab:t2} 中，在 3 Sources 数据集上与最强对比方法 IMSC-AGL 相比，ACC、NMI 与 Purity 分别提升了约 23.56\%、20.38\% 与 14.81\%；在 BBCSport 数据集上，ACC、NMI 与 Purity 分别提升了约 8.45\%、11.08\% 与 7.24\%。这是因为我们利用基于张量 Schatten $p$-范数的补全技术来构造包含缺失视图在内的全部数据的图，通过这种策略学习到的图很好地保持了未缺失数据之间的关系。这些结果有力地表明，所提方法在对没有样本具有完整视图的多视图数据进行聚类时非常有效。
+	\item 对基于第二类不完整多视图数据的结果，所提模型显著且持续优于单视图聚类方法，例如 BSV 与 Concat。具体而言，在 ORL 数据集上，在 Purity 与 NMI 方面，所提方法相比次优的单视图 Concat 分别提升 19.29\% 与 20.96\%。这是因为所提方法通过自适应加权策略考虑了不同视图的贡献，这有助于编码嵌入在多个图中的判别信息。
+\end{enumerate}
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=0.75\linewidth]{fig1.png}
+\caption{基于张量补全的不完整多视图聚类方法流程示意图。}
+\label{fig:fig1}
+\end{figure}
+
+\begin{table}[!t]
+\centering
+\includegraphics[width=\linewidth]{table1.png}
+\caption{不同缺失比例下的聚类性能（表 I，原文截图；保留完整表头与数值）。}
+\label{tab:t1}
+\end{table}
+
+\begin{table}[!t]
+\centering
+\includegraphics[width=0.9\linewidth]{table2.png}
+\caption{没有任何样本具有完整视图的数据下的聚类结果（表 II，原文截图；保留完整表头与数值）。}
+\label{tab:t2}
+\end{table}
+
+\subsection{消融研究}
+本节开展消融研究，进一步验证所提方法中各组件（即张量 Schatten $p$-范数与自适应加权策略）的有效性。
+
+\textbf{1）张量 Schatten $p$-范数的作用。}为此，图 \ref{fig:fig2} 绘制了在 BBCSport 与 3 Sources 数据集上，聚类结果（ACC 与 NMI）随参数 $p$ 的变化。由图 \ref{fig:fig2} 可见，所提方法的性能随 $p$ 变化有较大波动。当 $p\ne 1$ 时，所提方法的聚类性能总体优于 $p=1$ 时。注意，当 $p=1$ 时，张量 Schatten $p$-范数退化为张量核范数\cite{lu2020tensor}。在 BBCSport 与 3 Sources 数据集上，当 $p$ 分别取 0.5 与 0.3 时，所提方法取得最佳 ACC 与 NMI，显著优于 $p=1$ 时的结果。这些结果表明，张量 Schatten $p$-范数使所学习到的图的秩很好地逼近目标秩。
+
+\textbf{2）自适应加权策略的作用。}此外，我们比较了采用与不采用自适应加权策略的聚类结果。需要指出的是，当从 ~\eqref{eq:c9} 中移除自适应加权策略时，$\alpha^{(v)}=1/V$。如表 \ref{tab:t3} 所示，自适应加权策略在多视图聚类中发挥不可或缺的作用。
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=0.65\linewidth]{fig2.png}
+\caption{参数 $p$ 在 (a) BBCSport 与 (b) 3 Sources 数据集上变化时，所提方法的聚类性能。}
+\label{fig:fig2}
+\end{figure}
+
+\begin{table}[!t]
+\centering
+\includegraphics[width=0.75\linewidth]{table3.png}
+\caption{采用与不采用自适应加权策略的聚类结果，其中叉号表示不采用自适应加权策略（表 III，原文截图）。}
+\label{tab:t3}
+\end{table}
+
+\subsection{收敛性分析}
+在文献\cite{lin2010augmented}中，当块数至多为两个时，ALM 的收敛性已得到很好的证明；而当块数大于或等于三个时，其收敛性仍是开放问题\cite{liu2013robust}。由于所提方法中包含四个变量（$\mb{M}$、$\{\mb{Z}^{(v)}\}_{v=1}^{V}$、$\{\mb{W}^{(v)}\}_{v=1}^{V}$）与 $\mb{F}$，且目标函数非光滑，理论上很难证明其收敛性。所幸在真实数据集上的实验结果表明，所提方法具有良好的收敛性质。在图 \ref{fig:fig3}(a) 中，我们展示了所提方法在 ORL 数据集上每次迭代中各变量的误差。这里，变量误差为 $CC_1=\|\mb{Z}^{(v)t+1}-\mb{Z}^{(v)t}\|_\infty$，$CC_2=\|\mb{M}^{t+1}-\mb{M}^t\|_\infty$ 与 $CC_3=\|\mb{M}^{(v)t}-\mb{Z}^{(v)t}\|_\infty$。根据图 \ref{fig:fig3}(a)，结果验证了所提方法能在少数几次迭代内达到收敛。此外，在图 \ref{fig:fig3}(b) 中，我们展示了聚类结果随迭代次数的变化。根据图 \ref{fig:fig3}(b)，可以看出所提方法在少数几次迭代内即获得相对稳定的聚类性能。这些结果很好地表明所提方法能够快速收敛。
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=0.65\linewidth]{fig3.png}
+\caption{在 ORL 数据集上的收敛结果。(a) 误差收敛曲线；(b) 聚类结果收敛曲线。}
+\label{fig:fig3}
+\end{figure}
+
+\section{结论}
+\label{sec:conclusion}
+本文中，我们以张量补全为手段，对含缺失数据的不完整图进行补全，提出了一种有效的不完整多视图聚类模型。为考虑视图间图的相似度结构，我们利用基于张量 Schatten $p$-范数的补全技术来补全整个图，这可以保证所学习到的完整图不仅具有低秩结构，而且很好地保持未缺失数据之间的关系。此后，对所学习到的图施加连通性约束，以确保连通分量近似地指示簇，这也有助于引导张量补全。在各类数据集上，大量实验结果以三个评价指标表明了所提不完整多视图聚类方法的有效性。未来，我们计划研究基于深度学习的不完整多视图张量补全方法。
+
+\section*{致谢}
+作者感谢 Jie Wen 博士提供 IMSC-AGL 的代码与数据集，并感谢匿名审稿人与副编辑富有建设性的意见与建议。
+
+\begin{thebibliography}{45}
+\bibitem{xie2020hyper} Y. Xie, W. Zhang, Y. Qu, L. Dai, and D. Tao, ``Hyper-Laplacian regularized multilinear multiview self-representations for clustering and semisupervised learning,'' \textit{IEEE Trans. Cybern.}, vol. 50, no. 2, pp. 572--586, Feb. 2020.
+\bibitem{zhang2020generalized} C. Zhang \textit{et al.}, ``Generalized latent multi-view subspace clustering,'' \textit{IEEE Trans. Pattern Anal. Mach. Intell.}, vol. 42, no. 1, pp. 86--99, Jan. 2020.
+\bibitem{nie2020submanifold} F. Nie, Z. Wang, R. Wang, and X. Li, ``Submanifold-preserving discriminant analysis with an auto-optimized graph,'' \textit{IEEE Trans. Cybern.}, vol. 50, no. 8, pp. 3682--3695, Aug. 2020.
+\bibitem{xie2020spectral} Y. Pang, J. Xie, F. Nie, and X. Liu, ``Spectral clustering by joint spectral embedding and spectral rotation,'' \textit{IEEE Trans. Cybern.}, vol. 50, no. 1, pp. 247--258, Jan. 2020.
+\bibitem{sun2021continual} G. Sun, Y. Cong, J. Dong, Y. Liu, Z. Ding, and H. Yu, ``What and how: Generalized lifelong spectral clustering via dual memory,'' \textit{IEEE Trans. Pattern Anal. Mach. Intell.}, early access, Feb. 11, 2021, doi: 10.1109/TPAMI.2021.3058852.
+\bibitem{xia2021enhanced} W. Xia, X. Zhang, Q. Gao, X. Shu, J. Han, and X. Gao, ``Multiview subspace clustering by an enhanced tensor nuclear norm,'' \textit{IEEE Trans. Cybern.}, early access, Feb. 26, 2021, doi: 10.1109/TCYB.2021.3052352.
+\bibitem{wang2021deep} Q. Wang, J. Cheng, Q. Gao, G. Zhao, and L. Jiao, ``Deep multi-view subspace clustering with unified and discriminative learning,'' \textit{IEEE Trans. Multimedia}, vol. 23, pp. 3483--3493, 2021.
+\bibitem{trivedi2010multiview} A. Trivedi, P. Rai, H. Daum\'{e} III, and S. L. DuVall, ``Multiview clustering with incomplete views,'' in \textit{Proc. NeurIPS Workshop}, 2010, pp. 1--7.
+\bibitem{li2014partial} S.-Y. Li, Y. Jiang, and Z.-H. Zhou, ``Partial multi-view clustering,'' in \textit{Proc. AAAI}, 2014, pp. 1968--1974.
+\bibitem{shao2015multiple} W. Shao, L. He, and P. S. Yu, ``Multiple incomplete views clustering via weighted nonnegative matrix factorization with $\ell_{2,1}$ regularization,'' in \textit{Proc. ECML}, 2015, pp. 318--334.
+\bibitem{guo2018partial} J. Guo and W. Zhu, ``Partial multi-view outlier detection based on collective learning,'' in \textit{Proc. AAAI}, 2018, pp. 298--305.
+\bibitem{liu2021efficient} X. Liu \textit{et al.}, ``Efficient and effective regularized incomplete multi-view clustering,'' \textit{IEEE Trans. Pattern Anal. Mach. Intell.}, vol. 43, no. 8, pp. 2634--2646, Aug. 2021.
+\bibitem{xie2020joint} D. Xie, X. Zhang, Q. Gao, J. Han, S. Xiao, and X. Gao, ``Multiview clustering by joint latent representation and similarity learning,'' \textit{IEEE Trans. Cybern.}, vol. 50, no. 11, pp. 4848--4854, Nov. 2020.
+\bibitem{zhang2017latent} C. Zhang, Q. Hu, H. Fu, P. Zhu, and X. Cao, ``Latent multi-view subspace clustering,'' in \textit{Proc. IEEE CVPR}, 2017, pp. 4333--4341.
+\bibitem{wen2020incomplete} J. Wen, Y. Xu, and H. Liu, ``Incomplete multiview spectral clustering with adaptive graph learning,'' \textit{IEEE Trans. Cybern.}, vol. 50, no. 4, pp. 1418--1429, Apr. 2020.
+\bibitem{gao2021enhanced} Q. Gao, P. Zhang, W. Xia, D. Xie, X. Gao, and D. Tao, ``Enhanced tensor RPCA and its application,'' \textit{IEEE Trans. Pattern Anal. Mach. Intell.}, vol. 43, no. 6, pp. 2133--2140, Jun. 2021.
+\bibitem{gao2015multi} H. Gao, F. Nie, X. Li, and H. Huang, ``Multi-view subspace clustering,'' in \textit{Proc. IEEE ICCV}, 2015, pp. 4238--4246.
+\bibitem{xie2020multi} D. Xie, W. Xia, Q. Wang, Q. Gao, and S. Xiao, ``Multi-view clustering via joint manifold learning and tensor nuclear norm,'' \textit{Neurocomputing}, vol. 380, pp. 105--114, Mar. 2020.
+\bibitem{sun2021continual2} G. Sun, Y. Cong, Y. Zhang, G. Zhao, and Y. Fu, ``Continual multiview task learning via deep matrix factorization,'' \textit{IEEE Trans. Neural Netw. Learn. Syst.}, vol. 32, no. 1, pp. 139--150, Jan. 2021.
+\bibitem{huang2020partially} Z. Huang, P. Hu, J. T. Zhou, J. Lv, and Z. Peng, ``Partially view-aligned clustering,'' in \textit{Proc. NeurIPS}, 2020.
+\bibitem{wen2020diminishing} J. Wen \textit{et al.}, ``DIMC-net: Deep incomplete multi-view clustering network,'' in \textit{Proc. ACM MM}, 2020, pp. 3753--3761.
+\bibitem{wen2020cdimc} J. Wen, Z. Zhang, Y. Xu, B. Zhang, L. Fei, and G.-S. Xie, ``CDIMC-net: Cognitive deep incomplete multi-view clustering network,'' in \textit{Proc. IJCAI}, 2020, pp. 3230--3236.
+\bibitem{lin2021completer} Y. Lin, Y. Gou, Z. Liu, B. Li, J. Lv, and X. Peng, ``COMPLETER: Incomplete multi-view clustering via contrastive prediction,'' in \textit{Proc. IEEE CVPR}, 2021, pp. 11174--11183.
+\bibitem{wang2021icmsc} Q. Wang, H. Lian, G. Sun, Q. Gao, and L. Jiao, ``iCmSC: Incomplete cross-modal subspace clustering,'' \textit{IEEE Trans. Image Process.}, vol. 30, pp. 305--317, 2021.
+\bibitem{wang2021generative} Q. Wang, Z. Ding, Z. Tao, Q. Gao, and Y. Fu, ``Generative partial multi-view clustering with adaptive fusion and cycle consistency,'' \textit{IEEE Trans. Image Process.}, vol. 30, pp. 1771--1783, 2021.
+\bibitem{lu2020tensor} C. Lu, J. Feng, Y. Chen, W. Liu, Z. Lin, and S. Yan, ``Tensor robust principal component analysis with a new tensor nuclear norm,'' \textit{IEEE Trans. Pattern Anal. Mach. Intell.}, vol. 42, no. 4, pp. 925--938, Apr. 2020.
+\bibitem{chung1997spectral} F. R. Chung and F. C. Graham, \textit{Spectral Graph Theory}, vol. 92. Providence, RI, USA: Amer. Math. Soc., 1997.
+\bibitem{fan1949theorem} K. Fan, ``On a theorem of Weyl concerning eigenvalues of linear transformations I,'' \textit{Proc. Nat. Acad. Sci. USA}, vol. 35, no. 11, pp. 652--655, 1949.
+\bibitem{lin2010augmented} Z. Lin, M. Chen, and Y. Ma, ``The augmented Lagrange multiplier method for exact recovery of corrupted low-rank matrices,'' 2010, arXiv:1009.5055.
+\bibitem{nie2018auto} F. Nie, G. Cai, J. Li, and X. Li, ``Auto-weighted multi-view learning for image clustering and semi-supervised classification,'' \textit{IEEE Trans. Image Process.}, vol. 27, no. 3, pp. 1501--1511, Mar. 2018.
+\bibitem{xie2018unifying} Y. Xie, D. Tao, W. Zhang, Y. Liu, L. Zhang, and Y. Qu, ``On unifying multi-view self-representations for clustering by tensor multi-rank minimization,'' \textit{Int. J. Comput. Vis.}, vol. 126, no. 11, pp. 1157--1179, 2018.
+\bibitem{ng2001spectral} A. Y. Ng, M. I. Jordan, and Y. Weiss, ``On spectral clustering: Analysis and an algorithm,'' in \textit{Proc. NeurIPS}, 2001, pp. 849--856.
+\bibitem{nie2016parameter} F. Nie, J. Li, and X. Li, ``Parameter-free auto-weighted multiple graph learning: A framework for multiview clustering and semi-supervised classification,'' in \textit{Proc. IJCAI}, 2016, pp. 1881--1887.
+\bibitem{xia2014robust} R. Xia, Y. Pan, L. Du, and J. Yin, ``Robust multi-view spectral clustering via low-rank and sparse decomposition,'' in \textit{Proc. AAAI}, 2014, pp. 2149--2155.
+\bibitem{rai2016partial} N. Rai, S. Negi, S. Chaudhury, and O. Deshmukh, ``Partial multi-view clustering using graph regularized NMF,'' in \textit{Proc. ICPR}, 2016, pp. 2192--2197.
+\bibitem{zhao2016incomplete} H. Zhao, H. Liu, and Y. Fu, ``Incomplete multi-modal visual data grouping,'' in \textit{Proc. IJCAI}, 2016, pp. 2392--2398.
+\bibitem{zhou2019consensus} W. Zhou, H. Wang, and Y. Yang, ``Consensus graph learning for the incomplete multi-view clustering,'' in \textit{Proc. PAKDD}, 2019, pp. 529--540.
+\bibitem{wang2019spectral} H. Wang, L. Zong, B. Liu, Y. Yang, and W. Zhou, ``Spectral perturbation meets incomplete multi-view data,'' in \textit{Proc. IJCAI}, 2019, pp. 3677--3683.
+\bibitem{wen2021generalized} J. Wen, Z. Zhang, Z. Zhang, L. Fei, and M. Wang, ``Generalized incomplete multiview clustering with flexible locality structure diffusion,'' \textit{IEEE Trans. Cybern.}, vol. 51, no. 1, pp. 101--114, Jan. 2021.
+\bibitem{liu2019late} X. Liu \textit{et al.}, ``Late fusion incomplete multi-view clustering,'' \textit{IEEE Trans. Pattern Anal. Mach. Intell.}, vol. 41, no. 10, pp. 2410--2423, Oct. 2019.
+\bibitem{van1998handwritten} M. van Breukelen, R. P. W. Duin, D. M. J. Tax, and J. E. den Hartog, ``Handwritten digit recognition by combined classifiers,'' \textit{Kybernetika}, vol. 34, no. 4, pp. 381--386, 1998.
+\bibitem{cai2012joint} X. Cai, H. Wang, H. Huang, and C. H. Q. Ding, ``Joint stage recognition and anatomical annotation of drosophila gene expression patterns,'' \textit{Bioinformatics}, vol. 28, no. 12, pp. 16--24, 2012.
+\bibitem{greene2008practical} D. Greene and P. Cunningham, ``Practical solutions to the problem of diagonal dominance in kernel document clustering,'' in \textit{Proc. ICML}, vol. 148, 2006, pp. 377--384.
+\bibitem{liu2013robust} G. Liu, Z. Lin, S. Yan, J. Sun, Y. Yu, and Y. Ma, ``Robust recovery of subspace structures by low-rank representation,'' \textit{IEEE Trans. Pattern Anal. Mach. Intell.}, vol. 35, no. 1, pp. 171--184, Jan. 2013.
+\end{thebibliography}
+
+\end{document}

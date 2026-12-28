@@ -1,0 +1,11 @@
+denoise: false
+kernel_size:
+- 3
+lr: 0.001
+n_hidden:
+- 15
+n_input:
+- 32
+- 32
+reg_const1: 1.0
+reg_const2: 150

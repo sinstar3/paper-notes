@@ -1,0 +1,26 @@
+{
+  "ACC": 97.8,
+  "NMI": 93.04395882579382,
+  "ARI": 94.57181492600148,
+  "converged": true,
+  "iterations": 52,
+  "seconds": 17.849788665771484,
+  "last": {
+    "iteration": 52,
+    "RE": 8.924111843236493e-06,
+    "AME": 4.084247392390089e-06,
+    "TME": 7.050381539180263e-06
+  },
+  "arguments": {
+    "data": "E:\\Paper\\\u7ec4\u4f1a\\TCSIMVC\\reference\\ATTMVC-main\\dataset\\NGs.mat",
+    "missing": 0.5,
+    "seed": 1,
+    "anchors": 25,
+    "lam": 0.001,
+    "mu": 0.1,
+    "tau": 0.3,
+    "max_iter": 200,
+    "prox": "paper",
+    "output": "E:\\Paper\\\u7ec4\u4f1a\\TCSIMVC\\code\\results\\NGs_p05_tuning\\confirm\\seed1_m25_l0.001_mu0.1_t0.3"
+  }
+}

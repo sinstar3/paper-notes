@@ -1,0 +1,202 @@
+﻿\documentclass[UTF8]{ctexart}
+\usepackage{amsmath, amssymb, amsfonts}
+\usepackage{graphicx}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{geometry}
+\usepackage{amsthm}
+\usepackage{algorithm}
+\usepackage{algorithmicx}
+\usepackage{algpseudocode}
+\usepackage{ulem}
+\usepackage{multirow}
+\usepackage{subcaption} % 替代旧subfigure宏
+\newtheorem{definition}{定义}[section]  	% 定义环境 “定义”
+\newtheorem{theorem}{定理}[section]   	% 声明定理环境
+\geometry{a4paper, margin=2.5cm}
+% 允许行末中西文混排更灵活断行，避免中文段落 Overfull
+\tolerance=2000
+\emergencystretch=2em
+\xeCJKsetup{CheckSingle=true}
+\DeclareMathOperator{\fold}{fold}
+\DeclareMathOperator{\bcirc}{bcirc}
+\DeclareMathOperator{\unfold}{unfold}
+\DeclareMathOperator{\rank}{rank}
+\DeclareMathOperator{\Tr}{Tr}
+\DeclareMathOperator{\diag}{diag}
+
+\title{深度子聚类网络}
+\author{}
+\date{}
+
+\begin{document}
+	
+	\maketitle
+	\begin{abstract}
+		本文提出一种面向无监督子空间聚类的深度神经网络架构。该模型基于深度自编码器构建，能够对输入数据执行非线性映射得到隐表征。核心创新是在编码器与解码器之间插入自表达层，用以复现传统子空间聚类的自表达特性。该层可微分，仅依靠标准反向传播就能学习全部样本间成对相似度；同时依托网络非线性能力，适配复杂非线性流形数据。本文设计分阶段预训练与微调策略，在少量无标注数据下即可完成网络参数优化。在人脸、物体聚类数据集上的实验结果表明，所提DSC-Net相比现有主流无监督子空间聚类方法性能显著提升。
+	\end{abstract}
+	
+	\textbf{关键词：} 子空间聚类；自编码器；自表达层；深度聚类；谱聚类
+	
+	\section{引言}
+	本文研究子空间聚类这一无监督学习重要分支。子空间聚类旨在无监督条件下，对取自若干低维子空间并集的样本完成分组，现已在图像分割、运动分割、图像聚类等计算机视觉任务中得到广泛应用。例如在朗伯反射模型下，固定姿态、不同光照拍摄的同一人脸图像会分布在维度接近9的低维子空间内，因此可利用子空间聚类按照身份对人脸图像分组。
+	
+	现有绝大多数子空间聚类算法仅针对线性子空间场景设计，但实际数据往往不满足线性假设。以人脸聚类为例，真实拍摄中反射模型非朗伯、人物姿态持续变化，单个人脸样本实际分布在非线性子流形上。部分研究引入核技巧处理非线性场景，但核函数选择高度依赖经验，无法保证映射后的隐空间适配子空间聚类任务。
+	
+	不同于核方法，本文设计深度神经网络以无监督方式学习适配子空间聚类的显式非线性映射。整体框架以深度自编码器为基础，通过多层编码器将原始数据映射至隐空间。核心创新点在于编码器和解码器之间新增自表达层，复现传统子空间聚类的自表达性质：同一子空间内的样本能够由该空间内其余样本线性表示。该自表达层为无偏置、无激活的全连接层，其权重矩阵对应样本自表示系数，也是全图样本相似度矩阵的直接来源。据我们所知，本文首次在单一神经网络内端到端学习全部样本间关联相似度。
+	
+	针对无标注数据集规模偏小的痛点，本文设计配套预训练与微调方案完成网络参数优化。在Extended Yale B、ORL人脸数据集，COIL20、COIL100物体数据集上开展大量实验，结果证明本文提出的深度子空间聚类网络DSC-Net性能显著优于现有主流子空间聚类算法。
+	
+	\section{相关工作}
+	\subsection{子空间聚类}
+	多年来研究者提出了大量子空间聚类算法，整体流程分为两步：第一步估计样本间相似度并构建相似度矩阵；第二步利用归一化割或谱聚类完成分组。现有方法大致分为三类：分解类方法、高阶模型类方法、自表达类方法。
+	1. 分解类方法：通过分解数据矩阵构造相似度矩阵；
+	2. 高阶模型类方法：利用局部子空间拟合残差计算样本关联；
+	3. 自表达类方法：让样本由同子空间其他样本线性表示，借助表示系数构建相似度，也是目前最主流方案。
+	相比矩阵分解，自表达方法引入正则项后对噪声、异常值鲁棒性更强；相较于局部高阶模型，自表达能建模全部样本之间的联系，不会局限局部邻域。
+	
+	针对非线性流形数据，现有方案多采用核技巧，将原始内积替换为预定义核矩阵（多项式核、高斯核等）。但核函数的选取缺乏理论依据，无法保证映射后的特征空间适配聚类任务。本文不使用固定核，而是通过网络自主学习适配非线性变换。
+	
+	\subsection{自编码器}
+	自编码器可实现数据非线性变换，若隐空间维度低于输入维度，则等价于非线性PCA。伴随深度学习发展，深度堆叠自编码器广泛应用于降维、图像去噪任务，也有工作将其预训练特征用于深度聚类网络初始化、卷积特征提取。
+	
+	目前结合深度学习与子空间聚类的相关研究较少，仅有一篇相关工作：先提取SIFT/HOG手工特征，送入全连接自编码器，再在编码器输出上执行SSC或K-Means聚类。该方法仅把自编码器当作特征提取器，聚类阶段与网络分离；而本文设计自表达层嵌入网络内部，能够端到端直接学习样本相似度，二者存在本质区别。
+	\begin{figure}[htbp]
+		\centering
+		\includegraphics[width=0.6\textwidth]{fig1_cae.png}
+		\caption{基础卷积自编码器结构。输入图像经编码器映射为隐向量$z_i$，再通过解码器重构原图；编码器与解码器权重不强制共享。}
+		\label{fig:cae_base}
+	\end{figure}
+	\section{深度子空间聚类网络（DSC-Net）}
+	\subsection{自表达性质}
+	给定取自$K$个线性子空间$\{S_i\}_{i=1}^N$的样本$\{x_i\}_{i=1,\dots,N}$，自表达性质指出：任意子空间内的样本，均可由该子空间内其余样本线性组合表示。将所有样本按列堆叠构成数据矩阵$X$，该性质可简化为矩阵形式$X=XC$，其中$C$为自表示系数矩阵。已有理论证明：在子空间相互独立的前提下，对$C$施加合适范数最小化约束后，矩阵$C$呈现分块对角结构，即仅当样本$x_i$与$x_j$属于同一子空间时，系数$c_{ij}$不为零。因此可利用系数矩阵$C$构造谱聚类所需的相似度矩阵，对应的优化问题如下：
+	\[
+	\min _{C}\| C\| _{p} \quad s.t. \ X=XC,\ \mathrm{diag}(C)=0
+	\]
+	式中$\|\cdot\|_{p}$代表任意矩阵范数，对角约束$\mathrm{diag}(C)=0$可避免平凡自表示解。现有研究针对$C$设计多种范数约束：稀疏子空间聚类（SSC）采用$\ell_1$范数；低秩表示（LR）、低秩子空间聚类（LRSC）使用核范数；最小二乘回归（LSR）、高效稠密子空间聚类（EDSC）选用Frobenius范数。针对数据存在噪声、损坏的场景，等式约束通常松弛为正则损失项，优化目标改写为：
+	\[
+	\min _{C}\| C\| _{p}+\frac{\lambda}{2}\| X-X C\| _{F}^{2} \quad s.t. \ \mathrm{diag}(C)=0
+	\]
+	但传统自表达理论仅适用于线性子空间。核子空间聚类虽然尝试处理非线性数据，但其核函数为人工预先定义，无法保证映射空间适配聚类任务。本文思路与之不同：借助深度自编码器学习显式非线性映射，将原始非线性流形映射至易于分块的隐子空间。
+	
+	\subsection{自编码器中的自表达层}
+	本文目标是训练深度自编码器，使其隐空间表征具备优良子划分特性。为此在编码器和解码器中间新增一层自表达层。设$\Theta$为完整自编码器参数，拆分为编码器参数$\Theta_e$与解码器参数$\Theta_d$；$Z_{\Theta_e}$为编码器输出的隐特征矩阵。融合重构损失与自表达约束的整体损失函数定义为：
+	\[
+	L(\Theta, C)=\frac{1}{2}\left\| X-\hat{X}_{\Theta}\right\| _{F}^{2}+\lambda_{1}\| C\| _{p}+\frac{\lambda_{2}}{2}\left\| Z_{\Theta_{e}}-Z_{\Theta_{e}} C\right\| _{F}^{2} \quad s.t. \ \mathrm{diag}(C)=0
+	\]
+	$\hat{X}_{\Theta}$代表网络重构样本。式中系数矩阵$C$可视作一层无激活、无偏置全连接网络的权重参数，因此可将$C$与网络参数$\Theta_e,\Theta_d$联合反向传播优化。该线性层命名为自表达层，隐特征$z_i$通过该层由其余隐特征加权重建，权重$c_{ij}$直接表征样本间关联，无需额外后处理计算相似度。本文提供两种正则方案：对$C$施加$\ell_1$范数得到DSC-Net-L1；施加$\ell_2$范数得到DSC-Net-L2。
+	将自表达层参数记为$\Theta_s=C$，解码器输入替换为$Z_{\Theta_e}\Theta_s$，更新后的完整损失函数为：
+	\[
+	\tilde{L}(\tilde{\Theta})=\frac{1}{2}\left\| X-\hat{X}_{\tilde{\Theta}}\right\| _{F}^{2}+\lambda_{1}\left\| \Theta_{s}\right\| _{p}+\frac{\lambda_{2}}{2}\left\| Z_{\Theta_{e}}-Z_{\Theta_{e}} \Theta_{s}\right\| _{F}^{2} \quad s.t. \ \mathrm{diag}(\Theta_{s})=0
+	\]
+	其中完整网络参数$\tilde{\Theta}=\{\Theta_e,\Theta_s,\Theta_d\}$，重构样本$\hat{X}_{\tilde{\Theta}}$由编码器、自表达层、解码器共同生成。
+	
+	\subsection{网络整体架构}
+	\begin{figure}[htbp]
+		\centering
+		\includegraphics[width=0.7\textwidth]{fig2_arch.png}
+		\caption{深度子空间聚类网络整体架构。由多层卷积编码器、自表达线性层、反卷积解码器构成。训练流程：先移除自表达层预训练自编码器，再插入自表达层整体微调。}
+		\label{fig:dscnet_full}
+	\end{figure}
+	本文网络由堆叠编码器、自表达层、堆叠解码器三部分串联组成，整体结构如图2。面向图像聚类任务采用卷积自编码器，参数量更少、训练难度更低，全连接自编码器同样兼容该自表达层。卷积层步长设置为2，激活函数统一使用ReLU。输入图像经多层卷积编码器压缩为一维隐向量；中间自表达层为纯线性全连接，所有隐向量两两建立权重连接；最后通过反卷积解码器还原原始图像尺寸。
+	网络参数量分析：设编码器第$i$层通道数$n_i$、卷积核尺寸$k_i$，单层卷积参数为$k_i^2 n_{i-1}n_i$。编码器与解码器结构对称，二者参数总量可计算；自表达层参数规模等于样本数量$N$的平方，当样本量上千时，该层会占据绝大部分网络参数。
+	
+	\subsection{网络训练策略}
+	\begin{figure}[htbp]
+		\centering
+		\includegraphics[width=0.55\textwidth]{fig3_affinity_pipeline.png}
+		\caption{聚类推理流程。训练完成后提取自表达层权重作为表示系数，构造样本相似度矩阵，执行谱聚类输出聚类标签。}
+		\label{fig:infer_flow}
+	\end{figure}
+	无监督子空间聚类数据集样本数量通常较少，直接随机初始化深层网络极易陷入局部最优甚至全零平凡解，因此本文采用两阶段训练策略：
+	1. 预训练阶段：移除自表达层，仅使用编码器+解码器构成标准卷积自编码器，利用全部样本完成重构损失预训练，保存编码器、解码器权重作为后续初始化；
+	2. 微调阶段：插入自表达层，将全部样本整合为一个完整批次，使用Adam优化器最小化总损失$\tilde{L}$，学习率固定为$10^{-3}$。训练全程无真实聚类标签，属于自监督无监督优化。
+	网络训练完成后提取自表达层权重$\Theta_s=C$，按照传统子空间聚类规则构造相似度矩阵，执行谱聚类输出最终聚类划分。
+	
+	\section{实验}
+	\subsection{实验设置}
+	本文基于TensorFlow 1.0框架实现算法，在4个标准子空间聚类数据集上开展对比实验：Extended Yale B、ORL人脸数据集、COIL20与COIL100物体数据集。对比算法包含传统浅层子空间聚类与深度学习基线：LRR、LRSC、SSC、KSSC、SSCOMP、EDSC、AE+SSC、AE+EDSC。所有对比方法均采用作者公开代码，并通过网格搜索调参获取最优结果。评价指标采用聚类错误率，计算公式如下：
+	\[
+	err \%=\frac{\text{错误聚类样本数量}}{\text{总样本数量}} \times 100 \%
+	\]
+	
+	\subsection{Extended Yale B数据集实验}
+	Extended Yale B是人脸聚类常用基准数据集，包含38个人，每人64张不同光照人脸图像。按照现有通用实验方案，将原图下采样至42×42像素降低计算开销。实验依次选取$K \in \{10,15,20,25,30,35,38\}$类进行测试，选取连续编号的受试者构造多组实验，统计多组结果的均值与中位数。网络采用3层卷积编码器、3层反卷积解码器结构，各层通道数依次为10、20、30。微调迭代次数随类别数$K$动态设置，正则参数$\lambda_1=1.0$，$\lambda_2$随类别数自适应调整。
+	实验结果如表2所示，随着类别数量增多，传统对比算法聚类错误率大幅上升，而本文DSC-Net-L1、DSC-Net-L2性能保持稳定。在全部38类的完整实验中，DSC-Net-L2仅2.67\%的错误率，最优基线EDSC的误差约为其5倍。同时对比仅使用自编码器特征后接SSC、EDSC的方案，证明自表达层与网络联合优化的必要性。对比文献中同类深度方法，本文误差7.92\%远低于该方法，另外L1正则因不可微特性优化难度更高，整体效果略弱于L2版本。
+	
+	\subsection{ORL数据集实验}
+	ORL数据集包含40人，每人10张人脸，涵盖表情、眼镜、光照多种变化，原始图像下采样至32×32。该数据集样本总量仅有400，非线性特征更强，聚类难度更高。为控制参数量，减少各卷积层通道，网络配置如表3。实验直接使用全部40类样本训练，微调阶段DSC-Net-L2迭代700轮，DSC-Net-L1迭代1500轮。实验结果如图5(a)，传统基线以及AE+SSC、AE+EDSC误差均接近本文两倍，验证本文小样本场景下的优势。
+	
+	\subsection{COIL20与COIL100数据集实验}
+	COIL20包含20类物体，共1440张灰度图像；COIL100包含100类物体，总计7200张图像，每张图像对应物体不同旋转角度，视觉差异大，聚类挑战性强。图像统一下采样至32×32。人脸数据集使用深层瓶颈网络，而物体数据集采用单层卷积编码器+单层解码器的浅层网络，通过提升通道维度实现特征升维，等效核映射效果。COIL20卷积通道设为15，COIL100提升至50，网络参数配置如表4。实验结果见图5(b)(c)，在两类物体数据集上DSC-Net-L2均取得最低聚类错误率，COIL20上误差仅5.14\%，仅为最优基线AE+EDSC的三分之一，同样优于现有深度子空间聚类方案。
+	\begin{figure}[htbp]
+		\centering
+		\includegraphics[width=0.9\textwidth]{fig4_samples.png}
+		\caption{四个数据集的样例图像。自左向右依次为 Extended Yale B 人脸、ORL 人脸、COIL20 与 COIL100 物体图像。}
+		\label{fig:dataset_samples}
+	\end{figure}
+
+	\section{结论}
+	本文提出深度子空间聚类网络DSC-Net，将自表达机制嵌入卷积自编码器结构。通过在编码器与解码器之间设计可微自表达层，把传统子空间聚类的自表示系数转化为网络权重，实现端到端联合学习隐特征与样本相似度，无需分开完成特征提取与聚类两步操作。同时本文给出适配小规模无标注数据的预训练加微调两阶段训练方案，有效避免网络训练陷入平凡全零解。
+	在Extended Yale B、ORL人脸数据集与COIL20、COIL100物体数据集上开展对比实验，结果表明DSC-Net-L1、DSC-Net-L2两种变体相比LRR、SSC、EDSC、核子空间聚类以及基于自编码器特征的聚类基线均大幅降低聚类错误，在人脸、物体两类图像任务上均具备更强聚类能力，验证了自表达层与联合优化框架的有效性。
+	
+	\subsection{致谢}
+	本研究得到澳大利亚机器人视觉卓越研究中心（CE140100016）、澳大利亚桂冠学者基金FL130100102以及澳大利亚发现项目DP150104645的资助。
+	
+	\begin{thebibliography}{53}
+		\bibitem[1] M. Abadi, et al. Tensorflow: Large-scale machine learning on heterogeneous distributed systems. arXiv:1603.04467, 2016.
+		\bibitem[2] R. Basri, D. W. Jacobs. Lambertian reflectance and linear subspaces. TPAMI, 25(2):218–233, 2003.
+		\bibitem[3] D. Cai, et al. Graph regularized nonnegative matrix factorization for data representation. TPAMI, 33(8):1548–1560, 2011.
+		\bibitem[4] D. Cai, et al. Learning a spatially smooth subspace for face recognition. In CVPR, 2007.
+		\bibitem[5] G. Chen, S. Atev, G. Lerman. Kernel spectral curvature clustering. In ICCV Workshops, 2009.
+		\bibitem[6] G. Chen, G. Lerman. Spectral curvature clustering. IJCV, 81(3):317–330, 2009.
+		\bibitem[7] J. Costeira, T. Kanade. A multibody factorization method for independently moving objects. IJCV, 29(3):159–179, 1998.
+		\bibitem[8] N. Dalal, B. Triggs. Histograms of oriented gradients for human detection. In CVPR, 2005.
+		\bibitem[9] E. Elhamifar, R. Vidal. Sparse subspace clustering. In CVPR, 2009.
+		\bibitem[10] E. Elhamifar, R. Vidal. Sparse subspace clustering: Algorithm, theory, and applications. TPAMI, 35(11):2765–2781, 2013.
+		\bibitem[11] P. Favaro, et al. A closed form solution to robust subspace estimation and clustering. In CVPR, 2011.
+		\bibitem[12] J. Feng, et al. Robust subspace segmentation with block-diagonal prior. In CVPR, 2014.
+		\bibitem[13] G. E. Hinton, R. R. Salakhutdinov. Reducing the dimensionality of data with neural networks. Science, 2006.
+		\bibitem[14] J. Ho, et al. Clustering appearances of objects under varying illumination conditions. In CVPR, 2003.
+		\bibitem[15] P. Ji, M. Salzmann, H. Li. Efficient dense subspace clustering. In WACV, 2014.
+		\bibitem[16] P. Ji, et al. Shape interaction matrix revisited and robustified. In ICCV, 2015.
+		\bibitem[17] K.-i. Kanatani. Motion segmentation by subspace separation and model selection. In ICCV, 2001.
+		\bibitem[18] D. Kingma, J. Ba. Adam: A method for stochastic optimization. arXiv:1412.6980, 2014.
+		\bibitem[19] A. Krizhevsky, et al. Imagenet classification with deep convolutional neural networks. NeurIPS, 2012.
+		\bibitem[20] Y. LeCun, Y. Bengio, G. Hinton. Deep learning. Nature, 2015.
+		\bibitem[21] K.-C. Lee, et al. Acquiring linear subspaces for face recognition under variable lighting. TPAMI, 27(5):684–698, 2005.
+		\bibitem[22] C.-G. Li, R. Vidal. Structured sparse subspace clustering. In CVPR, 2015.
+		\bibitem[23] G. Liu, et al. Robust recovery of subspace structures by low-rank representation. TPAMI, 35(1):171–184, 2013.
+		\bibitem[24] G. Liu, et al. Robust subspace segmentation by low-rank representation. In ICML, 2010.
+		\bibitem[25] D. G. Lowe. Distinctive image features from scale-invariant keypoints. IJCV, 2004.
+		\bibitem[26] C.-Y. Lu, et al. Robust and efficient subspace segmentation via least squares regression. In ECCV, 2012.
+		\bibitem[27] Y. Ma, et al. Segmentation of multivariate mixed data via lossy data coding and compression. TPAMI, 2007.
+		\bibitem[28] J. Masci, et al. Stacked convolutional auto-encoders for hierarchical feature extraction. ICANN, 2011.
+		\bibitem[29] Q. Mo, B. A. Draper. Semi-nonnegative matrix factorization for motion segmentation. In ECCV, 2012.
+		\bibitem[30] S. A. Nene, et al. COIL-100 technical report. CUCS-006-96, 1996.
+		\bibitem[31] S. A. Nene, et al. COIL-20 technical report. CUCS-005-96, 1996.
+		\bibitem[32] A. Ng, et al. On spectral clustering: Analysis and an algorithm. NeurIPS, 2001.
+		\bibitem[33] P. Ochs, T. Brox. Higher order motion models and spectral clustering. In CVPR, 2012.
+		\bibitem[34] V. M. Patel, H. Van Nguyen, R. Vidal. Latent space sparse subspace clustering. In ICCV, 2013.
+		\bibitem[35] V. M. Patel, R. Vidal. Kernel sparse subspace clustering. In ICCV, 2014.
+		\bibitem[36] X. Peng, et al. Deep subspace clustering with sparsity prior. In IJCAI, 2016.
+		\bibitem[37] P. Purkait, et al. Clustering with hypergraphs. In ECCV, 2014.
+		\bibitem[38] S. R. Rao, et al. Motion segmentation via robust subspace separation. In CVPR, 2008.
+		\bibitem[39] F. S. Samaria, A. C. Harter. ORL face dataset. IEEE Workshop on Applications of Computer Vision, 1994.
+		\bibitem[40] J. Shawe-Taylor, N. Cristianini. Kernel methods for pattern analysis. Cambridge University Press, 2004.
+		\bibitem[41] J. Shi, J. Malik. Normalized cuts and image segmentation. TPAMI, 2000.
+		\bibitem[42] R. Vidal. Subspace clustering. IEEE Signal Processing Magazine, 2011.
+		\bibitem[43] R. Vidal, P. Favaro. Low rank subspace clustering. Pattern Recognition Letters, 2014.
+		\bibitem[44] R. Vidal, et al. Multiframe motion segmentation with missing data. IJCV, 2008.
+		\bibitem[45] P. Vincent, et al. Stacked denoising autoencoders. JMLR, 2010.
+		\bibitem[46] Y.-X. Wang, et al. Provable subspace clustering. NeurIPS, 2013.
+		\bibitem[47] S. Xiao, et al. Robust kernel low-rank representation. TNNLS, 2016.
+		\bibitem[48] J. Xie, et al. Unsupervised deep embedding for clustering analysis. In ICML, 2016.
+		\bibitem[49] J. Yan, M. Pollefeys. A general framework for motion segmentation. In ECCV, 2006.
+		\bibitem[50] A. Y. Yang, et al. Unsupervised segmentation of natural images via lossy data compression. CVIU, 2008.
+		\bibitem[51] M. Yin, et al. Kernel sparse subspace clustering on symmetric positive definite manifolds. In CVPR, 2016.
+		\bibitem[52] C. You, et al. Oracle based active set algorithm for scalable elastic net subspace clustering. In CVPR, 2016.
+		\bibitem[53] C. You, et al. Scalable sparse subspace clustering by orthogonal matching pursuit. In CVPR, 2016.
+	\end{thebibliography}
+
+\end{document}

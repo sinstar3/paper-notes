@@ -1,0 +1,826 @@
+% !TEX program = xelatex
+% 高斯回归驱动的双流形正则化张量化不完备多视图聚类
+% 原文：Gaussian Regression-Driven Tensorized Incomplete Multi-View Clustering with Dual Manifold Regularization
+% NeurlPS 2025；中文译文，使用 pdf-to-chinese-latex 布局模板
+\documentclass[UTF8,twocolumn]{ctexart}
+\usepackage[a4paper,margin=2.5cm]{geometry}
+\usepackage{amsmath,amssymb,amsfonts,amsthm,mathtools}
+\usepackage{bm}
+\usepackage{graphicx}
+\usepackage{adjustbox}
+\usepackage{booktabs,array,multirow,tabularx}
+\usepackage{algorithm}
+\usepackage{algorithmicx}
+\usepackage{algpseudocode}
+\usepackage[normalem]{ulem}
+\usepackage{float}
+\usepackage[hidelinks]{hyperref}
+
+\graphicspath{{images/}}
+
+\newtheorem{definition}{定义}
+\newtheorem{theorem}{定理}
+\newtheorem{lemma}{引理}
+
+% 张量与矩阵记号
+\newcommand{\vc}[1]{\bm{#1}}
+\newcommand{\tensor}[1]{\mathcal{#1}}
+\newcommand{\bb}[1]{\mathbf{#1}}
+\DeclareMathOperator{\Tr}{Tr}
+\DeclareMathOperator{\diag}{diag}
+\newcommand{\HPld}{\mathrm{HP}\ell_{\delta}}
+\newcommand{\GRN}{\mathrm{GRN}}
+
+\title{高斯回归驱动的双流形正则化张量化不完备多视图聚类}
+\author{钟振豪$^{1}$\quad 谷志斌$^{1*}$\quad 杨鹏鹏$^{2}$\quad 周雅倩$^{1}$\quad 郭瑞强$^{1}$\\
+\small $^{1}$河北师范大学计算机与网络空间安全学院，中国\\
+\small $^{2}$三峡大学计算机与信息学院，中国\\
+\small \texttt{guzhibin@hebtu.edu.cn}}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+张量化不完备多视图聚类（TIMVC）算法因能够刻画多视图之间的高阶相关性而受到越来越多的关注。然而，现有 TIMVC 方法大多依赖基于特定范数（如 $\ell_1$ 或 $\ell_{2,1}$）的简单噪声假设，无法反映真实场景中的复杂噪声模式；此外，它们主要关注张量表示的全局欧氏结构，而忽略了对局部流形结构的保持。为解决上述局限，我们提出一种新方法——高斯回归驱动的双流形正则化张量化不完备多视图聚类（GUITAR）。具体地，我们采用高斯回归模型以更真实、更灵活的方式刻画复杂噪声分布；同时，在张量表示学习中引入双流形正则化，分别在视图特定层次与跨视图共识层次上同时建模流形信息，从而提升张量表示的视图内一致性与视图间一致性。此外，为更好地捕捉内在的低秩结构，我们提出高保持 $\ell_\delta$ 范数张量秩约束，对奇异值施加差异化惩罚，从而增强张量表示的鲁棒性。我们还设计了一种高效的优化算法，可在可证明收敛的前提下求解所产生的非凸问题。在六个数据集上的大量实验表明，本方法优于现有最优（SOTA）方法。代码可从 \url{https://github.com/RockfireTip/GUITAR} 获取。
+\end{abstract}
+
+\noindent\textbf{关键词：}不完备多视图聚类；张量低秩表示；高斯回归范数；双流形正则化；高保持 $\ell_\delta$ 范数。
+
+\section{引言}
+\label{sec:intro}
+随着多视图数据在各领域迅速扩展，多视图聚类（MVC）已成为整合异构信息的一种关键无监督学习范式 \cite{1,2,3,4,5}。通过利用多视图之间的互补性与一致性，MVC 能够显著提升聚类性能。然而，真实数据集常因传感器故障、隐私顾虑或数据损坏而出现视图部分缺失。这种不完备性妨碍了对视图间关系的精确建模，从而限制了传统 MVC 方法将数据点归入正确簇的能力。因此，不完备多视图聚类（IMVC）因能够利用不完备多视图数据并揭示其潜在结构而受到越来越多的关注 \cite{6,7,8}。
+
+不完备多视图聚类（IMVC）的目标是在存在缺失数据的情况下，借助各种策略挖掘多视图之间的相关性，从而实现更精确的数据聚类。例如，Wen 等人 \cite{9} 提出一种基于置信度的邻域共识图模型，利用最近邻假设有效地提取组结构信息。Wang 等人 \cite{10} 将缺失数据填补与二分图学习整合进统一框架，提高了聚类精度与效率。Liu 等人 \cite{11} 提出一种核矩阵补全与多核对齐的联合优化框架，通过交替迭代实现核与聚类的协同优化。然而，上述方法主要关注视图之间的线性相关性，忽略了对高阶关系的建模，从而限制了聚类性能。
+
+为克服该局限，近期工作提出了基于张量的方法，以有效捕捉多视图数据中的高阶相关性 \cite{12,13,14}。例如，Wen 等人 \cite{12} 提出一个统一框架，将缺失视图推断与低秩张量学习无缝结合，从而联合恢复缺失视图中的潜在信息并建模视图间高阶相关性。Zhang 等人 \cite{15} 将 IMVC 重新形式化为不完备相似图与完备张量表示的联合学习问题，通过结构化张量分解有效捕捉视图间相关性并抑制噪声。此外，EDISON \cite{14} 利用增强的字典表示推断缺失数据并构建锚图，增强了对数据不完备性的鲁棒性。
+
+尽管 TIMVC 方法通过利用视图间高阶相关性取得了令人瞩目的聚类性能，但仍存在三点值得改进的局限。第一，多数现有 TIMVC 方法依赖特定范数（如 $\ell_1$ 或 $\ell_{2,1}$）对噪声建模，隐含假设噪声服从预定义分布；然而在实际应用中，噪声往往呈现更复杂的特性，单一范数难以准确刻画其本质，从而导致次优的张量表示。第二，多数 TIMVC 方法主要关注张量表示的全局欧氏结构，而忽略了对聚类任务往往至关重要的局部流形结构的保持。第三，常用的张量核范数（TNN）作为张量秩的替代品是有偏估计，可能导致次优的张量恢复并限制模型的整体效果。
+
+为应对上述挑战，我们提出新模型——高斯回归驱动的双流形正则化张量化不完备多视图聚类（GUITAR）。具体地，第一，GUITAR 利用高斯回归将噪声建模为高斯分布，能够更有效地适应多种噪声类型，得到更具判别性的亲和矩阵，从而更好地刻画数据的真实结构。第二，我们提出双拉普拉斯流形正则化方法，使视图特定的局部流形结构与跨视图共识流形结构共同增强亲和矩阵的表示能力。此外，我们设计了一种新的张量秩正则化函数，对张量的奇异值自适应地施加不同程度的惩罚，从而对张量数据中固有的先验结构知识进行建模。图~\ref{fig:f1} 展示了 GUITAR 的框架。
+
+与现有 TIMVC 方法相比，本文贡献可总结如下：
+\begin{itemize}
+\item 我们提出一种新的张量化不完备多视图聚类框架，其中融入基于高斯回归的噪声建模策略以适应多样化的真实噪声分布，从而获得更具判别性的亲和矩阵与更精确的张量表示。
+\item 引入双流形正则化框架，在保持各视图内部局部几何结构的同时捕捉跨视图共识结构，从而提升亲和矩阵刻画样本间关系的能力。
+\item 为更好地捕捉内在低秩结构，我们引入自适应张量秩约束，对奇异值施加差异化惩罚，增强张量表示的鲁棒性。
+\item 开发了基于 ADMM 的高效求解器，并给出理论收敛保证。大量实验验证了本方法的优越性。
+\end{itemize}
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=\textwidth]{fig1.png}
+\caption{所提模型由四个主要部分组成：噪声建模、低秩张量学习、流形对齐与流形融合。噪声建模刻画由重构误差与缺失数据引起的复杂噪声；低秩张量学习通过施加鲁棒的秩约束保留关键结构信息；流形对齐与流形融合协同地对多个视图的流形结构进行对齐与整合。}
+\label{fig:f1}
+\end{figure*}
+
+\section{相关工作}
+\label{sec:related}
+不完备多视图聚类（IMVC）方法可依据是否利用多视图间的高阶相关性，大致划分为基于矩阵的方法与基于张量的方法。
+
+基于矩阵的方法通常对特征矩阵或相似矩阵施加结构约束或优化策略，以整合多视图信息。例如，DAIMC 模型 \cite{16} 提出一种加权半非负矩阵分解框架，引入 $l_{21}$ 范数正则化以降低缺失视图的影响。Yu 等人 \cite{17} 提出构建原型—样本亲和矩阵与跨视图原型，在不完备数据下联合统一表示学习与聚类。近期基于深度学习的矩阵约束方法进一步推进了该方向。Lin 等人 \cite{18} 将多视图一致性学习与缺失视图恢复统一起来，通过对比学习最大化互信息，同时最小化条件熵以辅助视图补全。Tang 与 Liu \cite{7} 提出一种双重优化框架，动态插补缺失视图并选择插补样本进行训练，从而降低语义不一致插补对聚类性能的影响。
+
+基于张量的方法对由不完备多视图数据重构出的三阶张量施加低秩结构约束，利用跨视图高阶信息促进缺失数据的补全 \cite{15,19,20}。Zhang 等人 \cite{15} 将张量分解为用于噪声建模的稀疏张量与用于刻画真实相似性的低秩本质张量，增强相似矩阵的判别能力。Wu 等人 \cite{13} 提出使用核张量建模视图间相关性并施加低秩约束以增强跨视图一致性，促进缺失核元素的有效补全。Huang 等人 \cite{20} 采用张量分解联合执行缺失值填补与特征选择，有效捕捉多视图间的共享结构。
+
+\section{方法}
+\label{sec:method}
+
+\subsection{GUITAR 模型}
+\label{sec:model}
+给定由 $m$ 个视图、$n$ 个样本构成的多视图数据集 $\{\bb{X}^{v}\}_{v=1}^{m}$，其中 $\bb{X}^{v}\in\mathbb{R}^{d_v\times n}$ 表示第 $v$ 个视图的特征矩阵，$d_v$ 为其维度。我们在基于张量的多视图聚类框架 \cite{1,21,22} 之上构建本方法，该框架可一般地表述为
+\begin{equation}
+\label{eq:c1}
+\adjustbox{max width=\linewidth}{$\displaystyle
+\begin{aligned}
+\min_{\{\bb{E}^{v},\bb{Z}^{v}\}_{v=1}^{m}}\quad &\mathcal{R}(\tensor{Z})+\alpha \mathcal{P}(\bb{E}^{v})+\beta \mathcal{T}(\bb{Z}^{v})\\
+\mathrm{s.t.}\quad &\forall v,\ \bb{X}^{v}=\bb{X}^{v}\bb{Z}^{v}+\bb{E}^{v},\\
+&\tensor{Z}=\Phi(\bb{Z}^{1},\bb{Z}^{2},\ldots,\bb{Z}^{m}),
+\end{aligned}
+$}
+\end{equation}
+其中 $\alpha$ 与 $\beta$ 为权衡参数；$\bb{Z}^{v}\in\mathbb{R}^{n\times n}$ 表示第 $v$ 个视图的系数矩阵，$\bb{E}^{v}\in\mathbb{R}^{d_v\times n}$ 表示第 $v$ 个视图的重构误差；算子 $\Phi$ 将 $\{\bb{Z}^{v}\}_{v=1}^{m}$ 堆叠为三阶张量 $\tensor{Z}$，其秩由 $\mathcal{R}(\cdot)$ 近似；$\mathcal{P}(\cdot)$ 与 $\mathcal{T}(\cdot)$ 分别用于对重构误差建模以及对系数矩阵进行正则化。
+
+模型 \eqref{eq:c1} 能够捕捉多视图间的高阶相关性。然而已有研究表明，选取全部样本点构造字典并无必要并会增加计算开销；相反，选取 $t$ 个具有代表性的样本（称为锚点）构成字典即足以具备表达力，且这些锚点可在优化过程中自适应学习 \cite{23,24,25}。在此设定下，每个视图 $v$ 的样本数据 $\bb{X}^{v}$ 可用锚点矩阵 $\bb{A}^{v}\in\mathbb{R}^{d_v\times t}$ 与系数矩阵 $\bb{Z}^{v}\in\mathbb{R}^{t\times n}$ 近似重构，即 $\bb{X}^{v}\approx\bb{A}^{v}\bb{Z}^{v}$。此外，针对多视图场景中普遍的缺失数据问题，我们引入对角指示矩阵 $\bb{W}^{v}\in\mathbb{R}^{n\times n}$ 以编码第 $v$ 个视图中样本的可得性。具体地，当第 $i$ 个样本在第 $v$ 个视图中缺失时，$\bb{W}^{v}$ 的第 $i$ 个对角元素置为 $1$，否则置为 $0$。在该形式下，缺失数据可在优化过程中通过重构 $\bb{X}^{v}=\bb{A}^{v}\bb{Z}^{v}\bb{W}^{v}$ 估计得到，即只选择性地重构缺失元素。据此，模型 \eqref{eq:c1} 可自然地推广为适用于不完备多视图数据的张量化锚点形式，所得模型定义为
+\begin{equation}
+\label{eq:c2}
+\adjustbox{max width=\linewidth}{$\displaystyle
+\begin{aligned}
+\min_{\{\bb{E}^{v},\bb{Z}^{v},\bb{A}^{v}\}_{v=1}^{m}}\quad &\mathcal{R}(\tensor{Z})+\alpha\mathcal{P}(\bb{E}^{v})+\beta\mathcal{T}(\bb{Z}^{v})\\
+\mathrm{s.t.}\quad &\forall v,\ \bb{X}^{v}=\bb{A}^{v}\bb{Z}^{v}+\bb{E}^{v},\\
+&\tensor{Z}=\Phi(\bb{Z}^{1},\bb{Z}^{2},\ldots,\bb{Z}^{m}),\\
+&(\bb{A}^{v})^{\top}\bb{A}^{v}=\bb{I},
+\end{aligned}
+$}
+\end{equation}
+其中 $\bb{A}^{v}\in\mathbb{R}^{d_v\times t}$ 表示第 $v$ 个视图的锚点矩阵，每一列对应一个锚点。正交约束 $(\bb{A}^{v})^{\top}\bb{A}^{v}=\bb{I}$ 在基于锚点的多视图聚类中被普遍采用，用于增强锚点的判别性与代表性，从而提升聚类性能。模型 \eqref{eq:c2} 的根本挑战在于正则项——$\mathcal{P}(\bb{Z})$、$\mathcal{R}(\bb{E}^{v})$ 与 $\mathcal{T}(\bb{Z}^{v})$——的原理性设计，以充分利用多个视图间的互补与异构信息来提升聚类性能。尽管现有方法已针对张量表示 $\tensor{Z}$、误差项 $\bb{E}^{v}$ 及其亲和矩阵 $\bb{Z}^{v}$ 提出了多种约束，但它们往往在表达能力、灵活性或鲁棒性上存在固有局限，尤其在面对复杂、含噪或不完备的多视图数据时。
+
+\textbf{局限 1：重构误差建模不精确。}常见的重构误差模型，如 $\ell_1$ 范数、$\ell_{2,1}$ 范数与 Frobenius 范数，分别针对随机噪声、样本级噪声与高斯噪声 \cite{26}。然而这些方法存在关键局限：它们无法显式地建模噪声分布；尽管 Frobenius 范数对 $\bb{E}^{v}$ 假设高斯噪声，但其处理并不精确，可能引入偏差。此外，在视图不完备情形下，缺失数据使重构误差更为复杂，这些范数难以充分应对。为更好地建模重构误差并处理复杂噪声，我们在张量表示学习中引入高斯回归范数，其灵感来自 \cite{27} 的工作。
+
+\begin{definition}[高斯回归范数]
+考虑噪声矩阵集合 $\{\bb{E}^{v}\}_{v=1}^{m}$。假设每个视图内的噪声独立同分布（i.i.d.），且每个噪声向量服从多元高斯分布 $\mathcal{N}(\bb{e}_{q}^{v}\mid\boldsymbol{\mu}^{v},\boldsymbol{\Sigma}^{v})$。高斯回归范数（GRN）定义为
+\begin{equation}
+\label{eq:c3}
+\adjustbox{max width=\linewidth}{$\displaystyle
+\|\{\bb{E}^{v}\}_{v=1}^{m}\|_{\GRN}=-\sum_{v=1}^{m}\left(\sum_{q=1}^{n}\ln\mathcal{N}(\bb{e}_{q}^{v}\mid\boldsymbol{\mu}^{v},\boldsymbol{\Sigma}^{v})\right)
+$}
+\end{equation}
+其中 $\bb{e}_{q}^{v}\in\mathbb{R}^{d_v}$ 表示第 $v$ 个视图中第 $q$ 个样本对应的噪声向量，$\boldsymbol{\mu}^{v}\in\mathbb{R}^{d_v}$ 为噪声分布的均值向量，$\boldsymbol{\Sigma}^{v}\in\mathbb{R}^{d_v\times d_v}$ 为视图特定的协方差矩阵。
+\end{definition}
+
+GRN 表示在多元高斯模型下观测到残差噪声的负对数似然。最小化该范数促使残差服从所假设的分布，从而自适应地建模视图内噪声特性（包括相关结构与尺度）。$\|\{\bb{E}^{v}\}_{v=1}^{m}\|_{\GRN}$ 的详细构造过程见附录 A.1。
+
+\textbf{局限 2：流形信息利用不充分。}对于项 $\mathcal{T}(\cdot)$，一种常用的约束是拉普拉斯流形正则化，例如 \cite{28,29,30}。然而这些方法通常仅基于共识相似矩阵构造拉普拉斯矩阵，从而忽略了不同视图对之间的流形对齐。这一疏漏给共识流形约束引入偏差并削弱其有效性。为解决该问题，我们提出一种新约束——双流形正则化——旨在精确捕捉数据的固有结构。
+
+\begin{definition}[双流形正则化]
+给定系数矩阵集合 $\{\bb{Z}^{v}\}_{v=1}^{m}$，定义其双流形正则化（DMR）项为
+\begin{equation}
+\label{eq:c4}
+\adjustbox{max width=\linewidth}{$\displaystyle
+\begin{aligned}
+\|\{\bb{Z}^{v}\}_{v=1}^{m}\|_{\mathrm{DMR}}=\ &\gamma\sum_{v=1}^{m}\sum_{\substack{v'=1\\ v'\neq v}}^{m}\Tr\!\left(\bb{Z}^{v}\bb{L}^{v'}(\bb{Z}^{v})^{\top}\right)\\
+&+\sum_{v=1}^{m}\Tr\!\left(\bb{Z}^{v}\bb{L}_{s}(\bb{Z}^{v})^{\top}\right)
+\end{aligned}
+$}
+\end{equation}
+其中 $\Tr(\cdot)$ 表示矩阵迹算子，$\bb{L}^{v}$ 与 $\bb{L}_{s}$ 分别表示第 $v$ 个视图的归一化拉普拉斯矩阵以及所有视图的共识拉普拉斯矩阵，$\gamma$ 为平衡参数。DMR 中的第一项促使各视图流形相互约束，从而增强其一致性；第二项构造融合所有视图流形的共识拉普拉斯矩阵，以刻画统一的流形结构。
+\end{definition}
+
+对每个视图 $v$，相似度 $\bb{S}^{v}\in\mathbb{R}^{n\times n}$ 计算为 $S^{v}_{ij}=\frac{(\bb{z}^{v}_{i})^{\top}\bb{z}^{v}_{j}}{\|\bb{z}^{v}_{i}\|_{2}\|\bb{z}^{v}_{j}\|_{2}}$，其中 $\bb{z}^{v}_{i}\in\mathbb{R}^{d_v}$ 表示视图 $v$ 中第 $i$ 个样本的特征向量。每个 $\bb{S}^{v}$ 仅保留 $K$ 个最近邻以实现稀疏化。为整合多视图的流形信息，基于平均相似度 $\bb{S}=\frac{1}{m}\sum_{v=1}^{m}\bb{S}^{v}$ 及其对应度矩阵 $\bb{D}$ 构造共识拉普拉斯矩阵 $\bb{L}_{s}$，归一化共享拉普拉斯矩阵由 $\bb{L}_{s}=\bb{I}-\bb{D}^{-1/2}\bb{S}\bb{D}^{-1/2}$ 给出，该构造提供了所有视图流形结构的统一表示。理想情况下，所有视图的系数矩阵 $\bb{Z}^{v}$ 应共享相似的、数据流形的内在结构。为此，共识拉普拉斯矩阵作为正则化项促进跨视图的统一流形学习。正如共识拉普拉斯矩阵的构造所示，它利用共识相似矩阵对多视图融合流形进行正则化，从而提升聚类性能。关于双流形正则化（DMR）项的详尽阐述见附录 A.2。
+
+\textbf{局限 3：张量先验信息挖掘不足。}张量数据中的小奇异值通常对应噪声，而大奇异值承载主要信息。传统的张量秩近似方法（如张量核范数 \cite{31}）未能区分这两类成分。相比之下，非凸近似方法——如 Logdet 函数 \cite{32,33}、拉普拉斯函数 \cite{34,35} 与 $\ell_{\delta}$ 范数 \cite{36}——对较小奇异值施以更重的惩罚、对较大奇异值施以更轻的惩罚，从而在去除噪声的同时保留关键信息。在这些方法中，$\ell_{\delta}$ 范数提供了对张量秩的紧致近似；然而相较于其他非凸近似，它倾向于对较大奇异值施加更强的惩罚，可能导致重要成分的丢失。为解决该问题，我们提出 $\ell_{\delta}$ 范数的改进版本——高保持 $\ell_{\delta}$ 范数——在低秩约束下更好地平衡噪声去除与有用信息的保留。三个组成部分的形式化定义如下。
+
+\begin{definition}[高保持 $\ell_{\delta}$ 范数]
+给定三阶张量 $\tensor{Z}\in\mathbb{R}^{n_1\times n_2\times n_3}$，$\tensor{Z}$ 的高保持 $\ell_{\delta}$ 范数（$\HPld$）定义为
+\begin{equation}
+\label{eq:c5}
+\adjustbox{max width=\linewidth}{$\displaystyle
+\|\tensor{Z}\|_{\HPld}=\frac{1}{n_3}\sum_{k=1}^{n_3}\|\bb{Z}^{k}_{f}\|_{\HPld}=\frac{1}{n_3}\sum_{k=1}^{n_3}\sum_{i=1}^{h}\frac{(1+\delta)\tanh\!\left(S^{k}_{f}(i,i)\right)}{\delta+\tanh\!\left(S^{k}_{f}(i,i)\right)}
+$}
+\end{equation}
+其中 $h=\min(n_1,n_2)$，$\delta$ 为控制范数灵活性的正标量。$\bb{S}^{k}_{f}$ 表示张量 $\bb{S}_{f}$ 的第 $k$ 个前向切片，该切片由 $\tensor{Z}$ 的第 $k$ 个前向切片 $\bb{Z}^{k}_{f}=\bb{U}^{k}_{f}\bb{S}^{k}_{f}(\bb{V}^{k}_{f})^{\top}$ 经张量奇异值分解（t-SVD \cite{37}）得到。关于 $\HPld$ 的完整论述见附录 A.3。
+\end{definition}
+
+\textbf{GUITAR 的整体目标函数：}在式 \eqref{eq:c2}–\eqref{eq:c5} 基础上，GUITAR 模型的整体目标函数如下：
+\begin{equation}
+\label{eq:c6}
+\adjustbox{max width=\linewidth}{$\displaystyle
+\begin{aligned}
+\min_{\{\bb{E}^{v},\bb{Z}^{v},\bb{A}^{v}\}_{v=1}^{m},\tensor{Z}}\quad
+&\|\tensor{Z}\|_{\HPld}+\lambda_1\|\{\bb{E}^{v}\}_{v=1}^{m}\|_{\GRN}\\
+&+\lambda_2\|\{\bb{Z}^{v}\}_{v=1}^{m}\|_{\mathrm{DMR\text{-}1}}\\
+&+\lambda_3\|\{\bb{Z}^{v}\}_{v=1}^{m}\|_{\mathrm{DMR\text{-}2}}\\
+\mathrm{s.t.}\quad &\forall v,\ \bb{X}^{v}=\bb{A}^{v}\bb{Z}^{v}+\bb{E}^{v},\\
+&\tensor{Z}=\Phi(\bb{Z}^{1},\bb{Z}^{2},\ldots,\bb{Z}^{m}),\\
+&(\bb{A}^{v})^{\top}\bb{A}^{v}=\bb{I},
+\end{aligned}
+$}
+\end{equation}
+其中 GRN 项中的参数 $\boldsymbol{\mu}^{v}$ 置为零向量以简化优化过程。项 $\|\tensor{Z}\|_{\HPld}$ 对张量 $\tensor{Z}$ 施加低秩约束。所采用的 $\HPld$ 范数是标准 $\ell_{\delta}$ 范数的变体：它对小奇异值的惩罚方式与 $\ell_{\delta}$ 范数相似，而对较大奇异值施加相对更温和的惩罚，这一设计有助于保留数据中更多关键结构信息。$\|\{\bb{E}^{v}\}_{v=1}^{m}\|_{\GRN}$ 为重构误差模型引入了新的表述；与 $\ell_1$ 范数、$\ell_{2,1}$ 范数及 Frobenius 范数等传统范数相比，它能够在一定程度上捕捉潜在的噪声分布；此外，它含有可学习参数，可在优化过程中自适应调整，从而更有效地建模复杂噪声模式，尤其在不完备视图场景中。为便于解释，DMR 项被显式分解为两个互补部分：$\|\{\bb{Z}^{v}\}_{v=1}^{m}\|_{\mathrm{DMR\text{-}1}}=\sum_{v=1}^{m}\sum_{v'=1,v'\neq v}^{m}\Tr\big(\bb{Z}^{v}\bb{L}^{v'}(\bb{Z}^{v})^{\top}\big)$ 与 $\|\{\bb{Z}^{v}\}_{v=1}^{m}\|_{\mathrm{DMR\text{-}2}}=\sum_{v=1}^{m}\Tr\big(\bb{Z}^{v}\bb{L}_{s}(\bb{Z}^{v})^{\top}\big)$。$\lambda_2$ 与 $\lambda_3$ 的组合作用可视为等效于同时调整 $\gamma$ 的取值与 DMR 项的权重。$\|\{\bb{Z}^{v}\}_{v=1}^{m}\|_{\mathrm{DMR\text{-}1}}$ 促使各视图的流形相互约束，从而增强跨视图一致性；$\|\{\bb{Z}^{v}\}_{v=1}^{m}\|_{\mathrm{DMR\text{-}2}}$ 构造融合所有视图流形的共识拉普拉斯矩阵，有助于捕捉统一且全局一致的流形结构。优化完成后，我们计算 $\frac{1}{\sqrt{m}}\big[(\bb{Z}^{1})^{\top},\ldots,(\bb{Z}^{m})^{\top}\big]$ 的左奇异向量，并对其应用谱聚类以获得最终聚类结果 \cite{38}。
+
+\subsection{优化}
+\label{sec:opt}
+为求解所提优化问题，我们采用交替方向乘子法（ADMM）\cite{39}。相应的增广拉格朗日函数表述为
+\begin{equation}
+\label{eq:c7}
+\adjustbox{max width=\linewidth}{$\displaystyle
+\begin{aligned}
+&\mathcal{L}\big(\{\bb{A}^{v}\}_{v=1}^{m},\{\bb{E}^{v}\}_{v=1}^{m},\{\bb{Z}^{v}\}_{v=1}^{m},\{\boldsymbol{\Sigma}^{v}\}_{v=1}^{m},\{\bb{Y}^{v}\}_{v=1}^{m},\tensor{G},\bb{Q}\big)\\
+=&\|\tensor{G}\|_{\HPld}-\lambda_1\sum_{v=1}^{m}\left(\sum_{q=1}^{n}\ln\mathcal{N}(\bb{e}_{q}^{v}\mid\bb{0},\boldsymbol{\Sigma}^{v})\right)+\langle\bb{Q},\tensor{Z}-\tensor{G}\rangle\\
+&+\sum_{v=1}^{m}\left(\langle\bb{Y}^{v},\bb{X}^{v}-\bb{A}^{v}\bb{Z}^{v}-\bb{E}^{v}\rangle+\frac{\mu}{2}\|\bb{X}^{v}-\bb{A}^{v}\bb{Z}^{v}-\bb{E}^{v}\|_{F}^{2}\right)\\
+&+\frac{\rho}{2}\|\tensor{Z}-\tensor{G}\|_{F}^{2}+\lambda_2\sum_{v=1}^{m}\sum_{\substack{v'=1\\ v'\neq v}}^{m}\Tr\big(\bb{Z}^{v}\bb{L}^{v'}(\bb{Z}^{v})^{\top}\big)+\lambda_3\sum_{v=1}^{m}\Tr\big(\bb{Z}^{v}\bb{L}_{s}(\bb{Z}^{v})^{\top}\big). \end{aligned}
+$}
+\end{equation}
+其中 $\{\bb{Y}^{v}\}_{v=1}^{m}$ 与 $\bb{Q}$ 为拉格朗日乘子，$\mu>0$ 与 $\rho>0$ 为惩罚参数。详细的优化过程见附录 A.4。
+
+\subsection{收敛性分析}
+\label{sec:conv}
+定理 1 给出优化算法收敛性的理论保证，附录 A.5 对其基本原理与实现细节作了详尽论述。
+
+\begin{theorem}
+由所提优化算法生成的序列 $\{\mathcal{J}_{p}=\bb{A}^{v}_{p},\bb{E}^{v}_{p},\bb{Z}^{v}_{p},\boldsymbol{\Sigma}^{v}_{p},\bb{Y}^{v}_{p},\tensor{G}_{p},\bb{Q}_{p}\}_{p=1}^{\infty}$ 满足以下性质：
+\begin{itemize}
+\item 序列 $\{\mathcal{J}_{p}\}_{p=1}^{\infty}$ 有界；
+\item $\{\mathcal{J}_{p}\}_{p=1}^{\infty}$ 的任意聚点均为满足 KKT 条件的稳定点。
+\end{itemize}
+\end{theorem}
+
+\subsection{复杂度分析}
+\label{sec:complexity}
+所提 GUITAR 模型的计算复杂度主要来自变量优化。具体地，优化涉及五组变量，即 $\bb{A}^{v}$、$\bb{E}^{v}$、$\bb{Z}^{v}$、$\boldsymbol{\Sigma}^{v}$ 与 $\tensor{G}$，其各自的计算复杂度分别为 $\mathcal{O}(nd_vt+d_vt)$、$\mathcal{O}(nd_v^{3})$、$\mathcal{O}(ntd_v+n^{3})$、$\mathcal{O}(nd_v^{2})$ 与 $\mathcal{O}(mnt\log(mn)+m^{2}nt)$。因此，GUITAR 的整体计算复杂度随数据样本数呈三次增长。
+
+% !TEX program = xelatex
+% 第二部分：实验、结论、局限、致谢、参考文献、附录
+\section{实验}
+\label{sec:exp}
+本节通过一系列实验评估所提模型的有效性与鲁棒性。所有实验均在配备 2.30\,GHz i7-12650H CPU 与 16\,GB 内存的机器上使用 MATLAB R2023b 完成。受篇幅限制，正文只呈现部分实验结果，其余实验见附录 A.6。
+
+\subsection{实验设置}
+\label{sec:setting}
+\textbf{数据集：}我们在六个数据集上开展实验：Yale3 \cite{40}、MSRC\_v1 \cite{41}、EYaleB10 \cite{42}、COIL20MV、Mfeat \cite{43} 与 Scene \cite{44}。这些数据集在样本规模与视图数上各不相同：Yale3 含 165 个样本、3 个视图；MSRC\_v1 有 210 个样本、5 个视图；EYaleB10 含 640 个样本、3 个视图；COIL20MV 提供 1440 个样本、4 个视图；Mfeat 由 2000 个样本、6 个视图构成；Scene 由 4 个视图描述 2688 个样本。
+
+\textbf{不完备多视图数据的构造：}通过在原始完备多视图数据集中对部分样本随机置零引入不完备性，各视图的缺失率 $r$ 取自 $\{0.1,0.3,0.5\}$。为确保每个样本至少在一个视图中存在，对于在全部视图中均缺失的样本，我们随机选择一个视图恢复其数据。除第~\ref{sec:results} 节外，所有实验均采用 $r=0.5$。
+
+\textbf{基线方法：}我们将本方法与六种基线方法进行比较：BSV (2001) \cite{45,46,47}、Concat \cite{46,47}、PVC (2014) \cite{48}、IMVC-CBG (2022) \cite{49}、PSIMVC-PG (2024) \cite{50} 与 SCSL (2024) \cite{30}。对需要调参的方法，我们在其推荐范围内调整参数。对本方法，我们在集合 $\{10^{-3},10^{-2},10^{-1},10^{0},10^{1}\}$ 中搜索 $\lambda_1$、$\lambda_2$、$\lambda_3$ 的最优取值，$\delta$ 则在 $\{10^{-3},10^{-2},10^{-1},10^{0}\}$ 内调节。
+
+\textbf{评价指标：}采用准确率（ACC）、归一化互信息（NMI）与纯度（PUR）三项指标评估聚类性能。为确保结果可靠，每种方法在评估过程中均运行五次。
+
+\subsection{聚类结果}
+\label{sec:results}
+表~\ref{tab:main1} 展示了聚类结果的性能比较，每个数据集中表现最好的方法以粗体标出，次优方法以下划线标出。对聚类结果的分析得出以下三点结论：
+
+（1）所提 GUITAR 方法在不同缺失率下均持续表现出强劲性能，明显优于次优方法。例如，在缺失率 0.5 时，本方法在 Yale3、MSRC\_v1、EYaleB10、COIL20MV、Mfeat 与 Scene 数据集上的 ACC 分别比次优方法高出 16.89\%、12.86\%、5.35\%、33.51\%、24.12\% 与 15.98\%。此外，即使在较低缺失率下，本方法的结果也具竞争力。这些发现证明了本方法在复杂噪声存在时的鲁棒性，并验证了 GRN 组件的有效性。
+
+（2）与 IMVC-CBG (2022)、PSIMVC-PG (2024) 与 SCSL (2024) 等近期基于矩阵的方法相比，本文基于张量的方法持续取得更优性能。这凸显出 $\HPld$ 正则化使张量低秩约束能够有效捕捉高阶相关性。
+
+（3）无论是与不含流形约束的方法（BSV、Concat、PVC、IMVC-CBG、PSIMVC-PG）比较，还是与带流形约束的方法 SCSL 比较，本方法在不同数据集与缺失率下均保持相对稳定的性能。这可归因于 DMR 即使在高度缺失数据下也能准确学习潜在流形的能力。
+
+\input{_table1_full.tex}
+
+\subsection{参数分析}
+\label{sec:param}
+GUITAR 模型涉及三个平衡参数 $\lambda_1$、$\lambda_2$ 与 $\lambda_3$。为评估模型对这些参数的敏感性，我们在固定其中一个参数的情况下对另外两个参数进行网格搜索，搜索值取自 $\{10^{-3},10^{-2},10^{-1},10^{0},10^{1}\}$，以 ACC 作为评价标准。如图~\ref{fig:f2} 所示，当 $\lambda_1$、$\lambda_2$、$\lambda_3$ 从 $\{10^{-3},10^{-2},10^{-1}\}$ 中选取时，Mfeat 数据集上的性能始终保持稳定。
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\linewidth]{fig2.png}
+\caption{GUITAR 模型中平衡参数在 Mfeat 数据集上的敏感性分析。}
+\label{fig:f2}
+\end{figure}
+
+\subsection{锚点分析}
+\label{sec:anchor}
+所提 GUITAR 模型利用原始数据中的判别性锚点作为字典以提高计算效率。锚点数量 $t$ 在 $[c,7c]$ 范围内变化，其中 $c$ 表示簇数。详细的聚类结果见图~\ref{fig:f3}。可以看出，即使锚点数量远小于样本总数，不同数据集上仍持续取得有竞争力且相对稳定的聚类性能。然而结果表明，锚点越多并不必然带来更好性能：锚点不足会限制字典的表达能力而导致重构误差偏高，锚点过多则会增加选取低质量锚点的风险，从而引入噪声并降低性能。因此，锚点数量应通过实验确定。一般而言，锚点数量为 $2c$ 或 $3c$ 时 GUITAR 模型取得最佳性能。
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\linewidth]{fig3.png}
+\caption{锚点数量对 GUITAR 模型的影响。}
+\label{fig:f3}
+\end{figure}
+
+\subsection{$\HPld$ 参数 $\delta$ 的分析}
+\label{sec:delta}
+本节分析 $\HPld$ 参数对模型性能的影响。为使 $\HPld$ 更有效、更紧致，我们在 $\{10^{-3},10^{-2},10^{-1},10^{0}\}$ 范围内搜索 $\delta$ 的最优值。如图~\ref{fig:f4} 所示，随 $\delta$ 增大，Yale3 数据集上的性能指标出现波动，MSRC\_v1 数据集上下降，EYaleB10 数据集上上升；其余数据集上性能相对稳定。总体而言，当 $\delta$ 取 $10^{-2}$ 时，模型在所有数据集上取得最佳性能。
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\linewidth]{fig4.png}
+\caption{$\delta$ 对 GUITAR 模型的影响。}
+\label{fig:f4}
+\end{figure}
+
+\subsection{收敛行为}
+\label{sec:conv-exp}
+我们使用两个指标实证检验 GUITAR 模型的收敛性：重构误差（RE），定义为 $\min_{v}\|\bb{X}^{v}-\bb{A}^{v}\bb{Z}^{v}-\bb{E}^{v}\|_{\infty}$；以及匹配误差（ME），由 $\|\tensor{Z}-\tensor{G}\|_{\infty}$ 给出。图~\ref{fig:f5} 展示了在 Yale3、EYaleB10 与 COIL20MV 数据集上的收敛过程。可以看出，RE 与 ME 均迅速下降并在 40 次迭代内趋近于零，表明 GUITAR 模型具有良好的收敛性质。
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\linewidth]{fig5.png}
+\caption{GUITAR 模型的收敛曲线。}
+\label{fig:f5}
+\end{figure}
+
+\subsection{消融实验}
+\label{sec:ablation}
+为研究 GRN 与 DMR 对模型性能的影响，我们通过将平衡参数 $\lambda_1$、$\lambda_2$ 与 $\lambda_3$ 按不同组合置零进行消融。DMR 可分解为两个较小的组成部分：将 $\sum_{v=1}^{m}\sum_{v'=1,v'\neq v}^{m}\Tr\big(\bb{Z}^{v}\bb{L}^{v'}(\bb{Z}^{v})^{\top}\big)$ 记为 DMR-1，将 $\sum_{v=1}^{m}\Tr\big(\bb{Z}^{v}\bb{L}_{s}(\bb{Z}^{v})^{\top}\big)$ 记为 DMR-2。表~\ref{tab:ablation} 报告了实验结果，其中表现最好的条目以粗体标出。移除 GRN 会导致性能显著下降，说明其在建模复杂噪声方面的有效性；在保留 GRN 的前提下，加入 DMR-1 或 DMR-2 均可进一步提升性能；当 GRN、DMR-1 与 DMR-2 全部保留时，模型取得最佳性能，表明 DMR 的流形学习能力对提升 GUITAR 同样起关键作用。
+
+\begin{table*}[!t]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{6pt}
+\caption{GUITAR 模型的消融实验结果.}
+\label{tab:ablation}
+\begin{tabular}{ccc ccc ccc ccc}
+\toprule
+\multirow{2}{*}{组件} & \multicolumn{3}{c}{Yale3} & \multicolumn{3}{c}{MSRC\_v1} & \multicolumn{3}{c}{EYaleB10} \\
+\cmidrule(lr){2-4}\cmidrule(lr){5-7}\cmidrule(lr){8-10}
+GRN & DMR-1 & DMR-2 & ACC & NMI & PUR & ACC & NMI & PUR & ACC & NMI & PUR \\
+\midrule
+ &  &  & 43.03 & 48.84 & 44.24 & 26.67 & 13.91 & 28.57 & 16.88 & 5.73 & 17.81 \\
+\checkmark &  &  & 7.88 & 10.91 & 15.15 & 14.76 & 2.99 & 17.14 & 10.16 & 1.45 & 11.41 \\
+\checkmark &  & \checkmark & 7.88 & 10.91 & 15.15 & 24.29 & 5.13 & 24.76 & 10.16 & 1.45 & 11.41 \\
+\checkmark & \checkmark &  & \textbf{52.12} & \textbf{56.70} & \textbf{52.73} & \textbf{72.86} & \textbf{56.72} & \textbf{72.86} & \textbf{36.72} & \textbf{29.89} & \textbf{38.28} \\
+\checkmark &  & \checkmark & 50.30 & 52.74 & 50.30 & 75.71 & 59.12 & 75.71 & 27.66 & 20.56 & 29.84 \\
+ & \checkmark & \checkmark & 7.88 & 10.91 & 15.15 & 14.76 & 2.99 & 17.14 & 10.16 & 1.45 & 11.41 \\
+\checkmark & \checkmark & \checkmark & 57.58 & 58.25 & 57.58 & 79.05 & 65.71 & 79.05 & 39.22 & 33.42 & 39.84 \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\section{结论}
+\label{sec:conclusion}
+本文提出一种新的张量化不完备多视图聚类框架，其中引入基于高斯回归的范数，并辅以两项关键增强：一个改进的、更紧致且更有效的 $\ell_{\delta}$ 范数，以及一个用于对齐与融合视图特定流形的双拉普拉斯流形约束。我们的模型为噪声建模范数、张量低秩正则化秩函数以及流形约束引入了新的表述。在六个基准数据集上的大量实验表明，本方法持续优于现有最优（SOTA）方法，从而验证了 GUITAR 的有效性与方法学新颖性。
+
+\section{局限}
+\label{sec:limitation}
+所提模型的主要局限在于其计算复杂度。具体地，GUITAR 的计算开销随数据样本数呈三次增长，这主要源于系数矩阵 $\bb{Z}^{v}$ 更新时所需的矩阵求逆。该复杂度可能限制模型在大规模数据集上的可扩展性。关于超参数敏感性，我们的实证分析（见相应图表）表明模型性能在不同超参数设置下呈现适度变化，这说明模型虽相对鲁棒，但超参数敏感性仍具有有限却不可忽略的影响。
+
+\section*{致谢}
+本工作得到河北省自然科学基金（No.~F2025205006）、河北师范大学科学基金（No.~L2025B38）以及骨干人才计划（留学回国人员项目）（No.~A2025016）的资助。
+
+\section*{参考文献}
+\begin{thebibliography}{99}
+\footnotesize
+\input{_bibitems.tex}
+\end{thebibliography}
+
+\clearpage
+\appendix
+\section*{附录：技术附录与补充材料}
+补充材料对 GUITAR 模型提供了更深入的剖析，包括详细的优化过程、收敛性证明、额外实验结果以及进一步的分析。
+
+\section{高斯回归范数的构造}
+$\mathcal{N}(\bb{e}_{q}^{v}\mid\boldsymbol{\mu}^{v},\boldsymbol{\Sigma}^{v})$ 可由其概率密度函数刻画，即
+\begin{equation}
+\label{eq:c8pre}
+\adjustbox{max width=\linewidth}{$\displaystyle
+\mathcal{N}(\bb{e}_{q}^{v}\mid\boldsymbol{\mu}^{v},\boldsymbol{\Sigma}^{v})=\frac{1}{(2\pi)^{d_v/2}|\boldsymbol{\Sigma}^{v}|^{1/2}}\exp\!\left(-\frac{1}{2}(\bb{e}_{q}^{v}-\boldsymbol{\mu}^{v})^{\top}(\boldsymbol{\Sigma}^{v})^{-1}(\bb{e}_{q}^{v}-\boldsymbol{\mu}^{v})\right).
+$}
+\end{equation}
+高斯回归范数由多元高斯模型下噪声的负对数似然导出。具体地，设 $\bb{e}_{q}^{v}$ 表示第 $v$ 个视图中第 $q$ 个样本的噪声向量，并假设其服从多元高斯分布：
+\begin{equation}
+\label{eq:c8}
+\adjustbox{max width=\linewidth}{$\displaystyle
+p(\bb{e}_{q}^{v})=\mathcal{N}(\bb{e}_{q}^{v}\mid\boldsymbol{\mu}^{v},\boldsymbol{\Sigma}^{v})
+$}
+\end{equation}
+其中 $\boldsymbol{\mu}^{v}$ 与 $\boldsymbol{\Sigma}^{v}$ 分别表示第 $v$ 个视图的均值向量与协方差矩阵。假设每个视图内的噪声向量相互独立，则整个噪声矩阵 $\bb{E}^{v}=[\bb{e}_{1}^{v},\ldots,\bb{e}_{n}^{v}]$ 的似然可表示为
+\begin{equation}
+\label{eq:c9}
+\adjustbox{max width=\linewidth}{$\displaystyle
+p(\bb{E}^{v})=\prod_{q=1}^{n}\mathcal{N}(\bb{e}_{q}^{v}\mid\boldsymbol{\mu}^{v},\boldsymbol{\Sigma}^{v})
+$}
+\end{equation}
+取负对数，得到第 $v$ 个视图的负对数似然：
+\begin{equation}
+\label{eq:c10}
+\adjustbox{max width=\linewidth}{$\displaystyle
+-\ln p(\bb{E}^{v})=-\sum_{q=1}^{n}\ln\left(\mathcal{N}(\bb{e}_{q}^{v}\mid\boldsymbol{\mu}^{v},\boldsymbol{\Sigma}^{v})\right)
+$}
+\end{equation}
+为对全部视图的噪声进行正则化，我们最小化全部 $m$ 个视图负对数似然的总和，由此得到高斯回归范数的定义：
+\begin{equation}
+\label{eq:c11}
+\adjustbox{max width=\linewidth}{$\displaystyle
+\|\{\bb{E}^{v}\}_{v=1}^{m}\|_{\GRN}=\sum_{v=1}^{m}\left(-\ln p(\bb{E}^{v})\right)=-\sum_{v=1}^{m}\left(\sum_{q=1}^{n}\ln\left(\mathcal{N}(\bb{e}_{q}^{v}\mid\boldsymbol{\mu}^{v},\boldsymbol{\Sigma}^{v})\right)\right)
+$}
+\end{equation}
+
+\section{双流形正则化的详细分析}
+双流形正则化已在正文中引入，但受篇幅限制部分细节未充分展开，本小节对其作进一步分析。
+
+\textbf{双流形正则化的详细解释：}DMR 中的第一项 $\sum_{v=1}^{m}\sum_{v'=1,v'\neq v}^{m}\Tr\big(\bb{Z}^{v}\bb{L}^{v'}(\bb{Z}^{v})^{\top}\big)$ 旨在实现跨视图流形对齐。具体地，它促使每个视图的表示 $\bb{Z}^{v}$ 服从由其他视图的拉普拉斯矩阵 $\bb{L}^{v'}$ 所刻画的流形结构。这种相互正则化缩小了视图间的差异，并增强了它们之间的一致性。第二项 $\sum_{v=1}^{m}\Tr\big(\bb{Z}^{v}\bb{L}_{s}(\bb{Z}^{v})^{\top}\big)$ 引入融合了全部视图流形结构的共识拉普拉斯矩阵 $\bb{L}_{s}$，它通过引导每个视图的表示朝向全局一致的流形（该流形反映了各视图共享的内在几何）发挥互补作用。
+
+\textbf{DMR 中两项的区别：}在促进跨视图一致性流形学习方面，DMR 中的两项扮演互补但不同的角色。当不同视图的流形结构差异显著时，直接强制统一流形可能引入偏差；第一项 $\sum_{v=1}^{m}\sum_{v'=1,v'\neq v}^{m}\Tr\big(\bb{Z}^{v}\bb{L}^{v'}(\bb{Z}^{v})^{\top}\big)$ 通过施加跨视图约束回应了该问题，促使每个视图的流形与其他视图对齐。这种相互正则化有助于减小视图特定流形之间的差异并提升视图间一致性。相比之下，第二项 $\sum_{v=1}^{m}\Tr\big(\bb{Z}^{v}\bb{L}_{s}(\bb{Z}^{v})^{\top}\big)$ 通过整合所有视图的流形结构构造共识拉普拉斯矩阵，其目标是捕捉各视图共享的、全局一致且具代表性的流形结构。当各视图流形已良好对齐时（这一条件由第一项促成），该共识项的有效性得到提升。二者共同使模型先协调局部结构，再学习统一的全局流形。
+
+\section{高保持 $\ell_{\delta}$ 范数机理分析}
+\textbf{理论分析：}令函数 $f^{\mathrm{HP}}_{\ell_{\delta}}(x)=\frac{(1+\delta)\tanh x}{\delta+\tanh x}$。当 $x\to 0$ 时，$f^{\mathrm{HP}}_{\ell_{\delta}}(x)\to 0$；当 $x\to+\infty$ 时，由于 $\tanh(x)\to 1$，该函数收敛于 $f^{\mathrm{HP}}_{\ell_{\delta}}(x)\to\frac{1}{1+\delta}<1$。作为对比，考虑 $f_{\ell_{\delta}}(x)=\frac{(1+\delta)x}{\delta+x}$：当 $x\to 0$ 时，$\tanh(x)\approx x$，故 $f^{\mathrm{HP}}_{\ell_{\delta}}(x)\approx f_{\ell_{\delta}}(x)$，说明对小奇异值的惩罚几乎不变；然而当 $x\to+\infty$ 时，$f_{\ell_{\delta}}(x)\to1$，而 $f^{\mathrm{HP}}_{\ell_{\delta}}(x)$ 收敛于严格小于 1 的固定值 $\frac{1}{1+\delta}$。这种上限饱和效应有效地抑制了对大奇异值的惩罚，从而保留更多主导成分。因此，$\HPld$ 范数能有效惩罚小奇异值，同时减轻对大奇异值的收缩，在低秩性与关键信息保持之间取得理想的平衡。
+
+\textbf{实证分析：}为实证验证所提 $\HPld$ 范数的有效性，我们通过将其替换为 LogDet 函数、拉普拉斯函数与标准 $\ell_{\delta}$ 范数进行对比实验。所有评估均在缺失率为 0.5 的基准数据集上进行，每次实验在评估过程中执行五次。如表~\ref{tab:hpld} 所示，所提 HP-$\ell_{\delta}$ 范数在多数数据集上取得更优或具竞争力的性能，验证了其有效性。
+
+\begin{table}[!htbp]
+\centering
+\small
+\setlength{\tabcolsep}{2.2pt}
+\caption{不同方法的对比实验结果（ACC，均值$\pm$标准差）.}
+\label{tab:hpld}
+\begin{adjustbox}{max width=\linewidth}
+\begin{tabular}{l cccc}
+\toprule
+方法 & Yale3 & MSRC\_v1 & Scene & EYaleB10 \\
+\midrule
+LogDet & 56.97$\pm$2.94 & 76.19$\pm$0.00 & 54.47$\pm$0.46 & 35.78$\pm$1.10 \\
+Laplace & 55.88$\pm$1.45 & 76.76$\pm$1.03 & 58.35$\pm$0.17 & 37.16$\pm$2.05 \\
+$\ell_{\delta}$ & 54.91$\pm$2.29 & 79.52$\pm$0.58 & 57.66$\pm$0.00 & 35.84$\pm$2.09 \\
+$\HPld$ & \textbf{57.33$\pm$2.66} & \textbf{80.00$\pm$0.00} & 58.09$\pm$0.00 & \textbf{38.16$\pm$2.05} \\
+\midrule
+\end{tabular}
+\end{adjustbox}
+\end{table}
+
+\section{优化过程}
+需要优化的增广拉格朗日函数表述如下：
+\begin{equation}
+\label{eq:c12}
+\adjustbox{max width=\linewidth}{$\displaystyle
+\begin{aligned}
+&\mathcal{L}\big(\{\bb{A}^{v}\}_{v=1}^{m},\{\bb{E}^{v}\}_{v=1}^{m},\{\bb{Z}^{v}\}_{v=1}^{m},\{\boldsymbol{\Sigma}^{v}\}_{v=1}^{m},\{\bb{Y}^{v}\}_{v=1}^{m},\tensor{G},\bb{Q}\big)\\
+=&\|\tensor{G}\|_{\HPld}-\lambda_1\sum_{v=1}^{m}\left(\sum_{q=1}^{n}\ln\mathcal{N}(\bb{e}_{q}^{v}\mid\bb{0},\boldsymbol{\Sigma}^{v})\right)+\langle\bb{Q},\tensor{Z}-\tensor{G}\rangle\\
+&+\sum_{v=1}^{m}\left(\langle\bb{Y}^{v},\bb{X}^{v}-\bb{A}^{v}\bb{Z}^{v}-\bb{E}^{v}\rangle+\frac{\mu}{2}\|\bb{X}^{v}-\bb{A}^{v}\bb{Z}^{v}-\bb{E}^{v}\|_{F}^{2}\right)\\
+&+\frac{\rho}{2}\|\tensor{Z}-\tensor{G}\|_{F}^{2}+\lambda_2\sum_{v=1}^{m}\sum_{\substack{v'=1\\ v'\neq v}}^{m}\Tr\big(\bb{Z}^{v}\bb{L}^{v'}(\bb{Z}^{v})^{\top}\big)+\lambda_3\sum_{v=1}^{m}\Tr\big(\bb{Z}^{v}\bb{L}_{s}(\bb{Z}^{v})^{\top}\big). \end{aligned}
+$}
+\end{equation}
+式 \eqref{eq:c12} 可重写为如下一组子问题。
+
+\paragraph{$\bb{A}^{v}$ 子问题：}保持其他变量不变，$\bb{A}^{v}$ 可通过求解
+\begin{equation}
+\label{eq:c13}
+\adjustbox{max width=\linewidth}{$\displaystyle
+\bb{A}^{v}=\arg\max_{(\bb{A}^{v})^{\top}\bb{A}^{v}=\bb{I}}\Tr\big((\bb{A}^{v})^{\top}\bb{M}^{v}\big)
+$}
+\end{equation}
+得到，其中 $\bb{M}^{v}=(\bb{Y}^{v}+\mu\bb{X}^{v}-\mu\bb{E}^{v})(\bb{Z}^{v})^{\top}$。为获得最优 $\bb{A}^{v}$，对 $\bb{M}^{v}$ 进行奇异值分解（SVD），得到左右奇异矩阵 $\bb{U}_{\bb{A}^{v}}$ 与 $\bb{V}_{\bb{A}^{v}}^{\top}$。乘积 $\bb{U}_{\bb{A}^{v}}\bb{V}_{\bb{A}^{v}}^{\top}$ 即为 $\bb{A}^{v}$ 的最优解。
+
+\paragraph{$\bb{E}^{v}$ 子问题：}保持其他变量不变，$\bb{E}^{v}\in\mathbb{R}^{d_v\times n}$ 按列更新。第 $q$ 列 $\bb{e}_{q}^{v}$ 表示第 $v$ 个视图中第 $q$ 个样本对应的噪声，可通过求解如下优化问题得到：
+\begin{equation}
+\label{eq:c14}
+\adjustbox{max width=\linewidth}{$\displaystyle
+ \min_{\hat{\bb{e}}_{q}^{v}}\ -\lambda_1\ln\mathcal{N}(\hat{\bb{e}}_{q}^{v}\mid\bb{0},\boldsymbol{\Sigma}^{v})+\langle\hat{\bb{y}}_{q}^{v},\bb{x}_{q}^{v}-\bb{A}^{v}\hat{\bb{z}}_{q}^{v}-\hat{\bb{e}}_{q}^{v}\rangle+\frac{\mu}{2}\|\bb{x}_{q}^{v}-\bb{A}^{v}\hat{\bb{z}}_{q}^{v}-\hat{\bb{e}}_{q}^{v}\|_{2}^{2}
+$}
+\end{equation}
+最优解为
+\begin{equation}
+\label{eq:c15}
+\adjustbox{max width=\linewidth}{$\displaystyle
+\hat{\bb{e}}_{q}^{v}=\left(\lambda_1(\boldsymbol{\Sigma}^{v})^{-1}+\mu\bb{I}\right)^{-1}\left[\hat{\bb{y}}_{q}^{v}-\mu(\bb{A}^{v}\hat{\bb{z}}_{q}^{v}-\bb{x}_{q}^{v})\right]
+$}
+\end{equation}
+其中 $\hat{\bb{y}}_{q}^{v}$、$\hat{\bb{z}}_{q}^{v}$ 与 $\hat{\bb{x}}_{q}^{v}$ 分别对应矩阵 $\bb{Y}^{v}\in\mathbb{R}^{d_v\times n}$、$\bb{Z}^{v}\in\mathbb{R}^{t\times n}$ 与 $\bb{X}^{v}\in\mathbb{R}^{d_v\times n}$ 的第 $q$ 列向量。
+
+\paragraph{$\boldsymbol{\Sigma}^{v}$ 子问题：}保持其他变量不变，$\boldsymbol{\Sigma}^{v}$ 的更新可表述为
+\begin{equation}
+\label{eq:c16}
+\adjustbox{max width=\linewidth}{$\displaystyle
+\min_{\boldsymbol{\Sigma}^{v}}\ -\lambda_1\sum_{q=1}^{n}\ln\mathcal{N}(\hat{\bb{e}}_{q}^{v}\mid\bb{0},\boldsymbol{\Sigma}^{v}).
+$}
+\end{equation}
+该优化问题具有闭式解，协方差矩阵 $\boldsymbol{\Sigma}^{v}$ 的更新为
+\begin{equation}
+\label{eq:c17}
+\adjustbox{max width=\linewidth}{$\displaystyle
+\boldsymbol{\Sigma}^{v}=\frac{1}{n}\left(\sum_{q=1}^{n}\hat{\bb{e}}_{q}^{v}(\hat{\bb{e}}_{q}^{v})^{\top}+\epsilon\bb{I}\right)
+$}
+\end{equation}
+其中 $\epsilon\bb{I}$ 为保证数值稳定性而加入的小正则项。
+
+\paragraph{$\bb{Z}^{v}$ 子问题：}保持其他变量不变，$\bb{Z}^{v}$ 的更新可表述为如下优化问题：
+\begin{equation}
+\label{eq:c18}
+\adjustbox{max width=\linewidth}{$\displaystyle
+\begin{aligned}
+\bb{Z}^{v}=\arg\min_{\bb{Z}^{v}}\ &\Tr\big((\bb{Q}^{v})^{\top}(\bb{Z}^{v}-\bb{G}^{v})\big)+\frac{\rho}{2}\|\bb{Z}^{v}-\bb{G}^{v}\|_{F}^{2}\\
+&+\langle\bb{Y}^{v},\bb{X}^{v}-\bb{A}^{v}\bb{Z}^{v}-\bb{E}^{v}\rangle+\frac{\mu}{2}\|\bb{X}^{v}-\bb{A}^{v}\bb{Z}^{v}-\bb{E}^{v}\|_{F}^{2}\\
+&+\lambda_2\sum_{\substack{v'=1\\ v'\neq v}}^{m}\Tr\big(\bb{Z}^{v}\bb{L}^{v'}(\bb{Z}^{v})^{\top}\big)+\lambda_3\Tr\big(\bb{Z}^{v}\bb{L}_{s}(\bb{Z}^{v})^{\top}\big)\end{aligned}
+$}
+\end{equation}
+令目标函数对 $\bb{Z}^{v}$ 的导数为零，得到如下线性方程：
+\begin{equation}
+\label{eq:c19}
+\adjustbox{max width=\linewidth}{$\displaystyle
+ \bb{Z}^{v}\left(\rho\bb{I}+\mu\bb{I}+2\lambda_2\sum_{\substack{v'=1\\ v'\neq v}}^{m}\bb{L}^{v'}+2\lambda_3\bb{L}_{s}\right)=\rho\bb{G}^{v}-\bb{Q}^{v}+(\bb{A}^{v})^{\top}\bb{Y}^{v}+\mu(\bb{A}^{v})^{\top}(\bb{X}^{v}-\bb{E}^{v})
+$}
+\end{equation}
+因此，$\bb{Z}^{v}$ 的闭式解为
+\begin{equation}
+\label{eq:c20}
+\adjustbox{max width=\linewidth}{$\displaystyle
+ \bb{Z}^{v}=\Big(\rho\bb{G}^{v}-\bb{Q}^{v}+(\bb{A}^{v})^{\top}\bb{Y}^{v}+\mu(\bb{A}^{v})^{\top}(\bb{X}^{v}-\bb{E}^{v})\Big)\left(\rho\bb{I}+\mu\bb{I}+2\lambda_2\sum_{\substack{v'=1\\ v'\neq v}}^{m}\bb{L}^{v'}+2\lambda_3\bb{L}_{s}\right)^{-1}
+$}
+\end{equation}
+
+\paragraph{$\tensor{G}$ 子问题：}保持其他变量不变，$\tensor{G}$ 可通过求解
+\begin{equation}
+\label{eq:c21}
+\adjustbox{max width=\linewidth}{$\displaystyle
+\tensor{G}=\arg\min_{\tensor{G}}\ \frac{1}{\rho}\|\tensor{G}\|_{\HPld}+\frac{1}{2}\left\|\tensor{G}-\left(\tensor{Z}+\frac{\bb{Q}}{\rho}\right)\right\|_{F}^{2}
+$}
+\end{equation}
+得到。$\tensor{G}$ 的最优解可由下述定理给出：
+
+\begin{theorem}
+给定张量 $\tensor{D}\in\mathbb{R}^{n_1\times n_2\times n_3}$，其张量奇异值分解（t-SVD）记为 $\tensor{D}=\tensor{U}*\tensor{S}*\tensor{V}^{\top}$，我们的目标是求解如下涉及高保持 $\ell_{\delta}$ 范数的最小化问题：
+\begin{equation}
+\label{eq:c22}
+\adjustbox{max width=\linewidth}{$\displaystyle
+\min_{\tensor{G}}\ \xi\|\tensor{G}\|_{\HPld}+\frac{1}{2}\|\tensor{G}-\tensor{D}\|_{F}^{2}
+$}
+\end{equation}
+式 \eqref{eq:c22} 的最优解可闭式计算为：
+\begin{equation}
+\label{eq:c23}
+\adjustbox{max width=\linewidth}{$\displaystyle
+\tensor{G}^{*}=\tensor{U}*\mathrm{ifft}\!\left(\Omega_{f,\xi}(\tensor{S}_{f}),[\,],3\right)*\tensor{V}^{\top}
+$}
+\end{equation}
+\end{theorem}
+其中 $\mathrm{ifft}(\Omega_{f,\xi}(\tensor{S}_{f}),[\,],3)$ 表示一个其前向切片为对角矩阵的张量，每个对角元素 $\Omega_{f,\xi}(S^{k}_{f}(i,i))$ 通过求解如下优化问题得到：
+\begin{equation}
+\label{eq:c24}
+\adjustbox{max width=\linewidth}{$\displaystyle
+\Omega_{f,\xi}(S^{k}_{f}(i,i))=\arg\min_{x\geq 0}\ \frac{1}{2}\left(x-S^{k}_{f}(i,i)\right)^{2}+\xi f(x)
+$}
+\end{equation}
+其中 $\xi>0$，函数 $f(x)$ 定义为 $\frac{(1+\delta)\tanh x}{\delta+\tanh x}$。式 \eqref{eq:c24} 同时包含凸与凹成分，可利用凸差（DC）规划 \cite{51} 求解，其闭式解为
+\begin{equation}
+\label{eq:c25}
+\adjustbox{max width=\linewidth}{$\displaystyle
+\zeta_{iter+1}=\left(S^{k}_{f}(i,i)-\frac{\partial f(\zeta_{iter})}{\rho}\right)_{+}
+$}
+\end{equation}
+其中 $f(x)=\frac{(1+\delta)\tanh x}{\delta+\tanh x}$，$\zeta=\Omega_{f,\xi}(S^{k}_{f}(i,i))$，$iter$ 表示迭代序号。
+
+\paragraph{拉格朗日乘子与惩罚参数：}拉格朗日乘子 $\bb{Y}^{v}$、$\bb{Q}$ 以及惩罚参数 $\mu$、$\rho$ 按如下规则更新：
+\begin{equation}
+\label{eq:c26}
+\adjustbox{max width=\linewidth}{$\displaystyle
+\begin{cases}
+\bb{Y}^{v}=\bb{Y}^{v}+\mu(\bb{X}^{v}-\bb{A}^{v}\bb{Z}^{v}-\bb{E}^{v})\\
+\bb{Q}=\bb{Q}+\rho(\tensor{Z}-\tensor{G})\\
+\mu=\eta_{\mu}\mu,\quad \mu=\min(\mu,\mu_{\max})\\
+\rho=\eta_{\rho}\rho,\quad \rho=\min(\rho,\rho_{\max})
+\end{cases}
+$}
+\end{equation}
+随着基于 ADMM 的优化过程结束，后续更新独立于 ADMM 方案进行。
+
+\paragraph{更新 $\bb{L}^{v}$：}
+\begin{equation}
+\label{eq:c27}
+\adjustbox{max width=\linewidth}{$\displaystyle
+\bb{L}^{v}=\bb{I}-(\bb{D}^{v})^{-1/2}\bb{S}^{v}(\bb{D}^{v})^{-1/2}
+$}
+\end{equation}
+拉普拉斯矩阵 $\bb{L}^{v}$ 由视图 $v$ 的相似矩阵 $\bb{S}^{v}\in\mathbb{R}^{n\times n}$ 构造，其中 $S^{v}_{ij}=\frac{(\bb{z}^{v}_{i})^{\top}\bb{z}^{v}_{j}}{\|\bb{z}^{v}_{i}\|_{2}\cdot\|\bb{z}^{v}_{j}\|_{2}}$，$\bb{z}^{v}_{i}\in\mathbb{R}^{d_v}$ 表示视图 $v$ 中第 $i$ 个样本的特征向量。相似矩阵 $\bb{S}^{v}$ 仅保留 $K$ 个最近邻进行更新；随后，度矩阵由 $\bb{D}^{v}=\diag(\sum_{j=1}^{n}S^{v}_{ij})$ 给出。视图 $v$ 的归一化拉普拉斯矩阵由式 \eqref{eq:c27} 给出。
+
+\paragraph{更新 $\bb{L}_{s}$：}
+\begin{equation}
+\label{eq:c28}
+\adjustbox{max width=\linewidth}{$\displaystyle
+\bb{L}_{s}=\bb{I}-\bb{D}^{-1/2}\bb{S}\bb{D}^{-1/2}
+$}
+\end{equation}
+按照正文中的构造，我们依据式 \eqref{eq:c28} 计算归一化共享拉普拉斯矩阵 $\bb{L}_{s}$。
+
+\paragraph{填补 $\bb{X}^{v}$：}
+\begin{equation}
+\label{eq:c29}
+\adjustbox{max width=\linewidth}{$\displaystyle
+\bb{X}^{v}=\bb{A}^{v}\bb{Z}^{v}\bb{W}^{v}
+$}
+\end{equation}
+该式利用指示矩阵 $\bb{W}^{v}$ 重构 $\bb{X}^{v}$ 中对应缺失样本的列。算法~\ref{alg:a1} 总结了 GUITAR 的完整优化过程。
+
+\begin{algorithm}[!htbp]
+\caption{GUITAR 的优化算法}
+\label{alg:a1}
+\begin{algorithmic}[1]
+\State \textbf{输入：}不完备多视图数据 $\{\bb{X}^{1},\ldots,\bb{X}^{m}\}$、簇数 $c$、权衡参数 $\lambda_1,\lambda_2,\lambda_3$ 以及锚点数 $t$。
+\State \textbf{输出：}聚类结果
+\State \textbf{初始化：}$\forall v$，$\bb{Z}^{v}=\bb{1}$、$\bb{E}^{v}=\bb{0}$、$\bb{Y}^{v}=\bb{0}$、$\tensor{G}=\bb{0}$、$\bb{Q}=\bb{0}$，$\mu=10^{-4}$、$\rho=10^{-4}$、$\eta_{\mu}=\eta_{\rho}=1.2$、$\mu_{\max}=\rho_{\max}=10^{12}$、$\epsilon=10^{-7}$
+\While{未收敛}
+  \State 按式 \eqref{eq:c13} 更新 $\{\bb{A}^{v}\}_{v=1}^{m}$
+  \State 按式 \eqref{eq:c15} 更新 $\{\bb{E}^{v}\}_{v=1}^{m}$
+  \State 按式 \eqref{eq:c17} 更新 $\{\boldsymbol{\Sigma}^{v}\}_{v=1}^{m}$
+  \State 按式 \eqref{eq:c20} 更新 $\{\bb{Z}^{v}\}_{v=1}^{m}$
+  \State 按式 \eqref{eq:c23} 更新 $\tensor{G}$
+  \State 按式 \eqref{eq:c26} 更新 $\{\bb{Y}^{v}\}_{v=1}^{m}$、$\bb{Q}$、$\mu$、$\rho$
+  \State 按式 \eqref{eq:c27} 更新 $\{\bb{L}^{v}\}_{v=1}^{m}$
+  \State 按式 \eqref{eq:c28} 更新 $\bb{L}_{s}$
+  \State 按式 \eqref{eq:c29} 更新 $\{\bb{X}^{v}\}_{v=1}^{m}$
+  \State 检查收敛条件：$\|\bb{X}^{v}-\bb{A}^{v}\bb{Z}^{v}-\bb{E}^{v}\|_{\infty}<\epsilon$ 且 $\|\tensor{Z}-\tensor{G}\|_{\infty}<\epsilon$
+\EndWhile
+\State 对 $\frac{1}{\sqrt{m}}\left[(\bb{Z}^{1})^{\top},\ldots,(\bb{Z}^{m})^{\top}\right]$ 的左奇异向量执行 k-means，输出聚类结果
+\end{algorithmic}
+\end{algorithm}
+
+\section{收敛性证明}
+本节给出所提模型的收敛性分析。我们首先引入一条辅助引理，然后证明正文中所述的定理 1。
+
+\begin{lemma}\cite{52}
+假设函数 $F:\mathbb{R}^{m\times n}\to\mathbb{R}$ 由复合函数 $F(\bb{X})=f(\kappa(\bb{X}))$ 定义，其中 $\kappa(\bb{X})=(\sigma_1(\bb{X}),\ldots,\sigma_r(\bb{X}))$ 表示 $\bb{X}\in\mathbb{R}^{m\times n}$ 的奇异值向量，$r=\min(m,n)$。设 $\bb{X}$ 的奇异值分解为 $\bb{X}=\bb{U}\diag(\kappa(\bb{X}))\bb{V}^{\top}$，并假设函数 $f:\mathbb{R}^{r}\to\mathbb{R}$ 在 $\kappa(\bb{X})$ 处绝对对称且可微。在上述假设下，$F(\bb{X})$ 在 $\bb{X}$ 处的次梯度为
+\begin{equation}
+\label{eq:c30}
+\adjustbox{max width=\linewidth}{$\displaystyle
+\frac{\partial F(\bb{X})}{\partial \bb{X}}=\bb{U}\diag\big(\partial f(\kappa(\bb{X}))\big)\bb{V}^{\top}
+$}
+\end{equation}
+其中 $\partial f(\kappa(\bb{X}))=\left(\frac{\partial f(\sigma_1(\bb{X}))}{\partial \bb{X}},\ldots,\frac{\partial f(\sigma_r(\bb{X}))}{\partial \bb{X}}\right)$。
+\end{lemma}
+
+\paragraph{序列 $\{\mathcal{J}_{p}\}_{p=1}^{\infty}$ 的有界性证明：}在第 $(p+1)$ 次迭代中，$\bb{E}^{v}_{p+1}$ 的按列更新为
+\begin{equation}
+\label{eq:c31}
+\adjustbox{max width=\linewidth}{$\displaystyle
+\bb{e}_{q,p+1}^{v}=\left(\lambda_1(\boldsymbol{\Sigma}^{v})^{-1}+\mu_{p}\bb{I}\right)^{-1}\left[\bb{y}_{q,p}^{v}+\mu_{p}(\bb{x}_{q}^{v}-\bb{A}^{v}\bb{z}_{q,p+1}^{v})\right]
+$}
+\end{equation}
+乘子更新为
+\begin{equation}
+\label{eq:c32}
+\adjustbox{max width=\linewidth}{$\displaystyle
+\bb{y}_{q,p+1}^{v}=\bb{y}_{q,p}^{v}+\mu_{p}(\bb{x}_{q}^{v}-\bb{A}^{v}\bb{z}_{q,p+1}^{v}-\bb{e}_{q,p+1}^{v})
+$}
+\end{equation}
+将 $\bb{e}_{q,p+1}^{v}$ 代入乘子更新并整理各项，可得
+\begin{equation}
+\label{eq:c33}
+\adjustbox{max width=\linewidth}{$\displaystyle
+ \bb{y}_{q,p+1}^{v}=\left(\bb{I}-\mu_{p}(\lambda_1(\boldsymbol{\Sigma}^{v})^{-1}+\mu_{p}\bb{I})^{-1}\right)\bb{y}_{q,p}^{v}+\mu_{p}\left(\bb{I}+\mu_{p}(\lambda_1(\boldsymbol{\Sigma}^{v})^{-1}+\mu_{p}\bb{I})^{-1}\right)(\bb{x}_{q}^{v}-\bb{A}^{v}\bb{z}_{q,p+1}^{v})
+$}
+\end{equation}
+取 $\ell_2$ 范数并利用次乘性，可得
+\begin{equation}
+\label{eq:c34}
+\adjustbox{max width=\linewidth}{$\displaystyle
+\|\bb{y}_{q,p+1}^{v}\|_{2}\leq\Upsilon_1\|\bb{y}_{q,p}^{v}\|_{2}+\Upsilon_2\|\bb{x}_{q}^{v}-\bb{A}^{v}\bb{z}_{q,p+1}^{v}\|_{2},
+$}
+\end{equation}
+其中 $\Upsilon_1=\|\bb{I}-\mu_{p}(\lambda_1(\boldsymbol{\Sigma}^{v})^{-1}+\mu_{p}\bb{I})^{-1}\|_{2}$，$\Upsilon_2=\|\mu_{p}(\bb{I}+\mu_{p}(\lambda_1(\boldsymbol{\Sigma}^{v})^{-1}+\mu_{p}\bb{I})^{-1})\|_{2}$。鉴于 $\boldsymbol{\Sigma}^{v}$ 为正定协方差矩阵且式 \eqref{eq:c17} 中引入了正则项，逆矩阵 $(\boldsymbol{\Sigma}^{v})^{-1}$ 具有有界的谱范数。在 $\lambda_1$ 固定且 $\mu_{p}$ 有界的情况下，$\Upsilon_1$ 与 $\Upsilon_2$ 为有界常数。最后，初始乘子 $\bb{y}_{q,0}^{v}$ 与数据项 $\bb{x}_{q}^{v}-\bb{A}^{v}\bb{z}_{q,p+1}^{v}$ 均有界，由递推关系可得 $\sup\|\bb{y}_{q,p}^{v}\|_{2}<\infty$，因此序列 $\{\bb{Y}^{v}_{p}\}$ 有界。
+
+在第 $(p+1)$ 次迭代处关于 $\tensor{G}_{p+1}$ 的一阶最优性条件为
+\begin{equation}
+\label{eq:c35}
+\adjustbox{max width=\linewidth}{$\displaystyle
+\bb{0}=\partial\|\tensor{G}_{p+1}\|_{\HPld}+\rho_{p}(\tensor{G}_{p+1}-\tensor{Z}_{p+1})-\bb{Q}_{p}
+$}
+\end{equation}
+结合更新规则
+\begin{equation}
+\label{eq:c36}
+\adjustbox{max width=\linewidth}{$\displaystyle
+\bb{Q}_{p+1}=\bb{Q}_{p}+\rho_{p}(\tensor{Z}_{p+1}-\tensor{G}_{p+1})
+$}
+\end{equation}
+可得如下关系：
+\begin{equation}
+\label{eq:c37}
+\adjustbox{max width=\linewidth}{$\displaystyle
+\partial\|\tensor{G}_{p+1}\|_{\HPld}=\bb{Q}_{p+1}
+$}
+\end{equation}
+张量 $\tensor{G}$ 具有形如 $\tensor{G}=\tensor{U}*\tensor{S}*\tensor{V}^{\top}$ 的 t-SVD 分解。借助引理 1，有
+\begin{equation}
+\label{eq:c38}
+\adjustbox{max width=\linewidth}{$\displaystyle
+ \left\|\partial\|\tensor{G}_{p+1}\|_{\HPld}\right\|_{F}^{2}=\left\|\frac{1}{n_3}\tensor{U}*\mathrm{ifft}\big(\partial f(\tensor{S}_{f}),[\,],3\big)*\tensor{V}^{\top}\right\|_{F}^{2}=\frac{1}{n_3^{3}}\|\partial f(\tensor{S}_{f})\|_{F}^{2}\leq\frac{1}{n_3^{3}}\sum_{k=1}^{n_3}\sum_{j=1}^{\min(n_1,n_2)}\left[\partial f(S^{k}_{f}(j,j))\right]^{2}
+$}
+\end{equation}
+因此，次梯度 $\partial\|\tensor{G}_{p+1}\|_{\HPld}$ 的 Frobenius 范数被有限量上界约束，即其有界。结合式 \eqref{eq:c37}，这进一步表明序列 $\{\bb{Q}_{p}\}_{p=1}^{\infty}$ 亦有界。
+
+此外，根据算法~\ref{alg:a1} 中的更新规则，可导出如下不等式：
+\begin{equation}
+\label{eq:c39}
+\adjustbox{max width=\linewidth}{$\displaystyle
+\begin{aligned}
+&\mathcal{L}(\bb{A}^{v}_{p+1},\bb{E}^{v}_{p+1},\bb{Z}^{v}_{p+1},\boldsymbol{\Sigma}^{v}_{p+1},\tensor{G}_{p+1},\bb{Y}^{v}_{p},\bb{Q}_{p},\mu_{p},\rho_{p})\\
+\leq\ &\mathcal{L}(\bb{A}^{v}_{p},\bb{E}^{v}_{p},\bb{Z}^{v}_{p},\boldsymbol{\Sigma}^{v}_{p},\tensor{G}_{p},\bb{Y}^{v}_{p-1},\bb{Q}_{p-1},\mu_{p-1},\rho_{p-1})\\
+&+\frac{\rho_{p}+\rho_{p-1}}{2\rho_{p-1}^{2}}\|\bb{Q}_{p}-\bb{Q}_{p-1}\|_{F}^{2}+\frac{\mu_{p}+\mu_{p-1}}{2\mu_{p-1}^{2}}\sum_{v=1}^{m}\|\bb{Y}^{v}_{p}-\bb{Y}^{v}_{p-1}\|_{F}^{2}\end{aligned}
+$}
+\end{equation}
+将不等式右端从 $p=1$ 递归展开到 $n$，可得
+\begin{equation}
+\label{eq:c40}
+\adjustbox{max width=\linewidth}{$\displaystyle
+\begin{aligned}
+&\mathcal{L}(\bb{A}^{v}_{p+1},\bb{E}^{v}_{p+1},\bb{Z}^{v}_{p+1},\boldsymbol{\Sigma}^{v}_{p+1},\tensor{G}_{p+1},\bb{Y}^{v}_{p},\bb{Q}_{p},\mu_{p},\rho_{p})\\
+\leq\ &\mathcal{L}(\bb{A}^{v}_{1},\bb{E}^{v}_{1},\bb{Z}^{v}_{1},\boldsymbol{\Sigma}^{v}_{1},\tensor{G}_{1},\bb{Y}^{v}_{0},\bb{Q}_{0},\mu_{0},\rho_{0})+\sum_{p=1}^{n}\frac{\rho_{p}+\rho_{p-1}}{2\rho_{p-1}^{2}}\|\bb{Q}_{p}-\bb{Q}_{p-1}\|_{F}^{2}\\
+&+\sum_{p=1}^{n}\left(\frac{\mu_{p}+\mu_{p-1}}{2\mu_{p-1}^{2}}\sum_{v=1}^{m}\|\bb{Y}^{v}_{p}-\bb{Y}^{v}_{p-1}\|_{F}^{2}\right)\end{aligned}
+$}
+\end{equation}
+容易验证：
+\begin{equation}
+\label{eq:c41}
+\adjustbox{max width=\linewidth}{$\displaystyle
+\sum_{p=1}^{n}\frac{\rho_{p}+\rho_{p-1}}{2\rho_{p-1}^{2}}<\infty,\qquad \sum_{p=1}^{n}\frac{\mu_{p}+\mu_{p-1}}{2\mu_{p-1}^{2}}<\infty
+$}
+\end{equation}
+
+\begin{sloppypar}
+鉴于初始目标值 $\mathcal{L}(\bb{A}^{v}_{1},\bb{E}^{v}_{1},\bb{Z}^{v}_{1},\boldsymbol{\Sigma}^{v}_{1},\tensor{G}_{1},\bb{Y}^{v}_{0},\bb{Q}_{0},\mu_{0},\rho_{0})$ 有限，且序列 $\{\bb{Y}^{v}_{p}\}_{p=1}^{\infty}$、$\{\bb{Q}_{p}\}_{p=1}^{\infty}$ 以及求和 $\sum_{p=1}^{n}\frac{\rho_{p}+\rho_{p-1}}{2\rho_{p-1}^{2}}$ 与 $\sum_{p=1}^{n}\frac{\mu_{p}+\mu_{p-1}}{2\mu_{p-1}^{2}}$ 均有界，我们得出结论：增广拉格朗日函数在整个迭代过程中保持有界，即对任意 $p$：
+\end{sloppypar}
+
+\begin{equation*}
+\adjustbox{max width=\linewidth}{$\displaystyle \mathcal{L}(\bb{A}^{v}_{p+1},\bb{E}^{v}_{p+1},\bb{Z}^{v}_{p+1},\boldsymbol{\Sigma}^{v}_{p+1},\tensor{G}_{p+1},\bb{Y}^{v}_{p},\bb{Q}_{p},\mu_{p},\rho_{p})<\infty.$}
+\end{equation*}
+
+回顾如下等式：
+\begin{equation}
+\label{eq:c42}
+\adjustbox{max width=\linewidth}{$\displaystyle
+\begin{aligned}
+&\mathcal{L}(\bb{A}^{v}_{p+1},\bb{E}^{v}_{p+1},\bb{Z}^{v}_{p+1},\boldsymbol{\Sigma}^{v}_{p+1},\tensor{G}_{p+1},\bb{Y}^{v}_{p},\bb{Q}_{p},\mu_{p},\rho_{p})\\
+=&\|\tensor{G}_{p+1}\|_{\HPld}-\lambda_1\sum_{v=1}^{m}\left(\sum_{q=1}^{n}\ln\mathcal{N}(\bb{e}_{q,p+1}^{v}\mid\bb{0},\boldsymbol{\Sigma}^{v}_{p+1})\right)+\langle\bb{Q}_{p},\tensor{Z}_{p+1}-\tensor{G}_{p+1}\rangle\\
+&+\sum_{v=1}^{m}\left(\langle\bb{Y}^{v}_{p},\bb{X}^{v}-\bb{A}^{v}_{p+1}\bb{Z}^{v}_{p+1}-\bb{E}^{v}_{p+1}\rangle+\frac{\mu_{p}}{2}\|\bb{X}^{v}-\bb{A}^{v}_{p+1}\bb{Z}^{v}_{p+1}-\bb{E}^{v}_{p+1}\|_{F}^{2}\right)\\
+&+\frac{\rho_{p}}{2}\|\tensor{Z}_{p+1}-\tensor{G}_{p+1}\|_{F}^{2}+\lambda_2\sum_{v=1}^{m}\sum_{\substack{v'=1\\ v'\neq v}}^{m}\Tr\big(\bb{Z}^{v}_{p+1}\bb{L}^{v'}(\bb{Z}^{v}_{p+1})^{\top}\big)+\lambda_3\sum_{v=1}^{m}\Tr\big(\bb{Z}^{v}_{p+1}\bb{L}_{s}(\bb{Z}^{v}_{p+1})^{\top}\big).\end{aligned}
+$}
+\end{equation}
+\paragraph{聚点收敛于稳定 KKT 点：}借助 Weierstrass--Bolzano 定理 \cite{53}，有界序列 $\{\mathcal{J}_{p}\}_{p=1}^{\infty}$ 至少存在一个聚点，记为 $\mathcal{J}^{*}$。于是有
+\begin{equation}
+\label{eq:c44}
+\adjustbox{max width=\linewidth}{$\displaystyle
+\lim_{p\to\infty}(\bb{A}^{v}_{p},\bb{E}^{v}_{p},\bb{Z}^{v}_{p},\boldsymbol{\Sigma}^{v}_{p},\bb{Y}^{v}_{p},\tensor{G}_{p},\bb{Q}_{p})=(\bb{A}^{v}_{*},\bb{E}^{v}_{*},\bb{Z}^{v}_{*},\boldsymbol{\Sigma}^{v}_{*},\bb{Y}^{v}_{*},\tensor{G}_{*},\bb{Q}_{*})
+$}
+\end{equation}
+由式 \eqref{eq:c26} 可观察到如下关系：
+\begin{equation}
+\label{eq:c45}
+\adjustbox{max width=\linewidth}{$\displaystyle
+\bb{X}^{v}-\bb{A}^{v}_{p+1}\bb{Z}^{v}_{p+1}-\bb{E}^{v}_{p+1}=\frac{\bb{Y}^{v}_{p+1}-\bb{Y}^{v}_{p}}{\mu_{p}},\quad \tensor{Z}_{p+1}-\tensor{G}_{p+1}=\frac{\bb{Q}_{p+1}-\bb{Q}_{p}}{\rho_{p}}
+$}
+\end{equation}
+鉴于序列 $\{\bb{Y}^{v}_{p}\}_{p=1}^{\infty}$ 与 $\{\bb{Q}_{p}\}_{p=1}^{\infty}$ 均有界，在聚点处得到如下约束：
+\begin{equation}
+\label{eq:c46}
+\adjustbox{max width=\linewidth}{$\displaystyle
+\bb{X}^{v}-\bb{A}^{v}_{*}\bb{Z}^{v}_{*}-\bb{E}^{v}_{*}=\bb{0},\quad \tensor{Z}_{*}-\tensor{G}_{*}=\bb{0}
+$}
+\end{equation}
+此外，由于 $\bb{E}^{v}_{p+1}$ 与 $\tensor{G}_{p+1}$ 满足一阶最优性条件，可得
+\begin{equation}
+\label{eq:c47}
+\adjustbox{max width=\linewidth}{$\displaystyle
+\bb{Y}^{v}_{*}=\lambda_1\partial\|\bb{E}^{v}_{*}\|_{\GRN},\quad \bb{Q}_{*}=\partial\|\tensor{G}_{*}\|_{\HPld}
+$}
+\end{equation}
+因此，聚点 $\mathcal{J}^{*}$ 满足稳定性的全部必要条件与原问题可行性条件。我们由此得出结论：序列 $\{\mathcal{J}_{p}\}_{p=1}^{\infty}$ 的任意聚点均为满足所提优化问题 KKT 条件的稳定点。
+
+\section{补充实验结果}
+正文只呈现了部分实验图表，本小节给出其余图表，以提供更完整的实验结果视图。图~\ref{fig:f6} 至图~\ref{fig:f8} 分别展示了其余数据集上关于平衡参数、锚点数量以及 $\HPld$ 正则化参数 $\delta$ 的敏感性分析；图~\ref{fig:f9} 展示了其余数据集上的收敛行为，表~\ref{tab:ablation2} 则给出这些数据集上的消融实验结果。
+
+\begin{table*}[!t]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{6pt}
+\caption{GUITAR 模型在其余数据集上的消融实验结果.}
+\label{tab:ablation2}
+\begin{tabular}{ccc ccc ccc ccc}
+\toprule
+\multirow{2}{*}{组件} & \multicolumn{3}{c}{COIL20MV} & \multicolumn{3}{c}{Mfeat} & \multicolumn{3}{c}{Scene} \\
+\cmidrule(lr){2-4}\cmidrule(lr){5-7}\cmidrule(lr){8-10}
+GRN & DMR-1 & DMR-2 & ACC & NMI & PUR & ACC & NMI & PUR & ACC & NMI & PUR \\
+\midrule
+ &  &  & 38.47 & 52.33 & 42.36 & 29.90 & 21.67 & 30.25 & 26.19 & 13.47 & 29.02 \\
+\checkmark &  &  & 5.07 & 1.38 & 6.32 & 12.80 & 0.82 & 13.10 & 15.29 & 0.26 & 15.51 \\
+\checkmark &  & \checkmark & 5.07 & 1.38 & 6.32 & 10.05 & 0.45 & 10.45 & 15.29 & 0.26 & 15.51 \\
+\checkmark & \checkmark &  & \textbf{70.76} & \textbf{80.86} & \textbf{73.33} & \textbf{81.85} & \textbf{71.43} & \textbf{81.85} & \textbf{58.11} & \textbf{39.34} & \textbf{58.11} \\
+\checkmark &  & \checkmark & 70.28 & 76.64 & 70.90 & 81.20 & 70.63 & 81.20 & 42.45 & 29.31 & 44.23 \\
+ & \checkmark & \checkmark & 5.07 & 1.38 & 6.32 & 10.05 & 0.45 & 10.45 & 15.29 & 0.26 & 15.51 \\
+\checkmark & \checkmark & \checkmark & 73.89 & 82.44 & 74.58 & 82.35 & 71.86 & 82.35 & 58.18 & 39.88 & 58.18 \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=\textwidth]{fig6.png}
+\caption{GUITAR 模型中平衡参数在其余数据集上的敏感性分析。}
+\label{fig:f6}
+\end{figure*}
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=\textwidth]{fig7.png}
+\caption{锚点数量对 GUITAR 模型在其余数据集上的影响。}
+\label{fig:f7}
+\end{figure*}
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=\textwidth]{fig8.png}
+\caption{$\delta$ 对 GUITAR 模型在其余数据集上的影响。}
+\label{fig:f8}
+\end{figure*}
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=\textwidth]{fig9.png}
+\caption{GUITAR 模型在其余数据集上的收敛曲线。}
+\label{fig:f9}
+\end{figure*}
+
+\clearpage
+\section*{NeurIPS 论文检查清单}
+
+\paragraph{1. 声明}问题：摘要与引言中提出的主要声明是否准确反映了论文的贡献与范围？答案：\textbf{[是]}。理由：摘要与引言清晰、准确地总结了论文的贡献与范围，并与全文提出的主要声明保持一致。
+
+\paragraph{2. 局限}问题：论文是否讨论了作者工作的局限？答案：\textbf{[是]}。理由：论文在专门的“局限”一节中明确讨论了所提方法的计算复杂度与超参数敏感性。
+
+\paragraph{3. 理论、假设与证明}问题：论文是否为所有理论结果提供了完整的假设集合与正确的证明？答案：\textbf{[是]}。理由：论文为每个讨论到的理论结果提供了完整的假设集合与正确的证明。
+
+\paragraph{4. 实验结果的可复现性}问题：论文是否充分公开了复现主要实验结果所需的全部信息（无论是否提供代码与数据）？答案：\textbf{[是]}。理由：论文提供了实验设置的全部必要细节，包括模型配置、评价指标与数据特性，确保即使没有代码或数据也能复现主要结果。
+
+\paragraph{5. 数据与代码的开放获取}问题：论文是否开放获取数据与代码，并提供充分的说明以忠实复现补充材料中所述的主要实验结果？答案：\textbf{[是]}。理由：论文开放获取数据与代码，并提供了忠实复现实验结果的详细说明。
+
+\paragraph{6. 实验的统计显著性}问题：论文是否报告了统计显著性（含具体 $\alpha$ 值）或置信区间？如果使用误差棒，其依据与计算方法是否已阐明？答案：\textbf{[是]}。理由：论文中所有表格报告的均为五次运行的平均值与标准差，误差棒所依据的统计量及计算方式已在实验设置中说明。
+
+\paragraph{7. 实验的计算资源}问题：对每个实验，论文是否提供了复现实验所需的计算机资源（计算节点类型、内存、执行时间）的充分信息？答案：\textbf{[是]}。理由：论文在实验部分提供了计算资源的详细信息（CPU 型号、主频与内存）。
+
+\paragraph{8. 新资产}问题：论文中引入的新资产（如数据集、权重、代码）是否已充分记录并与资产一并提供？答案：\textbf{[是]}。理由：我们提供了算法的源代码，并包含在补充材料中。
+
+\paragraph{9. 伦理审查}问题：如果论文涉及开展人类主体研究或众包实验，作者是否提供了程序细节以及发放给参与者的说明/报酬等信息？答案：\textbf{[是]}。理由：本研究不使用任何人类主体或众包数据。
+
+\paragraph{10. 数据保护与隐私}问题：如果论文使用个人数据或包含个人可识别信息的数据，作者是否提供了足够的保护信息？答案：\textbf{[不适用（NA）]}。理由：本研究只使用已有的公开基准数据集，不涉及个人数据或可识别信息。
+
+\paragraph{11. 泛化性}问题：论文是否讨论了被研究场景与其他相关场景之间的差距？答案：\textbf{[不适用（NA）]}。理由：本文关注的是不适定问题中的多视图聚类，不属于泛化性分析范畴。
+
+\paragraph{12. 竞争性方法与基线}问题：论文是否与这些方法/假设进行比较，并以有意义的方式报告了结果？答案：\textbf{[是]}。理由：论文在六个数据集、三种缺失率下与六种代表性基线进行了对比，并在正文与附录中进行了充分报告。
+
+\paragraph{13. 披露 LLM 使用}问题：如果 LLM 是本研究核心方法中重要、原创或非标准的组成部分，论文是否描述了其使用？答案：\textbf{[不适用（NA）]}。理由：本研究的核心方法开发不涉及大语言模型作为任何重要、原创或非标准的组成部分。
+
+\paragraph{14. 其他更广泛的注意事项}问题：论文是否讨论了作者认为可能影响读者理解其成果的更广泛影响（正面或负面）？答案：\textbf{[不适用（NA）]}。理由：本文提出的聚类方法属于基础算法研究，不涉及针对特定应用部署的负面社会影响。
+
+\paragraph{15. 代码与数据的提交}问题：论文是否包含材料提交指南中所要求的链接、复现最新结果所需的代码/数据/模型，以及一份 README？答案：\textbf{[是]}。理由：论文提供了代码仓库链接与 README。
+
+\paragraph{16. 论文清单}问题：论文是否充分遵循了 NeurIPS 论文检查清单？答案：\textbf{[是]}。理由：本检查清单的每个问题均如实作答。
+
+\end{document}

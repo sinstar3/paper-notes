@@ -1,0 +1,1046 @@
+
+========== PAGE 1 ==========
+5442 IEEETRANSACTIONSONNEURALNETWORKSANDLEARNINGSYSTEMS,VOL.36,NO.3,MARCH2025
+One-Step Multiview Clustering via Adaptive Graph
+Learning and Spectral Rotation
+Chuan Tang , Minhui Wang , and Kun Sun
+Abstract—In graph based multiview clustering methods,
+the ultimate partition result is usually achieved by spectral
+embedding of the consistent graph using some traditional
+clustering methods, such as k-means. However, optimal
+performance will be reduced by this multistep procedure since
+it cannot unify graph learning with partition generation closely.
+Inthisarticle,weproposeaone-stepmultiviewclusteringmethod
+throughadaptivegraphlearningandspectralrotation(AGLSR).
+For every view, AGLSR adaptively learns affinity graphs to
+capture similar relationships of samples. Then, a spectral
+embeddingisdesignedtotakeadvantageofthepotentialfeature
+space shared by different views. In addition, AGLSR utilizes
+a spectral rotation strategy to obtain the discrete clustering
+labelsfromthelearnedspectralembeddingsdirectly.Aneffective
+updating algorithm with proven convergence is derived to
+optimize the optimization problem. Sufficient experiments on
+benchmark datasets have clearly demonstrated the effectiveness
+of the proposed method in six metrics. The code of AGLSR is
+uploaded at https://github.com/tangchuan2000/AGLSR.
+Fig. 1. Schematic of spectral rotation. As shown in the inner circle,
+Index Terms—Multiview clustering, multiview learning, F generates the whole family of global optima through orthonormal
+spectral clustering, spectral rotation. transformR.Ineachiteration,startingfromcontinuoussolutionF(0),weget
+K(0) (K=Z(ZTZ)−(1/2))bycomputingR(0) thatbringsK(0) closedtoF(0).
+I. INTRODUCTION W
+the
+ith
+al
+o
+g
+p
+o
+t
+r
+i
+i
+m
+th
+a
+m
+lK
+co
+(0
+n
+)
+v
+,
+e
+w
+rg
+e
+e
+c
+s
+al
+a
+c
+t
+u
+Z
+la
+(
+t
+t
+e
+),
+it
+w
+s
+h
+c
+i
+o
+c
+r
+h
+re
+i
+s
+s
+po
+th
+n
+e
+di
+o
+n
+p
+g
+ti
+d
+m
+is
+a
+c
+l
+re
+s
+t
+o
+e
+lu
+s
+t
+o
+io
+lu
+n
+tio
+(F
+n
+ˆ
+Z
+an
+(0
+d
+).
+Zˆ
+La
+a
+s
+r
+t
+e
+,
+IN THE big data area, we need to deal with ever-increasing theinitializationdataofFandZ).
+amounts of data, which are usually with diversity and
+heterogeneity [1], [2]. In practice, samples are typically
+represented by different features or modalities. For examples, it plays an important role in data mining [11], [12], pattern
+inimageprocessing,histogram[3]andtexturefeatures[4]can recognition[13],[14],[15]andartificialintelligence[16],[17].
+be used to represent the same image. In security certification, Inrecentyears,researchershavedevelopedmanymultiview
+a person can be recognized through facial features [5], [6], clustering methods. According to the different ways of
+voice, iris [7], etc. These types of data is usually considered processingandusingmultiviewdata,theseclusteringmethods
+as multiview data, which often use more than one feature can be categorized into the following classes: 1) multiview
+views to describe a certain scene or object and usually subspace clustering; 2) multiview kernel clustering; and
+provide more abundant information than single view data. 3) multiview graph clustering.
+In addition to these static multiview data, there has also been The first kind of method focuses on learning a low-
+researchonprocessingcontinuousviewdatathatappearsover dimensionalrepresentationsharedbyeachview.Forexample,
+time in open environments, not limited to prepared datasets Brbic and Kopriva [18] impose low-rank and sparsity
+with fixed classes [8], [9]. All in all, multiview learning constraints on the constructed affinity matrix of each view
+has received increasing attention in recent years [10], and to learn a joint subspace representation. In method [19],
+Consistency and diversity are clearly expressed in a unified
+Manuscript received 2 November 2023; revised 30 January 2024; framework, and exclusive constraints are used to boost the
+accepted12March2024.Dateofpublication10April2024;dateofcurrent diversity of specific representations between different views.
+version 1 March 2025. This work was supported in part by the National
+Natural Science Foundation of China under Grant 62176242. (Chuan Tang Huang et al. [20] uses deep matrix decomposition to reveal
+andMinhuiWangareco-firstauthors.)(Correspondingauthor:KunSun.) the hierarchical semantics of original data in a hierarchical
+Chuan Tang and Kun Sun are with the School of Computer Science,
+manner. It can learn the hidden representation of different
+China University of Geosciences, Wuhan 430078, China (e-mail:
+sunkun@cug.edu.cn). attributes. Yan et al. [21] unifies structure learning and
+Minhui Wang is with the Department of Pharmacy, Lianshui People’s feature learning into one framework. Feature learning seeks
+HospitalAffiliatedtoKangdaCollege,NanjingMedicalUniversity,Huai’an
+projection direction to obtain data representation through
+223300,China.
+DigitalObjectIdentifier10.1109/TNNLS.2024.3381223 data pseudo labels. Meanwhile, the learned discriminative
+2162-237X©2024IEEE.Personaluseispermitted,butrepublication/redistributionrequiresIEEEpermission.
+Seehttps://www.ieee.org/publications/rights/index.htmlformoreinformation.
+Authorized licensed use limited to: SOUTHWEST JIAOTONG UNIVERSITY. Downloaded on November 25,2026 at 15:22:05 UTC from IEEE Xplore. Restrictions apply.
+========== PAGE 2 ==========
+TANGetal.:ONE-STEPMULTIVIEWCLUSTERINGVIAADAPTIVEGRAPHLEARNINGANDSPECTRALROTATION 5443
+Fig.2. OverviewoftheproposedAGLSRmethod.TheAGLSRmodelfirstlearntheSIGmatrixforeachview,thendividedatabytheseSIGmatrixthrough
+spectralembedding.Atthelast,animprovedspectralrotationtermproposedtodirectlyobtainthediscretemultiviewclusteringresult(thedetailprocessof
+spectralrotationisshowninFig.1).Theseprocessareintegratedintoaunifiedframeworkandtheycanpromoteeachothertoachievetheoptimalsolution.
+data representation can influence the construction of subspace do. In [35], the weight of each view can be weighted
+structures through manifold regularization terms. automatically, and the learning process of view-specific graph
+The second category of algorithm first maps data to high- and the fused graph can enhance each other. By imposing a
+dimensional feature space through certain kernel functions rank constraint on the Laplace matrix of the fusion graph,
+and then combines these kernels linearly or nonlinearly clustering results can be obtained according to the number
+to cluster in the feature space. Multiple kernel k-means of connected components. Considering the information
+(MKKM) [22] and localized multikernel k-means (LMKKM) complementarity between different views, Tang et al. [36]
+[23] are classic multiple kernel clustering algorithms and presented an innovative cross view similarity graph fusion
+important extensions of k-means [24]. Recently, many graph- algorithm based on the diffusion model. First, an independent
+based clustering methods have extended linear hypotheses to similarity graph matrix is generated according to each view.
+nonlinear counterparts by a kernel trick [25]. Huang et al. Then,byminingthecomplementaritybetweendifferentviews,
+[26] performs multiview clustering and similarity graph a view-weighted iterative diffusion model is constructed, and
+learning in kernel spaces simultaneously. In addition, it can thesimilaritygraphmatrixofeachviewisupdatediteratively.
+assign weight for each view automatically without any The algorithm only involves the updating and fusing of
+parameters. similarity graphs, so it has low computational complexity.
+The third graph based clustering method is evolved from Most graph based clustering methods are implemented in
+spectrum theory [27], [28], [29], [30], which can find the the following steps. First, it constructs a similarity graph of
+data partition from a sample similarity graph that well each view, then the consensus similarity graphs of all views
+exploiting the data structure. Unlike k-means, which uses the arelearnedandfinallyrunsk-meansonthecommonsimilarity
+Euclidean distance as the similarity measure, graph based graph. These multiview graph-based clustering methods have
+clustering method treats all data as graph nodes, which can been proved to be effective in many situations, but the defects
+be connected by edges. When two points are far away, the ofstep-by-stepprocessareobvious.1)Eachstageisoptimized
+edge weight between them is low. On the contrary, when separately.Inparticular,mostofthegraph-basedmethodlearn
+the two points close to each other, the edge weight between the graph of each view before optimization, so it is inevitable
+them is high. By cutting the affinity graph composed of to deteriorate the final clustering results. 2) After obtaining
+all data points [31], [32], the aim of spectral clustering is the consensus graph, the k-means algorithm needs to run on
+minimizing the edge weight of inter-clusters and maximizing it, and this also could decrease the clustering results.
+the edge weight of intra-clusters. The affinity graph can In order to solve the above issues, we propose a one-step
+be constructed by different ways, such as ϵ-neighborhood, multiview clustering method via adaptive graph learning and
+k-nearest neighborhood and fully connected [33], [34]. spectral rotation (AGLSR), which integrates graph learning,
+The cutting process is usually complete by performing graph fusion, and graph partition into a unified framework.
+spectral embedding and discretization on the learned affinity The flowchart of the proposed model of AGLSR is shown
+graph. in Fig. 2. In summary, the main contributions of our work
+Itisveryimportanttofullyexploittheabundantinformation include
+of different views in multiview clustering, and so is the
+graph based multiview clustering method. To get the most 1) We propose a one-step multiview clustering method
+appropriate weight for each view, Nie et al. [10] learned (AGLSR) through adaptive graph learning and spectral
+an optimum weight for each graph by different views rotationwhichincorporatesgraphlearning,graphfusion
+automatically without additional parameter as other methods and graph partition into a unified framework.
+Authorized licensed use limited to: SOUTHWEST JIAOTONG UNIVERSITY. Downloaded on November 25,2026 at 15:22:05 UTC from IEEE Xplore. Restrictions apply.
+========== PAGE 3 ==========
+5444 IEEETRANSACTIONSONNEURALNETWORKSANDLEARNINGSYSTEMS,VOL.36,NO.3,MARCH2025
+2) Different to many previous multiview clustering tech- We apply a constraint 1Ts = 1 to normalize the values
+i
+nologies which work in a two-stage manner, our of the elements in S, then the second item in (1) become
+proposed AGLSR can directly get final clustering labels a constant, and this normalization is equivalent to a sparse
+from the resultant model. constraint, so, (1) can be written as
+3) We design an alternative iteration algorithm to address
+n
+X
+the AGLSR model. Numerous experiments conducted min ∥x −x ∥2S
+i j 2 ij
+onmanydatasetshaveshownthattheAGLSRalgorithm S i,j=1
+outperforms existing methods. s.t. S =0, S ≥0, 1Ts =1. (2)
+ii ij i
+Throughoutthisarticle,boldfaceuppercaseletters(e.g.,M),
+boldface lower case letters (e.g., m), and normal italic letters It is clear that problem (2) has a trivial solution, we add a
+(e.g., m) represent matrix, vectors, and scalars, respectively. prior to it. Then, (2) becomes
+H ∈ Rn×d represent a matrix, h and H represent the jth
+j ij n n
+c d o e l n u o m te n s a tr n a d ce th o e f ( H i, , j) a th nd el H em T e d n e t n o o f tes H. tra T n r s ( p H o ) se = of P H i n = . 1 I H i i s i m S in X ∥x i −x j ∥2 2 S ij +β X ∥s i ∥2 2
+i,j=1 i=1
+an identity matrix. ∥H∥ F = (P ij H i 2 j )1/2 is the Frobenius s.t. S =0, S ≥0, 1Ts =1. (3)
+ii ij i
+norm.
+The rest structure of this article is as follows. We first In (3), the second term is the prior regularization, where β
+present the related works in Section II, then introduce the is a regularization parameter.
+proposed method, optimization scheme, convergence analysis, Then, we can obtain an affinity matrix A as
+and complexity in Section III. In Section IV, extensive
+S+ST
+experiments on many benchmark datasets verify the efficacy A= (4)
+2
+of our AGLSR model. Finally, conclusions are shown in
+Section V. and the degree matrix D can be derived as
+n
+X
+II. PRELIMINARIES D = A . (5)
+ii ij
+Inthissection,weintroduceseveralmathematicknowledge j=1
+about our proposed method, including spectral clustering and When A and D are obtained, the laplacian matrix can be
+spectral rotation. gotten by L=D−A.
+Thepurposeofspectralclusteringistoachievetheoptimum
+graphcutmethod[34].RatioCut(RCut)[31]andNormalized
+A. Spectral Clustering
+Cut (NCut) [32] are the most two classical algorithms for
+Givenadatasetcollectedfromvviews,whichcanbeshown
+spectral clustering.
+as X = [X1;X2;X3;··· ;X v], where X v ∈ Rd×n represents ForRCut,wecancalculatetheembeddingmatrixH∈Rn×c
+the vth view of the dataset. d denotes the feature number of
+by solving
+the vth view and n is the number of samples. xv is the ith
+sample of vth view. Sv ≥ 0 denotes the similari i ty between min Tr (cid:0) HTL H (cid:1). (6)
+two data points xv and ij xv. For brevity, v is omitted in the HTH=Ic
+i j
+rest of the paragraph. The basic goal of multiview clustering For NCut, we have a similar problem
+is to classify these samples into several classes. The most min Tr (cid:0) HTL H (cid:1). (7)
+popularmethodtoconstructsimilaritygraphmatrixSisusing HTDH=Ic
+k-nearest neighborhood graph. We usually refer to this matrix
+By defining
+F=D−1/2H,
+(7) becomes
+asthesimilarity-inducedgraph(SIG)matrix.Whenx belongs
+i
+to the k-nearest neighborhood of x j , the two data points x i min Tr (cid:16) FTD−1 2LD−1 2F (cid:17) . (8)
+and x j are connected. The weight of the two points can be FTF=Ic
+calculatedbyEuclideandistanceS =∥x −x ∥2 orGaussian
+ij i j 2 As can be seen that (6) and (8) are very similar. The
+kernel function S = exp((−∥x −x ∥2/2σ2))(σ is the width
+ij i j 2 optimal solution of H in (6) and the optimal solution of
+of neighborhoods between two data points).
+F in (8) are composed by the c smallest eigenvectors of
+According to the study in [37] and [38], sparse represen-
+L and
+D−1/2LD−1/2.
+tation has shown good robustness against noise and outliers.
+Finally, the clustering result can be obtained by running
+Also, we use this method to construct the SIG matrices as
+k-means on H or F.
+follows:
+n n
+min X ∥x −x ∥2S + X ∥s ∥ B. Spectral Rotation
+i j 2 ij i 1
+S i,j=1 i=1 By defining L∗ = D−(1/2) LD−(1/2) , the objective function
+s.t. S =0, S ≥0. (1) for solving spectral clustering by Ncut [39] become as
+ii ij
+min Tr (cid:0) FTL∗F (cid:1) (9)
+According to (1), when the distance between x and x is
+large, the similarity S of them is small. i j Z∈Ind,F=Z ( ZTDZ )− 2 1
+ij
+Authorized licensed use limited to: SOUTHWEST JIAOTONG UNIVERSITY. Downloaded on November 25,2026 at 15:22:05 UTC from IEEE Xplore. Restrictions apply.
+========== PAGE 4 ==========
+TANGetal.:ONE-STEPMULTIVIEWCLUSTERINGVIAADAPTIVEGRAPHLEARNINGANDSPECTRALROTATION 5445
+where Z ∈ Bn×c is the clustering result and it is a discrete Considering the contributions to the clustering result of
+indicator matrices(Ind). If the ith data belongs to the kth different views, a set of nonnegative weights α = {αv}m
+v=1
+cluster, then Z = 1; otherwise Z = 0. Because one data are assigned to the corresponding views. So, the problem (8)
+ik ik
+pointmustbelongtoacluster,thesumofeachrowinindicator become as
+matrixZis1(Z1 c =1 n ).Wecanusespectralrotationtosolve m (cid:18) (cid:19) !
+Z from the above problem. min Tr FT X 1 D v−1 2L v D v−1 2 F
+Suppose F ˆ is the solution of (8) as follows: F,{αv} v=1 αv
+F ˆ =arg min Tr (cid:0) FTL∗F (cid:1). (10) s.t. FTF=I , αv ≥0, X m αv =1. (14)
+FTF=Ic c
+v=1
+For any rotation matrix R ∈ Rc×c, which satisfies the
+For each single view, we adaptively learn affinity graphs
+constraintRTR=I ,onthebasisoftheProposition1in[39],
+the optimal solution c of problem (6) consists of the set {F ˆ R : to capture similar relationships of samples, which can get
+moreinformationfromdifferentviews.So,wejointthegraph
+RTR = I }. With the rotation matrix R, we aim to obtain
+c ˆ learning and spectral embedding as follows:
+clustering result Z from the entire set of F, which can be
+described as follows: m n m n
+min X X ∥x v−x v∥2S v +β XX ∥s v∥2
+min ∥Z−F ˆ R∥2
+F
+. (11) {Sv},F,{αv}
+v=1i,j=1
+i j 2 ij
+v=1 i=1
+i 2
+Z∈Ind,RTR=Ic
+m (cid:18) (cid:19) !
+However, because F ˆ is an approximate solution by running + 2λ Tr FT X 1 D v− 2 1 L v D v−1 2 F
+1 αv
+a singular value decomposition (SVD) algorithm on L∗, v=1
+the ultimate result inevitably deviates from the real discrete s.t. S v =0, S v ≥0, 1Ts v =1, FTF=I
+ii ij i c
+solution of Z. m
+For providing a optimal solution, in [40], an improved αv ≥0, X αv =1 (15)
+spectral rotation is proposed to directly get the discrete v=1
+solution Z by solving the following objective function:
+where the first two items are multiview representation of (3).
+Z
+m
+∈I
+i
+n
+n
+d
+∥D2 1 Z (cid:0) ZTDZ (cid:1)−1 2 −F ˆ R∥2
+F pro
+F
+c
+u
+e
+r
+d
+th
+u
+e
+re
+rm
+(
+o
+s
+r
+u
+e
+c
+,
+h
+in
+as
+o
+k
+rd
+-m
+er
+ea
+t
+n
+o
+s)
+av
+a
+o
+f
+i
+t
+d
+er
+t
+o
+h
+b
+e
+ta
+a
+i
+d
+n
+d
+in
+it
+g
+io
+t
+n
+h
+a
+e
+l
+i
+c
+n
+l
+d
+u
+i
+s
+c
+te
+a
+r
+ti
+i
+o
+n
+n
+g
+s.t. Z1 =1 , RTR=I . (12) matrix F, we combine the above formula with improved
+c n c
+spectral rotation. Then, we have the objective function as
+By defining M ≜ D (1/2) Z(ZTDZ)−(1/2), since D is a
+diagonal matrix, we have D = DT and ZTDZ = (ZTDZ)T, min X m X n ∥x v−x v∥2S v +β X m X n ∥s v∥2
+then {Sv},F,R,Z,{αv}
+v=1i,j=1
+i j 2 ij
+v=1 i=1
+i 2
+MTM= (cid:16) D2 1 Z (cid:0) ZTDZ (cid:1)−1 2 (cid:17)T(cid:16) D 1 2Z (cid:0) ZTDZ (cid:1)−1 2 (cid:17) + 2λ Tr FT X m 1 (cid:18) D v− 2 1 L v D v−1 2 (cid:19) F !
+1 αv
+=(cid:0) ZTDZ (cid:1)−1 2ZTD 1 2D2 1 Z (cid:0) ZTDZ (cid:1)−1 2 v=1
+=(cid:0) ZTDZ (cid:1)−1 2 (cid:0) ZTD Z (cid:1)(cid:0) ZTDZ (cid:1)−1 2 + λ 2 ∥D v2 1 Z (cid:0) ZTD v Z (cid:1)−1 2 −FR∥2 F
+=I . (13) s.t. S i v i =0, S i v j ≥0, 1Ts i v =1, FTF=I c , Z∈Ind
+c
+m
+It is obvious that M satisfies the constraint of (8). Z1 =1 , RTR=I , αv ≥0, X αv =1. (16)
+c n c
+By solving (12), the clustering result can be gotten by the v=1
+indicator matrix Z. In the above objective function, β is a regularization
+parameter for the learning graph. In the detailed procedure of
+III. PROPOSEDFORMULATION optimizing S in the Appendix, we can see that this parameter
+In this section, we illustrate our AGLSR model and does not need to be set manually. λ 1 and λ 2 are hyper-
+optimization algorithm. parameters to balance the weight between spectral embedding
+and improved spectral rotation.
+Inspired by [41], for multiview data, we redefine affinity
+A. AGLSR graph A v in (4) as follows:
+As most of the previous graph-based clustering methods
+following a “step-by-step” approach, clustering results could A v =S v(cid:49)v−1S vT (17)
+not be generated directly, resulting in suboptimal clustering
+where(cid:49)v ∈Rn×n isadiagonalmatrix,whose(k,k)thelement
+performance. For solving the shortcomings mentioned above, is defined as (cid:49)v =Pn Sv . Then we have
+we propose a one-step multiview clustering method that kk i=1 ik
+c sp o e m c b tr i a n l es rot a a f t fi io n n ity int g o ra a ph uni l fi ea e r d ni f n r g am , e s w pe o c r t k ra , l w e h m ic b h e c d a d n in g g e , t a t n h d e A v = X n S i v k Sv kj. (18)
+ij (cid:49)v
+final clustering result directly. k=1 kk
+Authorized licensed use limited to: SOUTHWEST JIAOTONG UNIVERSITY. Downloaded on November 25,2026 at 15:22:05 UTC from IEEE Xplore. Restrictions apply.
+========== PAGE 5 ==========
+5446 IEEETRANSACTIONSONNEURALNETWORKSANDLEARNINGSYSTEMS,VOL.36,NO.3,MARCH2025
+By (18), the degree matrix D v can be derived as s.t. S v =0, S v ≥0, 1Ts v =1 (23)
+ii ij i
+D v = X n A v = X n X n S i v k Sv kj =1. (19) where f i,: and f j,: represent the ith and jth row of F,
+ii ij (cid:49)v respectively. sv denotes a column of S v .
+j=1 j=1 k=1 kk With the d i efinition of SIG matrix S v , we know that sv
+So, we have D v = I . The objective function (16) can be i
+n has k nonzero values. For the sake of brevity, we omit the
+simplified as v
+optimization procedures for S here and give the final result
+m n m n as follows (The detailed optimization steps are shown in the
+{Sv},F m ,R in ,Z,{αv} X
+v=1i
+X
+,j=1
+∥x i v−x v j ∥2 2 S i v j +β X
+v=1
+X
+i=1
+∥s i v∥2 2 Appendix):
++ 2λ 1 Tr FT X m L αv v F ! +λ 2 ∥Z (cid:0) ZTZ (cid:1)−1 2 −FR∥2 F S v =   kPv P i v ,k+ − 1 − P P k i v ,j Pv ! , j ≤k (24)
+v=1
+ij
+0,
+i,k+1 h=1 ih
+j >k
+s.t. S v =0, S v ≥0, 1Ts v =1, FTF=I , Z∈Ind
+ii ij i c
+Z1 =1 , RTR=I , αv ≥0, X m αv =1 (20) where P i v ,j =∥x i v−xv j ∥2 2 +(λ 1 /αv)∥f i,: −f j,: ∥2 2 .
+c n c 2) SubproblemofSolvingR: AssumingthatonlyRneedto
+v=1 be optimized, and others are fixed, the optimization problem
+wherethefirsttwoitemsaimtolearntheSIGmatrixforeach becomes
+view. The third item aims to divide the data by the learned
+graphsandthelastitemisanimprovedspectralrotationwhich min∥Z (cid:0) ZTZ (cid:1)−1 2 −FR∥2 F s.t. RTR=I c . (25)
+R
+proposed to directly obtain the discrete multiview clustering
+result.By(20),theadaptivegraphlearning,consensusspectral Let G≜(ZTZ)−(1/2)ZTF∈Rc×c, the problem (25) can be
+embedding, as well as discrete clustering label generation simplified as
+are integrated into a unified framework. In the optimization
+process,fourdifferentpartscanpromoteeachothertoachieve maxTr(RG) s.t. RTR=I c . (26)
+R
+the optimal solution. In addition, once the equation has been
+solved, the final clustering result can be achieved without The above problem (26) can be efficiently solved by single
+k-means. value decomposition (SVD) algorithm as below Theorem 1.
+Theorem 1: Assuming U(cid:54)VT is the SVD result of G, then
+the closed-form solution of (26) is
+B. Optimization Procedure
+We divide the objective function (20) into five subproblems R=VUT. (27)
+to solve the optimization problem.
+1) Subproblem of Solving S v : Assuming that only S v need 3) Subproblem of Solving F: By fixing Z, S v , R and αv,
+to be updated, and others are fixed, then (20) contains only the problem become as
+the variable S v as follows: m v !
+min X m X n ∥x v−x v∥2S v +β X m X n ∥s v∥2 m F in2λ 1 Tr FT XL αv F +λ 2 ∥Z (cid:0) ZTZ (cid:1)−1 2 −FR∥2 F
+{Sv}
+v=1i,j=1
+i j 2 ij
+v=1 i=1
+i 2
+s.t. FTF=I .
+v=1
+(28)
+m v ! c
+XL
++ 2λ 1 Tr FT αv F According to L = D−A, D = I n , FTF = I c , (28) can be
+v=1
+simplified as
+s.t. S v =0, S v ≥0, 1Ts v =1. (21)
+In(21),the i s i olutionof ij S v foreach i viewisindependent.So, m R axTr (cid:0) FTGF+2FTB (cid:1) s.t. FTF=I c (29)
+v
+we can update S one by one. The above equation becomes
+where G = Pm (A v/αv), B = (λ /2λ )Z(ZTZ)−(1/2)RT.
+as v=1 2 1
+The Lagrangian function of (29) can be given by
+n n
+m S i v n X ∥x i v−x v j ∥2 2 S i v j +β X ∥s i v∥2 2 L(F,(cid:57))=Tr (cid:0) FTGF (cid:1)+Tr (cid:0) 2FTB (cid:1)−Tr (cid:0)(cid:57)(cid:0) FTF−I c (cid:1)(cid:1)
+i,j=1 i=1
+m v ! (30)
+XL
++ 2λ Tr FT F
+1 αv where (cid:57) is a Lagrangian multiplier. By KKT condition [42],
+v=1
+s.t. S v =0, S v ≥0, 1Ts v =1. (22) we have
+ii ij i
+∂L(F,(cid:57))
+Note that the problem (22) for S v is independent between =2(GF+B−F(cid:57))=0. (31)
+∂F
+different i, then we have
+However, it is difficult to optimize F in (31) directly. Here,
+m S i i v n X j= n 1 (cid:18) ∥x i v−x v j ∥2 2 + α λ 1 v ∥f i,: −f j,: ∥2 2 (cid:19) S i v j +βs i vTs i v w to e o u p s ti e m t i h z e e g it en in er A al l i g z o e r d ith p m ow 1 e . r iteration algorithm (GPI) [43]
+Authorized licensed use limited to: SOUTHWEST JIAOTONG UNIVERSITY. Downloaded on November 25,2026 at 15:22:05 UTC from IEEE Xplore. Restrictions apply.
+========== PAGE 6 ==========
+TANGetal.:ONE-STEPMULTIVIEWCLUSTERINGVIAADAPTIVEGRAPHLEARNINGANDSPECTRALROTATION 5447
+Algorithm 1 GPI Algorithm Algorithm 2 One-Step Mutiview Clustering via Adaptive
+Input: The matrix G∈Rn×n,B∈Rn×c. Graph Learning and Spectral Rotation(AGLSR)
+Output: Matrix F. Input: Data matrix X, number of the nearest neighbors k,
+1: Initialization: converge condition ϵ = 1e−5, maximum parameters λ 1 and λ 2 .
+iteration times t. Output: The clustering result Z.
+2: while not converge and t steps not reached do 1: Normalize each view data matrix {X v}.
+3: Update W = 2(GF+B). 2: Initialization: Initialize αv = 1/m, Initialize {S v} by (3),
+4: Calculate SVD decomposition of W such that which can be solved in Appendix by setting λ 1 = 0,
+W = U(cid:54)VT. Initialize Z by (41), Initialize F with the c eigenvectors
+5: Update F = UVT. of Pm v=1 L v/αv, Initialize maximum iteration times t.
+6: end while 3: while not converge and t steps not reached do
+7: return F 4: Update {S v} by (24).
+5: Update R by (27).
+6: Update F by Algorithm 1.
+4) Subproblem of Solving αv: Fixing Z, F, S v , R, αv can 7: Update {αv} by (34).
+be solved by the following problem: 8: ToupdateZ,calculate j∗foreveryrowi ofZaccording
+to (40), then set Z ij∗ =1.
+min X m Tr (cid:18) FT L v F (cid:19) , s.t. αv ≥0, X m αv =1. (32) 9: end while
+{αv} αv 10: return Z
+v=1 v=1
+Considering the constraint Pm αv = 1 and αv >= 0,
+we have
+v=1
+5) Subproblem of Solving Z: By fixing F, S v , R, αv and
+defining B≜FR, we can optimize Z as follows:
+(cid:18)q (cid:19)2
+min X m Tr (cid:0) FTL v F (cid:1) , s.t. αv ≥0, X m αv =1. (33) Z m ∈ a In x d Tr (cid:16) Z (cid:0) ZTZ (cid:1)−1 2BT (cid:17) . (38)
+{αv} αv
+v=1 v=1 The above equation can be rewritten as
+sol A ut c i c o o n rd o i f ng th t e o a C b a o u v c e h p y r - o S b c l h e w m ar ( z 33 in ) e a q s uality,wecanobtainthe max X c P i n q =1 Z ij B ij = X c θ j (39)
+q Z∈Ind j=1 zT j z j j=1
+Tr (cid:0) FTL v F (cid:1) q
+αv = . (34) where θ = (Pn Z B / zTz ), and z is a column of Z.
+Pm v=1 q Tr (cid:0) FTL v F (cid:1) θ j can b j e descri i b = e 1 d a ij s t i h j e con j tri j bution of j z j to the objective
+function value in (38). We could solve Z row by row while
+Proof: Let {a },{b } are sequences of real numbers.
+m m keeping other rows unchanged. To get the ith row z i,: of Z,
+According to Cauchy–Schwarz inequality, we have
+we need to calculate the largest increment of the objective
+(cid:0) a2+a2+···+a2(cid:1)(cid:0) b2+b2+···+b2(cid:1) function value by setting Z i,j∗ =0 to Z i,j∗ =1. Consequently,
+1 2 m 1 2 m j∗ can be calculated by
+≥(a b +a b +···+a b )2. (35)
+1 1 2 2 m m Pn Z B +(cid:0) 1−Z (cid:1) B
+j∗ =arg max i=1 ij ij ij ij
+The equality holds if and only if (a i /b i ) = (a j /b j ) = k, j∈[1,c] q zTz +(cid:0) 1−Z (cid:1)
+i, j ∈{1,2,...,m}, where k is a constant. j j ij
+Let a i =(αi)1/2, b i =((Tr(FTLiF))1/2/(αi)1/2), then (35) − P i n =1 Z ij B ij −Z ij B ij. (40)
+can be rewritten as q
+zTz −Z
+j j ij
+X m X m Tr (cid:0) FTLiF (cid:1)  X m √ q Tr (cid:0) FTLiF (cid:1)2 Let Z≜ Diag(FFT)(1/2)F, By [39], we can initialize Z as
+αi ≥  αi √  . (36)
+i=1 i=1
+αi
+i=1
+αi 
+1, j∗ =arg max Z
+According to Pm αi =1, (36) become
+Z ij∗ =
+0, Otherwise
+j∈
+.
+[1,c] (41)
+v=i
+X m Tr (cid:0) FTLiF (cid:1) ≥ X m q Tr (cid:0) FTLiF (cid:1) !2 . (37) sho In wn su a m s m A a l r g y o , r t i h th e m st 2 ra . tegy for optimize problem (20) can be
+αi
+i=1 i=1
+As (35), the equality holds in (37) if and only if (a /b )= C. Convergence Analysis
+i i
+(αi/(Tr(FTLiF))1/2)=k,sowehaveαi =k(Tr(FTLiF))1/2, Although problem (20) is not a joint convex problem with
+and then, α1+α2+···+αm =k Pm (Tr(FTLiF))1/2 =1, respect to all variables, it can be observed in Algorithm 2
+i=1
+We can get k = (1/Pm (Tr(FTLiF))1/2). Finally, we have that the optimal solution of each variable is obtained while
+i=1
+the optimal solution of αv by (34) fixing others in each subproblem. This could ensure that the
+Authorized licensed use limited to: SOUTHWEST JIAOTONG UNIVERSITY. Downloaded on November 25,2026 at 15:22:05 UTC from IEEE Xplore. Restrictions apply.
+========== PAGE 7 ==========
+5448 IEEETRANSACTIONSONNEURALNETWORKSANDLEARNINGSYSTEMS,VOL.36,NO.3,MARCH2025
+objective function (20) is convergent in the whole iteration 3) MVGL [33]: This algorithm uses a rank constraint
+process. Furthermore, in the next section, we will empirically mechanism to obtain clustering results directly.
+validate the convergence behavior of Algorithm 2. 4) GBS [45]: It adopts an effective way to construct a
+similarity graph of each view and fuse them into a
+consistent graph with appropriate weights.
+D. Computational Complexity
+5) AWP [46]: It is a parameterless model for multiview
+In Algorithm 2, we can see that there are five subproblems
+clustering.
+for updating {S v}, R, F, {αv} and Z. The time complexity of
+6) GMC [35]: By imposing a Laplace rank constraint on
+them is analyzed as follows:
+1) Updating {S v} has a complexity of O(n2dm), where d theconsensusgraph,thedivisionresultscanbeobtained
+directly.
+is the maximal dimension of data on each view.
+7) CDMGC [47]: It uses consistency and diversity to
+2) To update R, we have the decomposition
+separatethecorrespondingconsistentanddivergentparts
+G = (ZTZ)−(1/2)ZTF ∈ Rc×c, it need a complexity of
+under a given initial graph of multiple views.
+O(nc2+c3), then the SVD for G need a computational
+8) MVC-DFM-PA[48]:Itutilizesdeepmatrixfactorization
+complexity of O(c3), so, the time complexity of
+to obtain the features of views and an improved fusion
+updating R is O(nc2+c3).
+mechanism to fuse each view information.
+3) The complexity for updating F is O(n2c+nc2).
+9) No-SR: To verify the effectiveness of our spectral
+4) Updating {αv} has a complexity of O(n2mc).
+rotation term, we name (15) as method “No-SR.” Its
+5) The complexity for updating Z is O(nc).
+clusteringresultcanbeobtainedbyperformingk-means
+Therefore, the time complexity for Algorithm 2 is
+O(n2dm+nc2+c3+n2c+nc2+n2mc+nc). Considering on the embedding result of (15).
+c ≪ n, c < d and m < c, the overall computational
+complexity is O(n2dm). C. Experimental Setup
+In order to obtain the best performance of all algorithms,
+IV. EXPERIMENTS we normalize the original data matrix firstly. For the afore-
+A. Datasets mentioned methods. We fine-tune the parameters according
+to the suggestions in their articles. For our method, there are
+In our experiment, six commonly used datasets (shown in
+twoparametersthatneedtotune:λ andλ .Theyareselected
+Table I) areadopted to verify the effectivenessof our AGLSR 1 2
+from {0.01,0.1,1,10,100,1000,10000} by grid search. The
+model.
+number of neighbors to construct the affinity graph in our
+1) BBC1 contains 685 documents derived from the BBC
+method is set as 15 in Algorithm 2.
+news website.
+In this article, seven widely used evaluation metrics
+2) Caltech101-202 consistsof2386imageswithin20clus-
+are adopted to compare the clustering performance, which
+ters (face, motorbike, garfield, etc.) from Caltech101.
+are accuracy (ACC), normalized mutual information (NMI),
+We extract six view features to describe every image.
+adjusted Rand index (ARI), F-score, Purity, Precision and
+3) BBCSport3 consists of 544 documents collected from
+Recall. The larger the value of these seven metrics, the better
+the BBC Sport. They are divided into five categories
+the clustering performance they are.
+(business,entertainment,sport,technology,andpolitics).
+4) Scene15 consists of 4485 images belonging to
+15 categories. D. Learned Affinity Graphs
+5) 3sources4 contains 169 documents and they are divided To verify the ability of our proposed method to learn high-
+into six categories. quality affinity graph, we visually display the affinity maps
+6) MSRC-v1 consists of 240 images which divided into obtained through our method as the number of iterations
+nine categories. Here we collect 210 images belonging increases. The result is shown in Figs. 3 and 4. It is evident
+to seven categories. thatourmethodcanlearntheaffinitygraphswithclearblock-
+diagonal structure through appropriate iterations. The results
+B. Compared Methods
+of the other datasets are similar, but due to space limitations,
+Todemonstratethesuperiorityofourmethod,wecompared
+we omit them.
+it with several baseline multiview clustering algorithms as
+follows.
+1) PwMC[44]:Itutilizesaweightparameterintheprocess E. Clustering Performance
+of fusing the multiple view graphs into a consensus
+Table II display the experimental results of our algorithm
+graph.
+and multiple comparison algorithms on six datasets. The best
+2) SwMC [44]: It assigns proper weights to each view by
+performance values are shown in boldface. By the result we
+a self-weighting mechanism.
+canseethatourproposedAGLSRmethodsissuperiortoother
+comparisonalgorithminmostcases.Fortheevaluationmetric
+1http://mlg.ucd.ie/datasets/segment.html
+2http://www.vision.caltech.edu/ImageDatasets/Caltech101/ Recall, although AGLSR does not get the best performance,
+3http://mlg.ucd.ie/datasets/segment.html the result is also good. Especially in the case of the
+4http://mlg.ucd.ie/datasets/3sources.html BBC, AGLSR achieves the optimal clustering performance,
+Authorized licensed use limited to: SOUTHWEST JIAOTONG UNIVERSITY. Downloaded on November 25,2026 at 15:22:05 UTC from IEEE Xplore. Restrictions apply.
+========== PAGE 8 ==========
+TANGetal.:ONE-STEPMULTIVIEWCLUSTERINGVIAADAPTIVEGRAPHLEARNINGANDSPECTRALROTATION 5449
+TABLEI
+DETAILINFOMATIONOFTHEMULTIVIEWDATASETSUSEDINOUREXPERIMENTS
+Fig.3. AffinitygraphslearnedbyAGLSRwithdifferentiterations(t)onview1ofBBCSport.(a)t =10.(b)t =20.(c)t =30.
+Fig.4. AffinitygraphslearnedbyAGLSRwithdifferentiterations(t)onview2ofBBCSport.(a)t =10.(b)t =20.(c)t =30.
+significantly superior to other methods. It exceeds the second
+one (MVC-DFM-PA) by nearly 11%, 20%, 16%, 11%, 11%,
+and 21% in terms of ACC, NMI, ARI, F-score, Purity,
+Precision and Recall, respectively. Especially, Compared with
+“No-SR” method, we can see that the clustering performance
+of AGLSR has improved on all datasets, which verifies the
+effectiveness of the spectral rotation term of AGLSR.
+F. Clustering on Multiomics Cancer Dataset
+The proposed method not only achieved excellent clus-
+tering results on image and text datasets, but also on
+Multiomics cancer dataset. We use the dateset BRCA Fig.5. ExperimentalresultsofAGLSRandmultiplecomparisonalgorithms
+onBRCAdataset.
+(breast adenocarcinoma) to verify the effectiveness of our
+proposed method on Multiomics cancer dataset. The dateset
+BRCA is obtained from The Cancer Genome Atlas (TCGA) clinically relevant subtypes of BRCA. Table III display the
+(https://cancergenome.nih.gov/), which has four omic data detail information of dataset BRCA.
+types, namely, gene expression (RNA), microRNA expression We compared the AGLSR module with several baseline
+(miRNA), DNA methylation (mDNA), and reverse-phase multiview clustering method introduced in Section III. Fig. 5
+protein array expression (RPPA). TCGA has identified four display the experimental results of AGLSR and multiple
+Authorized licensed use limited to: SOUTHWEST JIAOTONG UNIVERSITY. Downloaded on November 25,2026 at 15:22:05 UTC from IEEE Xplore. Restrictions apply.
+========== PAGE 9 ==========
+5450 IEEETRANSACTIONSONNEURALNETWORKSANDLEARNINGSYSTEMS,VOL.36,NO.3,MARCH2025
+TABLEII
+CLUSTERINGPERFORMANCEONSIXDATASETS(%)
+TABLEIII clustering results on the BRCA dataset. Except for the Recall
+DETAILINFOMATIONOFTHEBRCADATASETS metric, all other metrics are higher than the benchmark
+algorithms.
+G. Parameter Sensitivity
+comparison algorithms on BRCA dataset. From the Fig. 5, There are two parameters λ and λ need to be tuned
+1 2
+it can be seen that our AGLSR model achieved excellent in the AGLSR model. In order to study the sensitivity
+Authorized licensed use limited to: SOUTHWEST JIAOTONG UNIVERSITY. Downloaded on November 25,2026 at 15:22:05 UTC from IEEE Xplore. Restrictions apply.
+========== PAGE 10 ==========
+TANGetal.:ONE-STEPMULTIVIEWCLUSTERINGVIAADAPTIVEGRAPHLEARNINGANDSPECTRALROTATION 5451
+Fig.6. ACCwiththevariationofλ1 andλ2 on(a)BBC,(b)Caltech101-20,(c)BBCSport,(d)Scene15,(e)3sources,and(f)MSRC-v1.
+Fig.7. Convergenceon(a)BBC,(b)Caltech101-20,(c)BBCSport,(d)Scene15,(e)3sources,and(f)MSRC-v1.
+of the AGLSR model of the two parameters, we plot the ACC in Fig. 6. As can be seen, when we choose the λ >λ ,
+1 2
+clustering performance figure with λ and λ selected from theclusteringresultusuallyhasaniceperformance,viceversa,
+1 2
+{0.01,0.1,1,10,100,1000,10000}. Because of the space and when λ ≤λ , the result is nearly stable when we set the
+1 2
+limitations, we only perform experiments to illustrate the parameters to any value. From the results, the importance of
+sensitivity of AGLSR to parameters λ and λ in terms of the adaptively graph learning can be verified in the proposed
+1 2
+Authorized licensed use limited to: SOUTHWEST JIAOTONG UNIVERSITY. Downloaded on November 25,2026 at 15:22:05 UTC from IEEE Xplore. Restrictions apply.
+========== PAGE 11 ==========
+5452 IEEETRANSACTIONSONNEURALNETWORKSANDLEARNINGSYSTEMS,VOL.36,NO.3,MARCH2025
+method. Fig. 6 also tell us that setting λ and λ to 10000 where scalar ω and vector ψ are Lagrangian multipliers.
+1 2
+and 100, respectively, will achieve the optimal performance Taking the derivative of sv and setting it to zero, we have
+i
+on most datasets.
+∂L (cid:0) sv,ω,ψ(cid:1) pv
+i =s v+ i −ω1−ψ =0. (45)
+H. Convergence Property Study
+∂sv i 2β
+i
+Here, we demonstrate the visualization of the objective The jth entry of sv in (45) is shown as follows:
+i
+function values on six datasets as the number of iterations
+increases.Fig.7showstheconvergencecurvesoftheAGLSR Pv
+algorithm on six datasets, Where the x-axis represents the S i v j + 2β ij −ω−ψ j =0. (46)
+number of iterations, and the y-axis represents the value of
+the objective function. It can be seen that the objective value According to the KKT complementary slackness condi-
+of (20) drops very fast, and it tends to be stable after a few tion [42], for arbitrary j, the equation Svψ = 0 holds, thus,
+ij j
+iterations. which indicates that our algorithm could achieve S can be gotten by
+ij
+superior convergence speed for most datasets.
+(cid:18) Pv (cid:19)
+S v = − ij +ω (47)
+V. CONCLUSION ij 2β
++
+This article proposes a novel “one-pass” multiview clus-
+tering method. Different from existing graph based methods where (a) + = max(a,0). Assuming P i1 ,P i2 ···P in are
+arranged in ascending order, and k is neighbors number
+which construct similarity graphs before optimization, our
+defined in Algorithm 2, so, the following inequalities hold:
+AGLSR model learns affinity graphs adaptively for each
+singleviewoverthewholeoptimizationprocess.Comparedto  Pv
+construct similarity graphs before optimization, this adaptive
+ −
+2β
+ik +ω>0
+graph learning can make better use of the hidden clustering Pv (48)
+structure information and it can get the partition of each view  − i
+2
+,k
+β
++1 +ω≤0.
+with better quality. In addition, we use a spectral rotation
+strategy to obtain the clustering result directly. It dos not Based on the constraint 1Tsv =1 and (47), the Lagrangian
+needthetraditionalclusteringtechniques(i.e.,k-means)onthe multiplier ω can be derived as i
+consensus graph. Many clustering models can refer to this
+“one-pass” method. Numerous experimental results show the Pk Pk 1
+superiority of AGLSR over prior clustering approaches. ω= h 2 = β 1 k ih + k . (49)
+Though excellent clustering performance is achieved, the
+AGLSR model has a high time complexity. In the future, According to (48) and (49), we can get
+wewillimproveitscomputationefficiency.Thiscanbesolved
+b
+le
+y
+ar
+t
+n
+h
+e
+e
+d
+id
+b
+e
+y
+ao
+so
+f
+m
+th
+e
+e
+l
+a
+a
+n
+n
+c
+d
+h
+m
+or
+ar
+p
+k
+o
+s
+in
+r
+t
+a
+.
+t
+T
+he
+o
+r
+b
+t
+e
+ha
+sp
+n
+e
+a
+c
+l
+i
+l
+fi
+d
+c,
+at
+t
+a
+he
+p
+g
+o
+r
+i
+a
+n
+p
+ts
+h
+,
+c
+w
+a
+h
+n
+i
+b
+ch
+e   β > 1
+2
+kP
+i
+v
+k
+− X k P
+i
+v
+h
+!
+can reduce the computational complexity. h=1 k ! (50)
+APPENDIX
+ β ≤ 1
+2
+kP
+i
+v
+,k+1
+− X P
+i
+v
+h
+.
+h=1
+In this section, we give the detailed procedures to solve the
+InordertogettheoptimalsolutionforSv tohavek nonzero
+problem (23). Now, we copy it to the following: ij
+elements, we can get β by
+m s. S t i i v . n S X j v = n 1 = (cid:18) ∥ 0 x , i v− S v x v j ≥ ∥2 2 0 + , α λ 1T 1 v s ∥ v f i, = : − 1. f j,: ∥2 2 (cid:19) S i v j +βs i vTs i v (42) β = 1 2 kP i v ,k+1 − X h= k 1 P i v h ! . (51)
+ii ij i
+can W b e e d s e i fi m n p e li P fi i v e j d = as ∥x i v−xv j ∥2 2 +(λ 1 /αv)∥f i,: −f j,: ∥2 2 .Now(42) of C S o v m c b a i n ni b n e g g th o e tte (4 n 7 a ) s w f i o th llo ( w 49 s ) : and(51),theoptimalsolution
+ij
+1 pv
+m s. S t i i v . n S 2 v ∥ = s i v 0 + , 2β i S ∥ v 2 2 ≥0, 1Ts v =1. (43) S i v j =   kP i,k P + i 1 ,k − +1 P − k h P = i, 1 j P i v h (cid:17) j ≤k, (52)
+ii ij i 0
+j >k.
+With the constraints Sv = 0 and Sv ≥ 0, The Lagrangian
+ii ij
+function of problem (43) can be gotten as
+L (cid:0) s v,ω,ψ(cid:1)=min 1 ∥s v+ p i v ∥2−ω(cid:0) 1Ts v−1 (cid:1)−ψTs v ACKNOWLEDGMENT
+i Sv 2 i 2β 2 i i Theauthorswishtogratefullyacknowledgetheanonymous
+i
+(44) reviewers for constructive comments on this article.
+Authorized licensed use limited to: SOUTHWEST JIAOTONG UNIVERSITY. Downloaded on November 25,2026 at 15:22:05 UTC from IEEE Xplore. Restrictions apply.
+========== PAGE 12 ==========
+TANGetal.:ONE-STEPMULTIVIEWCLUSTERINGVIAADAPTIVEGRAPHLEARNINGANDSPECTRALROTATION 5453
+REFERENCES [25] X.Liu,“Hyperparameter-freelocalizedsimplemultiplekernelK-means
+withglobaloptimum,”IEEETrans.PatternAnal.Mach.Intell.,vol.45,
+[1] X. Yang, T. Zhang, and C. Xu, “Cross-domain feature learning in
+no.7,pp.8566–8576,2023.
+multimedia,” IEEE Trans. Multimedia, vol. 17, no. 1, pp. 64–78,
+[26] S.Huang,Z.Kang,I.W.Tsang,andZ.Xu,“Auto-weightedmulti-view
+Jan.2015.
+clustering via kernelized graph learning,” Pattern Recognit., vol. 88,
+[2] C. Kang, S. Xiang, S. Liao, C. Xu, and C. Pan, “Learning consistent
+pp.174–184,Apr.2019.
+feature representation for cross-modal multimedia retrieval,” IEEE
+[27] J. Wen, Y. Xu, and H. Liu, “Incomplete multiview spectral clustering
+Trans.Multimedia,vol.17,no.3,pp.370–381,Mar.2015.
+with adaptive graph learning,” IEEE Trans. Cybern., vol. 50, no. 4,
+[3] T. Ahonen, J. Matas, H. Chu, and M. Pietikainen, “Rotation invariant
+pp.1418–1429,Apr.2020.
+imagedescriptionwithlocalbinarypatternhistogramFourierfeatures,”
+inProc.ImageAnal.,16thScandin.Conf.,2009,pp.1–12. [28] J.Wenetal.,“Adaptivegraphcompletionbasedincompletemulti-view
+clustering,”IEEETrans.Multimedia,vol.23,pp.2493–2504,2021.
+[4] M. Ghahremani, Y. Zhao, B. Tiddeman, and Y. Liu, “Interwoven
+texture-baseddescriptionofinterestpointsinimages,”PatternRecognit., [29] C.Tang,Z.Li,J.Wang,X.Liu,W.Zhang,andE.Zhu,“Unifiedone-step
+vol.113,2021,Art.no.107821. multi-viewspectralclustering,”IEEETrans.Knowl.DataEng.,vol.35,
+[5] S.Jia,C.Hu,X.Li,andZ.Xu,“Facespoofingdetectionundersuper- no.6,pp.6449–6460,Jun.2023.
+realistic3Dwaxfaceattacks,”PatternRecognit.Lett.,vol.145,pp.103– [30] J. Wang, C. Tang, Z. Wan, W. Zhang, K. Sun, and A. Y. Zomaya,
+109,May2021. “Efficient and effective one-step multiview clustering,” IEEE Trans.
+[6] M.Fang,N.Damer,F.Kirchbuchner,andA.Kuijper,“Realmasksand Neural Netw. Learn. Syst., early access, pp. 1–12, 2023, doi:
+spooffaces:Onthemaskedfacepresentationattackdetection,”Pattern 10.1109/TNNLS.2023.3253246.
+Recognit.,vol.123,Mar.2022,Art.no.108398. [31] L. Hagen and A. B. Kahng, “New spectral methods for ratio cut
+[7] Y. Chen, “An effective iris recognition system based on combined partitioningandclustering,”IEEETrans.Comput.-AidedDesignIntegr.
+featureextractionandenhancedsupportvectormachineclassifier,”J.Inf. CircuitsSyst.,vol.11,no.9,pp.1074–1085,Aug.1992.
+Comput.Sci.,vol.10,no.17,pp.5505–5519,Nov.2013. [32] A.Y.Ng,M.I.Jordan,andY.Weiss,“Onspectralclustering:Analysis
+[8] D.Li,T.Wang,J.Chen,K.Kawaguchi,C.Lian,andZ.Zeng,“Multi- and an algorithm,” in Proc. 14th Int. Conf. Neural Inf. Process. Syst.
+view class incremental learning,” Inf. Fusion, vol. 102, Feb. 2024, NaturalSynth.,2001,pp.1–17.
+Art.no.102021. [33] K.Zhan,C.Zhang,J.Guan,andJ.Wang,“Graphlearningformultiview
+[9] C. Tang et al., “Cross-view locality preserved diversity and clustering,” IEEE Trans. Cybern., vol. 48, no. 10, pp. 2887–2895,
+consensus learning for multi-view unsupervised feature selection,” Oct.2018.
+IEEE Trans. Knowl. Data Eng., vol. 34, no. 10, pp.4705–4716, [34] U. von Luxburg, “A tutorial on spectral clustering,” Statist. Comput.,
+Oct.2022. vol.17,no.4,pp.395–416,Dec.2007.
+[10] F. Nie, J. Li, and X. Li, “Parameter-free auto-weighted multiple graph [35] H. Wang, Y. Yang, and B. Liu, “GMC: Graph-based multi-view
+learning: A framework for multiview clustering and semi-supervised clustering,” IEEE Trans. Knowl. Data Eng., vol. 32, no. 6, pp. 1116–
+classification,”IJCAI,vol.9,pp.1881–1887,Jul.2016. 1129,Jun.2020.
+[11] R. Wang et al., “Review on mining data from multiple data sources,” [36] C. Tang et al., “CGD: Multi-view clustering via cross-view graph
+PatternRecognit.Lett.,vol.109,pp.120–128,Jul.2018. diffusion,” in Proc. AAAI Conf. Artif. Intell., vol. 34, no. 4, 2020,
+[12] C. Tang et al., “Spatial and spectral structure preserved self- pp.5924–5931.
+representation for unsupervised hyperspectral band selection,” IEEE [37] J. Wright, A. Yang, A. Ganesh, S. Sastry, and Y. Ma, “Robust face
+Trans.Geosci.RemoteSens.,vol.61,2023,Art.no.3331236. recognition via sparse representation,” IEEE Trans. Pattern. Anal.
+[13] F.Boutros,N.Damer,F.Kirchbuchner,andA.Kuijper,“Self-restrained Mach.Intell.,vol.31,no.2,pp.210–227,Feb.2009.
+triplet loss for accurate masked face recognition,” Pattern Recognit., [38] E. Elhamifar and R. Vidal, “Sparse subspace clustering: Algorithm,
+vol.124,Apr.2022,Art.no.108473. theory, and applications,” IEEE Trans. Pattern Anal. Mach. Intell.,
+[14] D. K. Jain, Z. Zhang, and K. Huang, “Multi angle optimal pattern- vol.35,no.11,pp.2765–2781,Nov.2013.
+baseddeeplearningforautomaticfacialexpressionrecognition,”Pattern [39] S.K.YuandJ.Shi,“Multiclassspectralclustering,”inProc.9thIEEE
+Recognit.Lett.,vol.139,pp.157–165,Nov.2020. Int.Conf.Comput.Vis.,Jul.2003,pp.1–13.
+[15] C. Tang, X. Zheng, W. Zhang, X. Liu, X. Zhu, and E. Zhu, [40] X. Chen, F. Nie, J. Z. Huang, and M. Yang, “Scalable normalized cut
+“Unsupervised feature selection via multiple graph fusion and feature with improved spectral rotation,” in Proc. 26th Int. Joint Conf. Artif.
+weightlearning,”Sci.ChinaInf.Sci.,vol.66,no.5,pp.1–17,May2023. Intell.,Aug.2017,pp.1518–1524.
+[16] C.-H. Cheng, A. W. Fu, and Y. Zhang, “Entropy-based subspace [41] Z.Kang,W.Zhou,Z.Zhao,J.Shao,M.Han,andZ.Xu,“Large-scale
+clusteringforminingnumericaldata,”inProc.5thACMSIGKDDInt. multi-viewsubspaceclusteringinlineartime,”inProc.AAAIConf.Artif.
+Conf.Knowl.DiscoveryDataMining,Aug.1999,pp.1–15. Intell.,2019,pp.1–16.
+[17] Z. Zhang, Z. Zhai, and L. Li, “Uniform projection for multi-view [42] S. P. Boyd and L. Vandenberghe, Convex Optimization. Cambridge,
+learning,” IEEE Trans. Pattern Anal. Mach. Intell., vol. 39, no. 8, U.K.:CambridgeUniv.Press,2014.
+pp.1675–1689,Aug.2017. [43] F.Nie,R.Zhang,andX.Li,“Ageneralizedpoweriterationmethodfor
+[18] M. Brbic´ and I. Kopriva, “Multi-view low-rank sparse subspace solvingquadraticproblemontheStiefelmanifold,”Sci.ChinaInf.Sci.,
+clustering,”PatternRecognit.,vol.73,pp.247–258,Jan.2018. vol.60,no.11,pp.146–155,2017.
+[19] X. Si, Q. Yin, X. Zhao, and L. Yao, “Consistent and diverse multi- [44] F. Nie, J. Li, and X. Li, “Self-weighted multiview clustering with
+view subspace clustering with structure constraint,” Pattern Recognit., multiplegraphs,”inProc.26thInt.JointConf.Artif.Intell.,Aug.2017,
+vol.121,Jan.2022,Art.no.108196. pp.1–19.
+[20] S. Huang, Z. Kang, and Z. Xu, “Auto-weighted multi-view clustering [45] H.Wang,Y.Yang,B.Liu,andH.Fujita,“Astudyofgraph-basedsystem
+via deep matrix decomposition,” Pattern Recognit., vol. 97, Jan. 2020, formulti-viewclustering,”Knowl.-BasedSyst.,vol.163,pp.1009–1019,
+Art.no.107015. Jan.2019.
+[21] W. Yan et al., “Collaborative structure and feature learning for multi- [46] F.Nie,L.Tian,andX.Li,MultiviewClusteringviaAdaptivelyWeighted
+viewclustering,”Inf.Fusion,vol.98,Oct.2023,Art.no.101832. Procrustes.NewYork,NY,USA:AssociationforComputingMachinery,
+[22] S. Yu et al., “Optimized data fusion for kernel K-means clustering,” 2018,pp.2022–2030.
+IEEETrans.PatternAnal.Mach.Intell.,vol.34,no.5,pp.1031–1039, [47] S.Huang,I.W.Tsang,Z.Xu,andJ.Lv,“Measuringdiversityingraph
+May2012. learning: A unified framework for structured multi-view clustering,”
+[23] M. Gönen and A. A. Margolin, “Localized data fusion for kernel IEEE Trans. Knowl. Data Eng., vol. 34, no. 12, pp. 5869–5883,
+k-means clustering with application to cancer biology,” in Proc. Adv. Dec.2022.
+NeuralInf.Process.Syst.,2014,pp.1305–1313. [48] C. Zhang et al., “Multi-view clustering via deep matrix factorization
+[24] J. A. Hartigan and M. A. Wong, “A K-means clustering algorithm,” and partition alignment,” in Proc. 29th ACM Int. Conf. Multimedia,
+Appl.Statist.,vol.28,no.1,pp.100–108,1979. Oct.2021,pp.1–11.
+Authorized licensed use limited to: SOUTHWEST JIAOTONG UNIVERSITY. Downloaded on November 25,2026 at 15:22:05 UTC from IEEE Xplore. Restrictions apply.

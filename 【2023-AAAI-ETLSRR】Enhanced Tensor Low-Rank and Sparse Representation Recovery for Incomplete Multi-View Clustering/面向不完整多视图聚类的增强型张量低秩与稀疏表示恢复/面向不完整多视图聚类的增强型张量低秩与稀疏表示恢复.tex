@@ -1,0 +1,535 @@
+% !TEX program = xelatex
+% 基于 pdf-to-chinese-latex 技能模板；原文：AAAI-23, pp.11174-11182, DOI 10.1609/aaai.v37i9.26323
+\documentclass[UTF8,twocolumn]{ctexart}
+\usepackage[a4paper,margin=2.5cm]{geometry}
+\usepackage{amsmath,amssymb,amsfonts,amsthm,mathtools}
+\usepackage{graphicx}
+\usepackage{adjustbox}
+\usepackage{booktabs,array,multirow,tabularx}
+\usepackage{algorithm}
+\usepackage{algorithmicx}
+\usepackage{algpseudocode}
+\usepackage[normalem]{ulem}
+\usepackage{float}
+\usepackage{rotating}
+\usepackage[hidelinks]{hyperref}
+
+\graphicspath{{images/}}
+
+\setlength\emergencystretch{6em}
+
+\newcommand{\fitmath}[1]{\adjustbox{max width=\linewidth,center}{$\displaystyle #1$}}
+\newcommand{\fitrow}[1]{\fitmath{\begin{aligned}#1\end{aligned}}}
+
+\newtheorem{definition}{定义}
+\newtheorem{theorem}{定理}
+\newtheorem{proposition}{命题}
+\newtheorem{corollary}{推论}
+\newtheorem{lemma}{引理}
+\newtheorem{assumption}{假设}
+\theoremstyle{remark}
+\newtheorem*{remark}{注}
+
+\title{面向不完整多视图聚类的\\[2pt]增强型张量低秩与稀疏表示恢复}
+\author{\scriptsize Chao Zhang$^1$, Huaxiong Li$^{1*}$, Wei Lv$^1$, \\
+\scriptsize Zizheng Huang$^1$, Yang Gao$^2$, Chunlin Chen$^1$ \\
+\scriptsize $^1$南京大学控制与智能工程系 \\
+\scriptsize $^2$南京大学计算机软件新技术国家重点实验室 \\
+\scriptsize \{chaozhang, weilv, zizhenghuang\}@smail.nju.edu.cn \\
+\scriptsize \{huaxiongli, gaoy, clchen\}@nju.edu.cn}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+\small
+不完整多视图聚类（incomplete multi-view clustering, IMVC）因现实应用中带有缺失视图的多视图数据大量涌现而受到广泛关注。近期方法尝试通过恢复缺失信息来解决 IMVC 问题，但它们通常无法充分挖掘跨视图数据相似性的内在属性与相关性。本文提出一种新的增强型张量低秩与稀疏表示恢复（Enhanced Tensor Low-rank and Sparse Representation Recovery, ETLSRR）方法，将 IMVC 问题重新表述为一个联合的不完整相似度图学习与完整张量表示恢复问题。具体而言，ETLSRR 学习视图内相似度图，并通过堆叠这些图构造一个三阶张量，以探索视图间的相关性。为缓解缺失视图与数据噪声的负面影响，ETLSRR 将张量分解为两部分：稀疏张量与内在张量，分别刻画噪声与潜在的真实数据相似性。该方法同时考虑内在张量的全局低秩特性与局部结构化稀疏特性，从而提升相似度矩阵的判别能力。此外，ETLSRR 没有采用凸的张量核范数，而是引入一种广义非凸张量低秩正则化，以缓解有偏近似问题。在多个数据集上的实验表明，与当前先进方法相比，本文方法具有有效性与优越性。
+\end{abstract}
+
+\section{引言}
+
+在大数据时代，多视图数据在现实应用中十分常见，多视图学习在计算机机器学习与数据挖掘领域受到广泛关注\cite{Han2022,Li2023,Xia2022b,Hassani2020,Zhang2022d}。作为多视图学习最重要的任务之一，多视图聚类（multi-view clustering, MVC）旨在利用跨视图潜在的一致性与互补性信息，将多视图数据划分成不同簇。近年来，研究者提出了许多成功的 MVC 方法\cite{Zhang2017,Peng2019,Wang2019,Chen2020,Tang2020,Pan2021,Xu2022b}，这些方法在所有视图信息均可用的情形下取得了良好的聚类性能。然而在现实场景中，采集到的多视图数据往往因视图缺失而不完整。例如，某些网页同时包含文本、图像和视频，而另一些网页只有文本；在工业监测中，多源数据往往由一组探测器独立采集，可能因探测器故障而不完整。传统 MVC 方法无法处理该问题，不完整多视图聚类（IMVC）因此受到越来越多关注\cite{Zhao2016,Liu2021,Wen2020,Lin2021,Zhang2022a}。
+
+现有 IMVC 方法大致可分为非补全类方法与基于补全的方法。非补全类方法通常从已有数据中学习公共表示或子空间。部分多视图聚类（PVC）通过非负矩阵分解，为对齐样本学习公共表示、为未对齐样本学习私有表示\cite{Li2014}。基于锚点的部分多视图聚类（APMC）从成对样本中选取锚点，并基于锚点捕获成对相似性\cite{Guo2019}。基于一致性二部图的 IMVC（IMVC-CBG）在统一框架中自适应学习潜在锚点与二部图\cite{Wang2022}。与上述忽略缺失视图底层信息的方法不同，基于补全的方法试图填补缺失信息。早期工作直接用零值或平均特征填补缺失视图，在高缺失率下会引入较大误差。近期一些方法尝试挖掘多视图相关性来填补缺失视图\cite{Wen2019,Zhang2022b}。Zhang 等人最近提出一种低秩张量正则化的视图恢复（LATER）方法用于 IMVC\cite{Zhang2022b}，它假设所有视图共享一个潜在表示来恢复缺失视图，并用低秩张量正则化跨视图相关性\cite{Xie2018,Wu2019,Zhang2020}以提升恢复质量。不完整多视图张量谱聚类与缺失视图推断（IMVTSC-MVI）\cite{Wen2021b}用误差矩阵填补缺失视图，并学习带有低秩张量正则化的视图自表达图。
+
+更近期地，部分研究者不再直接补全原始视图，而是在不完整相似度图上执行补全，本质上把缺失数据问题从原始特征空间转移到图空间\cite{Wen2021a,Xia2022a,Wen2020}。例如，基于自适应图补全的方法（AGC-IMC）对所有不完整视图的 kNN 相似度图执行低秩矩阵补全，并学习用于聚类的共识表示\cite{Wen2021a}。Xia 等人将含缺失值的相似度图堆叠成三阶张量，提出基于张量补全的方法（TCIMC），恢复一个完整的低秩张量，并在恢复张量指导下学习公共表示\cite{Xia2022a}。恢复相似度图是解决 IMVC 问题有趣且自然的思路。尽管上述图补全方法取得了良好性能，但仍存在若干局限。一方面，这些方法通常在预定义图（如 kNN 图）上执行补全，将图学习与图恢复分离为两个步骤，使聚类性能对初始图质量敏感。另一方面，这些方法主要关注全局低秩特性，未充分利用图中的局部结构。局部结构刻画了数据间的类内与类间关系，对有效聚类至关重要。此外，多数方法采用凸核范数进行低秩近似，而这只是对秩函数的有偏估计。
+
+为此，本文提出一种新的增强型张量低秩与稀疏表示恢复方法，称为 ETLSRR。ETLSRR 将 IMVC 问题表述为一个联合的不完整图学习与基于张量的完整图恢复问题。图学习与张量恢复被整合进统一框架，彼此协同以提升图质量。由不完整图堆叠而成的含噪张量被分解为稀疏噪声张量与具有低秩、稀疏特性的内在相似度张量。此外，引入广义张量低秩正则化以增强低秩特性。本文主要贡献总结如下：
+
+\begin{itemize}
+  \item ETLSRR 提出了一种新的联合图学习与基于张量的图恢复优化框架，用于解决 IMVC 问题。
+  \item 为缓解噪声负面影响，ETLSRR 采用张量分解显式建模噪声值，并恢复同时具有全局低秩与局部结构稀疏正则化的内在张量。
+  \item ETLSRR 对张量低秩特性引入广义非凸近似，并通过行纤维稀疏正则化考虑局部结构，增强了所学亲和图的判别能力。
+\end{itemize}
+
+\section{符号与预备知识}
+
+我们用粗体小写字母（如 $\mathbf{a}$）表示向量，用大写字母（如 $A$）表示矩阵，用花体字母（如 $\mathcal{A}$）表示张量。对矩阵 $A\in\mathbb R^{n_1\times n_2}$，其 Frobenius 范数、核范数与 $\ell_{2,1}$ 范数分别定义为
+$\|A\|_F=\sqrt{\sum_{ij}a_{ij}^2}$，$\|A\|_*=\sum_i\delta_i(A)$，$\|A\|_{2,1}=\sum_j\sqrt{\sum_i a_{ij}^2}$，
+其中 $a_{ij}$ 是 $A$ 在位置 $(i,j)$ 的元素，$\delta_i(A)$ 是 $A$ 的第 $i$ 个奇异值。对张量 $\mathcal{A}\in\mathbb R^{n_1\times n_2\times n_3}$，其 $\ell_1$ 范数、Frobenius 范数与无穷范数分别定义为 $\|\mathcal{A}\|_1=\sum_{ijk}|a_{ijk}|$，$\|\mathcal{A}\|_F=\sqrt{\sum_{ijk}a_{ijk}^2}$ 与 $\|\mathcal{A}\|_\infty=\max_{ijk}|a_{ijk}|$。$\mathcal{A}(:,:,i)$、$\mathcal{A}(:,i,:)$、$\mathcal{A}(i,:,:)$ 分别表示第 $i$ 个正面切片、侧面切片与水平切片。为方便起见，用 $\mathcal{A}^{(i)}$ 表示 $\mathcal{A}(:,:,i)$。$\mathcal{A}$ 与 $\mathcal{B}$ 的内积为 $\langle \mathcal{A},\mathcal{B}\rangle=\sum_{i=1}^{n_3}\langle \mathcal{A}^{(i)},\mathcal{B}^{(i)}\rangle$。$\hat{\mathcal{A}}$ 表示 $\mathcal{A}$ 沿第三维的快速傅里叶变换（FFT），即 $\hat{\mathcal{A}}=\mathrm{fft}(\mathcal{A},[],3)$，并可由逆 FFT 从 $\hat{\mathcal{A}}$ 恢复 $\mathcal{A}$，即 $\mathcal{A}=\mathrm{ifft}(\hat{\mathcal{A}},[],3)$\cite{Lu2020}。
+
+\begin{definition}[t-SVD\cite{Kilmer2013}]
+对张量 $\mathcal{A}\in\mathbb R^{n_1\times n_2\times n_3}$，其 t-SVD 定义为
+\[
+\mathcal{A}=\mathcal{U}*\mathcal{S}*\mathcal{V}^{\top},
+\]
+其中 $\mathcal{U}\in\mathbb R^{n_1\times n_1\times n_3}$ 与 $\mathcal{V}\in\mathbb R^{n_2\times n_2\times n_3}$ 为正交张量，$\mathcal{S}\in\mathbb R^{n_1\times n_2\times n_3}$ 为 f-对角张量（其正面切片均为对角矩阵），“$*$”表示 t-乘积。
+\end{definition}
+
+基于 t-SVD，张量多秩与张量核范数定义如下。
+
+\begin{definition}[张量多秩\cite{Zhou2018}]
+给定张量 $\mathcal{A}\in\mathbb R^{n_1\times n_2\times n_3}$，其多秩 $\mathrm{rank}_m(\mathcal{A})$ 是一个向量，定义为
+\[
+\fitmath{\mathrm{rank}_m(\mathcal{A})=[\mathrm{rank}(\hat{\mathcal{A}}^{(1)});\ \mathrm{rank}(\hat{\mathcal{A}}^{(2)});\ \ldots;\ \mathrm{rank}(\hat{\mathcal{A}}^{(n_3)})].}
+\]
+\end{definition}
+
+\begin{definition}[张量核范数\cite{Zhou2018}]
+张量核范数是张量多秩 $\ell_1$ 范数的最紧凸松弛，定义为
+\[
+\|\mathcal{A}\|_{\circledast}=\sum_{k=1}^{n_3}\|\hat{\mathcal{A}}^{(k)}\|_*=
+\sum_{i=1}^{\min(n_1,n_2)}\sum_{k=1}^{n_3}\delta_i(\hat{\mathcal{A}}^{(k)}),
+\]
+其中 $\delta_i(\hat{\mathcal{A}}^{(k)})$ 是 $\hat{\mathcal{A}}^{(k)}$ 的第 $i$ 个奇异值。
+\end{definition}
+
+设 $\tilde X=\{\tilde X_v\}_{v=1}^m$ 为具有 $m$ 个视图的不完整多视图数据集，$\tilde X_v\in\mathbb R^{d_v\times n_v}$ 表示第 $v$ 个视图的已有数据矩阵，其中 $d_v$ 为特征维度，$n_v$ 为视图 $v$ 中的样本数。$X=\{X_v\}_{v=1}^m$，其中 $X_v\in\mathbb R^{d_v\times n}$，表示通过填充 $\tilde X$ 中缺失值得到的完整数据集，$n$ 为全部样本数（$n\ge n_v$）。注意，我们的方法并不填充 $\tilde X$，仅为表达方便而使用 $X$。
+
+\section{方法}
+
+恢复缺失信息对 IMVC 至关重要。考虑到由于复杂的类内与类间变化，直接恢复原始缺失特征可能较为困难，我们尝试恢复用于聚类的潜在相似度图，并将 IMVC 问题重新表述为联合的图学习与张量恢复问题。ETLSRR 的整体框架如图~\ref{fig:framework} 所示。
+
+\begin{figure*}[!htbp]
+\centering
+\includegraphics[width=0.95\linewidth]{fig1.png}
+\caption{ETLSRR 的整体框架。}
+\label{fig:framework}
+\end{figure*}
+
+\subsection{模型构建}
+
+基于图的方法近年广受关注，其目标是寻找所有数据点之间的成对相似性\cite{Zhang2017,Chen2020}。基于低秩表示的图学习被广泛采用，其中通常学习一个带核范数正则化的公共图\cite{Zhang2017,Chen2020}。然而，对于不完整多视图数据，由于视图缺失，无法直接获得公共图。处理不完整数据的一种直接策略可表述为
+\begin{equation}\tag{1}\label{eq:c1}
+\fitmath{\min_{\tilde Z_v,E_v}\ \sum_{v=1}^{m}\|\tilde Z_v\|_*+\lambda\phi(E_v)\quad \mathrm{s.t.}\ \tilde X_v=\tilde X_v\tilde Z_v+E_v,}
+\end{equation}
+其中 $\tilde Z_v\in\mathbb R^{n_v\times n_v}$ 是第 $v$ 个视图的相似度图，$E_v\in\mathbb R^{d_v\times n_v}$ 为重构误差，$\phi$ 为估计数据噪声的函数，$\lambda$ 为权衡参数。
+
+由于样本存在视图缺失，每个 $\tilde Z_v$ 都是不完整的，其中与缺失样本相关的相似性未被编码。为有效聚类，有必要通过利用并挖掘所有不完整图来获得完整图。为此，首先定义第 $v$ 个视图的索引矩阵 $H_v\in\mathbb R^{n\times n_v}$ 如下：
+\begin{equation}\tag{2}\label{eq:c2}
+\fitmath{h_{ij}^{v}=\begin{cases}
+1, & \text{第 $i$ 个样本为视图 $v$ 中第 $j$ 个已有样本},\\
+0, & \text{其他}.
+\end{cases}}
+\end{equation}
+$H_v$ 指示视图 $v$ 中缺失样本的位置。于是，完整图 $Z_v\in\mathbb R^{n\times n}$ 可由下式构造：
+\begin{equation}\tag{3}\label{eq:c3}
+Z_v=H_v\tilde Z_v H_v^{\top}.
+\end{equation}
+$Z_v$ 等价于用零填充 $\tilde Z_v$ 中的缺失值，这会引入噪声信息而受到污染。直接使用这些受污染的图进行聚类将导致性能下降。因此，我们期望从这些受污染的图中恢复内在相似度矩阵。
+
+通过将视图特有的图堆叠成三阶张量，基于低秩张量的图学习已被证明能有效探索跨视图的底层相关性\cite{Xie2018,Wu2020,Gao2020}。受此启发，我们首先将 $\{Z_v\}_{v=1}^{m}$ 堆叠成张量 $\mathcal{Z}\in\mathbb R^{n\times m\times n}$（见图~\ref{fig:framework}），然后将内在图学习问题重新表述为张量恢复问题。具体而言，受污染的张量 $\mathcal{Z}$ 可分解为低秩张量 $\mathcal{L}$ 与稀疏噪声张量 $\mathcal{S}$，即 $\mathcal{Z}=\mathcal{L}+\mathcal{S}$。整体模型可描述为
+\begin{equation}\tag{4}\label{eq:c4}
+\fitmath{\min_{\Omega}\ \sum_{v=1}^{m}\|E_v\|_{2,1}+\lambda\|\mathcal{L}\|_{\circledast}+\theta\|\mathcal{S}\|_1}
+\end{equation}
+\begin{equation}\tag{4b}\label{eq:c4b}
+\fitmath{\mathrm{s.t.}\ \tilde X_v=\tilde X_v\tilde Z_v+E_v,\ \mathcal{Z}=\mathcal{L}+\mathcal{S},\quad
+\mathcal{Z}=\Phi\!\left(H_1\tilde Z_1H_1^{\top},\ldots,H_m\tilde Z_mH_m^{\top}\right),}
+\end{equation}
+其中 $\Phi$ 是通过收集所有图来构造三阶张量的算子，$\Omega=\{E_v,\tilde Z_v,\mathcal{Z},\mathcal{L},\mathcal{S}\}$ 为目标变量集合。$\ell_{2,1}$ 范数用于刻画重构误差；内在张量 $\mathcal{L}$ 由常用的张量核范数正则化，该范数编码所有样本（包括每个视图中已有与缺失的样本）之间的真实关系；稀疏噪声张量 $\mathcal{S}$ 刻画由缺失值填充与原始图学习造成的噪声值。根据定义 2，式~\eqref{eq:c4} 中的凸核范数直接对所有核范数求和，等同对待每个奇异值而忽略其不同作用，导致有偏近似\cite{Gao2020}。此外，式~\eqref{eq:c4} 主要关注全局低秩特性，却忽略了图中的局部结构。如图~\ref{fig:framework} 所示，由于局部类内紧致性，恢复张量 $\mathcal{L}$ 的正面切片刻画跨视图的样本级相似性，它们应是结构化稀疏的，即按行稀疏。
+
+为增强恢复张量的低秩特性，我们通过引入一个广义代理来近似张量秩，从而扩展张量核范数：
+\begin{equation}\tag{5}\label{eq:c5}
+\fitmath{\|\mathcal{L}\|_{\gamma,\circledast}=\sum_{i=1}^{\min(n,m)}\sum_{k=1}^{n}\psi_{\gamma}\!\left(\delta_i(\hat{\mathcal{L}}^{(k)})\right),}
+\end{equation}
+其中 $\psi_{\gamma}(\cdot)$ 为带调节参数 $\gamma\in\mathbb R_+$ 的非凸函数。显然，当 $\psi_{\gamma}(\cdot)$ 为凸函数 $\psi_{\gamma}(x)=x$ 时，式~\eqref{eq:c5} 退化为张量核范数。受\cite{Lu2016} 启发，我们定义
+\begin{equation}\tag{6}\label{eq:c6}
+\fitmath{\psi_{\gamma}\!\left(\delta_i(\hat{\mathcal{L}}^{(k)})\right)=1-\exp\!\left(-\frac{\delta_i(\hat{\mathcal{L}}^{(k)})}{\gamma}\right),}
+\end{equation}
+即拉普拉斯函数，它已被广泛用于矩阵低秩非凸代理。
+
+为捕获结构化稀疏特性，我们定义 $\|\mathcal{L}\|_{F_1F}=\sum_{ik}\|\mathcal{L}(i,:,k)\|_2$，其中 $\mathcal{L}(i,:,k)$ 是 mode-2（行）纤维。最小化 $\|\mathcal{L}\|_{F_1F}$ 促使在行纤维层面上稀疏。将非凸低秩与稀疏正则项整合进式~\eqref{eq:c4}，ETLSRR 的目标函数为
+\begin{equation}\tag{7}\label{eq:c7}
+\fitmath{\min_{\Omega}\ \sum_{v=1}^{m}\|E_v\|_{2,1}+\lambda\|\mathcal{L}\|_{\gamma,\circledast}+\mu\|\mathcal{L}\|_{F_1F}+\theta\|\mathcal{S}\|_1}
+\end{equation}
+\begin{equation}\tag{7b}\label{eq:c7b}
+\fitmath{\mathrm{s.t.}\ \tilde X_v=\tilde X_v\tilde Z_v+E_v,\ \mathcal{Z}=\mathcal{L}+\mathcal{S},\quad
+\mathcal{Z}=\Phi\!\left(H_1\tilde Z_1H_1^{\top},\ldots,H_m\tilde Z_mH_m^{\top}\right).}
+\end{equation}
+如我们所见，ETLSRR 联合学习图，并从受污染张量中恢复具有低秩与稀疏正则化的内在张量。一旦获得最优张量 $\mathcal{L}$，即可计算最终的完整相似度矩阵 $Q\in\mathbb R^{n\times n}$：
+\begin{equation}\tag{8}\label{eq:c8}
+\fitmath{Q=\frac{1}{m}\sum_{v=1}^{m}\frac{|L_v|+|L_v|^{\top}}{2},}
+\end{equation}
+其中 $L_v$ 是 $\mathcal{L}$ 中第 $v$ 个图（即第 $v$ 个侧面切片）。随后可在 $Q$ 上执行谱聚类以获得簇\cite{Zhang2017}。
+
+\subsection{优化求解}
+
+ETLSRR 模型可用交替方向乘子法（alternating direction method of multipliers, ADMM）求解\cite{Boyd2011,Zhang2022c}。首先引入两个张量变量 $\mathcal{B}$ 与 $\mathcal{C}$，将原问题重写为
+\begin{equation}\tag{9}\label{eq:c9}
+\fitmath{\min_{\Omega}\ \sum_{v=1}^{m}\|E_v\|_{2,1}+\lambda\|\mathcal{B}\|_{\gamma,\circledast}+\mu\|\mathcal{C}\|_{F_1F}+\theta\|\mathcal{S}\|_1}
+\end{equation}
+\begin{equation}\tag{9b}\label{eq:c9b}
+\fitmath{\mathrm{s.t.}\ X_v=\tilde X_v\tilde Z_v+E_v,\ \mathcal{Z}=\mathcal{L}+\mathcal{S},\ \mathcal{L}=\mathcal{B},\ \mathcal{L}=\mathcal{C},}
+\end{equation}
+\begin{equation}\tag{9b}\label{eq:c9c}
+\fitmath{\mathcal{Z}=\Phi\!\left(H_1\tilde Z_1H_1^{\top},\ldots,H_m\tilde Z_mH_m^{\top}\right).}
+\end{equation}
+问题~\eqref{eq:c9} 的增广拉格朗日函数为
+\begin{equation}\label{eq:lag}
+\fitmath{\begin{aligned}
+\mathcal{L}_{\rho}={}&\sum_{v=1}^{m}\|E_v\|_{2,1}+\lambda\|\mathcal{B}\|_{\gamma,\circledast}
++\theta\|\mathcal{S}\|_1+\mu\|\mathcal{C}\|_{F_1F}\
+&+\langle \tilde X_v-\tilde X_v\tilde Z_v-E_v,Y_v\rangle
++\langle \mathcal{Z}-\mathcal{L}-\mathcal{S},\mathcal{F}_1\rangle
++\langle \mathcal{L}-\mathcal{B},\mathcal{F}_2\rangle+\langle \mathcal{L}-\mathcal{C},\mathcal{F}_3\rangle\
+&+\frac{\rho}{2}\|\mathcal{L}-\mathcal{B}\|_F^2+\frac{\rho}{2}\|\mathcal{L}-\mathcal{C}\|_F^2
++\frac{\rho}{2}\|\tilde X_v-\tilde X_v\tilde Z_v-E_v\|_F^2
++\frac{\rho}{2}\|\mathcal{Z}-\mathcal{L}-\mathcal{S}\|_F^2,\
+\mathrm{s.t.}\quad&\ \mathcal{Z}=\Phi\!\left(H_1\tilde Z_1H_1^{\top},\ldots,H_m\tilde Z_mH_m^{\top}\right).
+\end{aligned}}
+\end{equation}
+其中 $\rho>0$ 为惩罚因子，$Y_v$、$\mathcal{F}_1$、$\mathcal{F}_2$ 与 $\mathcal{F}_3$ 为拉格朗日乘子。随后通过迭代求解相应子问题来更新所有变量。具体而言，在第 $(t+1)$ 次迭代中，依次求解下列问题。
+
+\textbf{步骤 1：}固定其他变量，$\tilde Z_v$ 可更新为
+\begin{equation}\tag{10}\label{eq:c10}
+\fitmath{\tilde Z_v^{t+1}=\arg\min_{\tilde Z_v}\ \|Q_v^{t}-\tilde X_v\tilde Z_v\|_F^2+\|H_v\tilde Z_vH_v^{\top}-P_v^{t}\|_F^2,}
+\end{equation}
+其中 $Q_v^{t}=\tilde X_v-E_v^{t}+Y_v^{t}/\rho_t$，$P_v^{t}=L_v^{t}+S_v^{t}-\mathcal{F}_1^{t}/\rho_t$。令对 $\tilde Z_v$ 的导数为零，可得
+\begin{equation}\tag{11}\label{eq:c11}
+\fitmath{(H_v^{\top}H_v)^{-1}\tilde X_v^{\top}\tilde X_v\tilde Z_v+\tilde Z_vH_v^{\top}H_v=M_v,}
+\end{equation}
+其中 $M_v=(H_v^{\top}H_v)^{-1}\!\left(\tilde X_v^{\top}Q_v^{t}+H_v^{\top}P_v^{t}H_v\right)$。这是一个典型的 Sylvester 方程，可用 Bartels--Stewart 算法求解\cite{Zhang2017}。
+
+\textbf{步骤 2：}$E_v$ 可更新为
+\begin{equation}\tag{12}\label{eq:c12}
+\fitmath{E_v^{t+1}=\arg\min_{E_v}\ \|E_v\|_{2,1}+\frac{\rho_t}{2}\|E_v-J_v^{t+1}\|_F^2,}
+\end{equation}
+其中 $J_v^{t+1}=\tilde X_v-\tilde X_v\tilde Z_v^{t+1}+Y_v^{t}/\rho_t$。最优解可由文献\cite{Liu2013} 中引理 4.1 获得。
+
+\textbf{步骤 3：}$\mathcal{L}$ 可更新为
+\begin{equation}\label{eq:Lupdate}
+\fitmath{\begin{aligned}
+\mathcal{L}^{t+1}={}&\arg\min_{\mathcal{L}}\ \left\|\mathcal{Z}^{t+1}-\mathcal{L}-\mathcal{S}^{t}+\frac{\mathcal{F}_{1,t}}{\rho_t}\right\|_F^2\\
+&+\left\|\mathcal{L}-\mathcal{B}^{t}+\frac{\mathcal{F}_{2,t}}{\rho_t}\right\|_F^2
++\left\|\mathcal{L}-\mathcal{C}^{t}+\frac{\mathcal{F}_{3,t}}{\rho_t}\right\|_F^2 .\notag
+\end{aligned}}
+\end{equation}
+\begin{equation}\tag{13}\label{eq:c13}
+\fitmath{\mathcal{L}^{t+1}=\left(\mathcal{K}+\frac{\mathcal{F}_{1,t}-\mathcal{F}_{2,t}-\mathcal{F}_{3,t}}{\rho_t}\right)\Big/3,}
+\end{equation}
+其中 $\mathcal{K}=\mathcal{Z}^{t+1}-\mathcal{S}^{t}+\mathcal{B}^{t}+\mathcal{C}^{t}$。
+
+\textbf{步骤 4：}$\mathcal{B}$ 可更新为
+\begin{equation}\tag{14}\label{eq:c14}
+\fitmath{\mathcal{B}^{t+1}=\arg\min_{\mathcal{B}}\ \frac{\lambda}{\rho_t}\|\mathcal{B}\|_{\gamma,\circledast}+\frac{1}{2}\|\mathcal{B}-\mathcal{D}^{t+1}\|_F^2,}
+\end{equation}
+其中 $\mathcal{D}^{t+1}=\mathcal{L}^{t+1}+\mathcal{F}_{2,t}/\rho_t$。由于广义张量秩近似的非凸性，难以直接得到闭式解。基于式~\eqref{eq:c5}，将问题~\eqref{eq:c14} 转化为频域中的 $n$ 个分离子问题，第 $k$ 个子问题为
+\begin{equation}\tag{15}\label{eq:c15}
+\fitmath{\hat{\mathcal{B}}^{(k)t+1}=\arg\min_{\hat{\mathcal{B}}^{(k)}}\ \frac{\lambda}{\rho_t}\sum_{i=1}^{m}\psi_{\gamma}\!\left(\delta_i(\hat{\mathcal{B}}^{(k)})\right)+\frac{1}{2}\|\hat{\mathcal{B}}^{(k)}-\hat{\mathcal{D}}^{(k)t+1}\|_F^2.}
+\end{equation}
+由于式~\eqref{eq:c5} 中非凸函数梯度的反单调性以及奇异值的降序排列，有 $0\le\nabla\psi_{\gamma}(\delta_1^{t})\le\nabla\psi_{\gamma}(\delta_2^{t})\le\ldots\le\nabla\psi_{\gamma}(\delta_m^{t})$。于是可得
+\[
+\psi_{\gamma}\!\left(\delta_i(\hat{\mathcal{B}}^{(k)})\right)\le
+\psi_{\gamma}(\delta_i^{t})+\nabla\psi_{\gamma}(\delta_i^{t})\left(\delta_i(\hat{\mathcal{B}}^{(k)})-\delta_i^{t}\right),
+\]
+其中 $\delta_i^{t}$ 表示 $\hat{\mathcal{B}}^{(k)t}$ 的第 $i$ 个奇异值，$\nabla\psi_{\gamma}(\delta_i^{t})$ 为 $\psi_{\gamma}(\hat{\mathcal{B}}^{(k)})$ 在 $\delta_i^{t}$ 处的梯度。利用该不等式，将问题~\eqref{eq:c15} 松弛为
+\begin{equation}\label{eq:relax}
+\fitmath{\begin{aligned}
+\hat{\mathcal{B}}^{(k)t+1}={}&\arg\min_{\hat{\mathcal{B}}^{(k)}}\
+\frac{\lambda}{\rho_t}\sum_{i=1}^{m}\!\left[\psi_{\gamma}(\delta_i^{t})+
+\nabla\psi_{\gamma}(\delta_i^{t})\left(\delta_i(\hat{\mathcal{B}}^{(k)})-\delta_i^{t}\right)\right]
++\frac{1}{2}\|\hat{\mathcal{B}}^{(k)}-\hat{\mathcal{D}}^{(k)t+1}\|_F^2\
+={}&\arg\min_{\hat{\mathcal{B}}^{(k)}}\
+\frac{\lambda}{\rho_t}\sum_{i=1}^{m}\nabla\psi_{\gamma}(\delta_i^{t})\,\delta_i(\hat{\mathcal{B}}^{(k)})
++\frac{1}{2}\|\hat{\mathcal{B}}^{(k)}-\hat{\mathcal{D}}^{(k)t+1}\|_F^2 .
+\end{aligned}}
+\end{equation}
+这可视为一个加权核范数正则化问题。我们用广义加权奇异值阈值算子求解\cite{Lu2015}，即
+\begin{equation}\tag{16}\label{eq:c16}
+\fitmath{\mathcal{B}^{(k)t+1}=U\,H_{\frac{\lambda\nabla\psi_{\gamma}}{\rho_t}}(\Sigma)\,V^{\top},}
+\end{equation}
+其中 $U\Sigma V^{\top}$ 是 $\hat{\mathcal{D}}^{(k)t+1}$ 的 SVD，且
+$H_{\frac{\lambda\nabla\psi_{\gamma}}{\rho_t}}(\Sigma)=\mathrm{diag}\!\left\{\max\!\left(0,\,\Sigma_{i,i}-\lambda\nabla\psi_{\gamma}(\delta_i^{t})/\rho_t\right)\right\}$。
+
+\textbf{步骤 5：}$\mathcal{C}$ 可更新为
+\begin{equation}\tag{17}\label{eq:c17}
+\fitmath{\mathcal{C}^{t+1}=\arg\min_{\mathcal{C}}\ \frac{\mu}{\rho_t}\|\mathcal{C}\|_{F_1F}+\frac{1}{2}\|\mathcal{C}-\mathcal{G}^{t+1}\|_F^2,}
+\end{equation}
+其中 $\mathcal{G}^{t+1}=\mathcal{L}^{t+1}+\mathcal{F}_{3,t}/\rho_t$。最优解可通过对每个行纤维操作获得：
+\begin{equation}\tag{18}\label{eq:c18}
+\fitmath{\mathcal{C}_{(i,:,j)}^{t+1}=\begin{cases}
+\mathcal{G}_{(i,:,j)}^{t+1}\left(1-\dfrac{\mu}{\rho_t\|\mathcal{G}_{(i,:,j)}^{t+1}\|_2}\right), &
+\text{若 }\|\mathcal{G}_{(i,:,j)}^{t+1}\|_2>\mu/\rho_t,\\[2mm]
+0, & \text{其他}.
+\end{cases}}
+\end{equation}
+
+\textbf{步骤 6：}$\mathcal{S}$ 可更新为
+\begin{equation}\tag{19}\label{eq:c19}
+\fitmath{\mathcal{S}^{t+1}=\arg\min_{\mathcal{S}}\ \frac{\theta}{\rho_t}\|\mathcal{S}\|_1+\frac{1}{2}\|\mathcal{S}-\mathcal{Q}^{t+1}\|_F^2,}
+\end{equation}
+其中 $\mathcal{Q}^{t+1}=\mathcal{Z}^{t+1}-\mathcal{L}^{t+1}+\mathcal{F}_{1,t}/\rho_t$。这可用著名的软阈值算子求解\cite{Yang2011}。
+
+\textbf{步骤 7：}拉格朗日乘子与惩罚因子可更新为
+\begin{equation}\tag{20}\label{eq:c20}
+\fitmath{\begin{aligned}
+Y^{(v)t+1}&=Y^{(v)t}+\rho_t\!\left(\tilde X^{(v)}-\tilde X^{(v)}\tilde Z^{(v)t+1}-E^{(v)t+1}\right),\
+\mathcal{F}_{1,t+1}&=\mathcal{F}_{1,t}+\rho_t\!\left(\mathcal{Z}^{t+1}-\mathcal{L}^{t+1}-\mathcal{S}^{t+1}\right),\
+\mathcal{F}_{2,t+1}&=\mathcal{F}_{2,t}+\rho_t\!\left(\mathcal{L}^{t+1}-\mathcal{B}^{t+1}\right),\
+\mathcal{F}_{3,t+1}&=\mathcal{F}_{3,t}+\rho_t\!\left(\mathcal{L}^{t+1}-\mathcal{C}^{t+1}\right),\
+\rho_{t+1}&=\min(\delta\rho_t,\rho_{\max}).
+\end{aligned}}
+\end{equation}
+其中 $\delta$ 与 $\rho_{\max}$ 为参数。当下列条件满足时算法停止：
+\begin{equation}\tag{21}\label{eq:c21}
+\fitmath{\max\!\left\{\|\tilde X_v-\tilde X_v\tilde Z_v^{t+1}-E_v^{t+1}\|_\infty,\ \|\mathcal{Z}^{t+1}-\mathcal{L}^{t+1}-\mathcal{S}^{t+1}\|_\infty,\right.}
+\end{equation}
+\begin{equation}\tag{21b}\label{eq:c21b}
+\fitmath{\left.\|\mathcal{L}^{t+1}-\mathcal{B}^{t+1}\|_\infty,\ \|\mathcal{L}^{t+1}-\mathcal{C}^{t+1}\|_\infty\right\}\le \epsilon.}
+\end{equation}
+算法~\ref{alg:etlsrr} 总结了 ETLSRR 的优化过程。
+
+\begin{algorithm}[!htbp]
+\caption{ETLSRR 算法}
+\label{alg:etlsrr}
+\begin{algorithmic}[1]
+\State \textbf{输入：}数据矩阵 $\{\tilde X_v\}_{v=1}^{m}$，参数 $\lambda,\mu,\theta,\gamma$。
+\State 初始化 $E^{(v)}=0,\ \tilde Z^{(v)}=0,\ Y^{(v)}=0,\ \mathcal{L}=\mathcal{S}=0,\ \mathcal{F}_1=\mathcal{F}_2=\mathcal{F}_3=0,\ \rho=10^{-3},\ \delta=1.3,\ \mu_{\max}=10^{6},\ \epsilon=10^{-5}$。
+\While{未收敛}
+  \State 通过求解式~\eqref{eq:c11} 更新 $\tilde Z_v$；
+  \State 通过求解式~\eqref{eq:c12} 更新 $E_v$；
+  \State 构造 $\mathcal{Z}=\Phi\!\left(H_1\tilde Z_1H_1^{\top},\ldots,H_m\tilde Z_mH_m^{\top}\right)$；
+  \State 通过求解式~\eqref{eq:c13} 更新 $\mathcal{L}$；
+  \State 通过求解式~\eqref{eq:c16} 更新 $\mathcal{B}$；
+  \State 通过式~\eqref{eq:c18} 更新 $\mathcal{C}$；
+  \State 通过求解式~\eqref{eq:c19} 更新 $\mathcal{S}$；
+  \State 通过式~\eqref{eq:c20} 更新拉格朗日乘子与惩罚因子；
+\EndWhile
+\State \textbf{输出：}通过式~\eqref{eq:c8} 计算最终相似度图 $Q$。
+\end{algorithmic}
+\end{algorithm}
+
+\subsection{计算复杂度分析}
+
+在 $\tilde Z_v$ 步骤中，主要时间开销是矩阵求逆与 Sylvester 方程求解。由于索引矩阵 $H_v$ 固定，$(H_v^{\top}H_v)^{-1}$ 可在循环外计算。求解 Sylvester 方程的复杂度为 $O(n^3)$。在 $\mathcal{L}$ 步骤中，主要计算开销是 FFT、逆 FFT 与 SVD。FFT 与逆 FFT 的计算复杂度为 $O(mn^2\log(n)+m^2n^2)$\cite{Wen2021b}，SVD 的复杂度为 $O(m^2n^2)$。由于其他步骤仅包含复杂度低于上述计算的基本矩阵运算，我们忽略其计算开销。因此，若总共迭代 $\tau$ 次，总计算复杂度约为 $O\!\left(\tau\!\left(n^3+mn^2\log(n)+m^2n^2\right)\right)$。
+
+\section{实验}
+
+\subsection{实验设置}
+
+\textbf{数据集。} 采用五个常用数据集：（1）ORL 包含来自 40 个人的 400 张人脸图像，提取强度（intensity）、LBP 与 Gabor 三种特征，维度分别为 4096、3304、6750，作为三个视图。（2）BBCSport 由从 BBC 新闻网站采集的 544 篇文档组成，这些文档属于五个主题标签，包含两个视图，维度分别为 3183 与 3203。（3）RGB-D 数据集包含 1449 张室内场景图像及每张图像的句子描述，视觉视图与文本视图维度分别为 2048 与 300。（4）UCI 包含 2000 张手写数字图像，每张图像有两个视图，维度分别为 240 与 76。（5）Scene\cite{Xie2018} 包含 15 个自然场景类别（含室内与室外环境），共有 4485 张图像和三个视图，维度分别为 1800、1180 与 1240。
+
+\textbf{对比方法。} 采用以下方法作为基线：（1）UEAF\cite{Wen2019}，（2）AGC-IMC\cite{Wen2021a}，（3）IMVTSC-MVI\cite{Wen2021b}，（4）TMBSD\cite{Li2021}，（5）TCIMC\cite{Xia2022a}，（6）IMVC-CBG\cite{Wang2022}，（7）DIMVC\cite{Xu2022a}，其中 DIMVC 为深度 IMVC 方法。对于本文方法，参数 $(\lambda,\mu,\theta)$ 在 ORL、BBCSport 与 RGB-D 上设为 $(10,1,1)$，在 UCI 与 Scene 上设为 $(10,0.1,1)$。式~\eqref{eq:c6} 中的带宽因子 $\gamma$ 为 20。
+
+\textbf{不完整数据构造。} 遵循\cite{Wang2022,Xu2022b} 的做法，以不同缺失率 $p\in\{0.1,0.3,0.5,0.7\}$ 构造不完整数据。例如，当缺失率 $p=0.7$ 时，随机选取 30\% 样本作为完整数据，并随机丢弃其余 70\% 样本的部分视图。
+
+\textbf{评价指标。} 采用聚类准确率（ACC）、归一化互信息（NMI）与调整兰德指数（ARI）作为评价指标。对所有指标而言，数值越高表示性能越好。所有实验运行 10 次并报告平均值。
+
+\subsection{实验结果}
+
+\begin{table*}[!htbp]
+\centering
+\caption{不同方法在五个数据集上的聚类结果（\%）。}
+\label{tab:t1}
+\scriptsize
+\setlength{\tabcolsep}{2.2pt}
+\begin{tabular}{@{}llcccccccccccc@{}}
+\toprule
+\multirow{2}{*}{数据集} & \multirow{2}{*}{方法}
+ & \multicolumn{3}{c}{$p=0.1$} & \multicolumn{3}{c}{$p=0.3$}
+ & \multicolumn{3}{c}{$p=0.5$} & \multicolumn{3}{c}{$p=0.7$}\\
+\cmidrule(lr){3-5}\cmidrule(lr){6-8}\cmidrule(lr){9-11}\cmidrule(lr){12-14}
+ & & ACC & NMI & ARI & ACC & NMI & ARI & ACC & NMI & ARI & ACC & NMI & ARI\\
+\midrule
+\multirow{8}{*}{ORL}
+ & UEAF         & 63.52 & 78.45 & 47.03 & 50.32 & 70.34 & 31.91 & 45.85 & 62.65 & 12.09 & 42.50 & 58.16 & 8.23\\
+ & AGC-IMC      & 74.35 & 86.59 & 64.22 & 74.10 & 84.87 & 62.08 & 62.05 & 76.86 & 47.02 & 56.90 & 73.06 & 40.61\\
+ & IMVTSC-MVI   & 84.13 & 94.40 & 80.26 & 81.67 & 90.86 & 74.26 & 80.83 & 90.95 & 73.64 & 78.67 & 89.44 & 70.54\\
+ & TMBSD        & 96.00 & 98.02 & 95.07 & 94.60 & 97.97 & 92.97 & 92.54 & 96.83 & 89.98 & 91.30 & 96.06 & 87.93\\
+ & TCIMC        & 78.70 & 89.20 & 71.09 & 77.05 & 87.43 & 65.99 & 75.05 & 85.12 & 63.00 & 73.80 & 84.85 & 62.28\\
+ & IMVC-CBG     & 74.02 & 88.42 & 64.43 & 73.00 & 88.50 & 63.88 & 72.68 & 88.42 & 64.01 & 72.15 & 88.04 & 63.58\\
+ & DIMVC        & 63.66 & 82.80 & 46.15 & 55.28 & 76.25 & 37.20 & 42.16 & 63.63 & 27.73 & 36.31 & 55.84 & 17.15\\
+ & Ours         & 96.55 & 98.95 & 96.31 & 96.40 & 98.90 & 96.26 & 95.62 & 98.40 & 94.99 & 95.19 & 98.24 & 94.50\\
+\midrule
+\multirow{8}{*}{BBCSport}
+ & UEAF         & 84.38 & 68.67 & 66.15 & 84.45 & 65.03 & 65.92 & 81.49 & 63.43 & 64.69 & 77.76 & 58.06 & 54.17\\
+ & AGC-IMC      & 86.76 & 78.56 & 77.13 & 84.93 & 73.22 & 74.94 & 85.66 & 72.61 & 74.26 & 83.46 & 68.28 & 69.53\\
+ & IMVTSC-MVI   & 96.27 & 94.46 & 94.45 & 96.08 & 94.40 & 94.23 & 94.92 & 92.37 & 93.32 & 91.17 & 87.29 & 89.54\\
+ & TMBSD        & 94.04 & 85.77 & 87.23 & 92.66 & 84.55 & 82.52 & 91.54 & 84.00 & 80.12 & 88.05 & 83.64 & 73.98\\
+ & TCIMC        & 85.08 & 75.63 & 72.03 & 82.50 & 71.00 & 69.55 & 80.15 & 70.18 & 64.00 & 78.13 & 66.22 & 64.29\\
+ & IMVC-CBG     & 88.60 & 73.14 & 74.57 & 88.10 & 72.35 & 74.17 & 88.11 & 72.23 & 72.21 & 86.03 & 69.18 & 68.18\\
+ & DIMVC        & 87.89 & 79.02 & 75.94 & 78.64 & 70.37 & 66.69 & 74.83 & 53.75 & 51.61 & 68.11 & 42.45 & 38.87\\
+ & Ours         & 99.60 & 98.56 & 99.16 & 99.14 & 97.66 & 98.47 & 99.12 & 96.99 & 97.92 & 97.90 & 93.88 & 94.91\\
+\midrule
+\multirow{8}{*}{RGB-D}
+ & UEAF         & 44.29 & 37.47 & 25.44 & 38.16 & 32.21 & 18.23 & 35.97 & 29.86 & 13.38 & 33.18 & 26.80 & 9.09\\
+ & AGC-IMC      & 43.93 & 33.08 & 23.82 & 40.86 & 28.57 & 19.37 & 35.40 & 25.93 & 15.45 & 31.82 & 23.53 & 13.22\\
+ & IMVTSC-MVI   & 44.28 & 51.06 & 28.12 & 40.60 & 32.16 & 19.37 & 34.74 & 27.43 & 13.58 & 32.62 & 23.14 & 12.67\\
+ & TCIMC        & 49.36 & 42.30 & 32.68 & 41.66 & 35.84 & 20.64 & 38.62 & 33.20 & 16.07 & 34.64 & 30.55 & 10.57\\
+ & TMBSD        & 42.84 & 34.61 & 21.81 & 37.68 & 27.57 & 17.56 & 32.65 & 23.76 & 14.67 & 32.74 & 21.43 & 13.12\\
+ & IMVC-CBG     & 47.73 & 34.84 & 26.38 & 46.72 & 34.15 & 25.66 & 45.69 & 33.96 & 24.56 & 44.81 & 34.05 & 24.33\\
+ & DIMVC        & 41.66 & 37.56 & 23.77 & 38.18 & 30.46 & 19.17 & 31.96 & 22.64 & 14.51 & 28.98 & 17.86 & 10.98\\
+ & Ours         & 60.80 & 60.71 & 47.36 & 60.56 & 58.95 & 46.72 & 60.32 & 57.04 & 45.48 & 58.18 & 56.47 & 43.99\\
+\midrule
+\multirow{8}{*}{UCI}
+ & UEAF         & 87.40 & 78.20 & 74.49 & 68.62 & 62.35 & 50.55 & 56.85 & 51.17 & 32.18 & 43.92 & 41.98 & 17.19\\
+ & AGC-IMC      & 82.70 & 85.81 & 78.44 & 82.85 & 84.94 & 78.10 & 81.85 & 83.57 & 76.74 & 80.20 & 81.23 & 74.23\\
+ & IMVTSC-MVI   & 99.60 & 99.01 & 99.11 & 99.35 & 98.32 & 98.56 & 98.90 & 97.05 & 97.56 & 97.80 & 94.63 & 95.18\\
+ & TMBSD        & 99.15 & 98.00 & 98.13 & 98.98 & 97.60 & 97.77 & 98.05 & 95.85 & 95.72 & 96.11 & 94.41 & 92.24\\
+ & TCIMC        & 81.25 & 82.62 & 75.30 & 73.37 & 78.42 & 69.06 & 68.90 & 74.99 & 60.44 & 48.88 & 45.85 & 22.65\\
+ & IMVC-CBG     & 79.54 & 72.62 & 65.57 & 79.19 & 72.38 & 65.43 & 76.20 & 71.29 & 63.21 & 71.49 & 66.68 & 56.90\\
+ & DIMVC        & 84.65 & 78.67 & 69.82 & 78.87 & 73.84 & 62.59 & 62.95 & 62.94 & 62.49 & 57.43 & 56.23 & 44.00\\
+ & Ours         & 99.80 & 99.45 & 99.56 & 99.68 & 99.11 & 99.38 & 99.65 & 99.06 & 99.22 & 99.42 & 98.46 & 98.73\\
+\midrule
+\multirow{8}{*}{Scene}
+ & UEAF         & 40.15 & 45.07 & 26.06 & 36.07 & 37.49 & 19.98 & 29.96 & 31.21 & 15.12 & 22.99 & 23.89 & 7.97\\
+ & AGC-IMC      & 51.12 & 55.85 & 36.37 & 53.71 & 55.08 & 38.17 & 45.86 & 46.85 & 29.46 & 46.13 & 44.64 & 28.70\\
+ & IMVTSC-MVI   & 76.43 & 77.09 & 67.87 & 66.64 & 64.43 & 52.55 & 59.67 & 56.38 & 41.80 & 52.71 & 49.47 & 31.96\\
+ & TMBSD        & 59.90 & 56.93 & 59.59 & 52.35 & 50.79 & 51.17 & 43.06 & 40.88 & 42.59 & 31.57 & 29.61 & 30.82\\
+ & TCIMC        & 54.83 & 58.88 & 40.63 & 52.12 & 52.41 & 36.85 & 49.53 & 52.69 & 34.06 & 46.37 & 48.14 & 33.25\\
+ & IMVC-CBG     & 51.22 & 48.85 & 33.26 & 51.39 & 48.37 & 32.94 & 50.40 & 48.72 & 32.81 & 50.38 & 49.47 & 33.54\\
+ & DIMVC        & 57.10 & 52.92 & 31.10 & 46.17 & 41.75 & 32.98 & 34.95 & 32.16 & 23.62 & 25.14 & 21.04 & 13.39\\
+ & Ours         & 94.39 & 92.78 & 92.69 & 94.28 & 92.61 & 92.45 & 93.97 & 92.08 & 91.83 & 93.81 & 91.88 & 91.60\\
+\bottomrule
+\end{tabular}
+
+\vspace{1mm}
+\footnotesize 注：表中列出不同方法在五个数据集、四个缺失率与三项指标下的聚类结果（\%），数值越高越好。
+\end{table*}
+
+\textbf{聚类性能。} 表~\ref{tab:t1} 列出了不同方法在五个数据集上、不同缺失率下、三个指标的聚类结果。可以看出：（1）ETLSRR 在所有情形下均取得最佳性能，尤其在 RGB-D 与 Scene 数据集上，本文方法的提升十分显著。这表明本文方法在不完整多视图数据的底层信息挖掘与内在相似度学习方面优于这些方法。（2）随着缺失率升高，所有方法的聚类性能总体下降；但 ETLSRR 对视图缺失表现出一定鲁棒性，当缺失率从 0.3 增至 0.7 时性能下降较小。（3）ETLSRR 优于两种基于图补全的方法 AGC-IMC 与 TCIMC，证明了张量低秩与结构化稀疏正则化联合图学习与恢复的有效性。
+
+\textbf{参数分析。} 在 ETLSRR 模型中，有四个参数 $\lambda$、$\mu$、$\gamma$、$\theta$ 影响聚类性能。为分析参数敏感性，图~\ref{fig:param} 给出了 ETLSRR 在 ORL 上不同参数组合下的 ACC 变化。可以看出，与 $\mu$ 和 $\theta$ 相比，本文方法在某种程度上对 $\lambda$ 和 $\gamma$ 更敏感。然而，这些参数在较宽范围内取值仍能获得满意结果。例如，当 $\mu$ 与 $\lambda$ 取自 $[1,10]$、$\theta$ 取自 $[0.5,2]$、$\gamma$ 取自 $[5,50]$ 时，ETLSRR 均能获得良好性能。
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\linewidth]{fig2.png}
+\caption{缺失率 $p=0.7$ 时 ETLSRR 在 ORL 上不同参数设置下的 ACC 值。}
+\label{fig:param}
+\end{figure}
+
+\textbf{消融研究。} 为评估 ETLSRR 中非凸张量低秩近似与行纤维稀疏性的有效性，我们构造两个变体，即 ETLSRR-E 与 ETLSRR-S。ETLSRR-E 用张量核范数替代非凸张量低秩正则化，ETLSRR-S 去掉张量稀疏正则项（即式~\eqref{eq:c7} 中的第三项）。此外，我们采用另外两种非凸函数——$\ell_p$ 函数与对数函数\cite{Lu2016}——替代式~\eqref{eq:c6} 中的拉普拉斯函数。$\ell_p$ 与对数函数定义为 $\psi_{\ell_p}(x)=x^{p}\ (0<p<1)$ 与 $\psi_{lg}(x)=\log(1+\gamma x)/\log(1+\gamma)$。将采用这两种非凸函数的 ETLSRR 分别记为 ETLSRR-Lp 与 ETLSRR-Lg。图~\ref{fig:ablation} 给出了 ETLSRR 及四个变体在不同缺失率下于 ORL 上的聚类结果。可以看出：（1）ETLSRR 相比 ETLSRR-E 与 ETLSRR-S 均有性能提升，说明非凸近似与结构化稀疏正则化有效。（2）三种基于非凸低秩的方法（ETLSRR、ETLSRR-Lp、ETLSRR-Lg）均优于 ETLSRR-E 并取得极具竞争力的结果，这表明采用合适的非凸松弛可能进一步提升 ETLSRR。
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\linewidth]{fig3.png}
+\caption{不同缺失率下 ETLSRR 在 ORL 上的消融研究结果。}
+\label{fig:ablation}
+\end{figure}
+
+\textbf{可视化。} ETLSRR 从受污染张量 $\mathcal{Z}$ 中恢复内在张量 $\mathcal{L}$ 用于聚类。为展示 ETLSRR 基于张量的图恢复有效性，图~\ref{fig:vis} 给出了 ETLSRR 在 UCI 数据集上学到的亲和图，其中对角块数量等于真实簇数。可以看出，所有图均具有清晰的对角块结构，即使在缺失率较大时也是如此。这些结果证明了本文方法在不完整多视图数据中发现内在相似性的有效性。
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\linewidth]{fig4.png}
+\caption{不同缺失率下 ETLSRR 在 UCI 上恢复图的可视化。}
+\label{fig:vis}
+\end{figure}
+
+\textbf{收敛性。} 图~\ref{fig:conv} 给出了缺失率 $p=0.7$ 时 ORL 上每次迭代的变量误差值与聚类结果，其中变量误差定义为 $ER_1=\max\{\|\tilde X_v-\tilde X_v\tilde Z_v^{t+1}-E_v^{t+1}\|_\infty\}_{v=1}^{m}$，$ER_2=\|\mathcal{Z}-\mathcal{L}-\mathcal{S}\|_\infty$，$ER_3=\|\mathcal{L}-\mathcal{B}\|_\infty$，$ER_4=\|\mathcal{L}-\mathcal{C}\|_\infty$。可以观察到，误差最终收敛到 0，且本文方法在少数几次迭代内即获得稳定的聚类结果，证明了优化算法的收敛性。
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\linewidth]{fig5.png}
+\caption{缺失率 $p=0.7$ 时 ORL 上变量误差与聚类结果随迭代的变化。}
+\label{fig:conv}
+\end{figure}
+
+\section{结论}
+
+本文提出一种新的不完整多视图聚类方法，称为增强型张量低秩与稀疏表示恢复（ETLSRR）。ETLSRR 联合学习不完整相似度图，并恢复刻画潜在数据相似性的内在张量。为消除视图缺失与数据噪声的影响，ETLSRR 将由不完整图堆叠而成的初始张量分解为稀疏噪声张量与内在张量。通过广义非凸函数保证恢复张量的全局张量低秩特性，并捕获其局部稀疏性。实验结果表明，与当前先进方法相比，本文方法具有优越性。本文方法的主要局限是计算复杂度相对较高，未来期望通过学习二部图来提升算法效率。
+
+\section*{致谢}
+
+本工作部分得到国家自然科学基金项目（62176116、62073160、62276136）及江苏省高校自然科学基金项目（20KJA520006）的资助。
+
+\begin{thebibliography}{99}
+
+\bibitem{Boyd2011} Boyd, S. P.; Parikh, N.; Chu, E.; Peleato, B.; and Eckstein, J. 2011. Distributed Optimization and Statistical Learning via the Alternating Direction Method of Multipliers. \emph{Found. Trends Mach. Learn.}, 3(1): 1--122.
+
+\bibitem{Chen2020} Chen, M.; Huang, L.; Wang, C.; and Huang, D. 2020. Multi-view clustering in latent embedding space. In \emph{AAAI}, 3513--3520.
+
+\bibitem{Gao2020} Gao, Q.; Xia, W.; Wan, Z.; Xie, D.; and Zhang, P. 2020. Tensor-SVD Based Graph Learning for Multi-View Subspace Clustering. In \emph{AAAI}, 3930--3937.
+
+\bibitem{Guo2019} Guo, J.; and Ye, J. 2019. Anchors Bring Ease: An Embarrassingly Simple Approach to Partial Multi-View Clustering. In \emph{AAAI}, 118--125.
+
+\bibitem{Han2022} Han, Z.; Zhang, C.; Fu, H.; and Zhou, J. T. 2022. Trusted Multi-View Classification with Dynamic Evidential Fusion. \emph{IEEE TPAMI}.
+
+\bibitem{Hassani2020} Hassani, K.; and Khasahmadi, A. H. 2020. Contrastive multi-view representation learning on graphs. In \emph{ICML}, 4116--4126.
+
+\bibitem{Kilmer2013} Kilmer, M. E.; Braman, K. S.; Hao, N.; and Hoover, R. C. 2013. Third-Order Tensors as Operators on Matrices: A Theoretical and Computational Framework with Applications in Imaging. \emph{SIAM J. Matrix Anal. Appl.}, 34(1): 148--172.
+
+\bibitem{Li2014} Li, S.; Jiang, Y.; and Zhou, Z. 2014. Partial Multi-View Clustering. In \emph{AAAI}, 1968--1974.
+
+\bibitem{Li2021} Li, Z.; Tang, C.; Liu, X.; Zheng, X.; Zhang, W.; and Zhu, E. 2021. Tensor-Based Multi-View Block-Diagonal Structure Diffusion for Clustering Incomplete Multi-View Data. In \emph{ICME}, 1--6.
+
+\bibitem{Li2023} Li, H.; Zhang, C.; Jia, X.; Gao, Y.; and Chen, C. 2023. Adaptive Label Correlation Based Asymmetric Discrete Hashing for Cross-modal Retrieval. \emph{IEEE TKDE}, 35(2): 1185--1199.
+
+\bibitem{Lin2021} Lin, Y.; Gou, Y.; Liu, Z.; Li, B.; Lv, J.; and Peng, X. 2021. COMPLETER: Incomplete Multi-View Clustering via Contrastive Prediction. In \emph{CVPR}, 11174--11183.
+
+\bibitem{Liu2013} Liu, G.; Lin, Z.; Yan, S.; Sun, J.; Yu, Y.; and Ma, Y. 2013. Robust Recovery of Subspace Structures by Low-Rank Representation. \emph{IEEE TPAMI}, 35(1): 171--184.
+
+\bibitem{Liu2021} Liu, X.; Li, M.; Tang, C.; Xia, J.; Xiong, J.; Liu, L.; Kloft, M.; and Zhu, E. 2021. Efficient and Effective Regularized Incomplete Multi-View Clustering. \emph{IEEE TPAMI}, 43(8): 2634--2646.
+
+\bibitem{Lu2015} Lu, C.; Zhu, C.; Xu, C.; Yan, S.; and Lin, Z. 2015. Generalized Singular Value Thresholding. In \emph{AAAI}, 1805--1811.
+
+\bibitem{Lu2016} Lu, C.; Tang, J.; Yan, S.; and Lin, Z. 2016. Nonconvex Nonsmooth Low Rank Minimization via Iteratively Reweighted Nuclear Norm. \emph{IEEE TIP}, 25(2): 829--839.
+
+\bibitem{Lu2020} Lu, C.; Feng, J.; Chen, Y.; Liu, W.; Lin, Z.; and Yan, S. 2020. Tensor Robust Principal Component Analysis with a New Tensor Nuclear Norm. \emph{IEEE TPAMI}, 42(4): 925--938.
+
+\bibitem{Pan2021} Pan, E.; and Kang, Z. 2021. Multi-view Contrastive Graph Clustering. In \emph{NeurIPS}, 2148--2159.
+
+\bibitem{Peng2019} Peng, X.; Huang, Z.; Lv, J.; Zhu, H.; and Zhou, J. T. 2019. COMIC: Multi-view clustering without parameter selection. In \emph{ICML}, volume 97, 5092--5101.
+
+\bibitem{Tang2020} Tang, C.; Liu, X.; Zhu, X.; Zhu, E.; Luo, Z.; Wang, L.; and Gao, W. 2020. CGD: Multi-View Clustering via Cross-View Graph Diffusion. In \emph{AAAI}, 5924--5931.
+
+\bibitem{Wang2019} Wang, S.; Liu, X.; Liu, L.; Tu, W.; Zhu, X.; Liu, J.; Zhou, S.; and Zhu, E. 2019. Multi-view clustering via late fusion alignment maximization. In \emph{IJCAI}, 3778--3784.
+
+\bibitem{Wang2022} Wang, S.; Liu, X.; Zhu, E.; Tang, C.; Liu, J.; Hu, J.; Xia, J.; and Yin, J. 2022. Highly-efficient incomplete large-scale multi-view clustering with consensus bipartite graph. In \emph{CVPR}, 9776--9785.
+
+\bibitem{Wen2019} Wen, J.; Zhang, Z.; Xu, Y.; Zhang, B.; Fei, L.; and Liu, H. 2019. Unified Embedding Alignment with Missing Views Inferring for Incomplete Multi-View Clustering. In \emph{AAAI}, 5393--5400.
+
+\bibitem{Wen2020} Wen, J.; Xu, Y.; and Liu, H. 2020. Incomplete Multiview Spectral Clustering With Adaptive Graph Learning. \emph{IEEE TCYB}, 50(4): 1418--1429.
+
+\bibitem{Wen2020b} Wen, J.; Zhang, Z.; Zhang, Z.; Wu, Z.; Fei, L.; Xu, Y.; and Zhang, B. 2020. DIMC-net: Deep Incomplete Multi-view Clustering Network. In \emph{ACMMM}, 3753--3761.
+
+\bibitem{Wen2021a} Wen, J.; Yan, K.; Zhang, Z.; Xu, Y.; Wang, J.; Fei, L.; and Zhang, B. 2021a. Adaptive Graph Completion Based Incomplete Multi-View Clustering. \emph{IEEE TMM}, 23: 2493--2504.
+
+\bibitem{Wen2021b} Wen, J.; Zhang, Z.; Zhang, Z.; Zhu, L.; Fei, L.; Zhang, B.; and Xu, Y. 2021b. Unified Tensor Framework for Incomplete Multi-view Clustering and Missing-view Inferring. In \emph{AAAI}, 10273--10281.
+
+\bibitem{Wu2019} Wu, J.; Lin, Z.; and Zha, H. 2019. Essential Tensor Learning for Multi-View Spectral Clustering. \emph{IEEE TIP}, 28(12): 5910--5922.
+
+\bibitem{Wu2020} Wu, J.; Xie, X.; Nie, L.; Lin, Z.; and Zha, H. 2020. Unified Graph and Low-Rank Tensor Learning for Multi-View Clustering. In \emph{AAAI}, 6388--6395.
+
+\bibitem{Xia2022a} Xia, W.; Gao, Q.; Wang, Q.; and Gao, X. 2022a. Tensor Completion-Based Incomplete Multiview Clustering. \emph{IEEE TCYB}.
+
+\bibitem{Xia2022b} Xia, W.; Gao, Q.; Wang, Q.; Gao, X.; Ding, C.; and Tao, D. 2022b. Tensorized Bipartite Graph Learning for Multi-View Clustering. \emph{IEEE TPAMI}.
+
+\bibitem{Xie2018} Xie, Y.; Tao, D.; Zhang, W.; Liu, Y.; Zhang, L.; and Qu, Y. 2018. On Unifying Multi-view Self-Representations for Clustering by Tensor Multi-rank Minimization. \emph{IJCV}, 126(11): 1157--1179.
+
+\bibitem{Xu2022a} Xu, J.; Li, C.; Ren, Y.; Peng, L.; Mo, Y.; Shi, X.; and Zhu, X. 2022a. Deep Incomplete Multi-view Clustering via Mining Cluster Complementarity. In \emph{AAAI}, 8761--8769.
+
+\bibitem{Xu2022b} Xu, J.; Tang, H.; Ren, Y.; Peng, L.; Zhu, X.; and He, L. 2022b. Multi-Level Feature Learning for Contrastive Multi-View Clustering. In \emph{CVPR}, 16051--16060.
+
+\bibitem{Yang2011} Yang, J.; and Zhang, Y. 2011. Alternating Direction Algorithms for $\ell_1$-Problems in Compressive Sensing. \emph{SIAM J. Sci. Comput.}, 33(1): 250--278.
+
+\bibitem{Zhang2017} Zhang, C.; Hu, Q.; Fu, H.; Zhu, P.; and Cao, X. 2017. Latent multi-view subspace clustering. In \emph{CVPR}, 4333--4341.
+
+\bibitem{Zhang2020} Zhang, C.; Fu, H.; Wang, J.; Li, W.; Cao, X.; and Hu, Q. 2020. Tensorized Multi-view Subspace Representation Learning. \emph{IJCV}, 128(8): 2344--2361.
+
+\bibitem{Zhang2022a} Zhang, C.; Cui, Y.; Han, Z.; Zhou, J. T.; Fu, H.; and Hu, Q. 2022a. Deep Partial Multi-View Learning. \emph{IEEE TPAMI}, 44(5): 2402--2415.
+
+\bibitem{Zhang2022b} Zhang, C.; Li, H.; Chen, C.; Jia, X.; and Chen, C. 2022b. Low-Rank Tensor Regularized Views Recovery for Incomplete Multiview Clustering. \emph{IEEE TNNLS}.
+
+\bibitem{Zhang2022c} Zhang, C.; Li, H.; Chen, C.; Qian, Y.; and Zhou, X. 2022c. Enhanced Group Sparse Regularized Nonconvex Regression for Face Recognition. \emph{IEEE TPAMI}, 44(5): 2438--2452.
+
+\bibitem{Zhang2022d} Zhang, C.; Li, H.; Gao, Y.; and Chen, C. 2022d. Weakly-Supervised Enhanced Semantic-Aware Hashing for Cross-Modal Retrieval. \emph{IEEE TKDE}.
+
+\bibitem{Zhao2016} Zhao, H.; Liu, H.; and Fu, Y. 2016. Incomplete Multi-Modal Visual Data Grouping. In \emph{IJCAI}, 2392--2398.
+
+\bibitem{Zhou2018} Zhou, P.; Lu, C.; Lin, Z.; and Zhang, C. 2018. Tensor Factorization for Low-Rank Tensor Completion. \emph{IEEE TIP}, 27(3): 1152--1163.
+
+\end{thebibliography}
+
+\end{document}

@@ -1,0 +1,979 @@
+
+========== PAGE 1 ==========
+Scalable Incomplete Multi-View Clustering with Structure
+Alignment
+YiWen SiweiWang∗ KeLiang
+wenyi21@nudt.edu.com wangsiwei13@nudt.edu.com liangke200694@126.com
+NationalUniversityofDefense IntelligentGameandDecisionLab NationalUniversityofDefense
+Technology Beijing,China Technology
+Changsha,China Changsha,China
+WeixuanLiang XinhangWan XinwangLiu∗
+weixuanliang@nudt.edu.cn wanxinhang@nudt.edu.cn xinwangliu@nudt.edu.cn
+NationalUniversityofDefense NationalUniversityofDefense NationalUniversityofDefense
+Technology Technology Technology
+Changsha,China Changsha,China Changsha,China
+SuyuanLiu JiyuanLiu EnZhu
+suyuanliu@nudt.edu.cn liujiyuan13@nudt.edu.cn enzhu@nudt.edu.com
+NationalUniversityofDefense NationalUniversityofDefense NationalUniversityofDefense
+Technology Technology Technology
+Changsha,China Changsha,China Changsha,China
+ABSTRACT Throughanchorgraphconstructioninsteadoffullgraphs,thetime
+Thesuccessofexistingmulti-viewclustering(MVC)reliesonthe andspacecomplexityoftheproposedSIMVC-SAisproventobe
+assumptionthatallviewsarecomplete.However,samplesareusu- linearlycorrelatedwiththenumberofsamples.Extensiveexperi-
+allypartiallyavailableduetodatacorruptionorsensormalfunc- mentsonsevenincompletebenchmarkdatasetsdemonstratethe
+tion,whichraisestheresearchofincompletemulti-viewclustering effectivenessandefficiencyofourproposedmethod.Ourcodeis
+(IMVC).Althoughseveralanchor-basedIMVCmethodshavebeen publiclyavailableathttps://github.com/wy1019/SIMVC-SA.
+proposedtoprocessthelarge-scaleincompletedata,theystillsuffer
+CCSCONCEPTS
+fromthefollowingdrawbacks:i)Mostexistingapproachesneglect
+theinter-viewdiscrepancyandenforcecross-viewrepresentation •Computingmethodologies→Clusteranalysis;•Theoryof
+tobeconsistent,whichwouldcorrupttherepresentationcapability computation→Unsupervisedlearningandclustering.
+ofthemodel;ii)Duetothesamplesdisparitybetweendifferent
+views,thelearnedanchormightbemisaligned,whichwereferred KEYWORDS
+astheAnchor-UnalignedProblemforIncompletedata(AUP-ID).
+anchorgraph,incompletemulti-viewclustering,large-scaleclus-
+Such the AUP-ID would cause inaccurate graph fusion and de-
+tering,multi-viewclustering
+gradesclusteringperformance.Totackletheseissues,wepropose
+anovelincompleteanchorgraphlearningframeworktermedScal- ACMReferenceFormat:
+YiWen,SiweiWang,KeLiang,WeixuanLiang,XinhangWan,Xinwang
+ableIncompleteMulti-ViewClusteringwithStructureAlignment
+Liu,SuyuanLiu,JiyuanLiu,andEnZhu.2023.ScalableIncompleteMulti-
+(SIMVC-SA).Specially,weconstructtheview-specificanchorgraph
+ViewClusteringwithStructureAlignment.InProceedingsofthe31stACM
+tocapturethecomplementaryinformationfromdifferentviews.In
+InternationalConferenceonMultimedia(MM’23),October29–November
+ordertosolvetheAUP-ID,weproposeanovelstructurealignment
+3,2023,Ottawa,ON,Canada.ACM,NewYork,NY,USA,10pages.https:
+module to refine the cross-view anchor correspondence. Mean- //doi.org/10.1145/3581783.3611981
+while,theanchorgraphconstructionandalignmentarejointly
+optimizedinourunifiedframeworktoenhanceclusteringquality. 1 INTRODUCTION
+∗Correspondingauthor Multi-viewdata,whichconsistsoffeaturesextractedfromobjects
+bydifferentsensors,havebeenmassivelygeneratedinrecentyears.
+Permissiontomakedigitalorhardcopiesofallorpartofthisworkforpersonalor
+Multi-modalinformation[21,25,27,35,43,45,67]aboutthedata
+classroomuseisgrantedwithoutfeeprovidedthatcopiesarenotmadeordistributed
+forprofitorcommercialadvantageandthatcopiesbearthisnoticeandthefullcitation cancommonlybeutilizedtoenhancetheexpressiveabilityofthe
+onthefirstpage.Copyrightsforcomponentsofthisworkownedbyothersthanthe model.Forinstance,thesamenewscanbedescribedfromdifferent
+author(s)mustbehonored.Abstractingwithcreditispermitted.Tocopyotherwise,or
+views,i.e.,textualreports[28]andvisualpictures[48,56,72,85].As
+republish,topostonserversortoredistributetolists,requirespriorspecificpermission
+and/orafee.Requestpermissionsfrompermissions@acm.org. anessentialparadigmofmulti-viewlearning,multi-viewclustering
+MM’23,October29–November3,2023,Ottawa,ON,Canada. (MVC)hasdrawnsubstantialattentionbecauseofitspromising
+©2023Copyrightheldbytheowner/author(s).PublicationrightslicensedtoACM.
+capabilitytorevealtheintrinsicdatastructure[2,22].Ingeneral,
+ACMISBN979-8-4007-0108-5/23/10...$15.00
+https://doi.org/10.1145/3581783.3611981 multi-viewclusteringachievesremarkableperformancebylearning
+3202
+guA
+13
+]GL.sc[
+1v14561.8032:viXra
+========== PAGE 2 ==========
+MM’23,October29–November3,2023,Ottawa,ON,Canada. YiWenetal.
+aconsensusrepresentationbyexploringconsistencyamongdiverse Wrong Anchor
+Correspondence
+views[17,53,83].Forinstance,Zhanetal.[79]optimizesthefinal
+consensusgraphbyimposinglow-rankconstraintsandminimizing Anchor #1 Anchor #1
+thediscrepanciesofindividualgraphs.Zhangetal.[81]reconstruct Anchor
+Anchor
+samplesinthelatentspacetoachieveamorepreciseandreliable View 1 Generation Generation View 2
+subspacerepresentation. Anchor #2 Anchor #2
+Althoughnumerousmethodshavebeenproposedtoenhance
+MVCindiverseways,mostofthemassumethatalldataarefully
+Anchor #3 Anchor #3
+available[4,18,19,51,52,57,58,80,82].However,samplesareoften
+partiallyavailableinrealscenariosduetodatacorruptionorsen-
+n n
+sormalfunction.Forinstance,insoftwaretrafficdetection,people
+can’tusealldetectedsoftware,whichleadstotheincompleteness Graph Graph
+ofthesamplesinthecorrespondingview.Thedifferentsample Construction Construction
+Anchor Graph Anchor Graph
+absencebetweenviewsdestroystheoriginalcross-viewalignment Correct Anchor
+Correspondence
+informationandenlargesthedifficultyofexploringconsensusand
+complementaryinformation,causingincompletemulti-viewclus- Incomplete Sample Samples from Different Clusters
+tering(IMVC)achallengingproblem.Totackletheseissues,several Learned Anchor Representation of Different Anchors
+IMVCmethodshavebeenproposedinpreviousliterature.Forin-
+stance,Lietal.[23]learnacommonpotentialrepresentationfrom Figure1:AnexampleillustrationofAUP-ID.Samplesand
+incompletesamplesbynon-negativematrixdecompositionandℓ 1 representationsofdifferentcolorsrepresentsamplesfrom
+regularizationterms.Wenetal.[71]proposeanewregularization differentclustersandrepresentationsofdifferentanchors,
+termtopreservethelocalgeometricstructureandfusetheindivid- respectively.Withdifferentmissingsamplesandrandom
+ualincompletegraph.Althoughremarkablesuccesshasbeenmade, anchorinitialization,theanchorlearnedmaybeunaligned
+thehightimecomplexityhinderstheirapplicationinlarge-scale andleadstoinaccuratecorrespondences.
+scenarios[41].Onepioneerwork,Liuetal.[36]efficientlyreduce
+thealgorithmcomplexitybyutilizingtheanchorgraphtocapture
+theclusteringstructurewithincompleteviews. Meanwhile,aconvergentfive-stepalternativealgorithmisdesigned
+Althoughwidelyappliedinlarge-scaleapplications,theexist- inthispapertotacklethesubsequentoptimizationproblem.We
+inganchor-basedIMVCmethodsstillsufferfromthefollowing summarizethecontributionsasfollows:
+drawbacks:Firstly,mostapproachesneglecttheinter-viewdiscrep- • InordertosolvetheAnchor-UnalignedProblemforIncom-
+ancyandenforcecross-viewrepresentationtobeconsistent,which pleteData,anovelalignmentmoduleisproposedinthispa-
+wouldcorrupttherepresentationcapabilityofthemodel.Secondly, pertocapturetheview-specificstructure.Withtheguidance
+asisshowninFig.1,thesampledistributionofdifferentviews ofstructureinformation,thecross-viewanchorcorrespon-
+mightbebiasedduetotheincompletemulti-viewdata,whichleads dencemappingcanberefinedadequately.
+tothepotentialmisalignmentbetweencross-viewanchors,which • WedesignanovelIMVCapproachtermedScalableIncom-
+wereferredastheAnchor-UnalignedProblemforIncompleteData pleteMulti-ViewClusteringwithStructureAlignment(SIM
+(AUP-ID).SuchAUP-IDwouldresultininaccurategraphfusion VC-SA).Differentfromtheexistingfixedanchorstrategy,
+andsuboptimalclusteringperformance.Thisissueforcomplete SIMVC-SAlearnstheanchorandconstructstherespective
+datahasbeendemonstratedin[12,65]andhasmoresignificant anchorgraphtoenhancetheclusteringperformance.
+implicationsforIMVCduetotheincompletecross-viewalignment • Extensiveexperimentsonsevenincompletebenchmarkdatasets
+information.Besides,tothebestofourknowledge,nogeneralized showtheeffectivenessandefficiencyoftheproposedmethod.
+frameworkforsolvingAUP-IDhasbeenproposedsincegenerating 2 RELATEDWORK
+thecorrectcross-viewanchorcorrespondenceunderincomplete
+2.1 IncompleteMulti-ViewClustering(IMVC)
+scenarioswouldbemoredifficultduetothevarianceofthefeature
+dimensionandavailablesample. Inrealscenarios,samplesareoftenpartiallyavailableduetodata
+Totacklethesechallengingissues,weproposeanovelincom- dropoutandsensorcorruption,whichraisestheincompletemulti-
+pleteanchorgraphlearningframeworktermedScalableIncom- viewclustering(IMVC)study[10,13,31,59,73,74].TheexistingIn-
+pleteMulti-ViewClusteringwithStructureAlignment(SIMVC-SA). completeMuti-ViewClustering(IMVC)approachescanberoughly
+Specifically,weconstructtheincompleteanchorgraphoneach dividedintothreetypes:Non-negativematrixfactorization(NMF)
+view to capture the complementary information from different methods [84], kernel or graph-based methods [8, 49], and deep
+views.InordertoaddresstheAUP-ID,weadoptanovelstructure neuralnetworks[64,68,86].
+alignmentmoduletorefinethecross-viewanchorcorrespondence Ingeneral,NMFjointlydecomposestherawmatrixofeachview
+mappingadequately.Meanwhile,theanchorgraphconstruction intoacoefficientmatrixandabasismatrixandlearnsaconsen-
+andalignmentarejointlyoptimizedinourunifiedframeworkto susmatrixfromthecoefficientmatriceswithagroupofadaptive
+enhanceclusteringquality.Inaddition,throughtheanchorgraph viewweights.Thegraphorkernel-basedIMVCapproachperforms
+constructionratherthanafullpairwisegraph,thetimecomplex- matrixcomplementationandachievesthedesiredclusteringper-
+ityoftheSIMVC-SAiseffectivelyreducedfromO(𝑛3)toO(𝑛𝑚).
+formancebyconstructingconsensusgraphsorkernels[40,54,60].
+========== PAGE 3 ==========
+ScalableIncompleteMulti-ViewClusteringwithStructureAlignment MM’23,October29–November3,2023,Ottawa,ON,Canada.
+Forexample,Wangetal.[62]proposeanovelsimilaritymatrix wouldresultininaccurategraphfusionandsuboptimalclustering
+paddingstrategybasedonmatrixperturbationtheory.Becauseof performance.Inthenextsection,wewillproposeSIMVC-SAto
+thecapacitytoextracthigh-levelinformation,deepneuralnetworks tackletheseissues.
+oftenachievedesirableperformanceforsolvingIMVCproblems
+[32,63,70].Linetal.[33]designadeepIMVCmodelthroughthe 3 METHODS
+unionofrepresentationandcross-viewdatarecovery.
+3.1 ProblemFormulation
+2.2 Graph-basedIMVCMethod Asmentionedbefore,themainchallengeforsolvingAUP-IDis
+thevariationofthefeaturedimensionandavailablesample,which
+Graphstructures[14,16,29,34,42,44,46,61,76–78],whichcan
+resultsintheanchorsfromdifferentviewsbeingunderdifferent
+welldescribetherelationshipsofpairwisedata,arewidelyadopted
+inthefieldofIMVC.Denotingtheindicatorvectorw(𝑣) ∈ R𝑛𝑣 metricspaces,andwecan’tdirectlymeasurethedistanceofcross-
+containingtheindexfor𝑛
+𝑣
+availablesamplesinthe𝑣-thview,we viewanchors.Asaresult,aquestionworthconsidering:howto
+definetheindexmatrixH𝑣 ∈R𝑛×𝑛𝑣 for𝑣-thviewasfollows: effectivelyrefinethecross-viewanchorcorrespondenceun-
+h (𝑣) =
+(cid:40) 1, if𝑤
+𝑗
+(𝑣) =𝑖, der
+A
+t
+n
+h
+i
+e
+nt
+i
+u
+n
+i
+c
+t
+o
+iv
+m
+e
+p
+m
+l
+e
+e
+t
+t
+h
+e
+o
+s
+d
+ce
+[3
+n
+6
+a
+]
+r
+t
+i
+o
+o?
+implicitlyavoidanchorcorrespon-
+𝑖𝑗 0, otherwise. denceistoenforcecross-viewanchorandtherespectivegraph
+whereh
+𝑖
+(
+𝑗
+𝑣) denotestheelementin𝑖-throwand𝑗-thcolumnofH𝑣. tobeconsistent.Whilesuchastrategyoverlookstheinter-view
+Then,X𝑣H𝑣 ∈R𝑑𝑣×𝑛𝑣 denotestheexistingdatamatrixofthe𝑣-th discrepancyandcorruptstherepresentationcapabilityofthemodel.
+Inspiredby[12,65],weconsidersuchprinciple:thecorrespondence
+view.
+probabilityoftheanchorsshouldbehighiftheircorresponding
+Astotheincompletemulti-viewdata,thesubgraphsfromeach
+structureissimilar.Therefore,theoriginalanchorcorrespondence
+viewmayhaveafewblanksintherespectiverowsandcolumns
+problemcanbetransferredtothestructurealignmentproblem,as
+becauseoftheincompletesetting.Takingthisintoaccount,theclas-
+depictedinFig.1.Inthispaper,weintroducethealignmentmatrix
+sicalgraph-basedIMVCparadigms[24,37]couldbemathematically P𝑣thatsatisfiesP⊤ 𝑣P𝑣 =I𝑚toefficientlytackletheproblem.Denot-
+representedintwoparts:
+ingthefusionrepresentationasF,andtheanchorgraphalignment
+m S𝑣 i , n S ∥X𝑣H𝑣−X𝑣H𝑣S𝑣∥2 F +Ψ(cid:0) H𝑣S𝑣H⊤ 𝑣 ,S (cid:1), (1) problemcanbeaddressedasfollow:
+s.t.S𝑣 ≥0, S⊤ 𝑣1=1, S≥0, S⊤1=1 min∥P𝑣Z𝑣−F∥2 𝐹 , s.t. P⊤ 𝑣P𝑣 =I𝑚 , (3)
+whereS𝑣
+∈R𝑛𝑣×𝑛𝑣
+istheview-specificsubgraph,Sindicatesthe
+P𝑣
+similarity among all the samples. The Ψ(·) indicates the graph whereZ𝑣 ∈R𝑚×𝑛 istheview-specificanchorgraph.
+fusionprocess.However,O(cid:0)𝑣𝑛2(cid:1) spacecomplexityandO(cid:0)𝑛3(cid:1) time Moreover,consideringthetraditionalfixedanchorstrategyrelies
+expenditure prevent this category of algorithms from handling onthequalityofanchorsinitializationandintroducesunnecessary
+large-scaleincompletemultiviewtasks[15]. timeoverhead,weadopttheanchorlearningstrategytoenhance
+our clustering performance in this paper. In summary, the pro-
+2.3 Anchor-basedIMVCMethod posedScalableIncompleteMulti-ViewClusteringwithStructure
+AsisshowninEq.(1),themajorityoftheclassicalgraph-based Alignment(SIMVC-SA)canbeformulatedasfollows:
+IMVCmethodsinvolvethefullgraphconstruction,whichmakes
+themsufferfromO(cid:0)𝑛3(cid:1)
+timecomplexity.Totackletheissues,Li ∑︁
+𝑉
+etal.[20],Liuetal.[36]proposetheanchor-basedincompletemulti- min 𝛾 𝑣 2∥X𝑣H𝑣−A𝑣Z𝑣H𝑣∥2 𝐹
+v re ie d w uc c e l d u b st y er m in e g re ( l A y I b M ui V ld C in ). g T t h h e e c re o l m at p io le n x s i h ty ip o b f e A tw IM ee V n C re i p s r e e ff se e n ct t i a v t e iv ly e { 𝜸 Z ,{ 𝑣 A }𝑉 𝑣 𝑣 = } 1 𝑉 𝑣 ,P =1 ,F , 𝑣=1
+𝑉 𝑉
+a
+fo
+n
+r
+c
+m
+ho
+u
+r
+la
+s
+t
+a
+e
+n
+d
+d
+a
+s
+s
+a
+f
+m
+ol
+p
+lo
+le
+w
+s
+s
+[
+:
+11].TheclassicalAIMVCframeworkcanbe +𝜆 ∑︁ ∥P𝑣Z𝑣−F∥2
+𝐹
++𝜇 ∑︁ ∥Z𝑣∥2
+𝐹
+(4)
+𝑣=1 𝑣=1
+m
+Z
+in∥X𝑣H𝑣−A𝑣ZH𝑣∥2 F +Ω(Z),
+(2)
+s.t.𝜸 ⊤1=1,A⊤ 𝑣A𝑣 =I𝑚 ,P⊤ 𝑣P𝑣 =I𝑚 ,Z𝑣 ≥0,
+s.t.Z≥0, Z⊤1=1, Z⊤ 𝑣1𝑚 =1𝑛 ,FF⊤=I𝑚 ,
+whereA𝑝 ∈R𝑑𝑣×𝑚 denotestheanchormatrixfromthe𝑣-thview, whereZ𝑣H𝑣 canbeconsideredasthesimilaritiesbetween𝑚an-
+Zistheconsistentanchorgraph,𝑚isthenumberofanchors,and chorsand𝑛 𝑣 availablesamplesofthe𝑣-thview.Forthesakeof
+Ωistheregularizationterm. makingthelearnedanchorsA𝑣 andconsistentrepresentationF
+Onthebasisoftheaboveparadigm,manymethodsadoptdiffer- morediscriminative,weimposeorthogonalconstraintsintothem
+entregularizationtermstoenhanceclusteringperformance[7,36]. thatA⊤ 𝑣A𝑣 =I𝑚 ,FF⊤=I𝑚.ThelearnedbipartitegraphZ𝑣 should
+However,mostexistingapproachesoverlooktheinter-viewdis- satisfyZ𝑣 ≥0andZ⊤ 𝑣1=1.The𝜸 ∈R𝑉 capturestheweightcontri-
+crepancyandenforcecross-viewrepresentationtobeconsistent, butionofeverysingleviewtoall.𝜆isthetrade-offtobalancingthe
+whichwouldcorrupttherepresentationcapabilityofthemodel. influencebetweenanchorgraphgenerationandalignmentterm.𝜇
+Moreover,thepotentialAnchor-UnalignedProblemforIncomplete isthehyperparameteroftheregularizationterm.Theframework
+Datahasnotbeendiscussedinpreviousresearch.SuchAUP-ID ofourSIMVC-SAisshowninFig.2.
+========== PAGE 4 ==========
+MM’23,October29–November3,2023,Ottawa,ON,Canada. YiWenetal.
+Traditional anchor-based IMVC methods Our Method SIMVC-SA
+View 1 Anchor View 1 Anchor
+Generation Generation
+Alignment Matrix
+Refine Refine
+Guidance
+n n Refine
+Consistent
+Graph m n Representation Graph m
+Construction
+F
+usi o Construction
+View-Specific Structure
+View 2
+Con
+G
+s
+r
+t
+a
+ru
+p
+c
+h
+t ion Str
+uct
+ur e View 2
+Con
+G
+s
+r
+t
+a
+ru
+p
+c
+h
+t ion
+Anchor Graph Fusion
+Re
+C
+p
+o
+re
+n
+s
+s
+e
+is
+n
+t
+t
+e
+a
+n
+t
+t
+ion
+m m
+n n
+Refine Refine Guidance Refine
+Alignment Matrix
+Anchor Anchor
+Generation Generation
+Incomplete Sample Complete Sample Learned Anchor Incomplete Representation Complete Representation Novel Module
+Figure2:Theframeworkoftraditionalanchor-basedIMVCmethods(left)andtheproposedSIMVC-SA(right).Differentfrom
+traditionalIMVCmethods,theproposedSIMVC-SAproposesanovelstructurealignmentmoduleandadoptstheanchor
+learningstrategytoefficientlyenhancetheclusteringperformance.
+Although the Eq.(4) appears to be simple, we emphasize the Hadamardproduct.Withthistransformation,thespacecomplexity
+superiorityofSIMVC-SAasfollows: dropsfromO(𝑣𝑛2)toO(𝑑𝑛).
+𝑉 𝑉
+(1) Joint Optimization Model. Unlike the existing two-stage 3.2.1 OptimizationofAnchorMatrices{A𝑣} 𝑣=1 . When{Z𝑣} 𝑣=1 ,
+𝑉 𝑉
+"aligning then clustering" strategy [65], we propose a joint {P𝑣} 𝑣=1 ,𝜸 andFarefixed,theoptimizationfor {A𝑣} 𝑣=1 canbe
+alignment-clusteringframeworkwheretheconsistentrepresen- writtenasfollows:
+tationFandthealignmentmatrixP𝑣 canbejointoptimizedto
+∑︁
+𝑉
+enhancethefinalclusteringperformanceinourmodel. min 𝛾 𝑣 2∥X𝑣H𝑣−A𝑣Z𝑣H𝑣∥2 𝐹 ,
+(2) FlexibleModelwithNoReferenceView.Differentfromthe {A𝑣}𝑉 𝑣=1𝑣=1 (5)
+FMVACC[65],whichselectsthefirstviewforreference(all s.t. A⊤ 𝑣A𝑣 =I𝑚 .
+viewsaligntothefirstview)andMvCLN[75]iterativelyselects
+Considering the optimization of each A𝑣 is independent of the
+the reference view, we set a consistent representation F for
+correspondingview.Therefore,weextendtheFrobeniusnormwith
+alignmentandoptimizeitadaptivelyinourmodewhichavoids
+tracesandremovetheirrelevantitem,Eq.(5)canbeformulatedas:
+catastrophicperformancedegradationwhenthereferenceview
+haspoorquality[6,30].
+(3) SoftAlignmentCorrespondence.Thestrictone-to-onemap-
+maxTr (cid:0) A⊤ 𝑣M𝑣 (cid:1), s.t.A⊤ 𝑣A𝑣 =I𝑚 , (6)
+A𝑣
+pingproposedin[65]neglectstherelationshipbetweenthe whereM𝑣 =X𝑣H𝑣H⊤ 𝑣Z⊤ 𝑣 = (X𝑣 ⊙R𝑣)Z⊤ 𝑣.Accordingto[66],the
+differentanchorsandbringshighertimeexpenses.Besides,it optimalsolutionforA𝑣 isU𝑚V𝑚 ⊤,whereU𝑚 andV𝑚 representthe
+istooharshandunreasonabletocompletelypushawaythedif- matriceswhichcomprisethefirst𝑚leftsingularvectorsandright
+ferentanchors.RecentworkCLIP[5]alsonoticedthisproblem.
+singularvectorsofM𝑣,correspondingly.Theirtimeoverheadis
+I t n oa th n e o p r r th op og o o se n d al m c e o t n h s o tr d a , i w nt e t r o el a a c x hi t e h v e e o a ri s g o i f n t a a l s s s t i r g i n ct m c e o n n t st w ra h i i n le t O(𝑛𝑚𝑑+𝑚2𝑑)toobtainalltheoptimal{A𝑣} 𝑉 𝑣=1 ,where𝑑 =(cid:205)𝑉 𝑣=1 𝑑 𝑣.
+effectivelyreducingthetimecomplexityofthealignment. 3.2.2 Optimization of Anchor Graphs {Z𝑣} 𝑉 𝑣=1 . When {A𝑣} 𝑉 𝑣=1 ,
+𝑉 𝑉
+{P𝑣} 𝑣=1 ,𝜸 and F are fixed, the optimization of {Z𝑣} 𝑣=1 can be
+writtenasfollows:
+3.2 Optimization
+𝑉
+TheoptimizationprobleminEq.(4)isanon-convexproblemwhen min ∑︁ 𝛾 𝑣 2∥X𝑣H𝑣−A𝑣Z𝑣H𝑣∥2 𝐹
+takingallvariablesintoaccount.Tosolvethisprobleminthesec- {Z𝑣}𝑉
+𝑣=1𝑣=1
+tion,wedevelopaniterativeoptimizationalgorithmtoaddress
+i
+h
+t
+a
+.
+v
+F
+e
+or
+th
+t
+a
+h
+t
+e
+X
+s
+𝑣
+a
+H
+ke
+𝑣H
+o
+⊤ 𝑣
+f s
+=
+imp
+X
+l
+𝑣
+ify
+⊙
+in
+R
+g
+𝑣,
+th
+w
+e
+h
+o
+e
+p
+re
+tim
+R𝑣
+iza
+=
+tio
+1
+n
+𝑑𝑣
+p
+r
+r
+(
+o
+𝑣)
+ce
+∈
+du
+R
+re
+𝑑
+,
+𝑣
+w
+×𝑛
+e
+,
++𝜆 ∑︁
+𝑣
+𝑉
+=1
+∥P𝑣Z𝑣−F∥2
+𝐹
++𝜇 ∑︁
+𝑣
+𝑉
+=1
+∥Z𝑣∥2
+𝐹
+, (7)
+r(𝑣) = [𝑟 1 (𝑣),···,𝑟 𝑛 (𝑣) ],where𝑟 𝑖 (𝑣) =(cid:205)𝑛 𝑗= 𝑣 1 H 𝑖 ( 𝑗 𝑣) ,⊙representsthe s.t. Z𝑣 ≥0,Z⊤ 𝑣1𝑚 =1𝑛 .
+========== PAGE 5 ==========
+ScalableIncompleteMulti-ViewClusteringwithStructureAlignment MM’23,October29–November3,2023,Ottawa,ON,Canada.
+Algorithm 1 Scalable Incomplete Multi-View Clustering with Table1:IncompeteMultiviewDatasetsinourExperments
+StructureAlignment(SIMVC-SA)
+Dataset Size Clusters Views Dimensionality
+Input:
+𝑣viewsincompletedataset{X𝑣}𝑉
+𝑣=1
+,themissingindex{H𝑣}𝑉
+𝑣=1 , ORL 400 40 3 4096/3304/6750
+andthenumberofcluster𝑘.
+1:
+Initialize{Z𝑣}𝑉
+𝑣=1
+,{P𝑣}𝑉
+𝑣=1 ,𝜸.
+Pro
+B
+t
+D
+ei
+G
+nF
+P
+old
+2
+6
+5
+9
+0
+4
+0
+2
+5
+7 1
+3
+2 27
+1
+/2
+0
+7
+0
+/
+0
+.
+/
+..
+5
+/
+0
+2
+0
+7
+/
+/
+2
+2
+5
+7
+0
+/27
+2: repeat
+3:
+Obtain{A𝑣}𝑉
+𝑣=1 withEq.(5).
+SUNRGBD 10335 45 2 4096/4096
+4: ObtainFwithEq.(10). NUSWIDEOBJ 30000 31 5 65/226/145/74/129
+5: Obtain{Z𝑣}𝑉 𝑣=1 withEq.(7). Cifar10 50000 10 3 512/2048/1024
+6: Obtain{P𝑣}𝑉 𝑣=1 withEq.(11). MNIST 60000 10 3 342/1024/64
+7: Obtain𝜸withEq.(12).
+8: untilconverged 3.2.4 OptimizationofAlignmentMatrices{P𝑣} 𝑉 𝑣=1 . When{A𝑣} 𝑉 𝑣=1 ,
+9: ObtainUbyperformingSVDonF 𝑉 𝑉
+Output: Performk-meansonUtoobtaindiscretelabels. {Z𝑣} 𝑣=1 ,𝜸 andFarefixed,theoptimizationfor {P𝑣} 𝑣=1 canbe
+writtenasfollows:
+maxTr (cid:0) P⊤ 𝑣W𝑣 (cid:1), s.t.P⊤ 𝑣P𝑣 =I𝑚 , (11)
+P𝑣
+Byremovingtheirrelevantitems,theEq.(7)canberewritedas:
+(cid:16) (cid:16) (cid:17)(cid:17)
+whereW𝑣 =FZ⊤ 𝑣,SimilartoEq.(10),thisproblemcanbeefficiently
+minTr Z⊤ 𝑣Z𝑣 𝛾 𝑣 2H𝑣H⊤ 𝑣 +(𝜆+𝜇)I solvedbyrank-ktruncatedSVD.
+Z𝑣
+−2Tr (cid:16) Z⊤ 𝑣 (cid:16) 𝛾 𝑣 2A⊤ 𝑣X𝑣H𝑣H⊤ 𝑣 +𝜆P⊤ 𝑣F (cid:17)(cid:17) (8) 3.2.5 𝑉 Optimization of View Weight𝜸. When {A𝑣} 𝑉 𝑣=1 , {P𝑣} 𝑉 𝑣=1 ,
+s.t. Z𝑣 ≥0, Z⊤ 𝑣1𝑚 =1𝑛 , a { s Z𝑣 fo } l 𝑣 l = o 1 w a s: nd Z are fixed, the optimization for𝜸 can be written
+withX𝑣H𝑣H𝑣 ⊤=X𝑣⊙R𝑣.Denotingz ( 𝑗 𝑣) asthe𝑗-thcolumnvector min ∑︁ 𝑉 𝛾 𝑣 2𝜏 𝑣 , s.t.𝜸 ⊤1𝑉 =1,𝜸 ≥0, (12)
+ofZ𝑣,wehave 𝜸 𝑣=1
+m z(
+𝑗
+𝑣 in ) 2 1(cid:13) (cid:13) (cid:13) z ( 𝑗 𝑣) −f 𝑗 (𝑣) (cid:13) (cid:13) (cid:13) 2 𝐹 , s.t.z ( 𝑗 𝑣) ≥0,z ( 𝑗 𝑣)⊤ 1𝑚 =1, (9) w th h e e v r i e ew 𝜏 𝑣 w = e ∥ ig X h 𝑣 t H 𝜸 𝑣 c − an A b 𝑣 e Z𝑣 a H cq 𝑣 u ∥ i 2 𝐹 re .
+1
+d B
+/
+y
+𝜏
+b
+𝑣
+y Cauchy–Schwarzinequality,
+w
+m
+h
+en
+er
+t
+e
+of
+f 𝑖 (
+t
+𝑗 𝑣
+h
+)
+e
+=
+𝑖-t
+𝛾
+h
+𝑣 2
+r
+[
+o
+A
+w
+⊤ 𝑣(
+a
+X 𝛾
+n
+𝑣 𝑣2
+d
+⊙ 𝑟 R
+𝑗
+(
+𝑗
+𝑣 𝑣
+-
+) )
+t
++ ]
+h
+𝜆 𝑖 + 𝑗
+c
++ 𝜇
+o
+𝜆
+l
+[
+u
+P
+m
+⊤ 𝑣F
+n
+] 𝑖
+o
+𝑗
+f
+,
+P
+(cid:2)
+⊤ 𝑣
+P⊤ 𝑣
+F.
+F (cid:3) 𝑖𝑗 denotestheele-
+ItconsumesO(𝑛𝑚𝑑)t
+𝛾
+i
+𝑣
+m
+=
+e.
+(cid:205)
+Al
+𝑉 𝑣
+g
+=
+o
+1
+r
+1
+it
+/
+h
+𝜏
+m
+𝑣 .
+1summarisestheen
+(
+t
+1
+ir
+3
+e
+)
+optimizationprocedureforaddressingEq.(4).
+WewritetheLagrangianfunctionofEq.(9)as
+L (cid:16) z ( 𝑗 𝑣),𝛼𝑗,𝜼𝑗 (cid:17) = 2 1(cid:13) (cid:13) (cid:13) z ( 𝑗 𝑣) −f𝑗 (𝑣) (cid:13) (cid:13) (cid:13) 2 𝐹 −𝛼𝑗 (cid:16) z ( 𝑗 𝑣)⊤ 1𝑚−1 (cid:17) −𝜼⊤ 𝑗z𝑗 (𝑣), 3.3 Discussions
+3.3.1 Convergence. Astheiterationsproceed,fivevariablesofthe
+where𝛼 𝑗 and𝜼𝑗 represent the respective Lagrange multipliers.
+aboveoptimizationprocedurewillbeseparatelyaddressed.Aseach
+TheirKahn-Kuhn-Tucker(KKT)conditionscanwriteas
+sub-optimizationproblemreachestheglobaloptimum,theobjective
+(cid:40) z (
+𝑗
+𝑣) −f
+𝑗
+(𝑣) −𝛼 𝑗1𝑚−𝜼𝑗 =0, valuemonotonicallydecreasesuntiltheconvergenceconditionis
+𝜼𝑗 ⊙z ( 𝑗 𝑣) =0. a b t o t u a n in d e a d ry [1 o ] f .F th u e rt o h b e j r e m ct o iv re e , f b u e n c c a t u io s n ei i t s i z s e e ro as , y ou to rp p r r o o p v o e s t e h d at SI t M he V l C ow -S e A r
+(𝑣)⊤ canconvergetothelocaloptimum.
+Togetherwithz
+𝑗
+1𝑚 =1,wecanderivetheequationbelow:
+z ( 𝑗 𝑣) =max (cid:16) f 𝑗 (𝑣) +𝛼 𝑗1𝑚 ,0 (cid:17) , 3 p . o 3 s .2 edo T f im fiv e e C o o p m tim pl i e z x a i t t i y o . n T p h r e oc ti e m ss e es o , v a e s rh p e re a v d io o u f s S ly IM m V e C n - t S io A ne is d. c T om he -
+w tim he e re co 𝛼 m 𝑗 p c l o e u x l i d ty b o e f a o d p d t r i e m ss iz e i d ng by {Z N 𝑣 e } w 𝑉 𝑣= to 1 n i ’ s s O m ( e 𝑛 t 𝑚 ho 𝑑 d ). effectively.The t d { i P a m t 𝑣 i e } n 𝑉 𝑣 g o = v 1 { e , Z r it 𝑣 h c } e o 𝑉 𝑣 a = s d t 1 s o a O f n ( u d ( p 𝜸 𝑛 d 𝑚 a n 2 t e i + e n 𝑚 d g 3 O { ) A 𝑉 (𝑛 𝑣 ) 𝑚 } f 𝑉 𝑣 o 𝑑 = r 1 ) a . l i W l s c O o h l e u (cid:0) n 𝑛 m 𝑚 a n n 𝑑 s a . + l T y h 𝑚 ti e c 2 a t 𝑑 i l m (cid:1) ly . e W o o b v h t e a e r i n h n e i u n a p g d -
+3.2.3 OptimizationofConsistentRepresentationF. When{A𝑣} 𝑉 𝑣=1 , ofcalculatingFisO(𝑛𝑚2𝑉).Asaresult,thetotaltimeoverhead
+{P𝑣} 𝑉 𝑣=1 , {Z𝑣} 𝑉 𝑣=1 and𝜸 arefixed,theoptimizationforZcanbe oftheoptimizationprocedureisO(cid:0)𝑛(cid:0)𝑚𝑑+𝑚2𝑉(cid:1)+𝑚3𝑉 +𝑚2𝑑(cid:1) .
+writtenasfollows:
+Consequently,thecomputationalcomplexityofSIMVC-SAisO(𝑛),
+whichislinearlyrelatedtothenumberofsamples.
+maxTr(FQ), s.t.FF⊤=I𝑚 , (10)
+F
+4 EXPERIMENT
+w 𝚺 𝑚 he a re nd Q 𝚿 = 𝑚 (cid:205) i 𝑉 𝑣 n = d 1 ic Z a ⊤ 𝑣 te P⊤ 𝑣 th , e th m e a o t p ri t c im es a w ls h o i l c u h ti c o o n m o p f r F is i e s𝚿 th 𝑚 e 𝚺 fi 𝑚 ⊤ rs , t w 𝑚 h l e e r f e t 4.1 Datasets
+singularvectorsandthefirst𝑚rightsingularvectorsofW𝑣,corre- Seven wide-used datasets are adopted to evaluate the effective-
+spondingly.ItcostsO(𝑛𝑚2𝑉)time. nessoftheproposedalgorithm,includingORL,ProteinFold,BDGP,
+========== PAGE 6 ==========
+MM’23,October29–November3,2023,Ottawa,ON,Canada. YiWenetal.
+Table2:EmpiricalevaluationandcomparisonofSIMVC-SAwithtwelvebaselinemethodsonsevenbenchmarkdatasets.
+Methods BSV MIC MKKM-IK AWP DAIMC APMC UEAF MKKM-IK-MKC EEIMVC FLSD V3H FIMVC-VIA Proposed
+ACC(%)
+ORL 24.32±0.89 37.56±1.66 59.80±2.44 68.69±0.00 68.03±2.32 65.58±1.91 60.25±2.50 64.95±2.62 73.24±2.54 48.09±1.85 67.03±1.45 76.36±2.79 76.06±2.36
+ProteinFold 22.25±0.53 15.99±0.78 26.03±1.06 28.00±0.00 28.65±1.65 N/A 28.72±1.53 17.99±0.83 27.75±1.67 25.98±1.33 17.33±0.48 28.15±1.26 30.17±1.23
+BDGP 34.96±1.06 25.37±0.61 32.17±0.24 23.62±0.00 28.12±0.01 28.12±0.01 44.88±0.02 40.77±0.20 44.00±0.05 42.96±0.03 43.63±0.75 39.84±0.16 48.11±0.21
+SUNRGBD 6.14±0.08 14.61±0.54 11.35±0.31 17.01±0.00 17.03±0.65 17.34±0.57 15.35±0.41 16.81±0.49 16.74±0.49 14.42±0.34 N/A 16.88±0.48 17.18±0.48
+NUSWIDEOBJ 12.05±0.03 N/A N/A N/A 13.79±0.37 N/A N/A N/A 12.73±0.16 N/A N/A 12.96±0.12 15.40±0.32
+Cifar10 N/A N/A N/A N/A 95.81±0.45 N/A N/A N/A N/A N/A N/A 96.16±0.00 96.32±0.22
+MNIST N/A N/A N/A N/A 97.57±0.31 N/A N/A N/A N/A N/A N/A 98.16±0.01 98.40±0.04
+NMI(%)
+ORL 48.49±0.90 56.44±1.00 75.95±1.33 83.79±0.00 82.89±1.06 80.20±0.82 76.16±1.25 79.76±1.41 85.37±1.32 67.91±1.28 81.05±0.61 88.08±1.31 87.53±1.25
+ProteinFold 27.60±0.59 16.64±1.02 33.70±0.84 36.17±0.00 37.67±1.08 N/A 38.18±0.88 24.88±0.84 36.03±0.98 35.66±0.79 22.75±0.53 36.22±0.96 37.72±0.98
+BDGP 12.88±0.94 4.47±0.70 7.41±0.16 4.68±0.00 8.68±0.01 8.68±0.01 23.55±0.04 16.35±0.13 19.91±0.09 18.95±0.06 24.15±0.40 15.11±0.10 23.67±0.14
+SUNRGBD 3.27±0.08 21.27±0.35 15.27±0.25 23.60±0.00 21.53±0.43 22.46±0.25 21.72±0.22 20.48±0.28 20.84±0.28 20.82±0.17 N/A 21.48±0.33 22.52±0.23
+NUSWIDEOBJ 2.68±0.03 N/A N/A N/A 11.70±0.36 N/A N/A N/A 10.31±0.16 N/A N/A 10.27±0.07 11.78±0.11
+Cifar10 N/A N/A N/A N/A 90.47±0.35 N/A N/A N/A N/A N/A N/A 91.18±0.00 91.21±0.18
+MNIST N/A N/A N/A N/A 93.89±0.53 N/A N/A N/A N/A N/A N/A 95.76±0.02 95.58±0.00
+Purity(%)
+ORL 26.80±0.92 40.81±1.40 62.79±2.11 70.42±0.00 71.82±1.79 69.24±1.48 63.90±1.90 67.68±2.34 76.09±2.19 50.88±1.72 70.22±1.09 78.59±2.29 78.79±2.08
+ProteinFold 25.89±0.60 19.78±0.84 30.91±1.04 31.97±0.00 34.99±1.54 N/A 35.47±1.16 22.73±0.87 33.13±1.30 32.82±0.97 22.24±0.51 33.67±1.12 35.97±1.14
+BDGP 36.75±0.89 25.67±0.59 33.42±0.18 24.02±0.00 28.46±0.01 28.46±0.01 45.92±0.01 41.10±0.13 46.40±0.05 44.41±0.03 45.38±0.50 40.12±0.15 49.05±0.19
+SUNRGBD 13.06±0.16 32.36±0.59 27.06±0.45 37.56±0.00 34.39±0.59 33.19±0.47 33.37±0.48 32.92±0.50 33.58±0.48 32.41±0.39 N/A 34.34±0.61 34.51±0.51
+NUSWIDEOBJ 13.72±0.04 N/A N/A N/A 23.41±0.63 N/A N/A N/A 21.83±0.21 N/A N/A 21.97±0.12 23.71±0.27
+Cifar10 N/A N/A N/A N/A 95.81±0.45 N/A N/A N/A N/A N/A N/A 96.23±0.00 96.29±0.25
+MNIST N/A N/A N/A N/A 97.57±0.31 N/A N/A N/A N/A N/A N/A 98.24±0.02 98.42±0.05
+Fscore(%)
+ORL 9.01±0.69 17.30±1.18 46.32±2.50 58.73±0.00 56.84±2.87 50.70±2.55 42.53±2.74 53.30±2.91 63.67±2.85 31.17±2.00 54.27±1.40 68.25±3.25 67.62±2.85
+ProteinFold 12.30±0.08 10.35±0.38 14.35±0.81 12.38±0.00 16.97±1.09 N/A 16.31±1.22 8.92±0.48 15.62±1.19 14.57±1.02 10.33±0.13 15.53±1.00 16.81±1.04
+BDGP 28.76±0.61 29.88±0.06 25.25±0.08 32.53±0.00 31.21±0.00 31.21±0.00 33.69±0.03 30.15±0.10 32.93±0.04 34.29±0.01 35.31±0.24 31.65±0.10 35.40±0.12
+SUNRGBD 6.89±0.01 9.45±0.24 7.10±0.14 11.58±0.00 10.71±0.35 10.96±0.25 10.20±0.16 10.06±0.21 10.20±0.20 12.09±0.00 N/A 10.33±0.24 11.74±0.10
+NUSWIDEOBJ 10.95±0.00 N/A N/A N/A 8.58±0.19 N/A N/A N/A 7.81±0.08 N/A N/A 7.87±0.07 11.77±0.12
+Cifar10 N/A N/A N/A N/A 92.16±0.68 N/A N/A N/A N/A N/A N/A 92.79±0.00 92.90±0.19
+MNIST N/A N/A N/A N/A 95.28±0.57 N/A N/A N/A N/A N/A N/A 96.66±0.00 96.92±0.00
+SUNRGBD,NUSWIDEOBJ,Cifar10,andMNIST.Theelaboratein- addition,werepeatedeachexperiment10cyclestocalculatethe
+formationofthesedatasetsislistedinTab.1.Fortheabovedatasets, averageperformanceandstandardbias.Toassesstheclusteringper-
+weremovesamplesrandomlyoneachviewtoobtainitsincom- formance,weemployfourwell-usedcriteriaconsistingofaccuracy
+pleteversion.Specifically,accordingto[26],withtheprinciplethat (ACC),normalizedmutualinformation(NMI),Purity,andFscore.
+eachsampleappearsinatleastoneview,wegenerateincomplete AllexperimentswereconductedonadesktopcomputerwithIntel
+datasetsat0.1intervalsfrom0.1to0.9. corei9-10900XCPUand64GRAM,MATLAB2020b(64-bit).
+4.3 ExperimentalResults
+4.2 ComparedMethodsandSetting Tab.2reportstheclusteringresultsonsevenbenchmarkdatasets.
+Thebestresultsaremarkedinred,whilethesecond-bestresults
+AlongwithourproposedSIMVC-SA,weruntwelvestate-of-the-art
+aremarkedinblue."N/A"indicatestheunavailableresultsdueto
+incompletemulti-viewclusteringmethodsforcomparison,includ-
+time-outorout-of-memoryerrors.Besides,wecomparetheACC
+ingBestSingleView(BSV)[47],MICViewsClusteringviaWeighted
+NMFWithℓ 2,1Regularization(MIC)[55],MultipleKernelk-Means ofallmethodswithdifferentmissingratesinFig.3.Accordingto
+theresults,wehavethefollowingconclusions:
+WithIncompleteKernels(MKKM-IK)[39],MultiviewClustering
+viaAdaptivelyWeightedProcrustes(AWP)[50],DoublyAlignedIn- (1) ComparedwithexistingIMVCmethods,ourproposedalgo-
+completeMulti-viewClustering(DAIMC)[9],Anchor-basedpartial rithmdemonstratesthebestperformanceinmostdatasets.The
+multi-viewclustering(APMC)[7],UnifiedEmbeddingAlignment recently proposed FIMVC-VIA method shows better perfor-
+WithMissingViewsInferringforIncompleteMultiviewClustering mancethanothermethods,whichdemonstratesitssuperior-
+(UEAF)[69],MultipleKernelkk-MeansWithIncompleteKernels ityinincompletedatasets.IntermsofACC,ourSIMVC-SA
+andMultipleKernelClustering(MKKM-IK-MKC)[40],Efficientand achievesbetterperformancethanFIMVC-VIAontheProtein-
+EffectiveRegularizedIncompleteMultiviewClustering(EEIMVC) Fold,BDGP,SUNRGBD,NUSWIDEOBJ,andCifar10datasets,
+[38],GeneralizedIMVCWithFlexiblelocalityStructureDiffusion i.e.,2.02%,8.27%,0.3%,2.44%,and0.16%,whichdemonstrates
+(FLSD) [71], View Variation and View Heredity for Incomplete theeffectivenessofview-specificrepresentationandcross-view
+MultiviewClustering(V3H)[3]andFastIncompleteMulti-View alignmentstrategy.
+ClusteringWithViewIndependentAnchors(FIMVC-VIA)[36]. (2) Comparedtotraditionalsubspace-basedIMVCmethods,our
+Forallthealgorithmsmentionedabove,wesettheirparameters anchor-basedmethodachievesthebestperformanceinmost
+astheirrecommendedrange.Intheproposedmethod,weadjusted casesandisapplicabletovariouslarge-scaledatasets.
+𝜆to[10−4,10−2,1,102,104],𝜇to[0,10−4,10−2,1,102,104],andthe (3) AsshowninFig.3,wecanobservethatmostIMVCmethods
+anchor numbers of [k, 2k, 5k] using a mesh search scheme. In show greater fluctuations in performance with the missing
+========== PAGE 7 ==========
+ScalableIncompleteMulti-ViewClusteringwithStructureAlignment MM’23,October29–November3,2023,Ottawa,ON,Canada.
+Figure3:ClusteringperformanceofSIMVC-SAonbenchmarkdatasetswithdifferentmissingratio.
+Figure4:TimeComparisonofDifferentIMVCMethodsonSevenIncompleteDatasets
+Figure5:Theablationstudyofourstructuralalignmentstrategyonfivebenchmarkdatasets."Unaligned"indicateswithout
+ourstructuralalignmentstrategy.
+raterising,whileourmethodismorestable.Weconjecture onlarge-scaledatasetsarenotreportedduetomemoryoverflow
+thatthisisbecausethealignmentoftherepresentationswell errors.AsshownintheFig.4,wecanobservethat
+complementsthemissinginformationofdifferentviews.
+(1) Comparedtofullgraph-basedclusteringmethods,theproposed
+SIMVC-SAsignificantlyreducesruntimethroughtheconstruc-
+tionofanchorgraphs.
+4.4 RunningTimeComparison
+(2) Comparedtotheanchor-basedIMVCapproach,i.e.,FIMVC-
+TovalidatethecomputationalefficiencyoftheproposedSIMVC-SA, VIA, the proposed SIMVC-SA requires more time consump-
+weplottheaveragerunningtimeofeachalgorithmonsevenbench- tion,mainlyduetoourview-specificrepresentationandstruc-
+markdatasetsinFig.4.Theresultsofsomecomparedalgorithms turealignmentstrategy,theextracomputationalcomplexity
+========== PAGE 8 ==========
+MM’23,October29–November3,2023,Ottawa,ON,Canada. YiWenetal.
+Figure6:Theablationstudyofouranchorlearningstrategy. Figure 8: Sensitivity analysis of anchor number m of out
+methodontwobenchmarkdatasets.
+Figure7:Objectivesoftheproposedmethod.
+increaseswiththenumberofviews,whichismostobvious
+inNUSWIDEOBJ(5views).General,theextratimespentis
+Figure9:Sensitivityanalysisof𝝀 and𝝁 ofoutmethodon
+worthwhile since our proposed SIMVC-SA demonstrates its
+twobenchmarkdatasets.
+superiorityoverFIMVC-VIAinmostdatasets.
+hyperparameters,𝜆,and𝜇,areusedinourmethod,𝜆isthestruc-
+4.5 AblationStudy turalalignmentparameter,and𝜇isthecoefficientofthesparsity
+regularizationterm.AsisshowninFig.9,weconductedcompara-
+StructuralAlignmentStrategy.Thestructuralalignmentstrat- tiveexperimentstoindicatetheeffectofthesetwoparameterson
+egyisthemaincontributionofthispaper.Tofurtherdemonstrate performance.
+theeffectivenessofthisstrategy,wepresenttheexperimentalre-
+sultsoftheablationstudyinFig.5,where"Unaligned"indicates 5 CONCLUSION
+notusingourstructuralalignmentstrategy.Inourexperimental
+Inthispaper,weproposeanovelincompleteanchorgraphlearn-
+setting,wefixedthealignmentmatrixPintheoptimizationpro-
+ingframeworktermedScalableIncompleteMulti-ViewClustering
+cesstoobtainthefinalclusteringresult.Theeffectivenessofthe
+withStructureAlignment(SIMVC-SA).Specially,weconstructthe
+proposedstrategycanbeclearlydemonstratedinFig.5.Interms
+incompleteanchorgraphoneachviewintermsoftheunaligned
+ofACC,theproposedstructuralalignmentstrategyimprovesthe
+anchor.Besides,anovelstructurealignmentmoduleisproposed
+algorithmperformanceontheORL,ProteinFold,BDGP,Cifar10,
+torefinethecross-viewanchorcorrespondence.Meanwhile,the
+andMNISTdatasetsby18.46%,11.16%,6.43%,23.38%,and28.55%
+anchorgraphconstructionandalignmentarejointlyoptimizedin
+respectively,whichdemonstratestheeffectivenessofourstrategy.
+ourunifiedframeworktoenhanceclusteringquality.Throughan-
+AnchorLearningStrategy.Weconductedablationexperiments chorgraphconstructioninsteadoffullgraphs,thetimeandspace
+withtheproposedanchorlearningstrategy,asshowninFig.7. complexityofourproposedSIMVC-SAisproventobelinearly
+"Fixed"indicatesinitializinganchorsbyk-meanswithoutupdating relatedtothenumberofsamples.Extensiveexperimentsonseven
+duringtheoptimizationprocess.Comparedtotheabovemethods, incompletebenchmarkdatasetsdemonstratetheeffectivenessand
+ourapproachsignificantlyimprovestheclusteringperformance efficiencyofourproposedmethod.Inthefuture,wewillexplore
+andavoidsthehightimeexpenditureofk-means. moreflexiblealignmentstrategies.Forexample,howtoalignthe
+anchorwithdifferentnumbers.
+4.6 ConvergenceandSensitivity
+Weconductedseveralexperimentstoexhibittheconvergenceof 6 ACKNOWLEDGMENTS
+theproposedSIMVC-SA.AsshowninFig.6,theobjectivevalueof ThisworkwassupportedbytheNationalKeyR&DProgramof
+ouralgorithmismonotonicallydecreasingineachiteration.These China (no. 2020AAA0107100) and the National Natural Science
+resultsclearlyverifytheconvergenceofourproposedalgorithm. FoundationofChina(projectno.62325604,62276271).
+ToinvestigatethesensitivityofSIMVC-SAtothenumberofan-
+chorsm,weinvestigatedhowourperformanceshiftsfordifferent REFERENCES
+numbersofanchors.AsshowninFig.8,thenumberofanchorshas
+[1] JamesC.BezdekandRichardJ.Hathaway.2003. ConvergenceofAlternating
+littleeffectontheperformanceofouralgorithm.Moreover,two Optimization.Neural,ParallelSci.Comput.(2003).
+========== PAGE 9 ==========
+ScalableIncompleteMulti-ViewClusteringwithStructureAlignment MM’23,October29–November3,2023,Ottawa,ON,Canada.
+[2] XiaoCai,FeipingNie,andHengHuang.2013. Multi-viewk-meanscluster- Computationalandmathematicalmethodsinmedicine2021(2021).
+ingonbigdata.InTwenty-ThirdInternationalJointconferenceonartificial [29] KeLiang,SihangZhou,YueLiu,LingyuanMeng,MengLiu,andXinwangLiu.
+intelligence. 2023. StructureGuidedMulti-modalPre-trainedTransformerforKnowledge
+[3] XiangFang,YuchongHu,PanZhou,andDapengOliverWu.2020. V3 H: GraphReasoning.arXivpreprintarXiv:2307.03591(2023).
+ViewVariationandViewHeredityforIncompleteMultiviewClustering.IEEE [30] Jia-QiLin,Man-ShengChen,Chang-DongWang,andHaizhangZhang.2022.
+TransactionsonArtificialIntelligence(2020). ATensorApproachforUncoupledMultiviewClustering.IEEETransactionson
+[4] HongchangGao,FeipingNie,XuelongLi,andHengHuang.2015.Multi-view Cybernetics(2022).
+subspaceclustering.InProceedingsoftheIEEEinternationalconferenceon [31] Jia-QiLin,Xiang-LongLi,Man-ShengChen,Chang-DongWang,andHaizhang
+computervision.4238–4246. Zhang.2022.IncompleteDataMeetsUncoupledCase:AChallengingTaskof
+[5] YutingGao,JinfengLiu,ZihanXu,TongWu,WeiLiu,JieYang,KeLi,andXing MultiviewClustering. IEEETransactionsonNeuralNetworksandLearning
+Sun.2023.SoftCLIP:SofterCross-modalAlignmentMakesCLIPStronger.arXiv Systems(2022).
+preprintarXiv:2303.17561(2023). [32] YijieLin,YuanbiaoGou,XiaotianLiu,JinfengBai,JianchengLv,andXiPeng.2022.
+[6] FengjiaoGong,YuzhouNie,andHongtengXu.2022.Gromov-Wassersteinmulti- Dualcontrastivepredictionforincompletemulti-viewrepresentationlearning.
+modalalignmentandclustering.InProceedingsofthe31stACMInternational IEEETransactionsonPatternAnalysisandMachineIntelligence(2022).
+ConferenceonInformation&KnowledgeManagement.603–613. [33] YijieLin,YuanbiaoGou,ZitaoLiu,BoyunLi,JianchengLv,andXiPeng.2021.
+[7] JunGuoandJiahuiYe.2019. Anchorsbringease:Anembarrassinglysimple COMPLETER:Incompletemulti-viewclusteringviacontrastiveprediction.In
+approachtopartialmulti-viewclustering.InProc.ofAAAI. Proc.ofCVPR.
+[8] XuemeiHan,ZhenwenRen,ChuanyunZou,andXiaojianYou.2022. Incom- [34] MengLiu,KeLiang,BinXiao,SihangZhou,WenxuanTu,YueLiu,XihongYang,
+pletemulti-viewsubspaceclusteringbasedonmissing-samplerecoveringand andXinwangLiu.2023.Self-SupervisedTemporalGraphlearningwithTemporal
+structuralinformationlearning. ExpertSystemswithApplications208(2022), andStructuralIntensityAlignment.arXivpreprintarXiv:2302.07491(2023).
+118165. [35] MengLiu,YueLiu,KeLiang,SiweiWang,SihangZhou,andXinwangLiu.2023.
+[9] MengleiHuandSongcanChen.2018.DoublyAlignedIncompleteMulti-view DeepTemporalGraphClustering.arXivpreprintarXiv:2305.10738(2023).
+Clustering.InProc.ofIJCAI. [36] SuyuanLiu,XinwangLiu,SiweiWang,XinNiu,andEnZhu.2022.FastIncom-
+[10] MengleiHuandSongcanChen.2019.One-passincompletemulti-viewclustering. pleteMulti-ViewClusteringWithView-IndependentAnchors.IEEETransactions
+InProc.ofAAAI. onNeuralNetworksandLearningSystems(2022).
+[11] ShudongHuang,ZhaoKang,IvorWTsang,andZenglinXu.2019.Auto-weighted [37] WeiLiu,JunfengHe,andShih-FuChang.2010. Largegraphconstructionfor
+multi-viewclusteringviakernelizedgraphlearning.PatternRecognition(2019). scalablesemi-supervisedlearning.InICML.
+[12] ZhenyuHuang,PengHu,JoeyTianyiZhou,JianchengLv,andXiPeng.2020. [38] XLiu,MLi,CTang,JXia,JXiong,LLiu,MKloft,andEZhu.2020.Efficientand
+Partiallyview-alignedclustering. AdvancesinNeuralInformationProcessing EffectiveRegularizedIncompleteMulti-viewClustering.IEEEtransactionson
+Systems33(2020),2892–2902. patternanalysisandmachineintelligence(2020).
+[13] JiaqiJin,SiweiWang,ZhibinDong,XinwangLiu,andEnZhu.2023. Deep [39] XinwangLiu,MiaomiaoLi,LeiWang,YongDou,JianpingYin,andEnZhu.
+IncompleteMulti-viewClusteringwithCross-viewPartialSampleandPrototype 2017.MultipleKernelk-MeanswithIncompleteKernels.InThirty-FirstAAAI
+Alignment.arXivpreprintarXiv:2303.15689(2023). ConferenceonArtificialIntelligence.
+[14] ZhaoKang,XinjiaZhao,ChongPeng,HongyuanZhu,JoeyTianyiZhou,Xi [40] XinwangLiu,XinzhongZhu,MiaomiaoLi,LeiWang,EnZhu,TongliangLiu,
+Peng,WenyuChen,andZenglinXu.2020.Partitionlevelmultiviewsubspace MariusKloft,DinggangShen,JianpingYin,andWenGao.2020.MultipleKernel
+clustering.NeuralNetworks(2020). 𝑘k-MeanswithIncompleteKernels.IEEETransactionsonPatternAnalysisand
+[15] ZhaoKang,WangtaoZhou,ZhitongZhao,JunmingShao,MengHan,and MachineIntelligence(2020).
+ZenglinXu.2020. Large-scalemulti-viewsubspaceclusteringinlineartime. [41] YueLiu,KeLiang,JunXia,SihangZhou,XihongYang,,XinwangLiu,andZ.Stan
+InProceedingsoftheAAAIConferenceonArtificialIntelligence,Vol.34.4412– Li.2023.Dink-Net:NeuralClusteringonLargeGraphs.InProc.ofICML.
+4419. [42] YueLiu,WenxuanTu,SihangZhou,XinwangLiu,LinxuanSong,XihongYang,
+[16] AparajitaKhanandPradiptaMaji.2019. ApproximategraphLaplaciansfor andEnZhu.2022.DeepGraphClusteringviaDualCorrelationReduction.In
+multimodaldataclustering.IEEEtransactionsonpatternanalysisandmachine ProceedingsoftheAAAIConferenceonArtificialIntelligence,Vol.36.7603–
+intelligence43,3(2019),798–813. 7611.
+[17] AbhishekKumar,PiyushRai,andHalDaume.2011.Co-regularizedmulti-view [43] YueLiu,JunXia,SihangZhou,SiweiWang,XifengGuo,XihongYang,KeLiang,
+spectralclustering.InAdvancesinneuralinformationprocessingsystems. WenxuanTu,Z.StanLi,andXinwangLiu.2022.ASurveyofDeepGraphClus-
+[18] LiangLi,SiweiWang,XinwangLiu,EnZhu,LiShen,KenliLi,andKeqinLi.2022. tering:Taxonomy,Challenge,andApplication.arXivpreprintarXiv:2211.12875
+LocalSample-WeightedMultipleKernelClusteringWithConsensusDiscrim- (2022).
+inativeGraph. IEEETransactionsonNeuralNetworksandLearningSystems [44] YueLiu,XihongYang,SihangZhou,andXinwangLiu.2023.Simplecontrastive
+(2022),1–14. https://doi.org/10.1109/TNNLS.2022.3184970 graphclustering.IEEETransactionsonNeuralNetworksandLearningSystems
+[19] LiangLi,JunpuZhang,SiweiWang,XinwangLiu,KenliLi,andKeqinLi.2023. (2023).
+Multi-ViewBipartiteGraphClusteringWithCoupledNoisyFeatureFilter.IEEE [45] YueLiu,XihongYang,SihangZhou,XinwangLiu,ZhenWang,KeLiang,Wenx-
+TransactionsonKnowledgeandDataEngineering(2023),1–13. https://doi.org/ uanTu,LiangLi,JingcanDuan,andCancanChen.2023.HardSampleAware
+10.1109/TKDE.2023.3268215 NetworkforContrastiveDeepGraphClustering.InProc.ofAAAI.
+[20] MiaomiaoLi,SiweiWang,XinwangLiu,andSuyuanLiu.2022.Parameter-Free [46] YujieMo,LiangPeng,JieXu,XiaoshuangShi,andXiaofengZhu.2022. Sim-
+andScalableIncompleteMultiviewClusteringWithPrototypeGraph. IEEE pleUnsupervisedGraphRepresentationLearning.InProceedingsoftheAAAI
+TransactionsonNeuralNetworksandLearningSystems(2022). ConferenceonArtificialIntelligence(AAAI).7797–7805.
+[21] QianLi,ShuGuo,ChengJi,XutanPeng,ShiyaoCui,andJianxinLi.2023.Dual- [47] AndrewYNg,MichaelIJordan,andYairWeiss.2002.Onspectralclustering:Anal-
+GatedFusionwithPrefix-TuningforMulti-ModalRelationExtraction. arXiv ysisandanalgorithm.InAdvancesinneuralinformationprocessingsystems.
+preprintarXiv:2306.11020(2023). 849–856.
+[22] RuihuangLi,ChangqingZhang,QinghuaHu,PengfeiZhu,andZhengWang. [48] FeipingNie,GuohaoCai,JingLi,andXuelongLi.2017.Auto-weightedmulti-
+2019.FlexibleMulti-ViewRepresentationLearningforSubspaceClustering..In viewlearningforimageclusteringandsemi-supervisedclassification. IEEE
+Proc.ofIJCAI. TransactionsonImageProcessing(2017).
+[23] Shao-YuanLi,YuanJiang,andZhi-HuaZhou.2014.Partialmulti-viewclustering. [49] FeipingNie,JingLi,XuelongLi,etal.2016.Parameter-freeauto-weightedmulti-
+InProc.ofAAAI. plegraphlearning:aframeworkformultiviewclusteringandsemi-supervised
+[24] Xiang-LongLi,Man-ShengChen,Chang-DongWang,andJian-HuangLai.2022. classification..InIJCAI.1881–1887.
+Refininggraphstructureforincompletemulti-viewclustering.IEEETransactions [50] FeipingNie,LaiTian,andXuelongLi.2018.Multiviewclusteringviaadaptively
+onNeuralNetworksandLearningSystems(2022). weightedprocrustes.InProceedingsofthe24thACMSIGKDDinternational
+[25] YingmingLi,MingYang,andZhongfeiZhang.2018. Asurveyofmulti-view conferenceonknowledgediscovery&datamining.2022–2030.
+representationlearning.IEEEtransactionsonknowledgeanddataengineering [51] XiPeng,ZhenyuHuang,JianchengLv,HongyuanZhu,andJoeyTianyiZhou.
+31,10(2018),1863–1883. 2019. COMIC:Multi-viewclusteringwithoutparameterselection.InProc.of
+[26] ZhenglaiLi,ChangTang,XiaoZheng,XinwangLiu,WeiZhang,andEnZhu.2022. ICML.
+High-ordercorrelationpreservedincompletemulti-viewsubspaceclustering. [52] QianyaoQiang,BinZhang,FeiWang,andFeipingNie.2021. Fastmulti-view
+IEEETransactionsonImageProcessing31(2022),2067–2080. discreteclusteringwithanchorgraphs.InProceedingsoftheAAAIConference
+[27] KeLiang,LingyuanMeng,MengLiu,YueLiu,WenxuanTu,SiweiWang,Sihang onArtificialIntelligence,Vol.35.9360–9367.
+Zhou,XLiu,andFSun.2022.ASurveyofKnowledgeGraphReasoningonGraph [53] YazhouRen,KangrongHu,XinyiDai,LiliPan,StevenCHHoi,andZenglinXu.
+Types:Static,Dynamic,andMultimodal.(2022). 2019.Semi-superviseddeepembeddedclustering.Neurocomputing325(2019),
+[28] KeLiang,SifanWu,JiayiGu,etal.2021.Mka:Ascalablemedicalknowledge- 121–130.
+assisted mechanism for generative models on medical conversation tasks.
+========== PAGE 10 ==========
+MM’23,October29–November3,2023,Ottawa,ON,Canada. YiWenetal.
+[54] ZhenwenRen,SimonXYang,QuansenSun,andTaoWang.2020.Consensus [70] JieWen,ZhengZhang,YongXu,BobZhang,LunkeFei,andGuo-SenXie.2020.
+affinitygraphlearningformultiplekernelclustering. IEEETransactionson CDIMC-net:CognitiveDeepIncompleteMulti-viewClusteringNetwork..InProc.
+Cybernetics51,6(2020),3273–3284. ofIJCAI.
+[55] WeixiangShao,LifangHe,andSYuPhilip.2015. Multipleincompleteviews [71] JieWen,ZhengZhang,ZhaoZhang,LunkeFei,andMengWang.2020.General-
+clusteringviaweightednonnegativematrixfactorizationwithℓ 2,1regularization. izedincompletemultiviewclusteringwithflexiblelocalitystructurediffusion.
+InJointEuropeanconferenceonmachinelearningandknowledgediscoveryin IEEEtransactionsoncybernetics(2020).
+databases. [72] JieXu,ChaoLi,LiangPeng,YazhouRen,XiaoshuangShi,HengTaoShen,and
+[56] XinhangWan,JiyuanLiu,WeixuanLiang,XinwangLiu,YiWen,andEnZhu.2022. XiaofengZhu.2023.AdaptiveFeatureProjectionWithDistributionAlignmentfor
+ContinualMulti-ViewClustering.InProceedingsofthe30thACMInternational DeepIncompleteMulti-ViewClustering.IEEETransactionsonImageProcessing
+ConferenceonMultimedia(Lisboa,Portugal)(MM’22).AssociationforComput- 32(2023),1354–1366.
+ingMachinery,NewYork,NY,USA,3676–3684. https://doi.org/10.1145/3503161. [73] JieXu,HuayiTang,YazhouRen,LiangPeng,XiaofengZhu,andLifangHe.2022.
+3547864 Multi-levelfeaturelearningforcontrastivemulti-viewclustering.InProceedings
+[57] XinhangWan,JiyuanLiu,XinwangLiu,SiweiWang,YiWen,TianjiaoWan,Li of the IEEE/CVF Conference on Computer Vision and Pattern Recognition.
+Shen,andEnZhu.2023.One-stepMulti-viewClusteringwithDiverseRepresen- 16051–16060.
+tation. arXiv:2306.05437[cs.LG] [74] MouxingYang,YunfanLi,PengHu,JinfengBai,JianchengLv,andXiPeng.2022.
+[58] XinhangWan,XinwangLiu,JiyuanLiu,SiweiWang,YiWen,WeixuanLiang, Robustmulti-viewclusteringwithincompleteinformation.IEEETransactions
+EnZhu,ZheLiu,andLuZhou.2023.Auto-weightedMulti-viewClusteringfor onPatternAnalysisandMachineIntelligence45,1(2022),1055–1069.
+Large-scaleData. arXiv:2303.01983[cs.LG] [75] MouxingYang,YunfanLi,ZhenyuHuang,ZitaoLiu,PengHu,andXiPeng.2021.
+[59] XinhangWan,BinXiao,XinwangLiu,JiyuanLiu,WeixuanLiang,andEn Partiallyview-alignedrepresentationlearningwithnoise-robustcontrastive
+Zhu. 2023. Fast Continual Multi-View Clustering with Incomplete Views. loss.InProceedingsoftheIEEE/CVFconferenceoncomputervisionandpattern
+arXiv:2306.02389[cs.LG] recognition.1134–1143.
+[60] Chang-DongWang,Man-ShengChen,LingHuang,Jian-HuangLai,andSYu [76] XihongYang,YueLiu,SihangZhou,XinwangLiu,andEnZhu.2022. Mixed
+Philip.2020.Smoothnessregularizedmultiviewsubspaceclusteringwithkernel GraphContrastiveNetworkforSemi-SupervisedNodeClassification. arXiv
+learning.IEEETransactionsonNeuralNetworksandLearningSystems(2020). preprintarXiv:2206.02796(2022).
+[61] HaoWang,YanYang,andBingLiu.2019.GMC:Graph-basedmulti-viewcluster- [77] XihongYang,YueLiu,SihangZhou,SiweiWang,XinwangLiu,andEnZhu.
+ing.IEEETransactionsonKnowledgeandDataEngineering(2019). 2022.ContrastiveDeepGraphClusteringwithLearnableAugmentation.arXiv
+[62] HaoWang,LinlinZong,BingLiu,YanYang,andWeiZhou.2019. Spectral preprintarXiv:2212.03559(2022).
+perturbationmeetsincompletemulti-viewdata.arXivpreprintarXiv:1906.00098 [78] XihongYang,YueLiu,SihangZhou,SiweiWang,WenxuanTu,QunZheng,
+(2019). XinwangLiu,LimingFang,andEnZhu.2023.Cluster-guidedContrastiveGraph
+[63] QianqianWang,ZhengmingDing,ZhiqiangTao,QuanxueGao,andYunFu.2018. ClusteringNetwork.arXivpreprintarXiv:2301.01098(2023).
+Partialmulti-viewclusteringviaconsistentGAN.InProc.ofICDM. [79] KunZhan,FeipingNie,JingWang,andYiYang.2018. Multiviewconsensus
+[64] QianqianWang,HuanhuanLian,GanSun,QuanxueGao,andLichengJiao. graphclustering.IEEETransactionsonImageProcessing(2018).
+2020.ICMSC:Incompletecross-modalsubspaceclustering.IEEETransactions [80] KunZhan,ChangqingZhang,JunpengGuan,andJunshengWang.2017.Graph
+onImageProcessing30(2020),305–317. learningformultiviewclustering.IEEEtransactionsoncybernetics48,10(2017),
+[65] SiweiWang,XinwangLiu,SuyuanLiu,JiaqiJin,WenxuanTu,XinzhongZhu, 2887–2895.
+andEnZhu.2022.AlignthenFusion:GeneralizedLarge-scaleMulti-viewClus- [81] ChangqingZhang,QinghuaHu,HuazhuFu,PengfeiZhu,andXiaochunCao.
+teringwithAnchorMatchingCorrespondences.arXivpreprintarXiv:2205.15075 2017.Latentmulti-viewsubspaceclustering.InProc.ofCVPR.
+(2022). [82] JunpuZhang,LiangLi,SiweiWang,JiyuanLiu,YueLiu,XinwangLiu,and
+[66] SiweiWang,XinwangLiu,EnZhu,ChangTang,JiyuanLiu,JingtaoHu,Jingyuan EnZhu.2022. MultipleKernelClusteringwithDualNoiseMinimization.In
+Xia,andJianpingYin.2019.Multi-viewClusteringviaLateFusionAlignment Proceedingsofthe30thACMInternationalConferenceonMultimedia(Lisboa,
+Maximization..InIJCAI.3778–3784. Portugal)(MM’22).AssociationforComputingMachinery,NewYork,NY,USA,
+[67] Yang Wang. 2021. Survey on deep multi-modal data analytics: Collabo- 3440–3450. https://doi.org/10.1145/3503161.3548334
+ration, rivalry, and fusion. ACM Transactions on Multimedia Computing, [83] HandongZhao,ZhengmingDing,andYunFu.2017.Multi-viewclusteringvia
+Communications,andApplications(TOMM)17,1s(2021),1–25. deepmatrixfactorization.InProc.ofAAAI.
+[68] JieWen,ZhihaoWu,ZhengZhang,LunkeFei,BobZhang,andYongXu.2021. [84] HandongZhao,HongfuLiu,andYunFu.2016.Incompletemulti-modalvisual
+Structuraldeepincompletemulti-viewclusteringnetwork.InProceedingsofthe datagrouping..InProc.ofIJCAI.
+30thACMInternationalConferenceonInformation&KnowledgeManagement. [85] YuZhao,XiangruiCai,YikeWu,HaiweiZhang,YingZhang,GuoqingZhao,and
+3538–3542. NingJiang.2022.Mose:Modalitysplitandensembleformultimodalknowledge
+[69] JieWen,ZhengZhang,YongXu,BobZhang,LunkeFei,andHongLiu.2019. graphcompletion.arXivpreprintarXiv:2210.08821(2022).
+Unifiedembeddingalignmentwithmissingviewsinferringforincompletemulti- [86] PengfeiZhu,BinyuanHui,ChangqingZhang,DaweiDu,LongyinWen,and
+viewclustering.InProc.ofAAAI. QinghuaHu.2019.Multi-viewdeepsubspaceclusteringnetworks.arXivpreprint
+arXiv:1908.01978(2019).

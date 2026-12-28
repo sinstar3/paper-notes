@@ -1,0 +1,795 @@
+
+========== PAGE 1 ==========
+Incomplete Contrastive Multi-View Clustering with High-Confidence Guiding
+GuoqingChao,YiJiang,DianhuiChu
+HarbinInstituteofTechnology
+2WestCultureRoad
+Weihai,Shandong264209,China
+Abstract et al. 2022; Chao et al. 2019), kernel learning (Liu et al.
+2019;Yeetal.2017),graphspectralclustering(Zhou,Wang,
+Incomplete multi-view clustering becomes an important re-
+and Yang 2019) or deep learning (Lin et al. 2021; Wen
+search problem, since multi-view data with missing values
+etal.2021;Keetal.2023a,b).ThepopularIMVCmethods
+are ubiquitous in real-world applications. Although great
+PVC(Li,Jiang,andZhou2014)andMIC(Shao,He,andYu
+efforts have been made for incomplete multi-view cluster-
+2015) conduct multi-view clustering by ignoring the miss-
+ing, there are still some challenges: 1) most existing meth-
+ods didn’t make full use of multi-view information to deal ing values, which leads to inferior performance. There are
+with missing values; 2) most methods just employ the con- some other IMVC methods that adopted the missing value
+sistent information within multi-view data but ignore the imputation methods to fill in the missing position in each
+complementary information; 3) For the existing incomplete view(Wenetal.2023)andthenconductedmulti-viewclus-
+multi-view clustering methods, incomplete multi-view rep- tering.Thesemethodsjustusetherelationbetweenfeatures
+resentation learning and clustering are treated as indepen- within each view but ignore the relation between multiple
+dentprocesses,whichleadstoperformancegap.Inthiswork,
+views.
+we proposed a novel Incomplete Contrastive Multi-View
+Multi-view fusion plays a vital role in IMVC pro-
+Clustering method with high-confidence guiding (ICMVC).
+cess, consistent information and complementary informa-
+Firstly,weproposedamulti-viewconsistencyrelationtrans-
+fer plus graph convolutional network to tackle missing val- tionshouldbeexploitedtofinishthistask.However,mostof
+ues problem. Secondly, instance-level attention fusion and currentIMVCmethodssuchas(Xu,Tao,andXu2015)take
+high-confidenceguidingareproposedtoexploitthecomple- good advantage of the consistent information within multi-
+mentary information while instance-level contrastive learn- view data but ignore the complementary information. Thus
+ing for latent representation is designed to employ the con- how to mine the complementary information within multi-
+sistent information. Thirdly, an end-to-end framework is view data and even make full use of both complementary
+proposed to integrate multi-view missing values handling,
+andconsistentinformationisworthfurtherinvestigation.
+multi-viewrepresentationlearningandclusteringassignment
+Recently, deep IMVC methods have achieved great suc-
+forjointoptimization.Experimentscomparedwithstate-of-
+the-art approaches demonstrated the effectiveness and su- cess due to their powerful representation learning capabili-
+periority of our method. Our code is publicly available at ties.Basedonauto-encoder(AE),generativeadversarialnet-
+https://github.com/liunian-Jay/ICMVC. work (GAN), graph neural network (GNN), they first use
+existing data part to infer and fill in missing data, and then
+use traditional MVC methods for clustering. For example,
+1 Introduction Completer(Linetal.2021)trainsthemodelwithpairedin-
+stances, and then completes the missing data by dual pre-
+In practical applications, the majority of data can be con-
+diction while SDIMC-net (Wen et al. 2021) uses GNN to
+sidered as multi-view data (Chao, Sun, and Bi 2021; Yang
+tackleincompletemulti-viewdataproblem.Duetothesepa-
+and Wang 2018) and exist missing values due to some un-
+rateprocessesofmissingdatahandlingandmulti-viewclus-
+controllable factors during data collection, transmission or
+tering,theirperformanceisnotideal.
+storage.IncompleteMulti-ViewClustering(IMVC)aimsto
+To deal with the above problems, we proposed a novel
+learn a final clustering result based on the multi-view data
+end-to-end incomplete contrastive multi-view clustering
+withmissingvalues.
+methodwithhigh-confidenceguiding.Firstly,weproposed
+ManyIMVCalgorithmshavebeenproposedtosolvethe
+a multi-view consistency relation transfer plus graph con-
+missing value problem within multi-view data (Wen et al.
+volutional network (GCN) to handle missing values within
+2023). The existing IMVC methods are generally based on
+multi-viewdata.Secondly,wedesignedaninstance-levelat-
+non-negative matrix decomposition (Hu and Chen 2018;
+tention module and high-confidence guiding to exploit the
+Chaoetal.2022),subspace-basedclusteringmethods(Wang
+complementaryinformationwhileconductedinstance-level
+Copyright©2024,AssociationfortheAdvancementofArtificial contrastive learning for latent representation. Thirdly, we
+Intelligence(www.aaai.org).Allrightsreserved. unifiedmulti-viewmissingdatahandling,multi-viewrepre-
+3202
+ceD
+41
+]VC.sc[
+1v79680.2132:viXra
+========== PAGE 2 ==========
+𝐴1 ? GCN 𝐻1
+𝑌1
+𝑋1 𝑔 𝐼 1(⋅)
+𝑍1
+Maximize Attention 𝑃 Maximize
+𝐻
+Similarity Fusion Similarity
+𝑍2
+𝑌
+𝑋2 𝑔2(⋅) Clustering Layer
+𝐼
+(Pseudo-Classifier)
+𝐴2 ? GCN 𝐻2
+𝑌2
+Figure1:SchematicillustrationoftheproposednetworkarchitectureICMVC(twoviewsasanexample).Thethreemodulesare
+representedwithdifferentcolors.Firstly,wehandlemissingdataviamulti-viewconsistencyrelationtransferandadoptGCNto
+encodeincompletemulti-viewdata,wheretherepresentationofmissingdataisgraduallylearnedwithGCNmessagepassing.
+Secondly, a common representation for multi-view fusion is then obtained through an attention module, while view-specific
+hiddenrepresentationsareprojectedintotheembeddingspaceforinstance-levelcomparativelearning.Finally,theclustering
+predictions are obtained through weight-sharing pseudo-classifier and target distributions are computed for high-confidence
+guidance.
+sentation learning and clustering assignment for joint opti- 2.2 Multi-ViewMissingHandling
+mizationtoobtaintheclusteringresultdirectly.Thenovelty
+To build up the graph structure, we first compute the sim-
+existinginthreestagesmaymotivatemoresystematicinves-
+ilarity matrix Sv ∈ Rn×n at each view according to the
+tigationofIMVC.
+radialbasisfunction:S i v j =e− ∥xv i− t xv i ∥2 ,whereS i v j denotes
+the similarity between x and x from the v-th view. After
+i j
+that,weusetheK-nearestneighborstoconstructthegraph
+view1 ？ ？ ？ ? structureAbasedonthesimilarity.
+Construct KNN Graph Multi-ViewConsistencyRelationTransfer Themissing
+view case of multi-view data and how to obtain the adja-
+view2 ？ ? ？ cency matrix of the missing view are shown in Figure 2.
+𝑥 1 𝑥 2 …… 𝑥 𝑛 The dashed lines indicate the missing views, and thus the
+adjacency relation of the instance from the missing view
+Figure2:Illustrationofthemissingviewcaseofmulti-view cannot be obtained. However, based on the consistency as-
+dataandhowtoobtaintheadjacencymatrixofthemissing sumption between views in multi-view data, the adjacency
+viewviamulti-viewconsistencyrelationtransfer. matrixobtainedfromtheexistingviewofthesameinstance
+can be used as the adjacency matrix for the missing view.
+For instance, if the graph structure of instance i is unavail-
+able because its first view information is missing, we can
+2 Theproposedmethod
+transfer the graph structure of the second view to the first
+2.1 Notations one,namely,A1 i =A2 i ,i=1,2,··· ,N,whereA1 i andA2 i
+denotethei-throwofA1andA2respectively.
+We define the multi-view data including N instances with
+V views as X = {X1,··· ,Xv,··· ,XV}, and Xv = GCN Missing Handling After obtaining the adjacency
+{xv,··· ,xv,··· ,xv } ∈ RN×dv denotes the feature ma- matrix, we feed Av and Xv with missing values into the
+1 i N
+trix of the v-th view, where xv denotes the v-th view fea- GCNencoder.Duringtheencodingprocess,benefitingfrom
+i
+ture of the i-th instance and d is the feature dimension of the message passing mechanism of GCN, the missing la-
+v
+thev-thview.Thegraphstructureofthedataisrepresented tentrepresentationswillbefilledin.Specifically,thisises-
+asanadjacencymatrixA = {A1,··· ,Av,··· ,AV},and timated using the aggregated information of the neighbors
+Av ∈ RN×N indicates whether there is an edge between ofthemissinginstance.Itshouldbenotedthatthemissing
+ij
+xv andxv.Forconvenience,wewillonlydiscussthetwo- valuesinXv isnotinvolvedinthegraphconvolutionoper-
+i j
+view case, and the model can be easily extended to more ationduetozeroinAv tobemultiplied.TheGCNencoder
+thantwoviews. modulewillbeexplainedindetailinthenextsubsection.For
+========== PAGE 3 ==========
+extensionstothecaseofmorethantwoviews,theunionor where ⊙ indicates the element-wise multiplication and
+intersectionofthegraphstructuresofanyexistingviewsof Λv = [λv,...,λv] ∈ RN×d,v = 1,...V. λv ∈ RN×1 is
+aninstancecanbetransferredtothemissingview. theattentioncoefficientcomputedby
+2.3 NetworkArchitecture
+H(cid:102)=[H1,H2,...,HV],
+As shown in Figure 1, our model architecture consists of
+three modules: graph encoder module, multi-view fusion
+G(cid:101) =f
+u
+(H(cid:102)), (4)
+module, clustering module. High-confidence guidance is [λ1,...,λv,...,λV]=sotfmax(sigmod(G(cid:101))/τ),
+designed to exploit the complementary information within
+where f represents a nonlinear mapping like MLP, d is
+multi-view data. In the following subsections, we will de- u
+the feature dimension of H and [·,...,·] denotes the hori-
+scribethemindetail.
+zontal concatenation of a collection of matrices or vectors
+Graph Encoder Module The graph auto-encoder cap- along row. Sigmoid function before Softmax operation is a
+tures not only the attribute information of the nodes, but trick to avoid assigning a score close to one to a particular
+also the graph structure information (Scarselli et al. 2008; view(ZhouandShen2020).
+Salehi and Davulcu 2020; Wang et al. 2019). To learn the Withtheinstance-levelattentionmodule,complementary
+usefulrepresentationanddealwiththemissingdata,weuse informationwithinmulti-viewdataisadequatelyutilized.In
+stacked GCN layers as encoders. Specifically, this module ordertofullyexploretheconsistencyinformation,viewrep-
+consistsofV view-specificencoders,whichencodeV views resentation distribution alignment is introduced as an aux-
+respectively.Themappingfunctionforthev-thviewcanbe iliary task of regularizing the encoder to keep the local ge-
+expressed as f v (Av,Xv;θv) → Hv, where Hv is the la- ometrystructure(Trostenetal.2021).Toachievethisgoal,
+tent representation for the v-th view, and θv indicates the weemployinstance-levelcontrastivelearning.Specifically,
+encoder parameter. The graph convolution operation of the we project the potential representations of two views into
+m-thlayerisrepresentedas the embedding space using two instance-level contrastive
+heads (ICH) consisting of two stacked nonlinear MLPs,
+Hv =ϕ(D˜v − 2 1 A˜vD˜v −1 2Hv Wv ), (1) zv =gv(hv).
+(m) (m−1) (m) i I i
+In the embedding space, we use different views of the
+whereA˜v = Av +I andD˜v ii = (cid:80) j A˜v ij .I istheiden- same instance to construct positive pairs and different in-
+tity matrix and Wv indicates the trainable parameters in stances to construct negative pairs. We achieve view align-
+(m)
+the m-th layer of the v-th view encoder and ϕ denotes the mentbymaximizingthesimilaritybetweenpositiveinstance
+activation function, such as Relu (Nair and Hinton 2010), pairs while minimizing the similarity between negative in-
+etc. Note that here Hv = Xv, Av is the complete graph stancepairs.Toachievethisgoal,thelossforthefirstview
+(0) oftheithinstancex1isgivenasfollows:
+structureobtainedfromthev-thviewaftermulti-viewcon- i
+sistencyrelationtransfer,andXv isthefeaturematrixwith exp(s(z1,z2)/τ )
+ℓ1 =−log i i I ,
+missingvaluesfromthev-thview.Toavoidlearningatriv- i (cid:80)N [exp(s(z1,z1)/τ )+exp(s(z1,z2)/τ )]
+ialsolution,askipconnection(Heetal.2016)isintroduced. j=1 i j I i j I
+(5)
+Mathematically,
+where τ is the instance-level temperature parameter that
+I
+Hv =Hv +Hv , (2) controls the softness. For the whole dataset, the loss func-
+(m) (m) (m−1)
+tionisgivenasfollows:
+where Hv is the feature representation learned in the
+(m−1) N
+m−1layer. L = 1 (cid:88) (ℓ1+ℓ2). (6)
+ins 2N i i
+Multi-ViewFusionModule Ourmulti-viewfusionmod- i=1
+uleconsistsoftwoparts:aninstance-levelattentionmodule Clustering Module To directly obtain the cluster labels
+and a view alignment module utilizing instance-level con- and achieve the end-to-end joint optimization, we design
+trastivelearning. a pseudo-classifier that shares the weights among differ-
+Direct concatenation or average fusion of the multi- ent views for clustering. Instances can be passed through a
+viewfeaturesusuallyleadstosub-optimalclusteringperfor- pseudo-classifier to obtain the soft assignments to clusters,
+mance.Inordertomakefulluseofthecomplementaryinfor- ie.Yv = g (Hv),whereYv ∈ RN×C andC isthenum-
+C
+mationofdifferentviews,inspiredby(Vaswanietal.2017), bers of the clusters. For the convenience of expression, we
+weproposeafine-grainedinstance-levelattentionapproach denotethej-thcolumnofYv asyv:
+j
+for automatically perceiving view fusion weights, and its  Yv 
+weights can be used to guide the modules in the network 1j
+toreinforceeachother.Specifically,wecalculatethemulti-
+y
+j
+v = ... , (7)
+Yv
+viewcommonrepresentationH bythefollowinginstance- Nj
+levelattentionfusionformula: yv collects the probability values of all the instances as-
+j
+signed to the j-th cluster, which can represent the corre-
+V
+H = (cid:88) Λv⊙Hv, (3) spondingcluster.Samewith (Huang,Gong,andZhu2020),
+wecallitcluster-wiseAssignmentStatisticsVector(ASV).
+v=1
+========== PAGE 4 ==========
+ASVs from different clusters should be mutually exclu- which will be used as the auxiliary target distribution to
+sive (and ideally orthogonal), while ASVs from different guide the clustering results, and the optimization objective
+views of the same cluster should be consistent. To achieve isformulatedas
+this goal, we extend contrastive clustering to multi-view L =KL(Y∥P)= (cid:88)(cid:88) p log p ij. (12)
+data. Specifically, the contrastive loss for the i-th ASV in hg ij y
+ij
+thefirstviewiscomputedasfollows: i j
+exp(s(y1,y2)/τ )
+ℓˆ1 =−log j j C , Algorithm1OptimizationoftheproposedICMVC
+j (cid:80)C [exp(s(y1,y1)/τ )+exp(s(y1,y2)/τ )]
+k=1 j k C j k C Input: Dataset X = {Xv,v = 1,...,V}, numbers of
+(8)
+cluster C, hyper-parameter K, temperature parameter
+whereτ isthecluster-leveltemperatureparametercontrol-
+C τ ,τ ,totaliterationnumbersepoches
+ling the softness. For the whole data, the cluster-level con- I C
+Output: Clusteringpredictions
+trastivelossisrepresentedas
+1: CalculatetheadjacencymatrixA1,A2
+C 2: Transferadjacencymatrixtothemissingviews.
+L = 1 (cid:88) (ℓˆ1+ℓˆ2)−H(Y1)−H(Y2), (9) 3: forepoch=1→epochesdo
+clu 2C j j 4: Computetherepresentationsandsoftassignment
+j=1
+H1 =f (X1,A1),Z1 =g (H1),Y1 =g (H1)
+1 I C
+where H(Yv) = − (cid:80)C j=1 [P(y j v)logP(y j v)] is the infor- H2 =f 2 (X2,A2),Z2 =g I (H2),Y2 =g C (H2)
+mationentropyandP(yv)= 1 (cid:80)N Yv.Maximizingen- 5: ComputefusedrepresentationsH byequation(3)
+tropy is the strategy to j avoid N assig t n = i 1 ng t a j ll samples to the 6: ComputethesoftassignmentY =g C (H)
+samecluster(Huetal.2017;Huang,Gong,andZhu2020). 7: CalculatethelossL ins byequation(6)
+8: CalculatethelossL clu byequation(9)
+High-Confidence Guiding For unsupervised learning 9: CalculatethetargetdistributionP by(10)(11)
+task,someworksintroduceself-supervisedauxiliaryobjec- 10: CalculatethelossL hg byequation(12)
+tives, such as DEC (Xie, Girshick, and Farhadi 2016). For 11: CalculatetheoveralllossLbyequation(13)
+theprobabilityassignmentoftheclusteringmoduleoutput, 12: UpdatethroughgradientdescenttominimizeL
+we hope to design an auxiliary objective to achieve three 13: endfor
+goals: 1) Instances with consistency and high confidence 14: returnY //output
+can be self-supervised to further enhance their own repre-
+sentation learning. 2) Instances with one view of a high-
+confidence probability assignment and other views of ap- 2.4 ObjectiveFunction
+proximately uniform distribution assignment can be self- Ourmodelisanend-to-endclusteringmethodthatdoesnot
+supervised to obtain a cluster assignment with a high- require prior pre-training to complete missing views (Lin
+confidence probability. 3) For instances with all views of etal.2021),nordoesitrequirepre-trainingtoinitializeclus-
+theapproximatelyuniformdistributionassignment,theaux- ter centroids (Xie, Girshick, and Farhadi 2016), nor does
+iliary target can further blur them to position them at the it require additional k means clustering to obtain the final
+clusterboundary. clusteringresults.Thuswecansimultaneouslyoptimizethe
+Inspired by the above motivation, a target guidance that wholemodel,thetotallossisrepresentedasfollows:
+emphasizes the high-confidence instances is designed and
+introduced and it can take advantage of the complemen- L=L ins +L clu +L hg . (13)
+taryinformation.Specifically,eachlatentrepresentationob-
+Although trade-off parameters can be added to balance the
+tained from each view and their fused representation are
+different losses, we just enforced the same weights and
+fed into a weight-sharing pseudo-classifiers to obtain mul-
+achieved good performance. Algorithm 1 summarizes the
+tipleclusterassignments.Thatis,Yv = g (Hv),v = 1,2
+C trainingprocess.
+and Y = g (H). g indicates the weigh-sharing pseudo-
+C C
+classifier.Basedontheseclusterassignmentresults,wecan 3 Experiments
+obtainthetargetassignment:
+3.1 Experimentalsettings
+q ij =max{Y i 1 j ,Y i 2 j ,Y ij }, (10) We implement ICMVC in PyTorch 1.12.1 and conduct all
+the experiments on Ubuntu 20.04 with NVIDIA 2080Ti
+which guarantees the high-confidence instance be empha- GPU.TheAdamoptimizerisadopted,andthelearningrate
+sized. The confident target assignment with highest proba- is set to 0.001, the hyper-parameter K is set to 10. The
+bility will be chosen as the target assignment. Highly con- instance-level temperature parameter τ is fixed at 1.0, and
+I
+fidentassignmentsareenhancedandtheinstancesatcluster the cluster-level parameter τ is fixed at 0.5. We observe
+C
+boundaryarefurtherblurredbythefollowingactions: that it can fully converges after 500 epoches after training
+thenetwork,thus500epochesissettoterminate.
+q2
+p ij = (cid:80)k ij q2 , (11) vie T w o d e a v t a a l , u w a e te ra t n h d e o p m ro ly po d s e e le d te m o e n t e ho v d iew on to in co co n m str p u l c e t te m m iss u i l n ti g -
+j=1 ij
+========== PAGE 5 ==========
+HandWritten Scene-15 LandUse-21 MSRC-V1 NoisyMNIST
+η Method
+ACC NMI ARI ACC NMI ARI ACC NMI ARI ACC NMI ARI ACC NMI ARI
+BSV 70.03 69.99 59.40 26.88 25.38 11.47 19.70 22.46 6.40 63.43 53.80 44.46 54.40 48.49 37.12
+Concat 73.20 71.82 62.70 28.93 28.11 12.85 19.24 24.11 6.91 67.33 58.72 49.49 44.56 46.64 31.83
+PVC − − − 30.39 32.76 15.67 26.93 31.40 12.60 70.67 63.19 54.43 40.83 35.50 23.00
+MIC − − − 33.09 32.75 16.51 22.95 28.86 9.41 74.57 65.29 57.88 32.79 31.91 16.02
+0 DAIMC − − − 29.08 26.20 12.47 24.33 29.25 10.44 78.76 69.32 62.73 39.68 37.11 24.95
+Completer 76.10 77.56 61.94 33.55 31.84 18.18 25.32 30.28 10.32 74.19 62.55 53.40 81.82 82.44 74.76
+DSIMVC 74.79 71.48 61.95 19.95 17.63 7.95 19.70 21.39 6.67 47.14 39.53 25.09 85.59 80.10 76.51
+DIMVC 61.81 63.48 48.45 27.92 23.45 12.91 24.27 31.32 11.56 77.05 70.82 63.22 51.38 52.66 38.65
+Ours 84.95 83.62 78.01 38.29 36.13 21.60 27.76 31.57 14.50 89.24 79.94 77.50 97.94 94.57 95.51
+BSV 66.01 60.24 46.60 26.47 23.54 9.30 18.53 20.89 5.17 60.19 50.10 37.58 49.99 46.35 34.08
+Concat 66.51 63.15 50.52 26.78 25.06 10.42 17.38 21.36 5.34 60.00 49.22 36.98 44.96 45.30 31.58
+PVC − − − 29.51 27.90 13.62 24.80 28.04 10.64 50.10 44.44 29.06 45.32 35.19 24.03
+MIC − − − 28.32 28.18 12.28 21.90 25.79 7.81 68.29 59.45 49.05 29.26 28.84 12.76
+0.3 DAIMC − − − 26.49 22.25 10.40 22.84 25.93 8.47 76.76 68.51 60.82 39.67 33.79 22.60
+Completer 76.61 77.84 63.16 31.90 30.24 17.12 24.09 31.24 7.35 71.24 61.93 52.09 79.96 80.08 73.57
+DSIMVC 73.05 69.64 60.16 19.78 17.44 7.82 18.87 19.91 6.01 48.10 39.0 24.52 73.83 67.25 60.06
+DIMVC 53.28 50.29 36.71 28.26 22.73 12.82 23.70 29.14 10.05 73.43 63.38 55.24 57.30 55.89 44.11
+Ours 82.34 80.24 73.22 36.20 34.21 19.69 26.94 29.67 12.92 87.72 76.97 74.03 96.82 91.96 93.13
+Table1:Theclusteringresultsofninemethodsonfivecompletedatasetsandincompletedatasetswithmissingrateη = 0.3,
+the1st and2nd bestresultsareindicatedinboldandunderlined,respectively.“−”meanstheresultisunavailableduetonon-
+negativeconstraintviolation.
+data.Themissingrateηisdefinedasη =(n−m)/n,where • PVC (Li, Jiang, and Zhou 2014): It is a method based
+misthenumberofcompleteinstancesandnisthenumber onNMFtolearnthelatentrepresentationsofincomplete
+ofallinstances. multi-viewdatainsubspaces.
+• MIC(Shao,He,andYu2015):Itlearnsalatentrepresen-
+3.2 DatasetsandMetrics
+tation for each view based on weighted NMF, and uses
+We used five commonly-used datasets in our experiments co-regularizationtoobtainacommonrepresentation.
+to evaluate our model. HandWritten: It consists of 2000
+• DAIMC(HuandChen2018):Itlearnsaconsistentrep-
+samples of handwritten digits 0-9. We adopt Fourier coef-
+resentation for all views using weighted NMF via the
+ficients of the character shapes and Karhunen-Love coeffi-
+missingindicatormatrix.
+cients as two views. Scene-15: It consists of 4,485 images
+• Completer (Lin et al. 2021): It uses dual predictions to
+distributed in 15 scene categories with GIST and LBP fea-
+complete the latent representations for missing views,
+tures as two views. LandUse-21: It consists of 2100 satel-
+and then performs k means clustering algorithm on the
+lite images from 21 categories with two views: PHOG and
+latentrepresentations.
+LBP. MSRC-V1: It is an image dataset consisting of 210
+images in seven categories, including trees, buildings, air- • DSIMVC (Tang and Liu 2022): It achieves safe IMVC
+planes,cows,faces,cars,andbicycles,withGISTandHOG bydynamicallyfillinginmissingviewsfromthelearned
+features as two views. Noisy MNIST: the original images semanticneighborhoods.
+areusedasview1,andthesampledintra-classimageswith • DIMVC (Xu et al. 2022): It is an imputation-free and
+Gaussianwhitenoiseareusedasview2,andweuseitssub- fusion-freeIMVCmethodimplementedviaminingclus-
+setcontaining10ksamplesintheexperiments. tercomplementarity.
+Toevaluatetheperformance,threecommonly-usedclus-
+NotethatforthebaselinemethodsBSVandConcat,weim-
+tering metrics: accuracy (ACC), normalized mutual infor-
+pute the missing values using the average feature value of
+mation (NMI), and adjusted rand index (ARI) are adopted.
+that corresponding view of the existing instances. For the
+Thelargerthesemetricsare,thebettertheclusteringperfor-
+othercomparedmethods,thehyper-parametersaresettothe
+mance.
+recommendedvaluesintheiroriginalpapers.
+Wesetthemissingrateη = 0.3tocompareallthemeth-
+3.3 BaselinesandExperimentalResults
+ods, and we also run them on the complete data. To avoid
+In order to verify the effectiveness and superiority of our
+randomness,werunallthemethodsfivetimes,andthenre-
+method, two commonly-used single-view clustering meth-
+portedtheaveragevalueoftheclusteringresults,asshown
+odsandsixstate-of-the-artIMVCmethodsareusedtocom-
+inTable1.
+parewithourproposedmethodICMVC.Thesemethodsare
+FromTable1,wecanfindthatcomparedwithtwosingle-
+listedasfollows:
+viewmethods,ourproposedmethodICMVCperformsbet-
+• BSV: It performs k means clustering algorithm individ- ter both in complete and incomplete settings. This demon-
+ually on each view and picks the best one as the final strates the effectiveness of multi-view fusion and missing
+result. value handling. Compared with other six state-of-the-art
+• Concat:Itconcatenatesalltheviewsandthenperforms baselines, ICMVC outperforms them almost in every case.
+thekmeansclusteringalgorithmtoobtaintheresult. In particular, on the MSRC-V1 dataset with missing rate
+========== PAGE 6 ==========
+90
+80 70 60
+50
+40
+30
+20
+0.0 0.1 0.3 0.5 0.7 0.9
+Missing rate
+)%( ycaruccA
+Accuracy with different missing rates
+BSV 80 Concat
+PVC MIC 70 DAIMC C D o S m IM p V le C ter 60 DIMVC Ours 50
+40
+30
+20
+0.0 0.1 0.3 0.5 0.7 0.9
+Missing rate
+)%( IMN
+NMI with different missing rates
+BSV 80 Concat
+PVC 70 MIC DAIMC 60 Completer D D S IM IM V V C C 50 Ours 40
+30
+20
+10
+0.0 0.1 0.3 0.5 0.7 0.9
+Missing rate
+)%( IRA
+ARI with different missing rates
+BSV Concat
+PVC MIC DAIMC Completer DSIMVC DIMVC Ours
+Figure 3: Error band plot of performance on MSRC-V1 as missing rate increases, with padding representing the standard
+deviation.
+0.3, our method outperforms the state-of-the-art baselines experiments.Itshouldbenotedthatsinceweuseapseudo-
+by 10.96%, 8.46%, and 13.21% in measures ACC, NMI, classifier to predict cluster labels, if L is removed, the
+clu
+and ARI, respectively. This verifies the superiority of our clusteringresultswillnolongerbevalid,andtargetguidance
+proposedICMVC. willloseitsvalue.Thusweremovethesetwomodulesatthe
+sametime,andthenperformkmeansclusteringonthelatent
+3.4 PerformancewithDifferentMissingRates representation.TheexperimentalresultsareshowninTable
+2.Itcanbeclearlyseenthateachmoduleplaysanimportant
+Inordertofurtherverifytheeffectivenessofourmodel,we
+role.
+varythemissingratefrom0.1to0.9withaninterval0.2on
+MSRC-V1, and take the results on complete dataset as the
+3.6 VisualizationAnalysis
+startingpoint.
+The error band diagram is shown in Figure 3. It can be Tocomparewithothercompetitivemethods,weuset-SNE
+clearly seen that at low missing rates, our method outper- tovisualizethelatentrepresentationsoftheothertopmethod
+forms other baseline methods by far and the performance DAIMC, as shown in Figure 5. We can find that the latent
+does not drop significantly as the missing rate increases. representationobtainedfromDAIMClooksgood,butthere
+However, the performance of our method degrades quickly are still some overlaps between different clusters. In com-
+whenthemissingrateishigherthan0.5.Weguessthatwhen parison,ourmethodICMVCperformsbetter,whichmaybe
+the missing rate is too high, it is difficult to get the correct becauseitmakesfulluseoftheconsistentandcomplemen-
+graph structure through the multi-view consistent relation taryinformationwithinmulti-viewdata.
+transfer,thustheperformancedeclinesquickly. BasedonthelearnedlatentrepresentationsH,H1,H2,
+Furthermore, we have observed that the standard devia- wecomputethesimilaritymatrixusingcosinedistanceand
+tionofthedeeplearningbaselinemethodsislarge,andwe visualizetheminFigure4.FromFigure4,wecanclearlysee
+guessitmaybeeasytofallintoalocaloptimalsolutionfor theblockstructureofthematrix.Thatis,theinstancesimi-
+deeplearningmethodsduetosomerandomreasonssuchas laritywithinthesameclusterishigh,andtheinstancesim-
+parameterinitialization.Incomparison,thestandarddevia- ilarity between different clusters is low. We also observed
+tionofourmethodisrelativelysmall,becauseourmodelhas thatthesimilaritymatrixobtainedfromfusedviewhasbet-
+lessdependenceontherandomnessoftheparameterinitial- ter structure than that from each view. For example, there
+izationandtrainingprocess,andthusisrobust. aresomesamplesthataredifficulttodistinguishinthesin-
+gleview,suchastheredboxinview1andtheyellowboxin
+MissingRate L L L ACC NMI ARI view 2. Instance-level attention fusion and high-confidence
+ins hg clu
+✓ ✓ ✓ 87.72 76.97 74.03 guidingtakefulladvantageofthiscomplementarity,andthe
+✗ ✓ ✓ 80.38 70.30 64.35 resultingrepresentationsarealldiscriminative,asseenfrom
+0.3 ✓ ✗ ✓ 85.62 76.27 72.56
+thefusedview.
+✓ ✗ ✗ 70.67 63.94 46.83
+3.7 ParameterSensitivityAnalysis
+Table2:AblationstudyonMSRC-V1.Theguidancemodule
+Inthisstudy,thereisonlyonehyper-parameterKwhencon-
+is only valid if the clustering module exists, and if L is
+clu
+structingthegraphstructureinmulti-viewmissingdatahan-
+removedweusekmeanstoperformclustering.
+dlingstage.WeconductparametersensitivityanalysisforK
+on MSRC-V1 with missing rate 0.3, as shown in Figure 6.
+Sincethereare30instancesforeachclusteronMSRC-V1,
+3.5 AblationStudy
+we set K from 1 to 30 as shown in x axis, and we demon-
+Toinvestigateandexploretheeffectivenessofeachmodule stratetheclusteringperformancebyvaryingK,asshownin
+ofourmodel,weperformedtheablationstudyexperiments yaxisinFigure6.ItiseasytoseethatwhenKistoosmall
+on MSRC-V1 with missing rate η = 0.3. Specifically, we ortoolarge,theclusteringperformanceisbad.Thismaybe
+separate each module and then retrain each one to conduct becausewhenKissmall,toofewneighborscannotcapture
+========== PAGE 7 ==========
+0.90 0.90 0.90
+0.85 0.85 0.85
+0.80 0.80 0.80
+0.75 0.75 0.75
+0.70 0.70 0.70
+0.65 0.65 0.65
+0.60 0.60 0.60
+0.55 0.55 0.55
+Viewone Viewtwo Fusedview
+Figure4:VisualizationofthesimilaritymatrixobtainedfromeachviewandfusedviewofMSRC-V1withmissingrate0.3.
+theprecisestructuralinformationandwhenKistoolarge,a
+wrong adjacency relation will be established. We think the 85
+Kvaluewillbeinareasonablerangeifittakevaluesnottoo 80
+smallandnotmorethanhalfofthenumberofinstancesina 75
+cluster.Withinthereasonablerange,themodelperformance 70
+fluctuates slightly with the K value, and the overall perfor- 65
+manceisstable,thusourmodelisinsensitivetotheKvalue 60
+withinthissuitablerange. 55
+50
+3.8 ConvergenceAnalysis
+1 3 5 7 9 11 13 15 17 19 21 23 25 27 29
+WeshowtheconvergenceofICMVConMSRC-V1witha Number of K
+missingrate0.3inFigure7.AsshowninFigure7,wecan
+clearly observe that in the first 100 epoches, the loss drops
+rapidlyandACC,NMI,andARIrisesteadily.Afterthat,as
+the number of epoches increase, the loss decreases slowly
+with fluctuations, while ACC, NMI, and ARI rise steadily
+andeventuallyconverge.
+4 Conclusion
+In this paper, we propose an end-to-end framework for in-
+complete multi-view clustering with high-confidence guid-
+ing.Wedesignedamulti-viewconsistencyrelationtransfer
+plus GCN to handle the missing values and make full use
+of the complementary information by designing instance-
+level attention module and high-confidence guiding. More-
+over, our method unites multi-view missing data handling,
+multi-viewrepresentationlearningandclusteringintoauni-
+fiedframeworktoobtaintheclusteringresultswithoutpre-
+DAIMC ICMVC(ours)
+Figure 5: t-SNE visualization of the latent representations
+learned by DAIMC and ICMVC on MSRC-V1 with η =
+0.3.
+)%(
+ecnamrofreP
+gniretsulC
+ACC
+NMI
+ARI
+Figure 6: Illustration of the sensitivity analysis of K on
+MSRC-V1, x-axis represents the number of K, and y-axis
+representstheclusteringperformance.
+0.9
+0.8
+0.7
+0.6
+0.5
+0.4
+0 100 200 300 400 500
+Epoch
+ecnamrofreP
+gniretsulC
+8.5
+8.0
+Loss
+ACC 7.5
+NMI
+ARI
+7.0
+6.5
+ssoL
+Figure7:Illustrationoftheconvergenceanalysis,x-axisrep-
+resentsnumberoftrainingepoches,andleftandrightx-axes
+representclusteringperformanceandloss,respectively.
+training or post-processing. Experiments on five datasets
+verified the effectiveness and superiority of the proposed
+methodICMVC.Forfuturework,thismethodcanbeeasily
+extendedtomorethantwoviews,butthecomputationcom-
+plexityincreasedramaticallywithviewnumberincreasing,
+thuswewillcontinuetoexploremoreefficientsolutions.In
+currentwork,wejusttreatthreelossesequallyandgetexcel-
+lent performance, next we can consider enforcing different
+weightsandlearnthewightsadaptively.
+========== PAGE 8 ==========
+5 Acknowledgments prediction. InProceedingsoftheIEEEconferenceonCom-
+puterVisionandPatternRecognition,11174–11183.
+I commit to an author presenting the paper in-person at
+AAAI-24.Ifexceptionalcircumstancesarisethatpreventthe Liu, X.; Zhu,X.; Li, M.; Wang, L.;Zhu, E.; Liu, T.; Kloft,
+authors from presenting the paper in person, I will notify M.;Shen,D.;Yin,J.;andGao,W.2019. Multiplekernelk-
+AAAI immediately. I acknowledge that if I do not notify meanswithincompletekernels. IEEETransactionsonPat-
+AAAIaboutexceptionalcircumstances,thenthepaperwill ternAnalysisandMachineIntelligence,42(5):1191–1204.
+notbeincludedintheproceedings. Nair,V.;andHinton,G.E.2010. Rectifiedlinearunitsim-
+This work is supported in part by the National Natu- proverestrictedboltzmannmachines. InInternationalCon-
+ral Science Foundation of China (No. 62276079), Young ferenceonMachineLearning,807–814.
+Teacher Development Fund of Harbin Institute of Technol-
+Salehi, A.; and Davulcu, H. 2020. Graph attention auto-
+ogy IDGA10002071, Research and Innovation Foundation
+encoders. InInternationalConferenceonToolswithArtifi-
+of Harbin Institute of Technology IDGAZMZ00210325,
+cialIntelligence(ICTAI),989–996.
+KeyResearchandDevelopmentPlanofShandongProvince
+Scarselli,F.;Gori,M.;Tsoi,A.C.;Hagenbuchner,M.;and
+2021SFGC0104andtheSpecialFundingProgramofShan-
+Monfardini, G. 2008. The graph neural network model.
+dongTaishanScholarsProject.
+IEEETransactionsonNeuralNetworks,20(1):61–80.
+References Shao, W.; He, L.; and Yu, P. S. 2015. Multiple Incomplete
+ViewsClusteringviaWeightedNonnegativeMatrixFactor-
+Chao, G.; Sun, J.; Lu, J.; Wang, A.-L.; Langleben, D. D.;
+ization with L . In Lecture Notes in Computer Science,
+2,1
+Li,C.-S.;andBi,J.2019. Multi-viewclusteranalysiswith
+318–334.
+incompletedatatounderstandtreatmenteffects.Information
+Tang, H.; and Liu, Y. 2022. Deep safe incomplete multi-
+Sciences,494.
+view clustering: Theorem and algorithm. In International
+Chao, G.; Sun, S.; and Bi, J. 2021. A survey on multiview
+ConferenceonMachineLearning,21090–21110.
+clustering. IEEE Transactions on Artificial Intelligence,
+Trosten, D. J.; Lokse, S.; Jenssen, R.; and Kampffmeyer,
+2(2):146–168.
+M.2021. Reconsideringrepresentationalignmentformulti-
+Chao, G.; Wang, S.; Yang, S.; Li, C.; and Chu, D. 2022. viewclustering. InProceedingsoftheIEEEconferenceon
+Incomplete multi-view clustering with multiple imputation ComputerVisionandPatternRecognition,1255–1265.
+and ensemble clustering. Applied Intelligence, 52(13):
+Vaswani, A.; Shazeer, N.; Parmar, N.; Uszkoreit, J.; Jones,
+14811–14821.
+L.;Gomez,A.N.;Kaiser,L.;andPolosukhin,I.2017. At-
+He, K.; Zhang, X.; Ren, S.; and Sun, J. 2016. Deep resid- tention is all you need. In Neural Information Processing
+ual learning for image recognition. In Proceedings of the Systems,6000–6010.
+IEEEconferenceonComputerVisionandPatternRecogni-
+Wang, C.; Pan, S.; Hu, R.; Long, G.; Jiang, J.; and Zhang,
+tion,770–778.
+C.2019.Attributedgraphclustering:Adeepattentionalem-
+Hu, M.; and Chen, S. 2018. Doubly aligned incomplete beddingapproach. InInternationalJointConferenceonAr-
+multi-viewclustering. InInternationalJointConferenceon tificialIntelligence,3670–3676.
+ArtificialIntelligence,2262–2268.
+Wang, S.; Chen, Y.; Yi, S.; and Chao, G. 2022. Frobe-
+Hu, W.; Miyato, T.; Tokui, S.; Matsumoto, E.; and niusnorm-regularizedrobustgraphlearningformulti-view
+Sugiyama, M. 2017. Learning discrete representations via subspace clustering. Applied Intelligence, 52(13): 14935–
+information maximizing self-augmented training. In Inter- 14948.
+nationalConferenceonMachineLearning,1558–1567.
+Wen, J.; Wu, Z.; Zhang, Z.; Fei, L.; Zhang, B.; and Xu, Y.
+Huang,J.;Gong,S.;andZhu,X.2020. Deepsemanticclus- 2021. Structuraldeepincompletemulti-viewclusteringnet-
+tering by partition confidence maximisation. In Proceed- work. InProceedingsoftheACMInternationalConference
+ingsoftheIEEEconferenceonComputerVisionandPattern onInformation&KnowledgeManagement,3538–3542.
+Recognition,8849–8858.
+Wen, J.; Zhang, Z.; Fei, L.; Zhang, B.; Xu, Y.; Zhang, Z.;
+Ke, G.; Chao, G.; Wang, X.; Xu, C.; Zhu, Y.; and Yu, Y. andLi,J.2023. Asurveyonincompletemultiviewcluster-
+2023a. A Clustering-guided Contrastive Fusion for Multi- ing. IEEETransactionsonSystems,Man,andCybernetics:
+view Representation Learning. IEEE Transactions on Cir- Systems,53(2):1136–1149.
+cuitsandSystemsforVideoTechnology.
+Xie, J.; Girshick, R.; and Farhadi, A. 2016. Unsupervised
+Ke, G.; Yu, Y.; Chao, G.; Wang, X.; Xu, C.; and He, S. deep embedding for clustering analysis. In International
+2023b. Disentangling Multi-view Representations Beyond ConferenceonMachineLearning,478–487.
+Inductive Bias. In Proceedings of the 31st ACM Interna-
+Xu,C.;Tao,D.;andXu,C.2015. Multi-viewlearningwith
+tionalConferenceonMultimedia,2582–2590.
+incompleteviews. IEEETransactionsonImageProcessing,
+Li, S.-Y.; Jiang, Y.; and Zhou, Z.-H. 2014. Partial multi- 24(12):5812–5825.
+viewclustering. InProceedingsoftheAAAIConferenceon Xu, J.; Li, C.; Ren, Y.; Peng, L.; Mo, Y.; Shi, X.; and Zhu,
+ArtificialIntelligence,1968–1974. X.2022.Deepincompletemulti-Viewclusteringviamining
+Lin,Y.;Gou,Y.;Liu,Z.;Li,B.;Lv,J.;andPeng,X.2021. cluster complementarity. In Proceedings of the AAAI Con-
+Completer:Incompletemulti-viewclusteringviacontrastive ferenceonArtificialIntelligence,8761–8769.
+========== PAGE 9 ==========
+Yang,Y.;andWang,H.2018. Multi-viewclustering:Asur-
+vey. BigDataMiningandAnalytics,1(2):83–107.
+Ye,Y.;Liu,X.;Liu,Q.;andYin,J.2017. Consensuskernel-
+meansclusteringforincompletemultiviewdata. Computa-
+tionalIntelligenceandNeuroscience,2017:1–11.
+Zhou, R.; and Shen, Y.-D. 2020. End-to-end adversarial-
+attention network for multi-modal clustering. In Proceed-
+ingsoftheIEEEconferenceonComputerVisionandPattern
+Recognition,14619–14628.
+Zhou, W.; Wang, H.; and Yang, Y. 2019. Consensus graph
+learning for incomplete multi-view clustering. In Lecture
+NotesinComputerScience,529–540.
+========== PAGE 10 ==========
+A Datasets
+We adopt five widely used public datasets for evaluation,
+including HandWritten, Scene-15, LandUse-21, MSRC-v1
+and Noisy MNIST. The details of these datasets are shown
+inTable3.
+Dataset #Samples #Categories #Views #Dims
+HandWritten 2000 10 2 76,64
+Concat Completer-15
+Scene-15 4485 15 2 59,40
+LandUse-21 2100 21 2 59,40
+MSRC-V1 210 7 2 576,512
+NoisyMNIST 10000 10 2 784,784
+Table3:Thestatisticsoffivedatasets.
+B Visualization
+DAIMC-21 ICMVC(ours)
+In order to show the effectiveness of the algorithm more
+clearly, we supplement the change of the latent represen- Figure 9: T-SNE visualization of the latent representations
+tation as the number of iterations increases. As shown in obtained by different methods on MSRC-V1 with missing
+Figure8,asthetrainingprogresses,thelearnedfusionrepre- rate0.3.
+sentationismoreandmoreconducivetoclustering.Finallya
+clearclusteringstructureemerges,achievingseparationbe-
+tweenclustersandcompactnesswithinclusters. different experimental settings. Specifically, some methods
+Moreover, we also show here the visualization results (suchasCOMPLETER,etc.)adoptthestrategyoffixingthe
+comparedwithmoreothermethods.Thevisualstructureof randomnessofthemodelandrandomlymissingdata,while
+the latent representation is shown in Figure 9. We can see other methods adopt the strategy of initializing the model
+that the representation learned by our method has a clearer differentlyeachtimeandinputtingthesamebatchofmiss-
+clusterstructure,whichismoreconducivetoclustering. ing data. For the sake of fairness, we adopt the latter, and
+alsoresetallcomparedmethodstothelattersettingsforex-
+periments.
+C.2 Experimentalresults
+Due to space limit, we only present the average values of
+theexperimentalresultsinthemainbody.Here,wesupple-
+mentthefullexperimentalresults.Specifically,weruneach
+datasetfivetimestocalculatethestandarddeviation,andthe
+fullexperimentalresultsareshowninTable4.
+1epoch 25epoch
+Inaddition,asshowninFigure10,wealsoshowtheclus-
+teringperformanceofourmethodatdifferentmissingrates
+on other datasets. It can be seen that our method performs
+wellunderlowmissingratesasdescribedinthemainbody.
+50epoch 100epoch
+Figure 8: T-SNE visualization of the latent representations
+obtained in different training epochs on MSRC-V1 with
+missingrate0.3.
+C Detailedexperimentalresults
+C.1 Experimentalsetup
+It should be noted that we unify the settings of the experi-
+mentssincewefindthatwhenwerunmultipleexperiments
+to calculate the standard deviation, different methods used
+========== PAGE 11 ==========
+Complete Incomplete(30%missing)
+Dataset Method
+ACC NMI ARI ACC NMI ARI
+BSV 63.43±2.09 53.80±1.52 44.46±2.01 60.19±4.54 50.10±2.43 37.58±3.80
+Concat 67.33±2.81 58.72±2.06 49.49±2.19 60.00±7.72 49.22±4.84 36.98±6.22
+PVC(Li,Jiang,andZhou2014) 70.67±2.15 63.19±3.43 54.43±3.69 50.10±2.92 44.44±1.58 29.06±1.85
+MIC(Shao,He,andYu2015) 74.57±2.37 65.29±1.73 57.88±2.20 68.29±5.34 59.45±2.60 49.05±3.73
+MSRC-V1 DAIMC(HuandChen2018) 78.76±5.33 69.32±2.81 62.73±4.06 76.76±6.37 68.51±1.43 60.82±4.02
+Completer(Linetal.2021) 74.19±2.70 62.55±2.21 53.40±2.52 71.24±6.27 61.93±3.98 52.09±5.69
+DSIMVC(TangandLiu2022) 47.14±3.33 39.53±1.31 25.09±2.48 48.10±3.19 39.02±1.95 24.52±2.69
+DIMVC(Xuetal.2022) 77.05±5.80 70.82±4.06 63.22±5.98 73.43±5.47 63.38±4.56 55.24±6.57
+ICMVC(Ours) 89.24±0.77 79.94±1.05 77.50±1.35 87.72±0.47 76.97±0.88 74.03±1.06
+BSV 26.88±1.22 25.38±1.18 11.47±0.52 26.47±1.18 23.54±0.37 9.30±0.55
+Concat 28.93±0.50 28.11±0.99 12.85±0.28 26.78±0.60 25.06±0.32 10.42±0.24
+PVC(Li,Jiang,andZhou2014) 30.39±0.70 32.76±0.68 15.67±0.58 29.51±0.63 27.90±0.14 13.62±0.35
+MIC(Shao,He,andYu2015) 33.09±1.10 32.75±1.41 16.51±0.83 28.32±0.85 28.18±0.97 12.28±0.88
+Scene-15 DAIMC(HuandChen2018) 29.08±1.13 26.20±0.90 12.47±0.63 26.49±1.29 22.25±0.72 10.40±0.36
+Completer(Linetal.2021) 33.55±1.55 31.84±1.09 18.18±0.79 31.90±1.31 30.24±0.51 17.12±0.74
+DSIMVC(TangandLiu2022) 19.95±0.65 17.63±0.15 7.95±0.23 19.78±0.13 17.44±0.12 7.82±0.17
+DIMVC(Xuetal.2022) 27.92±1.57 23.45±0.89 12.91±0.94 28.26±0.93 22.73±0.54 12.82±1.23
+ICMVC(Ours) 38.29±1.75 36.13±0.49 21.60±0.94 36.20±1.47 34.21±0.52 19.69±0.86
+BSV 19.70±1.34 22.46±0.93 6.40±0.74 18.53±1.11 20.89±1.43 5.17±1.00
+Concat 19.24±1.54 24.11±2.07 6.91±1.36 17.38±0.46 21.36±0.90 5.34±0.35
+PVC(Li,Jiang,andZhou2014) 26.93±0.40 31.40±0.73 12.60±0.20 24.80±1.05 28.04±1.18 10.64±0.63
+MIC(Shao,He,andYu2015) 22.95±1.15 28.86±1.09 9.41±0.45 21.90±1.27 25.79±1.05 7.81±0.73
+LandUse-21 DAIMC(HuandChen2018) 24.33±1.30 29.25±1.71 10.44±1.02 22.84±0.80 25.93±1.17 8.47±0.65
+Completer(Linetal.2021) 25.32±0.86 30.28±0.61 10.32±0.90 24.09±0.97 31.24±1.58 7.35±1.08
+DSIMVC(TangandLiu2022) 19.70±0.76 21.39±0.55 6.67±0.23 18.87±0.34 19.91±0.55 6.01±0.29
+DIMVC(Xuetal.2022) 24.27±1.22 31.32±1.06 11.56±0.70 23.70±1.50 29.14±1.28 10.05±1.30
+ICMVC(Ours) 27.76±0.97 31.57±1.08 14.50±0.68 26.94±0.46 29.67±1.14 12.92±0.26
+BSV 70.03±5.33 69.99±2.56 59.40±4.42 66.01±8.04 60.24±4.72 46.60±7.65
+Concat 73.20±8.43 71.82±4.99 62.70±7.81 66.51±4.92 63.15±3.41 50.52±4.02
+PVC(Li,Jiang,andZhou2014) - - - - - -
+MIC(Shao,He,andYu2015) - - - - - -
+Handwritten DAIMC(HuandChen2018) - - - - - -
+Completer(Linetal.2021) 76.10±3.25 77.56±3.05 61.94±6.96 76.61±4.89 77.84±1.54 63.16±6.04
+DSIMVC(TangandLiu2022) 74.79±3.15 71.48±2.16 61.95±3.59 73.05±3.81 69.64±1.99 60.16±3.28
+DIMVC(Xuetal.2022) 61.81±4.69 63.48±3.96 48.45±5.74 53.28±4.84 50.29±7.82 36.71±7.92
+ICMVC(Ours) 84.95±1.31 83.62±1.72 78.01±2.28 82.34±1.62 80.24±1.58 73.22±2.41
+BSV 54.40±2.31 48.49±1.33 37.12±2.06 51.96±5.11 46.98±1.40 35.07±2.69
+Concat 44.56±3.90 46.64±2.22 31.83±2.73 45.17±4.38 46.20±1.55 31.98±2.71
+PVC(Li,Jiang,andZhou2014) 40.83±1.24 35.50±0.46 23.00±0.48 45.32±2.30 35.19±1.29 24.03±1.15
+MIC(Shao,He,andYu2015) 32.79±1.65 31.91±0.74 16.02±0.68 29.26±1.25 28.84±1.37 12.76±0.68
+NoisyMNIST DAIMC(HuandChen2018) 39.68±0.67 37.11±0.49 24.95±0.35 39.67±1.94 33.79±1.37 22.60±1.40
+Completer(Linetal.2021) 81.82±11.02 82.44±4.27 74.76±10.83 79.96±2.23 80.08±1.13 73.57±2.52
+DSIMVC(TangandLiu2022) 85.59±8.27 80.10±7.40 76.51±10.38 73.83±4.62 67.25±2.65 60.06±4.22
+DIMVC(Xuetal.2022) 51.38±12.03 52.66±13.89 38.65±13.13 57.30±6.23 55.89±8.44 44.11±9.13
+ICMVC(Ours) 97.94±0.05 94.57±0.12 95.51±0.11 96.82±0.11 91.96±0.21 93.13±0.23
+Table 4: Table of the clustering results on five datasets, the 1st and 2nd best results are indicated in bold and underlined,
+respectively.′−′meanstheresultisunavailableduetonon-negativeconstraintviolation.
+80
+60
+40
+20
+0
+0.0 0.1 0.3 0.5 0.7 0.9
+Missing rate
+)%( ycaruccA
+BSV 40
+Concat PVC
+MIC
+DAIMC 35 Completer DSIMVC DIMVC Ours 30
+25
+20
+0.0 0.1 0.3 0.5 0.7 0.9
+Missing rate
+)%( ycaruccA
+BSV
+Concat 28 PVC
+MIC 26
+DAIMC C D o S m IM p V le C ter 24 DIMVC Ours 22
+20
+18
+16
+14
+0.0 0.1 0.3 0.5 0.7 0.9
+Missing rate
+)%( ycaruccA
+BSV 100
+Concat PVC 90
+MIC
+D Co A m IM p C leter 80 D D S IM IM V V C C 70 Ours 60
+50
+40
+30
+20
+0.0 0.1 0.3 0.5 0.7 0.9
+Missing rate
+)%( ycaruccA
+BSV
+Concat PVC
+MIC
+DAIMC Completer DSIMVC DIMVC Ours
+Handwittern Scene-15 LandUse-21 NoisyMNIST
+Figure10:Performanceerrorbandplotsonotherdatasetsasthemissingrateincreases.

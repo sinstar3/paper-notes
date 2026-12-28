@@ -1,0 +1,710 @@
+
+========== PAGE 1 ==========
+TheThirty-EighthAAAIConferenceonArtificialIntelligence(AAAI-24)
+Sample-Level Cross-View Similarity Learning for Incomplete Multi-View
+Clustering
+SuyuanLiu1,JunpuZhang1,YiWen1,XihongYang1,SiweiWang2,YiZhang1,EnZhu1,
+ChangTang3,LongZhao4,XinwangLiu1*
+1SchoolofComputer,NationalUniversityofDefenseTechnology,Changsha,China,410073
+2IntelligentGameandDecisionLab,Beijing,China,100091
+3SchoolofComputerScience,ChinaUniversityofGeosciences,Wuhan,China,430074
+4ShandongComputerScienceCenter,QiluUniversityofTechnology,Jinan,China,250000
+suyuanliu@nudt.edu.cn,zhangjunpu@nudt.edu.cn,wenyiwy2022@163.com,xihong edu@163.com,
+wangsiwei13@nudt.edu.cn,zhangy@nudt.edu.cn,enzhu@nudt.edu.cn,tangchang@cug.edu.cn,Zhaolong@qlu.edu.cn,
+xinwangliu@nudt.edu.cn
+Abstract fewdecades,numerousMVCmethodshavebeenproposed
+andhavedemonstratedexcellentperformance(Zhangetal.
+Incomplete multi-view clustering has attracted much atten-
+2022;Wenetal.2023b;Yuetal.2023).
+tion due to its ability to handle partial multi-view data. Re-
+cently,similarity-basedmethodshavebeendevelopedtoex- However,inpracticalapplications,multi-viewdataoften
+plore the complete relationship among incomplete multi- suffersfrompartialmissingnessduetolimitationsinthedata
+viewdata.Althoughwidelyappliedtopartialscenarios,most acquisition process, noise from collection devices, or other
+of the existing approaches are still faced with two limita- uncontrollable factors (Xu et al. 2019; Wang et al. 2022b).
+tions. Firstly, fusing similarities constructed individually on Forinstance,apatient’smedicalrecordmaybeincomplete
+eachviewfailstoyieldacompleteunifiedsimilarity.More- becauseseveraltestswerenotconducted,ordatafrommul-
+over, incomplete similarity generation may lead to anoma-
+tipleradarsensorsmayhavemissingvaluescausedbychan-
+lous similarity values with column sum constraints, affect-
+nelinterference.TraditionalMVCmodelsaretypicallybuilt
+ingthefinalclusteringresults.Tosolvetheabovechalleng-
+onthefundamentalassumptionofcompletedataandareun-
+ingissues,weproposeaSample-levelCross-viewSimilarity
+abletodirectlyhandlemissingnessinmulti-viewdata(Wen
+Learning (SCSL) method for Incomplete Multi-view Clus-
+tering. Specifically, we project all samples to the same di- etal.2022).Toaddressthesechallenges,aseriesofincom-
+mensionandsimultaneouslyconstructacompletesimilarity pletemulti-viewclustering(IMVC)methodshaveemerged
+matrixacrossviewsbasedontheinter-viewsamplerelation- in recent years (Liu et al. 2021; Lin et al. 2021; Liu et al.
+shipandtheintra-viewsamplerelationship.Inaddition,asi- 2022;Heetal.2023;Yangetal.2023).Basedonthestrate-
+multaneously learning consensus representation ensures the gies employed to handle missing data, the existing IMVC
+validity of the projection, which further enhances the qual- methods can be categorized into three types: imputation-
+ityofthesimilaritymatrixthroughthegraphLaplacianreg-
+based,representation-based,andsimilarity-based.
+ularization. Experimental results on six benchmark datasets
+demonstrate the ability of SCSL in processing incomplete Theimputation-basedIMVCmethodsaddressincomplete
+multi-viewclusteringtasks.Ourcodeispubliclyavailableat datathroughheuristicstrategiesoroptimizationtechniques,
+https://github.com/Tracesource/SCSL. followed by fusion and clustering operations on the filling
+data (Liu et al. 2020a; Xia et al. 2023). Liu et al. further
+proposeintegratingmissingvalueimputationandclustering
+Introduction
+intoaunifiedlearningprocess(Liuetal.2020b).Basedon
+Multi-viewclustering(MVC)hasgarneredconsiderableat- the assumption that each sample in incomplete multi-view
+tention from researchers as an effective machine learning dataexistsinatleastoneview,representation-basedIMVC
+paradigm for data analysis (Jiang et al. 2022; Wan et al. methods learn a consistent low-dimensional representation
+2022;Dongetal.2023).TheobjectiveofMVCistolever- based on the samples present in each view and then apply
+age the features of samples across multiple views and par- clustering algorithmsto this representation(Lv et al. 2022;
+tition the data points into a predetermined number of cat- Deng et al. 2023). Wen et al. suggest first learning incom-
+egories, where samples within the same category should plete low-dimensional representations on each view sepa-
+be as similar as possible (Wang et al. 2022a; Wen et al. rately and then integrating them into a unified latent repre-
+2023a; Yang et al. 2021). The key challenge in MVC lies sentation (Wen et al. 2018). Similarity-based IMVC meth-
+in determining the consistent and complementary informa- odsconstructpartialsimilaritygraphsofeachviewandthen
+tionacrossmultipleviewstoachieveclusteringperformance fuse them to build a complete similarity matrix (Liu et al.
+that surpasses that of single-view clustering. Over the past 2023). Guo et al. propose to average the common similar-
+ity parts among views and concatenate the unique parts to
+*Correspondingauthor
+obtainacompletesimilaritymatrix(GuoandYe2019).
+Copyright©2024,AssociationfortheAdvancementofArtificial
+Intelligence(www.aaai.org).Allrightsreserved. Compared to the previous two methods, the similarity-
+14017
+========== PAGE 2 ==========
+TheThirty-EighthAAAIConferenceonArtificialIntelligence(AAAI-24)
+𝑪𝒐𝒏𝒔𝒆𝒏𝒔𝒖𝒔 𝑹𝒆𝒑𝒓𝒆𝒔𝒆𝒏𝒕𝒂𝒕𝒊𝒐𝒏 𝑳𝒆𝒂𝒓𝒊𝒏𝒈
+𝐆∈𝐑𝒌×𝒏
+𝐗((cid:2869))∈𝐑𝒅𝟏×𝒏
+𝐖(𝒑)
+View 𝟏–View 𝟏 View 𝟏–View 𝟐 View 𝒗–View 𝒗
+𝐗((cid:2870))∈𝐑𝒅𝟐×𝒏 𝑮𝒓𝒂𝒑𝒉 𝑳𝒂𝒑𝒍𝒂𝒄𝒊𝒂𝒏 𝑹𝒆𝒈𝒖𝒍𝒂𝒓𝒊𝒛𝒂𝒕𝒊𝒐𝒏
+𝝎
+Existingsample
+Missing sample
+Intra-view similarity
+Inter-view similarity
+𝐗((cid:3049))∈𝐑𝒅𝒗×𝒏 𝐒∈𝐑𝒏×𝒏
+Missing similarity
+𝑫𝒂𝒕𝒂 𝑰𝒏𝒑𝒖𝒕 𝑺𝒂𝒎𝒑𝒍𝒆−𝒍𝒆𝒗𝒆𝒍 𝑪𝒓𝒐𝒔𝒔−𝒗𝒊𝒆𝒘 𝑺𝒊𝒎𝒊𝒍𝒂𝒓𝒊𝒕𝒚 𝑳𝒆𝒂𝒓𝒏𝒊𝒏𝒈
+Figure1:TheframeworkofSCSL.
+based approaches avoid the additional computational cost graphLaplaciantermconnectsthelatentrepresentationwith
+causedbyimputationandarenotaffectedbypotentialnoise the similarity matrix, enabling a global exploration of rela-
+duringdimensionalityreduction.Directlytargetingtheclus- tionshipsbetweensamplesandfurtherimprovingthequality
+tering task, similarity construction is a promising method ofthelearnedcompletesimilaritymatrix.Fig.1displaysthe
+forsolvingtheIMVCproblem.However,existingmethods frameworkofthepresentedSCSL.
+have three shortcomings. Firstly, although samples always In summary, the proposed SCSL method in this paper
+exist in at least one view, there may be cases where two makesseveralcontributions:
+samples do not appear in the same view simultaneously. In
+• Addressing the issue of incomplete similarity construc-
+suchcases,thesimilaritymatrixconstructedinallviewswill
+tion, we propose a sample-level cross-view similarity
+lack the corresponding entry that captures the relationship
+learningapproach.Tothebestofourknowledge,thisis
+betweenthesetwosamples.Existingmethodsoverlookthis
+thefirstattempttoconstructsimilaritiesbetweensamples
+possibility, resulting in an incomplete consensus similarity
+fromacross-viewperspectivetotackletheIMVCprob-
+matrix. Furthermore, most methods impose a constraint on
+lem. By simultaneously utilizing intra-view and inter-
+thesimilaritymatrix,requiringthecolumnstosumupto1.
+viewsamplerelationships,thismethodeffectivelyavoids
+Whenthereisamissingentrywitharelativelylargersimi-
+graphincompletenessandabnormalsimilarities.
+larity,otheroriginallysmallersimilaritieswillincreasedra-
+• By learning consistent representations through shared
+matically,leadingtoabnormalvaluesandaffectingthefinal
+projectionsacrossviews,thereliabilityofprojectionsis
+clustering results. Moreover, the similarity-based methods
+greatlyenhanced.Theadditionalintroductionofagraph
+excessivelyrelyonthequalityoftheconstructedsimilarity.
+Laplacian term establishes the connection between con-
+Merelyusingsimilarityasthebasisforsubsequentcluster-
+sistent representations and the similarity matrix, mutu-
+ingprocessesmayresultinunsatisfactoryoutcomes.
+allyreinforcingeachotherandfurtherimprovingquality.
+• Weproposeathree-stepiterativeoptimizationalgorithm
+To address the issues above, this paper proposes a novel
+to solve the optimization problem and prove its conver-
+approachnamedSCSL.Firstly,wesuggestconstructingthe
+gence.Experimentalresultsonmultipledatasetsvalidate
+similarity matrix based on the relationships between sam-
+theeffectivenessofthismethod.
+ples that exist across all views, rather than solely consid-
+eringintra-viewrelationships.Thisavoidsthedrawbacksof
+RelatedWork
+incompletesimilaritymatricesconstructedwithinindividual
+views.Theprojectionmatriceslearnedoneachviewensure Inthissection,weprovideabriefintroductiontoIMVCand
+thatallsamplescanbemeasuredonthesamedimensionfor furtherfocusontheIMVCsimilarity-basedmethods.Table
+distance calculation. To mitigate the impact of imbalanced 1presentsthesymbolsusedinthispaper.
+occurrencesofelementsonthefinalsimilarityconstruction,
+IncompleteMulti-viewClustering
+weintroduceabalancingcoefficienttoensureequalcontri-
+butionsfromallentries.Additionally,weincorporateacon- Incomplete multi-view clustering extends MVC algorithms
+sistent latent representation learning module that enhances toscenarioswithmissingdatabyinferringthemissingparts
+thereliabilityofprojectionsbysharingthesameprojection based on the available part or directly constructing a com-
+as the previous module. The introduction of an additional pleteunifiedrepresentation.ExistingIMVCapproachescan
+14018
+========== PAGE 3 ==========
+TheThirty-EighthAAAIConferenceonArtificialIntelligence(AAAI-24)
+Notation Definition s.t. S(p)⊤ 1=1,S(p) ≥0,S⊤1=1,S≥0,
+n Numberofsamples where ζp represents the set of sample indices existing in
+n Numberofexistingsamples
+p thep-thview.S(p)denotesthepartialsimilaritymatrixcon-
+k Numberofclusters
+structedonthep-thview,andSistheconsensusmatrixob-
+v Numberofviews
+tainedthroughthefusiontermf.
+d Dimension
+p Many works have extended the above framework by in-
+ζ Existingsampleindicesset
+X(p) ∈
+p
+Rdp×n Datamatrix
+corporatingdifferentregularizationtermsintoS(p)ormodi-
+fying the form of the fusion term f. However, we observe
+W(p) ∈Rdp×k Projectionmatrix
+that in missing scenarios, some combinations of sample
+H(p) ∈{0,1}n×np Missingindexmatrix
+pairs may not occur in any view. This issue leads to an in-
+S∈Rn×n Similaritymatrix
+completeSlearnedintheend,therebyaffectingthesubse-
+L ∈Rn×n LaplacianmatrixofS
+s quent clustering performance. Even worse, the presence of
+G∈Rk×n Consensusrepresentationmatrix
+missingelementsintheobjectivefunctionintroducesabnor-
+malsimilarities,whereoriginallylargersimilaritiesbecome
+Table1:Mainsymbolsusedthroughoutthepaper.
+zeroandsmallersimilaritiesexhibitasharpincrease.Inthe
+next section, we propose SCSL to address the above prob-
+lems.
+be divided into three categories based on how they han-
+dlemissingdata:imputation-basedmethods,representation-
+Method
+basedmethods,andsimilarity-basedmethods.
+In this section, we begin by introducing each part of the
+Imputation-basedmethodsaremainlydevelopedbasedon
+proposed model, followed by a detailed explanation of the
+multi-kernel clustering, aiming to fill in the missing values
+optimizationprocedure.Finally,wedelveintothecomplex-
+withdifferentstrategies(YinandSun2022;Xiaetal.2023).
+ityanalysisofSCSL.TheproposedSCSLconsistsofthree
+Theaforementionedmethodsallfollowatwo-stepprocess:
+main sub-models: sample-level cross-viewsimilarity learn-
+imputationandthenclustering,wherethetwoprocessescan-
+ing,consensusrepresentationlearning,andgraphLaplacian
+notcontributetoeachother.Liuetal.introducetheincom-
+regularization.
+plete data as variables into the optimization process, inte-
+grating imputation and clustering into the same framework
+Sample-levelCross-viewSimilarityLearning
+(Liuetal.2017,2020b).
+Representation-basedmethodsassumethatviewssharea Existingsimilarity-basedIMVCmethodsconstructthesim-
+low-dimensional subspace, aiming to learn a unified low- ilaritymatrixbasedonthedistancesbetweensampleswithin
+dimensionalrepresentationforsubsequentclustering(Deng asingleview,leadingtoalackofsimilarityforcertainsam-
+etal.2020;Wenetal.2020).Shaoetal.independentlylearn plepairs.Additionally,theconstraintsoncolumnsumsfur-
+latentfeaturematricesoneachviewandthenfusetheminto ther affect the construction of the similarity matrix, caus-
+a consistent matrix (Shao, He, and Philip 2015). Liang et ing a sudden increase in small similarities in the presence
+al.proposetolearnsample-levelweights,furtherimproving ofmissinglargervalues,severelyhinderingclustering.The
+clusteringperformance(Liang,Yang,andXie2022). key reason for such a problem is that combining the sim-
+Similarity-based methods focus on the similarity closely ilarity matrices S(p) ∈ Rnp×np constructed for individual
+related to the clustering task, aiming to reconstruct a com- samplesbasedondifferentviewsdoesnotcoverallrelation-
+pletesimilaritygraphbyleveragingtherelationshipsamong shipsbetweensamples.Forexample,inthecaseofdatawith
+samplesacrossdifferentviews(Fangetal.2020;Wenetal. two views, if the i-th sample exists in the first view but is
+2021b). Wang et al. are the first to address the incomplete missinginthej-thsample,whiletheoppositeistrueinthe
+multi-viewdataproblembytransferringitfromthedatado- secondview,existingmethodsfailtoconstructthesimilarity
+maintothesimilaritydomain(Wangetal.2019).Incontrast betweenthei-thandj-thsamples.
+to the above methods, Wen et al. construct local similarity To address this issue, we propose utilizing not only the
+graphsoneachviewseparatelyandthenrecovertheincom- distancesbetweensampleswithineachviewbutalsothedis-
+pletepartsthroughacommongraph(Wenetal.2021a). tances between samples across different views to construct
+a comprehensive similarity matrix, denoted as S ∈ Rn×n.
+Similarity-basedIncompleteMulti-viewClustering Sincethesampledimensionsvaryacrossdifferentviews,we
+introduceaprojectionmatrixW(p) foreachviewtoproject
+The similarity-based IMVC methods address the partial
+all samples into a common k-dimensional space and com-
+multi-viewdataproblembyconstructingasimilaritymatrix
+pute their distances. As a result, the objective function for
+among all samples. Specifically, given the multi-view data
+(cid:8) X(p)(cid:9)v
+,wherenisthenumberofsamplesandd isthe
+sample-level cross-view similarity learning can be formu-
+p=1 p latedasfollows:
+dimensionality of samples in each view, the framework of
+thesimilarity-basedmethodisasfollows:
+min X v X (cid:13) (cid:13) (cid:13) x( i p)−x( j p) (cid:13) (cid:13) (cid:13) 2 s ij (p)2 +αf(S,S(p)), (1) S m ,W in (p) X p= v 1u X = v 1i X ∈ζpj X ∈ζu (cid:13) (cid:13) (cid:13) W(p)⊤ x( i p)−W(u)⊤ x( j u) (cid:13) (cid:13) (cid:13) 2 2 s2 ij ,
+S(p),S 2 (2)
+p=1i,j∈ζp
+14019
+========== PAGE 4 ==========
+TheThirty-EighthAAAIConferenceonArtificialIntelligence(AAAI-24)
+s.t. S⊤1=1,S≥0,W(p)⊤ W(p) =I, OverallModelofSCSL
+whereζ p andζ u representthesetsofexistingsampleindices To mitigate the impact of varying occurrence frequencies
+forthep-thandu-thviews,respectively.Theorthogonality amongsamplepairsontheconstructionofsimilarity,weas-
+constraintsontheprojectionmatricesreduceredundancyin signanormalizedweightωtoeachelementofthesimilarity
+theprojectedinformation.Intheoriginalmethod,thesetof construction.Specifically,ω = 1 ,wheren denotesthe
+constructed sample pairs is Sv p=1 (ζ p ×ζ p ), which cannot occurrences number of the i c j orre n sp ij onding sam ij ple pair. Fi-
+cover the relationship among all samples. While in our ap- nally,byincorporatingtwohyperparameterstoregulatethe
+proach,thesetis Sv (ζ ×ζ ),whichactuallyconstruct influence among the three modules, we derive the overall
+p,u=1 p u
+objectivefunctionasfollows:
+acompletesimilarity.Mathematically,
+(cid:12) (cid:12) (cid:12) (cid:12) [ v (ζ p ×ζ p ) (cid:12) (cid:12) (cid:12) (cid:12) ≤ (cid:12) (cid:12) (cid:12) (cid:12) [ v (ζ p ×ζ u ) (cid:12) (cid:12) (cid:12) (cid:12) =n2. (3) S,W m ( i p n ),G X p= v 1u X = v 1i X ∈ζpj X ∈ζu ω ij (cid:13) (cid:13) (cid:13) W(p)⊤ x( i p)−W(u)⊤ x( j u) (cid:13) (cid:13) (cid:13) 2 2 s2 ij
+(cid:12) (cid:12) (cid:12) (cid:12)
+p=1 p,u=1 +β X v (cid:13) (cid:13)X(p)H(p)−W(p)GH(p) (cid:13) (cid:13) 2 +λTr (cid:16) GL G⊤ (cid:17) ,
+(cid:13) (cid:13) s
+ConsensusRepresentationLearning p=1 F
+(6)
+To enhance the reliability of projections across different s.t. S⊤1=1,S≥0,W(p)⊤ W(p) =I.
+viewsandexploretheirconsistency,weintroduceamodule
+for consistent representation learning. Specifically, we aim Optimization
+tofindacommonlatentrepresentationGthatapproximates
+To tackle the aforementioned optimization problem, a se-
+the existing samples in each view. The objective function
+quential variable updating scheme is employed, whereby
+canbeformulatedasfollows:
+eachvariableisupdatedwhilemaintainingtheothersascon-
+X v (cid:13) (cid:13)2 stants.Thespecificdetailsareoutlinedasfollows:
+min (cid:13)X(p)H(p)−W(p)GH(p)(cid:13) , (4)
+W(p),G (cid:13) (cid:13) F (1)UpdateS WhilekeepingtheothertwovariablesW(p)
+p=1
+andGconstant,theoptimizationofSisattainedbysolving
+s.t. W(p)⊤ W(p) =I, thesubsequentequation.
+c w a h to e r re v H ec ( t p o ) r i c s on th ta e in m in is g si t n h g e i i n n d d e i x ce m s a o t f ri n x p , l e e x t i w stin b g e s a a n m in p d le i s - min X v X v X X ω ij (cid:13) (cid:13) (cid:13) W(p)⊤ x( i p)−W(u)⊤ x( j u) (cid:13) (cid:13) (cid:13) 2 s2 ij
+S 2
+for the p-th view in a specific order, H(p) is set to 1 when p=1u=1i∈ζpj∈ζu
+w equalsthevaluej.Itisworthnoting
+ij
+thattheprojection +λTr
+(cid:0)
+GL
+G⊤(cid:1)
+,
+pi s
+matrixW(p)inthismoduleremainsconsistentwiththepre- (7)
+viousone,enablingGtocontributetotheconstructionofa s.t. S⊤1=1,S≥0.
+morereliableprojectionmatrix. Utilizing s j to denote the j-th column of S, we note the
+independenceofEq.(7)acrossdistinctvaluesofj,enabling
+separatesolutionsforeachj:
+GraphLaplacianRegularization
+mins ⊤Ajs +λb⊤s , (8)
+Accordingtothemanifoldlearningtheory,iftwodatapoints j j j j
+sj
+have high similarity, their reconstructed low-dimensional
+representations should also be close to each other. Based s.t. s ⊤1=1,s ≥0,
+j j
+on this characteristic, we can further guide the learning of where Aj is a diagonal matrix with diagonal elements
+similarityusingthereconstructedconsistentrepresentation. Aj = Pv Pv ω (cid:13) (cid:13)W(p)⊤ x(p)−W(u)⊤ x(u) (cid:13) (cid:13) 2 ,
+Specifically,weestablishaconnectionbetweenthesimilar- ii p=1 u=1 ij(cid:13) i j (cid:13)
+2
+itymatrixandtheconsistentrepresentationthroughagraph b = 1∥g −g ∥2.
+Laplacianregularizationterm.Theobjectivefunctioncanbe ji Nie 2 et al i . offe j r a 2 comprehensive delineation of the tech-
+definedasfollows: niquetosolveequationEq.(8)(Nieetal.2016).Theoptimal
+minTr (cid:0) GL G⊤(cid:1) , (5) s j canbeexpressedas:
+s
+S,G !
+η−λb
+s = ji , (9)
+s.t. S⊤1=1,S≥0, ji 2Aj
+whereL denotestheLaplacianmatrixcorrespondingtoS, ii +
+s
+defined as L = D− S+S⊤ . D is a diagonal matrix con- where(·) =max(·,0),andtheparameterηisobtainedas
+s 2 +
+structed from the rows and columns of
+S+S⊤
+. Unlike the
+the root of the equation g
+j
+(η) = 0, which can be readily
+2 computedusingNewton’smethod.
+local similarity built in the first module, this term directly
+explores the global structure of the data through consistent n !
+representation,therebyenhancingthequalityofthesimilar- g (η)= X η−λb ji −1. (10)
+itymatrix.
+j 2Aj
+i=1 ii +
+14020
+========== PAGE 5 ==========
+TheThirty-EighthAAAIConferenceonArtificialIntelligence(AAAI-24)
+(2) Update W(p) While keeping the other two variables Algorithm1:SCSL
+S and G constant, the optimization of W(p) is attained by
+Require: Incomplete dataset {X(p)}v , missing index
+solvingthesubsequentequation. p=1
+matrix {H(p)}v , normalized weight ω, parameters
+p=1
+β,λandthenumberofclusterk.
+min X v X X ω (cid:13) (cid:13)W(p)⊤ x(p)−W(u)⊤ x(u) (cid:13) (cid:13) 2 (s2 1: Initialize{W(p)}v p=1 andG.
+ij(cid:13) i j (cid:13) ij 2: repeat
+W(p) 2
+u=1i∈ζpj∈ζu 3: UpdateSbysolvingEq.(7);
++s2 1 )+β (cid:13) (cid:13)X(p)H(p)−W(p)GH(p) (cid:13) (cid:13) 2 , 4: Update{W(p)}v p=1 bysolvingEq.(11);
+ji u̸=p (cid:13) (cid:13) F 5: UpdateGbysolvingEq.(13);
+(11) 6: untilconverged.
+s.t. W(p)⊤ W(p) =I, Ensure: Perform spectral clustering on S to obtain cluster
+where1 denotesanindicatorfunctionthatevaluatesto1 labels.
+u̸=p
+whenvariablesuandparenotequal,and0otherwise.Re-
+moving constant terms unrelated to W(p), Eq. (11) is sim-
+Dataset Size #Classes #Views #Features
+plifiedtothefollowingform,
+MSRCV 210 7 6 256/512/1302
+minTr (cid:16) W(p)⊤ C(p)W(p)+W(p)⊤ D(p) (cid:17) , (12) ORL 400 40 3 3304/4096/6750
+ProteinFold 694 27 12 694/.../694
+W(p)
+Wiki 2866 10 2 10/128
+s.t. W(p)⊤ W(p) =I, CCV 6773 20 3 20/20/20
+SUNRGBD 10335 45 2 4096/4096
+whereC(p) =Q(p)Z (cid:0) Q(p)(cid:1)⊤ ,Z=diag (cid:0) Y Pv a(u)(cid:1)
+u=1
+−Y,Y =ω⊙ (cid:0) S⊙S+S⊤⊙S⊤(cid:1) .a(u) =H(u)1,Q(p) = Table2:Datasetsusedinourexperiments.
+X(p) ⊙ 1a(p)⊤. The symbol ⊙ denotes the Hadamard
+product. And D(p) = −2 Pv Q(p)Y (cid:0) Q(u)(cid:1)⊤ W(u) +
+u=1 constraintissueinEq.(12),thealgorithmemploystheeffi-
+βQ(p)G⊤. For detailed derivation process regarding C(p) cientGeneralizedPowerIterationMethod(GPI).Addition-
+andD(p),pleaserefertotheappendix.
+ally,insteadofmatrixinversion,alinearequationsystemis
+Eq.(12) can be efficiently solved using the Generalized solvedtocomputeEq.(15),therebycontributingtoareduc-
+PowerIterationMethod(GPI)(Nie,Zhang,andLi2017). tionincomputationalload.
+The SCSL algorithm primarily encompasses three opti-
+(3) Update G While keeping the other two variables S
+mizationsteps,namely,updatingS,updatingW(p),andup-
+and W(p) constant, the optimization of G is attained by
+dating G. The computational cost of updating S involves
+solvingthesubsequentequation.
+O(knd+kv2n2) operations for calculating Eq. (9), where
+min X v β (cid:13) (cid:13) (cid:13) X(p)H(p)−W(p)GH(p) (cid:13) (cid:13) (cid:13) 2 +λTr (cid:0) GL s G⊤(cid:1) . d ca = tio P n d v p e = m 1 a d n p d . s D O ur ( i n n 2 g d th + e ( u n pd + ate k) o d f 2 W ) o ( p p e ) r , a m ti a o t n r s ix , w m h u i l l t e ip i l n i - -
+G F
+p=1 vokingtheGPIalgorithmforsolvingEq.(12)accountsfor
+(13) O(kd2+k2d)operations.WhenupdatingG,matrixmulti-
+RemovingconstanttermsunrelatedtoG,Eq.(13)issim-
+plicationrequiresO(knd)operations,andsolvingthelinear
+plifiedtothefollowingform, equationsystemnecessitatesO(kn2)operations.
+(cid:18) (cid:19) v ! In summary, the computational complexity of the pro-
+minTr G λ L +vI G⊤−2 X W(p)⊤ Q(p)G⊤ . posedSCSLalgorithmischaracterizedbyO(knd+kv2n2+
+G β s n2d+(n+k)d2+k2d).Notably,withinthecontextofthis
+p=1
+(14) algorithm,itholdsthatk ≪n,v ≪n,d≪n,renderingthe
+Takingthederivativeandmakingitequalto0yields: complexityquadraticforthenumberofsamples.
+G= X v W(p)⊤ Q(p) (cid:18) λ L +vI (cid:19)−1 . (15) Experiments
+β s ExperimentalSettings
+p=1
+Datasets Weevaluatetheeffectivenessoftheproposedal-
+TheentireprocedureforsolvingEq.(6)isoutlinedinAl-
+gorithmusingsixwidelyuseddatasets:MSRCV,ORL,Pro-
+gorithm1.
+teinFold,Wiki,CCV,andSUNRGBD.Detailedinformation
+about these datasets can be found in Table 2. To create in-
+ComplexityAnalysis
+complete versions of these datasets, we randomly remove
+Benefiting from the utilization of efficient computational samplesfromeachview.Followingtheapproachoutlinedin
+techniques, the proposed SCSL exhibits a commendably (Lietal.2022),weensurethateachsampleispresentinat
+low computational complexity. For instance, in solving the leastoneview.Toassessthealgorithm’sperformanceunder
+quadratic programming problem of Eq. (8), a closed-form varyingdegreesofincompleteness,wegenerateincomplete
+solution is derived. Furthermore, to address the orthogonal datasetsatintervalsof0.1,rangingfrom0.1to0.9.
+14021
+========== PAGE 6 ==========
+TheThirty-EighthAAAIConferenceonArtificialIntelligence(AAAI-24)
+Datasets MSRCV ORL ProteinFold Wiki CCV SUNRGBD
+ACC
+BSV 33.36±2.45 24.32±0.89 22.25±0.53 44.75±1.26 11.86±0.10 6.14±0.08
+MIC 47.19±3.12 37.56±1.66 15.99±0.78 40.50±1.74 12.85±0.67 14.61±0.54
+MKKM-IK 61.51±1.77 59.80±2.44 26.03±1.06 45.23±0.22 14.72±0.33 11.35±0.31
+DAIMC 66.04±7.40 68.03±2.32 28.65±1.65 46.07±1.11 15.17±0.73 17.03±0.65
+UEAF 55.47±4.67 60.25±2.50 28.72±1.53 47.75±0.05 17.08±0.32 15.35±0.41
+MKKM-MKC 57.45±4.03 64.95±2.62 17.99±0.83 46.21±0.06 15.76±0.15 16.81±0.49
+V3H 71.11±5.42 67.03±1.45 17.33±0.48 32.57±0.46 11.98±0.35 -
+AGC-IMC 74.72±0.18 63.97±1.21 31.13±0.93 20.43±0.00 10.68±0.00 -
+HCP-IMSC 63.38±0.19 68.40±1.29 18.92±0.88 30.64±0.05 11.31±0.08 10.70±0.00
+Proposed 79.21±0.78 71.55±2.20 32.62±1.06 48.19±0.19 17.70±0.27 17.61±0.40
+NMI
+BSV 24.03±2.45 48.49±0.90 27.60±0.59 40.28±1.04 4.85±0.21 3.27±0.08
+MIC 35.96±2.62 56.44±1.00 16.64±1.02 29.39±1.20 7.80±0.84 21.27±0.35
+MKKM-IK 49.67±1.57 75.95±1.33 33.70±0.84 38.51±0.11 10.44±0.19 15.27±0.25
+DAIMC 58.58±5.05 82.89±1.06 37.76±1.08 32.31±0.83 10.51±0.72 21.53±0.43
+UEAF 46.31±2.81 76.16±1.25 38.18±0.88 43.68±0.03 14.28±0.19 21.72±0.22
+MKKM-MKC 45.94±3.01 79.76±1.41 24.88±0.84 38.01±0.06 11.94±0.15 20.48±0.28
+V3H 64.84±3.25 81.05±0.61 22.75±0.53 19.03±0.21 10.53±0.25 -
+AGC-IMC 68.64±0.05 78.36±0.39 38.42±0.56 12.20±0.00 1.31±0.00 -
+HCP-IMSC 62.23±0.19 66.10±1.53 21.79±0.91 31.37±0.14 11.31±0.11 19.88±0.40
+Proposed 68.65±0.22 84.71±0.95 40.94±0.61 36.33±0.15 13.81±0.11 24.03±0.18
+Purity
+BSV 36.15±2.25 26.80±0.92 25.89±0.60 46.88±1.18 12.76±0.14 13.06±0.16
+MIC 49.08±2.79 40.81±1.40 19.78±0.84 44.00±1.22 16.51±0.61 32.36±0.59
+MKKM-IK 62.31±1.57 62.79±2.11 30.91±1.04 51.02±0.12 18.66±0.27 27.06±0.45
+DAIMC 68.44±6.10 71.82±1.79 34.99±1.54 49.62±0.85 18.77±0.59 34.89±0.59
+UEAF 57.37±3.99 63.90±1.90 35.47±1.16 51.13±0.04 19.60±0.38 33.37±0.48
+MKKM-MKC 58.79±3.47 67.68±2.34 22.73±0.87 47.96±0.07 19.42±0.20 32.92±0.50
+V3H 73.66±4.05 70.22±1.09 22.24±0.51 38.43±0.37 15.30±0.31 -
+AGC-IMC 76.47±0.16 66.3±0.93 36.23±0.79 22.19±0.00 10.81±0.00 -
+HCP-IMSC 64.73±0.19 70.88±1.17 16.82±0.72 30.48±0.05 11.00±0.09 7.32±0.38
+Proposed 79.32±0.54 74.81±1.76 38.54±0.84 51.18±0.19 21.72±0.20 35.93±0.31
+Table3:ACC,NMIandPuritycomparisonofdifferentIMVCalgorithmsonsixpartialdatasets.’-’meansoutofCPUmemory.
+Datasets
+Metrics Method
+MSRCV ORL ProteinFold Wiki CCV SUNRGBD
+w/ 79.21±0.78 71.55±2.20 32.62±1.06 48.19±0.19 17.70±0.27 17.61±0.40
+ACC
+w/o 66.43±56.21 70.38±83.62 29.18±37.54 38.92±29.35 14.65±9.77 15.89±20.42
+Table4:ExperimentalresultsofSCSLwithandwithouttheLaplacianregularizationterm.Duetospacelimitations,theresults
+oftheothertwometricsareprovidedintheappendix.
+Compared Methods In addition to the proposed SCSL Evaluation To ensure robustness, we repeated each ex-
+algorithm, we compared it against eight state-of-the-art in- periment 20 times and calculated the average performance
+completemulti-viewclusteringmethods.Thesemethodsin- alongwiththestandarddeviation.Toevaluatetheclustering
+clude BSV (Ng, Jordan, and Weiss 2002), MIC (Shao, He, performance,weutilizedthreecommonlyusedmetrics:ac-
+andPhilip2015),MKKM-IK(Liuetal.2017),DAIMC(Hu curacy (ACC), normalized mutual information (NMI), and
+and Chen 2018), UEAF (Wen et al. 2019), MKKM-MKC Purity. All experiments were conducted on a desktop com-
+(Liuetal.2020b),V3H(Fangetal.2020),AGC-IMC(Wen puterequippedwithanIntelCorei9-10900XCPU,64GBof
+etal.2021a),HCP-IMSC(Lietal.2022). RAM,andMATLAB2020b(64-bit).
+For all the aforementioned algorithms, we configured
+ExperimentalResults
+their parameters within their recommended ranges. In our
+proposed method, we search β in [0.001,1,10] and λ in Table3displaystheclusteringoutcomesforthesixbench-
+[0.001,0.1,1]. mark datasets. Furthermore, Fig. 2 offers a comparison of
+14022
+========== PAGE 7 ==========
+100
+80
+60
+40
+20
+0.2 0.4 0.6 0.8
+missing ratio
+CCA
+MSRCV
+80
+60
+40
+20
+0.2 0.4 0.6 0.8
+missing ratio
+CCA
+ORL
+40
+30
+20
+10
+0.2 0.4 0.6 0.8
+missing ratio
+CCA
+ProteinFold
+60
+50
+40
+30
+20
+0.2 0.4 0.6 0.8
+missing ratio
+CCA
+Wiki
+20
+15
+10
+0.2 0.4 0.6 0.8
+missing ratio
+CCA
+CCV
+20
+15
+10
+5
+0.2 0.4 0.6 0.8
+missing ratio
+CCA
+BSV
+MIC
+MKKM-IK
+DAIMC
+UEAF
+MKKM-MKC
+SUNRGBD
+V3H
+AGC-IMC
+HCP-IMSC
+Proposed
+Figure2:ACCmetricsforclusteringresultsonbenchmarkdatasetswithdifferentmissingrates.Duetospacelimitations,results
+forothermetricsareprovidedintheappendix.
+accuracy (ACC) across all methods at different missing
+rates.Fromtheresults,wedrawthefollowingconclusions:
+1.8
+1. OurproposedSCSLalgorithmgenerallyoutperformsex-
+1.7
+istingIMVCmethodsonmostdatasets.Notably,there-
+cently introduced HCP-IMSC method displays superior 1.6
+performance in incomplete datasets. In terms of ACC,
+1.5
+SCSLsurpassesthesecond-bestmethodontheMSRCV,
+ORL,ProteinFold,Wiki,CCV,andSUNRGBDdatasets 1.4
+bymarginsof6.01%,4.61%,4.79%,0.92%,3.63%,and 1.3
+3.41%,respectively. 0 10 20 30
+Iteration
+2. When compared to traditional similarity-based IMVC
+(a)Studyforβandλ
+methodsinrecentyears(V3H,AGC-IMC,HCP-IMSC),
+our approach generally achieves superior performance.
+ThisdemonstratesthesuperiorityofourproposedSCSL
+inconstructingacomprehensivesimilaritybysimultane-
+ouslyutilizingthesample-levelcross-viewrelationships.
+3. As depicted in Fig. 2, most IMVC methods exhibit
+greaterperformancefluctuationswithincreasingmissing
+rates, while SCSL maintains more stability. This trend
+suggeststhattheutilizationofcross-viewsimilaritycom-
+pensatesfortheabsentinformationfromdifferentviews.
+AblationStudy
+To demonstrate the effectiveness of the Laplacian regu-
+larization term, we conducted experiments by removing
+this term in SCSL. As shown in Table 4, the addition of
+theLaplacianregularizationtermsignificantlyimprovesthe
+clusteringperformanceofSCSL,validatingitseffectiveness
+inenhancingthequalityofthesimilaritymatrix.
+SensitivityandConvergenceAnalysis
+We examined the sensitivity of SCSL to the parameters β
+and λ by investigating how our performance varies with
+theirdifferentvalue.AsdepictedinFig.3(a),theproposed
+method is not significantly affected by λ when β is large,
+whileitislessinfluencedbyβ whenλissmall.
+eulav
+noitcnuf
+evitcejbO
+TheThirty-EighthAAAIConferenceonArtificialIntelligence(AAAI-24)
+105
+(b)Convergencestudy
+Figure 3: Sensitivity analysis of β and λ and convergence
+analysis of our method on MSRCV datasets. Convergence
+studiesonotherdatasetsaregiveninappendixs.
+Weperformedaseriesofexperimentstodemonstratethe
+convergencebehaviorofSCSL.Fig.3(b)illustratesthatthe
+objectivevalueofouralgorithmconsistentlydecreaseswith
+eachiteration,whichprovidesclearevidenceoftheconver-
+genceofourproposedalgorithm.
+Conclusion
+In this paper, we propose a novel incomplete multi-view
+clusteringmethodtermedasSample-levelCross-viewSim-
+ilarity Learning (SCSL). Different from existing methods,
+we construct a cross-view similarity from every sample-
+pairamongallviews.Meanwhile,theconsistencyrepresen-
+tation learning module contributes to improving the relia-
+bility of the projection and enhancing the quality of sim-
+ilarities through the inclusion of a graph Laplacian regu-
+larization. The proposed SCSL has been extensively evalu-
+atedonsixbenchmarkdatasets,showcasingitseffectiveness
+inaddressingtheincompletemulti-viewclusteringproblem
+whencomparedtostate-of-the-artapproaches.
+14023
+========== PAGE 8 ==========
+TheThirty-EighthAAAIConferenceonArtificialIntelligence(AAAI-24)
+Acknowledgements Liu,S.;Liu,X.;Wang,S.;Niu,X.;andZhu,E.2022. Fast
+This work was supported by the National Key R&D Pro- incompletemulti-viewclusteringwithview-independentan-
+gram of China (project no. 2022ZD0209103), the National
+chors.IEEETransactionsonNeuralNetworksandLearning
+NaturalScienceFoundationofChina(projectno.62325604,
+Systems.
+62276271)andtheHunanProvincialNaturalScienceFoun- Liu, X.; Li, M.; Tang, C.; Xia, J.; Xiong, J.; Liu, L.; Kloft,
+dationofChina(projectno.2021JJ30779). M.;andZhu,E.2020a. EfficientandEffectiveRegularized
+Incomplete Multi-view Clustering. IEEE transactions on
+References patternanalysisandmachineintelligence.
+Deng,S.;Wen,J.;Liu,C.;Yan,K.;Xu,G.;andXu,Y.2023. Liu,X.;Li,M.;Wang,L.;Dou,Y.;Yin,J.;andZhu,E.2017.
+Projectiveincompletemulti-viewclustering. IEEETransac- MultipleKernelk-MeanswithIncompleteKernels. InPro-
+tionsonNeuralNetworksandLearningSystems. ceedings of the AAAI Conference on Artificial Intelligence,
+volume31.
+Deng,Z.;Liu,R.;Xu,P.;Choi,K.-S.;Zhang,W.;Tian,X.;
+Zhang, T.; Liang, L.; Qin, B.; and Wang, S. 2020. Multi- Liu, X.; Zhu,X.; Li, M.; Wang, L.;Zhu, E.; Liu, T.; Kloft,
+viewClusteringwiththeCooperationofVisibleandHidden M.;Shen,D.;Yin,J.;andGao,W.2020b. MultipleKernel
+Views. IEEE Transactions on Knowledge and Data Engi- kk-MeanswithIncompleteKernels. IEEETransactionson
+neering. Pattern Analysis and Machine Intelligence, 42(05): 1191–
+1204.
+Dong,Z.;Wang,S.;Jin,J.;Liu,X.;andZhu,E.2023.Cross-
+viewTopologyBasedConsistentandComplementaryInfor- Lv,Z.;Gao,Q.;Zhang,X.;Li,Q.;andYang,M.2022.View-
+mation for Deep Multi-view Clustering. In Proceedings of consistency learning for incomplete multiview clustering.
+the IEEE/CVF International Conference on Computer Vi- IEEETransactionsonImageProcessing,31:4790–4802.
+sion(ICCV),19440–19451. Ng, A. Y.; Jordan, M. I.; and Weiss, Y. 2002. On spectral
+Fang, X.; Hu, Y.; Zhou, P.; and Wu, D. O. 2020. V 3 H: clustering:Analysisandanalgorithm.InAdvancesinneural
+ViewVariationandViewHeredityforIncompleteMultiview informationprocessingsystems.
+Clustering. IEEETransactionsonArtificialIntelligence. Nie, F.; Wang, X.; Jordan, M.; and Huang, H. 2016. The
+Guo,J.;andYe,J.2019.Anchorsbringease:Anembarrass- constrained laplacian rank algorithm for graph-based clus-
+ingly simple approach to partial multi-view clustering. In tering. InProceedingsoftheAAAIconferenceonartificial
+Proc.ofAAAI. intelligence,volume30.
+He, W.; Zhang, Z.; Chen, Y.; and Wen, J. 2023. Struc- Nie, F.; Zhang, R.; and Li, X. 2017. A generalized power
+tured anchor-inferred graph learning for universal incom- iterationmethodforsolvingquadraticproblemonthestiefel
+plete multi-view clustering. World Wide Web, 26(1): 375– manifold. ScienceChinaInformationSciences,60:1–10.
+399.
+Shao, W.; He, L.; and Philip, S. Y. 2015. Multiple incom-
+Hu, M.; and Chen, S. 2018. Doubly Aligned Incomplete pleteviewsclusteringviaweightednonnegativematrixfac-
+Multi-viewClustering. InProc.ofIJCAI. torization with ℓ regularization. In Joint European con-
+2,1
+Jiang,G.;Peng,J.;Wang,H.;Mi,Z.;andFu,X.2022. Ten- ference on machine learning and knowledge discovery in
+sorial multi-view clustering via low-rank constrained high- databases.
+order graph learning. IEEE Transactions on Circuits and Wan, X.; Liu, J.; Liang, W.; Liu, X.; Wen, Y.; and Zhu, E.
+SystemsforVideoTechnology,32(8):5307–5318. 2022. Continual Multi-View Clustering. In Proceedings
+Li,Z.;Tang,C.;Zheng,X.;Liu,X.;Zhang,W.;andZhu,E. of the 30th ACM International Conference on Multimedia,
+2022. High-order correlation preserved incomplete multi- MM’22,3676–3684.NewYork,NY,USA:Associationfor
+viewsubspaceclustering.IEEETransactionsonImagePro- ComputingMachinery. ISBN9781450392037.
+cessing,31:2067–2080. Wang,H.;Zong,L.;Liu,B.;Yang,Y.;andZhou,W.2019.
+Liang, N.; Yang, Z.; and Xie, S. 2022. Incomplete multi- Spectral perturbation meets incomplete multi-view data.
+view clustering with sample-level auto-weighted graph fu- arXivpreprintarXiv:1906.00098.
+sion. IEEETransactionsonKnowledgeandDataEngineer- Wang, Q.; Tao, Z.; Gao, Q.; and Jiao, L. 2022a. Multi-
+ing,35(6):6504–6511. View Subspace Clustering via Structured Multi-Pathway
+Lin,Y.;Gou,Y.;Liu,Z.;Li,B.;Lv,J.;andPeng,X.2021. Network. IEEE Transactions on Neural Networks and
+COMPLETER: Incomplete multi-view clustering via con- LearningSystems.
+trastiveprediction. InProc.ofCVPR. Wang, S.; Liu, X.; Liu, L.; Tu, W.; Zhu, X.; Liu, J.; Zhou,
+Liu,C.;Li,R.;Wu,S.;Che,H.;Jiang,D.;Yu,Z.;andWong, S.; and Zhu, E. 2022b. Highly-efficient incomplete large-
+H.-S. 2023. Self-guided partial graph propagation for in- scale multi-view clustering with consensus bipartite graph.
+completemultiviewclustering. IEEETransactionsonNeu- In Proceedings of the IEEE/CVF conference on computer
+ralNetworksandLearningSystems. visionandpatternrecognition,9776–9785.
+Liu, J.; Liu, X.; Zhang, Y.; Zhang, P.; Tu, W.; Wang, S.; Wen,J.;Liu,C.;Deng,S.;Liu,Y.;Fei,L.;Yan,K.;andXu,
+Zhou, S.; Liang, W.; Wang, S.; and Yang, Y. 2021. Self- Y.2023a.DeepDoubleIncompleteMulti-ViewMulti-Label
+representation Subspace Clustering for Incomplete Multi- LearningWithIncompleteLabelsandMissingViews. IEEE
+viewData. InProc.ofACMMM. TransactionsonNeuralNetworksandLearningSystems.
+14024
+========== PAGE 9 ==========
+TheThirty-EighthAAAIConferenceonArtificialIntelligence(AAAI-24)
+Wen, J.; Yan, K.; Zhang, Z.; Xu, Y.; Wang, J.; Fei, L.; and
+Zhang, B. 2021a. Adaptive Graph Completion Based In-
+complete Multi-View Clustering. IEEE Transactions on
+Multimedia,23:2493–2504.
+Wen, J.; Zhang, Z.; Fei, L.; Zhang, B.; Xu, Y.; Zhang, Z.;
+andLi,J.2022. Asurveyonincompletemultiviewcluster-
+ing. IEEETransactionsonSystems,Man,andCybernetics:
+Systems,53(2):1136–1149.
+Wen, J.; Zhang, Z.; Xu, Y.; Zhang, B.; Fei, L.; and Liu, H.
+2019. Unifiedembeddingalignmentwithmissingviewsin-
+ferring for incomplete multi-view clustering. In Proc. of
+AAAI.
+Wen, J.; Zhang, Z.; Xu, Y.; and Zhong, Z. 2018. Incom-
+pletemulti-viewclusteringviagraphregularizedmatrixfac-
+torization. In Proceedings of the European conference on
+computervision(ECCV)workshops,0–0.
+Wen,J.;Zhang,Z.;Zhang,Z.;Fei,L.;andWang,M.2020.
+Generalized incomplete multiview clustering with flexible
+localitystructurediffusion. IEEEtransactionsoncybernet-
+ics.
+Wen, J.; Zhang, Z.; Zhang, Z.; Zhu, L.; Fei, L.; Zhang, B.;
+andXu,Y.2021b. Unifiedtensorframeworkforincomplete
+multi-view clustering and missing-view inferring. In Pro-
+ceedings of the AAAI conference on artificial intelligence,
+volume35,10273–10281.
+Wen, Y.; Liu, S.; Wan, X.; Wang, S.; Liang, K.; Liu, X.;
+Yang,X.;andZhang,P.2023b. EfficientMulti-ViewGraph
+ClusteringwithLocalandGlobalStructurePreservation. In
+Proceedings of the 31st ACM International Conference on
+Multimedia,MM’23,3021–3030.NewYork,NY,USA:As-
+sociationforComputingMachinery.ISBN9798400701085.
+Xia, D.; Yang, Y.; Yang, S.; and Li, T. 2023. Incomplete
+multi-view clustering via kernelized graph learning. Infor-
+mationSciences,625:1–19.
+Xu, C.; Guan, Z.; Zhao, W.; Wu, H.; Niu, Y.; and Ling, B.
+2019. Adversarial Incomplete Multi-view Clustering. In
+Proc.ofIJCAI.
+Yang, X.; Jiaqi, J.; Wang, S.; Liang, K.; Liu, Y.; Wen, Y.;
+Liu, S.; Zhou, S.; Liu, X.; and Zhu, E. 2023. Dealmvc:
+Dual contrastive calibration for multi-view clustering. In
+Proceedings of the 31st ACM International Conference on
+Multimedia,337–346.
+Yang,Y.;Zhan,D.;Wu,Y.;Liu,Z.;Xiong,H.;andJiang,Y.
+2021. Semi-Supervised Multi-Modal Clustering and Clas-
+sificationwithIncompleteModalities. IEEETrans.Knowl.
+DataEng.,33(2):682–695.
+Yin,J.;andSun,S.2022. Incompletemulti-viewclustering
+withcosinesimilarity. PatternRecognition,123:108371.
+Yu,S.;Wang,S.;Wen,Y.;Wang,Z.;Luo,Z.;Zhu,E.;and
+Liu, X. 2023. How to Construct Corresponding Anchors
+forIncompleteMultiviewClustering. IEEETransactionson
+CircuitsandSystemsforVideoTechnology.
+Zhang, J.; Li, L.; Wang, S.; Liu, J.; Liu, Y.; Liu, X.; and
+Zhu, E. 2022. Multiple kernel clustering with dual noise
+minimization.InProceedingsofthe30thACMInternational
+ConferenceonMultimedia,3440–3450.
+14025

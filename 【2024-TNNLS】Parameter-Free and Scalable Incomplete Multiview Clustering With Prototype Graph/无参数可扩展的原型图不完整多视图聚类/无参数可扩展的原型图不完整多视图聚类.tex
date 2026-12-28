@@ -1,0 +1,564 @@
+% !TEX program = xelatex
+\documentclass[UTF8,twocolumn]{ctexart}
+\usepackage[a4paper,margin=2.5cm]{geometry}
+\usepackage{amsmath,amssymb,amsfonts,amsthm,mathtools}
+\usepackage{graphicx}
+\usepackage{adjustbox}
+\usepackage{booktabs,array,multirow,tabularx}
+\usepackage{algorithm}
+\usepackage{algorithmicx}
+\usepackage{algpseudocode}
+\usepackage[normalem]{ulem}
+\usepackage{float}
+\usepackage{rotating}
+\usepackage[hidelinks]{hyperref}
+
+\graphicspath{{images/}}
+\setlength\emergencystretch{6em}
+
+\newcommand{\fitmath}[1]{\adjustbox{max width=\linewidth,center}{$\displaystyle #1$}}
+\newcommand{\fitrow}[1]{\fitmath{\begin{aligned}#1\end{aligned}}}
+
+\newtheorem{definition}{定义}
+\newtheorem{theorem}{定理}
+
+\title{无参数可扩展的原型图不完整多视图聚类}
+\author{Miaomiao Li, Siwei Wang, Xinwang Liu, Senior Member, IEEE, and Suyuan Liu}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+多视图聚类（multiview clustering, MVC）能够无缝地融合同质信息，并将数据样本分配到不同的簇中，近年来在无监督任务中展现出显著的有效性。然而，在现实中，由于数据采集未完成或存储失败，样本的某些视图可能是不完整的，这被称为所谓的不完整多视图聚类（incomplete multiview clustering, IMVC）。尽管已有许多 IMVC 的开创性框架被提出，但大多数方法受限于立方级的时间复杂度和平方级的空间复杂度，这严重阻碍了它们在大规模 IMVC 任务中的应用。此外，现有方法中大量引入的超参数在实际应用中并不实用。受近期无监督多视图原型研究的启发，本文提出了一种新颖的无参数、可扩展的原型图不完整多视图聚类框架 PSIMVC-PG，用以解决上述问题。不同于现有的全成对图研究，我们构建了一个不完整的原型图，以灵活地捕捉已有实例与判别性原型之间的关系。此外，PSIMVC-PG 无需搜索超参数的预处理过程即可直接获得原型图。我们在各种不完整多视图任务上进行了大量实验，结果表明其性能相较于现有方法具有明显优势。PSIMVC-PG 的代码可从 https://github.com/wangsiwei2010/PSIMVC-PG 公开下载。
+\end{abstract}
+
+\noindent\textbf{关键词（Index Terms）：}不完整多视图学习，多图聚类，原型图聚类。
+
+\section{引言}
+\label{sec:intro}
+
+多视图聚类（MVC）将多源信息最优地融合为综合描述，并将具有高相似性的实例分配到同一簇中\cite{r1,r2,r3,r4,r5,r6,r7,r8,r9,r10,r11,r12,r13,r14,r15,r16,r17,r18,r19}。在过去的几年中，数据挖掘与机器学习领域提出了大量的 MVC 方法，大致可归纳为四个方面：协同训练策略、多核聚类（MKC）、非负矩阵分解（NMF）和图聚类。协同训练方法迭代地为每个视图获得不同的聚类结果，并为其他视图提供指导\cite{r20}。通过这种方式，最终的聚类结果可以在多个视图之间达到最大的一致性。遵循广泛使用的多核学习框架，MKC 方法从一组给定的核矩阵中优化核系数，并在最优核上执行核 $k$-means\cite{r9,r10,r14,r21,r22,r23,r24,r25}。此外，NMF 将矩阵分解技术引入 MVC，寻求共识的低维潜在空间，而多视图图聚类方法则构建图结构来表示多源数据的成对相似性\cite{r25,r26,r27,r28,r29,r30,r31,r32,r33,r34,r35}。Khan 和 Maji\cite{r36} 提出逼近多个无噪相似图并将其融合为最优图。Wang 等人\cite{r37} 将个体图增强、图融合和后聚类统一到整个流程中，直接输出聚类标签。文献\cite{r38} 提出了一种多流形优化算法来解决 MVC 问题。此外，深度多视图聚类（DMVC）近年来也得到深入研究，以充分利用深度神经网络的高级表示能力\cite{r39,r40,r41,r42,r43}。
+
+尽管人们设计了各种算法从不同方面改进 MVC，但其中大多数都基于每个视图中所有实例均完整的设定。然而，在实际应用中，采集的多模态数据往往存在视图间样本缺失的情况。例如，由于经济条件有限，患者可能不会选择进行全部医学检查，从而导致某些视图中的实例缺失。同时，与完整视图相比，某些实例仅有部分描述是很常见的。因此，如何利用多视图部分数据进行聚类成为一个重要且具有挑战性的问题，由此催生了文献中的 IMVC 研究。
+
+为有效处理 IMVC 问题，文献中已提出若干开创性研究。当前的 IMVC 主要可分为三类：基于 NMF 的方法\cite{r44,r45,r46}、基于图或核学习的方法\cite{r22,r47,r48,r49,r50,r51}以及深度网络方法\cite{r39,r40,r41,r42}。NMF 类型的 IMVC 方法利用已有数据矩阵，以自适应权重系数形成共识基空间。例如，PVC 是首次采用 NMF 推导不完整数据共识潜在表示的实践\cite{r44}。在 PVC 之后，文献\cite{r45} 引入了带有加权 NMF 和 $\ell_{2,1}$ 正则化的 MIC 以提升性能。此外，通过考虑基空间对齐，文献\cite{r46} 提出了对不完整表示和统一基空间向量的双重对齐。另一方面，基于图或核的 IMVC 方法试图基于 MIC 的完整图或核矩阵实现矩阵补全，并达到理想的最优相似性度量。Liu 等人\cite{r22} 提出将不完整值补全与聚类过程整合为一步框架以提升聚类性能。进一步，文献\cite{r49} 从单一视图构建个体不完整图，并将其草图化为一个统一图以执行谱聚类。Wen 等人\cite{r50} 提出了一种新的图正则化项，以保留局部几何信息并灵活融合 MIC 图。随后，文献\cite{r41} 将 IMVC 扩展到深度神经网络，结合了聚类损失与图正则化项。为提高判别能力，许多研究者采用多重自编码器网络进行非线性特征提取以解决 IMVC 问题。作为代表，文献\cite{r42} 设计了一种深度 IMVC 模型，可通过对比学习同时学习表示和恢复数据。然而，高昂的空间与时间复杂度阻碍了当前算法应用于大规模不完整多视图任务。Wang 等人\cite{r52} 首次提出将原型学习引入 IMVC 任务，但需要额外调整正则化项的超参数。此外，现有方法中大量引入的超参数在实际应用中并不实用。
+
+为解决这些问题，本文提出了一种新颖的无参数、可扩展的原型图不完整多视图聚类方法，称为 PSIMVC-PG。特别地，我们构建原型图来度量已有样本与所选 $k$ 个原型之间的相似性，而非传统的完整图，其中空间复杂度可从 $O(n^2)$ 降低到 $O(nk)$。此外，我们开发了一种四变量的交替优化算法来求解所得优化问题。所提算法继承了关于实例数的线性时间与空间复杂度，可轻松应用于大规模 IMVC 问题。而且，PSIMVC-PG 无需搜索超参数的预处理即可直接获得原型图。我们在各种不完整多视图任务上进行了大量实验，性能相较于现有方法具有明显优势。
+
+我们将本文的主要贡献总结如下。
+\begin{enumerate}
+\item 我们提出了一种无参数且可扩展的 IMVC 方法，称为 PSIMVC-PG，用于处理大规模 IMVC 问题。通过将已有的多维数据投影到共识潜在空间并优化统一的原型表示，PSIMVC-PG 在多源信息的指导下输出最优的完整原型图。
+\item 与现有的 IMVC 方法相比，所提出的方法灵活地补全原型图，以利用互补信息并保持不完整视图间一致的聚类结构。
+\item 提出了一种针对四个变量的交替优化算法，其关于实例数具有线性时间与空间复杂度，可轻松应用于大规模 IMVC 问题。大量实验结果验证了所提方法的优势。
+\end{enumerate}
+
+\section{相关工作}
+\label{sec:related}
+
+\subsection{不完整多视图聚类}
+
+近年来，IMVC 问题吸引了大量关注。在实际应用中，采集的多模态数据往往存在视图间样本缺失的情况。同时，与完整视图相比，某些实例仅有部分描述十分常见。因此，如何利用多视图部分数据进行聚类成为一个重要且富有挑战性的问题。我们将现有的 IMVC 算法归纳为三类：NMF 方法\cite{r44,r45,r46,r53,r54}、基于图或核的方法\cite{r22,r54,r55}以及深度神经网络方法\cite{r39,r41,r42,r56}。NMF 类型的 IMVC 方法利用已有数据矩阵以自适应权重系数形成共识基空间。例如，PVC 是首次采用 NMF 推导不完整数据共识潜在表示的实践\cite{r44}。在 PVC 之后，MIC\cite{r45} 引入了加权 NMF 和 $\ell_{2,1}$ 正则化以提升性能。此外，通过考虑基空间对齐，文献\cite{r46} 提出了对不完整表示和统一基空间向量的双重对齐。进一步，基于图或核的 IMVC 方法试图基于 MIC 完整图或核矩阵实现矩阵补全，并达到理想的最优相似性度量。通过引入图拉普拉斯正则化项，IMG 在 PVC 的基础上探索多视图上的紧凑全局结构\cite{r54}。Liu 等人\cite{r22} 提出将不完整值补全与聚类过程整合为一步框架以提升聚类性能。进一步，文献\cite{r49} 从单一视图构建个体不完整图，并将其草图化为统一图以执行谱聚类。随着深度学习的广泛使用，许多研究者通过深度神经网络提取高级信息来解决 IMC 问题。Xu 等人\cite{r56} 提出了一种对抗式 IMVC 方法来处理多视图不完整数据。之后，文献\cite{r41} 提出了 DIMC-net，自适应地融合视图特定的高级信息以寻求共识表示。基于 DIMC-net，CDIMC-net 进一步引入自定步调策略以降低离群点的负面影响\cite{r40}。作为代表，文献\cite{r42} 设计了一种深度 IMVC 模型，可通过对比学习同时学习表示和恢复数据。
+
+\subsection{不完整多视图聚类的图学习}
+
+给定指示向量 $h^{(i)}\in\mathbb{R}^{n_i}$，其按序包含第 $i$ 个视图中 $n_i$ 个已有样本的索引，我们可以将第 $i$ 个视图的索引矩阵 $G^{(i)}\in\mathbb{R}^{n\times n_i}$ 定义为
+\begin{equation}\label{eq:c1}
+G^{(i)}_{pq}=\begin{cases}1,& \text{若 } h^{(i)}_q=p,\ \forall q=1,2,\ldots,n_i\\ 0,& \text{否则.}\end{cases}
+\end{equation}
+容易验证，$X^{(i)}G^{(i)}\in\mathbb{R}^{d_i\times n_i}$ 是第 $i$ 个视图中排序后的完整数据矩阵。
+
+对于不完整多视图部分数据，由于实例部分缺失，完整图在相应的行和列中可能会丢失一些空白块。然后，它通过将各个子图草图化到相应的位置来优化组合的完整图。典型的多图 IMVC 框架可以两步形式表示为
+\begin{equation}\label{eq:c2}
+\fitmath{\min_{S^{(i)}}\ \big\|X^{(i)}G^{(i)}-X^{(i)}G^{(i)}S^{(i)}\big\|_F^2+\mathfrak{R}(S^{(i)}),\quad
+\mathrm{s.t.}\ S^{(i)}\geq 0,\ S^{(i)\top}\mathbf{1}=1
+}\end{equation}
+其中 $X^{(i)}G^{(i)}\in\mathbb{R}^{d_i\times n_i}$ 表示第 $i$ 个视图中的已有实例，$S^{(i)}\in\mathbb{R}^{n_i\times n_i}$ 是形成的对应子图，$\mathfrak{R}(\cdot)$ 表示 $S^{(i)}$ 上的各种范数正则化项，即 F-范数或核范数。
+
+我们容易验证式\eqref{eq:c2} 源自观测子空间中的自表示，随后使用 $G^{(i)}$ 将第 $i$ 个视图的完整图草图化为 $S^{(i)}G^{(i)\top}$。然后，通过将多个草图化图矩阵融合为最优的完整图 $S\in\mathbb{R}^{n\times n}$，可以通过谱聚类获得最终的聚类结果：
+\begin{equation}\label{eq:c3}
+\fitmath{\begin{aligned}
+\min_{S^{(i)},S}&\ \big\|X^{(i)}G^{(i)}-X^{(i)}G^{(i)}S^{(i)}\big\|_F^2+\mathfrak{R}\!\left(\sum_{i=1}^{v}G^{(i)}S^{(i)}G^{(i)\top},S\right)\\
+\mathrm{s.t.}&\ S^{(i)}\geq 0,\ S^{(i)\top}\mathbf{1}=1,\ S\geq 0,\ S^{\top}\mathbf{1}=1
+\end{aligned}}
+\end{equation}
+其中 $X^{(i)}G^{(i)}\in\mathbb{R}^{d_i\times n_i}$ 表示第 $i$ 个视图中的已有实例，$S^{(i)}\in\mathbb{R}^{n_i\times n_i}$ 是形成的对应子图，$S$ 表示所有样本之间的相似性，$\mathfrak{R}(\cdot)$ 表示图融合过程。
+
+遵循这一思路，不同的正则化项或融合策略已被广泛采用于 IMVC 任务\cite{r22,r24,r49,r50,r53,r54,r55}。然而，高昂的空间复杂度 $O(vn^2)$ 和时间开销 $O(n^3)$ 阻碍了当前算法应用于大规模不完整多视图任务。Wang 等人\cite{r52} 首次提出将原型学习引入 IMVC 任务，但仍需调整正则化项的额外超参数。在下一节中，我们将介绍一种新颖的无参数、可扩展的原型图不完整多视图聚类方法，称为 PSIMVC-PG，用于大规模 IMVC 任务。
+
+\section{所提出的方法}
+\label{sec:method}
+
+\subsection{问题表述}
+
+如所见，当第 $i$ 个视图的不完整比例较小时，式\eqref{eq:c3} 会使 $S^{(i)}\in\mathbb{R}^{n_i\times n_i}$ 趋近于 $\mathbb{R}^{n\times n}$。这将阻碍其处理大规模 MVC 任务。现有方法的主要瓶颈是大小为 $n\times n$ 的全成对图。为高效处理大规模 IMVC 问题，我们采用原型图学习策略来降低复杂度\cite{r11,r25,r57,r58,r59,r60}。我们不再优化完整图，而是在潜在空间中优化 $r$ 个原型，并由已有实例和原型构建相应的相对较小的图。我们在原始空间中选择 $k$ 个点 $C^{(i)}\in\mathbb{R}^{d_i\times k}$ 作为第 $i$ 个视图的原型矩阵。于是可写为
+\begin{equation}\label{eq:c4}
+\begin{aligned}
+\min_{Z^{(i)},Z}&\ \big\|X^{(i)}G^{(i)}-C^{(i)}Z^{(i)}G^{(i)}\big\|_F^2+\mathfrak{R}(Z^{(i)},Z)\\
+\mathrm{s.t.}&\ Z^{(i)}\geq 0,\ Z^{(i)\top}\mathbf{1}=1,\ Z\geq 0,\ Z^{\top}\mathbf{1}=1
+\end{aligned}
+\end{equation}
+其中 $Z^{(i)}G^{(i)}\in\mathbb{R}^{k\times n_i}$ 表示第 $i$ 个视图中 $k$ 个原型与 $n_i$ 个观测样本之间的相似性，$Z^{(i)}\in\mathbb{R}^{k\times n}$ 表示 $k$ 个原型与 $n$ 个所有样本之间的相似性，$\mathfrak{R}$ 表示锚图融合。根据 $Z^{(i)}$ 的定义，我们可以得出结论：在第 $i$ 个视图中，$k$ 个原型与 $n-n_i$ 个缺失样本之间的相似性为 $0$。
+
+此外，直接从原始空间学习原型并非有效选择，因为某些视图可能没有足够的实例来学习分布。不同于现有工作将 $Z^{(i)}$ 融合为 $Z$，我们的方法直接假设每个视图共享具有统一原型 $C$ 的图 $Z$，而不考虑视图差异。为解决这一问题，我们首先对多视图数据进行矩阵分解，以获得每个样本的统一表示。第 $i$ 个视图的投影矩阵 $W^{(i)}$ 应满足 $W^{(i)\top}W^{(i)}=I_k$。然后，我们在嵌入空间中选择 $C$ 作为所有视图的原型矩阵。
+
+通过优化每个视图中已有样本与共识原型之间的图，我们将 PSIMVC-PG 的优化目标设定如下：
+\begin{equation}\label{eq:c5}
+\begin{aligned}
+\min_{\beta,\{W^{(i)}\}_{i=1}^{v},C,Z}&\ \sum_{i=1}^{v}\beta_i^2\big\|X^{(i)}G^{(i)}-W^{(i)}CZG^{(i)}\big\|_F^2\\
+\mathrm{s.t.}&\ \beta^{\top}\mathbf{1}=1,\ W^{(i)\top}W^{(i)}=I_k,\\
+&\ C^{\top}C=I_k,\ Z\geq 0,\ Z^{\top}\mathbf{1}=1
+\end{aligned}
+\end{equation}
+其中 $ZG^{(i)}$ 可视为第 $i$ 个视图中 $k$ 个原型与 $n_i$ 个观测样本之间的相似性。为使学习到的原型 $C$ 更具判别性，我们对 $C$ 施加正交约束 $C^{\top}C=I_k$。学习到的原型图 $Z$ 应满足 $Z\geq 0$ 且 $Z^{\top}\mathbf{1}=1$。$\beta\in\mathbb{R}^v$ 捕获每个单一视图对总体的权重贡献。在我们假设每个视图可能共享相同聚类结构的情况下，$Z_{ij}$ 实际上表示第 $i$ 个原型与第 $j$ 个样本之间的相似性。
+
+我们将 PSIMVC-PG 的优势总结如下。
+\begin{enumerate}
+\item \textbf{自适应利用原型融合不完整数据：}我们统一来自不同视图的不完整实例，以贡献于完整的原型构建，从而确保跨视图的结构一致性。
+\item \textbf{无参数：}我们无需调整以往方法中的正则化系数等参数。在式\eqref{eq:c5} 的表述中，我们假设簇数 $k$ 是预先指定的，并设为其为每个数据集上的类别数。因此，我们声称该算法无超参数。
+\end{enumerate}
+
+此外，指示矩阵 $G^{(i)}$ 的存在将导致 $O(n^2)$ 的复杂度，阻碍其在大规模 MVC 中的应用。我们注意到 $X^{(i)}G^{(i)}G^{(i)\top}=X^{(i)}\otimes P^{(i)}$，其中 $P^{(i)}=G^{(i)}G^{(i)\top}\in\mathbb{R}^{n\times n}$。$P_{1j}^{(i)}$ 表示第 $j$ 个样本是否在第 $i$ 个视图中被观测到。设 $h^{(i)}=[h_1^{(i)},h_2^{(i)},\ldots,h_{n_i}^{(i)}]$ 为每个观测样本的索引向量。结果，我们得到 $P_{jj}^{(i)}=1$ 当且仅当 $j\in\{h_1^{(i)},h_2^{(i)},\ldots,h_{n_i}^{(i)}\}$。为降低复杂度，我们利用 $P^{(i)}$ 中只有 $n_i$ 个非零元素这一事实，将 $X^{(i)}\otimes P^{(i)}$ 中的 $dn$ 个元素重新排列，如图~\ref{fig:f1} 所示。因此，我们将其转换为 $X^{(i)}\otimes P^{(i)}$，其中空间复杂度从 $vn^2$ 降低为 $dn$。
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.75\linewidth]{fig1.png}
+\caption{将复杂度从 $vn^2$ 降低到 $dn$ 的示例。假设总共有五个样本，而在第 $i$ 个视图中只有三个（$x_1$、$x_3$、$x_5$）被观测到。$G^{(i)}\in\mathbb{R}^{5\times 3}$ 是缺失索引矩阵，我们容易验证 $X^{(i)}G^{(i)}G^{(i)\top}=X^{(i)}\otimes P^{(i)}$。}
+\label{fig:f1}
+\end{figure}
+
+\subsection{交替优化的细节}
+
+由于式\eqref{eq:c5} 中的可行域和目标本身均非凸，我们采用交替优化策略来求解该问题。
+
+\textbf{1) 求解投影矩阵 $\{W^{(i)}\}_{i=1}^{v}$：}在固定其他变量的情况下，式\eqref{eq:c5} 关于 $W^{(i)}$ 的问题为
+\begin{equation}\label{eq:c6}
+\fitmath{\min_{W^{(i)}}\ \sum_{i=1}^{v}\beta_i^2\big\|X^{(i)}G^{(i)}-W^{(i)}CZG^{(i)}\big\|_F^2,\quad
+\mathrm{s.t.}\ W^{(i)\top}W^{(i)}=I_k
+}\end{equation}
+于是推导继续为
+\begin{equation}\label{eq:c7}
+\fitmath{\begin{aligned}
+&\min_{W^{(i)}}\ \big\|X^{(i)}G^{(i)}-W^{(i)}CZG^{(i)}\big\|_F^2\\
+={}&\min_{W^{(i)}}\mathrm{Tr}\big(X^{(i)}G^{(i)}G^{(i)\top}X^{(i)\top}-2X^{(i)}G^{(i)}G^{(i)\top}Z^{\top}C^{\top}W^{(i)\top}\\
+&\quad +W^{(i)}CZG^{(i)}G^{(i)\top}Z^{\top}C^{\top}W^{(i)\top}\big)\\
+\Leftrightarrow{}&\max_{W^{(i)}}\mathrm{Tr}\big(W^{(i)\top}X^{(i)}G^{(i)}G^{(i)\top}Z^{\top}C^{\top}\big)\\
+={}&\max_{W^{(i)}}\mathrm{Tr}\big(W^{(i)\top}(X^{(i)}\otimes P^{(i)})Z^{\top}C^{\top}\big)
+\end{aligned}}
+\end{equation}
+其中可进一步推导为
+\begin{equation}\label{eq:c8}
+\max_{W^{(i)}}\ \mathrm{Tr}\big(W^{(i)\top}B^{(i)}\big),\quad \mathrm{s.t.}\ W^{(i)\top}W^{(i)}=I_k
+\end{equation}
+其中 $B^{(i)}=X^{(i)}\otimes P^{(i)} Z^{\top}C^{\top}$。$F$ 的最优值可通过 SVD 解析获得。计算 $\{W^{(i)}\}_{i=1}^{v}$ 的总时间复杂度每次迭代需要 $O(d(nk+k^2))$。
+
+\textbf{2) 求解原型表示 $C$：}原型表示矩阵 $C$ 应通过下式求解
+\begin{equation}\label{eq:c9}
+\fitmath{\min_{C}\ \sum_{i=1}^{v}\beta_i^2\big\|X^{(i)}G^{(i)}-W^{(i)}CZG^{(i)}\big\|_F^2,\quad \mathrm{s.t.}\ C^{\top}C=I_k
+}\end{equation}
+更进一步，
+\begin{equation}\label{eq:c10}
+\max_{C}\ \mathrm{Tr}(C^{\top}R),\quad \mathrm{s.t.}\ C^{\top}C=I_k
+\end{equation}
+其中 $R=\sum_{i=1}^{v}\beta_i^2 W^{(i)\top}(X^{(i)}\otimes P^{(i)}) Z^{\top}$。类似于 $W^{(i)}$，最优的 $C$ 可以解析求得。计算 $C$ 的总时间复杂度每次迭代需要 $O(ndk+nk^2+k^3)$。
+
+\textbf{3) 求解原型图 $Z$：}求解变量 $Z$ 可简化为
+\begin{equation}\label{eq:c11}
+\begin{aligned}
+\min_{Z}&\ \sum_{i=1}^{v}\beta_i^2\big\|X^{(i)}G^{(i)}-W^{(i)}CZG^{(i)}\big\|_F^2\\
+\mathrm{s.t.}&\ Z\geq 0,\ Z^{\top}\mathbf{1}=1
+\end{aligned}
+\end{equation}
+将 $Z_{:,j}$ 记为以第 $i$ 个元素 $z_{ij}$ 构成的向量，我们按列优化 $Z$：
+\begin{equation}\label{eq:c12}
+\min_{Z_{:,j}}\ \big\|Z_{:,j}-f_j\big\|_F^2,\quad \mathrm{s.t.}\ Z_{:,j}^{\top}\mathbf{1}=1,\ Z\geq 0
+\end{equation}
+其中 $f_j^{\top}=\Big(\sum_{i=1}^{v}\beta_i^2 X^{(i)\top}W^{(i)\top}C\Big/\sum_{i=1}^{v}\beta_i^2 P_{1j}^{(i)}\Big)$。我们写出式\eqref{eq:c12} 的拉格朗日函数：
+\begin{equation}\label{eq:c13}
+L(Z_{:,j},\alpha_j,\eta_j)=\big\|Z_{:,j}-f_j\big\|_F^2-\alpha_j\big(Z_{:,j}^{\top}\mathbf{1}-1\big)-\eta_j^{\top}Z_{:,j}
+\end{equation}
+其中 $\alpha_j$ 和 $\eta_j$ 是相应的拉格朗日乘子。则 Karush--Kuhn--Tucker（KKT）条件写为
+\begin{equation}\label{eq:c14}
+Z_{:,j}-f_j-\alpha_j\mathbf{1}-\eta_j=0,\quad
+\eta_j\odot Z_{:,j}=0.
+\end{equation}
+结合 $Z_{:,j}^{\top}\mathbf{1}=1$，我们容易得到
+\begin{equation}\label{eq:c15}
+Z_{:,j}=\max\big\{f_j+\alpha_j\mathbf{1},\,0\big\},\quad \alpha_j=\frac{1-k f_j^{\top}\mathbf{1}}{k}.
+\end{equation}
+
+\textbf{4) 求解视图系数 $\beta$：}遵循文献\cite{r35}，所获得的视图系数 $\beta$ 可通过 Cauchy--Schwarz 不等式得到。
+
+按照文献\cite{r35}，我们重构完整图 $Z^{\top}\Delta^{-1}Z$ 并将其作为谱聚类的输入，其中 $\Delta_{ii}=\sum_{j=1}^{n}Z_{ji}$\cite{r61}。进一步，可以根据文献\cite{r61} 高效而简便地获得谱嵌入 $U$。之后，我们可以以 $U$ 为输入执行 $k$-means 以生成最终的聚类标签。我们将四步流程呈现在算法~1 中。
+
+\begin{algorithm}[!htbp]
+\caption{无参数可扩展的原型图不完整多视图聚类（PSIMVC-PG）}
+\label{alg:a1}
+\begin{algorithmic}[1]
+\State \textbf{输入：}$v$ 个不完整视图 $\{X^{(i)}\}_{i=1}^{v}$，缺失索引 $\{P^{(i)}\}_{i=1}^{v}\in\mathbb{R}^{d_i\times n}$ 以及簇数 $k$。
+\State \textbf{预处理：}对 $C$、$Z$ 和 $\beta$ 进行初始化。
+\While{未收敛}
+  \State 由式\eqref{eq:c8} 求解投影矩阵 $W^{(i)}$。
+  \State 由式\eqref{eq:c10} 求解原型矩阵 $C$。
+  \State 由式\eqref{eq:c12} 求解原型图 $Z$。
+  \State 求解视图系数 $\beta$。
+\EndWhile
+\State \textbf{输出：}对 $Z$ 执行 $k$-means 以获得离散标签。
+\end{algorithmic}
+\end{algorithm}
+
+\subsection{讨论}
+
+在本小节中，我们将从空间/时间复杂度和收敛性方面分析所提出的算法。表~\ref{tab:t1} 展示了所提 PSIMVC-PG 与现有竞争方法的优势。
+
+\begin{table}[!htbp]
+\centering
+\caption{当前先进 IMVC 方法的复杂度分析}
+\label{tab:t1}
+\small
+\setlength{\tabcolsep}{3pt}
+\begin{tabularx}{\linewidth}{lXX}
+\toprule
+方法 & 内存开销 & 时间复杂度 \\
+\midrule
+BSV & $O(n^2)$ & $O(n^3)$ \\
+MIC & $O(vn^2+nd+nvk+vdk)$ & $O(n^3+n^2dk)$ \\
+MKKM-IK & $O(vn^2+vnk)$ & $O(vn^3)$ \\
+DAIMC & $O(vn^2+nd+nk+dk)$ & $O(nd^3+n^2dk)$ \\
+APMC & $O(nd+vnk+nk)$ & $O(n^3+nkd+k^3)$ \\
+UEAF & $O(vn^2+dn+vnk+dk)$ & $O(n^2+dnk^2)$ \\
+MKKM-IK-MKC & $O(vn^2+vnk)$ & $O(vn^3)$ \\
+EEIMVC & $O(vn^2+vnd+vk^2)$ & $O(nk^2+vk^3)$ \\
+FLSD & $O(vn^2+dn+nk+nk^2)$ & $O(n^2d^2)$ \\
+Ours & $O(nd+nk+k^2)$ & $O(ndk+nk^2+dk^2)$ \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\textbf{1) 空间复杂度分析：}PSIMVC-PG 的内存开销来自以下变量：$W^{(i)}\in\mathbb{R}^{d_i\times k}$、$P^{(i)}\in\mathbb{R}^{d_i\times n}$、$C\in\mathbb{R}^{k\times k}$ 和 $Z\in\mathbb{R}^{k\times n}$。因此，所提 PSIMVC-PG 的空间复杂度为 $O(nd+nk+k^2)$。在 MVC 情形下，我们有 $k\ll n$。在这种情况下，PSIMVC-PG 的空间复杂度降低为 $O(n)$。
+
+\textbf{2) 时间复杂度分析：}PSIMVC-PG 算法由第 III-B 节所述的四个过程组成。更新 $\{W^{(i)}\}_{i=1}^{v}$ 时，获得最优值需要 $O(d(nk+k^2))$ 的开销。类似于更新 $\{W^{(i)}\}_{i=1}^{v}$，更新 $C$ 需要 $O(ndk+nk^2+k^3)$。解析获得 $Z$ 时，所有列需要 $O(nk(d+k))$ 的开销。求解视图系数 $\alpha$ 的复杂度为 $O(nk(d+k))$。总时间开销为 $O(n(dk+k^2)+dk^2)$。因此，PSIMVC-PG 的计算复杂度关于实例数 $n$ 是线性的，即 $O(n)$。获得 $Z$ 后，我们对 $Z$ 执行 SVD 并生成离散聚类标签 $k$-means。这一后处理需要 $O(nr^2)$ 的开销，关于样本数也是线性的。总之，我们的算法以线性时间复杂度实现 IMVC，证明了所提 PSIMVC-PG 的高效性。
+
+\subsection{算法收敛性}
+
+\textbf{定理 1：}所提出的 PSIMVC-PG 算法~1 可根据文献\cite{r62} 收敛到局部极小值。
+
+\textbf{证明：}式\eqref{eq:c5} 中的可行域和目标本身均非凸。设 $\beta^{(t)}$、$\{W_i^{(t)}\}_{i=1}^{v}$、$C^{(t)}$、$Z^{(t)}$ 为第 $t$ 次迭代的解。
+
+\textbf{1) 固定 $C$、$Z$ 和 $\beta$，优化 $\{W_i\}_{i=1}^{v}$。}给定 $\beta^{(t)}$、$C^{(t)}$、$Z^{(t)}$，$\{W_i\}_{i=1}^{v}$ 的全局最小值可解析获得。设所得最优解为 $\{W_i^{(t+1)}\}_{i=1}^{v}$，则
+\begin{equation}\label{eq:c16}
+\fitmath{\mathcal{J}\Big(\beta^{(t)},\{W_i^{(t)}\}_{i=1}^{v},C^{(t)},Z^{(t)}\Big)\geq\mathcal{J}\Big(\beta^{(t)},\{W_i^{(t+1)}\}_{i=1}^{v},C^{(t)},Z^{(t)}\Big).
+}\end{equation}
+
+\textbf{2) 固定 $\{W_i\}_{i=1}^{v}$、$Z$ 和 $\beta$，优化原型矩阵 $C$。}给定 $\beta^{(t)}$、$\{W_i^{(t+1)}\}_{i=1}^{v}$、$Z^{(t)}$，可达 $C$ 的全局最小值。设解为 $C^{(t+1)}$，则
+\begin{equation}\label{eq:c17}
+\begin{aligned}
+&\mathcal{J}\Big(\beta^{(t)},\{W_i^{(t+1)}\}_{i=1}^{v},C^{(t)},Z^{(t)}\Big)\\
+\geq{}&\mathcal{J}\Big(\beta^{(t)},\{W_i^{(t+1)}\}_{i=1}^{v},C^{(t+1)},Z^{(t)}\Big).
+\end{aligned}
+\end{equation}
+
+\textbf{3) 固定其他变量，优化原型图 $Z$。}给定 $\beta^{(t)}$、$\{W_i^{(t+1)}\}_{i=1}^{v}$、$C^{(t+1)}$，可达 $Z$ 的全局最小值。设解为 $Z^{(t+1)}$，则
+\begin{equation}\label{eq:c18}
+\begin{aligned}
+&\mathcal{J}\Big(\beta^{(t)},\{W_i^{(t+1)}\}_{i=1}^{v},C^{(t+1)},Z^{(t)}\Big)\\
+\geq{}&\mathcal{J}\Big(\beta^{(t)},\{W_i^{(t+1)}\}_{i=1}^{v},C^{(t+1)},Z^{(t+1)}\Big).
+\end{aligned}
+\end{equation}
+
+\textbf{4) 优化视图系数 $\beta$。}在其他变量固定时，可达 $\beta$ 的全局最优。设解为 $\beta^{(t+1)}$，则
+\begin{equation}\label{eq:c19}
+\begin{aligned}
+&\mathcal{J}\Big(\beta^{(t)},\{W_i^{(t+1)}\}_{i=1}^{m},C^{(t+1)},Z^{(t+1)}\Big)\\
+\geq{}&\mathcal{J}\Big(\beta^{(t+1)},\{W_i^{(t+1)}\}_{i=1}^{m},C^{(t+1)},Z^{(t+1)}\Big).
+\end{aligned}
+\end{equation}
+
+结合式\eqref{eq:c16}、\eqref{eq:c17}、\eqref{eq:c18} 和\eqref{eq:c19}，我们有
+\begin{equation}\label{eq:c20}
+\begin{aligned}
+&\mathcal{J}\Big(\beta^{(t)},\{W_i^{(t)}\}_{i=1}^{m},C^{(t)},Z^{(t)}\Big)\\
+\geq{}&\mathcal{J}\Big(\beta^{(t+1)},\{W_i^{(t+1)}\}_{i=1}^{m},C^{(t+1)},Z^{(t+1)}\Big).
+\end{aligned}
+\end{equation}
+
+总之，式\eqref{eq:c5} 中 PSIMVC-PG 的目标在优化过程中单调下降。此外，容易验证该目标以零为下界。因此，根据文献\cite{r62} 可证明 PSIMVC-PG 收敛。
+
+\subsection{数据集描述}
+
+我们在实验中使用七个广泛使用的多视图基准数据集：NGs、Caltech101-20、BDGP、SUNRGBD、Cifar-10、Cifar-100 和 MNIST。具体而言，NGs 是 NG20 数据集的一个子集，具有三种不同的预处理方式。Caltech101-20 是从 Caltech101 中抽取的子集，包含 2386 幅图像。BDGP 包含 2500 幅果蝇胚胎微小彩色图像，分为五类对象。SUNRGBD 是一个包含 10335 幅真实 RGB-D 图像的数据集。通过 ResNet18、ResNet50 和 DenseNet121，从 Cifar-10 和 Cifar-100 的具有 50000 幅微小彩色图像的三个视图中提取特征，分别对应十个类别和 100 个类别。MNIST 是一个手写数据集，包含数字 0 到 9。我们已将数据上传至 Github：\url{https://github.com/wangsiwei2010/Incomplete_multi-view_Datasets} 以便复现。
+
+\begin{table*}[!t]
+\centering
+\caption{我们实验中使用的大规模不完整多视图数据集}
+\label{tab:t2}
+\begin{tabularx}{\textwidth}{lcccc}
+\toprule
+数据集 & 规模 & 类别数 & 视图数 & 维度 \\
+\midrule
+NGs & 500 & 5 & 3 & 500/500/500 \\
+Caltech101-20 & 2386 & 20 & 6 & 48/40/254/198/512/928 \\
+BDGP & 2500 & 5 & 3 & 1000/500/250 \\
+SUNRGBD & 10335 & 45 & 2 & 4096/4096 \\
+Cifar-10 & 50000 & 10 & 3 & 512/2048/1024 \\
+Cifar-100 & 50000 & 100 & 3 & 512/2048/1024 \\
+MNIST & 60000 & 10 & 3 & 342/1024/64 \\
+\bottomrule
+\end{tabularx}
+\end{table*}
+
+\section{实验}
+\label{sec:exp}
+
+为说明所提方法的优越性，我们选取当前先进的不完整多视图聚类方法进行比较，包括最佳单视图（BSV）谱聚类\cite{r63}、加权 NMF 与 $\ell_{2,1}$ 正则化的 MIC\cite{r45}、不完整核的多核 $k$-means（MKKM-IK）\cite{r10}、双重对齐不完整多视图聚类（DAIMC）\cite{r46}、APMC\cite{r60}、UEAF\cite{r49}、MKKM-IK-MKC\cite{r64}、EEIMVC\cite{r51} 和 FLSD\cite{r50}。我们采用 ACC、NMI、Purity 和 Fscore 这四个广泛使用的指标评估聚类性能。对于所提方法，随机选择 $k$ 个样本作为初始原型 $C$。对于对比方法，按照其原始文献建议仔细调整超参数：MIC 的 $\alpha$ 和 $\beta$ 均为 $10^{-3}$，MKKM-IK 的 $\lambda=22$，DAIMC 的 $\alpha$ 和 $\beta$ 固定为 $100$，UEAF 的 $\lambda_1,\lambda_2,\lambda_3$ 在 $(10^{-1},10^0,\ldots,10^1)$ 中变化且 $\lambda_4=10^0$，MKKM-IK-MKC 的 $\lambda_1$ 在 $(10^{-3},10^0,\ldots,10^3)$ 中变化且 $\lambda_2=10^0$，FLSD 的 $\lambda_1,\lambda_2$ 在 $(10^{-5},10^{-2},\ldots,10^5)$ 中变化，尺度系数 $r=3$、邻居数 $\tau=7$。对于七个完整多视图数据集，我们按照文献\cite{r65} 以缺失比例 $\varepsilon=n_p/n$（$0.1:0.1:0.9$）生成其不完整版本。BSV 为无参数方法，直接使用其发布代码。所有实验独立重复 20 次，报告平均值与标准差。实验在一台配备 Intel i9-10900X CPU 和 64G RAM 的台式机上运行，代码使用 MATLAB 2021b（64 位）实现。
+
+\subsection{实验结果}
+
+表~\ref{tab:t3} 给出了上述算法在七个不完整多视图数据集上的聚类性能比较。可以观察到：1）所提算法在大多数数据集上表现最佳。近期的 DAIMC 方法优于其他方法，表明其在不完整数据上的优越性。我们的 PSIMVC-PG 相较于 DAIMC 在 Caltech101-20、BDGP、Cifar-10、Cifar-100 和 MNIST 数据集上的 ACC 分别取得了 $15.9\%$、$53.6\%$、$0.4\%$、$9.9\%$ 和 $0.7\%$ 的提升。在其他指标上，PSIMVC-PG 也取得了可比的性能。2) 与传统的基于子空间的 IMVC 方法相比，我们的基于原型图的方法在大多数情况下取得最佳性能，更适用于大规模数据集，证明了原型图算法的有效性。3) 与其他不完整多视图方法相比，我们的 PSIMVC-PG 在 NGs、Caltech101-20、BDGP 和 SUNRGBD 上运行时间更短，证明了其计算效率。对于 Cifar-10、Cifar-100 和 MNIST，其他对比方法均出现内存溢出，唯一可运行的 DAIMC 耗时远高于我们的方法。各算法的运行时间比较如图~\ref{fig:f2} 所示。由于内存复杂度过高导致的内存溢出错误，部分对比方法在大规模数据集上的结果未报告。
+
+\begin{table*}[!htbp]
+\centering
+\caption{七个数据集上不同算法的 ACC、NMI、Purity 和 Fscore 比较（均值$\pm$标准差）。``--'' 表示内存溢出。最佳结果以加粗显示。}
+\label{tab:t3}
+\small
+\setlength{\tabcolsep}{1.5pt}
+\resizebox{\textwidth}{!}{
+\begin{tabular}{lcccccccccc}
+\toprule
+数据集 & BSV & MIC & MKKM-IK & DAIMC & APMC & UEAF & MKKM-IK-MKC & EEIMVC & FLSD & Proposed \\
+\midrule
+\multicolumn{11}{l}{\textbf{ACC (\%)}} \\
+NGs & 41.13$\pm$2.03 & 20.92$\pm$0.46 & 79.63$\pm$0.09 & 89.41$\pm$0.01 & 89.12$\pm$0.01 & 89.49$\pm$0.03 & 49.87$\pm$0.13 & 77.84$\pm$0.12 & 84.19$\pm$0.03 & \textbf{88.79$\pm$0.02} \\
+Caltech101-20 & 39.16$\pm$0.35 & 26.53$\pm$1.55 & 32.17$\pm$0.37 & 45.68$\pm$2.10 & -- & 39.55$\pm$1.54 & 31.95$\pm$1.78 & 41.59$\pm$1.69 & 41.78$\pm$1.18 & \textbf{49.27$\pm$1.17} \\
+BDGP & 34.96$\pm$1.06 & 25.37$\pm$0.61 & 32.74$\pm$0.24 & 28.12$\pm$0.01 & 28.12$\pm$0.01 & 44.88$\pm$0.02 & 40.77$\pm$0.20 & 44.00$\pm$0.05 & 42.96$\pm$0.03 & \textbf{53.19$\pm$2.28} \\
+SUNRGBD & 6.14$\pm$0.08 & 14.61$\pm$0.54 & 11.35$\pm$0.31 & 17.03$\pm$0.65 & 17.34$\pm$0.57 & 15.33$\pm$0.41 & 16.81$\pm$0.49 & 16.74$\pm$0.49 & 14.42$\pm$0.34 & \textbf{17.72$\pm$0.33} \\
+Cifar-10 & -- & -- & -- & 95.81$\pm$0.45 & -- & -- & -- & -- & -- & \textbf{96.18$\pm$0.00} \\
+Cifar-100 & -- & -- & -- & 89.71$\pm$1.00 & -- & -- & -- & -- & -- & \textbf{98.62$\pm$0.63} \\
+MNIST & -- & -- & -- & 97.57$\pm$0.31 & -- & -- & -- & -- & -- & \textbf{98.24$\pm$0.00} \\
+\midrule
+\multicolumn{11}{l}{\textbf{NMI (\%)}} \\
+NGs & 20.24$\pm$1.37 & 2.37$\pm$0.49 & 63.16$\pm$0.11 & 73.36$\pm$0.03 & 73.36$\pm$0.03 & 73.6$\pm$0.08 & 32.76$\pm$0.11 & 57.23$\pm$0.18 & 64.22$\pm$0.04 & \textbf{72.73$\pm$0.03} \\
+Caltech101-20 & 25.26$\pm$0.66 & 30.02$\pm$1.31 & 40.18$\pm$0.88 & 58.56$\pm$1.18 & -- & 50.37$\pm$0.84 & 37.39$\pm$1.16 & 55.17$\pm$0.82 & 50.90$\pm$0.70 & \textbf{53.27$\pm$0.36} \\
+BDGP & 12.88$\pm$0.94 & 4.47$\pm$0.70 & 7.41$\pm$0.16 & 8.68$\pm$0.01 & 8.68$\pm$0.01 & 23.77$\pm$0.04 & 16.35$\pm$0.13 & 19.91$\pm$0.09 & 18.95$\pm$0.06 & \textbf{18.35$\pm$0.34} \\
+SUNRGBD & 3.27$\pm$0.08 & 21.27$\pm$0.35 & 15.27$\pm$0.25 & 21.53$\pm$0.43 & 22.46$\pm$0.25 & 21.72$\pm$0.22 & 20.48$\pm$0.28 & 20.84$\pm$0.28 & 20.82$\pm$0.17 & \textbf{18.92$\pm$0.14} \\
+Cifar-10 & -- & -- & -- & 90.47$\pm$0.55 & -- & -- & -- & -- & -- & \textbf{90.90$\pm$0.00} \\
+Cifar-100 & -- & -- & -- & 98.26$\pm$0.16 & -- & -- & -- & -- & -- & \textbf{99.74$\pm$0.11} \\
+MNIST & -- & -- & -- & 93.89$\pm$0.53 & -- & -- & -- & -- & -- & \textbf{95.25$\pm$0.00} \\
+\midrule
+\multicolumn{11}{l}{\textbf{Purity (\%)}} \\
+NGs & 43.15$\pm$1.51 & 21.30$\pm$0.42 & 79.63$\pm$0.09 & 89.41$\pm$0.01 & 89.41$\pm$0.01 & 89.49$\pm$0.03 & 50.57$\pm$0.1 & 77.84$\pm$0.12 & 84.19$\pm$0.03 & \textbf{88.79$\pm$0.02} \\
+Caltech101-20 & 47.78$\pm$0.72 & 54.31$\pm$1.20 & 62.66$\pm$0.01 & 76.55$\pm$0.93 & -- & 70.23$\pm$0.83 & 60.33$\pm$1.42 & 74.75$\pm$0.74 & 71.08$\pm$0.63 & \textbf{72.74$\pm$0.32} \\
+BDGP & 36.75$\pm$0.89 & 25.67$\pm$0.59 & 33.42$\pm$0.18 & 28.46$\pm$0.01 & 28.46$\pm$0.01 & 45.92$\pm$0.01 & 41.10$\pm$0.13 & 46.40$\pm$0.05 & 44.41$\pm$0.03 & \textbf{44.48$\pm$0.23} \\
+SUNRGBD & 13.06$\pm$0.16 & 32.36$\pm$0.59 & 27.06$\pm$0.45 & 34.89$\pm$0.59 & 33.19$\pm$0.47 & 33.37$\pm$0.48 & 32.92$\pm$0.5 & 33.58$\pm$0.48 & 32.41$\pm$0.39 & \textbf{31.24$\pm$0.21} \\
+Cifar-10 & -- & -- & -- & 95.81$\pm$0.45 & -- & -- & -- & -- & -- & \textbf{96.18$\pm$0.00} \\
+Cifar-100 & -- & -- & -- & 92.60$\pm$0.54 & -- & -- & -- & -- & -- & \textbf{98.83$\pm$0.00} \\
+MNIST & -- & -- & -- & 97.57$\pm$0.31 & -- & -- & -- & -- & -- & \textbf{98.24$\pm$0.00} \\
+\midrule
+\multicolumn{11}{l}{\textbf{Fscore (\%)}} \\
+NGs & 32.39$\pm$1.08 & 32.90$\pm$0.19 & 68.72$\pm$0.07 & 80.28$\pm$0.02 & 80.28$\pm$0.02 & 80.55$\pm$0.06 & 42.28$\pm$0.09 & 63.75$\pm$0.14 & 71.80$\pm$0.05 & \textbf{79.20$\pm$0.03} \\
+Caltech101-20 & 32.34$\pm$0.32 & 23.78$\pm$1.38 & 25.63$\pm$0.91 & 40.34$\pm$2.41 & -- & 36.11$\pm$1.83 & 26.82$\pm$1.55 & 35.22$\pm$1.32 & 38.07$\pm$1.61 & \textbf{43.87$\pm$1.77} \\
+BDGP & 28.76$\pm$0.61 & 29.88$\pm$0.06 & 25.25$\pm$0.08 & 31.21$\pm$0.00 & 31.21$\pm$0.00 & 33.69$\pm$0.83 & 30.15$\pm$0.10 & 32.93$\pm$0.04 & 34.29$\pm$0.01 & \textbf{33.09$\pm$0.15} \\
+SUNRGBD & 6.89$\pm$0.01 & 9.45$\pm$0.24 & 7.10$\pm$0.14 & 10.71$\pm$0.35 & 10.96$\pm$0.25 & 10.20$\pm$0.16 & 10.06$\pm$0.21 & 10.20$\pm$0.20 & 12.09$\pm$0.00 & \textbf{10.44$\pm$0.25} \\
+Cifar-10 & -- & -- & -- & 92.16$\pm$0.68 & -- & -- & -- & -- & -- & \textbf{92.64$\pm$0.00} \\
+Cifar-100 & -- & -- & -- & 90.82$\pm$0.94 & -- & -- & -- & -- & -- & \textbf{98.66$\pm$0.61} \\
+MNIST & -- & -- & -- & 95.28$\pm$0.57 & -- & -- & -- & -- & -- & \textbf{96.55$\pm$0.00} \\
+\bottomrule
+\end{tabular}}
+\end{table*}
+
+\subsection{实验结果}
+
+表~\ref{tab:t3} 给出了各算法在七个不完整多视图数据集上的聚类结果。由表可得：1）所提算法在大多数数据集上取得了最佳性能。近期的 DAIMC 方法优于其他方法，表明其在不完整数据上的优越性；我们的 PSIMVC-PG 在 Caltech101-20、BDGP、Cifar-10、Cifar-100 和 MNIST 数据集上相较于 DAIMC 的 ACC 增益分别为 $15.9\%$、$53.6\%$、$0.4\%$、$9.9\%$ 和 $0.7\%$。在其他指标上，PSIMVC-PG 也取得了可比的性能。2）与传统的基于子空间的 IMVC 方法相比，我们的基于原型图的方法在大多数情况下性能最佳，更适合大规模数据集，证明了原型图算法的有效性。3）与其他不完整多视图方法相比，我们的 PSIMVC-PG 在 NGs、Caltech101-20、BDGP 和 SUNRGBD 上运行时间更短，证明了计算效率。对于 Cifar-10、Cifar-100 和 MNIST，其他对比方法均出现内存溢出，唯一可用的 DAIMC 也比我们的方法耗时得多。
+
+图~\ref{fig:f2} 记录并展示了各算法在基准数据集上的运行时间比较。由于内存复杂度过高导致的内存溢出错误，部分对比方法在大规模数据集上的结果未被报告。从图~\ref{fig:f2} 可以看出，PSIMVC-PG 在基准数据集上相比其他方法执行时间最短，证明了其计算效率。复杂度分析见表~\ref{tab:t1}。
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\linewidth]{fig2.png}
+\caption{七个数据集上七个模型的相对对数时间消耗比较。}
+\label{fig:f2}
+\end{figure}
+
+\subsection{定性研究}
+
+为进一步说明 PSIMVC-PG 处理不完整数据的有效性，我们在图~\ref{fig:f3}、图~\ref{fig:f4} 和图~\ref{fig:f5} 中评估了不同缺失比例下各方法在不完整数据集上的结果曲线。可以看出，所有算法的性能均随缺失比例增加而下降。与其他缺失聚类算法相比，我们提出的算法在所有数据集上即使在高缺失率下也能保持最佳 ACC，表明 PSIMVC-PG 能有效处理不完整数据（图~\ref{fig:f4} 和图~\ref{fig:f5}）。然后我们展示了学习到的原型图 $Z$ 如图~\ref{fig:f6} 所示。从图~\ref{fig:f6} 可以观察到，经过迭代后，学习到的原型图 $Z$ 显示出更清晰的结构信息。此外，我们在不同迭代的表示 $Z$ 上运行 $t$-SNE 算法\cite{r66}，并将结果绘制在 NGs 数据集上（图~\ref{fig:f7}）。从图~\ref{fig:f7} 可以看出，学习到的原型图 $Z$ 显示出更清晰的结构信息。此外，基准数据集中学习到的视图系数如图~\ref{fig:f8} 所示。无参数和高效率的优势在实际应用中对 IMVC 任务更为实用。
+
+\begin{figure*}[!htbp]
+\centering
+\includegraphics[width=0.95\textwidth]{fig3.png}
+\caption{不同不完整比例下基准数据集上 ACC 指标的聚类结果。}
+\label{fig:f3}
+\end{figure*}
+
+\begin{figure*}[!htbp]
+\centering
+\includegraphics[width=0.95\textwidth]{fig4.png}
+\caption{不同不完整比例下基准数据集上 Purity 指标的聚类结果。}
+\label{fig:f4}
+\end{figure*}
+
+\begin{figure*}[!htbp]
+\centering
+\includegraphics[width=0.95\textwidth]{fig5.png}
+\caption{不同不完整比例下基准数据集上 Fscore 指标的聚类结果。}
+\label{fig:f5}
+\end{figure*}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\linewidth]{fig6.png}
+\caption{在 NGs 数据集上学习到的亲和图。(a) 第 1 次迭代。(b) 第 3 次迭代。(c) 第 5 次迭代。(d) 第 10 次迭代。}
+\label{fig:f6}
+\end{figure}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\linewidth]{fig7.png}
+\caption{在 NGs 数据集上使用 $t$-SNE 算法可视化学习到的数据分布。(a) 第 1 次迭代。(b) 第 3 次迭代。(c) 第 5 次迭代。(d) 第 10 次迭代。}
+\label{fig:f7}
+\end{figure}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\linewidth]{fig8.png}
+\caption{在七个基准数据集上学习到的视图系数。}
+\label{fig:f8}
+\end{figure}
+
+\subsection{消融研究与收敛性分析}
+
+我们在表~\ref{tab:t4} 中比较了已有固定锚点与我们提出的学习锚点。可以看出，所提方法显著优于固定锚点方法，证明了我们学习框架的优越性。我们的算法根据文献\cite{r62} 在理论上保证收敛到（局部）最小值。收敛实验在图~\ref{fig:f9} 中选定的数据集上进行。在这些图中，目标值在优化过程中每次迭代均单调下降。
+
+\begin{table*}[!t]
+\centering
+\caption{固定锚点与我们方法的聚类性能比较}
+\label{tab:t4}
+\small
+\setlength{\tabcolsep}{3pt}
+\resizebox{\textwidth}{!}{
+\begin{tabular}{lcccccccc}
+\toprule
+\multirow{2}{*}{数据集} & \multicolumn{2}{c}{ACC} & \multicolumn{2}{c}{NMI} & \multicolumn{2}{c}{Purity} & \multicolumn{2}{c}{Fscore} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7}\cmidrule(lr){8-9}
+ & 固定锚点 & Ours & 固定锚点 & Ours & 固定锚点 & Ours & 固定锚点 & Ours \\
+\midrule
+NGs & 85.82$\pm$0.07 & 88.79$\pm$0.02 & 66.65$\pm$0.10 & 72.73$\pm$0.03 & 85.82$\pm$0.07 & 88.79$\pm$0.02 & 74.38$\pm$0.11 & 79.20$\pm$0.03 \\
+Caltech101-20 & 47.14$\pm$1.08 & 49.27$\pm$1.17 & 52.34$\pm$0.45 & 53.27$\pm$0.36 & 71.49$\pm$0.43 & 72.24$\pm$0.32 & 41.84$\pm$1.63 & 43.87$\pm$1.77 \\
+BDGP & 42.20$\pm$0.15 & 43.19$\pm$0.28 & 17.41$\pm$0.08 & 18.35$\pm$0.34 & 43.29$\pm$0.14 & 44.48$\pm$0.23 & 31.78$\pm$0.06 & 33.09$\pm$0.15 \\
+SUNRGBD & 15.77$\pm$0.00 & 17.72$\pm$0.00 & 17.74$\pm$0.16 & 18.92$\pm$0.14 & 29.92$\pm$0.22 & 31.24$\pm$0.21 & 9.62$\pm$0.23 & 10.44$\pm$0.25 \\
+Cifar-10 & 95.64$\pm$0.00 & 96.18$\pm$0.00 & 90.04$\pm$0.00 & 90.90$\pm$0.00 & 95.64$\pm$0.00 & 96.18$\pm$0.00 & 91.60$\pm$0.00 & 92.64$\pm$0.00 \\
+Cifar-100 & 93.03$\pm$1.34 & 98.62$\pm$0.63 & 98.57$\pm$0.33 & 99.74$\pm$0.11 & 94.79$\pm$0.97 & 98.83$\pm$0.00 & 90.58$\pm$3.36 & 98.66$\pm$0.61 \\
+MNIST & 95.68$\pm$0.00 & 98.24$\pm$0.00 & 92.01$\pm$0.00 & 95.25$\pm$0.00 & 95.68$\pm$0.00 & 98.24$\pm$0.00 & 92.50$\pm$0.00 & 96.55$\pm$0.00 \\
+\bottomrule
+\end{tabular}}
+\end{table*}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\linewidth]{fig9.png}
+\caption{PSIMVC-PG 在六个基准数据集上的目标函数值。(a) NGs。(b) Caltech101-20。(c) BDGP。(d) Cifar-10。(e) Cifar-100。(f) MNIST。}
+\label{fig:f9}
+\end{figure}
+
+\subsection{不同初始化下的消融研究}
+
+对于不同变量的初始化，我们在所有基准数据集上、相同缺失比例下进行了额外实验，结果见表~\ref{tab:t5}。可以看出，我们的算法在不同初始化下表现出稳定的聚类性能，波动很小。这从经验上表明我们的算法在实际应用中不会产生过拟合解。
+
+\begin{table*}[!htbp]
+\centering
+\caption{相同缺失比例下我们方法在不同初始化下的 ACC（均值$\pm$标准差）}
+\label{tab:t5}
+\small
+\setlength{\tabcolsep}{2pt}\small
+\resizebox{\textwidth}{!}{
+\begin{tabular}{lccccccccc}
+\toprule
+数据集 & 0.1 & 0.2 & 0.3 & 0.4 & 0.5 & 0.6 & 0.7 & 0.8 & 0.9 \\
+\midrule
+NGs & 80.28$\pm$0.10 & 84.20$\pm$0.00 & 85.65$\pm$0.09 & 87.60$\pm$0.00 & 89.50$\pm$0.00 & 91.40$\pm$0.00 & 92.80$\pm$0.00 & 94.00$\pm$0.00 & 94.20$\pm$0.00 \\
+Caltech101-20 & 47.79$\pm$0.77 & 46.37$\pm$1.63 & 48.11$\pm$0.83 & 48.68$\pm$0.49 & 50.99$\pm$1.09 & 49.38$\pm$1.58 & 50.23$\pm$1.05 & 51.51$\pm$1.64 & 50.42$\pm$1.46 \\
+BDGP & 37.02$\pm$0.08 & 38.01$\pm$0.06 & 38.16$\pm$0.20 & 39.14$\pm$0.04 & 42.90$\pm$0.20 & 45.68$\pm$0.07 & 47.65$\pm$0.35 & 49.73$\pm$1.22 & 50.05$\pm$1.15 \\
+SUNRGBD & 15.39$\pm$0.23 & 16.07$\pm$0.28 & 17.35$\pm$0.41 & 17.27$\pm$0.31 & 18.18$\pm$0.45 & 17.95$\pm$0.43 & 18.21$\pm$0.32 & 18.94$\pm$0.24 & 20.15$\pm$0.29 \\
+Cifar-10 & 93.68$\pm$0.00 & 94.26$\pm$0.00 & 94.89$\pm$0.00 & 95.53$\pm$0.00 & 96.14$\pm$0.00 & 96.88$\pm$0.00 & 97.34$\pm$0.00 & 98.14$\pm$0.00 & 98.76$\pm$0.00 \\
+Cifar-100 & 98.20$\pm$0.62 & 98.34$\pm$0.77 & 98.42$\pm$0.73 & 98.48$\pm$0.75 & 98.81$\pm$0.67 & 98.80$\pm$0.58 & 98.95$\pm$0.55 & 98.72$\pm$0.47 & 98.90$\pm$0.51 \\
+MNIST & 97.71$\pm$0.00 & 97.25$\pm$0.00 & 97.27$\pm$0.00 & 98.30$\pm$0.00 & 98.46$\pm$0.00 & 98.62$\pm$0.00 & 98.74$\pm$0.00 & 98.86$\pm$0.00 & 99.00$\pm$0.00 \\
+\bottomrule
+\end{tabular}}
+\end{table*}
+
+\section{结论}
+\label{sec:concl}
+
+本文提出了一种新颖的无参数、可扩展的不完整多视图聚类框架，称为 PSIMVC-PG。特别地，不同于现有的全成对图研究，我们构建不完整的原型图，以灵活捕捉已有实例与判别性锚点之间的关系。借助原型图，所提 PSIMVC-PG 被证明具有关于实例数的线性时间与空间复杂度，在大规模 IMVC 任务中效率更高。此外，PSIMVC-PG 无需任何额外超参数即可最优地输出原型图。未来，我们计划探索在 IMVC 场景中如何选择定性原型。
+
+
+\begin{thebibliography}{99}
+\bibitem{r1} X. Peng, C. Lu, Z. Yi, and H. Tang, ``Connections between nuclear-norm and frobenius-norm-based representations,'' \emph{IEEE Trans. Neural Netw. Learn. Syst.}, vol. 29, no. 1, pp. 218--224, Jan. 2018.
+\bibitem{r2} X. Peng, H. Tang, L. Zhang, Z. Yi, and S. Xiao, ``A unified framework for representation-based subspace clustering of out-of-sample and large-scale data,'' \emph{IEEE Trans. Neural Netw. Learn. Syst.}, vol. 27, no. 12, pp. 2499--2512, Dec. 2016.
+\bibitem{r3} B.-Y. Liu, L. Huang, C.-D. Wang, J.-H. Lai, and P. S. Yu, ``Multiview clustering via proximity learning in latent representation space,'' \emph{IEEE Trans. Neural Netw. Learn. Syst.}, early access, Aug. 25, 2021, doi: 10.1109/TNNLS.2021.3104846.
+\bibitem{r4} Z. Ren and Q. Sun, ``Simultaneous global and local graph structure preserving for multiple kernel clustering,'' \emph{IEEE Trans. Neural Netw. Learn. Syst.}, vol. 32, no. 5, pp. 1839--1851, May 2020.
+\bibitem{r5} X. Zhang, B. Chen, H. Sun, Z. Liu, Z. Ren, and Y. Li, ``Robust low-rank kernel subspace clustering based on the schatten p-norm and correntropy,'' \emph{IEEE Trans. Knowl. Data Eng.}, vol. 32, no. 12, pp. 2426--2437, Dec. 2020.
+\bibitem{r6} K. Zhan, F. Nie, J. Wang, and Y. Yang, ``Multiview consensus graph clustering,'' \emph{IEEE Trans. Image Process.}, vol. 28, no. 3, pp. 1261--1270, Mar. 2018.
+\bibitem{r7} F. Nie, G. Cai, J. Li, and X. Li, ``Auto-weighted multi-view learning for image clustering and semi-supervised classification,'' \emph{IEEE Trans. Image Process.}, vol. 27, no. 3, pp. 1501--1511, Sep. 2017.
+\bibitem{r8} W. Liang et al., ``Multi-view spectral clustering with high-order optimal neighborhood Laplacian matrix,'' \emph{IEEE Trans. Knowl. Data Eng.}, early access, Sep. 18, 2020, doi: 10.1109/TKDE.2020.3025100.
+\bibitem{r9} M. Gönen and A. A. Margolin, ``Localized data fusion for kernel k-means clustering with application to cancer biology,'' in \emph{Proc. Adv. Neural Inf. Process. Syst.}, 2014, pp. 1305--1313.
+\bibitem{r10} X. Liu, Y. Dou, J. Yin, L. Wang, and E. Zhu, ``Multiple kernel k-means clustering with matrix-induced regularization,'' in \emph{Proc. 13th AAAI Conf. Artif. Intell.}, 2016, pp. 1888--1894.
+\bibitem{r11} X. Li, H. Zhang, R. Wang, and F. Nie, ``Multiview clustering: A scalable and parameter-free bipartite graph fusion method,'' \emph{IEEE Trans. Pattern Anal. Mach. Intell.}, vol. 44, no. 1, pp. 330--344, Jan. 2020.
+\bibitem{r12} B.-Y. Liu, L. Huang, C.-D. Wang, J.-H. Lai, and P. Yu, ``Multi-view consensus proximity learning for clustering,'' \emph{IEEE Trans. Knowl. Data Eng.}, early access, Sep. 22, 2020, doi: 10.1109/TKDE.2020.3025759.
+\bibitem{r13} C.-D. Wang, M.-S. Chen, L. Huang, J.-H. Lai, and P. S. Yu, ``Smoothness regularized multiview subspace clustering with kernel learning,'' \emph{IEEE Trans. Neural Netw. Learn. Syst.}, vol. 32, no. 11, pp. 5047--5060, Nov. 2021.
+\bibitem{r14} X. Liu et al., ``Optimal neighborhood kernel clustering with multiple kernels,'' in \emph{Proc. AAAI Conf. Artif. Intell.}, 2017, vol. 31, no. 1, pp. 2266--2272.
+\bibitem{r15} X. Liu et al., ``Late fusion incomplete multi-view clustering,'' \emph{IEEE Trans. Pattern Anal. Mach. Intell.}, vol. 41, no. 10, pp. 2410--2423, Oct. 2018.
+\bibitem{r16} Z. Zhang, L. Liu, F. Shen, H. T. Shen, and L. Shao, ``Binary multi-view clustering,'' \emph{IEEE Trans. Pattern Anal. Mach. Intell.}, vol. 41, no. 7, pp. 1774--1782, Jul. 2018.
+\bibitem{r17} C.-D. Wang, J.-H. La, and P. S. Yu, ``Multi-view clustering based on belief propagation,'' \emph{IEEE Trans. Knowl. Data Eng.}, vol. 28, no. 4, pp. 1007--1021, Apr. 2015.
+\bibitem{r18} P. Zhang et al., ``Consensus one-step multi-view subspace clustering,'' \emph{IEEE Trans. Knowl. Data Eng.}, early access, Dec. 18, 2020, doi: 10.1109/TKDE.2020.3045770.
+\bibitem{r19} K. Zhan, X. Chang, J. Guan, L. Chen, Z. Ma, and Y. Yang, ``Adaptive structure discovery for multimedia analysis using multiple features,'' \emph{IEEE Trans. Cybern.}, vol. 49, no. 5, pp. 1826--1834, Mar. 2018.
+\bibitem{r20} A. Kumar, P. Rai, and H. Daume, ``Co-regularized multi-view spectral clustering,'' in \emph{Proc. Adv. Neural Inf. Process. Syst.}, 2011, pp. 1413--1421.
+\bibitem{r21} S. Yu et al., ``Optimized data fusion for kernel k-means clustering,'' \emph{IEEE Trans. Pattern Anal. Mach. Intell.}, vol. 34, no. 5, pp. 1031--1039, May 2012.
+\bibitem{r22} X. Liu et al., ``Multiple kernel k-means with incomplete kernels,'' \emph{IEEE Trans. Pattern Anal. Mach. Intell.}, vol. 42, no. 5, pp. 1191--1204, May 2019.
+\bibitem{r23} J. Xu, J. Han, F. Nie, and X. Li, ``Re-weighted discriminatively embedded K-means for multi-view clustering,'' \emph{IEEE Trans. Image Process.}, vol. 26, no. 6, pp. 3016--3027, Feb. 2017.
+\bibitem{r24} S. Wang, X. Liu, L. Liu, S. Zhou, and E. Zhu, ``Late fusion multiple kernel clustering with proxy graph refinement,'' \emph{IEEE Trans. Neural Netw. Learn. Syst.}, early access, Oct. 14, 2021, doi: 10.1109/TNNLS.2021.3117403.
+\bibitem{r25} M. Sun et al., ``Projective multiple kernel subspace clustering,'' \emph{IEEE Trans. Multimedia}, early access, Jun. 4, 2021, doi: 10.1109/TMM.2021.3086727.
+\bibitem{r26} X. Cao, C. Zhang, H. Fu, S. Liu, and H. Zhang, ``Diversity-induced multi-view subspace clustering,'' in \emph{Proc. IEEE Conf. Comput. Vis. Pattern Recognit.}, Jun. 2015, pp. 586--594.
+\bibitem{r27} X. Cai, F. Nie, and H. Huang, ``Multi-view k-means clustering on big data,'' in \emph{Proc. 23rd Int. Joint Conf. Artif. Intell.}, 2013, pp. 2598--2604.
+\bibitem{r28} X. Zhu, S. Zhang, W. He, R. Hu, C. Lei, and P. Zhu, ``One-step multi-view spectral clustering,'' \emph{IEEE Trans. Knowl. Data Eng.}, vol. 31, no. 10, pp. 2022--2034, Oct. 2019.
+\bibitem{r29} S. Shi, F. Nie, R. Wang, and X. Li, ``Fast multi-view clustering via prototype graph,'' \emph{IEEE Trans. Knowl. Data Eng.}, early access, May 11, 2022, doi: 10.1109/TKDE.2021.3078728.
+\bibitem{r30} F. Nie, J. Li, and X. Li, ``Self-weighted multiview clustering with multiple graphs,'' in \emph{Proc. 26th Int. Joint Conf. Artif. Intell.}, Melbourne, VIC, Australia, Aug. 2017, pp. 2564--2570.
+\bibitem{r31} M. Hu and S. Chen, ``One-pass incomplete multi-view clustering,'' in \emph{Proc. AAAI Conf. Artif. Intell.}, 2019, vol. 33, no. 1, pp. 3838--3845.
+\bibitem{r32} W. Zhuge, C. Hou, X. Liu, H. Tao, and D. Yi, ``Simultaneous representation learning and clustering for incomplete multi-view data,'' in \emph{Proc. 28th Int. Joint Conf. Artif. Intell.}, Aug. 2019, pp. 4482--4488.
+\bibitem{r33} X. Liu et al., ``One pass late fusion multi-view clustering,'' in \emph{Proc. Int. Conf. Mach. Learn.}, 2021, pp. 6850--6859.
+\bibitem{r34} Z. Lin, Z. Kang, L. Zhang, and L. Tian, ``Multi-view attributed graph clustering,'' \emph{IEEE Trans. Knowl. Data Eng.}, early access, Aug. 6, 2021, doi: 10.1109/TKDE.2021.3101227.
+\bibitem{r35} S. Wang et al., ``Fast parameter-free multi-view subspace clustering with consensus anchor guidance,'' \emph{IEEE Trans. Image Process.}, vol. 31, pp. 556--568, 2022.
+\bibitem{r36} A. Khan and P. Maji, ``Approximate graph Laplacians for multimodal data clustering,'' \emph{IEEE Trans. Pattern Anal. Mach. Intell.}, vol. 43, no. 3, pp. 798--813, Mar. 2021.
+\bibitem{r37} H. Wang, Y. Yang, and B. Liu, ``GMC: Graph-based multi-view clustering,'' \emph{IEEE Trans. Knowl. Data Eng.}, vol. 32, no. 6, pp. 1116--1129, Jun. 2020.
+\bibitem{r38} A. Khan and P. Maji, ``Multi-manifold optimization for multi-view subspace clustering,'' \emph{IEEE Trans. Neural Netw. Learn. Syst.}, early access, Feb. 19, 2021, doi: 10.1109/TNNLS.2021.3054789.
+\bibitem{r39} Q. Wang, Z. Ding, Z. Tao, Q. Gao, and Y. Fu, ``Partial multi-view clustering via consistent GAN,'' in \emph{Proc. IEEE Int. Conf. Data Mining}, Nov. 2018, pp. 1290--1295.
+\bibitem{r40} J. Wen, Z. Zhang, Y. Xu, B. Zhang, L. Fei, and G.-S. Xie, ``CDIMC-net: Cognitive deep incomplete multi-view clustering network,'' in \emph{Proc. 29th Int. Joint Conf. Artif. Intell.}, Jul. 2020, pp. 3230--3236.
+\bibitem{r41} J. Wen et al., ``DIMC-Net: Deep incomplete multi-view clustering network,'' in \emph{Proc. 28th ACM Int. Conf. Multimedia}, Oct. 2020, pp. 3753--3761.
+\bibitem{r42} Y. Lin, Y. Gou, Z. Liu, B. Li, J. Lv, and X. Peng, ``COMPLETER: Incomplete multi-view clustering via contrastive prediction,'' in \emph{Proc. IEEE/CVF Conf. Comput. Vis. Pattern Recognit.}, Jun. 2021, pp. 11174--11183.
+\bibitem{r43} X. Peng, H. Zhu, J. Feng, C. Shen, H. Zhang, and J. T. Zhou, ``Deep clustering with sample-assignment invariance prior,'' \emph{IEEE Trans. Neural Netw. Learn. Syst.}, vol. 31, no. 11, pp. 4857--4868, Nov. 2019.
+\bibitem{r44} S.-Y. Li, Y. Jiang, and Z.-H. Zhou, ``Partial multi-view clustering,'' in \emph{Proc. AAAI Conf. Artif. Intell.}, 2014, vol. 28, no. 1, pp. 1968--1974.
+\bibitem{r45} W. Shao, L. He, and S. Y. Philip, ``Multiple incomplete views clustering via weighted nonnegative matrix factorization with $\ell_{2,1}$ regularization,'' in \emph{Proc. Eur. Conf. Mach. Learn. Knowl. Discovery Databases}, Cham, Switzerland: Springer, 2015, pp. 318--334.
+\bibitem{r46} M. Hu and S. Chen, ``Doubly aligned incomplete multi-view clustering,'' in \emph{Proc. 27th Int. Joint Conf. Artif. Intell.}, Jul. 2018, pp. 2262--2268.
+\bibitem{r47} F. He, F. Nie, R. Wang, X. Li, and W. Jia, ``Fast semisupervised learning with bipartite graph for large-scale data,'' \emph{IEEE Trans. Neural Netw. Learn. Syst.}, vol. 31, no. 2, pp. 626--638, Feb. 2020.
+\bibitem{r48} R. Wang, F. Nie, Z. Wang, H. Hu, and X. Li, ``Parameter-free weighted multi-view projected clustering with structured graph learning,'' \emph{IEEE Trans. Knowl. Data Eng.}, vol. 32, no. 10, pp. 2014--2025, Oct. 2020.
+\bibitem{r49} J. Wen, Z. Zhang, Y. Xu, B. Zhang, L. Fei, and H. Liu, ``Unified embedding alignment with missing views inferring for incomplete multi-view clustering,'' in \emph{Proc. AAAI Conf. Artif. Intell.}, 2019, vol. 33, no. 1, pp. 5393--5400.
+\bibitem{r50} J. Wen, Z. Zhang, Z. Zhang, L. Fei, and M. Wang, ``Generalized incomplete multiview clustering with flexible locality structure diffusion,'' \emph{IEEE Trans. Cybern.}, vol. 51, no. 1, pp. 101--114, Jan. 2020.
+\bibitem{r51} X. Liu et al., ``Efficient and effective regularized incomplete multi-view clustering,'' \emph{IEEE Trans. Pattern Anal. Mach. Intell.}, vol. 43, no. 8, pp. 2634--2646, Aug. 2020.
+\bibitem{r52} S. Wang et al., ``Highly-efficient incomplete large-scale multi-view clustering with consensus bipartite graph,'' in \emph{Proc. IEEE Conf. Comput. Vis. Pattern Recognit.}, Jun. 2022.
+\bibitem{r53} J. Liu et al., ``Self-representation subspace clustering for incomplete multi-view data,'' in \emph{Proc. 29th ACM Int. Conf. Multimedia}, Oct. 2021, pp. 2726--2734.
+\bibitem{r54} H. Zhao, H. Liu, and Y. Fu, ``Incomplete multi-modal visual data grouping,'' in \emph{Proc. IJCAI}, 2016, pp. 2392--2398.
+\bibitem{r55} P. Zhang et al., ``Adaptive weighted graph fusion in incomplete multi-view subspace clustering,'' \emph{Sensors}, vol. 20, no. 20, p. 5755, Oct. 2020.
+\bibitem{r56} C. Xu, Z. Guan, W. Zhao, H. Wu, Y. Niu, and B. Ling, ``Adversarial incomplete multi-view clustering,'' in \emph{Proc. 28th Int. Joint Conf. Artif. Intell.}, Aug. 2019, pp. 3933--3939.
+\bibitem{r57} Y. Li, F. Nie, H. Huang, and J. Huang, ``Large-scale multi-view spectral clustering via bipartite graph,'' in \emph{Proc. 29th AAAI Conf. Artif. Intell.}, 2015, pp. 2750--2756.
+\bibitem{r58} Z. Kang, W. Zhou, Z. Zhao, J. Shao, M. Han, and Z. Xu, ``Large-scale multi-view subspace clustering in linear time,'' in \emph{Proc. AAAI Conf. Artif. Intell.}, 2020, vol. 34, no. 4, pp. 4412--4419.
+\bibitem{r59} M. Sun et al., ``Scalable multi-view subspace clustering with unified anchors,'' in \emph{Proc. 29th ACM Int. Conf. Multimedia}, Oct. 2021, pp. 3528--3536.
+\bibitem{r60} J. Guo and J. Ye, ``Anchors bring ease: An embarrassingly simple approach to partial multi-view clustering,'' in \emph{Proc. AAAI Conf. Artif. Intell.}, 2019, vol. 33, no. 1, pp. 118--125.
+\bibitem{r61} W. Liu, J. He, and S.-F. Chang, ``Large graph construction for scalable semi-supervised learning,'' in \emph{Proc. ICML}, 2010, pp. 679--686.
+\bibitem{r62} J. C. Bezdek and R. J. Hathaway, ``Some notes on alternating optimization,'' in \emph{Proc. Int. Conf. fuzzy Syst.}, Cham, Switzerland: Springer, 2002, pp. 288--300.
+\bibitem{r63} A. Y. Ng, M. I. Jordan, and Y. Weiss, ``On spectral clustering: Analysis and an algorithm,'' in \emph{Proc. Adv. Neural Inf. Process. Syst.}, 2002, pp. 849--856.
+\bibitem{r64} X. Liu et al., ``Multiple kernel k-means with incomplete kernels,'' \emph{IEEE Trans. Pattern Anal. Mach. Intell.}, vol. 42, no. 5, pp. 1191--1204, Jun. 2020.
+\bibitem{r65} Z. Li, C. Tang, X. Zheng, X. Liu, W. Zhang, and E. Zhu, ``High-order correlation preserved incomplete multi-view subspace clustering,'' \emph{IEEE Trans. Image Process.}, vol. 31, pp. 2067--2080, 2022.
+\bibitem{r66} L. van der Maaten and G. Hinton, ``Visualizing data using t-SNE,'' \emph{J. Mach. Learn. Res.}, vol. 9, pp. 2579--2605, Nov. 2008.
+\end{thebibliography}
+
+\end{document}

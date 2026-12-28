@@ -1,0 +1,808 @@
+% !TEX program = xelatex
+\documentclass[UTF8,twocolumn]{ctexart}
+\usepackage{amsmath,amssymb,amsfonts,amsthm,mathtools}
+\usepackage{graphicx,hyperref,booktabs,geometry,array,multirow,float}
+\graphicspath{{../../images/}}
+\usepackage{algorithm,algpseudocode,adjustbox}
+\usepackage[section]{placeins}
+\geometry{a4paper,margin=2.5cm}
+\hypersetup{unicode=true,hidelinks}
+\setlength{\columnsep}{0.7cm}
+\setlength{\emergencystretch}{2em}
+\raggedbottom
+\makeatletter
+\setlength{\@fptop}{0pt}
+\setlength{\@fpsep}{12pt}
+\setlength{\@fpbot}{0pt plus 1fil}
+\setlength{\@dblfptop}{0pt}
+\setlength{\@dblfpsep}{12pt}
+\setlength{\@dblfpbot}{0pt plus 1fil}
+\makeatother
+
+\newtheorem{definition}{定义}
+\floatname{algorithm}{算法}
+\algrenewcommand\algorithmicrequire{\textbf{输入：}}
+\algrenewcommand\algorithmicensure{\textbf{输出：}}
+\newcommand{\Eq}[2]{\begin{equation}\begin{adjustbox}{max width=0.92\columnwidth}$\displaystyle #2$\end{adjustbox}\tag{#1}\end{equation}}
+\title{基于对齐锚表示的张量化置信度引导可扩展不完整多视图聚类}
+\author{Chuan Tang \quad Miaomiao Li \quad Jun Wang \quad Renxiang Guan\\Siwei Wang \quad Chang Tang \quad En Zhu \quad Xinwang Liu}
+\date{}
+\begin{document}
+\maketitle
+
+\begin{abstract}
+	基于张量的多视图聚类在捕获高阶相关性方面是有效的，但将其扩展到不完整多视图聚类（IMVC）仍面临挑战，原因包括样本缺失、视图间可靠性存在差异，以及对完整图进行张量化所带来的高昂计算开销。现有的可扩展张量式 IMVC 方法通常依赖紧凑的锚表示，但往往忽略了各视图特定锚之间潜在的失配问题，并且常采用张量核范数正则化，其统一的奇异值收缩可能扭曲数据内在的秩结构。为克服上述局限，本文提出一种张量化与置信度引导的、具有对齐锚表示的可扩展不完整多视图聚类方法（TCSIMVC）。具体而言，TCSIMVC 通过稀疏噪声建模学习带掩码的锚表示，并在共享的潜在坐标系中对各视图特定的锚表示进行对齐。更重要的是，我们在对齐后的锚表示张量上引入了阈值张量秩（TTR）正则项。与 TNN 相比，TTR 能够抑制小的奇异值，同时保留具有信息量的大奇异值，从而更忠实地逼近数据的内在张量秩。此外，本文提出一种置信度引导的共识机制，用于自适应地估计每个“样本—视图”对的可靠性，并在存在缺失项的情况下稳定学习过程。在基准数据集上的大量实验验证了 TCSIMVC 的有效性与可扩展性。
+\end{abstract}
+
+\noindent\textbf{关键词：} 基于锚的聚类；不完整多视图聚类；大规模聚类；多视图聚类。
+
+\section{引言}
+
+\begin{figure}[htbp]
+	\centering
+	\includegraphics[width=\linewidth]{fig1}
+	\caption{张量构建过程示意图：各视图的对齐锚表示被堆叠为三阶张量 $\mathcal{G}$。}
+	\label{fig:tensor_construction}
+\end{figure}
+
+\begin{figure*}[t]
+	\centering
+	\includegraphics[width=0.95\textwidth]{fig2}
+	\caption{TCSIMVC 的整体框架。}
+	\label{fig:framework}
+\end{figure*}
+
+多视图数据在现代视觉与多媒体应用中无处不在，其中每个对象都可以由异构表示（例如外观、运动、文本或多传感器模态）加以描述。借助跨视图的互补性，多视图聚类（MVC）旨在不依赖人工标注的情况下挖掘出协调一致的群组结构，已成为无监督表示学习的重要工具\cite{ref1,ref2,ref3,ref4,ref5,ref6,ref7,ref8}。然而，真实世界数据往往是不完整的：由于传感器故障、遮挡或隐私限制，样本在某些视图中可能缺失，这破坏了完全观测假设并削弱了传统 MVC 的有效性。诸如插补缺失特征或舍弃不完整样本之类的朴素做法可能引入偏差并降低聚类可靠性，因而催生了大量关于不完整多视图聚类（IMVC）的研究\cite{ref9,ref10,ref11,ref12}。Li 等人提出了 CGMAA\cite{ref13}，利用跨视图图匹配来缓解不完整多视图二部图聚类中簇级锚点失配问题。Yuan 等人提出了 PMIMC\cite{ref14}，引入原型匹配学习以减小跨视图原型不一致，并进一步对不完整观测执行基于原型的插补。这些研究表明，在不完整视图之间建立一致的锚点或原型对应关系具有重要意义。
+
+为更好地捕获跨视图的高阶相关性，张量化 IMVC（TIMC）近年来受到越来越多的关注。通过将各视图相关的结构堆叠为张量并施加张量正则化，TIMC 模型能够利用超出成对一致性的多路一致性\cite{ref15,ref16,ref17,ref18,ref19}。然而，许多方法构建完整的 $n\times n\times v$ 相似度张量，导致难以承受的二次方开销与较差的可扩展性。为提升效率，近期的 IMVC 方法越来越多地依赖矩阵分解或基于锚的表示（例如紧凑的 $n\times m$ 样本—锚关系，其中 $m\ll n$）。例如，DFRTMF 通过基于投影的矩阵分解执行缺失视图恢复与判别子空间学习\cite{ref20}。EATER 将锚表示学习与锚张量恢复统一起来，并结合锚级图正则与非凸秩替代函数\cite{ref21}。TERUIMUFS 集成自表示学习、张量低秩建模与样本多样性学习，从而在含噪且不平衡的不完整多视图数据上执行鲁棒的无监督特征选择\cite{ref22}；SEIC 则将观测样本作为自然锚点，对所学表示进行张量化以完成一致性学习，并通过梯度张量正则项增强视图内平滑性\cite{ref23}。
+
+尽管取得了上述进展，可扩展 IMVC 仍存在若干关键局限。第一，许多方法在将各视图特定表示张量化之前，并未先将其映射到可比较的潜在锚空间，导致张量切片不一致、跨视图可比性被削弱。第二，IMVC 数据往往具有异构的视图质量：即便是已观测的“样本—视图”对也可能不可靠，而大多数方法对已观测样本一视同仁地赋权。第三，低秩建模通常通过张量核范数（TNN）\cite{ref24} 施加，其统一的奇异值收缩可能使内在秩产生偏差。
+
+为解决上述问题，本文提出张量化与置信度引导的、具有对齐锚表示的可扩展不完整多视图聚类方法（TCSIMVC）。该方法学习带样本级稀疏噪声的掩码锚表示，通过正交变换将各视图特定的锚表示对齐到共享的潜在空间，随后对对齐后的表示进行张量化以捕获高阶一致性。图~1 展示了张量构建的过程。我们进一步在紧凑的对齐锚表示张量上施加阈值张量秩（TTR）替代项，以促进低秩结构并缓解 TNN 引起的过度收缩。此外，TCSIMVC 引入置信度引导的共识学习机制，自适应地估计“样本—视图”可靠性并将其融入掩码一致性项，同时结合一个温和先验以稳定缺失项的估计。TCSIMVC 的整体框架如图~2 所示。本文的主要贡献总结如下：
+
+\begin{enumerate}
+	\item 设计了一种结构保持的正交对齐策略，在张量融合之前提升各视图特定锚表示的可比性。
+	\item 提出了一种置信度引导的掩码共识方案，以处理样本级缺失与异构的视图可靠性问题。
+	\item 在对齐锚表示张量上引入了 TTR 正则化的张量融合机制，以更好地捕获内在低秩结构。
+\end{enumerate}
+
+\section{预备知识与相关工作}
+
+\subsection{张量预备知识}
+
+本文使用花体字母（例如 $\mathcal{A}$）表示三阶张量。对于三阶张量 $\mathcal{A}\in\mathbb{R}^{l_1\times l_2\times l_3}$，其第 $i$ 个前向切片定义为 $\mathcal{A}_i=\mathcal{A}(:,:,i)\in\mathbb{R}^{l_1\times l_2}$，其中 $i=1,2,\dots,l_3$。沿第三模态对 $\mathcal{A}$ 进行离散傅里叶变换（DFT）可通过快速傅里叶变换（FFT）高效实现，记为
+\Eq{1}{
+	\bar{\mathcal{A}}=\mathrm{fft}\big(\mathcal{A},[\,],3\big),
+}
+其第 $i$ 个前向切片记为 $\bar{\mathcal{A}}_i=\bar{\mathcal{A}}(:,:,i)$。
+
+\subsection{基于张量的不完整多视图聚类}
+
+张量化 IMVC（TIMC）方法通过将各视图的表示堆叠为三阶张量并施加低秩张量先验，来恢复缺失信息并利用跨视图的高阶一致性。典型的 TIMC 流程首先对缺失样本进行补全（例如零填充）以得到 $\{\hat{\boldsymbol{X}}^{(t)}\}_{t=1}^{v}$，随后学习各视图相关的表示 $\boldsymbol{Z}^{(t)}$ 及误差项 $\boldsymbol{E}^{(t)}$，最后在张量秩替代函数 $\mathcal{T}(\cdot)$ 下，通过合并张量 $\mathcal{G}=\Phi(\boldsymbol{Z}^{(1)},\dots,\boldsymbol{Z}^{(v)})$ 将不同视图耦合起来：
+\Eq{2}{
+\begin{aligned}
+	\min_{\boldsymbol{Z}^{(t)},\boldsymbol{E}^{(t)}}\ & \mathcal{T}(\mathcal{G})+\alpha\mathcal{L}\big(\boldsymbol{E}^{(t)}\big),\\
+	\text{s.t.}\ & \Omega\big(\hat{\boldsymbol{X}}^{(t)}\big)=\boldsymbol{Z}^{(t)}\Omega\big(\hat{\boldsymbol{X}}^{(t)}\big)+\boldsymbol{E}^{(t)},
+\end{aligned}
+}
+其中 $\Omega(\hat{\boldsymbol{X}}^{(t)})$ 表示第 $t$ 个视图中的补全数据，$\mathcal{L}(\cdot)$ 通常为 $\ell_{2,1}$ 型鲁棒惩罚项，$\Phi(\cdot)$ 表示“合并—旋转”张量化算子。尽管这类方法行之有效，经典 TIMC 方法往往计算开销高昂：张量运算可能带来 $O(n^3)$ 的复杂度，而基于 TNN 的低秩建模由于均匀收缩可能导致有偏的秩估计。
+
+\section{所提方法}
+
+\subsection{基于掩码锚的表示学习}
+
+对于每个视图 $t$，我们学习锚矩阵 $\boldsymbol{A}^{(t)}\in\mathbb{R}^{d_t\times m}$ 与锚表示 $\boldsymbol{Z}^{(t)}\in\mathbb{R}^{n\times m}$，其中 $m$ 为锚点数量，$d_t$ 为第 $t$ 个视图的特征维度。每个样本 $i$ 被表示为这些锚点的组合。该表示可通过如下最小化重构误差的目标函数学习：
+\Eq{3}{
+	\begin{aligned}
+		\min_{\{\boldsymbol{Z}^{(t)},\boldsymbol{A}^{(t)},\boldsymbol{E}^{(t)}\}}\ & \sum_{t=1}^{v}\big\|\boldsymbol{E}^{(t)}\big\|_{2,1},\\
+		\text{s.t.}\ & \boldsymbol{A}^{(t)\top}\boldsymbol{A}^{(t)}=\boldsymbol{I},\\
+		&\boldsymbol{M}^{(t)}\boldsymbol{X}^{(t)}=\boldsymbol{M}^{(t)}\Big(\boldsymbol{Z}^{(t)}\boldsymbol{A}^{(t)\top}+\boldsymbol{E}^{(t)}\Big),
+	\end{aligned}
+}
+其中 $\boldsymbol{M}^{(t)}=\mathrm{Diag}(\boldsymbol{m}^{(t)})\in\mathbb{R}^{n\times n}$ 为掩码矩阵，$m_i^{(t)}\in\{0,1\}$ 表示样本 $i$ 在第 $t$ 个视图中是否被观测到的掩码。该掩码形式保证仅使用已观测数据来更新锚表示。
+
+\subsection{正交锚空间对齐}
+
+由于各视图中的锚点是通过式 (3) 独立学习的，$\boldsymbol{Z}^{(t)}$ 与 $\boldsymbol{Z}^{(s)}$ 的列分别在不同的视图特定锚坐标系中学习，可能无法在视图间直接比较。因此，直接对 $\boldsymbol{Z}^{(t)}$ 进行张量化会产生不可比较的张量切片，并可能扭曲低秩结构。为解决该问题，我们通过正交变换将所有视图特定的锚表示映射到共享的潜在锚空间：
+\Eq{4}{
+	\boldsymbol{G}^{(t)}=\boldsymbol{Z}^{(t)}\boldsymbol{P}^{(t)},
+}
+其中 $\boldsymbol{P}^{(t)}\in\mathbb{R}^{m\times m}$ 为满足约束 $\boldsymbol{P}^{(t)\top}\boldsymbol{P}^{(t)}=\boldsymbol{I}$ 的对齐矩阵集合。
+
+\textbf{注记：} 正交矩阵 $\boldsymbol{P}^{(t)}$ 并非用于在单个锚点之间建立严格的一一匹配，而是通过将 $\boldsymbol{Z}^{(t)}$ 映射到共享坐标系来实现潜在锚空间的对齐。正交性约束保持了表示的几何结构，例如 $\|\boldsymbol{Z}^{(t)}\boldsymbol{P}^{(t)}\|_F=\|\boldsymbol{Z}^{(t)}\|_F$，并避免了任意缩放或形变。因此，所提出的对齐应被理解为一种结构保持的潜在对齐，而非硬性的锚点置换。尽管共享潜在空间仅在一个公共正交变换的意义下可辨识，这种模糊性并不影响聚类，因为公共旋转保持了所有对齐表示的几何结构。
+
+\subsection{置信度引导的共识学习}
+
+为处理缺失问题以及异构的视图可靠性，我们引入置信度引导的共识学习机制。在该机制中，我们基于重构误差估计每个“样本—视图”对的可靠性。每个“样本—视图”对的置信权重 $w_i^{(t)}$ 计算如下：
+\Eq{5}{
+	w_i^{(t)}=\frac{\tilde{w}_i^{(t)}}{\sum_{r=1}^{v}\tilde{w}_i^{(r)}},
+	\qquad
+	\tilde{w}_i^{(t)}=\frac{m_i^{(t)}}{\big\|\boldsymbol{E}_{i,:}^{(t)}\big\|_2+\epsilon},
+}
+其中 $\epsilon$ 为避免除零的小常数。重构误差被用作相对可靠性指标：误差越大，说明该“样本—视图”对越难以被所学锚子空间良好表示，因而应获得更小的权重。这些置信权重用于调节每个已观测样本对最终共识表示的贡献。
+
+随后，共识表示 $\boldsymbol{Y}\in\mathbb{R}^{n\times m}$ 通过求解如下优化问题得到：
+\Eq{6}{
+	\min_{\boldsymbol{Y}}\ \sum_{i=1}^{n}\sum_{t=1}^{v}\mu m_i^{(t)}w_i^{(t)}\big\|\boldsymbol{G}_{i,:}^{(t)}-\boldsymbol{Y}_{i,:}\big\|_2^2,
+}
+其中 $\mu$ 是共识学习项中针对已观测“样本—视图”对的主要一致性权重，控制在存在可靠观测时，对齐后的视图特定表示被拉向共识表示的强度；$\boldsymbol{Y}_{i,:}$ 为第 $i$ 个样本的共识表示，$\boldsymbol{G}_{i,:}^{(t)}$ 为第 $t$ 个视图中第 $i$ 个样本的对齐锚表示。
+
+我们进一步对缺失的“样本—视图”对施加温和正则项：
+\Eq{7}{
+	\mu_0\sum_{i=1}^{n}\sum_{t=1}^{v}\Big(1-m_i^{(t)}\Big)\big\|\boldsymbol{G}_{i,:}^{(t)}-\boldsymbol{Y}_{i,:}\big\|_2^2 .
+}
+该项仅在 $m_i^{(t)}=0$ 时生效，作为一种弱先验，温和地将缺失表示 $\boldsymbol{G}_{i,:}^{(t)}$ 拉向共识 $\boldsymbol{Y}_{i,:}$，从而防止漂移并提升数值稳定性。与之相对，$\mu$ 是针对已观测对（即 $m_i^{(t)}=1$）的主要一致性权重，用于强制 $\boldsymbol{G}_{i,:}^{(t)}$ 与 $\boldsymbol{Y}_{i,:}$ 之间的跨视图一致性。设置 $\mu_0<\mu$ 可保证学习过程由已观测数据主导，同时使缺失项保持良好性质（在实验中我们取 $\mu_0=0.4\mu$）。
+
+\subsection{阈值张量秩正则化}
+
+大多数基于张量的多视图聚类方法仍依赖 TNN，它对所有奇异值进行线性惩罚，因而倾向于过度收缩大奇异值、惩罚不足小奇异值，导致秩近似有偏并扭曲簇结构。为缓解该问题，已有研究提出了 Logarithm\cite{ref27}、Geman\cite{ref25}、Laplace\cite{ref26} 或 ETR\cite{ref28} 等非凸替代函数（见表 I），它们更接近真实秩函数，但通常需要迭代重加权或 DC 方案\cite{ref29}，从而增加优化过程的复杂度。与之不同，我们设计了阈值张量秩正则化（TTR），它在保持非凸惩罚优势的同时，在 t-SVD\cite{ref30} 下具有简单的闭式近端算子。对于奇异值 $\sigma\geq 0$ 与阈值 $\tau>0$，我们采用如下阈值函数：
+\Eq{8}{
+	\phi_\tau(\sigma)=\min\left(\frac{\sigma}{\tau},\,1\right),
+}
+该函数强烈抑制小奇异值，并对大奇异值施加封顶。根据式 (8)，TTR 定义如下。
+
+\textbf{定义 1（阈值张量秩，TTR）：} 对于张量 $\mathcal{A}$，其阈值张量秩定义为
+\Eq{9}{
+	\|\mathcal{A}\|_{\mathrm{TTR}}=\frac{1}{l_3}\sum_{i=1}^{l_3}\big\|\bar{\mathcal{A}}_i\big\|_{\mathrm{TTR}}
+	=\frac{1}{l_3}\sum_{i=1}^{l_3}\sum_{k=1}^{l}\min\left(\frac{\sigma_k(\bar{\mathcal{A}}_i)}{\tau},\,1\right),
+}
+其中 $\tau$ 为阈值，$l=\min(l_1,l_2)$，$\sigma_k(\bar{\mathcal{A}}_i)$ 表示在 $\mathcal{A}$ 的傅里叶域中由 t-SVD 得到的 $\bar{\mathcal{A}}_i$ 的第 $k$ 个奇异值。
+
+标量惩罚 $\varphi_\tau(\sigma)=\min(\sigma/\tau,1)$ 是作用在奇异值上的缩放截断 $\ell_1$ 惩罚。因此，TTR 可视为截断核范数原理在 t-SVD 下的张量推广。它与截断核范数的不同之处在于：后者按照顺序保留预定数量的前导奇异值不予惩罚，而 TTR 依据每个奇异值的幅值是否低于或高于阈值 $\tau$ 来区别对待。因此，TTR 无需事先指定目标秩。
+
+图 3 展示了常见近似函数与 TTR 的对比。可以看到，TTR 曲线对小奇异值迅速上升，而在中等和大奇异值处很快饱和为近似常数的惩罚。这种形状在强烈抑制噪声的同时很大程度上保留了具有信息量的大奇异值，从而比 TNN 及其他非凸替代函数更接近真实秩函数。
+
+\begin{figure}[htbp]
+	\centering
+	\includegraphics[width=\linewidth]{fig3}
+	\caption{不同近似函数与 TTR 的比较。}
+	\label{fig:surrogate}
+\end{figure}
+
+\textbf{定理 1：} 给定三阶张量 $\mathcal{G},\mathcal{H}\in\mathbb{R}^{l_1\times l_2\times l_3}$、$\alpha>0$，且 $\mathcal{H}$ 的 t-SVD 为 $\mathcal{H}=\mathcal{U}*\mathcal{S}*\mathcal{V}^{\top}$，则 TTR 最小化问题可表述为
+\Eq{10}{
+	\min_{\mathcal{G}}\ \alpha\|\mathcal{G}\|_{\mathrm{TTR}}+\frac{1}{2}\|\mathcal{G}-\mathcal{H}\|_F^2 .
+}
+该问题的闭式解为
+\Eq{11}{
+	\mathcal{G}=\mathcal{U}*\mathrm{ifft}\Big(\mathrm{Prox}_{f,\alpha}\big(\bar{\mathcal{S}}_i\big),[\,],3\Big)*\mathcal{V}^{\top},
+}
+其中 $\bar{\mathcal{S}}_i$ 表示 $\mathcal{S}$ 在傅里叶域中的第 $i$ 个前向切片，且 $\mathrm{Prox}_{f,\alpha}\big(\bar{\mathcal{S}}_i(k,k)\big)$ 满足
+\Eq{12}{
+	\mathrm{Prox}_{f,\alpha}\big(\bar{\mathcal{S}}_i(k,k)\big)=\arg\min_{\sigma\geq 0}\ \frac{1}{2}\big(\sigma-\bar{\mathcal{S}}_i(k,k)\big)^2+\alpha f(\sigma),
+}
+其中 $f(\sigma)=\phi_\tau(\sigma)$，$\bar{\mathcal{S}}_i(k,k)$ 为 $\bar{\mathcal{S}}_i$ 的第 $k$ 个奇异值。
+
+定理 1 的证明基于如下引理。
+
+\textbf{引理 1\cite{ref31}：} 设 $\boldsymbol{H}=\boldsymbol{U}\boldsymbol{\Sigma}_H\boldsymbol{V}^{\top}$ 为 $\boldsymbol{H}\in\mathbb{R}^{n\times m}$ 的 SVD，$\boldsymbol{\Sigma}_H=\mathrm{diag}(\boldsymbol{\sigma}_H)$。设 $F(\boldsymbol{G})=f\circ\sigma(\boldsymbol{G})$ 为酉不变函数且 $\alpha>0$，则问题
+\Eq{13}{
+	\min_{\boldsymbol{G}}\ \alpha F(\boldsymbol{G})+\frac{1}{2}\|\boldsymbol{G}-\boldsymbol{H}\|_F^2
+}
+的最优解为 $\boldsymbol{G}^{*}=\boldsymbol{U}\boldsymbol{\Sigma}_G^{*}\boldsymbol{V}^{\top}$，其中 $\boldsymbol{\Sigma}_G^{*}=\mathrm{diag}(\boldsymbol{\sigma}^{*})$，$\boldsymbol{\sigma}^{*}=\mathrm{Prox}_{f,\alpha}(\boldsymbol{\sigma}_H)$。此处 $\mathrm{Prox}_{f,\alpha}(\boldsymbol{\sigma}_H)$ 为 Moreau--Yosida 算子\cite{ref32}，定义为
+\Eq{14}{
+	\mathrm{Prox}_{f,\alpha}(\boldsymbol{\sigma}_H)=\arg\min_{\sigma\geq 0}\ \alpha f(\sigma)+\frac{1}{2}\|\sigma-\boldsymbol{\sigma}_H\|_2^2 .
+}
+
+下面基于引理 1 证明定理 1。
+
+\textbf{证明：} 在傅里叶域中有 $\|\mathcal{A}\|_F^2=\frac{1}{l_3}\|\bar{\mathcal{A}}\|_F^2$，结合定义 1，式 (10) 可转化为
+\Eq{15}{
+	\alpha\|\mathcal{G}\|_{\mathrm{TTR}}+\frac{1}{2}\|\mathcal{G}-\mathcal{H}\|_F^2
+	=\frac{1}{l_3}\sum_{i=1}^{l_3}\left(\alpha\big\|\bar{\mathcal{G}}_i\big\|_{\mathrm{TTR}}+\frac{1}{2}\big\|\bar{\mathcal{G}}_i-\bar{\mathcal{H}}_i\big\|_F^2\right),
+}
+其中 $\bar{\mathcal{G}}_i$ 与 $\bar{\mathcal{H}}_i$ 分别为 $\mathcal{G}$ 与 $\mathcal{H}$ 在傅里叶域中的第 $i$ 个前向切片。因此，原问题 (10) 可重写为如下 $l_3$ 个相互独立的问题：
+\Eq{16}{
+	\arg\min_{\bar{\mathcal{G}}_i}\ \alpha\big\|\bar{\mathcal{G}}_i\big\|_{\mathrm{TTR}}+\frac{1}{2}\big\|\bar{\mathcal{G}}_i-\bar{\mathcal{H}}_i\big\|_F^2,\quad i=1,2,\dots,l_3 .
+}
+设 $\bar{\mathcal{H}}_i$ 的 SVD 为 $\bar{\mathcal{H}}_i=\bar{\boldsymbol{U}}_i\bar{\boldsymbol{S}}_i\bar{\boldsymbol{V}}_i^{\top}$。由引理 1，问题 (16) 的最优解为
+\Eq{17}{
+	\bar{\mathcal{G}}_i^{*}=\bar{\boldsymbol{U}}_i\,\mathrm{Prox}_{f,\alpha}\big(\bar{\boldsymbol{S}}_i\big)\,\bar{\boldsymbol{V}}_i^{\top},
+}
+其中 $\mathrm{Prox}_{f,\alpha}(\bar{\boldsymbol{S}}_i)$ 通过求解下式得到：
+\Eq{18}{
+	\mathrm{Prox}_{f,\alpha}\big(\bar{\mathcal{S}}_i(k,k)\big)=\arg\min_{\sigma\geq 0}\ \frac{1}{2}\big(\sigma-\bar{\mathcal{S}}_i(k,k)\big)^2+\alpha f(\sigma).
+}
+\hfill$\square$
+
+\textbf{注记：} 对于常见非凸替代函数 $f(\sigma)$，如 Logarithm\cite{ref33}、Geman\cite{ref25}、Laplace\cite{ref26} 与 ETR\cite{ref28}，式 (18) 的优化问题可表示为凹函数与凸函数的组合。处理此类非凸问题的标准做法是采用凸差（DC）规划\cite{ref29}，常用的 DC 过程给出如下迭代更新：
+\Eq{19}{
+	\theta^{t+1}=\Big(\bar{\boldsymbol{S}}_i(k,k)-\alpha\partial f(\theta^{t})\Big)_{+},
+}
+其中 $\theta=\mathrm{Prox}_{f,\alpha}(\bar{\mathcal{S}}_i(k,k))$，$t$ 表示迭代次数。显然，在优化每个切片的奇异值时，该迭代方案需要多次近端步，不可避免地增加了整体计算负担。相比之下，所提出的 TTR 为分段定义函数，在每一段内问题 (18) 退化为具有闭式解的严格凸二次规划。因此，TTR 的近端算子可一步求出而无需任何内层迭代，从而使 $\mathcal{G}$ 的更新效率显著提高。
+
+\subsection{总体目标函数}
+
+将上述基于掩码锚的表示、正交潜在锚空间对齐、置信度引导的共识学习以及阈值张量秩正则化整合到统一框架中，所提出的 TCSIMVC 模型可表述为
+\Eq{20}{
+	\begin{aligned}
+		\min_{\substack{\boldsymbol{A}^{(t)},\boldsymbol{Z}^{(t)},\boldsymbol{E}^{(t)},\boldsymbol{P}^{(t)},\\
+		\boldsymbol{G}^{(t)},\boldsymbol{Y},\mathcal{G}}}\ 
+		&\|\mathcal{G}\|_{\mathrm{TTR}}+\lambda\sum_{t=1}^{v}\big\|\boldsymbol{E}^{(t)}\big\|_{2,1}\\
+		&+\sum_{t=1}^{v}\sum_{i=1}^{n}\Big(\mu m_i^{(t)}w_i^{(t)}+\mu_0\big(1-m_i^{(t)}\big)\Big)\big\|\boldsymbol{G}_{i,:}^{(t)}-\boldsymbol{Y}_{i,:}\big\|_2^2,\\
+		\text{s.t.}\ \ &\boldsymbol{M}^{(t)}\boldsymbol{X}^{(t)}=\boldsymbol{M}^{(t)}\Big(\boldsymbol{Z}^{(t)}\boldsymbol{A}^{(t)\top}+\boldsymbol{E}^{(t)}\Big),\quad \boldsymbol{A}^{(t)\top}\boldsymbol{A}^{(t)}=\boldsymbol{I},\\
+		&\boldsymbol{G}^{(t)}=\boldsymbol{Z}^{(t)}\boldsymbol{P}^{(t)},\ \big(\boldsymbol{P}^{(t)}\big)^{\top}\boldsymbol{P}^{(t)}=\boldsymbol{I},\\
+		&\mathcal{G}=\Phi\big(\boldsymbol{G}^{(1)},\boldsymbol{G}^{(2)},\dots,\boldsymbol{G}^{(v)}\big),
+	\end{aligned}
+}
+其中 $\lambda$、$\mu$ 与 $\mu_0$ 为超参数（$\mu$ 与 $\mu_0$ 已在第 III-C 节中介绍）。$\Phi(\cdot)$ 表示合并与旋转操作，将对齐后的锚表示堆叠并旋转为张量 $\mathcal{G}\in\mathbb{R}^{m\times v\times n}$。$\boldsymbol{Y}\in\mathbb{R}^{n\times m}$ 为共识锚表示，对其执行 SVD 后再进行 $k$-means 以获得聚类结果。
+
+\subsection{优化}
+
+我们采用交替方向乘子法（ADMM）\cite{ref34} 求解所提模型。具体而言，引入拉格朗日乘子 $\boldsymbol{\Lambda}_1^{(t)}$、$\boldsymbol{\Lambda}_2^{(t)}$ 与 $\boldsymbol{\Lambda}_3$，以及惩罚参数 $\rho_1,\rho_2,\rho_3>0$，得到如下增广拉格朗日函数：
+\Eq{21}{
+	\begin{aligned}
+		&\mathcal{L}\big(\{\boldsymbol{Z}^{(t)},\boldsymbol{A}^{(t)},\boldsymbol{E}^{(t)},\boldsymbol{P}^{(t)},\boldsymbol{G}^{(t)},\\
+		&\qquad\qquad\boldsymbol{\Lambda}_1^{(t)},\boldsymbol{\Lambda}_2^{(t)}\},\ \mathcal{G},\boldsymbol{Y},\boldsymbol{w},\boldsymbol{\Lambda}_3\big)\\
+		={}&\|\mathcal{G}\|_{\mathrm{TTR}}+\lambda\sum_{t=1}^{v}\big\|\boldsymbol{E}^{(t)}\big\|_{2,1}
+		+\sum_{t=1}^{v}\sum_{i=1}^{n}\alpha_i^{(t)}\big\|\boldsymbol{G}_{i,:}^{(t)}-\boldsymbol{Y}_{i,:}\big\|_2^2\\
+		&+\sum_{t=1}^{v}\Big\langle\boldsymbol{\Lambda}_1^{(t)},\boldsymbol{M}^{(t)}\big(\boldsymbol{X}^{(t)}-\boldsymbol{Z}^{(t)}(\boldsymbol{A}^{(t)})^{\top}-\boldsymbol{E}^{(t)}\big)\Big\rangle\\
+		&+\frac{\rho_1}{2}\sum_{t=1}^{v}\Big\|\boldsymbol{M}^{(t)}\big(\boldsymbol{X}^{(t)}-\boldsymbol{Z}^{(t)}(\boldsymbol{A}^{(t)})^{\top}-\boldsymbol{E}^{(t)}\big)\Big\|_F^2\\
+		&+\sum_{t=1}^{v}\Big\langle\boldsymbol{\Lambda}_2^{(t)},\boldsymbol{G}^{(t)}-\boldsymbol{Z}^{(t)}\boldsymbol{P}^{(t)}\Big\rangle
+		+\frac{\rho_2}{2}\sum_{t=1}^{v}\big\|\boldsymbol{G}^{(t)}-\boldsymbol{Z}^{(t)}\boldsymbol{P}^{(t)}\big\|_F^2\\
+		&+\big\langle\boldsymbol{\Lambda}_3,\mathcal{G}-\Phi(\mathcal{G}^{(t)})\big\rangle
+		+\frac{\rho_3}{2}\big\|\mathcal{G}-\Phi(\mathcal{G}^{(t)})\big\|_F^2,
+	\end{aligned}
+}
+其中 $\alpha_i^{(t)}=\mu m_i^{(t)}w_i^{(t)}+\mu_0(1-m_i^{(t)})$，$\Phi(\mathcal{G}^{(t)})$ 表示作用于 $\boldsymbol{G}^{(1)},\dots,\boldsymbol{G}^{(v)}$ 的张量合并与旋转算子。由此得到的各子问题详述如下。为方便起见，定义
+$\boldsymbol{U}^{(t)}=\boldsymbol{X}^{(t)}-\boldsymbol{E}^{(t)}+\frac{1}{\rho_1}\boldsymbol{\Lambda}_1^{(t)}$，
+$\boldsymbol{C}^{(t)}=\boldsymbol{G}^{(t)}+\frac{1}{\rho_2}\boldsymbol{\Lambda}_2^{(t)}$，
+$\mathcal{D}=\mathcal{G}+\frac{1}{\rho_3}\boldsymbol{\Lambda}_3$。
+
+\textbf{更新 $\{\boldsymbol{E}^{(t)}\}_{t=1}^{v}$：} 固定除 $\boldsymbol{E}^{(t)}$ 外的所有变量，$\boldsymbol{E}^{(t)}$ 的子问题可写为
+\Eq{22}{
+	\min_{\boldsymbol{E}^{(t)}}\ \lambda\big\|\boldsymbol{E}^{(t)}\big\|_{2,1}+\frac{\rho_1}{2}\big\|\boldsymbol{R}^{(t)}-\boldsymbol{M}^{(t)}\boldsymbol{E}^{(t)}\big\|_F^2,
+}
+其中 $\boldsymbol{R}^{(t)}=\boldsymbol{M}^{(t)}\big(\boldsymbol{X}^{(t)}-\boldsymbol{Z}^{(t)}(\boldsymbol{A}^{(t)})^{\top}+\frac{1}{\rho_1}\boldsymbol{\Lambda}_1^{(t)}\big)$。随后对已观测行执行逐行 $\ell_{2,1}$ 收缩以更新 $\boldsymbol{E}^{(t)}$：
+\Eq{23}{
+	\boldsymbol{E}_{i,:}^{(t)}=
+	\begin{cases}
+		\left(1-\dfrac{\lambda}{\rho_1\big\|\boldsymbol{R}_{i,:}^{(t)}\big\|_2}\right)_{+}\boldsymbol{R}_{i,:}^{(t)}, & m_i^{(t)}=1,\\[8pt]
+		0, & m_i^{(t)}=0,
+	\end{cases}
+}
+其中 $(\cdot)_{+}$ 表示取正部算子，即 $(x)_{+}=\max(x,0)$。
+
+\textbf{更新 $\{\boldsymbol{A}^{(t)}\}_{t=1}^{v}$：} 固定其他变量，$\boldsymbol{A}^{(t)}$ 的子问题如下：
+\Eq{24}{
+	\min_{\boldsymbol{A}^{(t)\top}\boldsymbol{A}^{(t)}=\boldsymbol{I}}\ \Big\|\boldsymbol{M}^{(t)}\big(\boldsymbol{U}^{(t)}-\boldsymbol{Z}^{(t)}(\boldsymbol{A}^{(t)})^{\top}\big)\Big\|_F^2 .
+}
+令 $\Omega_t=\{i\mid m_i^{(t)}=1\}$，并记 $\boldsymbol{U}_{\Omega_t}^{(t)}$ 与 $\boldsymbol{Z}_{\Omega_t}^{(t)}$ 为相应行受限矩阵。定义 $\boldsymbol{H}^{(t)}=(\boldsymbol{U}_{\Omega_t}^{(t)})^{\top}\boldsymbol{Z}_{\Omega_t}^{(t)}\in\mathbb{R}^{d_t\times m}$，计算其 SVD $\boldsymbol{H}^{(t)}=\boldsymbol{U}_a^{(t)}\boldsymbol{\Sigma}_a^{(t)}\boldsymbol{V}_a^{(t)\top}$，则 $\boldsymbol{A}^{(t)}$ 的最优解为 $\boldsymbol{A}^{(t)}=\boldsymbol{U}_a^{(t)}\boldsymbol{V}_a^{(t)\top}$。
+
+\textbf{更新 $\{\boldsymbol{P}^{(t)}\}_{t=1}^{v}$：} 固定其他变量，潜在对齐矩阵 $\boldsymbol{P}^{(t)}$ 通过求解下式更新：
+\Eq{25}{
+	\min_{\boldsymbol{P}^{(t)\top}\boldsymbol{P}^{(t)}=\boldsymbol{I}}\ \big\|\boldsymbol{C}^{(t)}-\boldsymbol{Z}^{(t)}\boldsymbol{P}^{(t)}\big\|_F^2 .
+}
+令 $\boldsymbol{U}_p^{(t)}\boldsymbol{\Sigma}_p^{(t)}(\boldsymbol{V}_p^{(t)})^{\top}$ 为 $\boldsymbol{Z}^{(t)\top}\boldsymbol{C}^{(t)}$ 的 SVD，则 $\boldsymbol{P}^{(t)}$ 的最优解为 $\boldsymbol{P}^{(t)}=\boldsymbol{U}_p^{(t)}(\boldsymbol{V}_p^{(t)})^{\top}$。
+
+\textbf{更新 $\{\boldsymbol{Z}^{(t)}\}_{t=1}^{v}$：} 固定其他变量，$\boldsymbol{Z}^{(t)}$ 的子问题如下：
+\Eq{26}{
+	\min_{\boldsymbol{Z}^{(t)}}\ \frac{\rho_1}{2}\Big\|\boldsymbol{M}^{(t)}\big(\boldsymbol{U}^{(t)}-\boldsymbol{Z}^{(t)}(\boldsymbol{A}^{(t)})^{\top}\big)\Big\|_F^2
+	+\frac{\rho_2}{2}\big\|\boldsymbol{C}^{(t)}-\boldsymbol{Z}^{(t)}\boldsymbol{P}^{(t)}\big\|_F^2,
+}
+其中利用了 $\boldsymbol{A}^{(t)\top}\boldsymbol{A}^{(t)}=\boldsymbol{I}$ 与 $\boldsymbol{P}^{(t)\top}\boldsymbol{P}^{(t)}=\boldsymbol{I}$。该问题按行解耦，得到向量化更新：
+\Eq{27}{
+	\boldsymbol{Z}^{(t)}=\Big(\rho_1\big(\boldsymbol{M}^{(t)}\boldsymbol{U}^{(t)}\big)\boldsymbol{A}^{(t)}+\rho_2\boldsymbol{C}^{(t)}(\boldsymbol{P}^{(t)})^{\top}\Big)\oslash\Big(\rho_1\boldsymbol{m}^{(t)}+\rho_2\boldsymbol{1}\Big),
+}
+其中 $\oslash$ 表示逐行除以 $n\times 1$ 的分母。
+
+\textbf{更新 $\{\boldsymbol{G}^{(t)}\}_{t=1}^{v}$：} 令 $\boldsymbol{B}^{(t)}=\boldsymbol{Z}^{(t)}\boldsymbol{P}^{(t)}-\frac{1}{\rho_2}\boldsymbol{\Lambda}_2^{(t)}$，
+$\boldsymbol{T}^{(t)}=\big(\mathcal{G}(:,t,:)+\frac{1}{\rho_3}\boldsymbol{\Lambda}_3(:,t,:)\big)^{\top}\in\mathbb{R}^{n\times m}$，
+其中 $\mathcal{G}(:,t,:)$ 与 $\boldsymbol{\Lambda}_3(:,t,:)$ 表示 $\mathcal{G}$ 与 $\boldsymbol{\Lambda}_3$ 中与第 $t$ 个视图对应的 mode-2 切片。$\boldsymbol{G}^{(t)}$ 的子问题可重写为
+\Eq{28}{
+	\min_{\boldsymbol{G}^{(t)}}\ \sum_{i=1}^{n}\alpha_i^{(t)}\big\|\boldsymbol{G}_{i,:}^{(t)}-\boldsymbol{Y}_{i,:}\big\|_2^2
+	+\frac{\rho_2}{2}\big\|\boldsymbol{G}^{(t)}-\boldsymbol{B}^{(t)}\big\|_F^2
+	+\frac{\rho_3}{2}\big\|\boldsymbol{G}^{(t)}-\boldsymbol{T}^{(t)}\big\|_F^2 .
+}
+由此得到逐行闭式更新：
+\Eq{29}{
+	\boldsymbol{G}_{i,:}^{(t)}=\frac{\alpha_i^{(t)}\boldsymbol{Y}_{i,:}+\frac{\rho_2}{2}\boldsymbol{B}_{i,:}^{(t)}+\frac{\rho_3}{2}\boldsymbol{T}_{i,:}^{(t)}}{\alpha_i^{(t)}+\frac{\rho_2}{2}+\frac{\rho_3}{2}} .
+}
+
+\textbf{更新 $\boldsymbol{Y}$：} 固定其他变量，可容易地推导出 $\boldsymbol{Y}$ 每一行的闭式解：
+\Eq{30}{
+	\boldsymbol{Y}_{i,:}=\frac{\sum_{t=1}^{v}\alpha_i^{(t)}\boldsymbol{G}_{i,:}^{(t)}}{\sum_{t=1}^{v}\alpha_i^{(t)}} .
+}
+
+\textbf{更新 $\mathcal{G}$：} 固定其他变量，$\mathcal{G}$ 的子问题可重写为
+\Eq{31}{
+	\min_{\mathcal{G}}\ \|\mathcal{G}\|_{\mathrm{TTR}}
+	+\frac{\rho_3}{2}\Big\|\mathcal{G}-\Phi\big(\boldsymbol{G}^{(1)},\dots,\boldsymbol{G}^{(v)}\big)+\frac{1}{\rho_3}\boldsymbol{\Lambda}_3\Big\|_F^2 .
+}
+令 $\mathcal{H}=\Phi(\boldsymbol{G}^{(1)},\dots,\boldsymbol{G}^{(v)})-\frac{1}{\rho_3}\boldsymbol{\Lambda}_3$，则问题 (31) 变为
+\Eq{32}{
+	\min_{\mathcal{G}}\ \|\mathcal{G}\|_{\mathrm{TTR}}+\frac{\rho_3}{2}\|\mathcal{G}-\mathcal{H}\|_F^2 .
+}
+因此，问题 (32) 归结为计算 TTR 正则项在 $\mathcal{G}$ 上的近端算子。设 $\mathcal{H}$ 的 t-SVD 为 $\mathcal{H}=\mathcal{U}*\mathcal{S}*\mathcal{V}^{\top}$。根据定理 1，上述问题的闭式解为
+\Eq{33}{
+	\mathcal{G}=\mathcal{U}*\mathrm{ifft}\Big(\mathrm{Prox}_{f,\alpha}\big(\bar{\mathcal{S}}_i\big),[\,],3\Big)*\mathcal{V}^{\top},
+}
+其中 $\mathrm{Prox}_{f,\alpha}\big(\bar{\mathcal{S}}_i(k,k)\big)$ 满足
+\Eq{34}{
+	\mathrm{Prox}_{f,\alpha}\big(\bar{\mathcal{S}}_i(k,k)\big)=\arg\min_{\sigma\geq 0}\ \frac{1}{2}\big(\sigma-\bar{\mathcal{S}}_i(k,k)\big)^2+\frac{1}{\rho_3}\min\left(\frac{\sigma}{\tau},1\right).
+}
+当 $\sigma$ 位于可行域内时，式 (34) 是严格的分段凸二次规划。令 $\omega=1/(\rho_3\tau)$，$s=\bar{\mathcal{S}}_i(k,k)$，则式 (34) 的最优解为
+\Eq{35}{
+	\mathrm{Prox}_{f,\alpha}\big(\bar{\mathcal{S}}_i(k,k)\big)=
+	\begin{cases}
+		0, & s\leq\omega,\\
+		s-\omega, & \omega<s\leq\tau+\omega/2,\\
+		s, & s>\tau+\omega/2 .
+	\end{cases}
+}
+一旦得到每个切片的 $\mathrm{Prox}_{f,\alpha}(\bar{\mathcal{S}}_i(k,k))$，即可利用式 (33) 计算最优的 $\mathcal{G}$。
+
+\textbf{更新 $\{w_i^{(t)}\}_{t=1}^{v}$：} 固定其他变量，置信权重 $w_i^{(t)}$ 可由式 (5) 得到。
+
+\begin{algorithm}[t]
+	\caption{所提出的 TCSIMVC}
+	\textbf{输入:} 数据矩阵 $\{\boldsymbol{X}^{(t)}\}_{t=1}^{v}$、超参数 $\lambda$ 与 $\mu$、视图数 $v$ 以及簇数 $c$。\\
+	\textbf{初始化:} 令 $\boldsymbol{Z}^{(t)}=\boldsymbol{0}$、$\boldsymbol{E}^{(t)}=\boldsymbol{0}$、$\boldsymbol{G}^{(t)}=\boldsymbol{0}$、$\boldsymbol{\Lambda}_1^{(t)}=\boldsymbol{0}$、$\boldsymbol{\Lambda}_2^{(t)}=\boldsymbol{0}$、$\boldsymbol{\Lambda}_3=\boldsymbol{0}$、$\boldsymbol{P}^{(t)}=\boldsymbol{I}$、$\rho_1=\rho_2=10^{-4}$、$\rho_3=10^{-5}$、$\eta_1=\eta_2=\eta_3=1.5$、$\rho_1^{\max}=\rho_2^{\max}=\rho_3^{\max}=10^{10}$、$\epsilon=10^{-5}$；将 $\boldsymbol{A}^{(t)}$ 初始化为随机正交矩阵；初始化 $w_i^{(t)}=m_i^{(t)}/\sum_{r=1}^{v}m_i^{(r)}$。
+	\begin{algorithmic}[1]
+		\While{未收敛}
+		\State 按式 (23) 更新 $\boldsymbol{E}^{(t)}$；
+		\State 按式 (24) 更新 $\boldsymbol{A}^{(t)}$；
+		\State 按式 (25) 更新 $\boldsymbol{P}^{(t)}$；
+		\State 按式 (27) 更新 $\boldsymbol{Z}^{(t)}$；
+		\State 按式 (29) 更新 $\boldsymbol{G}^{(t)}$；
+		\State 按式 (30) 更新 $\boldsymbol{Y}$；
+		\State 按式 (33) 更新 $\mathcal{G}$；
+		\State 按式 (5) 更新 $\boldsymbol{w}$；
+		\State 按式 (36) 更新拉格朗日乘子；
+		\State 检查收敛条件：$\|\boldsymbol{M}(\boldsymbol{X}^{(t)}-\boldsymbol{Z}^{(t)}(\boldsymbol{A}^{(t)})^{\top}-\boldsymbol{E}^{(t)})\|_\infty<\epsilon$ 且 $\|\boldsymbol{G}^{(t)}-\boldsymbol{Z}^{(t)}\boldsymbol{P}^{(t)}\|_\infty<\epsilon$ 且 $\|\mathcal{G}-\Phi(\boldsymbol{G}^{(1)},\dots,\boldsymbol{G}^{(v)})\|_\infty<\epsilon$。
+		\EndWhile
+	\end{algorithmic}
+	\textbf{输出:} 对 $\boldsymbol{Y}$ 执行 SVD，随后进行 $k$-means 得到 $c$ 个簇。
+\end{algorithm}
+
+
+\textbf{更新拉格朗日乘子：} 更新原始变量后，按如下方式更新拉格朗日乘子：
+\Eq{36}{
+	\left\{
+	\begin{aligned}
+		\boldsymbol{\Lambda}_1^{(t)}&=\boldsymbol{\Lambda}_1^{(t)}+\rho_1\boldsymbol{M}^{(t)}\Big(\boldsymbol{X}^{(t)}-\boldsymbol{Z}^{(t)}(\boldsymbol{A}^{(t)})^{\top}-\boldsymbol{E}^{(t)}\Big),\\
+		\boldsymbol{\Lambda}_2^{(t)}&=\boldsymbol{\Lambda}_2^{(t)}+\rho_2\Big(\boldsymbol{G}^{(t)}-\boldsymbol{Z}^{(t)}\boldsymbol{P}^{(t)}\Big),\\
+		\boldsymbol{\Lambda}_3&=\boldsymbol{\Lambda}_3+\rho_3\Big(\mathcal{G}-\Phi\big(\boldsymbol{G}^{(1)},\dots,\boldsymbol{G}^{(v)}\big)\Big),\\
+		\rho_i&=\min\big(\eta_i\rho_i,\ \rho_i^{\max}\big),\quad i=1,2,3,
+	\end{aligned}
+	\right.
+}
+其中 $\eta_1,\eta_2,\eta_3>1$ 用于加速收敛。综上，求解问题 (20) 的策略见算法 1。
+
+\subsection{复杂度分析}
+
+在 TCSIMVC 的每次 ADMM 迭代中，更新 $\boldsymbol{E}^{(t)}$ 与 $\boldsymbol{A}^{(t)}$ 主要涉及在已观测行上的矩阵乘法，代价为 $O(\sum_{t=1}^{v}n_t^{\mathrm{obs}}d_tm)$，连同更新 $\boldsymbol{A}^{(t)}$ 的 SVD 开销 $O(\sum_{t=1}^{v}\min(d_tm^2,d_t^2m))$。更新 $\boldsymbol{P}^{(t)}$ 需要计算 $(\boldsymbol{Z}^{(t)})^{\top}\boldsymbol{C}^{(t)}$ 并对 $m\times m$ 矩阵做 SVD，复杂度为 $O(vnm^2+vm^3)$。更新 $\boldsymbol{Z}^{(t)}$ 与 $\boldsymbol{G}^{(t)}$ 主要由矩阵乘法主导，复杂度为 $O(\sum_{t=1}^{v}n_t^{\mathrm{obs}}d_tm+vnm^2)$。更新 $\boldsymbol{Y}$ 与置信权重仅涉及逐行加权平均与归一化，属低阶代价，即 $O(nmv)$。对于 TTR 近端步，张量 $\mathcal{G}\in\mathbb{R}^{m\times v\times n}$ 需要沿第三模态执行 FFT/IFFT，代价为 $O(nmv\log n)$；此外，近端算子需对傅里叶域中 $n$ 个尺寸为 $m\times v$ 的前向切片做切片级 SVD，代价为 $O(n\min(mv^2,m^2v))$。因此，单次迭代的总时间复杂度为
+$O\big(\sum_{t=1}^{v}n_t^{\mathrm{obs}}d_tm+\sum_{t=1}^{v}\min(d_tm^2,d_t^2m)+vnm^2+vm^3+nmv\log n+n\min(mv^2,m^2v)\big)$。
+由于 $m\ll n$ 且 $v$ 通常较小，主导代价随样本数 $n$ 近似线性增长。在存储方面，TCSIMVC 需保存 $\{\boldsymbol{X}^{(t)}\}_{t=1}^{v}$、$\boldsymbol{Z}^{(t)}$ 与 $\boldsymbol{G}^{(t)}$ 及其对偶变量等 $n\times m$ 变量、紧凑张量 $\mathcal{G}$ 以及较小的锚矩阵与对齐矩阵，因此内存复杂度为
+$O\big(\sum_{t=1}^{v}nd_t+nmv+\sum_{t=1}^{v}d_tm+vm^2\big)$，
+远低于完整相似度图方法所需的 $O(n^2v)$ 存储。
+
+\section{实验与分析}
+
+\subsection{实验设置}
+
+\textbf{数据集：}为评估所提方法的有效性，我们在若干广泛使用的基准数据集上开展实验，包括 NGs\footnote{\url{https://lig-membres.imag.fr/grimal/data.html}}、HW\footnote{\url{https://archive.ics.uci.edu/dataset/72/multiple+features}}、CiteSeer\footnote{\url{https://lig-membres.imag.fr/grimal/data.html}}、Scene15\cite{ref35}、Animal\cite{ref36}、Caltech256\footnote{\url{https://www.kaggle.com/datasets/jessicali9530/caltech256/}} 以及 YouTubeFace20 与 YouTubeFace50\footnote{\url{https://www.micc.unifi.it/resources/datasets/e-ytf/}}，具体信息汇总于表 II。
+
+\begin{table*}[htbp]
+	\caption{实验所用数据集的详细信息。}
+	\centering
+	\small
+	\resizebox{\textwidth}{!}{%
+		\begin{tabular}{llccl}
+			\hline
+			数据集 & 缩写 & 样本数($n$) & 类别数($c$) & 特征维度($d_1,\dots,d_v$) \\
+			\hline
+			NGs & NGs & 500 & 5 & 2000, 2000, 2000 \\
+			HW & HW & 2000 & 10 & 216, 76, 64, 240, 47 \\
+			CiteSeer & CiteSeer & 3312 & 6 & 313, 273 \\
+			Scene15 & Scene15 & 4485 & 15 & 20, 59, 40 \\
+			Animal & Animal & 11673 & 20 & 2689, 2000, 2000 \\
+			Caltech256 & Cal256 & 30607 & 257 & 944, 576, 512, 640 \\
+			YouTubeFace20 & YTF20 & 6396 & 20 & 944, 576, 512, 640 \\
+			YouTubeFace50 & YTF50 & 12654 & 50 & 944, 576, 512, 640 \\
+			\hline
+	\end{tabular}}
+\end{table*}
+
+\textbf{对比方法：}我们将 TCSIMVC 与以下代表性方法进行比较：IMVC-CBG\cite{ref37}、ETLSRR\cite{ref38}、SIMVC-SA\cite{ref39}、SCSL\cite{ref40}、FIMVC-VIA\cite{ref41}、PBDAL\cite{ref42}、EATER\cite{ref21}、SEIC\cite{ref23} 与 OIMVC-BGL\cite{ref43}。
+
+\textbf{实现细节：}为评估所提 TCSIMVC 在不完整数据上的聚类性能，我们从每个视图中随机移除 $p\%$ 的样本（$p\in\{10,30,50\}$），同时保证每个样本至少在一个视图中被观测到。为保证公平比较，所有基线方法均在其原论文推荐的范围内进行参数微调，且每个模型运行十次。当源代码中指定了随机种子时，每次运行均更换种子取值以保证结果的变化性并报告平均聚类结果。在我们的方法中，锚点数量从 $\{1c,2c,4c,5c\}$ 中选取；参数 $\lambda$ 与 $\mu$ 分别从 $\{0.0001,0.001,0.01,0.1\}$ 与 $\{0.01,0.1,1,10,100\}$ 中选取；阈值 $\tau$ 从 $\{0.1,0.3,0.8,1\}$ 中选取。聚类性能采用三个广泛使用的指标进行评估：准确率（ACC）、归一化互信息（NMI）与调整兰德指数（ARI）。所有实验均在 Windows 11 系统上完成，硬件配置为 i9-14900K 3.20~GHz CPU 与 128~GB 内存。
+
+\subsection{结果与分析}
+
+表 III 报告了上述基线方法在不同缺失率下于基准数据集上的指标比较，其中最优性能以粗体标出。由此可得出以下观察。
+
+\begin{table*}[htbp]
+	\caption{不同缺失率下各方法的聚类性能比较（\%）(a)：NGs、Scene15、Animal、YTF20。}
+	\centering
+	\scriptsize
+	\setlength{\tabcolsep}{3pt}
+	\renewcommand{\arraystretch}{0.95}
+	\resizebox{\textwidth}{!}{%
+		\begin{tabular}{ll*{9}{c}}
+			\hline
+			\multirow{2}{*}{数据集} & \multirow{2}{*}{方法} & \multicolumn{3}{c}{0.1} & \multicolumn{3}{c}{0.3} & \multicolumn{3}{c}{0.5} \\
+			\cline{3-11}
+			& & ACC & NMI & ARI & ACC & NMI & ARI & ACC & NMI & ARI \\
+			\hline
+			\multirow{10}{*}{NGs} & IMVC-CBG & 93.80 & 83.50 & 84.87 & 86.42 & 69.41 & 72.37 & 76.20 & 58.95 & 52.38 \\
+			& ETLSRR & 100 & 100 & 100 & 100 & 100 & 100 & 99.24 & 97.35 & 98.10 \\
+			& SIMVC-SA & 92.60 & 80.69 & 82.31 & 83.00 & 61.05 & 62.21 & 80.40 & 59.03 & 58.19 \\
+			& SCSL & 96.01 & 87.79 & 90.19 & 69.20 & 58.64 & 51.08 & 42.80 & 21.11 & 15.24 \\
+			& FIMVC-VIA & 97.20 & 91.43 & 93.10 & 96.80 & 90.22 & 92.14 & 95.00 & 85.56 & 87.81 \\
+			& PBDAL & 99.40 & 97.91 & 98.50 & 97.60 & 93.00 & 94.10 & 96.40 & 90.54 & 91.28 \\
+			& EATER & 99.80 & 99.30 & 99.50 & 99.60 & 98.78 & 99.00 & 99.00 & 96.69 & 97.51 \\
+			& SEIC & 99.40 & 97.98 & 98.50 & 99.32 & 97.72 & 98.30 & 98.80 & 96.31 & 97.02 \\
+			& OIMVC-BGL & 58.21 & 38.45 & 30.52 & 57.42 & 37.76 & 29.24 & 56.20 & 36.00 & 27.96 \\
+			& \textbf{Proposed} & \textbf{100} & \textbf{100} & \textbf{100} & \textbf{100} & \textbf{100} & \textbf{100} & \textbf{99.80} & \textbf{99.30} & \textbf{99.50} \\
+			\hline
+			\multirow{10}{*}{Scene15} & IMVC-CBG & 30.68 & 26.31 & 15.36 & 31.93 & 28.96 & 15.31 & 32.13 & 29.14 & 15.42 \\
+			& ETLSRR & 94.98 & 91.33 & 90.78 & 94.36 & 89.90 & 88.97 & 93.09 & 87.86 & 86.55 \\
+			& SIMVC-SA & 43.32 & 38.75 & 23.34 & 41.64 & 36.80 & 21.48 & 40.51 & 34.25 & 20.88 \\
+			& SCSL & 35.52 & 35.47 & 18.87 & 31.33 & 30.59 & 15.23 & 28.81 & 27.01 & 12.97 \\
+			& FIMVC-VIA & 47.53 & 41.69 & 29.81 & 46.84 & 39.98 & 26.37 & 45.20 & 39.63 & 25.24 \\
+			& PBDAL & 68.12 & 69.50 & 60.05 & 51.35 & 51.26 & 35.57 & 28.07 & 27.51 & 12.88 \\
+			& EATER & 76.68 & 83.58 & 69.38 & 78.22 & 83.88 & 68.92 & 76.88 & 83.80 & 69.83 \\
+			& SEIC & 88.78 & 93.21 & 86.92 & 87.91 & 92.71 & 86.24 & 87.24 & 92.19 & 85.05 \\
+			& OIMVC-BGL & 26.14 & 26.46 & 11.68 & 25.86 & 24.97 & 10.99 & 24.91 & 23.96 & 10.48 \\
+			& \textbf{Proposed} & \textbf{95.27} & \textbf{92.99} & \textbf{91.21} & \textbf{94.87} & \textbf{92.79} & \textbf{90.78} & \textbf{94.96} & \textbf{93.08} & \textbf{90.26} \\
+			\hline
+			\multirow{10}{*}{Animal} & IMVC-CBG & 16.49 & 11.99 & 4.22 & 14.73 & 11.54 & 3.28 & 14.49 & 10.99 & 3.02 \\
+			& ETLSRR & -- & -- & -- & -- & -- & -- & -- & -- & -- \\
+			& SIMVC-SA & 16.79 & 10.07 & 4.07 & 15.03 & 10.55 & 3.51 & 14.97 & 10.47 & 3.51 \\
+			& SCSL & -- & -- & -- & -- & -- & -- & -- & -- & -- \\
+			& FIMVC-VIA & 16.64 & 12.03 & 4.24 & 14.76 & 10.80 & 3.64 & 14.47 & 10.81 & 3.50 \\
+			& PBDAL & 17.59 & 13.14 & 5.31 & 14.70 & 9.67 & 3.59 & 13.37 & 8.43 & 2.90 \\
+			& EATER & 85.08 & 90.24 & 81.85 & 83.69 & 89.32 & 81.15 & 79.31 & 84.23 & 78.32 \\
+			& SEIC & 89.03 & 90.44 & 88.99 & 88.82 & 87.91 & 85.60 & 81.43 & 82.83 & 80.74 \\
+			& OIMVC-BGL & 13.37 & 9.64 & 12.27 & 11.88 & 6.21 & 11.05 & 11.27 & 5.32 & 1.50 \\
+			& \textbf{Proposed} & \textbf{93.29} & \textbf{93.19} & \textbf{90.79} & \textbf{91.77} & \textbf{91.81} & \textbf{87.70} & \textbf{87.48} & \textbf{89.30} & \textbf{82.01} \\
+			\hline
+			\multirow{10}{*}{YTF20} & IMVC-CBG & 70.81 & 76.25 & 55.48 & 70.67 & 76.93 & 57.92 & 67.09 & 78.79 & 60.99 \\
+			& ETLSRR & -- & -- & -- & -- & -- & -- & -- & -- & -- \\
+			& SIMVC-SA & 80.84 & 81.39 & 69.54 & 77.21 & 79.55 & 69.22 & 74.55 & 77.80 & 65.04 \\
+			& SCSL & -- & -- & -- & -- & -- & -- & -- & -- & -- \\
+			& FIMVC-VIA & 79.09 & 82.79 & 70.98 & 77.66 & 81.21 & 68.12 & 76.87 & 79.28 & 67.06 \\
+			& PBDAL & 67.84 & 74.28 & 60.82 & 63.18 & 64.53 & 48.40 & 47.28 & 51.69 & 33.96 \\
+			& EATER & 74.12 & 79.22 & 62.17 & 68.71 & 76.89 & 58.36 & 65.31 & 70.22 & 51.12 \\
+			& SEIC & 80.87 & 88.97 & 74.69 & 74.48 & 86.66 & 64.33 & 73.76 & 88.31 & 71.22 \\
+			& OIMVC-BGL & 54.77 & 59.96 & 22.55 & 48.28 & 48.40 & 14.60 & 45.22 & 56.28 & 14.19 \\
+			& \textbf{Proposed} & \textbf{84.39} & \textbf{93.47} & \textbf{84.52} & \textbf{84.01} & \textbf{92.16} & \textbf{83.05} & \textbf{83.97} & \textbf{91.83} & \textbf{81.68} \\
+			\hline
+	\end{tabular}}
+\end{table*}
+\begin{table*}[htbp]
+	\caption{不同缺失率下各方法的聚类性能比较（\%）(b)：HW、CiteSeer、Cal256、YTF50。}
+	\centering
+	\scriptsize
+	\setlength{\tabcolsep}{3pt}
+	\renewcommand{\arraystretch}{0.95}
+	\resizebox{\textwidth}{!}{%
+		\begin{tabular}{ll*{9}{c}}
+			\hline
+			\multirow{2}{*}{数据集} & \multirow{2}{*}{方法} & \multicolumn{3}{c}{0.1} & \multicolumn{3}{c}{0.3} & \multicolumn{3}{c}{0.5} \\
+			\cline{3-11}
+			& & ACC & NMI & ARI & ACC & NMI & ARI & ACC & NMI & ARI \\
+			\hline
+			\multirow{10}{*}{HW} & IMVC-CBG & 74.50 & 71.53 & 63.84 & 67.40 & 62.57 & 55.53 & 65.90 & 61.80 & 50.95 \\
+			& ETLSRR & 99.78 & 99.71 & 99.76 & 99.70 & 99.65 & 99.71 & 99.74 & 99.30 & 99.42 \\
+			& SIMVC-SA & 84.95 & 76.59 & 71.45 & 73.35 & 61.31 & 53.58 & 72.25 & 65.02 & 55.71 \\
+			& SCSL & 93.25 & 86.72 & 85.59 & 91.75 & 83.75 & 82.58 & 75.85 & 69.74 & 62.71 \\
+			& FIMVC-VIA & 83.25 & 76.01 & 69.57 & 69.05 & 61.44 & 52.17 & 68.60 & 60.29 & 51.21 \\
+			& PBDAL & 99.90 & 99.73 & 99.78 & 98.15 & 95.60 & 95.94 & 94.90 & 89.91 & 89.32 \\
+			& EATER & 99.65 & 99.10 & 99.22 & 98.55 & 96.72 & 96.81 & 84.80 & 89.34 & 82.10 \\
+			& SEIC & 97.14 & 99.03 & 97.36 & 96.28 & 98.12 & 96.08 & 90.11 & 88.87 & 91.23 \\
+			& OIMVC-BGL & 45.55 & 41.25 & 25.96 & 35.10 & 30.37 & 17.86 & 35.10 & 30.55 & 17.98 \\
+			& \textbf{Proposed} & \textbf{99.95} & \textbf{99.86} & \textbf{99.89} & \textbf{99.90} & \textbf{99.73} & \textbf{99.78} & \textbf{99.80} & \textbf{99.45} & \textbf{99.56} \\
+			\hline
+			\multirow{10}{*}{CiteSeer} & IMVC-CBG & 50.66 & 22.21 & 17.68 & 32.79 & 12.49 & 2.06 & 31.40 & 12.76 & 3.55 \\
+			& ETLSRR & 46.15 & 19.85 & 17.19 & 33.04 & 10.24 & 6.85 & 30.28 & 9.19 & 6.05 \\
+			& SIMVC-SA & 48.76 & 22.15 & 18.82 & 43.99 & 16.01 & 14.22 & 33.21 & 18.50 & 16.32 \\
+			& SCSL & 36.59 & 17.12 & 14.26 & 23.22 & 2.64 & 0.74 & 26.33 & 3.36 & 2.90 \\
+			& FIMVC-VIA & 50.02 & 27.25 & 20.59 & 33.45 & 13.31 & 4.25 & 33.54 & 13.52 & 4.36 \\
+			& PBDAL & 37.35 & 13.88 & 11.98 & 35.90 & 10.97 & 8.29 & 35.87 & 9.20 & 6.93 \\
+			& EATER & 48.37 & 20.28 & 18.73 & 42.42 & 12.75 & 12.08 & 35.56 & 16.21 & 4.92 \\
+			& SEIC & 27.53 & 5.87 & 3.69 & 25.71 & 4.55 & 2.86 & 26.33 & 4.70 & 2.56 \\
+			& OIMVC-BGL & 36.05 & 12.26 & 9.48 & 37.95 & 16.18 & 15.40 & 36.02 & 13.57 & 12.75 \\
+			& \textbf{Proposed} & \textbf{51.75} & \textbf{22.92} & \textbf{21.76} & \textbf{45.17} & \textbf{16.09} & \textbf{14.37} & \textbf{36.05} & \textbf{11.73} & \textbf{7.49} \\
+			\hline
+			\multirow{10}{*}{Cal256} & IMVC-CBG & 9.83 & 23.83 & 4.97 & 9.05 & 23.61 & 6.45 & 8.83 & 23.94 & 5.53 \\
+			& ETLSRR & -- & -- & -- & -- & -- & -- & -- & -- & -- \\
+			& SIMVC-SA & 11.10 & 33.34 & 9.29 & 10.34 & 30.54 & 8.85 & 10.09 & 28.12 & 8.06 \\
+			& SCSL & -- & -- & -- & -- & -- & -- & -- & -- & -- \\
+			& FIMVC-VIA & 11.24 & 32.50 & 9.21 & 10.82 & 30.41 & 8.91 & 10.30 & 30.33 & 8.70 \\
+			& PBDAL & 9.03 & 28.65 & 6.84 & 7.37 & 26.91 & 4.53 & 6.21 & 22.11 & 4.21 \\
+			& EATER & 68.21 & 91.01 & 59.68 & 67.63 & 87.27 & 57.15 & 61.47 & 81.31 & 52.18 \\
+			& SEIC & 66.92 & 92.41 & 58.18 & 67.10 & 92.07 & 57.53 & 64.78 & 85.16 & 51.77 \\
+			& OIMVC-BGL & 5.71 & 9.90 & 0.11 & 4.81 & 17.83 & 0.64 & 4.97 & 15.78 & 0.56 \\
+			& \textbf{Proposed} & \textbf{73.69} & \textbf{93.20} & \textbf{65.26} & \textbf{72.56} & \textbf{89.96} & \textbf{62.52} & \textbf{66.23} & \textbf{86.72} & \textbf{57.11} \\
+			\hline
+			\multirow{10}{*}{YTF50} & IMVC-CBG & 73.64 & 83.77 & 59.64 & 72.92 & 83.58 & 57.22 & 70.00 & 83.65 & 60.72 \\
+			& ETLSRR & -- & -- & -- & -- & -- & -- & -- & -- & -- \\
+			& SIMVC-SA & 79.72 & 85.83 & 69.68 & 74.68 & 84.63 & 62.97 & 74.45 & 83.53 & 64.07 \\
+			& SCSL & -- & -- & -- & -- & -- & -- & -- & -- & -- \\
+			& FIMVC-VIA & 79.61 & 86.05 & 67.97 & 74.92 & 83.90 & 64.29 & 74.57 & 83.71 & 62.77 \\
+			& PBDAL & 73.74 & 81.21 & 63.40 & 70.96 & 78.75 & 56.12 & 44.61 & 58.30 & 29.43 \\
+			& EATER & -- & -- & -- & -- & -- & -- & -- & -- & -- \\
+			& SEIC & 80.38 & 91.71 & 78.44 & 80.79 & 91.65 & 78.96 & 80.80 & 93.03 & 76.20 \\
+			& OIMVC-BGL & 57.04 & 66.74 & 18.53 & 54.78 & 60.36 & 16.84 & 50.21 & 58.39 & 15.76 \\
+			& \textbf{Proposed} & \textbf{83.93} & \textbf{94.01} & \textbf{81.25} & \textbf{82.13} & \textbf{93.91} & \textbf{80.34} & \textbf{82.02} & \textbf{93.23} & \textbf{79.65} \\
+			\hline
+	\end{tabular}}
+\end{table*}
+
+1) 总体而言，随着缺失率上升，TCSIMVC 在大多数数据集上的 ACC、NMI 与 ARI 均取得具有竞争力或更优的性能，表明其对样本级不完整具有较强鲁棒性。例如，其在 NGs 上三项指标始终保持在 100\% 左右，在 HW 上保持接近 99\%；在 YTF20 与 YTF50 等较大规模基准上，于 0.3 与 0.5 的缺失率下仍保持明显优势。
+
+2) 与基于张量的基线（即 EATER、ETLSRR 与 SEIC）相比，TCSIMVC 在多数情况下取得更优或相当的聚类性能。这一优势可归因于两个关键因素。第一，EATER、ETLSRR 与 SEIC 通常直接对各视图特定结构进行张量化，而未先将其映射到可比较的潜在锚空间，因此堆叠后的张量切片在不同视图间可能存在几何不一致，削弱了后续张量正则化的效果；相比之下，TCSIMVC 遵循“先对齐、后张量化”的机制，得到更为连贯的张量表示。第二，TCSIMVC 采用所提出的 TTR 秩替代函数，它更接近真实秩函数，因而相比 TNN 类正则项能更好地捕获对齐锚表示张量的内在低秩结构。
+
+3) 与同样采用锚表示对齐策略的方法（如 SIMVC-SA）相比，TCSIMVC 仍能持续取得更优的聚类结果。一个合理的解释是：SIMVC-SA 虽对齐了锚点，但依赖基于矩阵的形式，未利用张量机制对跨视图高阶关系进行联合建模。PBDAL 因其锚对齐与张量化而具有竞争力，但仍逊于 TCSIMVC，这可能源于其 ETNN 秩约束在内在秩建模上不如我们的 TTR 精确，且其缺少置信度引导的共识机制，使其在不完整情形下对不可靠观测更为敏感。
+
+4) 为评估聚类效率，图 4 报告了在八个基准数据集上的平均运行时间。值得注意的是，部分未采用矩阵分解或基于锚的加速策略的基线（即 ETLSRR 与 SCSL）耗时明显更长，特别是在中等规模数据集（样本数超过 10\,000）上，它们无法在一小时内给出聚类结果。总体而言，尽管我们的方法并非所有对比方法中最快的，但仍足以高效处理大规模数据集。
+
+\begin{figure}[htbp]
+	\centering
+	\includegraphics[width=\linewidth]{fig4}
+	\caption{八个基准数据集上的平均运行时间比较。}
+	\label{fig:runtime}
+\end{figure}
+
+\subsection{消融实验}
+
+为更好地评估 TCSIMVC 中各组成部分的贡献，我们开展了如下变体的消融实验。
+
+1) \textbf{w/o Conf}：通过令 $w_i^{(t)}=m_i^{(t)}/\sum_{r=1}^{v}m_i^{(r)}$ 移除置信度引导的共识学习机制。
+
+2) \textbf{w/o Align}：通过令所有视图的 $\boldsymbol{P}^{(t)}=\boldsymbol{I}_m$ 移除潜在锚空间对齐策略，即直接对未对齐的锚表示 $\{\boldsymbol{Z}^{(t)}\}_{t=1}^{v}$ 进行张量化。
+
+3) \textbf{w/o Prior}：通过令 $\mu_0=0$ 移除缺失视图先验，其余组成部分保持不变。
+
+上述三项消融实验在 ACC 指标上的聚类结果如图 5 所示（缺失率 $p=0.1$）。可以看到，移除置信度引导的共识学习机制（w/o Conf）会导致性能明显下降，在 CiteSeer 与 Caltech256 上尤为显著，说明自适应估计“样本—视图”对的可靠性对于鲁棒聚类至关重要。省略跨视图锚对齐（w/o Align）同样造成性能下降，特别是在 Scene15 与 CiteSeer 上，这强调了在张量化之前将各视图特定表示对齐到可比较潜在坐标系的重要性。最后，移除缺失视图先验在所有评估数据集上均一致地降低了聚类性能，且在 NGs、Scene15、CiteSeer 与 Caltech256 上退化尤为明显；例如，NGs 上的 ACC 从 100\% 降至 86.20\%，Scene15 上从 95.27\% 降至 86.45\%。这些结果表明，缺失视图先验能够有效防止缺失“样本—视图”对的潜在表示偏离共识表示。总体而言，完整模型始终优于三个消融变体，验证了置信度引导加权、潜在锚空间对齐与缺失视图先验的有效性。
+
+\begin{figure}[htbp]
+	\centering
+	\includegraphics[width=\linewidth]{fig5}
+	\caption{消融实验的聚类结果（ACC，缺失率 $p=0.1$）。}
+	\label{fig:ablation}
+\end{figure}
+\subsection{不同张量秩替代函数的比较}
+
+为进一步评估 TTR 正则项，我们在保持 TCSIMVC 其余组成部分不变的前提下（缺失率 $p=0.1$），将其替换为 TNN 以及 Geman、Laplace、ETR 三种代表性非凸秩替代函数。比较结果报告于表 IV。可以看到，TCSIMVC-TTR 在十个“数据集—指标”组合中的九个取得最佳结果，并在 CiteSeer 上与 TCSIMVC-TNN 并列取得最优 ACC。提升在 Scene15 与 Caltech256 上尤为明显。此外，TTR 在大多数数据集上显著优于 Geman、Laplace 与 ETR。这些结果证明，TTR 在抑制不重要奇异值的同时能够有效保留具有信息量的奇异值。
+
+\begin{table*}[htbp]
+	\caption{不同张量秩替代函数的聚类性能比较（\%）。}
+	\centering
+	\small
+	\setlength{\tabcolsep}{4pt}
+	\renewcommand{\arraystretch}{0.95}
+	\resizebox{\textwidth}{!}{%
+		\begin{tabular}{l*{10}{c}}
+			\hline
+			\multirow{2}{*}{变体} & \multicolumn{2}{c}{NGs} & \multicolumn{2}{c}{HW} & \multicolumn{2}{c}{Scene15} & \multicolumn{2}{c}{CiteSeer} & \multicolumn{2}{c}{Caltech256} \\
+			\cline{2-11}
+			& ACC & NMI & ACC & NMI & ACC & NMI & ACC & NMI & ACC & NMI \\
+			\hline
+			TCSIMVC-TNN & 99.80 & 99.30 & 99.35 & 98.40 & 86.09 & 88.14 & \textbf{51.75} & 22.75 & 69.20 & 86.49 \\
+			TCSIMVC-Gem & 97.80 & 93.75 & 84.25 & 75.32 & 34.72 & 30.21 & 51.66 & 22.63 & 72.26 & 92.70 \\
+			TCSIMVC-Lap & 84.00 & 66.90 & 72.85 & 68.16 & 30.86 & 27.16 & 51.69 & 22.79 & 72.22 & 92.91 \\
+			TCSIMVC-ETR & 99.00 & 96.69 & 87.60 & 80.46 & 40.42 & 38.39 & 50.82 & 22.65 & 72.07 & 92.59 \\
+			TCSIMVC-TTR & \textbf{100} & \textbf{100} & \textbf{99.95} & \textbf{99.86} & \textbf{95.27} & \textbf{92.99} & \textbf{51.75} & \textbf{22.92} & \textbf{73.69} & \textbf{93.20} \\
+			\hline
+	\end{tabular}}
+\end{table*}
+
+\subsection{参数敏感性研究}
+
+图 6 展示了在固定其他参数（缺失率 $p=0.1$）的情况下，六个基准数据集上的 ACC 随参数 $\mu$ 与 $\lambda$ 的变化情况。如图所示，当 $\mu\in\{0.01,0.1,1\}$、$\lambda\in\{0.0001,0.001\}$ 时模型取得最优聚类性能。为进一步考察锚点数量 $m$ 与阈值 $\tau$ 的影响，我们在对其余参数进行网格搜索的同时，测试了 $m\in\{1c,2c,4c,5c\}$ 与 $\tau\in\{0.1,0.3,0.8,1\}$。如图 7 与图 8 所示，模型对 $m$ 与 $\tau$ 均不敏感，大多数数据集在 $m=2c$、$\tau\in\{0.1,0.3,0.8\}$ 时取得最优性能。
+
+\begin{figure}[htbp]
+	\centering
+	\includegraphics[width=\linewidth]{fig6}
+	\caption{不同数据集上 $\mu$ 与 $\lambda$ 的敏感性研究。}
+	\label{fig:mu_lambda}
+\end{figure}
+
+\begin{figure}[htbp]
+	\centering
+	\includegraphics[width=\linewidth]{fig7}
+	\caption{不同数据集上锚点数量 $m$ 的敏感性研究。}
+	\label{fig:anchor_m}
+\end{figure}
+
+\begin{figure}[htbp]
+	\centering
+	\includegraphics[width=\linewidth]{fig8}
+	\caption{不同数据集上阈值 $\tau$ 的敏感性研究。}
+	\label{fig:tau}
+\end{figure}
+
+\subsection{收敛性研究}
+
+所提出的 TCSIMVC 通过 ADMM 式的交替方案进行优化。由于目标函数涉及非凸的 TTR 正则项、正交约束以及动态更新的置信权重，为整个算法建立严格的全局收敛性保证具有挑战性。特别地，置信权重在优化过程中依据重构误差更新，使得目标函数在迭代间隐式地发生变化。因此，我们并不声称理论上具有全局收敛性，而是通过监测与等式约束相关的原始残差，从实验上验证收敛行为，包括重构误差（RE）、对齐表示匹配误差（AME）与张量匹配误差（TME），其定义为
+\begin{equation*}
+	\begin{adjustbox}{max width=0.92\columnwidth}
+		\(\displaystyle
+		\begin{aligned}
+			\mathrm{RE}&=\max_t\big\|\boldsymbol{M}^{(t)}\big(\boldsymbol{X}^{(t)}-\boldsymbol{Z}^{(t)}(\boldsymbol{A}^{(t)})^{\top}-\boldsymbol{E}^{(t)}\big)\big\|_\infty,\\
+			\mathrm{AME}&=\max_t\big\|\boldsymbol{G}^{(t)}-\boldsymbol{Z}^{(t)}\boldsymbol{P}^{(t)}\big\|_\infty,\\
+			\mathrm{TME}&=\big\|\mathcal{G}-\Phi(\boldsymbol{G}^{(1)},\dots,\boldsymbol{G}^{(v)})\big\|_\infty .
+		\end{aligned}\)
+	\end{adjustbox}
+\end{equation*}
+如图 9 所示，这些残差在不同数据集上均迅速下降并在少数几次迭代内（通常少于 30 次）趋于稳定，说明等式约束在实践中得到了良好满足。这一实验现象表明所提优化算法具有良好的数值稳定性，而在动态置信度重加权下的完整理论收敛性证明留待未来工作。
+
+\begin{figure}[htbp]
+	\centering
+	\includegraphics[width=\linewidth]{fig9}
+	\caption{所提方法在不同数据集上的收敛情况。}
+	\label{fig:convergence}
+\end{figure}
+
+\subsection{对视图特定噪声的鲁棒性}
+
+为评估对不可靠观测的鲁棒性，我们在缺失率 $p=0.1$ 下向 Scene15 数据集的第一个视图注入高斯噪声与样本级离群点。表 V 报告了不同污染类型与噪声比例下的鲁棒性比较。随着污染程度增加，所有方法的性能总体下降。在高斯噪声下，相对于“w/o Conf”的提升幅度适中但一致，说明置信度加权有助于减小密集扰动的影响；相比之下，在样本级离群点下优势更为明显。当离群点比例为 40\% 时，TCSIMVC 相较“w/o Conf”在 ACC、NMI 与 ARI 上分别提升 6.30\%、11.89\% 与 14.74\%。这一观察表明，置信度引导机制在识别并降权严重损坏的“样本—视图”对方面尤为有效。此外，“w/o Align”在两种污染类型下均显著更差，证实了当某一视图变得不可靠时，锚空间对齐对于维持跨视图一致性仍然不可或缺。
+
+\begin{table}[htbp]
+	\caption{Scene15 数据集上的鲁棒性比较（\%）。}
+	\centering
+	\small
+	\setlength{\tabcolsep}{4pt}
+	\renewcommand{\arraystretch}{0.95}
+	\resizebox{\linewidth}{!}{%
+		\begin{tabular}{c|c l ccc}
+			\hline
+			噪声类型 & 比例 & 方法 & ACC & NMI & ARI \\
+			\hline
+			\multirow{3}{*}{无噪声} & \multirow{3}{*}{0} & w/o Conf & 89.21 & 92.58 & 88.00 \\
+			& & w/o Align & 89.19 & 91.39 & 86.57 \\
+			& & Proposed & 95.27 & 92.99 & 91.21 \\
+			\hline
+			\multirow{12}{*}{高斯噪声} & \multirow{3}{*}{10\%} & w/o Conf & 93.65 & 90.54 & 88.85 \\
+			& & w/o Align & 82.20 & 73.93 & 75.75 \\
+			& & Proposed & 94.56 & 92.71 & 90.52 \\
+			\cline{2-6}
+			& \multirow{3}{*}{20\%} & w/o Conf & 89.22 & 89.32 & 83.84 \\
+			& & w/o Align & 80.40 & 72.28 & 74.52 \\
+			& & Proposed & 89.92 & 91.50 & 86.27 \\
+			\cline{2-6}
+			& \multirow{3}{*}{30\%} & w/o Conf & 87.67 & 87.81 & 83.70 \\
+			& & w/o Align & 78.97 & 71.89 & 73.74 \\
+			& & Proposed & 88.16 & 89.04 & 84.60 \\
+			\cline{2-6}
+			& \multirow{3}{*}{40\%} & w/o Conf & 85.57 & 87.48 & 81.90 \\
+			& & w/o Align & 77.68 & 70.95 & 71.43 \\
+			& & Proposed & 86.34 & 88.17 & 82.94 \\
+			\hline
+			\multirow{12}{*}{离群点} & \multirow{3}{*}{10\%} & w/o Conf & 84.55 & 86.57 & 80.84 \\
+			& & w/o Align & 78.08 & 77.22 & 70.37 \\
+			& & Proposed & 93.65 & 91.91 & 89.50 \\
+			\cline{2-6}
+			& \multirow{3}{*}{20\%} & w/o Conf & 82.16 & 79.07 & 74.16 \\
+			& & w/o Align & 75.83 & 73.62 & 66.51 \\
+			& & Proposed & 86.49 & 87.52 & 82.14 \\
+			\cline{2-6}
+			& \multirow{3}{*}{30\%} & w/o Conf & 80.76 & 75.57 & 70.70 \\
+			& & w/o Align & 67.85 & 66.58 & 57.34 \\
+			& & Proposed & 83.34 & 83.16 & 78.01 \\
+			\cline{2-6}
+			& \multirow{3}{*}{40\%} & w/o Conf & 73.78 & 68.65 & 61.61 \\
+			& & w/o Align & 64.78 & 61.70 & 54.42 \\
+			& & Proposed & 80.08 & 80.54 & 76.35 \\
+			\hline
+	\end{tabular}}
+\end{table}
+
+\section{结论}
+
+本文提出了 TCSIMVC，一个可扩展的不完整多视图聚类框架。该框架学习带稀疏噪声的掩码锚表示，在共享潜在空间中对各视图特定的锚空间进行对齐，并通过 TTR 正则化的对齐锚表示张量强制实现跨视图的高阶一致性。此外，引入置信度引导的共识机制，自适应地降低不可靠“样本—视图”对的权重并稳定缺失项，从而在样本级不完整条件下实现鲁棒的共识表示学习。大量实验表明，TCSIMVC 在多数情形下取得了具有竞争力或更优的性能，同时相较当前最先进的 IMVC 方法保持了良好的效率与可扩展性。
+
+\section*{论文信息与作者简介}
+\textbf{出版信息：}IEEE Transactions on Multimedia，第 28 卷，2026 年，第 17079--17090 页。DOI：\url{https://doi.org/10.1109/TMM.2026.3739910}。收稿日期为 2026 年 5 月 3 日；修回日期为 2026 年 8 月 9 日；录用日期为 2026 年 9 月 2 日；在线发表日期为 2026 年 10 月 1 日；当前版本日期为 2026 年 11 月 17 日。本研究部分受国家自然科学基金（批准号 62476281、62325604、62276271、62406329 和 62476280）以及国家自然科学基金联合基金（批准号 U24A20323）资助。协调评审并批准本文发表的副编辑为 Lifang Wu 教授。通信作者为 Miaomiao Li。
+
+\textbf{作者单位：}Chuan Tang、Jun Wang、Renxiang Guan、En Zhu 与 Xinwang Liu 隶属国防科技大学计算机学院，长沙 410073（\url{tangchuan25@nudt.edu.cn}；\url{wang_jun@nudt.edu.cn}；\url{renxiangguan@nudt.edu.cn}；\url{enzhu@nudt.edu.cn}；\url{xinwangliu@nudt.edu.cn}）；Miaomiao Li 隶属长沙理工大学，长沙 410022（\url{limiaomiao@ccsu.cn}）；Siwei Wang 隶属军事科学院，北京 100091（\url{wangsiwei13@nudt.edu.cn}）；Chang Tang 隶属华中科技大学软件学院，武汉 430074（\url{tangchang@hust.edu.cn}）。
+
+\textbf{Chuan Tang：}2024 年获中国地质大学（武汉）计算机技术硕士学位，现于国防科技大学攻读博士学位。他以第一作者或合著者身份发表多篇同行评议论文，包括 IEEE Transactions on Knowledge and Data Engineering、IEEE Transactions on Circuits and Systems for Video Technology、IEEE Transactions on Neural Networks and Learning Systems 以及 Neural Networks。研究兴趣为多视图学习。
+
+\textbf{Miaomiao Li：}获国防科技大学博士学位，现为长沙大学副教授。她以第一作者或合著者身份发表多篇同行评议论文，如 IEEE Transactions on Pattern Analysis and Machine Intelligence、IEEE Transactions on Neural Networks and Learning Systems、AAAI、IJCAI 和 Neurocomputing。研究兴趣包括核学习与多视图聚类。她担任 IJCAI 2017--2022 技术程序委员会委员。
+
+\textbf{Jun Wang：}2023 年获中国地质大学（武汉）硕士学位，现于国防科技大学计算机学院攻读博士学位。他以第一作者或合著者身份发表多篇同行评议论文，如 IEEE Transactions on Knowledge and Data Engineering、IEEE Transactions on Neural Networks and Learning System、IEEE Transactions on Cybernetics、Neural Networks 和 Information Fusion。研究兴趣为多视图学习。
+
+\textbf{Renxiang Guan：}2023 年获中国地质大学（武汉）学士学位，现于国防科技大学攻读硕士学位。他以第一作者或合著者身份发表多篇同行评议论文，包括 IEEE Transactions on Knowledge and Data Engineering、IEEE Transactions on Multimedia、IEEE Transactions on Geoscience and Remote Sensing、AAAI、ICASSP、Knowledge-Based Systems、IJCNN 和 Remote Sensing。研究兴趣包括深度图聚类与高光谱图像处理。
+
+\textbf{Siwei Wang（IEEE 会员）：}获国防科技大学博士学位，现为中国军事科学院智能博弈与决策实验室助理研究员。研究兴趣包括无监督多模态学习与可扩展聚类。他发表多篇论文，并担任 ICML/NeurIPS/CVPR/AAAI/ICCV、IEEE Transactions on Pattern Analysis and Machine Intelligence、IEEE Transactions on Image Processing、IEEE Transactions on Knowledge and Data Engineering 及 IEEE Transactions on Neural Networks and Learning Systems 等顶级期刊与会议的区域主席（AC）。他担任 Pattern Recognition 期刊副编辑。
+
+\textbf{Chang Tang（IEEE 高级会员）：}2016 年获天津大学博士学位，现为华中科技大学教授。他以第一作者或合著者身份发表 100 余篇同行评议论文，包括 IEEE Transactions on Pattern Analysis and Machine Intelligence、IEEE Transactions on Multimedia、IEEE Transactions on Knowledge and Data Engineering、ICCV、CVPR、IJCAI、AAAI 和 ACM MM 等高影响力期刊与会议论文。他担任 Neural Networks、IEEE Journal of Biomedical and Health Informatics、CAAI Transactions on Intelligence Technology 和 BMC Bioinformatics 的副编辑。
+
+\textbf{En Zhu：}获国防科技大学博士学位，现为国防科技大学计算机学院教授。他以第一作者或合著者身份发表 150 余篇同行评议论文，包括 IEEE Transactions on Circuits and Systems for Video Technology、IEEE Transactions on Neural Networks and Learning Systems、PR、AAAI 和 IJCAI。研究兴趣包括模式识别、图像处理、机器视觉与机器学习。他获中国国家优秀博士学位论文奖。
+
+\textbf{Xinwang Liu（IEEE 高级会员）：}获国防科技大学博士学位，现为国防科技大学计算机学院教授。他以第一作者或合著者身份发表 60 余篇同行评议论文，包括 IEEE Transactions on Pattern Analysis and Machine Intelligence、IEEE Transactions on Knowledge and Data Engineering、IEEE Transactions on Image Processing、IEEE Transactions on Neural Networks and Learning Systems、IEEE Transactions on Multimedia、IEEE Transactions on Information Forensics and Security、NeurIPS、ICCV、CVPR、AAAI 和 IJCAI 等高影响力期刊与会议论文。研究兴趣包括核学习与无监督特征学习。更多信息见 xinwangliu.github.io。
+\clearpage
+\small
+\begin{thebibliography}{99}
+\bibitem{ref1} X. Liu et al., “Absent multiple kernel learning algorithms,” IEEE Trans. Pattern Anal. Mach. Intell., vol. 42, no. 6, pp. 1303–1316, Jun. 2020.
+
+\bibitem{ref2} Z. Lu, F. Nie, L. Ma, R. Wang, and X. Li, “Simplifying scalable subspace clustering and its multi-view extension by anchor-to-sample kernel,” IEEE Trans. Image Process., vol. 34, pp. 5084–5098, 2025.
+
+\bibitem{ref3} C. Zhang et al., “Multi-view clustering with incremental instances and views,” IEEE Trans. Image Process., vol. 34, pp. 4203–4214, 2025.
+
+\bibitem{ref4} W. Liang et al., “Consistency of multiple kernel clustering,” in Proc. Int. Conf. Mach. Learn., 2023, pp. 20650–20676.
+
+\bibitem{ref5} C. Zhang, D. Xu, C. Chen, and H. Li, “Semi-supervised multi-view clustering with active constraints,” in Proc. 31st ACM SIGKDD Conf. Knowl. Discov. Data Mining, 2025, pp. 1903–1912.
+
+\bibitem{ref6} J. Wang et al., “Efficient and effective one-step multiview clustering,” IEEE Trans. Neural Netw. Learn. Syst., vol. 35, no. 9, pp. 12224–12235, Sep. 2024.
+
+\bibitem{ref7} X. Liu et al., “Two decades of multi-view clustering: Taxonomy, application, and challenge,” IEEE Trans. Pattern Anal. Mach. Intell., vol. 48, no. 3, pp. 3744–3764, Mar. 2026.
+
+\bibitem{ref8} C. Tang et al., “Sample-level weighted and structure-enhanced anchor graph learning for scalable multi-view clustering,” IEEE Trans. Circuits Syst. Video Technol., vol. 36, no. 5, pp. 7382–7394, May 2026.
+
+\bibitem{ref9} X. Liu et al., “Efficient and effective regularized incomplete multi-view clustering,” IEEE Trans. Pattern Anal. Mach. Intell., vol. 43, no. 8, pp. 2634–2646, Aug. 2021.
+
+\bibitem{ref10} J. Wen et al., “Diffusion-based missing-view generation with the application on incomplete multi-view clustering,” in Proc. 41st Int. Conf. Mach. Learn., 2024, pp. 52762–52778.
+
+\bibitem{ref11} S. Yu et al., “Towards resource-friendly, extensible and stable incomplete multi-view clustering,” in Proc. 41st Int. Conf. Mach. Learn., 2024, pp. 57415–57440.
+
+\bibitem{ref12} J. Chen et al., “One-step adaptive graph learning for incomplete multi-view subspace clustering,” IEEE Trans. Knowl. Data Eng., vol. 37, no. 5, pp. 2771–2783, May 2025.
+
+\bibitem{ref13} X. Li, Y. Sun, Q. Sun, Z. Ren, and Y. Sun, “Cross-view graph matching guided anchor alignment for incomplete multi-view clustering,” Inf. Fusion, vol. 100, Art. no. 101941, 2023.
+
+\bibitem{ref14} H. Yuan et al., “Prototype matching learning for incomplete multi-view clustering,” IEEE Trans. Image Process., vol. 34, pp. 828–841, 2025.
+
+\bibitem{ref15} S. Zhao, J. Wen, L. Fei, and B. Zhang, “Tensorized incomplete multi-view clustering with intrinsic graph completion,” in Proc. AAAI Conf. Artif. Intell., 2023, vol. 37, no. 9, pp. 11327–11335.
+
+\bibitem{ref16} T. Wu, S. Feng, and J. Yuan, “Low-rank kernel tensor learning for incomplete multi-view clustering,” in Proc. AAAI Conf. Artif. Intell., 2024, vol. 38, no. 14, pp. 15952–15960.
+
+\bibitem{ref17} X. Guo, M. Yang, and G.-F. Lu, “Tensor-based late fusion incomplete multiview clustering,” IEEE Trans. Multimedia, vol. 27, pp. 6102–6112, 2025.
+
+\bibitem{ref18} H. Wang et al., “Tensor completion framework by graph refinement for incomplete multi-view clustering,” IEEE Trans. Multimedia, vol. 27, pp. 9385–9398, 2025.
+
+\bibitem{ref19} C. Liang, D. Wang, H. Zhang, S. Zhang, and F. Guo, “Robust tensor subspace learning for incomplete multi-view clustering,” IEEE Trans. Knowl. Data Eng., vol. 36, no. 11, pp. 6934–6948, Nov. 2024.
+
+\bibitem{ref20} X. Wang, Y. Zhang, J. Zhang, and Y. Zhou, “Incomplete multiview clustering using discriminative feature recovery and tensorized matrix factorization,” IEEE Trans. Circuits Syst. Video Technol., vol. 35, no. 11, pp. 10716–10727, Nov. 2025.
+
+\bibitem{ref21} J. Ji et al., “Incomplete multi-view clustering via efficient anchor tensor recovery framework,” Neural Netw., vol. 190, 2025, Art. no. 107652.
+
+\bibitem{ref22} X. Yang, H. Che, and M.-F. Leung, “Tensor-based unsupervised feature selection for error-robust handling of unbalanced incomplete multi-view data,” Inf. Fusion, vol. 114, 2025, Art. no. 102693.
+
+\bibitem{ref23} T. Yang et al., “Smoothness-induced efficient incomplete multi-view clustering,” IEEE Trans. Knowl. Data Eng., vol. 37, no. 10, pp. 6173–6188, Oct. 2025.
+
+\bibitem{ref24} M. E. Kilmer and C. D. Martin, “Factorization strategies for third-order tensors,” Linear Algebra Appl., vol. 435, no. 3, pp. 641–658, 2011.
+
+\bibitem{ref25} D. Geman and C. Yang, “Nonlinear image recovery with half-quadratic regularization,” IEEE Trans. Image Process., vol. 4, no. 7, pp. 932–946, Jul. 1995.
+
+\bibitem{ref26} J. Trzasko and A. Manduca, “Highly undersampled magnetic resonance image reconstruction via homotopic $\ell_0$-minimization,” IEEE Trans. Med. Imag., vol. 28, no. 1, pp. 106–121, Jan. 2009.
+
+\bibitem{ref27} M. Fazel, H. Hindi, and S. P. Boyd, “Log-det heuristic for matrix rank minimization with applications to Hankel and euclidean distance matrices,” in Proc. Amer. Control Conf., 2003, vol. 3, pp. 2156–2162.
+
+\bibitem{ref28} J. Ji and S. Feng, “Anchors crash tensor: Efficient and scalable tensorial multi-view subspace clustering,” IEEE Trans. Pattern Anal. Mach. Intell., vol. 47, no. 4, pp. 2660–2675, Apr. 2025.
+
+\bibitem{ref29} P. D. Tao and L. H. An, “Convex analysis approach to DC programming: Theory, algorithms and applications,” Acta Mathematica Vietnamica, vol. 22, no. 1, pp. 289–355, 1997.
+
+\bibitem{ref30} M. E. Kilmer, K. Braman, N. Hao, and R. C. Hoover, “Third-order tensors as operators on matrices: A theoretical and computational framework with applications in imaging,” SIAM J. Matrix Anal. Appl., vol. 34, no. 1, pp. 148–172, 2013.
+
+\bibitem{ref31} Z. Kang, C. Peng, and Q. Cheng, “Robust PCA via nonconvex rank approximation,” in Proc. IEEE Int. Conf. Data Mining, 2015, pp. 211–220.
+
+\bibitem{ref32} C. Lemaréchal and C. Sagastizábal, “Practical aspects of the moreau–yosida regularization: Theoretical preliminaries,” SIAM J. Optim., vol. 7, no. 2, pp. 367–385, 1997.
+
+\bibitem{ref33} J. H. Friedman, “Fast sparse regression and classification,” Int. J. Forecasting, vol. 28, no. 3, pp. 722–738, 2012.
+
+\bibitem{ref34} S. Boyd et al., “Distributed optimization and statistical learning via the alternating direction method of multipliers,” Foundations Trends Mach. Learn., vol. 3, no. 1, pp. 1–122, 2011.
+
+\bibitem{ref35} L. Fei-Fei and P. Perona, “A Bayesian hierarchical model for learning natural scene categories,” in Proc. IEEE Comput. Soc. Conf. Comput. Vis. Pattern Recognit., 2005, vol. 2, pp. 524–531.
+
+\bibitem{ref36} C. H. Lampert, H. Nickisch, and S. Harmeling, “Attribute-based classification for zero-shot visual object categorization,” IEEE Trans. Pattern Anal. Mach. Intell., vol. 36, no. 3, pp. 453–465, Mar. 2014.
+
+\bibitem{ref37} S. Wang et al., “Highly-efficient incomplete large-scale multi-view clustering with consensus bipartite graph,” in Proc. IEEE/CVF Conf. Comput. Vis. Pattern Recognit., 2022, pp. 9766–9775.
+
+\bibitem{ref38} C. Zhang et al., “Enhanced tensor low-rank and sparse representation recovery for incomplete multi-view clustering,” in Proc. AAAI Conf. Artif. Intell., 2023, vol. 37, no. 9, pp. 11174–11182.
+
+\bibitem{ref39} Y. Wen et al., “Scalable incomplete multi-view clustering with structure alignment,” in Proc. 31st ACM Int. Conf. Multimedia, 2023, pp. 3031–3040.
+
+\bibitem{ref40} S. Liu et al., “Sample-level cross-view similarity learning for incomplete multi-view clustering,” in Proc. AAAI Conf. Artif. Intell., 2024, vol. 38, no. 12, pp. 14017–14025.
+
+\bibitem{ref41} S. Liu, X. Liu, S. Wang, X. Niu, and E. Zhu, “Fast incomplete multi-view clustering with view-independent anchors,” IEEE Trans. Neural Netw. Learn. Syst., vol. 35, no. 6, pp. 7740–7751, Jun. 2024.
+
+\bibitem{ref42} X. Li et al., “Incomplete multi-view clustering with paired and balanced dynamic anchor learning,” IEEE Trans. Multimedia, vol. 27, pp. 1486–1497, 2025.
+
+\bibitem{ref43} M. Li et al., “One-step incomplete multi-view clustering based on bipartite graph learning,” in Proc. IEEE Int. Conf. Acoust., Speech Signal Process., 2025, pp. 1–5.
+\end{thebibliography}
+
+\end{document}

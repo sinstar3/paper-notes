@@ -1,0 +1,455 @@
+\documentclass[UTF8]{ctexart}
+\usepackage{amsmath, amssymb, amsfonts}
+\usepackage{graphicx}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{geometry}
+\usepackage{amsthm}
+\usepackage{algorithm}
+\usepackage{algorithmicx}
+\usepackage{algpseudocode}
+\usepackage{ulem}
+\usepackage{multirow}
+\newtheorem{definition}{定义}[section]  	% 定义环境 “定义”
+\newtheorem{theorem}{定理}[section]   	% 声明定理环境
+\geometry{a4paper, margin=2.5cm}
+\DeclareMathOperator{\fold}{fold}
+\DeclareMathOperator{\bcirc}{bcirc}
+\DeclareMathOperator{\unfold}{unfold}
+\DeclareMathOperator{\rank}{rank}
+\DeclareMathOperator{\Tr}{Tr}
+\DeclareMathOperator{\diag}{diag}
+
+\title{基于共识二分图的高效大规模不完备多视图聚类}
+\author{}
+\date{}
+
+\begin{document}
+	
+	\maketitle
+	
+	\begin{abstract}
+		多视图聚类能够无需人工标注即可融合多源互补信息，因此受到越来越多研究者的关注。现有绝大多数方法均假设所有样本完整出现在每一个视图中，但在实际场景里，部分视图缺失样本的情况十分普遍，由此催生了不完全多视图聚类（IMVC）研究。尽管目前已提出大量IMVC算法，但它们在大规模数据集上运行时普遍存在计算复杂度过高、时间开销巨大的问题。针对该问题，本文提出一种基于共识二分图框架的高效灵活不完全大规模多视图聚类算法。本文首次将多视图锚点学习与不完全二分图建模整合至统一优化框架，二者相互协同提升聚类效果。本文首次将灵活二分图框架用于处理不完全多视图聚类任务，所提算法关于样本数量具备线性计算复杂度，更适用于大规模聚类场景。在多组标准数据集上开展的大量对比实验证明，相较于其他不完全多视图聚类算法，本文方法具备更优的有效性与运算效率。相关代码已开源。
+	\end{abstract}
+	
+	\textbf{关键词：} 不完全多视图聚类; 二分图; 锚点学习; 大规模聚类; 线性复杂度
+	
+	\section{引言}
+	
+	多视图聚类可以在无需人工标注的前提下，综合融合多源异构数据，将结构、模式相近的样本划分至同一簇[4,10,12,14,17,19,20,24,30,44,46,48]。近些年，计算机视觉与机器学习领域涌现出大量多视图聚类算法，大致可分为四类：协同训练类、多核聚类、非负矩阵分解与图聚类。
+	
+	协同训练类多视图聚类算法交替融合多组聚类结果，利用某一视图的聚类预测结果补充其余无标注视图的数据[8]。该类方法除提取单视图独有信息外，还能在多视图间达成聚类标签统一。多核聚类遵循多核学习框架，在希尔伯特空间内融合一组预定义核矩阵[4,17,19,21,33,42,43]。非负矩阵分解将矩阵分解引入多视图聚类，学习统一隐空间；图聚类则从多视图数据中优化全局统一图结构[2,3,25,27,28,50]。除此之外，深度多视图聚类也得到了广泛研究[13,31,38,40]。
+	
+	现有多视图聚类算法虽在各类任务中取得不错效果，但普遍存在统一假设：所有视图数据完整。然而现实场景中经常出现样本在部分视图不可观测的情况。例如网页分析任务中，部分网页同时包含文本、音频、图像特征，另一些网页仅具备其中一至两类特征[45]；医疗场景下，部分患者因经济原因无法完成全套检查，造成视图样本缺失。数据不完备会导致传统多视图聚类算法性能大幅衰减，甚至直接无法运行，不完全多视图聚类由此成为极具挑战性的研究问题。
+	
+	目前已有一系列开创性工作针对不完全多视图聚类问题展开研究，现有不完全多视图聚类方法可分为三类：基于矩阵分解、基于图/核方法、深度学习方法。
+	基于矩阵分解的不完全多视图聚类算法尝试从多视图不完备数据中学习统一表征。PVC是首个采用非负矩阵分解求解不完备数据统一隐表征的算法[9]；在此基础上，MIC引入加权非负矩阵分解搭配$\ell_{2,1}$正则项提升聚类性能[26]。Hu等人基于半非负矩阵分解实现多视图表征对齐与基础空间对齐，提出DAIMC算法[6]。
+	
+	基于图与核的不完全多视图聚类算法从不同角度恢复跨视图一致相似度图与核矩阵。Liu等人将缺失值填充与聚类整合至同一框架，提升聚类效果[21]。随着深度学习快速发展，众多研究者利用深度神经网络提取高层特征解决不完全多视图聚类问题。Li等人设计深度不完全多视图聚类模型，借助对比学习同时完成表征学习与缺失数据恢复[13]。
+	
+	但上述所有算法均存在共同缺陷：计算量大、优化流程复杂、时间开销过高，难以落地大规模数据场景；同时多数方法仅适配双视图缺失场景，缺少可处理任意多视图缺失的灵活框架。
+	
+	为解决上述问题，本文提出基于共识二分图的高效不完全大规模多视图聚类算法IMVC-CBG。本文首次在统一框架内建模不完全多视图聚类与不完全二分图，不再像传统方法那样融合多视图大规模两两相似度矩阵，而是联合优化锚点学习与二分图构造，让全部样本共享统一共识二分图，保证多视图结构一致性；同时从概率模型角度对本文框架给出理论解释。随后设计一套具备收敛性证明的四步交替优化算法高效求解目标函数。得益于全新框架，本文算法关于样本量呈线性复杂度，适配大规模聚类任务。多组标准数据集上的完备实验证明，所提算法对比现有不完全多视图聚类方法兼具有效性与高效性。值得一提的是，本文是首个可在64G内存设备上处理十万级样本不完全多视图数据集的算法。本文主要贡献总结如下：
+	\begin{enumerate}
+		\item 提出IMVC-CBG灵活不完全多视图聚类框架，首次将二分图引入不完全多视图聚类领域，解决现有算法难以扩展至大规模数据的痛点，可适配任意形式的多视图样本缺失；
+		\item 区别于现有方法，本文利用统一二分图同时挖掘多视图互补信息、修复缺失视图对应的聚类结构；
+		\item 设计一套具备收敛理论证明的四步交替优化算法高效求解模型，算法关于样本数量呈线性复杂度，适配大规模不完全多视图聚类；大量实验验证本文方法的有效性与运算效率。
+	\end{enumerate}
+	\section{相关工作}
+	
+	本节简要梳理两类相关研究：不完全多视图聚类、基于二分图的多视图聚类。表1汇总全文用到的符号定义。
+	
+	\begin{table}[htbp]
+		\centering
+		\caption{全文主要符号说明}
+		\label{tab:notation}
+		\begin{tabular}{c|l}
+			符号 & 含义 \\
+			\hline
+			$n$ & 样本总数量 \\
+			$V$ & 视图总数量 \\
+			$k$ & 聚类簇数 \\
+			$m$ & 选取的锚点数量 \\
+			$\alpha \in \mathbb{R}^{V}$ & 视图权重系数向量 \\
+			$d_i$ & 第$i$个视图特征维度 \\
+			$D=\sum_{i=1}^V d_i$ & 全部视图特征维度总和 \\
+			$\boldsymbol{X}^{(i)} \in \mathbb{R}^{d_i \times n}$ & 第$i$个视图原始数据矩阵 \\
+			$\boldsymbol{A}^{(i)} \in \mathbb{R}^{n \times n_i}$ & 第$i$个视图样本缺失指示矩阵 \\
+			$\boldsymbol{W}^{(i)} \in \mathbb{R}^{k \times d_i}$ & 第$i$个视图投影矩阵 \\
+			$\boldsymbol{S} \in \mathbb{R}^{n \times n}$ & 全局相似度矩阵 \\
+			$\boldsymbol{C} \in \mathbb{R}^{k \times m}$ & 共识锚点矩阵 \\
+			$\boldsymbol{Z} \in \mathbb{R}^{m \times n}$ & 共识锚点图矩阵 \\
+		\end{tabular}
+	\end{table}
+	
+	\subsection{不完全多视图聚类}
+	近些年不完全多视图聚类（IMVC）受到广泛关注，现有算法可划分为三类：基于矩阵分解、基于图/核、深度聚类方法。
+	
+	基于矩阵分解的IMVC算法旨在从不完备多视图数据中学习统一隐子空间表征。PVC是该方向开创性工作，利用非负矩阵分解（NMF）得到不完备数据的公共隐表示[9]。在此基础上Shao等人提出MIC，引入加权NMF搭配$\ell_{2,1}$正则提升性能[26]。Hu等人提出DAIMC，通过半NMF完成多视图表征对齐与基础空间对齐，挖掘跨视图一致信息[6]。
+	
+	基于图与核的IMVC方法从不同角度恢复跨视图统一相似度图、核矩阵。IMG引入图拉普拉斯项拓展PVC，挖掘多视图紧凑全局结构[49]；Liu等人将缺失填充与聚类整合至同一框架提升聚类精度[21]。以上两类均属于浅层模型。
+	
+	伴随深度学习普及，大量研究者借助深度网络提取高层特征处理IMVC任务。Cai等人提出对抗式不完全多视图聚类方法，适配多视图场景[41]；Wen等人设计DIMC-net自适应融合各视图高层特征求解统一表征[40]；在DIMC-net基础上，CDIMC-net引入自步学习策略降低异常值带来的负面影响[38]。
+	
+	\subsection{基于二分图的聚类}
+	二分图是大规模多视图谱聚类中广泛使用的高效策略[7,10,11,28,29,35]。其核心优势为选取少量代表性锚点，仅建模锚点与原始样本间关联，无需构建全样本两两关系。传统多视图二分图优化框架可写为：
+	\[
+	\min_{\boldsymbol{Z}^{(i)},\boldsymbol{Z}} \left\| \boldsymbol{X}^{(i)} - \boldsymbol{C}^{(i)} \boldsymbol{Z}^{(i)} \right\|_F^2 + \Omega\left(\boldsymbol{Z}^{(i)},\boldsymbol{Z}\right), \quad \text{s.t. } \boldsymbol{Z}^{(i)} \ge 0,\; \boldsymbol{Z}^{(i)\top}\boldsymbol{1}=\boldsymbol{1},
+	\]
+	式中$\boldsymbol{C}^{(i)} \in \mathbb{R}^{d_i \times m}$为第$i$视图采样得到的$m$个锚点。借助二分图，图规模由$n\times n$压缩至$m\times n$。Li等人交替采样构建各视图独立锚点图，再融合得到全局共识图[10]。
+	
+	已有锚点子空间类方法证明，二分图可同时降低存储开销与计算耗时，且聚类效果保持相当。但现有二分图框架仅适用于完整多视图数据，无法处理样本缺失的IMVC场景。下一节将详细介绍本文IMVC-CBG，首次将二分图框架应用于大规模不完全多视图聚类任务。
+	\begin{figure}[H]
+		\centering
+		\includegraphics[width=0.6\textwidth]{1.PNG}
+		\caption{IMVC-CBG整体框架。将多视图不完备数据映射至共享隐空间，各视图构建独立不完全二分图，通过一致性锚点约束结合拉伸矩阵填充得到统一共识二分图$Z$，直接执行聚类。IMVC-CBG复杂度为$O(n)$，可高效处理大规模不完全多视图任务。}
+		\label{fig:framework}
+	\end{figure}
+	
+	\section{基于共识二分图的不完全多视图聚类（IMVC-CBG）}
+	\subsection{问题定义}
+	为采用二分图处理不完全多视图聚类问题，首先定义数据的缺失结构。给定第$i$视图内有效样本有序索引向量$\boldsymbol{h}^{(i)} \in \mathbb{R}^{n_i}$，可构造该视图对应的缺失指示矩阵$\boldsymbol{A}^{(i)} \in \mathbb{R}^{n \times n_i}$，定义如下：
+	\[
+	A_{pq}^{(i)}=
+	\begin{cases}
+		1, & \text{若 } h_q^{(i)}=p,\quad \forall q=1,2,\dots,n_i \\
+		0, & \text{其他情况}
+	\end{cases}
+	\]
+	易验证$\boldsymbol{X}^{(i)}\boldsymbol{A}^{(i)} \in \mathbb{R}^{d_i \times n_i}$为第$i$视图经过排序后的完整可用数据。单视图二分图构造的优化目标可写作：
+	\[
+	\min_{\boldsymbol{Z}^{(i)}} \left\| \boldsymbol{X}^{(i)}\boldsymbol{A}^{(i)} - \boldsymbol{C}^{(i)}\boldsymbol{Z}^{(i)} \right\|_F^2 + \Omega\left(\boldsymbol{Z}^{(i)}\right),\quad \text{s.t. } \boldsymbol{Z}^{(i)} \ge 0,\; \boldsymbol{Z}^{(i)\top}\boldsymbol{1}=\boldsymbol{1}
+	\]
+	但若样本缺失比例较高、有效样本$n_i$数量很少，仅依靠当前视图数据通过K-means或均匀采样选取锚点，会因可用信息不足严重降低锚点质量。
+	
+	不同于现有完整数据二分图方案，本文迭代利用全部视图的可用样本联合学习统一锚点。IMVC-CBG旨在构造跨视图共享的共识二分图。首先将各视图不同维度的完整可用数据$\boldsymbol{X}^{(i)}\boldsymbol{A}^{(i)}$投影至公共隐空间，引入统一共识锚点矩阵$\boldsymbol{C}$后，本文整体优化目标定义为：
+	\[
+	\begin{aligned}
+		\min_{\alpha,\{\boldsymbol{W}^{(i)}\},\boldsymbol{C},\boldsymbol{Z}} &\sum_{i=1}^V \alpha_i^2 \left\| \boldsymbol{W}^{(i)}\boldsymbol{X}^{(i)}\boldsymbol{A}^{(i)} - \boldsymbol{C}\boldsymbol{Z}\boldsymbol{A}^{(i)} \right\|_F^2 + \lambda \|\boldsymbol{Z}\|_F^2 \\
+		\text{s.t. } &\alpha^\top \boldsymbol{1}=1,\quad \boldsymbol{W}^{(i)}\boldsymbol{W}^{(i)\top}=\boldsymbol{I}_k,\quad \boldsymbol{C}\boldsymbol{C}^\top=\boldsymbol{I}_k,\quad \boldsymbol{Z}\ge 0,\quad \boldsymbol{Z}^\top \boldsymbol{1}=\boldsymbol{1}
+	\end{aligned}
+	\]
+	式中$\boldsymbol{X}^{(i)} \in \mathbb{R}^{d_i \times n}$代表原始第$i$视图数据，$\boldsymbol{C} \in \mathbb{R}^{k \times m}$为统一共识锚点矩阵，$m$是锚点总数；$\lambda$为平衡共识二分图构造与正则项的超参数。
+	
+	尽管二分图已广泛用于降低多视图聚类复杂度，但现有方法无法适配不完全场景。直接在优化式中引入缺失指示矩阵$\boldsymbol{A}^{(i)}$会带来$O(n^2)$空间复杂度与$O(n^3)$时间复杂度，难以处理大规模数据。本文通过推导$\boldsymbol{X}^{(i)}\boldsymbol{A}^{(i)}\boldsymbol{A}^{(i)\top} = \boldsymbol{X}^{(i)} \otimes \boldsymbol{P}^{(i)}$，其中$\boldsymbol{P}^{(i)}=\boldsymbol{1}_{d_i}\boldsymbol{a}^{(i)}$、$\boldsymbol{a}^{(i)}=[a_1^{(i)},\dots,a_n^{(i)}]^\top$且$a_j^{(i)}=\sum_{l=1}^{n_i}A_{j,l}^{(i)}$，对目标函数做精巧化简，将空间复杂度由$O(Vn^2)$降至$O(Dn)$，时间复杂度降至$O(Dn)$。本节提出的框架首次实现二分图与不完全多视图聚类的联合建模，同时该范式可拓展出更多面向IMVC的二分图算法。
+	
+	\subsection{概率模型解释}
+	本节从概率角度对IMVC-CBG框架给出理论解释，参照文献[16]构造一步平稳马尔可夫随机游走模型，转移矩阵$\boldsymbol{M}=\boldsymbol{Z}^\top$，满足$\boldsymbol{M}\boldsymbol{1}=\boldsymbol{1}$。样本$i$与锚点$j$间的双向一步转移概率定义为：
+	\[
+	M^{(1)}(x_i|c_j)=\frac{Z_{ji}}{\sum_{j=1}^m Z_{ji}},\quad M^{(1)}(c_j|x_i)=\frac{Z_{ji}}{\sum_{i=1}^n Z_{ji}}
+	\]
+	多视图各自独立的二分图如图2所示：不完全样本与锚点之间无连线、对应转移概率为0。通过拉伸变换融合全部视图二分图得到统一完整锚点图$\boldsymbol{Z}$，可构造两步转移相似度矩阵$\boldsymbol{S}=\boldsymbol{Z}^\top \boldsymbol{\Lambda}^{-1}\boldsymbol{Z}$，其中对角矩阵$\boldsymbol{\Lambda}_{ii}=\sum_{j=1}^n Z_{ij}$。易证明$\boldsymbol{S}$为双随机矩阵，因此只需对$\boldsymbol{Z}$做奇异值分解即可获取聚类嵌入，详细推导见补充材料。
+	\begin{figure}[H]
+		\centering
+		\includegraphics[width=0.6\textwidth]{2.PNG}
+		\caption{框架的概率模型解释。虚线代表缺失样本与锚点无连接、转移概率为0；通过融合多视图二分图构造全局转移相似度矩阵$S$。}
+		\label{fig:prob_model}
+	\end{figure}
+	\subsection{优化求解}
+	式(4)优化问题对全部变量非联合凸，因此采用交替优化策略，固定其余变量、逐一对单个变量求解最优值。
+	
+	\subsubsection{更新投影矩阵$\{\boldsymbol{W}^{(i)}\}_{i=1}^V$}
+	固定$\boldsymbol{C},\boldsymbol{Z},\alpha_i$，仅保留与$\boldsymbol{W}^{(i)}$相关项，目标函数为：
+	\[
+	\min_{\boldsymbol{W}^{(i)}} \sum_{i=1}^V \alpha_i^2 \left\| \boldsymbol{W}^{(i)}\boldsymbol{X}^{(i)}\boldsymbol{A}^{(i)} - \boldsymbol{C}\boldsymbol{Z}\boldsymbol{A}^{(i)} \right\|_F^2,\quad \text{s.t. } \boldsymbol{W}^{(i)}\boldsymbol{W}^{(i)\top}=\boldsymbol{I}_k
+	\]
+	由于各视图投影矩阵相互独立，展开Frobenius迹范数并消去无关项后等价于：
+	\[
+	\max_{\boldsymbol{W}^{(i)}} \mathrm{Tr}\left(\boldsymbol{W}^{(i)}\boldsymbol{B}^{(i)}\right),\quad \text{s.t. } \boldsymbol{W}^{(i)}\boldsymbol{W}^{(i)\top}=\boldsymbol{I}_k
+	\]
+	其中$\boldsymbol{B}^{(i)}=(\boldsymbol{X}^{(i)} \otimes \boldsymbol{P}^{(i)})\boldsymbol{Z}^\top \boldsymbol{C}^\top$。对$\boldsymbol{B}^{(i)}$做奇异值分解$\boldsymbol{B}^{(i)}=\boldsymbol{U}\boldsymbol{\Sigma}\boldsymbol{V}^\top$，取前$k$个左右奇异向量相乘$\boldsymbol{U}_k \boldsymbol{V}_k^\top$即为最优$\boldsymbol{W}^{(i)}$，求解单轮全部投影矩阵的复杂度为$O(D(nm+km+k^2))$。
+	
+	\subsubsection{更新共识锚点矩阵$\boldsymbol{C}$}
+	固定$\{\boldsymbol{W}^{(i)}\},\boldsymbol{Z},\alpha_i$，优化$\boldsymbol{C}$：
+	\[
+	\min_{\boldsymbol{C}} \sum_{i=1}^V \alpha_i^2 \left\| \boldsymbol{W}^{(i)}\boldsymbol{X}^{(i)}\boldsymbol{A}^{(i)} - \boldsymbol{C}\boldsymbol{Z}\boldsymbol{A}^{(i)} \right\|_F^2,\quad \text{s.t. } \boldsymbol{C}\boldsymbol{C}^\top=\boldsymbol{I}_k
+	\]
+	等价迹最大化形式：
+	\[
+	\max_{\boldsymbol{C}} \mathrm{Tr}\left(\boldsymbol{C}^\top \boldsymbol{G}\right),\quad \text{s.t. } \boldsymbol{C}\boldsymbol{C}^\top=\boldsymbol{I}_k
+	\]
+	其中$\boldsymbol{G}=\sum_{i=1}^V \alpha_i^2 \boldsymbol{W}^{(i)}(\boldsymbol{X}^{(i)} \otimes \boldsymbol{P}^{(i)})\boldsymbol{Z}^\top$。同理对$\boldsymbol{G}$奇异分解得到最优$\boldsymbol{C}$，单次迭代复杂度$O(nDk+nmk+m^2k)$。
+	
+	\subsubsection{更新共识锚点图$\boldsymbol{Z}$}
+	固定其余变量，仅优化$\boldsymbol{Z}$：
+	\[
+	\begin{aligned}
+		\min_{\boldsymbol{Z}} &\sum_{i=1}^V \alpha_i^2 \left\| \boldsymbol{W}^{(i)}\boldsymbol{X}^{(i)}\boldsymbol{A}^{(i)} - \boldsymbol{C}\boldsymbol{Z}\boldsymbol{A}^{(i)} \right\|_F^2 + \lambda \|\boldsymbol{Z}\|_F^2 \\
+		\text{s.t. } &\boldsymbol{Z}\ge 0,\quad \boldsymbol{Z}^\top \boldsymbol{1}=\boldsymbol{1}
+	\end{aligned}
+	\]
+	将$\boldsymbol{Z}$按列独立优化，记$\boldsymbol{Z}_{:,j}$为$\boldsymbol{Z}$第$j$列，单列优化目标：
+	\[
+	\min_{\boldsymbol{Z}_{:,j}} \left\| \boldsymbol{Z}_{:,j}-\boldsymbol{f}_j \right\|_F^2,\quad \text{s.t. } \boldsymbol{Z}_{:,j}^\top \boldsymbol{1}=1,\; \boldsymbol{Z}_{:,j}\ge 0
+	\]
+	其中$\boldsymbol{f}_j^\top=\frac{\sum_{i=1}^V \alpha_i^2 \boldsymbol{X}_{:,j}^{(i)\top}\boldsymbol{W}^{(i)\top}\boldsymbol{C}}{\lambda+\sum_{i=1}^V \alpha_i^2 P_{1j}^{(i)}}$。构造拉格朗日函数：
+	\[
+	\mathcal{L}(\boldsymbol{Z}_{:,j},\beta_j,\boldsymbol{\eta}_j) = \left\| \boldsymbol{Z}_{:,j}-\boldsymbol{f}_j \right\|_F^2 - \beta_j\left(\boldsymbol{Z}_{:,j}^\top \boldsymbol{1}-1\right) - \boldsymbol{\eta}_j^\top \boldsymbol{Z}_{:,j}
+	\]
+	结合KKT条件与约束$\boldsymbol{Z}_{:,j}^\top \boldsymbol{1}=1$可直接解析求解：
+	\[
+	\boldsymbol{Z}_{:,j}=\max\left(\boldsymbol{f}_j+\beta_j \boldsymbol{1},\boldsymbol{0}\right),\quad \beta_j=\frac{1+\boldsymbol{f}_j^\top \boldsymbol{1}}{m}
+	\]
+	该闭式解求解全部列的复杂度为$O(nk(D+m))$。
+	
+	\subsubsection{更新视图权重系数$\alpha_i$}
+	固定其余变量，$\alpha_i$优化问题为：
+	\[
+	\min_{\alpha_i} \sum_{i=1}^V \alpha_i^2 \tau_i,\quad \text{s.t. } \alpha^\top \boldsymbol{1}=1
+	\]
+	其中$\tau_i=\left\| \boldsymbol{W}^{(i)}\boldsymbol{X}^{(i)}\boldsymbol{A}^{(i)} - \boldsymbol{C}\boldsymbol{Z}\boldsymbol{A}^{(i)} \right\|_F^2$。根据柯西不等式直接得到闭式解$\alpha_i=\frac{e}{\tau_i}$，其中$e=\displaystyle \frac{1}{\sum_{i=1}^V 1/\tau_i}$，计算复杂度$O(nk(D+m))$。
+	
+	\begin{algorithm}[H]
+		\caption{IMVC-CBG算法}
+		\textbf{输入：} $V$个不完全数据集$\{\boldsymbol{X}^{(i)}\}_{i=1}^V$，缺失指示矩阵$\{\boldsymbol{P}^{(i)}\}_{i=1}^V$，聚类簇数$k$。\\
+		\textbf{初始化：} 初始化共识锚点矩阵$\boldsymbol{C}$、共识锚点图$\boldsymbol{Z}$，视图权重$\alpha_i=1/V$。\\
+		\begin{algorithmic}[1]
+			\While{未收敛}
+			\State 根据式(7)更新各视图投影矩阵$\{\boldsymbol{W}^{(i)}\}$；
+			\State 根据式(9)更新共识锚点矩阵$\boldsymbol{C}$；
+			\State 根据式(11)逐列求解共识锚点图$\boldsymbol{Z}$；
+			\State 根据式(15)更新视图权重$\{\alpha_i\}$；
+			\EndWhile
+			\State 对$\boldsymbol{Z}$执行奇异值分解得到低维嵌入$\boldsymbol{U}$；
+			\State 在$\boldsymbol{U}$上执行K-means，输出最终聚类标签。
+		\end{algorithmic}
+	\end{algorithm}
+	
+	交替优化过程中每个子问题均可求得全局最优，目标函数单调递减且下界为0，算法收敛可证，完整流程见算法1。
+	
+	\subsection{复杂度与理论分析}
+	本节从空间、时间复杂度以及和现有SOTA对比展开分析，对比结果见表2。
+	
+	\textbf{空间复杂度：} 模型主要存储矩阵为$\boldsymbol{W}^{(i)} \in \mathbb{R}^{k\times d_i}$、$\boldsymbol{P}^{(i)} \in \mathbb{R}^{d_i\times n}$、$\boldsymbol{C} \in \mathbb{R}^{k\times m}$、$\boldsymbol{Z} \in \mathbb{R}^{m\times n}$。由于$m\ll n,\;k\ll n$，整体空间复杂度为$O((D+m)(n+k))=O(n)$。
+	
+	\textbf{时间复杂度：} 迭代优化四步总开销由各子问题叠加：更新$\boldsymbol{W}^{(i)}$：$O(D(nm+km+k^2))$；更新$\boldsymbol{C}$：$O(nDk+nmk+m^2k)$；更新$\boldsymbol{Z}$与$\alpha$均为$O(nk(D+m))$。整体迭代优化复杂度$O(n(Dk+mk+Dm))$，关于样本量$n$呈线性。迭代结束后对$\boldsymbol{Z}$做SVD并执行K-means，后处理开销$O(nm^2)$，同样线性于样本总数。综上本文算法实现线性复杂度不完全多视图聚类，具备极高运算效率。
+	
+	\section{实验}
+	\subsection{数据集}
+	本文在9个广泛使用的多视图基准数据集上开展实验，数据集详细信息如表3所示，分别为NGs、Caltech101-7、Caltech101-20、BDGP、Caltech101-all、NUSWIDE、MNIST、YoutubeFace。
+	\begin{itemize}
+		\item Caltech101-7、Caltech101-20：均为Caltech101图像数据集的子集；
+		\item BDGP：包含2500个果蝇胚胎样本，共5个类别；
+		\item NUSWIDE：用于目标识别的多视图数据集；
+		\item MNIST：手写数字数据集，包含数字0至9；
+		\item YoutubeFace：基于YouTube视频构建人脸数据集，共101499个样本。
+	\end{itemize}
+	上述数据集均可在项目开源地址下载。
+	
+	\begin{table}[htbp]
+		\centering
+		\caption{实验所用不完全多视图数据集信息}
+		\label{tab:dataset_info}
+		\resizebox{\textwidth}{!}{
+			\begin{tabular}{c|c|c|c|c}
+				数据集 & 样本总数 & 类别数 & 视图数 & 各视图特征维度 \\
+				\hline
+				NGs & 500 & 5 & 3 & 500/500/500 \\
+				Caltech101-7 & 1474 & 7 & 6 & 48/40/254/198/512/928 \\
+				Caltech101-20 & 2386 & 20 & 6 & 48/40/254/198/512/928 \\
+				BDGP & 2500 & 5 & 3 & 1000/500/250 \\
+				Caltech101-all & 9144 & 102 & 5 & 48/40/254/512/928 \\
+				NUSWIDE & 30000 & 31 & 5 & 65/226/145/74/129 \\
+				MNIST & 60000 & 10 & 3 & 342/1024/64 \\
+				YoutubeFace & 101499 & 31 & 5 & 64/512/64/647/838 \\
+			\end{tabular}
+		}
+	\end{table}
+	
+	\subsection{对比算法与实验设置}
+	本文选取当前主流先进不完全多视图聚类算法作为对比基线：
+	\begin{enumerate}
+		\item BSV（最优单视图谱聚类）：采用特征均值填充缺失样本后执行单视图谱聚类；
+		\item MIC：基于加权非负矩阵分解搭配$\ell_{2,1}$正则，利用全部不完备视图学习统一隐表征；
+		\item MKKM-IK：联合核填充与核k-means，适配不完备核矩阵场景；
+		\item DAIMC：基于半非负矩阵分解完成样本与基矩阵双重对齐，挖掘多视图一致信息；
+		\item APMC：基于锚点融合相似度矩阵，仅可处理两视图、三视图小规模数据；
+		\item UEAF：联合缺失样本推理与嵌入对齐，引入局部保持约束学习统一表征；
+		\item MKKM-IK-MKC：统一不完备核补全与多核k-means优化；
+		\item EEIMVC：联合低维基矩阵恢复与全局一致特征学习；
+		\item FLSD：自适应学习单视图隐表示与全局共享表征，引入灵活局部扩散结构。
+	\end{enumerate}
+	
+	数据缺失构造方式：随机选取$n_p$个同时存在于全部视图的配对样本；剩余$n-n_p$个样本随机生成缺失矩阵$\boldsymbol{H}$，约束$0<\sum_{i=1}^V h_{li}<V$，保证每个样本至少存在一个视图。配对比例$\epsilon=\frac{n_p}{n}$取值范围$0.1,0.2,\dots,0.9$，以此生成不同缺失程度的不完备多视图数据集。
+	
+	参数配置：所有对比算法均采用论文公开Matlab代码，超参按照原文献推荐范围调优；本文IMVC-CBG中平衡参数$\lambda$遍历$\{0.001,0.01,1,10\}$，锚点数量遍历$\{k,2k,3k,5k\}$网格搜索。每组实验重复20次，输出指标均值与标准差。
+	
+	评价指标：采用聚类精度ACC、归一化互信息NMI、纯度Purity、F分数四类通用聚类评价指标。
+	实验环境：Intel i9-10900X处理器、64G内存台式机，MATLAB 2020b(64位)。
+	
+	\begin{table}[htbp]
+		\centering
+		\caption{各主流IMVC算法空间、时间复杂度对比}
+		\label{tab:complex_compare}
+		\resizebox{\textwidth}{!}{
+			\begin{tabular}{c|c|c}
+				算法 & 内存开销 & 时间复杂度 \\
+				\hline
+				BSV & $vn^2$ & $O(n^3)$ \\
+				MIC & $vn^2+nd+nvk+vdk$ & $O(n^3+n^2dk)$ \\
+				MKKM-IK & $vn^2+vnk$ & $O(vn^3)$ \\
+				DAIMC & $vn^2+nd+nk+dk$ & $O(nd^3+ndk)$ \\
+				APMC & $nd+vnm+nk$ & $O(n^3+nmd+m^3)$ \\
+				UEAF & $vn^2+dn+nvk+dk$ & $O(n^3+dk^2)$ \\
+				MKKM-IK-MKC & $vn^2+vnk$ & $O(vn^3)$ \\
+				EEIMVC & $vn^2+vnk+vk^2$ & $O(nk^2+vk^3)$ \\
+				FLSD & $vn^2+dnk+nk$ & $O(nd^2)$ \\
+				本文IMVC-CBG & $mn+(d+m)k$ & $O(ndk+nmd+mdk)$ \\
+			\end{tabular}
+		}
+	\end{table}
+	
+	\subsection{实验结果分析}
+	
+	表4汇总了所有算法在各数据集上ACC、NMI、Purity、Fscore四项指标的均值与标准差，表格中“-”代表算法运行时超出内存限制。受篇幅限制，不同缺失比例下细分结果放置在补充材料中。表5记录各算法完整运行耗时，单位为秒。结合两张表格可得到如下结论：
+	\begin{enumerate}
+		\item 在绝大多数数据集上，本文IMVC-CBG在四项评价指标中均取得最优结果。以DAIMC作为对比基准，在NGs、Caltech101-7、Caltech101-20、BDGP、MNIST数据集上，本文ACC指标分别提升19.3\%、43.4\%、10.0\%、70.0\%、0.5\%，NMI、Purity、Fscore指标同样存在明显提升。
+		\item 对比BSV、MIC、MKKM-IK、DAIMC、UEAF、MKKM-IK-MKC、EEIMVC、FLSD等基于子空间的不完全多视图算法，本文二分图框架同时具备有效性与高效性，更适合处理大规模不完全多视图数据。
+		\item 在NGs、Caltech101-7、Caltech101-20、BDGP、Caltech101-all数据集上，IMVC-CBG的运行时间远低于其他对比算法，验证了本文方法的计算效率。尤为关键的是，仅本文算法能够处理YoutubeFace十万级样本数据集，其余所有基线算法均会触发内存溢出。
+	\end{enumerate}
+	\begin{table}[htbp]
+		\centering
+		\caption{不同算法在基准数据集上ACC、NMI、Purity、Fscore汇总结果（均值±标准差），“-”代表超出内存限制}
+		\label{tab:all_metric}
+		\resizebox{\textwidth}{!}{
+			\begin{tabular}{lcccccccccc}
+				指标 & BSV & MIC & MKKM-IK & DAIMC & APMC & UEAF & MKKM-IK-MKC & EEIMVC & FLSD & 本文IMVC-CBG \\
+				\hline
+				\multicolumn{11}{c}{ACC(\%)} \\
+				NGs & 41.13±2.03 & 20.92±0.46 & 79.63±0.09 & 74.53±9.27 & 89.41±0.01 & 89.49±0.03 & 49.87±0.13 & 77.84±0.12 & 84.19±0.03 & 88.95±0.02 \\
+				Caltech101-7 & 54.63±0.07 & 37.33±1.97 & 38.08±0.33 & 42.10±3.72 & - & 40.65±0.34 & 43.64±2.02 & 40.1±0.67 & 55.08±0.22 & 60.40±0.88 \\
+				Caltech101-20 & 39.16±0.35 & 26.53±1.55 & 32.70±1.37 & 45.68±2.10 & - & 39.55±1.54 & 31.95±1.78 & 41.59±1.69 & 41.78±1.18 & 50.25±2.61 \\
+				BDGP & 34.96±1.06 & 25.37±0.61 & 32.17±0.24 & 28.12±0.05 & 28.12±0.01 & 44.88±0.02 & 40.77±0.20 & 44.00±0.05 & 42.96±0.03 & 47.81±0.12 \\
+				Caltech101-all & 10.95±0.26 & 12.65±0.45 & 19.54±0.72 & - & - & 17.28±0.46 & 15.45±0.53 & 23.07±0.77 & 15.73±0.46 & 24.23±1.04 \\
+				NUSWIDE & 12.05±0.03 & - & - & 13.79±0.37 & - & - & - & 12.73±0.16 & - & 12.53±0.11 \\
+				MNIST & - & - & - & 97.57±0.31 & - & - & - & - & - & 98.10±0.06 \\
+				YoutubeFace & - & - & - & - & - & - & - & - & - & 22.96±2.83 \\
+				\hline
+				\multicolumn{11}{c}{NMI(\%)} \\
+				NGs & 20.24±1.37 & 2.37±0.49 & 63.16±0.11 & 59.97±6.48 & 73.36±0.03 & 73.6±0.08 & 32.76±0.11 & 57.23±0.18 & 64.22±0.04 & 73.05±0.06 \\
+				Caltech101-7 & 15.93±0.60 & 24.8±1.13 & 31.32±0.25 & 45.45±2.12 & - & 39.98±0.22 & 31.26±0.53 & 42.96±0.33 & 37.20±0.35 & 43.58±0.58 \\
+				Caltech101-20 & 25.26±0.66 & 30.02±1.31 & 40.18±0.88 & 55.56±1.18 & - & 50.37±0.84 & 37.39±1.16 & 55.17±0.82 & 50.90±0.7 & 52.92±1.12 \\
+				BDGP & 12.88±0.94 & 4.47±0.70 & 7.41±0.16 & 8.68±0.01 & 8.68±0.01 & 23.77±0.04 & 16.35±0.13 & 19.91±0.09 & 18.95±0.06 & 22.39±0.09 \\
+				Caltech101-all & 21.16±0.26 & 28.7±0.33 & 38.09±0.37 & - & - & 35.87±0.21 & 33.38±0.31 & 43.74±0.30 & 34.18±0.21 & 39.64±0.51 \\
+				NUSWIDE & 2.68±0.03 & - & - & 11.84±0.36 & - & - & - & 10.31±0.16 & - & 10.42±0.03 \\
+				MNIST & - & - & - & 93.89±0.53 & - & - & - & - & - & 94.94±0.13 \\
+				YoutubeFace & - & - & - & - & - & - & - & - & - & 14.12±1.52 \\
+				\hline
+				\multicolumn{11}{c}{Purity(\%)} \\
+				NGs & 43.15±1.51 & 21.3±0.42 & 79.63±0.09 & 75.56±9.27 & 89.41±0.01 & 89.49±0.03 & 50.57±0.10 & 77.84±0.12 & 84.19±0.03 & 88.95±0.02 \\
+				Caltech101-7 & 64.7±0.61 & 71.58±1.24 & 76.36±0.20 & 81.12±1.08 & - & 80.91±0.10 & 77.52±0.57 & 80.6±0.25 & 80.03±0.27 & 80.96±0.08 \\
+				Caltech101-20 & 47.78±0.72 & 54.31±1.2 & 62.66±1.01 & 74.92±0.93 & - & 70.23±0.83 & 60.33±1.42 & 74.75±0.74 & 71.08±0.63 & 70.3±0.87 \\
+				BDGP & 36.75±0.89 & 25.67±0.59 & 33.42±0.18 & 28.46±0.01 & 28.46±0.01 & 45.92±0.01 & 41.1±0.13 & 46.4±0.05 & 44.41±0.03 & 48.2±0.10 \\
+				Caltech101-all & 17.88±0.22 & 27.27±0.46 & 36.26±0.53 & - & - & 34.02±0.33 & 30.9±0.44 & 39.16±0.42 & 32.54±0.32 & 37.84±0.49 \\
+				NUSWIDE & 13.72±0.04 & - & - & 23.41±0.63 & - & - & - & 21.83±0.21 & - & 22.17±0.19 \\
+				MNIST & - & - & - & 97.57±0.31 & - & - & - & - & - & 98.1±0.16 \\
+				YoutubeFace & - & - & - & - & - & - & - & - & - & 27.11±0.39 \\
+				\hline
+				\multicolumn{11}{c}{Fscore(\%)} \\
+				NGs & 32.39±1.08 & 32.9±0.19 & 68.72±0.07 & 64.83±7.49 & 80.28±0.02 & 80.55±0.06 & 42.28±0.09 & 63.75±0.14 & 71.8±0.05 & 79.49±0.03 \\
+				Caltech101-7 & 56.03±0.02 & 37.74±1.35 & 39.57±0.28 & 49.44±2.93 & - & 44.48±0.19 & 43.6±1.66 & 44.65±0.34 & 55.63±0.03 & 59.28±0.98 \\
+				Caltech101-20 & 32.34±0.32 & 23.78±1.38 & 25.63±0.91 & 40.34±2.41 & - & 36.11±1.83 & 26.82±1.55 & 35.22±1.32 & 38.07±1.61 & 44.38±2.94 \\
+				BDGP & 28.76±0.61 & 29.88±0.06 & 25.25±0.08 & 31.21±0.06 & 31.21±0.04 & 33.69±0.03 & 30.15±0.10 & 32.93±0.04 & 34.29±0.01 & 35.76±0.06 \\
+				Caltech101-all & 6.02±0.07 & 9.19±0.41 & 13.53±0.62 & - & - & 12.80±0.53 & 10.66±0.52 & 16.37±0.83 & 11.96±0.49 & 15.97±1.13 \\
+				NUSWIDE & 10.95±0.00 & - & - & 8.58±0.19 & - & - & - & 7.81±0.08 & - & 7.70±0.03 \\
+				MNIST & - & - & - & 95.28±0.57 & - & - & - & - & - & 96.29±0.28 \\
+				YoutubeFace & - & - & - & - & - & - & - & - & - & 15.77±0.49 \\
+			\end{tabular}
+		}
+	\end{table}
+	\begin{table}[htbp]
+		\centering
+		\caption{各算法在基准数据集上运行耗时（单位：秒），“-”代表超出内存限制}
+		\label{tab:time_cost}
+		\resizebox{\textwidth}{!}{
+			\begin{tabular}{lccccccccccc}
+				数据集 & 样本量 & BSV & MIC & MKKM-IK & DAIMC & APMC & UEAF & MKKM-IK-MKC & EEIMVC & FLSD & 本文IMVC-CBG \\
+				\hline
+				NGs & 500 & 0.06 & 143.83 & 0.50 & 42.50 & 0.18 & 2.25 & 1.36 & 0.14 & 3.30 & 1.31 \\
+				Caltech101-7 & 1474 & 0.50 & 1298.58 & 14.47 & 38.05 & - & 7.22 & 32.95 & 1.20 & 18.39 & 2.59 \\
+				Caltech101-20 & 2386 & 2.21 & 2847.34 & 81.01 & 69.77 & - & 26.63 & 126.15 & 3.96 & 54.04 & 5.28 \\
+				BDGP & 2500 & 0.92 & 1146.74 & 34.53 & 25.46 & 18.46 & 39.76 & 42.43 & 1.30 & 32.41 & 2.73 \\
+				Caltech101-all & 9144 & 160.38 & 30672.67 & 1961.33 & - & - & 923.26 & 3507.48 & 111.25 & 1216.41 & 46.40 \\
+				NUSWIDE & 30000 & 8281.38 & - & - & 1667.67 & - & - & - & 1872.44 & - & 22.43 \\
+				MNIST & 60000 & - & - & - & 5588.82 & - & - & - & - & - & 549.08 \\
+				YoutubeFace & 101499 & - & - & - & - & - & - & - & - & - & 1168.35 \\
+			\end{tabular}
+		}
+	\end{table}
+	\subsection{定性实验分析}
+	图3展示不同样本缺失比例下各算法ACC指标变化曲线。可以观察到：随着样本缺失比例升高，所有算法聚类性能均出现下滑；但在任意缺失比例下，本文IMVC-CBG始终保持最优ACC精度，证明该算法对高缺失程度数据具备良好鲁棒性。受篇幅限制，NMI、Purity、Fscore其余指标变化曲线放置于补充材料。
+	\begin{figure}[H]
+		\centering
+		\includegraphics[width=0.6\textwidth]{3.PNG}
+		\caption{各数据集在不同样本缺失比例下的ACC指标曲线。随着缺失比例提升所有算法性能下降，本文IMVC-CBG在任意缺失程度下均保持最优精度；YoutubeFace仅本文算法可运行故未展示。NMI、Purity、Fscore曲线见补充材料。}
+		\label{fig:acc_curve}
+	\end{figure}
+	\subsection{参数敏感性与收敛性实验}
+	为分析超参数对模型性能的影响，本文在Caltech101-all、MNIST数据集上开展参数实验，分别遍历平衡系数$\lambda$与锚点数量，结果如图5所示。在锚点数量固定时，聚类指标受$\lambda$变化的影响很小，模型调参难度低。
+	根据文献[1]的理论结论，本文交替优化算法能够保证收敛至局部最优解。图4给出三组数据集目标函数下降曲线，迭代过程中目标值单调递减，直观验证了IMVC-CBG的收敛特性。
+	\begin{figure}[H]
+		\centering
+		\includegraphics[width=0.6\textwidth]{5.PNG}
+		\caption{平衡系数$\lambda$与锚点数量的参数敏感性实验结果。固定锚点数量时，聚类效果受$\lambda$波动影响很小。}
+		\label{fig:param_sensitivity}
+	\end{figure}
+\section{结论}
+本文提出一种基于共识二分图融合的不完全多视图聚类算法IMVC-CBG。与现有不完全多视图聚类方法不同，该框架可以灵活处理任意形式的视图缺失，适配大规模聚类任务。本文首次将二分图结构引入不完全多视图聚类领域以解决大规模数据场景问题。未来工作将探究不同锚点采样策略对聚类效果带来的影响。
+
+\section{致谢}
+本研究得到国家重点研发计划2020AAA0107100、国家自然科学基金（项目编号61922088、61773392、62006237、61976196）资助。
+
+	\begin{thebibliography}{50}
+		\bibitem[1] James C. Bezdek and Richard J. Hathaway. Convergence of alternating optimization[J]. Neural, Parallel Sci. Comput., 2003, 11(4):351–368.
+		\bibitem[2] Xiao Cai, Feiping Nie, Heng Huang. Multi-view kmeans clustering[C]//IJCAI, 2013.
+		\bibitem[3] Xiaochun Cao, Changqing Zhang, Huazhu Fu, et al. Diversity-induced multi-view subspace clustering[C]//CVPR, 2015:586–594.
+		\bibitem[4] Mehmet Gönen, Adam A Margolin. Localized data fusion for kernel k-means[C]//NIPS, 2014:1305–1313.
+		\bibitem[5] Jun Guo, Jiahui Ye. Anchors bring ease: An embarrassingly simple approach to partial multi-view clustering[C]//AAAI, 2019:118–125.
+		\bibitem[6] Menglei Hu, Songcan Chen. Doubly aligned incomplete multi-view clustering[C]//IJCAI, 2018:2262–2268.
+		\bibitem[7] Zhao Kang, Wangtao Zhou, Zhitong Zhao, et al. Large-scale multi-view subspace clustering in linear time[C]//AAAI, 2020:4412–4419.
+		\bibitem[8] Abhishek Kumar, Piyush Rai, Hal Daume. Co-regularized multi-view spectral clustering[C]//NIPS, 2011:1413–1421.
+		\bibitem[9] Shao-Yuan Li, Yuan Jiang, Zhi-Hua Zhou. Partial multi-view clustering[C]//AAAI, 2014.
+		\bibitem[10] Xuelong Li, Han Zhang, Rong Wang, et al. Multi-view clustering: A scalable and parameter-free bipartite graph fusion method[J]. TPAMI, 2020.
+		\bibitem[11] Yeqing Li, Feiping Nie, Heng Huang, et al. Large-scale multi-view spectral clustering via bipartite graph[C]//AAAI, 2015.
+		\bibitem[12] Weixuan Liang, Sihang Zhou, Jian Xiong, et al. Multiview spectral clustering with high-order optimal neighborhood laplacian matrix[J]. TKDE, 2020.
+		\bibitem[13] Yijie Lin, Yuanbiao Gou, Zitao Liu, et al. Completer: Incomplete multi-view clustering via contrastive prediction[C]//CVPR, 2021:11174–11183.
+		\bibitem[14] Bao-Yu Liu, Ling Huang, Chang-Dong Wang, et al. Multi-view consensus proximity learning for clustering[J]. TKDE, 2020.
+		\bibitem[15] Jiyuan Liu, Xinwang Liu, Yi Zhang, et al. Self-representation subspace clustering for incomplete multi-view data[C]//ACM MM, 2021:2726–2734.
+		\bibitem[16] Wei Liu, Junfeng He, Shih-Fu Chang. Large graph construction for scalable semi-supervised learning[C]//ICML, 2010.
+		\bibitem[17] Xinwang Liu, Yong Dou, Jianping Yin, et al. Multiple kernel k-means clustering with matrix-induced regularization[C]//AAAI, 2016:1888–1894.
+		\bibitem[18] Xinwang Liu, Miaomiao Li, Chang Tang, et al. Efficient and effective regularized incomplete multi-view clustering[J]. TPAMI, 2020.
+		\bibitem[19] Xinwang Liu, Sihang Zhou, Yueqing Wang, et al. Optimal neighborhood kernel clustering with multiple kernels[C]//AAAI, 2017.
+		\bibitem[20] Xinwang Liu, Xinzhong Zhu, Miaomiao Li, et al. Late fusion incomplete multi-view clustering[J]. TPAMI, 2018, 41(10):2410–2423.
+		\bibitem[21] Xinwang Liu, Xinzhong Zhu, Miaomiao Li, et al. Multiple kernel k-means with incomplete kernels[J]. TPAMI, 2019, 42(5):1191–1204.
+		\bibitem[22] Xinwang Liu, Xinzhong Zhu, Miaomiao Li, et al. Multiple kernel k-means with incomplete kernels[J]. TPAMI, 2020, 42(5):1191–1204.
+		\bibitem[23] Andrew Y Ng, Michael I Jordan, Yair Weiss. On spectral clustering[C]//NIPS, 2002:849–856.
+		\bibitem[24] Feiping Nie, Guohao Cai, Jing Li, et al. Autoweighted multi-view learning for image clustering[J]. TIP, 2017, 27(3):1501–1511.
+		\bibitem[25] Feiping Nie, Jing Li, Xuelong Li. Self-weighted multiview clustering with multiple graphs[C]//IJCAI, 2017:2564–2570.
+		\bibitem[26] Weixiang Shao, Lifang He, S Yu Philip. Multiple incomplete views clustering via weighted nonnegative matrix factorization with $\ell_{2,1}$ regularization[C]//ECML PKDD, 2015:318–334.
+		\bibitem[27] S. Shi, F. Nie, R. Wang, et al. Fast multi-view clustering via prototype graph[J]. TKDE, 2021.
+		\bibitem[28] Mengjing Sun, Siwei Wang, Pei Zhang, et al. Projective multiple kernel subspace clustering[J]. TMM, 2021.
+		\bibitem[29] Mengjing Sun, Pei Zhang, Siwei Wang, et al. Scalable multi-view subspace clustering with unified anchors[C]//ACM MM, 2021:3528–3536.
+		\bibitem[30] Chang-Dong Wang, Jian-Huang Lai, S Yu Philip. Multiview clustering based on belief propagation[J]. TKDE, 2015, 28(4):1007–1021.
+		\bibitem[31] Qianqian Wang, Zhengming Ding, Zhiqiang Tao, et al. Partial multi-view clustering via consistent gan[C]//ICDM, 2018:1290–1295.
+		\bibitem[32] Qianqian Wang, Zhengming Ding, Zhiqiang Tao, et al. Generative partial multi-view clustering with adaptive fusion and cycle consistency[J]. TIP, 2021, 30:1771–1783.
+		\bibitem[33] Siwei Wang, Xinwang Liu, Li Liu, et al. Late fusion multiple kernel clustering with proxy graph refinement[J]. TNNLS, 2021.
+		\bibitem[34] Siwei Wang, Xinwang Liu, En Zhu, et al. Multi-view clustering via late fusion alignment maximization[C]//IJCAI, 2019:3778–3784.
+		\bibitem[35] Siwei Wang, Xinwang Liu, Xinzhong Zhu, et al. Fast parameter-free multiview subspace clustering with consensus anchor guidance[J]. TIP, 2022, 31:556–568.
+		\bibitem[36] Jie Wen, Yong Xu, Hong Liu. Incomplete multiview spectral clustering with adaptive graph learning[J]. TCYB, 2020, 50(4):1418–1429.
+		\bibitem[37] Jie Wen, Zheng Zhang, Yong Xu, et al. Unified embedding alignment with missing views inferring[C]//AAAI, 2019:5393–5400.
+		\bibitem[38] Jie Wen, Zheng Zhang, Yong Xu, et al. Cdimc-net: Cognitive deep incomplete multi-view clustering network[C]//IJCAI, 2020:3230–3236.
+		\bibitem[39] Jie Wen, Zheng Zhang, Zhao Zhang, et al. Generalized incomplete multiview clustering with flexible locality structure diffusion[J]. TCYB, 2021, 51(1):101–114.
+		\bibitem[40] Jie Wen, Zheng Zhang, Zhao Zhang, et al. Dimc-net: Deep incomplete multi-view clustering network[C]//ACM MM, 2020:3753–3761.
+		\bibitem[41] Cai Xu, Ziyu Guan, Wei Zhao, et al. Adversarial incomplete multi-view clustering[C]//IJCAI, 2019:3933–3939.
+		\bibitem[42] Jinglin Xu, Junwei Han, Feiping Nie, et al. Re-weighted discriminatively embedded k-means for multiview clustering[J]. TIP, 2017, 26(6):3016–3027.
+		\bibitem[43] Shi Yu, Leon Tranchevent, Xinhai Liu, et al. Optimized data fusion for kernel k-means clustering[J]. TPAMI, 2012, 34(5):1031–1039.
+		\bibitem[44] Kun Zhan, Feiping Nie, Jing Wang, et al. Multiview consensus graph clustering[J]. TIP, 2018, 28(3):1261–1270.
+		\bibitem[45] Changqing Zhang, Zongbo Han, Yajie Cui, et al. Cpm-nets: cross partial multi-view networks[C]//NeurIPS, 2019:559–569.
+		\bibitem[46] P. Zhang, X. Liu, J. Xiong, et al. Consensus one-step multi-view subspace clustering[J]. TKDE, 2020.
+		\bibitem[47] Pei Zhang, Siwei Wang, Jingtao Hu, et al. Adaptive weighted graph fusion incomplete multi-view subspace clustering[J]. Sensors, 2020, 20(20):5755.
+		\bibitem[48] Zheng Zhang, Li Liu, Fumin Shen, et al. Binary multi-view clustering[J]. TPAMI, 2018, 41(7):1774–1782.
+		\bibitem[49] Handong Zhao, Hongfu Liu, Yun Fu. Incomplete multimodal visual data grouping[C]//IJCAI, 2016:2392–2398.
+		\bibitem[50] Xiaofeng Zhu, Shichao Zhang, Wei He, et al. One-step multi-view spectral clustering[J]. TKDE, 2018, 31(10):2022–2034.
+	\end{thebibliography}
+
+\end{document}

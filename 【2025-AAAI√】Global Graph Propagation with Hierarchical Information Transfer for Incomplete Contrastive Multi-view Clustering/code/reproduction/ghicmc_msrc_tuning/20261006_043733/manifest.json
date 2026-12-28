@@ -1,0 +1,118 @@
+{
+  "candidates": [
+    {
+      "epochs": 400,
+      "lr": 0.0003,
+      "neighbors": 10,
+      "cluster_weight": 10,
+      "structure_weight": 10,
+      "temperature": 0.5,
+      "width": 256,
+      "latent_dim": 64,
+      "normalization": "visible_minmax"
+    },
+    {
+      "epochs": 400,
+      "lr": 0.001,
+      "neighbors": 10,
+      "cluster_weight": 10,
+      "structure_weight": 10,
+      "temperature": 0.5,
+      "width": 256,
+      "latent_dim": 64,
+      "normalization": "visible_minmax"
+    },
+    {
+      "epochs": 400,
+      "lr": 0.0001,
+      "neighbors": 10,
+      "cluster_weight": 10,
+      "structure_weight": 10,
+      "temperature": 0.5,
+      "width": 256,
+      "latent_dim": 64,
+      "normalization": "visible_minmax"
+    },
+    {
+      "epochs": 400,
+      "lr": 0.0003,
+      "neighbors": 5,
+      "cluster_weight": 10,
+      "structure_weight": 10,
+      "temperature": 0.5,
+      "width": 256,
+      "latent_dim": 64,
+      "normalization": "visible_minmax"
+    },
+    {
+      "epochs": 400,
+      "lr": 0.0003,
+      "neighbors": 20,
+      "cluster_weight": 10,
+      "structure_weight": 10,
+      "temperature": 0.5,
+      "width": 256,
+      "latent_dim": 64,
+      "normalization": "visible_minmax"
+    },
+    {
+      "epochs": 400,
+      "lr": 0.0003,
+      "neighbors": 10,
+      "cluster_weight": 1,
+      "structure_weight": 10,
+      "temperature": 0.5,
+      "width": 256,
+      "latent_dim": 64,
+      "normalization": "visible_minmax"
+    },
+    {
+      "epochs": 400,
+      "lr": 0.0003,
+      "neighbors": 10,
+      "cluster_weight": 50,
+      "structure_weight": 10,
+      "temperature": 0.5,
+      "width": 256,
+      "latent_dim": 64,
+      "normalization": "visible_minmax"
+    },
+    {
+      "epochs": 400,
+      "lr": 0.0003,
+      "neighbors": 10,
+      "cluster_weight": 10,
+      "structure_weight": 1,
+      "temperature": 0.5,
+      "width": 256,
+      "latent_dim": 64,
+      "normalization": "visible_minmax"
+    },
+    {
+      "epochs": 400,
+      "lr": 0.0003,
+      "neighbors": 10,
+      "cluster_weight": 10,
+      "structure_weight": 10,
+      "temperature": 1,
+      "width": 256,
+      "latent_dim": 64,
+      "normalization": "visible_minmax"
+    },
+    {
+      "epochs": 400,
+      "lr": 0.001,
+      "neighbors": 10,
+      "cluster_weight": 10,
+      "structure_weight": 10,
+      "temperature": 0.5,
+      "width": 256,
+      "latent_dim": 64,
+      "normalization": "shared_l2"
+    }
+  ],
+  "selection_uses_labels": true,
+  "protocol": "screen on mask 0; validate top three on masks 0/1/2, network seeds36/37/38; final epoch only",
+  "missing_rate": 0.5,
+  "baseline_ACC": 0.553968253968254
+}

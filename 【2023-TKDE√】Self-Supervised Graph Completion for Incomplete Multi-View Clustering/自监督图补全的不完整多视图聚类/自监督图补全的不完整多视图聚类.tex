@@ -1,0 +1,687 @@
+% !TEX program = xelatex
+% Chinese translation of "Self-Supervised Graph Completion for Incomplete Multi-View Clustering"
+% Cheng Liu, Si Wu, Rui Li, Dazhi Jiang, Hau-San Wong, IEEE TKDE 35(9), Sept 2023, pp. 9394-9407.
+% DOI: 10.1109/TKDE.2023.3238416
+\documentclass[UTF8,twocolumn]{ctexart}
+\usepackage[a4paper,margin=2.5cm]{geometry}
+\usepackage{amsmath,amssymb,amsfonts,amsthm,mathtools}
+\usepackage{graphicx}
+\usepackage{adjustbox}
+\usepackage{booktabs,array,multirow,tabularx}
+\newcolumntype{Y}{>{\centering\arraybackslash}X}
+\usepackage{algorithm}
+\usepackage{algorithmicx}
+\usepackage{algpseudocode}
+\usepackage[normalem]{ulem}
+\usepackage{float}
+\usepackage{rotating}
+\usepackage[hidelinks]{hyperref}
+
+\graphicspath{{images/}}
+
+\setlength\emergencystretch{6em}
+
+\newcommand{\fitmath}[1]{\adjustbox{max width=\linewidth,center}{$\displaystyle #1$}}
+\newcommand{\fitrow}[1]{\fitmath{\begin{aligned}#1\end{aligned}}}
+
+\newtheorem{definition}{定义}
+\newtheorem{theorem}{定理}
+\newtheorem{proposition}{命题}
+\newtheorem{corollary}{推论}
+\newtheorem{lemma}{引理}
+\newtheorem{assumption}{假设}
+\theoremstyle{remark}
+\newtheorem*{remark}{注}
+
+\title{自监督图补全的不完整多视图聚类}
+\author{Cheng Liu，Si Wu，Rui Li，Dazhi Jiang，Hau-San Wong}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+不完整多视图聚类（Incomplete Multi-View Clustering, IMVC）极具挑战性，因为它需要在数据不完整的条件下充分挖掘互补信息与一致性信息。现有大多数方法试图在实例（instance）层面克服不完整性。本文从新的视角提出一种促进不完整多视图聚类的方法。具体而言，我们将缺失实例问题转化为不完整视图的相似图补全问题，并提出一种自监督多视图图补全算法来推断相应的缺失条目。进一步地，通过引入受约束的特征学习，所推断的图可以自然地用于表示学习。我们从理论上证明，所提出的特征学习过程通过对所学相似图进行编码，实际上执行了一个自回归（Auto-Regressive）滤波函数，能够为聚类任务生成具有判别性的表示。与当前最先进方法的广泛实验对比验证了所提出方法的有效性。
+\end{abstract}
+
+\noindent\textbf{关键词（Index Terms）：}不完整多视图聚类，自监督图补全。
+
+\section{引言}
+\label{sec:intro}
+
+现实世界中的数据通常由多个视图描述，大量研究从经验上表明，利用不同视图的一致性与互补性能够带来性能提升\cite{ref1,ref2,ref3}。这些方法的成功高度依赖于一个理想假设：每个样本在所有视图上均可用。然而在现实中，这一假设往往不成立，因为在数据采集过程中某些视图中可能缺失部分实例，从而导致多视图数据的不完整性\cite{ref4}。带有缺失视图的数据使得直接针对多个视图建模变得困难。因此，开发一种能够在数据不完整条件下有效利用多视图数据的方法至关重要。为此，近年来已提出若干不完整多视图聚类（IMVC）方法。代表性工作基于矩阵分解\cite{ref4,ref5,ref6}，在不完整数据上学习共享子空间。另一类有效策略通过引入误差矩阵\cite{ref7}或采用生成对抗网络（GAN）\cite{ref8}直接推断缺失样本。然而，这些方法中的大多数仍然仅依赖一致性结构，当不完整程度较高时便显得不足。直观上，若补充来自视图特有内在结构的外部信息，可将其作为互补信息，从而进一步提升性能。此外，自监督方法在聚类任务中已取得显著成效\cite{ref9,ref10}，因此利用自监督信息服务于 IMVC 是有益的。
+
+为此，我们从图补全的视角为解决不完整多视图数据挑战提供一种新思路。如图~\ref{fig:fig1} 所示，不同于在实例层面处理缺失数据问题，我们利用图来刻画样本之间的相似性，从而将该问题重新表述为相似值缺失问题。据此，我们提出一种自监督图推断方法来解决不完整视图中相似值缺失的问题。该方法背后的思想是：不同视图的图反映了实例之间的内在结构，在结合所有视图间一致性信息的同时，可作为推断不完整图的有效互补。具体地，我们引入低秩约束与跨视图自监督正则化，二者分别有助于揭示视图特有结构与全局一致性结构，以此对图补全进行正则化。通过这种方式，相关缺失条目可以通过所提出的正则化图补全过程得到有效推断。我们以自监督方式，利用所推断图的割向量（min-cut vector）施加统一的自监督正则化来监督图补全，进而将图中推断出的相似权重控制在期望的簇结构之内。进一步地，通过引入受约束的特征学习（利用相似原型以及由融合损失诱导的特征），所推断的图可用于特征学习。我们从理论上证明，该特征学习过程执行了一个低通图卷积滤波函数\cite{ref11}，通过对所学相似图进行编码，可为聚类生成具有判别性的特征。图滤波器是另一种通过保持图结构来进行特征学习的方式，能够为聚类产生判别性特征。此外，如图~\ref{fig:fig2} 所示，图补全与特征学习高度相关，二者可协同促进，最终带来更优的聚类性能。
+
+本文的主要贡献如下：
+\begin{itemize}
+  \item 我们提出了一种面向 IMVC 的自监督图推断方法，为不完整多视图学习这一富有挑战性的领域提供了新视角。
+  \item 我们证明了与之相关的特征学习过程本质上是一个图滤波问题，并且通过所导出的图卷积滤波器可以获得具有判别性的特征。
+  \item 我们通过实验验证了所提出方法在 IMVC 任务中的有效性。
+  \item 我们进一步展示了该新框架在癌症亚型识别任务中的有效性，表明本方法能够为癌症亚型划分识别出具有生物学意义的簇。
+\end{itemize}
+
+本文其余部分组织如下：第~\ref{sec:related} 节回顾相关的不完整多视图聚类方法；第~\ref{sec:method} 节提出面向不完整多视图聚类的自监督图补全方法及其优化算法；第~\ref{sec:exp} 节在若干真实世界不完整多视图数据上给出实验研究及详细的模型分析；第~\ref{sec:cancer} 节进一步将所提出方法应用于不完整数据条件下的癌症亚型识别；最后，第~\ref{sec:conclusion} 节给出结论。
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.75\linewidth]{fig1.png}
+\caption{所提出图补全方法的一个示例。左：某些实例在特定视图中可能缺失。右：不同于在实例层面直接处理不完整性问题，缺失数据问题可被转化为不完整相似图的缺失条目问题。}
+\label{fig:fig1}
+\end{figure}
+
+\begin{figure*}[!htbp]
+\centering
+\includegraphics[width=0.75\linewidth]{fig2.png}
+\caption{所提出方法概览。包含三个关键学习目标：特征学习、图学习与自监督图补全，它们可以以协同方式相互促进。具体而言，图补全可在图学习与特征学习的基础上于不完整图上进行（绿色实线），而由此推断得到的图又可反过来用于特征学习（紫色虚线）。此外，红色虚线表示传递所推断图的最小割向量以监督图补全。}
+\label{fig:fig2}
+\end{figure*}
+
+\section{相关工作}
+\label{sec:related}
+
+本节简要回顾相关的 IMVC 方法。IMVC 旨在数据不完整的情况下提升聚类结果。一类代表性策略是基于矩阵分解从未完整数据中提取共享子空间。其中，开创性工作部分多视图聚类（PVC）\cite{ref4}通过矩阵分解直接为完整实例计算公共潜在表示，并为不完整样本计算视图特有的潜在表示。沿着这一思路，若干基于矩阵分解的不完整多视图聚类方法被相继提出。例如，文献\cite{ref12}利用图正则化非负矩阵分解改进 PVC。此外，双重对齐不完整多视图聚类（DAIMC）\cite{ref13}采用加权半非负矩阵分解，基于 $\ell_{2,1}$ 正则化回归提取公共表示。
+
+另一类代表性不完整多视图聚类策略是推断缺失样本。例如，统一嵌入对齐框架（UEAF）\cite{ref7}运用误差矩阵与反向图正则化来补全缺失数据并同时捕获公共结构。进一步地，文献\cite{ref14}同时学习多视图相似图并恢复缺失实例，并通过张量约束挖掘多视图的高阶相关性。文献\cite{ref15}提出一种子空间聚类方法，通过同时执行数据填补与自表示学习来克服数据不完整性。受生成对抗网络（GAN）\cite{ref16}启发，Wang 等人\cite{ref8}提出一种生成式部分多视图聚类方法，利用 GAN 模型填补不完整数据。近期，Lin 等人\cite{ref17}提出统一一致性学习与数据恢复的不完整多视图聚类框架，并进一步提出通用的不完整多视图表示学习方法\cite{ref18}。
+
+与上述方法相比，我们从图补全视角为解决不完整多视图数据这一难题提供了新策略。我们首先将数据缺失问题转化为相似图补全问题，并通过多视图半监督图补全加以有效求解。此外，在所提出的统一框架中，特征学习可表述为图滤波问题，因而图补全有益于判别性特征学习。尽管已有若干基于图的 IMVC 方法\cite{ref19,ref20,ref21,ref22}能够通过补全相似图来处理不完整多视图数据，但它们或仅以可用权重的平均值估计缺失相似权重，或忽略了特征学习与自监督信息。
+
+\section{方法}
+\label{sec:method}
+
+\subsection{模型}
+
+\noindent\textbf{问题定义：}设多视图数据矩阵为 $X=\{X^1,X^2,\ldots,X^n\}$，包含 $n$ 个实例。每个样本 $X_i=[X_i^1,X_i^2,\ldots,X_i^m]\in\mathbb{R}^{1\times d}$ 采集自 $m$ 个视图，其中 $X_i^k\in\mathbb{R}^{1\times d_k}$ 表示第 $k$ 个视图中的第 $i$ 个样本，$\sum_{k=1}^{m}d_k$ 为特征维度 $d$。对于 IMVC 问题，实例 $X_i$ 的某些视图在特定视图中可能不可用（若第 $i$ 个样本在第 $k$ 个视图中不可用，我们将 $X_i^k$ 的元素设为 $0$ 或 NaN）。此处，我们定义一个有序索引集 $\omega^k\in\mathbb{R}^{n_k}$（$n_k\leq n$ 为第 $k$ 个视图中完整样本的数量）来指示每个视图中样本是否被采样。例如，$\omega^k=[1,4,5,\ldots,n]$ 表示第 $1$、$4$、$5$ 个样本在第 $k$ 个视图中被采样。
+
+\noindent\textbf{自监督多视图图补全：}本文提出自监督图补全以推断不完整视图的缺失信息。具体地，我们首先基于特征表示为每个视图学习视图特有的图，并旨在同时进行图学习与特征学习。对于每个视图（$k=1,2,\ldots,m$），相关表述定义如下：
+\begin{equation}
+\label{eq:c1}
+\fitmath{\min_{\mathbf{Q}^k,\mathbf{U}^k}\ \sum_{i\in\omega^k}\left\|\mathbf{U}_i^k-\mathbf{X}_i^k\right\|_2^2+\alpha\sum_{i\in\omega^k}\sum_{j\in\omega^k}\left\|\mathbf{U}_i^k-\mathbf{U}_j^k\right\|_2^2\mathbf{Q}_{i,j}^k+\mu\left\|\mathbf{Q}^k\right\|_F^2}
+\tag{1}
+\end{equation}
+\begin{equation}
+\noindent\text{s.t.}\quad \sum_{j\in\omega^k,j\neq i}\mathbf{Q}_{i,j}^k=1;\quad 0\leq\mathbf{Q}_{i,j}^k\leq 1;\quad \text{for } i\in\omega^k.
+\tag{1}
+\end{equation}
+其中 $\mathbf{U}^k$ 是 $\mathbf{X}^k$ 的特征表示。虽然式~\eqref{eq:c1} 可以从观测样本（集合 $\omega^k$ 中）为特定视图获得相似图 $\mathbf{Q}^k$，但 $\mathbf{Q}^k$ 是不完整的：它未能从缺失样本估计相似权重，因而在该设定下相应的相似权重是缺失的。因此，所提出方法的关键挑战在于如何基于不完整图 $\mathbf{Q}^k$ 推断缺失信息。为克服这一挑战，我们提出一种自监督图补全框架来为每个视图（$k=1,2,\ldots,m$）推断缺失信息：
+\begin{equation}
+\label{eq:c2}
+\fitmath{\begin{aligned}
+\min_{\mathbf{A}^k,\mathbf{Q}^k,\mathbf{U}^k}\quad &
+\sum_{i\in\omega^k}\left\|\mathbf{U}_i^k-\mathbf{X}_i^k\right\|_2^2
++\alpha\sum_{i\in\omega^k}\sum_{j\in\omega^k}\left\|\mathbf{U}_i^k-\mathbf{U}_j^k\right\|_2^2\mathbf{Q}_{i,j}^k
++\mu\left\|\mathbf{Q}^k\right\|_F^2 \\
+&+\sum_{i\in\omega^k}\sum_{j\in\omega^k}\left\|\mathbf{A}_{i,j}^k-\mathbf{Q}_{i,j}^k\right\|_2^2
++\xi\left\|\mathbf{A}^k\right\|_*
+-\gamma\operatorname{tr}\left(\mathbf{V}^{\top}\mathbf{A}^k\mathbf{V}\right) \\
+\text{s.t.}\quad &
+\sum_{j\in\omega^k,j\neq i}\mathbf{Q}_{i,j}^k=1;\quad 0\leq\mathbf{Q}_{i,j}^k\leq 1;\quad \text{for } i\in\omega^k,
+\end{aligned}}
+\tag{2}
+\end{equation}
+其中 $\mathbf{A}^k\in\mathbb{R}^{n\times n}$ 是每个视图补全后的图。$\|\mathbf{A}^k\|_*$ 是视图特有的低秩约束，有助于挖掘每个视图内部的视图特有结构。而 $\operatorname{tr}(\mathbf{V}^{\top}\mathbf{A}^k\mathbf{V})$ 能够利用所有视图间的一致性自监督信息，其中 $\mathbf{V}$ 是更新后的统一相似矩阵 $\mathbf{L}$ 的前 $K$ 个（$K$ 为簇数）最小特征向量，其定义为
+\begin{equation}
+\label{eq:c3}
+\fitmath{\mathbf{L}=\frac{1}{m}\sum_{k=1}^{m}\left(\mathbf{D}^k\right)^{-1/2}\left(\mathbf{A}^k\right)^{\top}\left(\mathbf{D}^k\right)^{-1/2},}
+\tag{3}
+\end{equation}
+其中 $\mathbf{D}^k$ 为对角矩阵，$\mathbf{D}^k_{i,i}=\sum_{j=1}^{n}\mathbf{A}^k_{i,j}$。在此设定下，$\mathbf{V}$ 是公共图 $\mathbf{L}$ 的最小割，表示图割指示矩阵。理想的 $\mathbf{V}$ 是簇标签的独热（one-hot）矩阵，它本质上反映了样本之间内在的簇结构。因此，$\operatorname{tr}(\mathbf{V}^{\top}\mathbf{A}^k\mathbf{V})$ 可进一步视为跨所有视图进行图补全的自监督约束。由此，与朴素矩阵补全方法不同，所提出的图补全能够同时利用视图特有的低秩结构与所有视图间的一致性自监督信息（相关分析见第~\ref{sec:analysis} 节）。
+
+\noindent\textbf{通过低通图滤波进行特征学习：}在式~\eqref{eq:c2} 中，当获得相似图 $\mathbf{Q}^k$ 后，特征表示 $\mathbf{U}^k$ 可估计为
+\begin{equation}
+\label{eq:c4}
+\fitmath{\min_{\mathbf{U}^k}\ \left\|\mathbf{U}^k-\mathbf{X}^k\right\|_2^2+\alpha\operatorname{tr}\!\left((\mathbf{U}^k)^{\top}\mathbf{L}_{\mathbf{Q}^k}\mathbf{U}^k\right),}
+\tag{4}
+\end{equation}
+其中 $\mathbf{L}_{\mathbf{Q}^k}=\mathbf{D}_{\mathbf{Q}^k}-\left((\mathbf{Q}^k)^{\top}+\mathbf{Q}^k\right)/2$。对式~\eqref{eq:c4} 求导并令其为零，可得其闭式解如下：
+\begin{equation}
+\label{eq:c5}
+\fitmath{\mathbf{U}^k=\left(\mathbf{I}+\alpha\mathbf{L}_{\mathbf{Q}^k}\right)^{-1}\mathbf{X}^k.}
+\tag{5}
+\end{equation}
+
+从图滤波的视角，我们表明式~\eqref{eq:c5} 中相关的图滤波器是一个自回归（Auto-Regressive）滤波器\cite{ref11}：
+\begin{equation}
+\label{eq:c6}
+\fitmath{p_{ar}\!\left(\mathbf{L}_{\mathbf{Q}^k}\right)=\left(\mathbf{I}+\alpha\mathbf{L}_{\mathbf{Q}^k}\right)^{-1}=\mathbf{\Phi}\left(\mathbf{I}+\alpha\mathbf{\Lambda}\right)^{-1}\mathbf{\Phi}^{-1},}
+\tag{6}
+\end{equation}
+其频率响应函数为
+\begin{equation}
+\fitmath{p_{ar}(\lambda_i)=\frac{1}{1+\alpha\lambda_i}.}
+\tag{6}
+\end{equation}
+如文献\cite{ref11}所示，$p_{ar}(\lambda_i)$ 是低通的，将这一自回归滤波器作用于 $\mathbf{X}^k$ 能够产生光滑的特征表示 $\mathbf{U}^k$，其中同一簇的样本具有相似且大于其他簇样本的值。受此启发，式~\eqref{eq:c5} 的自回归滤波器可被替换并推广为多视图低通图卷积滤波器。为此，我们通过编码所推断的公共图 $\mathbf{L}$ 进一步定义一个通用图滤波函数 $G(\cdot)$：
+\begin{equation}
+\label{eq:c7}
+\fitmath{G(\mathbf{X}^k)=\left(\mathbf{I}+\alpha\mathbf{L}_{\mathbf{\Omega}^k}\right)^{-1}\mathbf{X}^k,}
+\tag{7}
+\end{equation}
+其中 $\mathbf{L}_{\mathbf{\Omega}^k}$ 是由补全图 $\mathbf{\Omega}^k$ 所导出的拉普拉斯矩阵。更一般地，将特征表示 $G(\mathbf{X}^k)$ 代入原目标函数后，可重写为
+\begin{equation}
+\label{eq:c8}
+\fitmath{\begin{aligned}
+\min_{\mathbf{A}^k,\mathbf{Q}^k}\quad
+&\sum_{i\in\omega^k}\sum_{j\in\omega^k}\left\|\mathbf{A}_{i,j}^k-\mathbf{Q}_{i,j}^k\right\|_2^2+\xi\left\|\mathbf{A}^k\right\|_*-\gamma\operatorname{tr}\!\left(\mathbf{V}^{\top}\mathbf{A}^k\mathbf{V}\right)\\
+&+\sum_{i\in\omega^k}\sum_{j\in\omega^k}\left\|\left[G(\mathbf{X}^k)\right]_i-\left[G(\mathbf{X}^k)\right]_j\right\|_2^2\mathbf{Q}_{i,j}^k+\mu\left\|\mathbf{Q}^k\right\|_F^2\\
+\text{s.t.}\quad
+&\sum_{j\in\omega^k,j\neq i}\mathbf{Q}_{i,j}^k=1;\quad 0\leq\mathbf{Q}_{i,j}^k\leq 1;\quad \text{for } i\in\omega^k.
+\end{aligned}}
+\tag{8}
+\end{equation}
+由此，通过对原始数据应用通用图滤波函数 $G(\mathbf{X}^k)$，可进一步获得光滑特征表示。与传统特征学习方法（如字典学习）相比，在原始数据上导出的图滤波能够通过直接编码所学图结构，迫使同一簇的样本彼此接近，从而为聚类任务产生具有判别性的表示。此外，在所提出的统一模型中，特征学习与图补全被联合学习。通过这种方式，用于特征学习的低通图滤波器可以自然地从图学习过程中以闭式形式导出。特征学习与图学习以协同方式相互强化，最终带来更优性能。所提出方法的概览见图~\ref{fig:fig2}。
+
+\subsection{优化}
+
+\noindent\textbf{求解 $\mathbf{Q}$：}目标函数变为
+\begin{equation}
+\label{eq:c9}
+\fitmath{\begin{aligned}
+\min_{\mathbf{Q}^k}\quad
+&\sum_{i\in\omega^k}\sum_{j\in\omega^k}\left\|\left[G(\mathbf{X}^k)\right]_i-\left[G(\mathbf{X}^k)\right]_j\right\|_2^2\mathbf{Q}_{i,j}^k
++\sum_{i\in\omega^k}\sum_{j\in\omega^k}\left\|\mathbf{A}_{i,j}^k-\mathbf{Q}_{i,j}^k\right\|_2^2
++\mu\left\|\mathbf{Q}^k\right\|_F^2\\
+\text{s.t.}\quad
+&\sum_{j\in\omega^k,j\neq i}\mathbf{Q}_{i,j}^k=1;\quad 0\leq\mathbf{Q}_{i,j}^k\leq 1;\quad \text{for } i\in\omega^k.
+\end{aligned}}
+\tag{9}
+\end{equation}
+在此，我们可以利用近似闭式解\cite{ref23}分别估计 $\mathbf{Q}^k$ 的每一列：
+\begin{equation}
+\label{eq:c10}
+\fitmath{\mathbf{Q}_i^k=\left(\frac{1+\sum_{j=1}^{N}\hat{\Delta}_{i,j}}{N}\mathbf{1}-\mathbf{\Delta}_i\right)_+,}
+\tag{10}
+\end{equation}
+其中 $\Delta_{i,j}=\frac{1}{1+\mu}\left(\left\|\left[G(\mathbf{X}^k)\right]_i-\left[G(\mathbf{X}^k)\right]_j\right\|_2^2-2\mathbf{A}_{i,j}^k\right)$，$\hat{\Delta}_i$ 是向量 $\mathbf{\Delta}_i$ 的升序排列向量，$N\in(1,n^k)$ 为预先设定的控制邻居数目的取值，$(a)_+$ 为正部函数。
+
+\noindent\textbf{求解 $\mathbf{A}$：}当获得 $\mathbf{Q}^k$ 后，可通过以下表述推断 $\mathbf{A}^k$：
+\begin{equation}
+\label{eq:c11}
+\fitmath{\min_{\mathbf{A}^k}\ \sum_{i\in\omega^k}\sum_{j\in\omega^k}\left\|\mathbf{A}_{i,j}^k-\mathbf{Q}_{i,j}^k\right\|_2^2+\xi\left\|\mathbf{A}^k\right\|_*-\gamma\operatorname{tr}\!\left(\mathbf{V}^{\top}\mathbf{A}^k\mathbf{V}\right).}
+\tag{11}
+\end{equation}
+我们将 $\mathbf{A}^k$ 的优化重新定义为
+\begin{equation}
+\label{eq:c12}
+\fitmath{\min_{\mathbf{A}^k}\ \left\|\Gamma_{\omega^k}\!\left(\mathbf{A}^k-\hat{\mathbf{Q}}^k\right)\right\|_2^2+\xi\left\|\mathbf{A}^k\right\|_*-\gamma\operatorname{tr}\!\left(\mathbf{V}^{\top}\mathbf{A}^k\mathbf{V}\right),}
+\tag{12}
+\end{equation}
+其中 $\hat{\mathbf{Q}}^k\in\mathbb{R}^{n\times n}$ 是 $\mathbf{Q}^k$ 的增广矩阵（缺失条目置为 $0$）：
+\begin{equation}
+\fitmath{\hat{\mathbf{Q}}^k_{i,j}=\begin{cases}
+\mathbf{Q}^k_{i,j}, & \text{若 } i\in\omega^k,\ j\in\omega^k,\\
+0, & \text{否则},
+\end{cases}}
+\tag{12}
+\end{equation}
+且 $\Gamma_{\omega^k}(\mathbf{X})$ 为掩码函数：
+\begin{equation}
+\fitmath{\Gamma_{\omega^k}(\mathbf{X})_{i,j}=\begin{cases}
+\mathbf{X}_{i,j}, & \text{若 } i\in\omega^k,\ j\in\omega^k,\\
+0, & \text{否则}.
+\end{cases}}
+\tag{12}
+\end{equation}
+因此，该目标函数~\eqref{eq:c12} 可利用不动点延拓算法（Fixed Point Continuation）\cite{ref24,ref25}高效求解，其优化细节见算法~\ref{alg:a1}。整体优化算法见算法~\ref{alg:a2}。
+
+\begin{algorithm}[!htbp]
+\caption{通过图补全求解 $\mathbf{A}$}
+\label{alg:a1}
+\begin{algorithmic}[1]
+\State \textbf{输入：$\mathbf{V}$；$\mathbf{Q}^1,\mathbf{Q}^2,\ldots,\mathbf{Q}^m$ 及参数 $\gamma$ 与 $\xi$。}
+\State \textbf{输出：}推断图 $\mathbf{A}^1,\mathbf{A}^2,\ldots,\mathbf{A}^m$。
+\State 初始化：$\mathbf{A}^1=\mathbf{0},\mathbf{A}^2=\mathbf{0},\ldots,\mathbf{A}^k=\mathbf{0}$；$\mathbf{G}^k=\mathbf{0}$。
+\For{$k=1,\ldots,m$}
+  \While{未收敛}
+    \State $\mathbf{G}^k=\mathbf{Q}^k-\Gamma_{\omega^k}\!\left(\mathbf{A}^k-\hat{\mathbf{Q}}^k\right)+\gamma\mathbf{V}\mathbf{V}^{\top}$；
+    \State 对 $\mathbf{G}^k$ 执行 SVD：$\mathbf{G}^k=\mathbf{U}\mathbf{D}\mathbf{Y}^{\top}$；
+    \For{$i=1,\ldots,n$}
+      \State $\hat{D}_{ii}=\max(D_{ii}-\xi,0)$；
+    \EndFor
+    \State $\mathbf{A}^k=\mathbf{U}\hat{\mathbf{D}}\mathbf{Y}^{\top}$
+  \EndWhile
+\EndFor
+\end{algorithmic}
+\end{algorithm}
+
+\begin{algorithm}[!htbp]
+\caption{优化算法}
+\label{alg:a2}
+\begin{algorithmic}[1]
+\State \textbf{输入：$\mathbf{X}^1,\mathbf{X}^2,\ldots,\mathbf{X}^m$ 及参数 $\xi,\gamma,\mu,\alpha,N$。}
+\State \textbf{输出：}最终聚类结果。
+\State 对每个视图（$k=1,2,\ldots,m$）初始化 $\mathbf{Q}^k=\mathbf{0}$ 与 $\mathbf{A}^k=\mathbf{0}$，迭代次数 $t=0$。
+\While{未收敛}
+  \State 步骤 1.~求解 $\mathbf{Q}$：更新每个视图的特征表示 $G(\mathbf{X}^k)=(\mathbf{I}+\alpha\mathbf{L}_{\mathbf{\Omega}^k})^{-1}\mathbf{X}^k$ 并估计每个视图的不完整相似矩阵：
+  \For{$k=1,\ldots,m$}
+    \State $\mathbf{Q}^k(t)$ 可由式~\eqref{eq:c10} 估计。
+  \EndFor
+  \State 步骤 2.~求解 $\mathbf{A}$：基于更新后的 $\mathbf{Q}^k(t)$ 与 $\mathbf{V}^{(t-1)}$，对每个视图使用不动点延拓算法估计 $\mathbf{A}^k(t)$。
+  \State 之后，统一相似图可由下式获得：
+  \State $\mathbf{L}^{(t)}=\frac{1}{m}\sum_{k=1}^{m}\left(\mathbf{D}^k\right)^{-1/2}\left(\mathbf{A}^k\right)^{\top}\left(\mathbf{D}^k\right)^{-1/2}$。
+  \State 此外，对 $\mathbf{L}^{(t)}$ 执行 SVD 计算 $\mathbf{V}^{(t)}$。
+  \State $t=t+1$。
+\EndWhile
+\State \textbf{返回：}在 $\mathbf{V}$ 上执行 $K$-means 算法获得聚类结果。
+\end{algorithmic}
+\end{algorithm}
+
+\subsection{关键方面分析}
+\label{sec:analysis}
+
+在本小节中，我们从图补全、特征学习与自监督图正则化三个方面分析所提出方法的有效性。
+
+\noindent\textbf{1. 为什么本方法能够同时利用自监督一致性与视图特有结构进行各视图的图补全？}每个视图的图补全（式~\eqref{eq:c11}）可重写为
+\begin{equation}
+\label{eq:c15}
+\fitmath{\min_{\mathbf{A}^k}\ \sum_{i\in\omega^k}\sum_{j\in\omega^k}\left\|\mathbf{A}_{i,j}^k-\mathbf{Q}_{i,j}^k\right\|_2^2+\xi\left\|\mathbf{A}^k\right\|_*-\gamma\sum_{i,j}\Theta_{i,j}\mathbf{A}_{i,j}^k,}
+\tag{15}
+\end{equation}
+其中 $\Theta=\mathbf{V}\mathbf{V}^{\top}$。它强制 $\mathbf{A}_{i,j}^k$ 逼近 $\Theta_{i,j}$，即由统一相似度的当前最小割 $\mathbf{V}$ 所估计的 $\Theta$ 中的成对权重。$\Theta$ 能够传递跨所有视图的全局一致性与自监督信息，而互补信息可通过简单融合步骤（式~\eqref{eq:c3}）进一步传播。此外，若第 $i$ 个样本与第 $j$ 个样本均可用，则 $\mathbf{A}_{i,j}^k$ 被强制接近 $\mathbf{Q}_{i,j}^k$，从而进一步发现视图特有信息，同时近似最小化 $\mathbf{Q}^k$ 的秩。因此，所提出的图补全方法能够同时利用视图特有的低秩结构与所有视图间的一致性信息。
+
+\noindent\textbf{2. 为什么特征学习能够为聚类任务产生光滑且具有判别性的表示？}图~\ref{fig:fig3}（上）显示，不同 $\alpha$ 取值下的频率响应函数 $p_{ar}(\lambda_i)$ 单调递减且非负，表明相关图滤波器是低通的\cite{ref11}。将低通图滤波器作用于原始数据，会使（所学表示中的）同一簇样本相互靠拢，从而为聚类任务产生具有判别性的表示。如图~\ref{fig:fig3}（下）所示，原始数据与 BBCSport 在不同 $\alpha$ 取值下所学特征的 t-SNE 可视化表明，随着 $\alpha$ 增大，图滤波器~\eqref{eq:c7} 产生更紧凑的簇结构，这有益于聚类。
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.65\linewidth]{fig3.png}
+\caption{上：频率响应函数。下：不同 $\alpha$ 取值下 BBCSport 原始数据与所学特征的 t-SNE 可视化。}
+\label{fig:fig3}
+\end{figure}
+
+\noindent\textbf{3. 自监督图正则化分析。}多项研究从经验上表明，自监督学习在促进各类学习任务方面成效显著，且自监督存在不同定义。例如，SimCLR\cite{ref26}通过数据增强获得同一数据集的正负样本对，并采用对比损失，通过最大化不同增强数据之间的一致性来提升所学表示的质量。此外，自监督技术已成功应用于聚类以获得更优性能。例如，Zhang 等人\cite{ref9}提出双重自监督方法来自监督深度子空间聚类网络的训练，通过利用伪标签中的自监督信息提升聚类性能。与现有自监督学习方法不同，本方法旨在为各视图特有的不完整图推断缺失相似权重，因而使用最小割向量 $\mathbf{V}$ 执行自监督图正则化以监督图补全。该最小割向量有效刻画了样本之间内在的簇结构，因此可通过以所需簇结构正则化图中推断相似权重的值来监督图补全。消融研究（第~\ref{sec:exp} 节）表明，本方法的这三个方面均有助于提升聚类性能。
+
+\subsection{时间复杂度}
+
+所提出框架的计算复杂度可由以下优化步骤估算：式~\eqref{eq:c9} 中每个视图的不完整图 $\mathbf{Q}^k$ 的计算代价为 $\mathcal{O}(n^2)$。算法~\ref{alg:a1} 中对 $\mathbf{A}^k$ 的优化涉及对 $\mathbf{G}$ 的 SVD，时间复杂度为 $\mathcal{O}(n^3)$。计算 $\mathbf{V}$ 需要对 $\mathbf{L}$ 执行 SVD，相应复杂度为 $\mathcal{O}(n^3)$。式~\eqref{eq:c7} 中特征学习的计算代价为 $\mathcal{O}(nd)$，其中 $d$ 为特征维度。因此，对于所有视图，优化算法的总时间代价为 $\mathcal{O}((m+1)n^3+mn^2+mnd)$，其中 $m$ 为视图数。由于 $m\ll n$，所提出优化算法的计算复杂度可简化为 $\mathcal{O}(n^3)$。如表~\ref{tab:t1} 所示，多数竞争 IMVC 方法的计算复杂度同样为 $\mathcal{O}(n^3)$。
+
+\begin{table*}[!htbp]
+\centering
+\caption{竞争 IMVC 方法的复杂度分析}
+\label{tab:t1}
+\footnotesize\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{\linewidth}{lXXl}
+\toprule
+方法 & 时间复杂度 & & $\approx$ \\
+\midrule
+IMG [5] & $\mathcal{O}(2n^3+ndk)$ & & $\mathcal{O}(n^3)$ \\
+MIC [28] & $\mathcal{O}(n^3+n^2dk)$ & & $\mathcal{O}(n^3)$ \\
+DAIMC [13] & $\mathcal{O}(nd^3+nd^2k)$ & & $\mathcal{O}(nd^3)$ \\
+PIC [19] & $\mathcal{O}(nd^3+n^2k)$ & & $\mathcal{O}(nd^3)$ \\
+UEAF [7] & $\mathcal{O}(2n^3+mk^2)$ & & $\mathcal{O}(n^3)$ \\
+IMSR [15] & $\mathcal{O}(3n^3+mn_on_md+mn_on_m^2)$ & & $\mathcal{O}(n^3)$ \\
+IMVTSC [14] & $\mathcal{O}(mn^3+mn^2\log(n)+m^2n^2)$ & & $\mathcal{O}(n^3)$ \\
+\textbf{本文方法} & $\mathcal{O}((m+1)n^3+mn^2+mnd)$ & & $\mathcal{O}(n^3)$ \\
+\bottomrule
+\end{tabularx}
+
+\vspace{2pt}
+\footnotesize 注：$k$ 表示簇数。对于 IMSR，$n_o$ 表示观测实例数，$n_m$ 表示缺失条目数。
+\end{table*}
+
+\section{实验}
+\label{sec:exp}
+\label{sec:ablation}
+
+本节中，为评估所提出方法在不完整多视图聚类任务中的性能，我们在若干真实世界数据集上开展多项实验。此外，还对消融研究以及所提出图补全的有效性进行了实验与分析。
+
+\subsection{实验设置}
+
+\noindent\textbf{数据集：}为验证所提出算法的有效性，我们首先遵循已有研究\cite{ref19}，在三个天然不完整多视图数据集上进行实验：3Source \cite{ref28}、BBC \cite{ref29} 与 BBCSport \cite{ref29}。此外，我们从五个完整多视图数据集随机生成不完整多视图数据集：100Leaves \cite{ref30}、Caltech7 \cite{ref31}、MSRC \cite{ref32}、SUNRGBD \cite{ref33} 与 Caltech101 \cite{ref31}（这些数据集的详细统计见表~\ref{tab:t2}）。为生成不完整多视图数据集，我们首先随机选择一个视图作为完整视图。随后，对其余视图，从每个视图中随机移除 $p\%$ 的样本，其中 $p$ 表示数据集的缺失率（Missing Rate, MR）。对于 100Leaves、MSRC 与 Caltech7，$p$ 从 $10\%$ 至 $50\%$ 以 $10\%$ 为间隔变化。（对于 SUNRGBD 与 Caltech101，我们设定缺失率为 $50\%$，见第~\ref{sec:large} 节。）每组设置下，将各方法随机运行 10 次并报告聚类结果的平均值。
+
+\begin{table}[!htbp]
+\centering
+\caption{多视图数据集汇总}
+\label{tab:t2}
+\footnotesize\setlength{\tabcolsep}{3pt}
+\begin{tabularx}{\linewidth}{lccc}
+\toprule
+数据集 & 视图数 & 簇数 & 观测样本数 \\
+\midrule
+3Source & 3 & 6 & 352, 302, 294 \\
+BBC & 4 & 5 & 1543, 1524, 1574, 1549 \\
+BBCSports & 2 & 5 & 644, 637 \\
+\midrule
+100Leaves & 3 & 100 & 所有视图均为 1600 \\
+MSRC & 5 & 7 & 所有视图均为 210 \\
+Caltech7 & 6 & 7 & 所有视图均为 1476 \\
+\midrule
+SUNRGBD & 2 & 45 & 所有视图均为 10335 \\
+Caltech101 & 5 & 101 & 所有视图均为 9144 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\noindent\textbf{竞争方法：}本实验中，我们将所提出方法与以下代表性 IMVC 算法比较：PVC \cite{ref4}、IMG \cite{ref5}、MIC \cite{ref27}、DAIMC \cite{ref13}、PIC \cite{ref19}、UEAF \cite{ref7}、IMVTSC \cite{ref14} 与 IMSR \cite{ref15}。对于这些竞争方法，我们使用原始论文提供的源代码及最优参数设置开展实验。所提出方法记为 SGC（Self-supervised Graph Completion）。
+
+\noindent\textbf{评价指标：}为进行全面分析，我们采用聚类准确率（ACC）、归一化互信息（NMI）与调整兰德指数（ARI）评价所有竞争方法的聚类结果。评价指标数值越高表示聚类性能越好。
+
+\subsection{比较结果与分析}
+
+表~\ref{tab:t3} 给出了不同不完整多视图聚类方法在三个天然不完整多视图数据集上的聚类性能。此外，图~\ref{fig:fig4} 给出了 100Leaves、Caltech7 与 MSRC 在不同缺失率下的平均结果。注意，PVC 与 IMG 仅能处理两个视图，遵循文献\cite{ref19}，我们在两个视图的组合上评估这两种方法并报告最佳聚类结果。由这些结果可得到以下观察：
+
+\begin{table*}[!htbp]
+\centering
+\caption{不同不完整多视图聚类方法在三个天然不完整多视图数据集上以 ACC、NMI 与 ARI 衡量的平均聚类性能}
+\label{tab:t3}
+\footnotesize\setlength{\tabcolsep}{3pt}
+\begin{tabularx}{\linewidth}{llYYYYYYYYY}
+\toprule
+数据 & 指标 & PVC & IMG & MIC & DAIMC & PIC & UEAF & IMSR & IMVTSC & SGC \\
+\midrule
+\multirow{3}{*}{3Source} & ACC & 65.27$\pm$0.5 & 31.53$\pm$2.5 & 50.87$\pm$0.9 & 67.13$\pm$0.8 & 87.50$\pm$1.0 & 79.32$\pm$0.0 & 83.89$\pm$0.0 & 80.28$\pm$0.0 & \textbf{89.66$\pm$0.0} \\
+ & NMI & 56.26$\pm$0.7 & 23.92$\pm$0.5 & 42.79$\pm$0.7 & 48.10$\pm$1.2 & 72.61$\pm$1.2 & 66.20$\pm$0.0 & 70.85$\pm$0.0 & 68.12$\pm$0.0 & \textbf{76.06$\pm$0.0} \\
+ & ARI & 49.03$\pm$0.7 & 2.14$\pm$0.6 & 16.51$\pm$1.9 & 47.91$\pm$1.7 & 72.59$\pm$1.2 & 57.55$\pm$0.0 & 67.83$\pm$0.0 & 59.64$\pm$0.0 & \textbf{77.48$\pm$0.0} \\
+\midrule
+\multirow{3}{*}{BBC} & ACC & 61.48$\pm$0.8 & 37.39$\pm$2.6 & 43.24$\pm$3.2 & 74.69$\pm$5.7 & 73.57$\pm$0.2 & 90.04$\pm$0.0 & \textbf{90.06$\pm$0.0} & 40.31$\pm$0.0 & 92.90$\pm$0.0 \\
+ & NMI & 42.71$\pm$0.7 & 18.95$\pm$5.0 & 34.73$\pm$2.9 & 55.81$\pm$6.2 & 66.41$\pm$0.1 & 74.96$\pm$0.0 & 76.18$\pm$0.0 & 16.10$\pm$0.0 & \textbf{79.90$\pm$0.0} \\
+ & ARI & 38.49$\pm$0.8 & 5.66$\pm$1.3 & 15.54$\pm$1.4 & 58.55$\pm$2.0 & 62.01$\pm$0.1 & 78.08$\pm$0.0 & 78.35$\pm$0.0 & 12.25$\pm$0.0 & \textbf{83.41$\pm$0.0} \\
+\midrule
+\multirow{3}{*}{BBCSport} & ACC & 59.05$\pm$1.9 & 43.22$\pm$1.4 & 62.86$\pm$4.2 & 88.73$\pm$4.3 & 74.35$\pm$1.6 & 83.71$\pm$0.0 & 84.66$\pm$0.0 & 83.98$\pm$0.0 & \textbf{94.17$\pm$0.0} \\
+ & NMI & 41.31$\pm$1.5 & 18.34$\pm$1.1 & 49.71$\pm$4.0 & 79.34$\pm$4.7 & 74.47$\pm$1.9 & 65.64$\pm$0.0 & 64.21$\pm$0.0 & 67.09$\pm$0.0 & \textbf{84.75$\pm$0.0} \\
+ & ARI & 35.18$\pm$1.2 & 5.19$\pm$0.9 & 41.42$\pm$3.2 & 71.13$\pm$3.2 & 60.84$\pm$0.9 & 64.63$\pm$0.0 & 64.26$\pm$0.0 & 64.63$\pm$0.0 & \textbf{84.34$\pm$0.0} \\
+\bottomrule
+\end{tabularx}
+
+\vspace{2pt}
+\footnotesize 注：粗体表示最佳结果。
+\end{table*}
+
+\begin{figure*}[!htbp]
+\centering
+\includegraphics[width=0.85\linewidth]{fig4.png}
+\caption{100Leaves、Caltech7 与 MSRC 在不同缺失率下的平均聚类结果。}
+\label{fig:fig4}
+\end{figure*}
+
+1) 总体而言，本方法、IMVTSC、IMSR 与 PIC 优于传统的基于矩阵分解的 IMVC 方法（PVC、IMG 与 MIC）。
+
+2) 不同于以平均值填充缺失数据，所提出方法能够通过挖掘数据的隐藏结构来推断缺失数据。结果也验证了本方法能够取得优于那些直接用平均值填充缺失数据的方法（如 PIC 与 MIC）的性能。因此，通过发现所有视图间的内在结构来推断缺失数据，有望为聚类学习到更精确的样本关系。
+
+3) 随着缺失率增大，所有 IMVC 方法的聚类性能均变差，表明缺失实例比例对 IMVC 方法的有效性具有负面影响。另一方面，与其他竞争方法相比，所提出方法的性能仅轻微下降，保持相对稳定。
+
+4) 总体而言，本方法始终优于这些竞争方法，清楚展示了其在 IMVC 任务中的有效性。
+
+\begin{figure*}[!htbp]
+\centering
+\includegraphics[width=0.85\linewidth]{fig5.png}
+\caption{所提出方法与 IMSR 在 100Leaves 上学习得到的相似图。放大区域表示图的前十个类别。（为获得更好的视觉效果，请放大查看该图。）}
+\label{fig:fig5}
+\end{figure*}
+
+\begin{table*}[!htbp]
+\centering
+\caption{不同不完整多视图聚类方法在 SUNRGBD 与 Caltech101 上以 ACC、NMI 与 ARI 衡量的平均聚类性能}
+\label{tab:t4}
+\footnotesize\setlength{\tabcolsep}{3pt}
+\begin{tabularx}{\linewidth}{llYYYYYYYYY}
+\toprule
+数据 & 指标 & PVC & IMG & MIC & DAIMC & PIC & UEAF & IMSR & IMVTSC & SGC \\
+\midrule
+\multirow{3}{*}{SUNRGBD} & ACC & 18.22$\pm$0.9 & 17.31$\pm$1.1 & 16.14$\pm$1.1 & 17.76$\pm$0.6 & 18.05$\pm$0.8 & 11.96$\pm$0.4 & 17.19$\pm$0.8 & 16.35$\pm$0.2 & \textbf{18.44$\pm$0.4} \\
+ & NMI & 20.95$\pm$0.7 & 23.21$\pm$0.9 & 18.67$\pm$1.2 & 23.89$\pm$0.8 & 23.82$\pm$0.3 & 16.87$\pm$0.9 & 20.09$\pm$1.2 & 16.71$\pm$0.4 & \textbf{25.83$\pm$0.2} \\
+ & ARI & 7.54$\pm$0.6 & 7.02$\pm$0.9 & 6.97$\pm$0.7 & 8.69$\pm$0.5 & 8.04$\pm$0.2 & 6.09$\pm$0.9 & 7.60$\pm$0.8 & 7.04$\pm$0.1 & \textbf{9.01$\pm$0.1} \\
+\midrule
+\multirow{3}{*}{Caltech101} & ACC & 21.97$\pm$0.1 & 13.95$\pm$2.6 & 11.39$\pm$1.0 & 23.91$\pm$1.6 & 24.52$\pm$0.6 & 10.75$\pm$0.1 & 22.53$\pm$0.3 & 23.04$\pm$0.5 & \textbf{24.95$\pm$0.4} \\
+ & NMI & 41.35$\pm$0.2 & 26.08$\pm$4.4 & 24.51$\pm$2.1 & 43.82$\pm$1.8 & 45.92$\pm$1.1 & 26.17$\pm$0.2 & 42.22$\pm$1.1 & 39.49$\pm$0.3 & \textbf{46.98$\pm$1.8} \\
+ & ARI & 15.19$\pm$0.8 & 7.12$\pm$1.8 & 5.03$\pm$1.1 & 19.82$\pm$2.8 & 15.73$\pm$0.4 & 4.34$\pm$0.1 & 15.28$\pm$0.5 & 13.92$\pm$1.3 & \textbf{17.94$\pm$0.9} \\
+\bottomrule
+\end{tabularx}
+
+\vspace{2pt}
+\footnotesize 注：粗体表示最佳结果。
+\end{table*}
+
+\subsection{处理大规模数据集}
+\label{sec:large}
+
+在本小节中，我们在两个广泛使用的大规模多视图数据集 SUNRGBD 与 Caltech101 上进行实验。在该设定下，我们设定缺失率为 $50\%$，并将每种方法运行 10 次。实验结果见表~\ref{tab:t4}。由表可见，所提出方法在不同 IMVC 方法中仍取得最佳聚类性能，验证了本方法在可扩展性与聚类性能方面的有效性。
+
+\subsection{与深度 IMVC 方法的比较}
+
+此外，我们通过与三种近期发展的深度 IMVC 方法——CASEN \cite{ref34}、COMPLETER \cite{ref17} 与 SURE \cite{ref35}——进行比较来评估所提出方法的性能。我们在其实验研究\cite{ref34,ref17}所采用的多视图数据集与实验设定上评估它们的性能。三种方法的平均聚类结果见表~\ref{tab:t5}。其中 CASEN 的聚类结果取自原始论文。对于 COMPLETER 与 SURE，我们使用其发布的代码并采用可能的最优超参数以产生最佳结果。由于 COMPLETER 主要针对两视图聚类设定，对于 BBC 与 Caltech20 数据集，我们在两个视图的组合上评估该方法并展示最佳结果。作为一种浅层学习方法，所提出方法能够取得与深度不完整多视图聚类算法相当的性能。所提出方法仅推断相似矩阵中少量未知条目，便能够获得令人满意的结果。此外，在小规模数值数据（BBC）上，所提出方法显著优于深度 IMVC 方法。这清楚表明本方法能够有效应对多视图数据的不完整性。
+
+\begin{table*}[!htbp]
+\centering
+\caption{所提出方法与三种深度 IMVC 方法的比较}
+\label{tab:t5}
+\footnotesize\setlength{\tabcolsep}{5pt}
+\begin{tabularx}{\linewidth}{ll*4{Y}}
+\toprule
+数据 & 指标 & SURE & COMPLETER & CASEN & SGC \\
+\midrule
+\multirow{2}{*}{BBC-10\%} & ACC & 32.09$\pm$0.8 & 51.82$\pm$2.3 & 75.48$\pm$0.8 & \textbf{91.81$\pm$1.9} \\
+ & NMI & 9.02$\pm$0.9 & 22.93$\pm$2.0 & 63.54$\pm$1.8 & \textbf{76.18$\pm$2.1} \\
+\multirow{2}{*}{BBC-30\%} & ACC & 31.16$\pm$1.2 & 44.91$\pm$3.4 & 72.39$\pm$1.1 & \textbf{90.14$\pm$1.6} \\
+ & NMI & 7.81$\pm$1.3 & 15.97$\pm$3.4 & 59.50$\pm$1.4 & \textbf{75.02$\pm$1.9} \\
+\multirow{2}{*}{BBC-50\%} & ACC & 31.48$\pm$1.1 & 39.85$\pm$4.6 & 68.18$\pm$1.3 & \textbf{87.29$\pm$2.1} \\
+ & NMI & 7.51$\pm$1.4 & 10.54$\pm$3.8 & 50.25$\pm$1.5 & \textbf{71.64$\pm$2.9} \\
+\multirow{2}{*}{BBC-70\%} & ACC & 31.72$\pm$1.7 & 38.57$\pm$3.8 & 63.25$\pm$2.0 & \textbf{85.83$\pm$2.7} \\
+ & NMI & 8.01$\pm$1.6 & 10.89$\pm$4.8 & 46.32$\pm$1.5 & \textbf{68.21$\pm$3.0} \\
+\midrule
+\multirow{2}{*}{Caltech20-10\%} & ACC & 58.71$\pm$0.5 & 60.07$\pm$5.6 & \textbf{64.66$\pm$1.2} & 58.23$\pm$3.2 \\
+ & NMI & 64.37$\pm$0.6 & \textbf{65.58$\pm$1.5} & 65.05$\pm$1.0 & 62.31$\pm$2.8 \\
+\multirow{2}{*}{Caltech20-30\%} & ACC & 56.94$\pm$0.7 & 59.48$\pm$2.2 & \textbf{60.29$\pm$1.6} & 57.02$\pm$2.1 \\
+ & NMI & 59.78$\pm$0.5 & 67.04$\pm$2.3 & 63.31$\pm$1.3 & \textbf{60.92$\pm$2.3} \\
+\multirow{2}{*}{Caltech20-50\%} & ACC & 55.50$\pm$0.4 & 56.66$\pm$3.4 & \textbf{57.88$\pm$1.1} & 55.02$\pm$2.9 \\
+ & NMI & 57.89$\pm$0.6 & 57.67$\pm$1.3 & 61.06$\pm$1.8 & \textbf{59.91$\pm$2.4} \\
+\multirow{2}{*}{Caltech20-70\%} & ACC & 52.58$\pm$0.9 & 53.30$\pm$2.2 & 50.25$\pm$2.2 & 49.54$\pm$2.1 \\
+ & NMI & 54.50$\pm$0.6 & \textbf{58.81$\pm$1.8} & 58.24$\pm$2.2 & 56.87$\pm$2.0 \\
+\midrule
+\multirow{2}{*}{LandUse-21} & ACC & \textbf{24.42$\pm$0.1} & 21.45$\pm$1.4 & -- & 24.24$\pm$0.3 \\
+ & NMI & 27.23$\pm$0.1 & 26.38$\pm$1.6 & -- & \textbf{30.09$\pm$0.3} \\
+\bottomrule
+\end{tabularx}
+
+\vspace{2pt}
+\footnotesize 注：“--”表示未报告的结果。
+\end{table*}
+
+\subsection{模型分析}
+
+\noindent\textbf{1. 所学统一相似图的可视化：}所提出方法的聚类性能依赖于所推断统一相似图的质量。因此，我们在 100Leaves 数据集上展示本方法与 IMSR 的统一相似图。IMSR 通过同时进行子空间聚类学习与缺失数据恢复来处理数据不完整性，其所学亲和矩阵基于推断的缺失数据；而本方法的统一相似图则直接由各视图特有的不完整相似图推断得到。如图~\ref{fig:fig5} 所示，与 IMSR 所学相似矩阵相比，本方法推断的统一相似图中噪声点更少，并呈现出更清晰的簇结构。这一可视化表明，相似图补全能够显著有效地提升相似图质量，从而带来更优的聚类结果。
+
+\noindent\textbf{2. 消融研究：}我们开展消融研究，以评估基于图滤波的特征学习与自监督图补全在本方法中的作用。具体而言，我们比较完整模型与以下三个变体的聚类性能：
+\begin{itemize}
+  \item w$\backslash$o GFL（无基于图滤波的特征学习）：算法直接作用于原始特征。
+  \item w$\backslash$o SC（无自监督图补全）：在此设定下，利用不完整图 $\mathbf{Q}^k$ 的平均相似值计算统一图 $\mathbf{L}$。
+  \item w$\backslash$o SR（无自监督正则化）：在此设定下，式~\eqref{eq:c2} 中参数 $\gamma$ 变为 $0$，从而不完整图 $\mathbf{Q}^k$ 仅被单独补全，不施加统一的自监督正则化。
+\end{itemize}
+三个数据集（3Source、BBCSport 与 MSRC\textsuperscript{9}）上的比较结果见表~\ref{tab:t6}。实验结果表明，完整模型能够取得优于其他三个变体的性能，说明图滤波特征学习与自监督图补全均能提升聚类性能。实验结果证明，这三个方面能够显著改善聚类结果。
+
+\begin{table*}[!htbp]
+\centering
+\caption{所提出方法各变体的聚类结果}
+\label{tab:t6}
+\footnotesize\setlength{\tabcolsep}{5pt}
+\begin{tabularx}{\linewidth}{ll*4{Y}}
+\toprule
+方法 & 指标 & full & w$\backslash$o GFL & w$\backslash$o SC & w$\backslash$o SR \\
+\midrule
+\multirow{3}{*}{3Source} & ACC & \textbf{89.66$\pm$0.0} & 68.27$\pm$0.0 & 75.00$\pm$0.0 & 66.35$\pm$0.0 \\
+ & NMI & \textbf{76.06$\pm$0.0} & 58.80$\pm$0.0 & 72.81$\pm$0.0 & 53.49$\pm$0.0 \\
+ & ARI & \textbf{77.48$\pm$0.0} & 53.19$\pm$0.0 & 65.58$\pm$0.0 & 49.55$\pm$0.0 \\
+\midrule
+\multirow{3}{*}{BBCSport} & ACC & \textbf{94.17$\pm$0.0} & 93.22$\pm$0.0 & 57.53$\pm$0.0 & 76.66$\pm$0.0 \\
+ & NMI & \textbf{84.75$\pm$0.0} & 81.32$\pm$0.0 & 59.24$\pm$0.0 & 78.26$\pm$0.0 \\
+ & ARI & \textbf{84.34$\pm$0.0} & 82.82$\pm$0.0 & 35.39$\pm$0.0 & 62.45$\pm$0.0 \\
+\midrule
+\multirow{3}{*}{MSRC} & ACC & \textbf{89.68$\pm$1.5} & 81.32$\pm$2.2 & 84.31$\pm$1.9 & 72.53$\pm$4.4 \\
+ & NMI & \textbf{80.36$\pm$2.4} & 71.18$\pm$2.7 & 73.76$\pm$2.6 & 62.17$\pm$2.3 \\
+ & ARI & \textbf{77.65$\pm$2.4} & 66.57$\pm$2.6 & 66.40$\pm$2.3 & 53.93$\pm$4.3 \\
+\bottomrule
+\end{tabularx}
+
+\vspace{2pt}
+\footnotesize 注：MSRC 报告的是所有缺失率下的平均结果；原文脚注标于正文 MSRC9 处。
+\end{table*}
+
+\noindent\textbf{3. 相似图补全：}本方法的关键贡献在于图补全，补全后相似矩阵的质量能够体现所提出图补全的有效性。因此，我们通过分析补全后的相似矩阵来评估图补全的效果。图~\ref{fig:fig6} 可视化了本方法在 100Leaves 上以 $30\%$（上）与 $50\%$（下）缺失率估计得到的补全相似度。为简洁起见，仅展示每种设置下第一个视图的相似矩阵。由图可见，即使仅观测到少量样本权重，所提出方法仍能够准确推断相似图，并识别出样本之间清晰的组结构（黄色虚线标出）。这些结果表明，所提出的图补全算法能够很好地恢复潜在的相似图。
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.65\linewidth]{fig6.png}
+\caption{相似图补全。左列：所提出方法学习得到的补全相似图。右列：由不完整数据估计得到的相似图。（为获得更好的可视化效果，对于 100Leaves，上、下两行分别仅展示 $30\%$ 与 $50\%$ 缺失率下前五类样本，请放大查看以获得更佳视觉效果。）}
+\label{fig:fig6}
+\end{figure}
+
+\noindent\textbf{4. 特征学习：}在图~\ref{fig:fig7} 中，我们进一步展示 BBC 与 BBCSport 数据集的原始数据及所学特征表示的 t-SNE 可视化。可以看到，与原始特征空间相比，本方法所学特征表示的数据呈现出清晰的簇结构。所学特征表示紧凑的簇结构有益于聚类，验证了本方法特征学习框架的有效性。
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.75\linewidth]{fig7.png}
+\caption{下：BBC 与 BBCSport 数据集所学特征表示的 t-SNE 可视化。上：原始数据的 t-SNE 可视化。不同颜色表示不同簇。实心方块表示在所有视图中均可用的样本，圆圈表示仅在特定视图中可用的实例。（请放大查看以获得更佳视觉效果。）}
+\label{fig:fig7}
+\end{figure}
+
+\noindent\textbf{5. 参数分析：}在所提出方法中，参数 $\gamma$ 与 $\alpha$ 分别在相似图补全与基于图滤波的特征学习中起关键作用。此处，我们研究 $\gamma$ 与 $\alpha$ 的影响（实验在缺失率为 $30\%$ 的 100Leaves 上进行）。如图~\ref{fig:fig8} 所示，合适的 $\gamma$ 与 $\alpha$ 取值能够显著提升聚类性能，且在两个参数的较宽取值范围内均可获得理想结果。相比之下，当 $\gamma=0$ 且 $\alpha=0$ 时，结果并不理想。结果表明，一致性自监督正则化以及图滤波在图补全与特征学习中均具有有效性。
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.55\linewidth]{fig8.png}
+\caption{参数分析：不同参数取值下的聚类性能。}
+\label{fig:fig8}
+\end{figure}
+
+\noindent\textbf{6. 缺失率的影响与 IMVC 的局限性：}此处，我们在若干极端缺失率场景下评估本方法，并进一步讨论这些 IMVC 方法的普遍局限性。具体地，我们在 100Leaves 与 Caltech7 数据集上，以 $70\%$、$80\%$ 与 $90\%$ 三种极端缺失率设置，进一步评估本方法与三种代表性竞争方法（IMSR、IMVTSC 与 DAIMC）。如图~\ref{fig:fig9} 所示，当缺失率增大时，所有 IMVC 方法的聚类性能均下降，而本方法的下降幅度小于竞争方法。因此，在此情形下，与其他 IMVC 方法相比，所提出方法仍能取得令人满意的性能。
+
+此外，对于 100Leaves 数据集，我们观察到所有方法的聚类性能均显著低于各缺失率下的平均聚类准确率。原因可能在于每类样本量相对较小（每类 $16$ 个实例），当缺失率较大时，IMVC 方法难以精确推断缺失信息。因此，在缺失率较大、尤其是每类可用数据量很少的情况下，如何获得更优解仍是现有 IMVC 方法面临的关键挑战。
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.55\linewidth]{fig9.png}
+\caption{极端缺失率（$70\%$、$80\%$ 与 $90\%$）下的聚类结果。Mean 表示从 $10\%$ 到 $90\%$、间隔 $10\%$ 的不同缺失率下的平均聚类准确率。}
+\label{fig:fig9}
+\end{figure}
+
+\section{癌症亚型识别}
+\label{sec:cancer}
+
+识别癌症亚型有助于通过整合多组学数据理解疾病进展。该任务旨在发现具有生物学意义的亚型，使同一疾病亚型的患者具有相似的生存时间。利用相关生存信息，我们可以采用 log-rank 检验 $P$ 值的 $-\ln$ 值\cite{ref45,ref44}来评估癌症亚型识别的性能。log-rank 检验 $P$ 值的 $-\ln$ 值能够衡量不同亚组之间的生存时间是否存在显著差异。相关的 log-rank 检验可定义为
+\begin{equation}
+\label{eq:c16}
+\fitmath{\chi^2=\sum_{k=1}^{c}\frac{(O_k-E_k)^2}{E_k},}
+\tag{16}
+\end{equation}
+其中 $c$ 为簇数，$O_k$ 为第 $k$ 组的患者总数，$E_k$ 为期望事件总数，其计算方式为：
+\begin{equation}
+\label{eq:c17}
+\fitmath{E_k=\sum_{i=1}^{n}\frac{D_iR_i}{R_i^k},}
+\tag{17}
+\end{equation}
+其中 $n$ 为患者总数，$R_i$ 为事件 $i$ 发生时仍存活的人数，$R_i^k$ 为第 $k$ 组中在事件 $i$ 发生时仍存活的人数，$D_i$ 为事件 $i$ 发生时的死亡总数。
+
+尽管已有多种癌症亚型划分方法\cite{ref36,ref37,ref38,ref39,ref40,ref41,ref42}，但在现实中，部分患者仅测量了组学的一个子集。这一挑战使得现有亚型划分方法难以精确识别癌症亚型。而利用多组学数据进行的癌症亚型识别可进一步定义为多视图聚类问题。IMVC 是克服癌症亚型识别挑战的一种潜在计算途径，然而 IMVC 在该场景中尚未得到充分渗透。本节中，我们进一步在数据不完整的条件下开展癌症亚型识别实验。
+
+\noindent\textbf{数据集：}采用五种癌症类型的多组学 TCGA 数据集\cite{ref43,ref44}评估 IMVC 在癌症亚型识别任务中的表现，包括：Leukemia（白血病）、Glioblastoma（胶质母细胞瘤）、Breast（乳腺癌）、Lung（肺癌）与 Skin（皮肤癌）。每个癌症数据集包含三种组学（视图）：miRNA 表达、mRNA 表达与 DNA 甲基化。这些 TCGA 数据集的详细统计见表~\ref{tab:t7}。在该任务中，我们同样遵循上述策略\cite{ref27}，从每个样本的视图中随机移除部分实例，缺失率从 $10\%$ 至 $50\%$ 以 $10\%$ 为间隔变化。每组设置下，将各方法随机运行 10 次。
+
+\begin{table}[!htbp]
+\centering
+\caption{多组学 TCGA 数据集的癌症类型信息}
+\label{tab:t7}
+\footnotesize\setlength{\tabcolsep}{3pt}
+\begin{tabularx}{\linewidth}{lcccc}
+\toprule
+ & 样本数 & miRNA 数 & mRNA 数 & 甲基化数 \\
+\midrule
+Leukemia & 148 & 705 & 5000 & 25031 \\
+Glioblastoma & 215 & 534 & 12042 & 1305 \\
+Breast & 105 & 354 & 17814 & 23094 \\
+Lung & 106 & 352 & 12042 & 23074 \\
+Skin & 439 & 1046 & 5000 & 25031 \\
+\bottomrule
+\end{tabularx}
+
+\vspace{2pt}
+\footnotesize 注：依次为患者数以及 miRNA 表达、mRNA 表达与 DNA 甲基化的特征数。
+\end{table}
+
+\noindent\textbf{评价指标：}癌症亚型识别是一项发现型任务，因此不存在真实标签。利用相关生存信息，我们采用 log-rank 检验 $P$ 值的 $-\ln$ 值\cite{ref45,ref44}来评估癌症亚型识别的性能。该指标衡量不同亚组之间的生存时间是否存在显著差异（见式~\eqref{eq:c16} 与式~\eqref{eq:c17}）。
+
+\noindent\textbf{竞争方法：}对于癌症亚型识别任务，由于数据填补与图补全算法优于基于 NMF 的方法，我们仅将本方法与这些数据填补及图补全 IMVC 算法比较：PIC \cite{ref19}、UEAF \cite{ref7}、IMVTSC \cite{ref14} 与 IMSR \cite{ref15}。此外，我们还与两种代表性的标准癌症亚型划分方法 SNF 与 Subspace Merging 进行比较。（注意，这些标准癌症亚型划分方法在完整多视图癌症数据集上执行聚类。）
+
+\noindent\textbf{结果与讨论：}表~\ref{tab:t8} 给出了不同方法在所有生成缺失率下以 log-rank 检验 $P$ 值 $-\ln$ 值衡量的平均性能。由于 SNF 与 Subspace Merging 仅能处理完整多组学数据，其相应结果是在完整多组学数据集设定下获得的。如表所示，在癌症亚型划分任务中，本方法显著优于其他 IMVC 方法，验证了所提出方法的有效性。此外，本方法甚至优于在完整多组学数据上执行聚类的 SNF 与 Subspace Merging。
+
+此外，我们在图~\ref{fig:fig10} 中进一步展示了本方法与 IMVTSC 的 Kaplan-Meier 概率曲线。Kaplan-Meier 概率反映了不同组生存时间的区分度。从临床角度看，同一疾病亚型的患者应具有相似的生存时间。如图所示，与 IMVTSC 相比，本方法能够在所识别的亚型（簇）之间产生分离更清晰的生存概率曲线，表明本方法能够在缺失组学数据条件下识别出具有生物学意义的癌症亚型簇。
+
+\begin{table*}[!htbp]
+\centering
+\caption{不同不完整多视图聚类方法与癌症亚型划分方法以 log-rank 检验 $P$ 值 $-\ln$ 值衡量的平均聚类性能}
+\label{tab:t8}
+\footnotesize\setlength{\tabcolsep}{3pt}
+\begin{tabularx}{\linewidth}{l*7{Y}}
+\toprule
+数据 & SNF & Subspace Merging & PIC & UEAF & IMSR & IMVTSC & SGC \\
+\midrule
+Leukemia & 1.23$\pm$0.00 & 7.72$\pm$0.00 & 5.72$\pm$1.13 & 5.41$\pm$0.73 & 3.46$\pm$2.42 & 5.01$\pm$3.75 & \textbf{5.83$\pm$0.53} \\
+Glioblastoma & 6.33$\pm$0.00 & 3.14$\pm$0.00 & 5.29$\pm$2.20 & 2.81$\pm$2.78 & 1.10$\pm$0.63 & 4.11$\pm$1.36 & \textbf{6.99$\pm$2.80} \\
+Breast & 3.34$\pm$0.00 & 5.18$\pm$0.00 & 5.61$\pm$1.94 & 5.84$\pm$1.80 & 3.45$\pm$0.78 & 2.49$\pm$2.02 & \textbf{6.84$\pm$1.66} \\
+Lung & 4.77$\pm$0.00 & 4.37$\pm$0.00 & 4.49$\pm$1.04 & 3.93$\pm$0.48 & 4.93$\pm$1.21 & 1.82$\pm$1.77 & \textbf{5.75$\pm$1.34} \\
+Skin & 3.47$\pm$0.00 & 4.67$\pm$0.00 & 5.23$\pm$3.38 & 1.09$\pm$0.55 & 5.35$\pm$2.35 & 2.05$\pm$0.80 & \textbf{5.57$\pm$2.83} \\
+\bottomrule
+\end{tabularx}
+
+\vspace{2pt}
+\footnotesize 注：SNF 与 Subspace Merging 仅能处理完整多视图数据，其相关性能是在完整数据设定下获得的。粗体表示最佳结果。
+\end{table*}
+
+\begin{figure*}[!htbp]
+\centering
+\includegraphics[width=0.85\linewidth]{fig10.png}
+\caption{所提出方法（上）与 IMVTSC（下）在五个 TCGA 癌症数据集上的 Kaplan-Meier 概率曲线。}
+\label{fig:fig10}
+\end{figure*}
+
+\section{结论}
+\label{sec:conclusion}
+
+本文提出一种面向不完整多视图聚类的自监督图补全方法。不同于现有大多数在实例层面处理缺失数据问题的 IMVC 方法，本工作从图补全的视角为克服不完整多视图数据聚类挑战提供了新思路。实验结果验证了所提出方法的有效性。我们还将这一新框架应用于癌症亚型识别任务，表明在存在缺失组学数据的情形下，本方法是该任务的有力工具。我们的分析结果从经验上表明，现有 IMVC 方法在高缺失率下难以取得令人满意的结果；当每类可用数据量很小时，该问题进一步加剧。因此，在这些情形下如何获得更优解仍是现有 IMVC 方法的关键挑战，我们将在未来工作中加以解决。此外，我们还将考虑如何降低所提出框架的计算复杂度，以提升求解大规模多视图聚类问题的效率。
+
+\begin{thebibliography}{99}
+\bibitem{ref1} C. Zhang, Q. Hu, H. Fu, P. Zhu, and X. Cao, ``Latent multi-view subspace clustering,'' in Proc. IEEE Conf. Comput. Vis. Pattern Recognit., 2017, pp. 4279--4287.
+\bibitem{ref2} Z. Li, Q. Wang, Z. Tao, Q. Gao, and Z. Yang, ``Deep adversarial multi-view clustering network,'' in Proc. Int. Joint Conf. Artif. Intell., 2019, pp. 2952--2958.
+\bibitem{ref3} J. Wu, X. Xie, L. Nie, Z. Lin, and H. Zha, ``Unified graph and low-rank tensor learning for multi-view clustering,'' in Proc. AAAI Conf. Artif. Intell., 2020, pp. 6388--6395.
+\bibitem{ref4} S. Li, Y. Jiang, and Z.-H. Zhou, ``Partial multi-view clustering,'' in Proc. AAAI Conf. Artif. Intell., 2014, pp. 1968--1974.
+\bibitem{ref5} H. Zhao, H. Liu, and Y. Fu, ``Incomplete multi-modal visual data grouping,'' in Proc. AAAI Conf. Artif. Intell., 2016, pp. 2392--2398.
+\bibitem{ref6} J. Yin and S. Sun, ``Incomplete multi-view clustering with reconstructed views,'' IEEE Trans. Knowl. Data Eng., early access, Sep. 13, 2021, doi: 10.1109/TKDE.2021.3112114.
+\bibitem{ref7} J. Wen, Z. Zhang, Y. Xu, B. Zhang, L. Fei, and H. Liu, ``Unified embedding alignment with missing views inferring for incomplete multi-view clustering,'' in Proc. AAAI Conf. Artif. Intell., 2019, pp. 5393--5400.
+\bibitem{ref8} Q. Wang, Z. Ding, Z. Tao, Q. Gao, and Y. Fu, ``Generative partial multi-view clustering with adaptive fusion and cycle consistency,'' IEEE Trans. Image Process., vol. 30, pp. 1771--1783, 2021.
+\bibitem{ref9} J. Zhang et al., ``Self-supervised convolutional subspace clustering network,'' in Proc. IEEE/CVF Conf. Comput. Vis. Pattern Recognit., 2019, pp. 5468--5477.
+\bibitem{ref10} H. Alwassel, D. Mahajan, B. Korbar, L. Torresani, B. Ghanem, and D. Tran, ``Self-supervised learning by cross-modal audio-video clustering,'' in Proc. Adv. Neural Inf. Process. Syst., 2020, pp. 9758--9770.
+\bibitem{ref11} Q. Li, X.-M. Wu, H. Liu, X. Zhang, and Z. Guan, ``Label efficient semi-supervised learning via graph filtering,'' in Proc. IEEE/CVF Conf. Comput. Vis. Pattern Recognit., 2020, pp. 9574--9583.
+\bibitem{ref12} N. Rai, S. Negi, S. Chaudhury, and O. Deshmukh, ``Partial multi-view clustering using graph regularized NMF,'' in Proc. IEEE Int. Conf. Pattern Recognit., 2016, pp. 2192--2197.
+\bibitem{ref13} M. Hu and S. Chen, ``Doubly aligned incomplete multi-view clustering,'' in Proc. Int. Joint Conf. Artif. Intell., 2019, pp. 2262--2268.
+\bibitem{ref14} J. Wen et al., ``Unified tensor framework for incomplete multi-view clustering and missing-view inferring,'' in Proc. AAAI Conf. Artif. Intell., 2021, pp. 10273--10281.
+\bibitem{ref15} J. Liu et al., ``Self-representation subspace clustering for incomplete multi-view data,'' in Proc. 29th ACM Int. Conf. Multimedia, 2021, pp. 2726--2734.
+\bibitem{ref16} I. J. Goodfellow et al., ``Generative adversarial networks,'' Adv. Neural Inf. Process. Syst., vol. 3, pp. 2672--2680, 2014.
+\bibitem{ref17} Y. Lin, Y. Gou, Z. Liu, B. Li, J. Lv, and X. Peng, ``Completer: Incomplete multi-view clustering via contrastive prediction,'' in Proc. IEEE/CVF Conf. Comput. Vis. Pattern Recognit., 2021, pp. 11174--11183.
+\bibitem{ref18} Y. Lin, Y. Gou, X. Liu, J. Bai, J. Lv, and X. Peng, ``Dual contrastive prediction for incomplete multi-view representation learning,'' IEEE Trans. Pattern Anal. Mach. Intell., early access, Aug. 08, 2022, doi: 10.1109/TPAMI.2022.3197238.
+\bibitem{ref19} H. Wang, L. Zong, B. Liu, Y. Yang, and W. Zhou, ``Spectral perturbation meets incomplete multi-view data,'' in Proc. AAAI Conf. Artif. Intell., 2019, pp. 3677--3683.
+\bibitem{ref20} J. Guo and J. Ye, ``Anchors bring ease: An embarrassingly simple approach to partial multi-view clustering,'' in Proc. AAAI Conf. Artif. Intell., 2019, pp. 118--125.
+\bibitem{ref21} W. Jie et al., ``Adaptive graph completion based incomplete multi-view clustering,'' IEEE Trans. Multimedia, vol. 23, pp. 2493--2504, 2021.
+\bibitem{ref22} L. Li, Z. Wan, and H. He, ``Incomplete multi-view clustering with joint partition and graph learning,'' IEEE Trans. Knowl. Data Eng., vol. 35, no. 1, pp. 589--602, Jan. 2023.
+\bibitem{ref23} F. Nie, X. Wang, and H. Huang, ``Clustering and projected clustering with adaptive neighbors,'' in Proc. ACM SIGKDD Int. Conf. Knowl. Discov. Data Mining, 2014, pp. 977--986.
+\bibitem{ref24} X. Wang, J. Wang, B. Qian, F. Wang, and I. Davidson, ``Self-taught spectral clustering via constraint augmentation,'' in Proc. SIAM Int. Conf. Data Mining, 2014, pp. 416--424.
+\bibitem{ref25} S. Ma, D. Goldfarb, and L. Chen, ``Fixed point and bregman iterative methods for matrix rank minimization,'' Math. Program., vol. 128, pp. 321--353, 2011.
+\bibitem{ref26} T. Chen, S. Kornblith, M. Norouzi, and G. Hinton, ``A simple framework for contrastive learning of visual representations,'' in Proc. 37th Int. Conf. Mach. Learn., 2020, pp. 1597--1607.
+\bibitem{ref27} W. Shao, L. He, and P. S. Yu, ``Multiple incomplete views clustering via weighted nonnegative matrix factorization with $L_{2,1}$ regularization,'' in Proc. Joint Eur. Conf. Mach. Learn. Knowl. Discov. Databases, 2015, pp. 318--334.
+\bibitem{ref28} G. Derek and C. P\'{a}draig, ``A matrix factorization approach for integrating multiple data views,'' in Proc. Joint Eur. Conf. Mach. Learn. Knowl. Discov. Databases, 2009, pp. 423--438.
+\bibitem{ref29} G. Derek and P. Cunningham, ``Practical solutions to the problem of diagonal dominance in kernel document clustering,'' in Proc. Int. Conf. Mach. Learn., 2006, pp. 377--384.
+\bibitem{ref30} T. Beghin, J. S. Cope, P. Remagnino, and S. Barman, ``Shape and texture based plant leaf classification,'' in Proc. Adv. Concepts Intell. Vis. Syst.--12th Int. Conf., Sydney, Australia, 2010, pp. 345--353.
+\bibitem{ref31} F. Li, F. Rob, and P. Pietro, ``Learning generative visual models from few training examples: An incremental Bayesian approach tested on 101 object categories,'' in Proc. IEEE Conf. Comput. Vis. Pattern Recognit., 2004, pp. 178--178.
+\bibitem{ref32} J. Winn and N. Jojic, ``LOCUS: Learning object classes with unsupervised segmentation,'' in Proc. IEEE Int. Conf. Comput. Vis., 2005, pp. 756--763.
+\bibitem{ref33} S. Song, S. P. Lichtenberg, and J. Xiao, ``SUNRGB-D: A RGB-D scene understanding benchmark suite,'' in Proc. IEEE Conf. Comput. Vis. Pattern Recognit., 2015, pp. 567--576.
+\bibitem{ref34} Z. Xue, J. Du, C. Zheng, J. Song, W. Ren, and M. Liang, ``Clustering-induced adaptive structure enhancing network for incomplete multi-view data,'' in Proc. Int. Joint Conf. Artif. Intell. Org., 2021, pp. 3235--3241.
+\bibitem{ref35} M. Yang, Y. Li, P. Hu, J. Bai, J. C. Lv, and X. Peng, ``Robust multi-view clustering with incomplete information,'' IEEE Trans. Pattern Anal. Mach. Intell., vol. 45, no. 1, pp. 1055--1069, Jan. 2023.
+\bibitem{ref36} R. Shen, A. B. Olshen, and M. Ladanyi, ``Integrative clustering of multiple genomic data types using a joint latent variable model with application to breast and lung cancer subtype analysis,'' Bioinformatics, vol. 26, no. 2, pp. 292--293, 2010.
+\bibitem{ref37} B. Wang et al., ``Similarity network fusion for aggregating data types on a genomic scale,'' Nature Methods, vol. 11, no. 3, pp. 333--337, 2014.
+\bibitem{ref38} N. K. Speicher and N. Pfeifer, ``Integrating different data types by regularized unsupervised multiple kernel learning with application to cancer subtype discovery,'' Bioinformatics, vol. 31, no. 12, pp. 268--275, 2015.
+\bibitem{ref39} H. Nguyen, S. Shrestha, S. Draghici, and T. Nguyen, ``PINSPlus: A tool for tumor subtype discovery in integrated genomic data,'' Bioinformatics, vol. 35, no. 16, pp. 2843--2846, 2019.
+\bibitem{ref40} D. Ramazzotti, A. Lal, B. Wang, S. Batzoglou, and A. Sidow, ``Multi-omic tumor data reveal diversity of molecular mechanisms that correlate with survival,'' Nature Commun., vol. 9, no. 1, pp. 4453--4453, 2018.
+\bibitem{ref41} R. Argelaguet et al., ``Multi-omics factor analysis--a framework for unsupervised integration of multi-omics data sets,'' Mol. Syst. Biol., vol. 14, no. 6, 2018, Art. no. e8124.
+\bibitem{ref42} H. Ding, M. Sharpnack, C. Wang, K. Huang, and R. Machiraju, ``Integrative cancer patient stratification via subspace merging,'' Bioinformatics, vol. 35, no. 10, pp. 1653--1659, 2019.
+\bibitem{ref43} R. E. Mclendon et al., ``Comprehensive genomic characterization defines human glioblastoma genes and core pathways,'' Nature, vol. 455, no. 7216, pp. 1061--1068, 2008.
+\bibitem{ref44} N. Rappoport and R. Shamir, ``Multi-omic and multi-view clustering algorithms: Review and cancer benchmark,'' Nucleic Acids Res., vol. 46, pp. 10546--10562, 2018.
+\bibitem{ref45} J. Hosmer, ``Applied survival analysis: Regression modeling of time to event data,'' Hoboken, NJ, USA: Wiley, 2011.
+\end{thebibliography}
+
+\end{document}

@@ -1,0 +1,128 @@
+{
+  "source_pdf": "Knowledge-enhanced Incomplete Multi-view Clustering on Relational Knowledge.pdf",
+  "source_sha256": "49352bffb84b1d67a9395c508ba64ab972a9ef37ec5094c191a37370fe66776c",
+  "coordinate_system": "displayed-page PDF points, one-based page numbers",
+  "scale": 3.0,
+  "assets": [
+    {
+      "file": "table2-datasets.png",
+      "page": 7,
+      "bbox": [
+        54,
+        44,
+        300,
+        139
+      ],
+      "label": "TABLE 2",
+      "description": "五个构造基准数据集的描述（样本数、视图数、类别数、特征维度）",
+      "width": 738,
+      "height": 285,
+      "sha256": "bd27dc5d566a40fa6c192bc36612872bb09731be4f3341573c49329aeb2f394b"
+    },
+    {
+      "file": "table3-results.png",
+      "page": 9,
+      "bbox": [
+        50,
+        44,
+        560,
+        292
+      ],
+      "label": "TABLE 3",
+      "description": "五个不完备多视图基准数据集上的总体聚类结果（ACC/NMI/F1/PUR）",
+      "width": 1530,
+      "height": 744,
+      "sha256": "32a3584949c24d5431864d95f546ad495f873a5cacce827c292dadc5f85976a7"
+    },
+    {
+      "file": "fig2-framework.png",
+      "page": 4,
+      "bbox": [
+        44,
+        63,
+        560,
+        350
+      ],
+      "label": "Fig. 2",
+      "description": "IRKMVC 整体框架：视图专属锚点生成与一致性锚图生成",
+      "width": 1548,
+      "height": 861,
+      "sha256": "a6afa3537908b263cf827dec306d74eed5de8719f346f79beeee7a29376ddc8a"
+    },
+    {
+      "file": "fig4-ablation.png",
+      "page": 10,
+      "bbox": [
+        44,
+        43,
+        524,
+        192
+      ],
+      "label": "Fig. 4",
+      "description": "两个关键组件的消融实验（ACC/NMI）",
+      "width": 1440,
+      "height": 447,
+      "sha256": "4ea384df95c08ed06197303a3c3c0c632ab4227633c425cf93478720cb9eac28"
+    },
+    {
+      "file": "fig5-runtime.png",
+      "page": 10,
+      "bbox": [
+        44,
+        194,
+        524,
+        320
+      ],
+      "label": "Fig. 5",
+      "description": "八种算法的每次迭代运行时间",
+      "width": 1440,
+      "height": 378,
+      "sha256": "9a0a40d973a5a77f66e1d7ed46e0e7e88e9d32c8bbab60c70f8fd430a82194bf"
+    },
+    {
+      "file": "fig6-imputation.png",
+      "page": 10,
+      "bbox": [
+        46,
+        330,
+        340,
+        470
+      ],
+      "label": "Fig. 6",
+      "description": "均值填充与零填充的精度对比",
+      "width": 882,
+      "height": 420,
+      "sha256": "11d8b23555e0d08ac55a1f24c7b87379238b13a6955a1b4e59c35d96d64cc6db"
+    },
+    {
+      "file": "fig7-tsne-compare.png",
+      "page": 11,
+      "bbox": [
+        49,
+        43,
+        561,
+        438
+      ],
+      "label": "Fig. 7",
+      "description": "三种缺失率下 IRKMVC 与三种对比方法的 t-SNE 可视化",
+      "width": 1536,
+      "height": 1185,
+      "sha256": "bd45267fc9707d36a5f6fc49a16353cb193158a99a78c25fbdaf8ae7f45e8e19"
+    },
+    {
+      "file": "fig8-tsne-rates.png",
+      "page": 11,
+      "bbox": [
+        49,
+        445,
+        561,
+        647
+      ],
+      "label": "Fig. 8",
+      "description": "不同缺失率下 IRKMVC 的 t-SNE 可视化",
+      "width": 1536,
+      "height": 606,
+      "sha256": "a1e6c24ce3acd58a5b011b40d18081201899fffc17ebfd1ae3e876b9be30b612"
+    }
+  ]
+}

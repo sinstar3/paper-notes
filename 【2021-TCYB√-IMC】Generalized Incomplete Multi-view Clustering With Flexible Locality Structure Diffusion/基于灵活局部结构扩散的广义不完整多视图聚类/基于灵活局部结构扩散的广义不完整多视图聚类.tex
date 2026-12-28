@@ -1,0 +1,510 @@
+% !TEX program = xelatex
+\documentclass[UTF8]{ctexart}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{graphicx}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{geometry}
+\usepackage{amsthm}
+\usepackage{algorithm}
+\usepackage{algorithmicx}
+\usepackage{algpseudocode}
+\geometry{a4paper,margin=2.5cm}
+\DeclareMathOperator{\Tr}{Tr}
+\DeclareMathOperator{\sign}{sign}
+\graphicspath{{images/}}
+\hypersetup{hidelinks}
+\title{基于灵活局部结构扩散的广义不完整多视图聚类}
+\author{Jie Wen, Zheng Zhang, Zhao Zhang, Lunke Fei, Meng Wang}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+指导现有多视图学习算法取得成功的一个重要潜在假设是：多视图数据被完整观测。然而，这种严格的先验条件显然违背了实际应用中的常识，因为在大多数情形下，给出的只是多视图数据的不完整片段。不完整设置的出现通常会使传统的多视图聚类方法失效。在本文中，我们提出了一个简单而有效的不完整多视图聚类（IMC）框架，它同时考虑这些不完整多视图观测的局部几何信息以及不平衡的判别能力。具体而言，一方面，我们提出了一种新的图正则化矩阵分解模型，用于保持从不同视图学到的公共表示的局部几何相似性；另一方面，引入语义一致性约束，促使这些视图特有的表示朝着统一的判别表示靠拢。此外，自适应地确定不同视图的重要性，以减轻不完整视图不平衡带来的负面影响。同时提出了一种高效的学习算法来求解由此产生的优化问题。在若干不完整多视图数据集上进行的大量实验表明，与一些最先进的多视图学习方法相比，所提方法能够获得更优的聚类性能。
+\end{abstract}
+
+\textbf{索引词：} 图正则化，不完整多视图聚类（IMC），矩阵分解，多视图学习。
+
+\section{引言}
+
+作为一种流行的数据分析技术，聚类已被广泛应用于许多实际场景，例如信息/图像检索\cite{e1,e2}、前景分割\cite{e3}、医学诊断\cite{e4}、物联网分析\cite{e5}、社交网络分析\cite{e6}、多媒体数据分析\cite{e7}等。从技术上讲，聚类是一种无监督学习方法，它试图把给定的数据点划分到各自的组中，其中相似的样本被聚集到同一个簇里\cite{e8}。在日常生活中，可获得的数据往往包含多种模态或从多个来源采集，这就产生了多视图数据\cite{e9,e10,e11,e12,e13,e14}。与单视图数据相比，多视图数据通常携带更多特征，因为它能从不同角度全面描述一个对象。因此，利用多视图特征有望突破单视图聚类的瓶颈，进一步提升聚类性能。多视图聚类吸引了大量研究热情\cite{e15,e16,e17}，人们提出了许多多视图聚类方法\cite{e18,e19,e20,e21,e22,e23}。例如，多视图 $k$-means 建立了一个联合矩阵分解模型，直接从多个视图中学习一个公共潜在指示矩阵用于聚类\cite{e18}；多视图谱聚类旨在从所有视图的多个局部亲和图中学习一个具有清晰簇结构的二部图\cite{e22}；文献\cite{e24}中的共正则化多视图谱聚类则通过共正则化技术把所有单独的表示推向一个公共共识表示以完成聚类。
+
+值得注意的是，现有的大多数多视图学习算法都默认输入数据的条目是从多个视图完整观测到的。然而，实际应用中经常出现这样的情况：可用多视图数据的某些视图缺失，从而导致不完整多视图学习问题\cite{e25,e26,e27,e28}。例如，在疾病诊断中，我们可能只有某些患者的血液检查或超声图像数据\cite{e29}；在网页聚类中，文本、链接和图像通常被视为三个视图\cite{e30}，但某些网页可能缺少文本或图像，这也产生了不完整多视图数据。对于上述不完整多视图情形，现有的常规方法显然无能为力。与完整多视图数据相比，不完整数据中多个视图之间的成对信息（互补信息）严重不足，尤其在视图缺失率较大的数据时更是如此。此外，对于具有 $c$ 个簇和 $n$ 个样本的不完整数据，可能出现如下情况：1）不同视图拥有不同数量的可用实例；2）不同视图中可用实例的簇数不同或小于 $c$。换言之，不同视图的可用实例数或真实簇数可能严重失衡。这表明存在于不同视图中的判别信息是不平衡的。这些因素极大地增加了利用互补信息与一致信息进行聚类的难度。为简便起见，我们把不完整视图上的多视图聚类简称为不完整多视图聚类（IMC）。
+
+据我们所知，目前只有少量工作致力于解决多视图聚类的不完整问题\cite{e31}。例如，文献\cite{e25}提出了一种基于核典型相关分析（kernel CCA）的方法，先补全缺失实例视图的核矩阵，再从补全后的核矩阵中提取特征用于聚类。该方法的最大局限在于只能处理至少含有一个完整视图的特殊多视图数据。随后，人们提出了许多基于多核 $k$-means 的方法\cite{e32,e33,e34,e35}和基于矩阵分解的方法\cite{e29,e30,e36,e37}来缓解这一局限。这两类方法都聚焦于计算所有视图的共识表示以用于聚类。然而，基于多核 $k$-means 的方法对预构造核的质量敏感。作为基于矩阵分解方法的代表，部分多视图聚类（PVC）\cite{e30}试图为所有视图寻找一个公共潜在子空间，使同一样本在不同视图中具有相同的表示。在 PVC 的基础上，不完整多模态分组（IMG）\cite{e36}和部分多视图子空间聚类（PMSC）\cite{e38}分别引入了图拉普拉斯项与基于自表示的重构项，以捕获几何信息和自表示信息。此外，Zhao 等人\cite{e28}将 PVC 扩展到深度模型以捕获数据的高层特征。然而，这四种方法仍然不够灵活，因为它们只能处理一种特殊的不完整情形：部分样本包含所有视图，而其余样本只含一个视图。而且，IMG 和 PMSC 的计算复杂度很高，限制了它们的实际应用。近来，人们提出了许多基于加权矩阵分解的灵活 IMC 方法，能够处理各种不完整情形。例如，多不完整视图聚类（MIC）\cite{e29}和在线多视图聚类（OMVC）\cite{e39}把视图缺失与可用信息施加到基于矩阵分解的表示项上，以减轻缺失视图的负面影响。但这两种方法都无法保证在高缺失率情形下取得良好性能\cite{e36}。基于加权矩阵分解，双重对齐 IMC（DAIMC）进一步引入回归约束来对齐所有视图的基矩阵，从而捕获更多视图间信息\cite{e37}。为解决高计算开销和缺失实例补全的问题，Hu 与 Chen\cite{e40}提出了一种更高效的基于加权矩阵分解的模型，称为一次性 IMC（OPIMC），它寻求生成不完整数据的共识标签以提高效率；此外，OPIMC 采用逐块优化的方式来降低内存开销。另有工作借助锚点来简化部分多视图聚类\cite{e64}，以及利用快速坐标下降加速非负矩阵分解\cite{e65}。
+
+尽管上述方法已被提出用于解决多视图聚类的不完整问题，但它们仍然存在以下局限。一方面，这些方法无法在共识表示学习过程中充分利用数据的局部几何信息。另一方面，这些方法忽略了不同视图之间共享的不平衡判别信息，因为它们同等对待所有视图。这显然是不合理的，因为不同视图具有不同的物理意义，其可用实例数和特征维数也不平衡。为解决上述问题，本文提出一种新的有效 IMC 框架，称为具有灵活局部结构扩散的广义 IMC（GIMC\_FLSD）。GIMC\_FLSD 的目标是基于矩阵分解策略为所有不完整视图学习一个公共共识表示。与现有方法不同，GIMC\_FLSD 引入了一个新的图正则化矩阵分解项来捕获所有视图的局部几何信息，并对所有视图的学习模型施加自适应学习的权重，以解决信息不平衡问题。本文是我们会议工作\cite{e41}的扩展。与文献\cite{e41}中的前期工作相比，本文提供了一个更灵活的 IMC 框架。本文的主要贡献总结如下。
+
+1）我们提出了一种新的有效图正则化 IMC 框架，能够联合处理各种不完整与完整多视图学习情形。重要的是，我们的方法能巧妙地处理样本外（out-of-sample）问题，这使其相对于其他 IMC 方法具有优势。
+
+2）开发了一个简洁的学习模型用于结构保持与表示学习。与现有方法相比，我们的方法无需引入任何额外的项及相应的惩罚超参数来保持结构，从而减轻了参数选择的负担。
+
+3）对于信息不平衡的不完整数据，GIMC\_FLSD 引入自适应加权学习方法来平衡不同视图的重要性。这种方法能够缓解不完整视图判别能力不平衡带来的负面影响并提升性能。
+
+本文其余部分组织如下。第二节简要介绍一些符号和两种相关方法。第三节主要提出我们的方法与优化过程。第四节对所提方法作进一步分析。第五节开展大量实验验证方法的有效性。第六节给出结论。
+
+\section{相关工作}
+
+本节主要介绍与所提方法最相关的两项工作，即 PVC\cite{e30} 和 MIC\cite{e29}。本文中，我们把包含所有视图的样本称为配对样本（paired samples），把只含一个视图的样本视为单视图样本（single-view samples）。为方便起见，我们给出全文使用的一些符号。对于任意矩阵 $A\in\mathbb{R}^{m\times n}$，其 $F$ 范数、$l_1$ 范数和 $l_{2,1}$ 范数分别定义为 $\|A\|_F^2=\sum_{i=1}^{m}\sum_{j=1}^{n}a_{i,j}^2$、$\|A\|_1=\sum_{i=1}^{m}\sum_{j=1}^{n}|a_{i,j}|$ 和 $\|A\|_{2,1}=\sum_{i=1}^{m}\sqrt{\sum_{j=1}^{n}a_{i,j}^2}$；$A^T$ 与 $A^{-1}$ 分别表示矩阵 $A$ 的转置与逆矩阵，$I$ 表示单位矩阵。
+
+\subsection{部分多视图聚类}
+
+PVC 是解决 IMC 问题最具代表性的方法之一\cite{e30}。对于含有两个不完整视图的数据 $X=\{X^{(1)},X^{(2)}\}$，PVC 通过如下优化问题学习所有视图的公共表示：
+\begin{equation}
+\begin{aligned}
+\min_{P_c,P^{(1)},P^{(2)},U^{(1)},U^{(2)}}\ & \|\bar X^{(1)}-\bar P^{(1)}U^{(1)}\|_F^2+\|\bar X^{(2)}-\bar P^{(2)}U^{(2)}\|_F^2\\
+&+\lambda\|P_c-\bar P^{(1)}\|_1+\lambda\|P_c-\bar P^{(2)}\|_1\\
+\text{s.t.}\ & U^{(1)}\ge 0,\ U^{(2)}\ge 0,\ P_c\ge 0,\ \bar P^{(1)}\ge 0,\ \bar P^{(2)}\ge 0
+\end{aligned}
+\tag{1}
+\end{equation}
+其中 $\lambda$ 为惩罚参数。$\bar X^{(1)}=[X^{(1)T},\bar X^{(1)T}]^T$ 与 $\bar X^{(2)}=[X^{(2)T},\bar X^{(2)T}]^T$ 分别为来自两个视图的数据实例，其中每个行向量代表一个实例。具体地，$X_c^{(1)}\in\mathbb{R}^{n_c\times m_1}$ 与 $X_c^{(2)}\in\mathbb{R}^{n_c\times m_2}$ 表示来自相应视图的配对样本；$\bar X^{(1)}\in\mathbb{R}^{n_1\times m_1}$ 与 $\bar X^{(2)}\in\mathbb{R}^{n_2\times m_2}$ 表示来自各自视图的单视图样本集合，$n_1$ 与 $n_2$ 为对应两组单视图样本的数量。显然，多视图数据的总样本数为 $n=n_1+n_2+n_c$。在模型（1）中，$U^{(1)}\in\mathbb{R}^{d\times m_1}$ 与 $U^{(2)}\in\mathbb{R}^{d\times m_2}$ 是两个视图的基矩阵，$d$ 为多视图数据公共子空间的维数。$P_c\in\mathbb{R}^{n_c\times d}$、$\bar P^{(1)}\in\mathbb{R}^{n_1\times d}$ 与 $\bar P^{(2)}\in\mathbb{R}^{n_2\times d}$ 分别为配对样本和两个单视图样本的低维表示。
+
+由（1）可见，PVC 主要利用配对样本的互补信息来学习公共潜在表示 $P=[P_c^T,\bar P^{(1)T},\bar P^{(2)T}]^T\in\mathbb{R}^{n\times d}$，其每一行表示相应样本的低维表示。此外，PVC 只能处理数据仅由配对样本和单视图样本组成的特殊不完整情形。它无法处理一些常见的不完整情形，例如某些缺失视图样本拥有不止一个视图，或没有任何样本拥有全部视图。
+
+\subsection{多重不完整视图聚类}
+
+另一个密切相关的工作是称为多重不完整视图聚类的模型，它能处理各种不完整情形\cite{e29}。基于加权非负矩阵分解，MIC 为 IMC 建立了如下模型：
+\begin{equation}
+\min_{P^{(k)},U^{(k)},P^*}\ \sum_{k=1}^{v}\Big(\alpha_k\|X^{(k)}-P^{(k)}U^{(k)}\|_F^2+\beta_k\|P^{(k)}-G^{(k)}P^*\|_{2,1}\Big)
+\tag{2}
+\end{equation}
+\text{s.t.}\ $U^{(k)}\ge 0,\ P^{(k)}\ge 0,\ P^*\ge 0$，其中 $\alpha_k$ 与 $\beta_k$ 为第 $k$ 个视图的惩罚参数，$v$ 为视图数。对 MIC 而言，$X^{(k)}\in\mathbb{R}^{n\times m_k}$ 包含第 $k$ 个视图的可用实例与缺失实例，其中缺失实例用相应视图的平均样本填充。$n$ 为样本总数，$m_k$ 为第 $k$ 个视图实例的特征维数。$P^{(k)}\in\mathbb{R}^{n\times d}$ 与 $U^{(k)}\in\mathbb{R}^{d\times m_k}$ 分别为第 $k$ 个视图的编码矩阵和基矩阵，其中 $d$ 为公共表示的维数。$P^*\in\mathbb{R}^{n\times d}$ 为所有视图共享的公共表示。在模型（2）中，$W^{(k)}$ 被定义为第 $k$ 个视图的对角加权矩阵，其第 $j$ 个对角元素定义为
+\begin{equation}
+W_{j,j}^{(k)}=
+\begin{cases}
+1, & \text{第 }k\text{ 个视图的第 }j\text{ 个实例未缺失}\\
+\delta_k, & \text{其他}
+\end{cases}
+\tag{3}
+\end{equation}
+其中 $\delta_k$ 为第 $k$ 个视图的常数，计算为 $\delta_k=n_k/n$，$n_k$ 表示第 $k$ 个视图中可用（未缺失）实例的数量。显然，对不完整多视图数据有 $\delta_k<1$。对 $W^{(k)}$ 和 $G^{(k)}$ 的不同定义产生了 MIC 的不同实际实现，这些实现根据不完整先验信息与所需传递的信息而各有特点。
+
+\section{提出的方法}
+
+值得注意的是，不完整多视图学习是一个极具挑战性的研究课题，它与常规多视图学习明显不同。由于多视图数据的不完整性，多个视图之间的关联缺失且难以充分发现，这直接导致现有多视图方法失效。本节提出一种新的 IMC 框架，即 GIMC\_FLSD。GIMC\_FLSD 的学习模型主要由三个子部分构成：1）个体表示学习；2）共识表示学习；3）自适应加权多视图学习。GIMC\_FLSD 的总体框架如图~\ref{fig:fig1} 所示（图 1 中的三幅多模态图像取自 Berkeley MHAD 数据集\cite{e42}）。
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.8\linewidth]{fig1.png}
+\caption{GIMC\_FLSD 的总体框架。GIMC\_FLSD 专注于学习所有视图的公共潜在表示用于聚类。}
+\label{fig:fig1}
+\end{figure}
+
+\subsection{个体表示学习}
+
+矩阵分解已被广泛应用于数据分析，如聚类与分类\cite{e43,e44}。特别地，现有大多数 IMC 算法也基于矩阵分解建立模型\cite{e29,e30,e36,e37,e39,e45}。由于简单、有效且高效，我们也采用矩阵分解模型来学习多个视图的低维表示。与现有方法不同，由于不完整多视图数据的特殊性质，我们不强制要求基矩阵和低维表示的非负性。具体而言，我们希望把每个视图中所有可用实例构成的数据矩阵分解为一个正交基和一个稀疏低维表示，如下所示：
+\begin{equation}
+\min_{P^{(k)},U^{(k)}}\ \sum_{k=1}^{v}\|X^{(k)}-P^{(k)}U^{(k)}\|_F^2+\lambda_1\sum_{k=1}^{v}\|P^{(k)}\|_1
+\tag{4}
+\end{equation}
+\text{s.t.}\ $U^{(k)}U^{(k)T}=I$，其中 $X^{(k)}\in\mathbb{R}^{n_k\times m_k}$ 表示第 $k$ 个视图的可用（未缺失）实例，$v$ 为视图数，$n_k$ 与 $m_k$ 分别为第 $k$ 个视图可用实例的数量与特征维数。$P^{(k)}\in\mathbb{R}^{n_k\times d}$ 为第 $k$ 视图数据的低维表示，$U^{(k)}\in\mathbb{R}^{d\times m_k}$ 为第 $k$ 视图的基矩阵，其中 $d$ 为低维表示的维数，也是簇数。正交约束 $U^{(k)}U^{(k)T}=I$ 使各基矩阵彼此独立。此外，可以发现问题（4）等价于问题 $\min_{P^{(k)},U^{(k)},U^{(k)}U^{(k)T}=I}\|X^{(k)}-P^{(k)}U^{(k)}\|_F^2+\lambda_1\|P^{(k)}\|_1$，这说明 $U^{(k)}$ 可被视为用于特征提取的投影矩阵。这表明我们的方法具有处理样本外数据的潜力。
+
+重要的是，保持局部几何结构对于子空间（或低维表示）学习意义重大，已被证明是进一步提升聚类或分类性能、避免模型过拟合的有效途径\cite{e36,e45,e46,e47,e48,e49,e50,e58}。为此，常规方法通常引入至少一个图正则化项来学习紧凑表示。例如，Cai 等人\cite{e46}对低维表示施加拉普拉斯图约束以保持数据的最近邻结构；Rai 等人\cite{e45}引入拉普拉斯图约束项以保证原始数据与低维子空间具有相同的局部几何结构。然而，显然增加一个图正则化项不可避免地引入额外的惩罚参数，加重了惩罚参数选择的负担。为解决该问题，我们提出了一种新的无参数模型，把结构保持与表示学习整合为一个统一项：
+\begin{equation}
+\begin{aligned}
+\min_{P^{(k)},U^{(k)}}\ & \sum_{k=1}^{v}\sum_{j=1}^{n_k}\sum_{i=1}^{n_k}\|x_i^{(k)}-p_j^{(k)}U^{(k)}\|_2^2\,w_{i,j}^{(k)}+\lambda_1\sum_{k=1}^{v}\|P^{(k)}\|_1\\
+\text{s.t.}\ & U^{(k)}U^{(k)T}=I
+\end{aligned}
+\tag{5}
+\end{equation}
+其中 $x_i^{(k)}$ 与 $p_j^{(k)}$ 分别为矩阵 $X^{(k)}$ 与 $P^{(k)}$ 的第 $i$ 行与第 $j$ 行，$w_{i,j}^{(k)}$ 表示第 $k$ 视图最近邻图 $W^{(k)}$ 的第 $(i,j)$ 个元素。本文中，我们构造一个二值图 $W^{(k)}$ 来表示每个视图的最近邻关系：
+\begin{equation}
+w_{i,j}^{(k)}=
+\begin{cases}
+1, & x_i^{(k)}\in\mathcal{N}_j^{(k)}\ \text{或}\ x_j^{(k)}\in\mathcal{N}_i^{(k)}\\
+0, & \text{其他}
+\end{cases}
+\tag{6}
+\end{equation}
+其中 $\mathcal{N}^{(k)}(x_j)$ 表示第 $k$ 视图中样本 $x_j$ 的最近邻样本集合。与常规图正则化方法\cite{e45,e49}类似，我们的模型（5）同样能在表示学习过程中捕获数据的局部几何结构，有利于为所有视图获得更紧凑的低维表示。最重要的是，与传统方法相比，我们的方法无需引入任何额外约束项和惩罚参数来保持数据的局部相似性，简化了模型并减轻了参数选择的负担。
+
+\subsection{共识表示学习}
+
+不同视图的数据不仅反映相同的潜在结构，还包含各自特有的信息，如相同的标签分布或共识表示\cite{e28,e51}。基于这种语义一致性，许多多视图聚类方法试图学习所有视图共享的共识表示用于聚类\cite{e30,e37,e45,e49,e52}。本文中，我们利用如下基于语义一致性的模型，根据给定的不完整先验信息把个体表示推向共识表示：
+\begin{equation}
+\min_{P^*}\ \sum_{k=1}^{v}\|P^{(k)}-G^{(k)}P^*\|_F^2
+\tag{7}
+\end{equation}
+其中 $P^*\in\mathbb{R}^{n\times d}$ 为待学习的共识表示，$n$ 为多视图数据的样本数。$G^{(k)}\in\mathbb{R}^{n_k\times n}$ 为第 $k$ 个视图的索引矩阵，用于从共识 $P^*$ 中移除与缺失实例对应的条目。根据不完整先验信息，$G^{(k)}\in\mathbb{R}^{n_k\times n}$ 定义如下：
+\begin{equation}
+g_{i,j}^{(k)}=
+\begin{cases}
+1, & X^{(k)}\text{ 的第 }i\text{ 个实例是完整第 }k\text{ 视图 }Y^{(k)}\text{ 中的第 }j\text{ 个实例}\\
+0, & \text{其他}
+\end{cases}
+\tag{8}
+\end{equation}
+其中 $Y^{(k)}\in\mathbb{R}^{n\times m_k}$ 表示第 $k$ 个视图的完整实例集合（包括所有可用与缺失实例）。
+
+\subsection{自适应加权多视图学习}
+
+在实际应用中，多个视图往往具有不同的特征维数，并提供不同的视角来描述对象。这表明不同视图可能拥有不同的判别信息能力。此外，对于视图不完整的多视图数据，不同视图的可用实例数也可能差别很大，导致多视图信息不平衡。因此，在潜在公共表示学习过程中同等对待所有视图是不合理的。为解决该问题，借鉴文献\cite{e53}的思想，我们的方法引入一种自适应加权策略来平衡不同视图的重要性：
+\begin{equation}
+\min_{\mu^{(k)}}\ \sum_{k=1}^{v}(\mu^{(k)})^r\Upsilon^{(k)}\quad
+\text{s.t.}\ 0\le\mu^{(k)}\le 1,\ \sum_{k=1}^{v}\mu^{(k)}=1
+\tag{9}
+\end{equation}
+其中 $\Upsilon^{(k)}$ 表示第 $k$ 个视图的目标函数，$\mu^{(k)}$ 为用于平衡第 $k$ 视图重要性的权重，$r$ 为控制不同权重平滑分布的正整数\cite{e22}。
+
+\subsection{GIMC\_FLSD 的总体目标函数}
+
+为保持上述三个部分之间的语义关联，我们把上述三项（即（5）、（7）和（9））整合为一个统一的不完整多视图学习模型：
+\begin{equation}
+\begin{aligned}
+\min_{\Psi}\ & \sum_{k=1}^{v}(\mu^{(k)})^r\Big(\sum_{j=1}^{n_k}\sum_{i=1}^{n_k}\|x_i^{(k)}-p_j^{(k)}U^{(k)}\|_2^2\,w_{i,j}^{(k)}\\
+&+\lambda_1\|P^{(k)}\|_1+\lambda_2\|P^{(k)}-G^{(k)}P^*\|_F^2\Big)\\
+\text{s.t.}\ & 0\le\mu^{(k)}\le 1,\ \sum_k\mu^{(k)}=1,\ U^{(k)}U^{(k)T}=I
+\end{aligned}
+\tag{10}
+\end{equation}
+其中 $\Psi=\{\mu^{(k)},P^{(k)},U^{(k)},P^*\}_{k=1}^v$ 表示未知变量集合，$\lambda_2$ 为平衡相应项重要性的正惩罚参数。由目标模型（10）可以发现，所提方法具有如下性质。
+
+\textbf{注 1}：模型（10）通过根据不同不完整先验信息定义不同的索引矩阵 $\{G^{(k)}\}_{k=1}^v$，能灵活处理各种不完整情形。
+
+\textbf{注 2}：模型（10）是一种新颖的 IMC 图正则化框架，其中表示学习与最近邻图正则化被整合到一个统一项中。我们的方法不仅能有效利用不完整数据的局部信息进行表示学习，还避免了引入任何额外的约束项（如图拉普拉斯约束 $\sum_k\lambda_k\Tr(P^{(k)T}L^{(k)}P^{(k)})$，见\cite{e45}）及相应的惩罚超参数（如 $\lambda_k$）来保持局部结构。
+
+\textbf{注 3}：通过引入权重 $\{\mu^{(k)}\}_{k=1}^v$，所提方法能自适应平衡不同视图的重要性，有助于获得更好的性能。
+
+\textbf{注 4}：通过引入正交约束，基矩阵可被视为特征提取的投影。这使我们的方法能够处理样本外数据\cite{e54}，这是相较常规不完整方法的一项优越性质。具体而言，对任意具有 $l$ 个视图（$l\le v$）的新样本 $y=\{y^{(k)}\}_{k=1}^l$，可先得到其共识表示 $p_y=\sum_{k=1}^l y^{(k)}U^{(k)T}/l$，然后简单地利用最近邻分类器得到其标签。
+
+\subsection{GIMC\_FLSD 的求解}
+
+由于稀疏约束项 $\lambda_1\|P^{(k)}\|_1$ 的存在，模型（10）难以直接优化。为此，我们采用交替优化策略\cite{e19,e55,e56}。首先把模型（10）转化为如下等价优化问题：
+\begin{equation}
+\begin{aligned}
+\min_{\Psi}\ & \sum_{k=1}^{v}(\mu^{(k)})^r\Big(\Tr(X^{(k)T}\Theta^{(k)}X^{(k)})-2\Tr(X^{(k)T}W^{(k)}P^{(k)}U^{(k)})\\
+&+\Tr(P^{(k)T}\Theta^{(k)}P^{(k)})+\lambda_1\|P^{(k)}\|_1+\lambda_2\|P^{(k)}-G^{(k)}P^*\|_F^2\Big)\\
+\text{s.t.}\ & 0\le\mu^{(k)}\le 1,\ \sum_k\mu^{(k)}=1,\ U^{(k)}U^{(k)T}=I
+\end{aligned}
+\tag{11}
+\end{equation}
+其中 $\Theta^{(k)}$ 为对角矩阵，其对角元素 $\theta_{i,i}^{(k)}=\sum_j w_{i,j}^{(k)}$。通过依次迭代更新四个变量，可得到该问题的局部最优解。下面给出各子问题的求解。
+
+\textbf{$U^{(k)}$ 步}：固定其他变量并移除（11）中与 $U^{(k)}$ 无关的项，得到关于基矩阵 $U^{(k)}$ 的优化问题：
+\begin{equation}
+\min_{U^{(k)}U^{(k)T}=I}-2\Tr(X^{(k)T}W^{(k)}P^{(k)}U^{(k)})\ \Leftrightarrow\ \max_{U^{(k)}U^{(k)T}=I}\Tr(X^{(k)T}W^{(k)}P^{(k)}U^{(k)})
+\tag{12}
+\end{equation}
+根据文献\cite{e57}的定理 4，可得最优 $U^{(k)}$ 为
+\begin{equation}
+U^{(k)}=A^{(k)}B^{(k)T}
+\tag{13}
+\end{equation}
+其中 $A^{(k)}$ 与 $B^{(k)}$ 分别为 $X^{(k)T}W^{(k)}P^{(k)}$ 的左奇异矩阵与右奇异矩阵。
+
+\textbf{$P^{(k)}$ 步}：固定其他变量后，关于 $P^{(k)}$ 的子优化问题化简为
+\begin{equation}
+\min_{P^{(k)}}\ \lambda_1\|P^{(k)}\|_1+\lambda_2\|P^{(k)}-G^{(k)}P^*\|_F^2-2\Tr(X^{(k)T}W^{(k)}P^{(k)}U^{(k)})+\Tr(P^{(k)T}\Theta^{(k)}P^{(k)})
+\tag{14}
+\end{equation}
+定义 $F^{(k)}=W^{(k)T}X^{(k)}U^{(k)T}+\lambda_2 G^{(k)}P^*$ 与 $E^{(k)}=\Theta^{(k)}+\lambda_2 I$，可把（14）转化为等价问题：
+\begin{equation}
+\min_{P^{(k)}}\ \Tr(P^{(k)T}E^{(k)}P^{(k)})-2\Tr(F^{(k)T}P^{(k)})+\lambda_1\|P^{(k)}\|_1
+\tag{15}
+\end{equation}
+由于 $\Theta^{(k)}$ 是对角元素均大于 0 的对角矩阵，$E^{(k)}$ 仍为对角矩阵，可分解为 $E^{(k)}=H^{(k)}H^{(k)}$，其中 $H^{(k)}$ 为对角元素 $h_{i,i}^{(k)}=\sqrt{e_{i,i}^{(k)}}$ 的对角矩阵。于是可把（15）进一步化简为
+\begin{equation}
+\min_{P^{(k)}}\ \|H^{(k)}P^{(k)}-(H^{(k)})^{-1}F^{(k)}\|_F^2+\lambda_1\|P^{(k)}\|_1
+\tag{16}
+\end{equation}
+容易发现问题（16）对每行独立，因此可转化为如下常规稀疏约束优化问题：
+\begin{equation}
+\min_{p_i^{(k)}}\ e_{i,i}^{(k)}\|p_i^{(k)}-f_i^{(k)}\|_2^2+\lambda_1\|p_i^{(k)}\|_1
+\tag{17}
+\end{equation}
+其中 $p_i^{(k)}$ 与 $f_i^{(k)}$ 分别为 $P^{(k)}$ 与 $F^{(k)}$ 的第 $i$ 个行向量。然后可用收缩算子（shrinkage operator）求解\cite{e59}。移除无关项后得到关于 $P^{(k)}$ 的子问题：设 $S_\varepsilon(a)=\sign(a)\max(|a|-\varepsilon,0)$，则
+\begin{equation}
+p_i^{(k)}=S_{\frac{\lambda_1}{2e_{i,i}^{(k)}}}\big(f_i^{(k)}\big)
+\tag{18}
+\end{equation}
+
+\textbf{$P^*$ 步}：移除无关项后，得到关于 $P^*$ 的子问题：
+\begin{equation}
+\min_{P^*}\ \sum_{k=1}^{v}(\mu^{(k)})^r\|P^{(k)}-G^{(k)}P^*\|_F^2
+\tag{19}
+\end{equation}
+定义 $\Phi(P^*)=\sum_{k=1}^{v}(\mu^{(k)})^r\|P^{(k)}-G^{(k)}P^*\|_F^2$，其对 $P^*$ 的偏导为
+\begin{equation}
+\frac{\partial\Phi(P^*)}{\partial P^*}=2\sum_{k=1}^{v}(\mu^{(k)})^r G^{(k)T}\big(G^{(k)}P^*-P^{(k)}\big)
+\tag{20}
+\end{equation}
+令 $\partial\Phi(P^*)/\partial P^*=0$，可得最优 $P^*$ 为
+\begin{equation}
+P^*=\Big(\sum_{k=1}^{v}(\mu^{(k)})^r G^{(k)T}G^{(k)}\Big)^{-1}\sum_{k=1}^{v}(\mu^{(k)})^r G^{(k)T}P^{(k)}
+\tag{21}
+\end{equation}
+
+\textbf{加权 $\mu^{(k)}$ 步}：记
+\begin{equation}
+\Upsilon^{(k)}=\Tr(X^{(k)T}\Theta^{(k)}X^{(k)})-2\Tr(X^{(k)T}W^{(k)}P^{(k)}U^{(k)})+\Tr(P^{(k)T}\Theta^{(k)}P^{(k)})+\lambda_1\|P^{(k)}\|_1+\lambda_2\|P^{(k)}-G^{(k)}P^*\|_F^2
+\end{equation}
+关于 $\mu^{(k)}$ 的子问题为
+\begin{equation}
+\min_{\mu^{(k)}}\ \sum_{k=1}^{v}(\mu^{(k)})^r\Upsilon^{(k)}\quad
+\text{s.t.}\ 0\le\mu^{(k)}\le 1,\ \sum_{k=1}^{v}\mu^{(k)}=1
+\tag{22}
+\end{equation}
+其最优解为\cite{e19,e20}
+\begin{equation}
+\mu^{(k)}=\frac{(\Upsilon^{(k)})^{\frac{1}{1-r}}}{\sum_{k=1}^{v}(\Upsilon^{(k)})^{\frac{1}{1-r}}}
+\tag{23}
+\end{equation}
+
+算法~\ref{alg:1} 总结了所提 GIMC\_FLSD 的完整更新过程。
+
+\begin{algorithm}[!htbp]
+\caption{GIMC\_FLSD（求解式（11））}
+\label{alg:1}
+\begin{algorithmic}[1]
+\Require 不完整多视图数据 $X=\{X^{(1)},\ldots,X^{(v)}\}$，所有视图的索引矩阵 $G=\{G^{(1)},\ldots,G^{(v)}\}$，惩罚参数 $\lambda_1,\lambda_2$，尺度参数 $r$。
+\State 初始化 $P^*$、$U^{(k)}$、$P^{(k)}=X^{(k)}U^{(k)T}$、$W^{(k)}$（$W_{i,j}^{(k)}=w_{i,j}^{(k)}$），并随机初始化 $\mu^{(k)}$ 使 $\sum_k\mu^{(k)}=1$；构造最近邻图 $W=\{W^{(1)},\ldots,W^{(v)}\}$。
+\While{未收敛}
+    \For{$k=1$ to $v$}
+        \State 1. 用式（13）更新 $U^{(k)}$；
+        \State 2. 用式（18）更新 $P^{(k)}$；
+    \EndFor
+    \State 3. 用式（21）更新 $P^*$；
+    \State 4. 用式（23）更新 $\mu=\{\mu^{(1)},\ldots,\mu^{(v)}\}$。
+\EndWhile
+\Ensure 共识表示 $P^*$。
+\end{algorithmic}
+\end{algorithm}
+
+\section{GIMC\_FLSD 的理论分析}
+
+\subsection{计算复杂度}
+
+算法~\ref{alg:1} 主要包含四个步骤。对于 $U^{(k)}$ 步，主要计算开销是矩阵 $X^{(k)T}W^{(k)}P^{(k)}$ 的奇异值分解（SVD）运算。值得注意的是，减法、乘法、除法以及逐元素矩阵运算未予考虑，因为这些运算非常简单且可快速计算。对于一个 $m\times n$ 矩阵，SVD 的计算复杂度约为 $O(mn^2)$。因此 $U^{(k)}$ 步的总计算复杂度约为 $O(\sum_{k=1}^{v}m_kd^2)$，其中 $d$ 为特征维数或簇数。对于 $P^{(k)}$ 步，可以发现每个表示 $P^{(k)}$ 都能通过简单的逐元素收缩算子快速获得，因此 $P^{(k)}$ 步的计算复杂度可忽略。对于 $P^*$ 步，求逆运算在对角矩阵 $\big(\sum_{k=1}^{v}(\mu^{(k)})^r G^{(k)T}G^{(k)}\big)$ 上实现，可快速计算，因此 $P^*$ 步的计算复杂度也可忽略。显然，$\mu^{(k)}$ 步只包含逐元素操作和基本矩阵运算，其计算复杂度同样可忽略。综上分析，所提 GIMC\_FLSD 的总计算复杂度约为 $O(\tau\sum_{k=1}^{v}m_kd^2)$，其中 $\tau$ 为迭代次数。
+
+\subsection{收敛性分析}
+
+上一节给出了求解目标函数（11）的交替更新方法。显然，问题（11）对每个变量都是凸的。因此，对所提优化算法有如下定理。
+
+\textbf{定理 1}：所提优化算法在迭代过程中单调下降目标函数（11）的目标值。
+
+\textbf{证明}：令 $\Phi(U^{(k)},P^{(k)},P^*,\mu^{(k)})$ 与 $\Phi(U^{(k)}_{t+1},P^{(k)}_{t+1},P^*_{t+1},\mu^{(k)}_{t+1})$ 分别为问题（11）在第 $t$ 次与第 $(t+1)$ 次迭代时的目标函数值。由前面四个优化步骤可知，所有子问题都是凸的且具有闭式解。因此，通过逐一求解上述四个子问题，得到如下不等式：
+\begin{equation}
+\Phi(U_t^{(k)},P_t^{(k)},P_t^*,\mu_t^{(k)})\ge \Phi(U_{t+1}^{(k)},P_t^{(k)},P_t^*,\mu_t^{(k)})\ge \Phi(U_{t+1}^{(k)},P_{t+1}^{(k)},P_t^*,\mu_t^{(k)})\ge \Phi(U_{t+1}^{(k)},P_{t+1}^{(k)},P_{t+1}^*,\mu_t^{(k)})\ge \Phi(U_{t+1}^{(k)},P_{t+1}^{(k)},P_{t+1}^*,\mu_{t+1}^{(k)})
+\tag{24}
+\end{equation}
+这表明，通过依次更新四个变量，目标函数（11）的目标值单调下降。此外，显然目标问题（11）存在下界。因此，目标函数值序列 $\{\Phi(U^{(k)},P^{(k)},P^*,\mu^{(k)})_t\}$ 是一个有下界的单调递减序列\cite{e60}，这保证了所提优化方法的收敛性。证明完毕。
+
+\subsection{与其他方法的联系}
+
+本节分析所提方法与若干最相关 IMC 方法之间的联系与区别，包括 PVC\cite{e30}、MIC\cite{e29}、图正则化部分多视图聚类（GPMVC）\cite{e45} 和 DAIMC\cite{e37}。
+
+1）\textbf{与 PVC 和 GPMVC 的联系}：我们的方法与 GPMVC 都可视为 PVC 的两种扩展。三者之间的主要区别如下。
+
+1）与 PVC 相比，我们的方法和 GPMVC 引入了图嵌入方法来捕获局部几何信息。特别地，在 GPMVC 中，相似图直接施加在个体表示上，这不可避免地引入额外惩罚参数并增加了参数选择负担。而在我们的方法中，图被巧妙地施加在数据重构项上，避免了引入任何额外惩罚参数。
+
+2）在三种方法中，PVC 不够灵活，因为它只能处理含配对样本和单视图样本的特殊不完整情形。GPMVC 与所提方法比 PVC 更灵活，因为它们能处理各种不完整情形以及完整情形。
+
+3）PVC 与 GPMVC 都忽略了不同视图的重要性。与这两种方法相比，所提方法通过引入自适应加权约束来平衡不同视图的重要性，从而有潜力获得更合理的共识表示。
+
+2）\textbf{与 MIC 和 DAIMC 的联系}：MIC 与 DAIMC 是最流行的基于加权矩阵分解的 IMC 方法。它们与所提方法的主要区别如下。
+
+1）DAIMC 直接从多视图数据中学习公共潜在表示，而 MIC 与所提方法则试图从所有视图的个体表示间接地获得共识表示。显然，在表示学习方面，MIC 与所提方法比 DAIMC 更灵活。
+
+2）三种方法中，只有所提方法考虑了不同视图信息不平衡的因素。
+
+3）只有所提方法捕获了数据的局部几何信息。这表明所提方法相比 MIC 与 DAIMC 有潜力学习到更具判别性的共识表示。
+
+综上分析，所提方法优于 PVC、MIC、GPMVC 和 DAIMC。
+
+\section{实验与分析}
+
+本节通过在若干不完整多视图数据集上与最先进方法进行比较，评估 GIMC\_FLSD 的有效性。我们方法的代码发布于：https://sites.google.com/view/jerry-wen-hit/publications。
+
+\subsection{实验设置}
+
+\textbf{对比方法}：我们把所提方法与九种流行的 IMC 方法进行比较，包括 PVC\cite{e30}、GPMVC\cite{e45}、IMG\cite{e36}、MIC\cite{e29}、DAIMC\cite{e37}、OMVC\cite{e39}，以及以下三种方法。1）最佳单视图（BSV）\cite{e36}：BSV 在所有视图上通过 $k$-means 执行单视图聚类，并报告最佳结果用于比较，其中缺失实例用相应视图的平均实例填充。2）Concat\cite{e36}：把所有视图拼接为单一视图，利用 $k$-means 获得最终聚类结果，其中缺失实例也像 BSV 一样用平均实例填充。3）基于图正则化矩阵分解的 IMC（IMC\_GRMF）\cite{e41}：IMC\_GRMF 可视为所提方法的简化模型，它基于正交矩阵分解学习共识表示。需要指出的是，PVC、IMG 和 IMC\_GRMF 是针对如下特殊 IMC 任务提出的：部分样本包含所有视图，其余样本仅有一个视图。
+
+对于所提方法和 IMC\_GRMF，我们在聚类过程前简单地将每个实例归一化为单位范数（即 $x_i=x_i/\|x_i\|_2$）。对于其他方法，我们采用其原始代码中相同的数据预处理方式。此外，我们用建议的参数集实现这些对比方法，并报告最佳聚类结果以进行公平比较。
+
+\textbf{数据集}：我们选取以下七个多视图数据集来评估上述方法。1）手写数字（Handwritten Digit）：该数据集包含来自十个数字（即 ``0''--``9''）的 2000 个样本、五个视图。本文中我们只选取两个视图进行比较，其中第一个视图含 240 像素平均特征，第二个视图为 76 维的傅里叶系数特征。2）Cornell\cite{e61,e62}：该数据集由从康奈尔大学网页采集的五个标签上的 195 篇文档组成，所用数据集对每个样本含 1703 词的内容视图和 195 维的引文视图。3）Washington：所用的 Washington 数据集包含五个标签（学生、项目、课程、职员和教师）上的 230 篇文档，每篇文档由两个视图描述，即含 1703 词的内容视图和 230 维的引文视图。4）Cora：Cora 数据集由七个标签上的 2708 篇科学出版物文档组成。所用的多视图 Cora 数据集含两个视图，即含 2708 词的内容视图和 1433 维的引文视图。5）BBCSport\cite{e63}：原始 BBCSport 数据集包含来自 BBC Sport 网站的 737 篇文档。本文使用一个含 116 篇文档的子集，由五个类中四个视图描述。6）3Sources\cite{e63}：该数据集共包含从 BBC、Reuters 和 Guardian 新闻源采集的 948 篇文本。本文在含 169 篇新闻文章和六个主题标签的子集上进行实验，这些文章在三个来源中均有报道。7）Caltech7\cite{e18}：多视图 Caltech7 是 Caltech101 数据集的一个子集，由七个类别（即 ``faces''、``motorbikes''、``dollar bill''、``garfield''、``snoopy''、``stop sign'' 和 ``windsor chair''）的 1474 个样本组成。数据集中提取六种特征作为六个视图，即 ``Gabor''、``wavelet moments''、``Cenhist''、``Hog''、``Gist'' 和 ``LBP''。表~\ref{tab:tab1} 简要总结了上述基准数据集。
+
+\begin{table}[!htbp]
+\centering
+\includegraphics[width=\linewidth]{original-table-1.png}
+\caption{所用的基准数据集描述（原表截图）。}
+\label{tab:tab1}
+\end{table}
+
+\textbf{不完整多视图数据构造}：对上述数据集，我们选取 Handwritten、Cornell、Washington 和 Cora 数据集，在特殊不完整情形下比较这些方法：随机选取 $p\%$（$p\in\{30,50,70,90\}$）的样本作为配对样本，其余样本仅有一个视图。我们用另外三个数据集证明所提方法处理任意不完整情形的有效性：从每个视图中随机移除 $p\%$（$p\in\{10,30,50\}$）的实例，以构造缺失率为 $p\%$ 的不完整数据。
+
+\textbf{评估指标}：遵循先前工作\cite{e18,e37,e45}，我们同样采用聚类准确率（ACC）、归一化互信息（NMI）和纯度（purity）作为评估指标来比较上述 IMC 方法。这些指标值越高表示聚类质量越好。对具有某一不完整率的每个多视图数据，我们在 15 个随机生成的不完整分组上重复执行不同方法，然后报告平均聚类结果以进行公平比较。
+
+\subsection{实验结果与分析}
+
+表~\ref{tab:tab2} 与表~\ref{tab:tab3} 报告了这些方法在七个数据集上 ACC（\%）、NMI（\%）和 purity（\%）的均值与标准差。由实验结果可得到如下观察。
+
+\begin{table}[!htbp]
+\centering
+\includegraphics[width=\linewidth]{original-table-2.png}
+\caption{在 Handwritten、Cornell、Washington 和 Cora 数据集上、不同配对样本率下各方法的 ACC（\%）、NMI（\%）和 purity（\%）的均值与标准差。粗体数字表示最佳结果（原表截图）。}
+\label{tab:tab2}
+\end{table}
+
+1）与所有最先进方法相比，所提方法始终取得最佳性能。例如，在 BBCSport 数据集上，所提方法相较次优方法（即 DAIMC）在 ACC、NMI 和 purity 上分别取得约 15\%、16\% 和 15\% 的大幅提升。事实上，DAIMC 中使用的基矩阵对齐约束在某种程度上与我们方法中的正交约束作用相同。因此，相较 DAIMC 的良好性能证明了通过图嵌入捕获局部几何信息的有效性。
+
+2）在 Handwritten 数据集上，GPMVC、DAIMC 和所提 GIMC\_FLSD 在 ACC 和 purity 上显著优于 PVC、MIC 和 OMVC。在 Washington 数据集上，IMG、IMC\_GRMF 和所提方法获得比其余方法好得多的聚类性能。这些表明，捕获更多信息（如互补信息和局部信息）有利于提升聚类性能。
+
+3）由表~\ref{tab:tab2} 可发现，所提方法的性能优于 IMC\_GRMF。例如，在配对样本率为 70\% 的 Cornell 和 Cora 数据集上，所提方法的 ACC 比 IMC\_GRMF 高约 3\%。由表~\ref{tab:tab1} 对 Cornell 和 Cora 数据集的描述可知，一个视图的特征维数明显大于另一个视图，这表明两个视图可能包含不同量的信息。因此，实验结果验证了引入自适应加权策略能有效减轻这种不平衡信息的负面影响，并有利于提升 IMC 性能。
+
+4）由表~\ref{tab:tab2} 显然可见，所有方法在配对样本率 90\% 时的性能远优于配对样本率 30\% 时的性能。表~\ref{tab:tab3} 表明，各方法在缺失率 50\% 的数据集上获得的性能远差于缺失率 10\% 时的性能。这说明随着多视图间互补信息减少，聚类性能会下降。
+
+5）由两个表中列出的标准差可发现，在大多数情况下，MIC、OMVC 和 DAIMC 获得的标准差大于其他方法。例如在 BBCSport 和 3 Sources 数据集上，DAIMC 获得的 ACC 标准差大于 8\%。在这些方法中，所提方法三个指标的标准差相对较低。这表明与其他方法相比，所提方法对不同不完整情形相对鲁棒。
+
+\begin{table}[!htbp]
+\centering
+\includegraphics[width=\linewidth]{original-table-3.png}
+\caption{在 BBCSport、3 Source 和 Caltech7 数据集上、不同视图缺失率下各方法的 ACC（\%）、NMI（\%）和 purity（\%）的均值与标准差。粗体数字表示最佳结果（原表截图）。}
+\label{tab:tab3}
+\end{table}
+
+图~\ref{fig:fig2} 给出了不同缺失率下 GIMC\_FLSD 在 Caltech7 数据库上获得的视图正则化权重。显然，所提方法能通过自适应地为不同视图分配不同权重来平衡不同视图的重要性，其中特征维数最多的第四个视图被赋予最小权重。这避免了某一视图控制训练阶段的问题。
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.65\linewidth]{fig2.png}
+\caption{Caltech7 数据库上不同视图的权重值 $\mu^{(k)}$。}
+\label{fig:fig2}
+\end{figure}
+
+\subsection{时间复杂度分析}
+
+表~\ref{tab:tab4} 列出了不同方法在配对率 70\% 或缺失率 50\% 时在上述数据集上的运行时间，其中所有方法均在相同的软硬件上实现：Win 10 系统、MATLAB 2015a、Intel Core i7-7700 CPU 和 32-GB RAM。由表可观察到如下结论。1）随着样本数增加，几乎所有方法的运行时间都明显增加，这些方法通常在 Cora 和 Handwritten 数据集上花费更多时间。2）在这些方法中，IMG 的计算复杂度最高（约 $O(n^3)$）。这说明 IMG 不适用于大规模数据集。3）我们的方法比 IMG 和 MIC 更快，其中在 Caltech7 数据集上所提方法的运行时间远小于 MIC。这验证了所提方法的效率。
+
+\begin{table}[!htbp]
+\centering
+\includegraphics[width=\linewidth]{original-table-4.png}
+\caption{各方法在配对率 70\% 的 Handwritten、Cornell、Washington 和 Cora 数据库上，以及缺失率 50\% 的 BBCSport、3 Source 和 Caltech7 数据库上的运行时间（秒）。``T'' 表示内层循环迭代次数，$\max$ 表示视图的最大维数，``t'' 表示 $k$-means 聚类迭代次数，$d$ 为公共表示的特征维数或簇数（原表截图）。}
+\label{tab:tab4}
+\end{table}
+
+\subsection{参数敏感性分析}
+
+本节开展若干实验分析惩罚参数 $\lambda_1$ 与 $\lambda_2$、尺度参数 $r$ 以及图 $W^{(k)}$ 最近邻数的敏感性。本文中，我们简单地为所有视图的图设置相同的最近邻数。
+
+1）\textbf{参数 $\lambda_1$ 与 $\lambda_2$}：图~\ref{fig:fig3} 给出了在 Handwritten、Washington、BBCSport 和 3 Sources 数据集上 ACC（\%）随两个惩罚参数 $\lambda_1$ 与 $\lambda_2$ 的变化。可观察到，当两个参数分别选在 Handwritten 数据集上 10 与 1000 的邻近点、Washington 数据集上 1 与 10、BBCSport 数据集上 0.1 与 100、3 Sources 数据集上 1 与 10 时，所提方法获得最佳性能。这表明较大的参数 $\lambda_2$ 和合适的参数 $\lambda_1$ 有利于获得更好性能。这是合理的，因为较大的 $\lambda_2$ 促使所得表示在所有视图间更一致。据我们所知，在无需人工干预的情况下为不同数据集自适应设置惩罚参数仍是一个开放问题。本文中，我们采用网格搜索寻找最合适的参数 $\lambda_1$ 和 $\lambda_2$，并报告最佳聚类结果进行比较，其中 $\lambda_1$ 与 $\lambda_2$ 的候选范围分别定义为 $\{0.001,0.01,0.1,1,10,100\}$ 与 $\{1,10,100,1000,10000\}$。
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.85\linewidth]{fig3.png}
+\caption{所提方法在 (a) 配对样本率 50\% 的 Handwritten、(b) 配对样本率 50\% 的 Washington、(c) 各视图缺失实例 10\% 的 BBCSport 和 (d) 各视图缺失实例 10\% 的 3 Sources 数据集上，ACC（\%）随参数 $\lambda_1$ 与 $\lambda_2$ 的变化。}
+\label{fig:fig3}
+\end{figure}
+
+2）\textbf{尺度 $r$}：图~\ref{fig:fig4} 给出了在 Handwritten、Washington、BBCSport 和 3 Sources 数据集上 ACC（\%）随尺度参数 $r$ 的变化。可以发现，在 Handwritten 数据集上（图~\ref{fig:fig4}(a)），我们方法的 ACC 对参数 $r$ 不敏感。在 Washington、BBCSport 和 3 Sources 数据集上，当 $r$ 分别位于 $[2,9]$、$[2,9]$ 和 $[2,5]$ 范围时，所提方法能获得满意性能。因此，根据上述分析，可从候选范围 $[2,9]$ 中选择合适的参数 $r$ 用于实验。
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.85\linewidth]{fig4.png}
+\caption{所提方法在 (a) Handwritten、(b) Washington、(c) BBCSport 和 (d) 3 Sources 数据集上，ACC（\%）随尺度参数 $r$ 的变化。}
+\label{fig:fig4}
+\end{figure}
+
+3）\textbf{最近邻数}：图~\ref{fig:fig5} 给出了在 Handwritten、Washington、BBCSport 和 3 Sources 数据集上 ACC（\%）与图 $W^{(v)}$ 最近邻数的关系。可以发现，当最近邻数位于 Handwritten 数据集的 $[17,25]$、Washington 数据集的 $[9,15]$、BBCSport 数据集的 $[5,9]$ 和 3 Sources 数据集的 $[5,9]$ 范围时，所提方法获得满意性能。需要指出，与 Handwritten 数据集相比，BBCSport 和 3 Sources 数据集是小规模数据集，其中 BBCSport 和 3 Sources 每类分别含 5--39 个样本和 11--56 个样本，而 Handwritten 每类提供 200 个样本。因此图~\ref{fig:fig5} 的实验结果表明，相对较大的最近邻数更适合每类样本数较多的数据集；相反，对于 BBCSport 和 3 Sources 这样的小规模数据集，设置相对较小的最近邻数更好。
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.85\linewidth]{fig5.png}
+\caption{所提方法在 (a) Handwritten、(b) Washington、(c) BBCSport 和 (d) 3 Sources 数据集上，ACC（\%）随最近邻数的变化。}
+\label{fig:fig5}
+\end{figure}
+
+\subsection{收敛性分析}
+
+本节通过实验证明所提优化方法的收敛性质。图~\ref{fig:fig6} 给出了在 Handwritten、Washington、BBCSport 和 3 Sources 数据集上目标函数值与 ACC（\%）随迭代次数的变化。本文中，目标函数值计算为
+\begin{equation}
+\begin{aligned}
+\mathrm{Obj}=\sum_{k=1}^{v}(\mu^{(k)})^r\Big(\Tr(X^{(k)T}\Theta^{(k)}X^{(k)})&-2\Tr(X^{(k)T}W^{(k)}P^{(k)}U^{(k)})\\
+&+\Tr(P^{(k)T}\Theta^{(k)}P^{(k)})+\lambda_1\|P^{(k)}\|_1+\lambda_2\|P^{(k)}-G^{(k)}P^*\|_F^2\Big).
+\end{aligned}
+\end{equation}
+显然，目标函数值单调下降，直到在约 90、40、40 和 10 次迭代后在四个数据集上达到稳定水平。同时，ACC 也快速上升，直至在四个数据集上达到稳定点。这些表明所提方法能快速收敛到局部最优点。
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.85\linewidth]{fig6.png}
+\caption{所提方法在 (a) 配对样本率 50\% 的 Handwritten、(b) 配对样本率 50\% 的 Washington、(c) 各视图缺失实例 10\% 的 BBCSport 和 (d) 各视图缺失实例 10\% 的 3 Sources 数据集上，目标函数值与 ACC（\%）随迭代次数的变化。}
+\label{fig:fig6}
+\end{figure}
+
+\section{结论}
+
+本文提出了一种鲁棒的 IMC 框架，它同时考虑所有视图的局部信息、互补信息和判别能力。所提方法灵活地把个体表示学习与局部结构保持整合到一个统一项中，这不仅使我们的方法能够利用多视图的互补特征进行公共表示学习，还避免了引入任何额外的惩罚参数。此外，对不完整的多视图自适应赋予权重，以突出视图间的重要性和不平衡特性，进而帮助我们的模型生成有效的共识表示。这些因素使我们的方法与现有方法截然不同且更优越。在七个不完整多视图数据集上的大量实验表明，与最先进方法相比，我们的方法能明显提升 IMC 性能。未来，我们希望把所提方法扩展到深度神经网络，以解决包含不同特征类型（如图像、文本和视频等）的混合数据聚类问题。此外，研究一种高效且高性能的算法用于实际大规模应用也具有重要意义。
+
+\bibliographystyle{plain}
+\begin{thebibliography}{65}
+\bibitem{e1} N. Jardine and C. J. van Rijsbergen, ``The use of hierarchic clustering in information retrieval,'' \emph{Inf. Storage Retrieval}, vol. 7, no. 5, pp. 217--240, 1971.
+\bibitem{e2} M. Li, X.-B. Xue, and Z.-H. Zhou, ``Exploiting multi-modal interactions: A unified framework,'' in \emph{Proc. Int. Joint Conf. Artif. Intell.}, 2009, pp. 1120--1125.
+\bibitem{e3} W. Yang, L. Dou, and J. Zhan, ``A multi-histogram clustering approach toward Markov random field for foreground segmentation,'' \emph{Int. J. Image Graph.}, vol. 11, no. 1, pp. 65--81, 2011.
+\bibitem{e4} Z. Zhang, Q. Zhu, G.-S. Xie, Y. Chen, Z. Li, and S. Wang, ``Discriminative margin-sensitive autoencoder for collective multi-view disease analysis,'' \emph{Neural Netw.}, vol. 123, pp. 94--107, Mar. 2020.
+\bibitem{e5} H. Fu \emph{et al.}, ``Tracing knowledge development trajectories of the Internet of Things domain: A main path analysis,'' \emph{IEEE Trans. Ind. Informat.}, vol. 15, no. 12, pp. 6531--6540, Dec. 2019.
+\bibitem{e6} R. L. Breiger, S. A. Boorman, and P. Arabie, ``An algorithm for clustering relational data with applications to social network analysis and comparison with multidimensional scaling,'' \emph{J. Math. Psychol.}, vol. 12, no. 3, pp. 328--383, 1975.
+\bibitem{e7} J. Ngiam, A. Khosla, M. Kim, J. Nam, H. Lee, and A. Y. Ng, ``Multimodal deep learning,'' in \emph{Proc. Int. Conf. Mach. Learn.}, 2011, pp. 689--696.
+\bibitem{e8} Y. Yang, F. Shen, Z. Huang, H. T. Shen, and X. Li, ``Discrete nonnegative spectral clustering,'' \emph{IEEE Trans. Knowl. Data Eng.}, vol. 29, no. 9, pp. 1834--1845, Sep. 2017.
+\bibitem{e9} J. Li, B. Zhang, G. Lu, and D. Zhang, ``Generative multi-view and multi-feature learning for classification,'' \emph{Inf. Fusion}, vol. 45, pp. 215--226, Jan. 2019.
+\bibitem{e10} Y. Fu, Y. Guo, Y. Zhu, F. Liu, C. Song, and Z.-H. Zhou, ``Multi-view video summarization,'' \emph{IEEE Trans. Multimedia}, vol. 12, no. 7, pp. 717--729, Nov. 2010.
+\bibitem{e11} C. Tian, Y. Xu, Z. Li, W. Zuo, L. Fei, and H. Liu, ``Attention-guided CNN for image denoising,'' \emph{Neural Netw.}, vol. 124, pp. 117--129, Apr. 2020.
+\bibitem{e12} K. Yan, X. Fang, Y. Xu, and B. Liu, ``Protein fold recognition based on multi-view modeling,'' \emph{Bioinformatics}, vol. 35, no. 17, pp. 2982--2990, 2019.
+\bibitem{e13} C. Zhang, J. Cheng, and Q. Tian, ``Multiview label sharing for visual representations and classifications,'' \emph{IEEE Trans. Multimedia}, vol. 20, no. 4, pp. 903--913, Apr. 2018.
+\bibitem{e14} C. Hou, F. Nie, H. Tao, and D. Yi, ``Multi-view unsupervised feature selection with adaptive similarity and view weight,'' \emph{IEEE Trans. Knowl. Data Eng.}, vol. 29, no. 9, pp. 1998--2011, Sep. 2017.
+\bibitem{e15} G. Chao, S. Sun, and J. Bi, ``A survey on multi-view clustering,'' 2017. [Online]. Available: arXiv:1712.06246.
+\bibitem{e16} C.-D. Wang, J.-H. Lai, and P. S. Yu, ``Multi-view clustering based on belief propagation,'' \emph{IEEE Trans. Knowl. Data Eng.}, vol. 28, no. 4, pp. 1007--1021, Apr. 2016.
+\bibitem{e17} Y. Wang, X. Lin, L. Wu, W. Zhang, Q. Zhang, and X. Huang, ``Robust subspace clustering for multi-view data by exploiting correlation consensus,'' \emph{IEEE Trans. Image Process.}, vol. 24, no. 11, pp. 3939--3949, Nov. 2015.
+\bibitem{e18} X. Cai, F. Nie, and H. Huang, ``Multi-view k-means clustering on big data,'' in \emph{Proc. Int. Joint Conf. Artif. Intell.}, 2013, pp. 2598--2604.
+\bibitem{e19} Z. Zhang, L. Liu, F. Shen, H. T. Shen, and L. Shao, ``Binary multi-view clustering,'' \emph{IEEE Trans. Pattern Anal. Mach. Intell.}, vol. 41, no. 7, pp. 1774--1782, Jul. 2019.
+\bibitem{e20} Z. Zhang \emph{et al.}, ``Highly-economized multi-view binary compression for scalable image clustering,'' in \emph{Proc. Eur. Conf. Comput. Vis.}, 2018, pp. 717--732.
+\bibitem{e21} F. Nie, G. Cai, and X. Li, ``Multi-view clustering and semi-supervised classification with adaptive neighbours,'' in \emph{Proc. AAAI Conf. Artif. Intell.}, 2017, pp. 2408--2414.
+\bibitem{e22} Y. Li, F. Nie, H. Huang, and J. Huang, ``Large-scale multi-view spectral clustering via bipartite graph,'' in \emph{Proc. AAAI Conf. Artif. Intell.}, 2015, pp. 2750--2756.
+\bibitem{e23} C. Zhang, H. Fu, Q. Hu, P. Zhu, and X. Cao, ``Flexible multi-view dimensionality co-reduction,'' \emph{IEEE Trans. Image Process.}, vol. 26, no. 2, pp. 648--659, Feb. 2017.
+\bibitem{e24} A. Kumar, P. Rai, and H. Daume, ``Co-regularized multi-view spectral clustering,'' in \emph{Proc. Adv. Neural Inf. Process. Syst.}, 2011, pp. 1413--1421.
+\bibitem{e25} A. Trivedi, P. Rai, H. Daum\'{e}, III, and S. L. DuVall, ``Multiview clustering with incomplete views,'' in \emph{Proc. Adv. Neural Inf. Process. Syst. Workshop}, 2010, pp. 1--7.
+\bibitem{e26} J. Wen, Y. Xu, and H. Liu, ``Incomplete multiview spectral clustering with adaptive graph learning,'' \emph{IEEE Trans. Cybern.}, vol. 50, no. 4, pp. 1418--1429, Apr. 2020.
+\bibitem{e27} J. Guo and W. Zhu, ``Partial multi-view outlier detection based on collective learning,'' in \emph{Proc. AAAI Conf. Artif. Intell.}, 2018, pp. 298--305.
+\bibitem{e28} L. Zhao, Z. Chen, Y. Yang, Z. J. Wang, and V. C. Leung, ``Incomplete multi-view clustering via deep semantic mapping,'' \emph{Neurocomputing}, vol. 275, pp. 1053--1062, Jan. 2018.
+\bibitem{e29} W. Shao, L. He, and S. Y. Philip, ``Multiple incomplete views clustering via weighted nonnegative matrix factorization with $L_{2,1}$ regularization,'' in \emph{Proc. Joint Eur. Conf. Mach. Learn. Knowl. Disc. Databases}, 2015, pp. 318--334.
+\bibitem{e30} S.-Y. Li, Y. Jiang, and Z.-H. Zhou, ``Partial multi-view clustering,'' in \emph{Proc. AAAI Conf. Artif. Intell.}, 2014, pp. 1969--1974.
+\bibitem{e31} H. Gao, Y. Peng, and S. Jian, ``Incomplete multi-view clustering,'' in \emph{Proc. Int. Conf. Intell. Inf. Process.}, 2016, pp. 245--255.
+\bibitem{e32} X. Liu \emph{et al.}, ``Multiple kernel k-means with incomplete kernels,'' \emph{IEEE Trans. Pattern Anal. Mach. Intell.}, vol. 42, no. 5, pp. 1191--1204, May 2020.
+\bibitem{e33} X. Liu \emph{et al.}, ``Late fusion incomplete multi-view clustering,'' \emph{IEEE Trans. Pattern Anal. Mach. Intell.}, vol. 41, no. 10, pp. 2410--2423, Oct. 2019.
+\bibitem{e34} X. Liu \emph{et al.}, ``Absent multiple kernel learning algorithms,'' \emph{IEEE Trans. Pattern Anal. Mach. Intell.}, early access, Jan. 28, 2019, doi:10.1109/TPAMI.2019.2895608.
+\bibitem{e35} X. Liu \emph{et al.}, ``Efficient and effective incomplete multi-view clustering,'' in \emph{Proc. AAAI Conf. Artif. Intell.}, 2019, pp. 4392--4399.
+\bibitem{e36} H. Zhao, H. Liu, and Y. Fu, ``Incomplete multi-modal visual data grouping,'' in \emph{Proc. Int. Joint Conf. Artif. Intell.}, 2016, pp. 2392--2398.
+\bibitem{e37} M. Hu and S. Chen, ``Doubly aligned incomplete multi-view clustering,'' in \emph{Proc. Int. Joint Conf. Artif. Intell.}, 2018, pp. 2262--2268.
+\bibitem{e38} N. Xu, Y. Guo, X. Zheng, Q. Wang, and X. Luo, ``Partial multi-view subspace clustering,'' in \emph{Proc. ACM Multimedia Conf.}, 2018, pp. 1794--1801.
+\bibitem{e39} W. Shao, L. He, C.-T. Lu, and P. S. Yu, ``Online multi-view clustering with incomplete views,'' in \emph{Proc. IEEE Int. Conf. Big Data}, 2016, pp. 1012--1017.
+\bibitem{e40} M. Hu and S. Chen, ``One-pass incomplete multi-view clustering,'' in \emph{Proc. AAAI Conf. Artif. Intell.}, 2019, pp. 3838--3845.
+\bibitem{e41} J. Wen, Z. Zhang, Y. Xu, and Z. Zhong, ``Incomplete multi-view clustering via graph regularized matrix factorization,'' in \emph{Proc. Eur. Conf. Comput. Vis.}, 2018, pp. 593--608.
+\bibitem{e42} F. Ofli, R. Chaudhry, G. Kurillo, R. Vidal, and R. Bajcsy, ``Berkeley MHAD: A comprehensive multimodal human action database,'' in \emph{Proc. IEEE Workshop Appl. Comput. Vis.}, 2013, pp. 53--60.
+\bibitem{e43} Y. Lu, Z. Lai, Y. Xu, X. Li, D. Zhang, and C. Yuan, ``Nonnegative discriminant matrix factorization,'' \emph{IEEE Trans. Circuits Syst. Video Technol.}, vol. 27, no. 7, pp. 1392--1405, Jul. 2017.
+\bibitem{e44} Y. Lu, C. Yuan, W. Zhu, and X. Li, ``Structurally incoherent low-rank nonnegative matrix factorization for image classification,'' \emph{IEEE Trans. Image Process.}, vol. 27, no. 11, pp. 5248--5260, Nov. 2018.
+\bibitem{e45} N. Rai, S. Negi, S. Chaudhury, and O. Deshmukh, ``Partial multi-view clustering using graph regularized NMF,'' in \emph{Proc. IEEE Int. Conf. Pattern Recognit.}, 2016, pp. 2192--2197.
+\bibitem{e46} D. Cai, X. He, X. Wu, and J. Han, ``Non-negative matrix factorization on manifold,'' in \emph{Proc. IEEE Int. Conf. Data Min.}, 2008, pp. 63--72.
+\bibitem{e47} P. Cui, S. Liu, and W. Zhu, ``General knowledge embedded image representation learning,'' \emph{IEEE Trans. Multimedia}, vol. 20, no. 1, pp. 198--207, Jan. 2018.
+\bibitem{e48} J. Wen, B. Zhang, Y. Xu, J. Yang, and N. Han, ``Adaptive weighted nonnegative low-rank representation,'' \emph{Pattern Recognit.}, vol. 81, pp. 326--340, Sep. 2018.
+\bibitem{e49} B. Qian, X. Shen, Y. Gu, Z. Tang, and Y. Ding, ``Double constrained NMF for partial multi-view clustering,'' in \emph{Proc. IEEE Int. Conf. Digit. Image Comput. Techn. Appl.}, 2016, pp. 1--7.
+\bibitem{e50} L. Fei, Y. Xu, X. Fang, and J. Yang, ``Low rank representation with adaptive distance penalty for semi-supervised subspace classification,'' \emph{Pattern Recognit.}, vol. 67, pp. 252--262, Jul. 2017.
+\bibitem{e51} Q. Yin, S. Wu, and L. Wang, ``Unified subspace learning for incomplete and unlabeled multi-view data,'' \emph{Pattern Recognit.}, vol. 67, pp. 313--327, Jul. 2017.
+\bibitem{e52} H. Gao, F. Nie, X. Li, and H. Huang, ``Multi-view subspace clustering,'' in \emph{Proc. IEEE Int. Conf. Comput. Vis.}, 2015, pp. 4238--4246.
+\bibitem{e53} F. Nie, J. Li, and X. Li, ``Parameter-free auto-weighted multiple graph learning: A framework for multiview clustering and semi-supervised classification,'' in \emph{Proc. Int. Joint Conf. Artif. Intell.}, 2016, pp. 1881--1887.
+\bibitem{e54} X. Peng, L. Zhang, and Z. Yi, ``Scalable sparse subspace clustering,'' in \emph{Proc. IEEE Conf. Comput. Vis. Pattern Recognit.}, 2013, pp. 430--437.
+\bibitem{e55} Z. Li, Z. Zhang, J. Qin, Z. Zhang, and L. Shao, ``Discriminative Fisher embedding dictionary learning algorithm for object recognition,'' \emph{IEEE Trans. Neural Netw. Learn. Syst.}, vol. 31, no. 3, pp. 786--800, Mar. 2020.
+\bibitem{e56} X. Fang \emph{et al.}, ``Flexible affinity matrix learning for unsupervised and semisupervised classification,'' \emph{IEEE Trans. Neural Netw. Learn. Syst.}, vol. 30, no. 4, pp. 1133--1149, Apr. 2019.
+\bibitem{e57} H. Zou, T. Hastie, and R. Tibshirani, ``Sparse principal component analysis,'' \emph{J. Comput. Graph. Stat.}, vol. 15, no. 2, pp. 265--286, 2006.
+\bibitem{e58} J. Wen, N. Han, X. Fang, L. Fei, K. Yan, and S. Zhan, ``Low-rank preserving projection via graph regularized reconstruction,'' \emph{IEEE Trans. Cybern.}, vol. 49, no. 4, pp. 1279--1291, Apr. 2019.
+\bibitem{e59} J. Wen \emph{et al.}, ``Robust sparse linear discriminant analysis,'' \emph{IEEE Trans. Circuits Syst. Video Technol.}, vol. 29, no. 2, pp. 390--403, Feb. 2019.
+\bibitem{e60} W. Rudin \emph{et al.}, \emph{Principles of Mathematical Analysis}, vol. 3. New York, NY, USA: McGraw-Hill, 1976.
+\bibitem{e61} A. Blum and T. M. Mitchell, ``Combining labeled and unlabeled data with co-training,'' in \emph{Proc. ACM Annu. Conf. Comput. Learn. Theory}, 1998, pp. 92--100.
+\bibitem{e62} Y. Guo, ``Convex subspace representation learning from multi-view data,'' in \emph{Proc. AAAI Conf. Artif. Intell.}, 2013, pp. 387--393.
+\bibitem{e63} D. Greene and P. Cunningham, ``Practical solutions to the problem of diagonal dominance in kernel document clustering,'' in \emph{Proc. ACM Int. Conf. Mach. Learn.}, 2006, pp. 377--384.
+\bibitem{e64} J. Guo and J. Ye, ``Anchors bring ease: An embarrassingly simple approach to partial multi-view clustering,'' in \emph{Proc. AAAI Conf. Artif. Intell.}, vol. 33, 2019, pp. 118--125.
+\bibitem{e65} C.-J. Hsieh and I. S. Dhillon, ``Fast coordinate descent methods with variable selection for non-negative matrix factorization,'' in \emph{Proc. ACM SIGKDD Int. Conf. Knowl. Disc. Data Min.}, 2011, pp. 1064--1072.
+\end{thebibliography}
+
+\end{document}

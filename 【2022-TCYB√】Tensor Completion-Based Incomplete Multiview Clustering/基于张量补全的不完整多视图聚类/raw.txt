@@ -1,0 +1,890 @@
+
+========== PAGE 1 ==========
+IEEETRANSACTIONSONCYBERNETICS,VOL.52,NO.12,DECEMBER2022 13635
+Tensor Completion-Based Incomplete
+Multiview Clustering
+Wei Xia , Graduate Student Member, IEEE, Quanxue Gao , Qianqian Wang ,
+and Xinbo Gao , Senior Member, IEEE
+Abstract—Incomplete multiview clustering is a challenging methods have an assumption that the entries of the given
+problem in the domain of unsupervised learning. However, the data are fully observed from multiple views. This assump-
+existing incomplete multiview clustering methods only consider
+tion may not satisfy since some partial views are missing in
+the similarity structure of intraview while neglecting the simi-
+real applications, for example, disease diagnosing and Web-
+larity structure of interview. Thus, they cannot take advantage
+of both the complementary information and spatial structure page clustering. This makes the performance of the existing
+embedded in similarity matrices of different views. To this end, multiviewclusteringapproachesdegenerateremarkably.Thus,
+we complete the incomplete graph with missing data referring there has been a growing interest for incomplete multiview
+to tensor complete and present a novel and effective model to
+learning [8]–[11].
+handel the incomplete multiview clustering task. To be specific,
+The graph-based incomplete multiview clustering (GIMC)
+we consider the similarity of the interview graphs via the ten-
+sor Schatten p-norm-based completion technique to make use has attracted much attention due to the fact that it can reveal
+of both the complementary information and spatial structure. the relationships between data and complex distribution of
+Meanwhile, we employ the connectivity constraint for similarity data [12]. One of the most representative methods is [8]. It
+matrices of different views such that the connected components
+employs the incomplete graphs from partial complete views,
+approximatelyrepresentclusters.Thus,thelearnedentiregraph
+to learn the Laplacian matrix of the entire data including
+notonlyhasthelow-rankstructurebutalsowellcharacterizesthe
+relationshipbetweenunmissingdata.Extensiveexperimentsshow missing views, and then learns low-dimensional embedding
+the promising performance of the proposed method comparing by kernel CCA. However, it cannot well exploit the com-
+with several incomplete multiview approaches in the clustering plementary information and the low-rank structure embedded
+tasks.
+in graphs of different views, which are very important for
+Index Terms—Incomplete data, multiview clustering, tensor multiview clustering [13], [14]. Another limitation is that it
+completion. requires at least one complete view. To this end, combined
+with adaptive graph learning, Wen et al. [15] presented a new
+incompletemultiviewspectralclustering(SC)method(IMSC-
+I. INTRODUCTION AGL). It makes use of the low-rank representation technique
+MULTIVIEW data are ubiquitous in real scenarios, and toexplorethelow-rankstructureembeddedineachgraph,that
+is, constructed from the corresponding incomplete view.
+providemoreusefulcomplementaryanddiscriminative
+AlthoughIMSC-AGLobtainssatisfactoryresults,itstillhas
+information embedded in multiple views, which help improve
+the following shortcomings.
+therobustnessofalgorithms[1]–[7].Todate,numerouseffec-
+1) The learned graph cannot well exploit the cluster
+tive clustering methods have been developed and achieve
+structure of entire data including missing views. For
+promising clustering performance. However, all clustering
+each view, IMSC-AGL only considers the relationship
+Manuscript received 21 June 2021; revised 29 October 2021 and between the un-missing data. Thus, the learned graph
+9 December 2021; accepted 26 December 2021. Date of publication cannot characterize the cluster structure.
+25January2022;dateofcurrentversion18November2022.Thisworkwas
+2) It ignores the similarity structure of interview. IMSC-
+supportedinpartbytheNationalNaturalScienceFoundationofChinaunder
+Grant62176203,Grant62036007,andGrant62050175;inpartbytheNatural AGL only considers the similarity structure of un-
+Science Basic Research Plan in Shaanxi Province under Grant 2020JZ-19; missingdataofintraview.Thus,thelearnedgraphcannot
+in part by the Guangdong Provincial Key Laboratory Project of Intellectual
+well explore the complementary information embedded
+Property and Big Data under Grant 2018B030322016; and in part by the
+Special Projects for Key Fields in Higher Education of Guangdong, China, in multiple views.
+under Grant 2020ZDZX3077. This article was recommended by Associate 3) It implicitly assumes that each view contributes equally
+EditorD.Tao.(Correspondingauthor:QuanxueGao.)
+to the clustering task, which makes no sense in real
+Wei Xia, Quanxue Gao, and Qianqian Wang are with the State Key
+LaboratoryofIntegratedServicesNetworks,XidianUniversity,Xi’an710071, applications.Eachviewhassomecontentsoftheobjects
+Shaanxi, China (e-mail: xd.weixia@gmail.com; qxgao@xidian.edu.cn; that other views do not contain; thus, there has a signif-
+qianqian174@foxmail.com).
+icancedifferencebetweendifferentviewsforclustering.
+Xinbo Gao is with the Chongqing Key Laboratory of Image Cognition,
+ChongqingUniversityofPostsandTelecommunications,Chongqing400065, However, IMSC-AGL ignores this fact, resulting in
+China(e-mail:xbgao@mail.xidian.edu.cn). degradingtherobustnessandflexibilityofthealgorithm.
+Color versions of one or more figures in this article are available at
+In this article, inspired from the low-rank structure of the
+https://doi.org/10.1109/TCYB.2021.3140068.
+DigitalObjectIdentifier10.1109/TCYB.2021.3140068 graph, we propose a novel and effective multiview clustering
+2168-2267(cid:2)c 2022IEEE.Personaluseispermitted,butrepublication/redistributionrequiresIEEEpermission.
+Seehttps://www.ieee.org/publications/rights/index.htmlformoreinformation.
+Authorized licensed use limited to: SOUTHWEST JIAOTONG UNIVERSITY. Downloaded on November 25,2026 at 15:27:02 UTC from IEEE Xplore. Restrictions apply.
+========== PAGE 2 ==========
+13636 IEEETRANSACTIONSONCYBERNETICS,VOL.52,NO.12,DECEMBER2022
+methodforincompletedata,inwhichwecompletetheincom- the matrix factorization approach. Partial multiview clustering
+plete graph with missing data referring to the tensor complete (PMVC) [9] is one of the most representative MFIMC meth-
+technique. Our method is the first work that employs the ten- ods.Forthedifferentviewsofasample,PMVCenforcesthem
+sor completion technique to learn the view-consensus graph. to have the same representation and finally learns a consensus
+Specifically, we employ the tensor Schatten p-norm [6], [16] latent subspace. Different from PMVC, Shao et al. [10] first
+basedcompletetechniquetolearntheconsensusgraph,which employed the data preprocessing technique to complete the
+helps to take advantage of both the spatial structure and missingviews,andthenintroducedtheweightednon-negative
+complementary information embedded in similarity matri- matrix factorization to simultaneously learn the view-specific
+ces of different views. This can guarantee that the learned latent representations and the view-consensus representation.
+entire graph not only characterizes the similarity structure However, the aforementioned methods neglect the local geo-
+of interview but also well characterizes the similarity struc- metricstructureembeddedindatawhenlearningtheconsensus
+ture of interview. After that, the connectivity constraint is representation of data. Thus, they cannot obtain the compact
+employed on the learned graph to ensure that the connected representation,whichwellencodesdiscriminativeinformation.
+components approximately indicate clusters, which also helps Totacklethisproblem,Wenetal.[22]presentedageneralized
+guidethetensorcompletion.Byalternateoptimization,thetwo incompletemultiviewlearningmethod,whichwellexploitsthe
+processesareseamlesslyconnectedtoachievebetterclustering local geometrical structure.
+performance. To sum up, our contributions are three-fold. KIMC integrates the kernel matrix imputation task and
+1) We leverage a tensor Schatten p-norm-based complete clusteringtaskintoaunifiedoptimizationframeworkandalter-
+techniquetoconstructthegraphofentiredataincluding natively solves each of them. For example, Liu et al. [23]
+missing views. Thus, the learned graph not only char- proposed late fusion incomplete multiview clustering (LF-
+acterizes the similarity structure of interview but also IMVC). LF-IMVC first learns a view-consensus clustering
+preserves the relationship between the un-missing data. matrix, and then imputes the incomplete information of them
+2) We employ the connectivity constraint for similar- with the learned consensus matrix. Although achieved good
+ity matrices of different views. Therefore, the con- clustering results, KIMC methods are sensitive to the quality
+nected components approximately indicate clusters, of the preconstructed kernels.
+which helps to characterize the cluster structure of Different from MFIMC and KIMC methods, GIMC, which
+multiview data. can reveal the relationships between data and complex dis-
+3) Theproposedmethodexplicitlyconsidersthedifference tribution of data, has become an active topic for incomplete
+between different views by adaptive weighting scheme. multiviewlearning.Itaimstolearnthelatentfeaturefromdif-
+This helps encode the discriminant information embed- ferent graphs that exploit the relationships between samples.
+dedingraph.Extensiveexperimentsshowthepromising The key challenge is how to effectively learn a reason-
+performance of the proposed method comparing with able entire similarity graph by exploiting the information
+some state-of-the-art incomplete multiview approaches implicit in incomplete multiview data. To solve this problem,
+in the clustering tasks. Trivedi et al. [8] proposed to use the Laplace matrix of the
+Notations:Thematricesandvectorsarerepresentedbybold complete view to fill in the incomplete the graph of the view
+uppercase letters and bold lowercase letters, respectively. For with missing samples. Zhao et al. [24] leveraged the idea
+example,Z ∈Rn1 ×n2 ×n3,Z∈Rn1 ×n2,andz∈Rn arethecor- of PMVC to learn the latent consensus representation and
+responding 3-order tensor, matrix, and n-dimensional vector, then learned the entire graph from the latent representation
+respectively. Moreover, we use Z = fft(Z,[],3) to repre- for incomplete multiview clustering. However, all of them
+sent the discrete Fast Fourier transform (FFT) of Z, and use require that few samples contain all views. This reduces the
+Z =ifft(Z,[],3)torepresenttheinverseFFTofZ alongthe flexibility of algorithms. For each view of multiview data,
+3rd dimension. tr(Z) is the trace of matrix Z. I is an identity Zhou et al. [25] proposed to construct a complete graph and
+matrix. 1 is a vector whose elements are 1. learned a view-consensus graph automatically by using each
+constructed view-specific graph. Wang et al. [26] explored a
+spectral perturbation theory and transferred the problem of
+II. RELATEDWORK
+missing views from data level to a similar graph level, and
+Multiview clustering targets at dividing multiview data into presented a matrix completion method for incomplete graphs.
+several different clusters, such that the samples in the same However, they cannot exploit the low-rank structure embed-
+cluster have high correlation to each other [14], [17]–[19]. ded in the graph, which is very important for clustering.
+In real word applications, only incomplete fractions of the To this end, Wen et al. [15] proposed IMSC-AGL, which
+multiview data can be obtained [20], [21]. This makes the simultaneously carries out graph construction and consen-
+performance of most methods degrade remarkably. Taking sus representation learning via low-rank constraint. However,
+this into consideration, there has been a growing interest for it ignores the similarity structure of interview, resulting in
+incompletemultiviewclustering,whichcanberoughlydivided inferior results.
+three categories, that is: 1) matrix factorization-based meth- Recently, deep learning-based IMC approaches
+ods(MFIMC);2)kernellearning-basedmethods(KIMC);and [21], [27]–[31] keep emerging. The basic idea of these
+3) graph-based methods (GIMC). MFIMC aims to learn a approaches is to leverage the remained information in the
+low-dimension common representation for different views by complete views to predict the missing samples. For example,
+Authorized licensed use limited to: SOUTHWEST JIAOTONG UNIVERSITY. Downloaded on November 25,2026 at 15:27:02 UTC from IEEE Xplore. Restrictions apply.
+========== PAGE 3 ==========
+XIAetal.:TENSORCOMPLETION-BASEDIMC 13637
+Wen et al. [27] developed a weighted fusion layer with the where D(v) ∈RNu ×Nu is the self-expression coefficient matrix
+view-indicator matrix to cope with the incomplete issue on learned from the unmissing instances; D ¯(v) =G(v)T D(v)G(v) is
+multiview clustering, where the filled missing views plays the completed graph; the Laplacian matrix of D(v) is L(v), and
+no role in framework optimization. Lin et al. [29] integrated we have L ¯(v) = G(v)T L(v)G(v); F(v) and U denote the cluster
+view-consistency learning and view completing into a unified indicatormatrixofthevthviewandaconsensusclusterindica-
+framework and proposed incomplete multiview clustering tormatrix,respectively.λ(i=1,2,3)arepenaltyparameters.
+i
+via contrastive prediction (COMPLETER). COMPLETER (cid:3)(·) is used to measure the disagreement of F (v) and the con-
+aims to recover one view from another one by minimizing sensus cluster indicator matrix U. G(v) ∈ RNu ×N is an index
+the conditional entropy between view-specific representation. matrix used to complete the graph, which is defined as
+Although these methods achieve impressive clustering results,
+(cid:6)
+t i h n e fo y rm fa a il ti t o o n t e a m ke b b ed o d th ed th i e n s m pa u t l i t a i l pl s e tr v u i c e t w ur s e i a n n to d c c o o n m s p id le e m ra e ti n o t n a . ry G (v) = 1, ify i (v) =x j (v) (2)
+ij 0, otherwise
+To sum up, our proposed method is significantly different
+from existing incomplete multiview clustering methods in the
+following aspects. where y (v) ∈Rmv is the ith unmissing instance in the vth view
+i
+1) To the best of our knowledge, this could be the first and x (v) ∈Rdv is the jth instance in the vth view.
+j
+tensor completion-based incomplete multiview cluster- Although IMSC-AGL achieves good clustering
+ingmethod.Ourproposedmethodtakesthesimilarityof performance, especially for the case in which all sam-
+theinterviewgraphsintoaccountviathetensorSchatten ples have missing views, it still has the following drawbacks.
+p-norm-based complete technique to learn the consen- First, in model (1), for each view, IMSC-AGL only considers
+sus graph. Thus, the learned entire graph not only well the relationship between the unmissing data by nuclear norm
+¯(v)
+characterizes the complementary information and spa- minimization. Thus, the learned entire graph D does not
+tial structure embedded in multiview data, but also well characterize the similarity structure of interview graphs. For
+characterizes the relationship between the unmissing multiview clustering, similarity graphs of different views
+data, whereas these existing incomplete multiview clus- should have not only high similarity but also a similar spatial
+tering methods do not consider the similarity structure structure. Unfortunately, IMSC-AGL does not take into
+of interview graphs. account this. In other words, it ignores the similarity structure
+2) Meanwhile, to well characterize cluster structure, we of interview graphs, which are very important for improving
+employ the connectivity constraint for similarity matri- clustering performance. Thus, the learned graph cannot make
+ces. In contrast, existing methods fail to take this into full use of the complementary information embedded in
+consideration. multiple views. Second, the connected components in the
+3) Moreover, our method takes the differences among learned graph does not approximately indicate the cluster.
+multiple views into account, which helps encode the Thus, the learned graph cannot exploit the cluster structure
+discriminant information embedded in multiple graphs, of data. Third, from both the first term and last term in
+whereas most existing methods treat all views equally. model (1), it is easy to see that IMSC-AGL implicitly treats
+each view equally, which makes no sense in real application.
+For multiview data, the features of different view include
+some content of the objects that other views do not contain;
+III. METHODOLOGY
+thus, there has a big difference in clustering performance
+A. Problem Formulation
+between different views. However, IMSC-AGL ignores this
+Denote the multiview data by {X(v)}V , {Y(v)}V is the fact, resulting in degrading the robustness and flexibility. To
+v=1 v=1
+set of the corresponding unmissing instances, where X(v) ∈ learn the entire graph, which well exploits the complementary
+Rdv ×N; Y(v) ∈ Rmv ×Nu; d
+v
+and N are the number of dimen- information embedded in different views and characterizes
+sions and data points in the vth view, respectively; V is the the cluster structure, we employ a tensor complete technique
+viewnumber,N andm arethenumberofunmissingsamples withtheconnectivityconstrainttoaddresstheaforementioned
+u v
+and the feature dimensions of the vth view, respectively. The issues.
+objective function of incomplete multiview SC with adaptive
+graph learning [15] is
+B. Objective Function
+(cid:2)V (cid:3)(cid:4) (cid:4) (cid:4) (cid:4) (cid:5) The multiview clustering aims to divide the data into K
+(cid:4) (cid:4) (cid:4) (cid:4)
+min (cid:4)D(v)(cid:4) +λ (cid:4)E(v)(cid:4) clusters, an ideal similarity graph should have low-rank struc-
+2
+D(v),E(v),F
+v=1
+∗ 1 ture and K-connected components. Moreover, to obtain the
+(cid:2)V (cid:3) (cid:3) (cid:5)(cid:5) λ (cid:3) (cid:5) best clustering performance, similarity graphs between differ-
+λ tr F(v)TG(v)TL(v)G(v)F(v) + 3(cid:3) F(v),U ent views not only have high similarity, but also the spatial
+1
+2
+v=1 geometric structure between them is similar. For incomplete
+s.t. Y(v) =Y(v)D(v)+E(v),D(v)1=1 clustering,wealsohopethatthelearnedgraphwellcharacter-
+(cid:3) (cid:5)
+T izes the relationship between the unmissing data. Drawing the
+0≤D(v), D i ( , v) i =0, F(v) F(v) =I, UTU=I (1) inspiration from the tensor complete technique, the proposed
+Authorized licensed use limited to: SOUTHWEST JIAOTONG UNIVERSITY. Downloaded on November 25,2026 at 15:27:02 UTC from IEEE Xplore. Restrictions apply.
+========== PAGE 4 ==========
+13638 IEEETRANSACTIONSONCYBERNETICS,VOL.52,NO.12,DECEMBER2022
+unmissing data of the vth view. However, the learned Z(v)
+does not satisfy the K-connected components. To achieve
+the ideal similarity graph, the elements Z in model (3)
+ij
+should be constrained such that the completed graph has
+approximately K-connected components which characterize
+the cluster structure. Inspired by Lemma 1, we use constraint
+rank(L(v)) = n−K instead of the connected constraint and
+obtain
+F
+nt
+i
+h
+g.
+fr
+1
+o
+.
+nta
+C
+ls
+o
+l
+n
+ic
+s
+e
+tru
+o
+c
+f
+ti
+Z
+on
+(
+o
+n
+f
+∈
+te
+{
+n
+1
+s
+,
+o
+2
+r
+,
+Z
+...
+∈
+,N
+R
+}
+N
+)
+×
+.
+V×N. Z ( r n) ∈ RN×V denotes the
+min
+(cid:6)Z(cid:6)p
+0≤Z(v), Z(v)·1=1 Sp
+(cid:15) (cid:16)
+s.t. C(cid:4) (Z)=C(cid:4) S¯ ,rank(L(v))=n−K. (6)
+objective function is
+Lemma 1 [33]: The multiplicity K of the eigenvalue zero
+min
+(cid:6)Z(cid:6)p
+oftheLaplacianmatrixL (non-negative)isequaltothenum-
+Z
+Z(v) Sp
+ber of connected components in the graph with the similarity
+s.t. C(cid:4) (Z)=C(cid:4) (S¯), 0≤Z(v), Z(v)·1=1 (3) matrix Z.
+where Z ∈ RN×V×N and Z(:, v,:) = Z(v), Denote σ j (L(v)) as the jth smallest eigenvalue of (L(v)).
+S ¯(v) =G(v)TS(v)G(v), S(v) ∈ RNu ×Nu is the similarity Note that σ j (L(v))≥0 because (L(v)) is positive semidefinite.
+According to Ky Fan’s theorem [34], the optimal solution of
+matrix of the vth view, (cid:6)•(cid:6) is the tensor Schatten p-norm
+Sp Z with the rank constraint can be achieved by solving
+(seeDefinition1),(cid:4)istheindexofunmissingdatainoriginal
+data, and C(cid:4) denotes a completion operator which can be min tr(FTL(v)F). (7)
+FTF=I
+defined as
+(cid:7)
+Thus, the proposed model (6) can be rewritten as
+Z , (i, j, k)∈(cid:4)
+C(cid:4) (Z)
+i,j,k
+=
+0,
+i,j,k
+(i, j, k)∈/ (cid:4).
+(4)
+(cid:2)V (cid:3) (cid:5)
+min (cid:6)Z(cid:6)p +β tr FTL F
+Remark 1: The tensor Schatten p-norm in our objective (3) Z(v),F
+(cid:3)
+Sp
+(cid:5) v=1(cid:3) (cid:5)
+Z(v)
+is used to explore the complementary information embedded
+ininterviewgraphsZ(v).FortensorZ,asshowninFig.1,the s.t. C(cid:4) Z(v) =C(cid:4) S ¯(v) ,FTF=I
+nthfrontalsliceZ
+(
+r
+n) ∈RN×V
+describesthesimilaritybetween 0≤Z(v),Z(v)1=1. (8)
+Nsamplepointsindifferentviews.ThegoodgraphZ(v)should
+ensure that the relationship between N data points is consis- It can be seen that the model (8) implicitly assumes that
+tentindifferentviews.Consideringthefactthatdifferentviews different views contribute equally to the clustering, resulting
+usually show different cluster structures, we impose a tensor in reducing the flexibility of the method. To further improve
+Schatten p-norm minimization [16] based completion tech- therobustness,weleveragethefollowingadaptivelyweighting
+nique, that is, the tensor multirank minimization constraint strategy to encode difference and propose the final objective
+on Z, which can make sure each Z (n) has spatial low-rank function as:
+r
+(n) (cid:17) (cid:18)
+structure. After it happened, Z r can well characterize the (cid:2)V 1
+complementary information embedded in interview. min (cid:6)Z(cid:6)p +β tr FTL F
+Definition 1 [16]: Given Z ∈ RN×V×N, h = min(N, V), Z(v),α(v),F (cid:3) Sp (cid:5) v=1(cid:3) α (cid:5) (v) Z(v)
+tensor Schatten p-norm of Z is defined as s.t. C(cid:4) Z(v) =C(cid:4) S ¯(v) ,FTF=I
+(cid:6)Z(cid:6) = (cid:8) (cid:2)N (cid:4) (cid:4) (cid:4)Z(i) (cid:4) (cid:4) (cid:4) p (cid:9) 1 p = ⎛ ⎝ (cid:2)N (cid:2)h σ (cid:3) Z(i) (cid:5) p ⎞ ⎠ 1 p (5) 0≤Z(v),Z(v)1=1, (cid:2)V α(v) =1,α(v) ≥0 (9)
+Sp Sp j
+i=1 i=1 j=1 v=1
+where p ∈ (0, 1] is a parameter of power and σ(Z (i) ) is the wherethenon-negativeα(v) representsthenormalizedweight-
+j
+jth singular value of
+Z(i)
+.
+ing value of the vth view.
+Remark 2 Note that when p = 1, the tensor Schatten
+p (cid:14) -norm (cid:14) of Zis the tensor nuclear norm [32]: (cid:6)Z(cid:6) (cid:2) = C. Optimization
+N h σ(Z(i)). Let us use matrices to illustrate the Inspired by the inexact augmented Lagrange multiplier
+Sch i= at 1 ten j p = -n 1 or j m. Consider Z ∈RN×V, σ ,...,σ is the sin- (ALM) method [35], we introduce auxiliary variables M and
+gular values of Z in the des
+r
+cending orde
+1
+r. Then,
+h
+for p > 0,
+W(v),andrewritethemodel(9)asthefollowingunconstrained
+r
+wemayconsider (cid:6)Z (cid:6)p =σp+···+σp .Ifweletp→0,one problem:
+c fo a r n 0 se ≤ e p lim ≤ p 1 → , 0 th (cid:6) e Z r S (cid:6) c r p S h p S a p t = ten #{ p i 1 -n : or σ m i (cid:8)= (w 0 h h } ic = h is ra a nk q ( u Z a r s ) i . no H rm en ) ce is , L (cid:17) M, (cid:19) Z(v) (cid:20) V , (cid:19) W(v) (cid:20) V , F (cid:18)
+v=1 v=1
+introduced for the rank approximation. (cid:2)V
+From model (3), the learned Z(v) well characterize both =(cid:6)M(cid:6)p +β 1 tr(FTL F)
+spatial low-rank structure and the relationship between the Sp v=1
+α(v) W(v)
+Authorized licensed use limited to: SOUTHWEST JIAOTONG UNIVERSITY. Downloaded on November 25,2026 at 15:27:02 UTC from IEEE Xplore. Restrictions apply.
+========== PAGE 5 ==========
+XIAetal.:TENSORCOMPLETION-BASEDIMC 13639
++ μ 2 (cid:4) (cid:4) (cid:4) (cid:4) Z −M+ Q μ 1 (cid:4) (cid:4) (cid:4) (cid:4) 2 + μ 2 (cid:4) (cid:4) (cid:4) (cid:4) (cid:4) Z(v)−W(v)+ Q μ 2 (v) (cid:4) (cid:4) (cid:4) (cid:4) (cid:4) 2 By simpl 1 e alg (cid:3) ebra, we h (cid:5) ave
+(cid:3) (cid:5) (cid:3) F(cid:5) F minβ tr FTL F
+s.t. C(cid:4) Z(v) =C(cid:4) S ¯(v) , FTF=I W(v) α(v) (cid:4) W(v) (cid:4)
+W(v) ≥0, W(v)1=1, Z(v) ≥0, Z(v)1=1 (10) + μ (cid:4) (cid:4) (cid:4)Z(v)−W(v)+ Q 2 (v) (cid:4) (cid:4) (cid:4) 2 +ϕ(v)T(W(v)1−1)
+2(cid:4) μ (cid:4)
+where Q 1 and Q 2 (v) represent the Lagrange multipliers and β (cid:2) F
+μ
+op
+>
+tim
+0
+iza
+i
+t
+s
+ion
+th
+p
+e
+ro
+a
+c
+d
+e
+a
+s
+p
+s
+ti
+c
+v
+o
+e
+uld
+pe
+b
+n
+e
+al
+s
+t
+e
+y
+pa
+f
+r
+a
+a
+c
+te
+to
+d
+r.
+int
+C
+o
+o
+f
+n
+o
+s
+u
+e
+r
+qu
+st
+e
+e
+n
+p
+t
+s
+ly
+.
+, the =m
+W
+i
+(v
+n
+)2α(v)
+i,j
+(cid:6)F i,: −F j,: (cid:6)2
+2
+w
+i
+(
+j
+v)
+1) l Z o ( w v) i - n S g ub p p r r o o b b l l e e m m: b F y or fix u i p n d g at t i h n e g v Z a ( r v i ) a , b w le e s s M olv , in Q g 1 th , e Q f 2 ( o v l ) - , + μ 2 (cid:6)W(v)−R(v)(cid:6)2 F +ϕ(v)T(W(v)1−1) (18)
+F, and W(v):
+(cid:4) (cid:4)
+whereF i,: andF j,: aretheithand jthrows ofF.We can
+Z(v) ∗ =arg min μ 2 (cid:4) (cid:4) (cid:4) (cid:4) Z(v)−M(v)+ Q μ 1 (v) (cid:4) (cid:4) (cid:4) (cid:4) 2 R se ( e v) th = atp Z r ( o v b ) l + em [Q (1 2 ( 8 v) ) / i μ s ] in a d n e d pe D nd ij en = tto(cid:14)ea i, c j h (cid:6)F ro i, w : − .L F e j t , t : i (cid:6) n 2 2 g ,
+Z(v)
+(cid:4) (cid:4) F
+then problem (18) can be simplified into the following
+μ (cid:4) (cid:4) Q (v) (cid:4) (cid:4) 2 problem:
++
+2
+(cid:4)
+(cid:4)
+Z(v)−W(v)+
+μ
+2 (cid:4)
+(cid:4) β (v) (v)T
+min W D
++ tr (cid:3) Q 3 (v)T (cid:4) (cid:3) C(cid:4) (cid:3) Z(v)−S ¯(v) F(cid:5)(cid:5)(cid:5) (cid:4) W(v) + 2α μ (v) (cid:4) (cid:4) (cid:4)W i, ( : v)− i,: R (v) (cid:4) (cid:4) (cid:4) 2 −ϕ(v)T (cid:3) W (v) 1−1 (cid:5)
+=arg minμ (cid:4) (cid:4) (cid:4)Z(v)− 1 J(v)+ 1 P(cid:4) (cid:3) Q (v)T (cid:5)(cid:4) (cid:4) (cid:4) 2 2 μ (cid:4) (cid:4) i,: i (cid:17) ,: F i β i,: (cid:18)(cid:4) (cid:4)2
+Z(v) 2 2μ 3 ( F 11) =m W i (v n ) 2 (cid:4) (cid:4) (cid:3) W i ( , v : )− R (cid:5) i ( , v : )− 2μα(v) D i ( , v : ) (cid:4) (cid:4) F
+− ϕ(v)T W (v) 1−1 (19)
+where J(v) =M(v)−Q (v)/μ+W(v)−Q (v)/μ; Q (v) is a i i,:
+1 2 3
+Lagrangemultiplier.Wetakethederivativeof(11)w.r.t. where ϕ(v) is the ith element of vector ϕ(v). The optimal
+Z(v) and set it to 0, we have i
+(cid:3) (cid:5) solution to problem (19) is
+Z(v)
+∗
+=
+1
+2 J(v)− 2
+1
+μ C(cid:4) Q 3
+(v)T
+. (12) w (v) =R (v)− β D + ϕ i (v) (20)
+ij ij μα(v) ij μ
+2) M-Subproblem: In this case, model (10) becomes
+(cid:4) (cid:4)
+μ(cid:4) Q (cid:4)2 DuetoW(v) =max(W(v), 0),allelementsofmatrixW(v)
+M∗ =arg min(cid:6)M(cid:6)p + (cid:4) (cid:4) Z −M+ 1(cid:4) (cid:4) . (13) are enforced to be not less than 0, that is, the elements
+M Sp 2 μ F less than 0 in W(v) are set 0, and the remaining ele-
+To solve the model (13), Theorem 1 is introduced. ments are preserved. Due to W(v)1 = 1, the Lagrange
+Theorem 1 [16]: Suppose Z ∈ Rn1 ×n2 ×n3, h = multiplier ϕ(v) can be updated by
+min(n ,n ), let Z = U ∗ S ∗ VT. For the following ⎛ ⎞
+1 2
+(cid:2)n β (cid:16)
+model: ϕ(v) =μ⎝ 1− R (v)− D (v) ⎠/(V−1). (21)
+1 i i,j 2μα(v) i,j
+arg min (cid:6)M−Z(cid:6)2 +τ(cid:6)M(cid:6)p (14) j=1
+M 2 F Sp
+4) F-Subproblem: The matrix F is optimized by
+the optimal solution
+M∗
+is
+(cid:3) (cid:3) (cid:5)(cid:5) (cid:2)V (cid:15) (cid:16)
+1
+M∗ =(cid:3) τ·n3 (Z)=U ∗ifft Bτ·n3 Z ∗VT (15)
+F
+m
+TF
+i
+=
+n
+I v=1
+α(v) tr
+(cid:8)
+FTL W(v) F
+(cid:9)
+B T w h τ h · u e n s r 3 e , (Z f B ro ) τ m · i n s 3 T ( B Z h τ e ) ·n o 3 i r ( s e Z m a (i t 1 ) e ) , n . t s h o e r, s a o n lu d ti t o h n e t i o th m f o ro d n e t l al (1 s 3 li ) c i e s of = F m TF i = n I tr FT (cid:2) v= V 1 α 1 (v) L W(v) F . (22)
+(cid:17) (cid:18)
+The optimal solution F is formed by the K eigenvec-
+1
+M∗ =(cid:3) 1 Z + μ Q 1 . (16) tors corresponding to the K smallest eigenvalues of
+ρ
+[L /α(v)].
+W(v)
+3) W(v)-subproblem: In this case, model (10) becomes 5) α(v)-Problem: To solve α(v), model (10) becomes
+(cid:2)V 1 (cid:3) (cid:5) (cid:2)V 1 (cid:15) (cid:16)
+min β tr FTL F min tr FTL F
+0≤W(v),W(v)1=1
+v=1(cid:4)
+α(v) W(v)
+(cid:4)
+α(v)
+v=1
+α(v) W(v)
+μ (cid:4) (cid:4) Q (v) (cid:4) (cid:4) 2 (cid:2)V
++ (cid:4)Z(v)−W(v)+ 2 (cid:4) . (17) s.t. α(v) =1,α(v) ≥0. (23)
+2(cid:4) μ (cid:4)
+F v=1
+Authorized licensed use limited to: SOUTHWEST JIAOTONG UNIVERSITY. Downloaded on November 25,2026 at 15:27:02 UTC from IEEE Xplore. Restrictions apply.
+========== PAGE 6 ==========
+13640 IEEETRANSACTIONSONCYBERNETICS,VOL.52,NO.12,DECEMBER2022
+Algorithm 1: Tensor Completion-Based IMC eigendecomposition of the N×N matrix. Since in multiview
+Input: Data matrix {X(v)}V , index matrix G(v), parameter β.
+scenarios,wehaveN(cid:13)Vandlog(N)>V[37],thus,thetotal
+Output: The indicator ma v t = ri 1 x H. complexity of the proposed method is O(N3+2N2Vlog(N))
+1 Construct S(v) like [36], S ¯(v)=G(v)TS(v)G(v); for each iteration.
+2 Initialize Q 1= 0, Q 2 (v) = 0, Q 3 (v) = 0, ρ=1.1, μ 0=10-5, α(v)= V 1;
+3 while not converge do
+4 Update Z(v) by Eq. (12); IV. EXPERIMENTALRESULTSANDANALYSIS
+5 Update W(v) by Eq. (20); A. Experimental Setup
+6 Update M by Eq. (16); Datasets: We conduct different clustering tasks to investi-
+7 Update F by Eq. (22);
+8 Update α(v) by Eq. (26); gate the superiority of the proposed method. These different
+9 Update μ, Q 1 , Q 2 (v) , Y(v) by Eq. (27); tas 1 k ) s i H nv a o n l d v w es rit t t h e e n fo (H llo W w ) in D g ig m it u s lt D iv a ie ta w se b t en [4 c 2 h ] m : a H rk W da i t n as c e lu ts d . es
+10 end
+11 return: Indicator matrix H. After obtained F, we can use HW digits from 0 to 9. Each digit is composed of 200
+K-means to get indicator matrix H. images. Thus, this database has 2000 images. In the
+experiments, for each digit, we select two views for
+(cid:21) clustering.OneviewiscomposedofFouriercoefficients
+Letting ψ(v) = tr(FTL F), then (23) can be writ- whose dimension is 76. Another view is profile correla-
+W(v)
+tions of digits whose dimension (D) is 216.
+ten as
+2) BDGP Dataset [43]: BDGP has 2500 drosophila
+(cid:2)V (cid:3) (cid:5) (cid:2)V
+1 2 embryos images, which are sampled from five differ-
+min ψ(v) s.t. α(v) =1,α(v) ≥0 (24)
+α(v) α(v) ent classes. Each class has two views: a) visual view
+v=1 v=1
+(cid:14) and b) textual view. Each data are presented by 1750-D
+Dueto V α(v) =1,accordingtotheCauchy–Schwarz vector in visual view and 79-D vector in textual view.
+v=1
+inequality, we have In the following experiments, all samples are used to
+(cid:8) (cid:9)(cid:8) (cid:9) (cid:8) (cid:9) evaluate clustering performance.
+(cid:2)V ψ(v)2 (cid:2)V ψ(v)2 (cid:2)V (cid:2)V 2
+3) ORL Dataset1: This database has 40 distinct individu-
+= α(v) ≥ ψ(v) (25)
+α(v) α(v) als.Eachindividualshavetenimages.Inthesubsequent
+v=1 v=1 v=1 v=1
+√ experiments, we reshape each image to be 32×32, and
+where√the equation holds, if and only if α(v) ∝ then extract three kinds of features, which are 1024-D
+[ψ(v)/ α(v)]. Because the right-hand side in (25) is a LBP,512-DGIST,and1024-Dpyramidofhistogramof
+constant, therefore ∀v=1,...,V, the optimal α(v) is oriented gradients (PHOGs). After that, combining the
+aforementionedthreetypesoffeaturesandoriginalgray
+(cid:2)V
+α(v) =ψ(v)/ ψ(v). (26) image, we have four views for multiview clustering.
+4) 3 Sources Dataset2: It consists of 984 news articles
+v=1
+which are obtained from three sources: a) Reuters;
+6) Multipliers and Penalty Parameter Problem: The
+b)BBC;andc)Guardian.Inthesubsequentexperiments,
+Lagrange multipliers Q , Q (v) , and Q (v) and penalty
+1 2 3 weselect169storiesasgallery.These169storiesbelong
+parameter μ are updated by
+to six different topical labels which are sport, business,
+Q =Q +μ(Z −M), μ=min(ρμ, μ ) health, technology, entertainment, and politics.
+1 1 (cid:3) (cid:5) 0
+5) BBCSport Databset [44]: This database includes 737
+Q (v) =Q (v)+μ Z(v)−W(v)
+2 2 sport news articles which are obtained from the BBC
+(cid:3) (cid:5)
+T Sport Website and belong to five categories. Each doc-
+Q (v) =Q (v)+μC(cid:4) (Z(v)− G(v) S(v)G(v)) (27)
+3 3 ument is presented by two–five views. In the following
+where ρ >1 is a positive number. experiments, we select 116 documents3 having four
+Finally,thepseudocodeofsolvingmodel(10)isreported views to evaluate the clustering performance.
+in Algorithm 1. Note that S(v) (v = 1,2,...,V) are Two Kinds of Incomplete Multiview: The following two
+initialized by the same way as in [36]. kinds of incomplete view data are constructed.
+1) SomeSamplesHaveCompleteViews:InHWandBDGP
+datasets, to form the incomplete multiview datasets, we
+D. Computational Complexity
+randomly choose 10%, 30%, 50%, and 70% paired data
+Since matrix J(v) can be calculated in advance in (12) for
+from the corresponding galleries. Then, for 50% of the
+solving Z(v), the computational bottleneck of the proposed
+rest data, we remove their 1st view, and for additional
+algorithm(Algorithm1)onlyliesinsolvingtwovariable(M
+50% of the remaining data, we remove their 2nd view.
+and F). First, solving the M-subproblem involves calculating
+the3DFFTand3DinverseFFTofanN×V×NtensorandN
+SVDs of N×V matrices in the Fourier domain, both of which
+1http://www.cl.cam.ac.uk/research/dtg/attarchive/facedatabase.html
+2http://erdos.ucd.i.e.,/datasets/3sources.html
+are with the complexity of O(2N2Vlog(N)) and O(N2V2). 3https://github.com/GPMVCDummy/GPMVC/tree/master/partialMV/PVC/
+The computation of updating F is O(N3), since it is with the recreateResults/data
+Authorized licensed use limited to: SOUTHWEST JIAOTONG UNIVERSITY. Downloaded on November 25,2026 at 15:27:02 UTC from IEEE Xplore. Restrictions apply.
+========== PAGE 7 ==========
+XIAetal.:TENSORCOMPLETION-BASEDIMC 13641
+TABLEI
+CLUSTERINGPERFORMANCESVERSUSDIFFERENTIMPARTIALRATIO
+TABLEII
+CLUSTERINGRESULTSWHENHANDLINGTHEDATATHATNONEOFTHESAMPLESHASCOMPLETEVIEWS
+2) None of the Samples Has Complete Views: For ORL, 3 size0.1,andtunethevalueofβ intherangeof[0.0001,0.001,
+sources and BBCSport datasets, we randomly remove 0.005, 0.01, 0.05, 0.1, 0.5, 1, 1.1, 1.5, 5] to obtain the best
+55% data for each view and build three incomplete results.
+multiview gallery, which have no paired samples, for
+clustering.
+Competitors: To evaluate the performances of the proposed B. Experimental Results and Analysis
+method, the following methods are included, that is: We compare the clustering results of the proposed method
+1) SC [38]; 2) SC with feature concatenation (ConSC) [38]; withseveralmethodsw.r.t.undertwokindsofincompleteview
+3) autoweighted multiple graph learning (AMGL) [39]; settings. To be specific, Table I reports the clustering results
+4) robust multiview SC (RMSC) [40]; 5) PMVC using graph of different methods under the first kind of incomplete view
+regularized NMF (GPVC) [41]; 6) incomplete multimodal data,TableIIreportstheclusteringresultsofdifferentmethods
+visual data grouping (IMG) [24]; 7) best single view underthesecondkindofincompleteviewdata.FromTablesI
+(BSV)[24];8)BSVwithconcatenatingallviewsintoasingle and II, we have the following interesting observations.
+view (Concat) [24]; and 9) IMSC-AGL [15]. 1) Inmostcases,theclusteringresultsofSingle-viewmeth-
+Evaluation Criteria: Three metrics are employed to evalu- ods, that is, SC and ConSC, are overall inferior to
+ate the effectiveness of different methods, that is: 1) Purity; multiview methods. The reason may be that multiview
+2) normalized mutual information (NMI); and 3) Accuracy methods may leverage the complementary information
+(ACC). For these three metrics, the higher the value, the bet- embedded in multiview data, while the single-view
+ter the clustering performance. In the following experiments, method does not. Meanwhile. when using the concate-
+we repeat each experiment five times and list mean values of nated view features, the performances of ConSC defeat
+these three metrics. the methods that using the single-view features on the
+Implementation Details: For the proposed method, we HW dataset, even the results of ConSC are better than
+implement it in MATLAB R2018a. There exist two hyper- somemethodswiththemultiviewsetting.Incontrast,the
+parameters in the proposed method, that is, the power p of proposed method obtains superior results than both SC
+tensor Schatten p-norm, and parameter β of the connectivity and ConSC, the pivotal reason behind this is that the
+constraint. We tune the value of p from 0.1 to 1.0 with step proposed model explores more informative knowledge
+Authorized licensed use limited to: SOUTHWEST JIAOTONG UNIVERSITY. Downloaded on November 25,2026 at 15:27:02 UTC from IEEE Xplore. Restrictions apply.
+========== PAGE 8 ==========
+13642 IEEETRANSACTIONSONCYBERNETICS,VOL.52,NO.12,DECEMBER2022
+(a) (b)
+Fig.2. Clusteringperformancesofourmethodwiththevaryingvalueofpon(a)BBCSportand(b)3Sourcesdatasets.
+TABLEIII
+embedded in single-view features via the proposed
+CLUSTERINGRESULTSW./W.O.ADAPTIVEWEIGHTINGSTRATEGY,
+tensor Schatten p-norm based complete technique. WHERE✗ MEANSWITHOUTTHEADAPTIVEWEIGHTINGSTRATEGY
+2) Whendealingwithincompletedata,asshowninTableI,
+the clustering results of several multiview methods, for
+example,AMGLandRMSC,areinferiortosingle-view
+methods. These results show that data missing can eas-
+ily affect the performance of these methods. Moreover,
+to handle the incomplete multiview clustering problem,
+thesemethodsusestheaverageinstancestofillthemiss-
+ing instances, these results also demonstrate that the
+clusteringresultsobtainedundersuchadatacompletion
+technique are inferior.
+improves over the second-best single-view Concat by
+3) Comparatively, the proposed method overall outper-
+19.29% and 20.96%, respectively. This is because the
+forms the second-best competitor, that is, IMSC-AGL.
+proposedmethodtakesintoaccountthecontributionsof
+The reason maybe that we employ the tensor Schatten
+differentviewsbytheadaptiveweightingstrategy,which
+p-norm based complete technique to learn the consen-
+helps encode the discriminant information embedded in
+sus graph, which helps to characterize the similarity
+multiple graphs.
+structure of interview graphs. Thus, the learned graph
+well exploits both the spatial structure and complemen-
+C. Ablation Studies
+tary information embedded in graphs of different views.
+Meanwhile, the connectivity constraint on the learned In this section, we conduct ablation studies to further
+graph helps to characterize the cluster structure of data. verify the effectiveness of each component, that is, the ten-
+4) When handling data that none of the samples has com- sor Schatten p-norm and adaptive weighting strategy, in the
+plete views, the performance of the proposed method proposed method.
+is still satisfactory. For example, in Table II, compar- 1) Effect of Tensor Schatten p-Norm: To this end, Fig. 2
+ing with the strongest competitor, that is, IMSC-AGL plots the clustering results, that is, ACC and NMI, versus
+on the 3 Sources dataset, the ACC, NMI, and Purity are parameter p on the BBCSport and 3 Sources datasets. From
+improved about 23.56%, 20.38%, and 14.81%, respec- Fig. 2, we can see that the performance of our method has
+tively, the ACC, NMI, and Purity are improved about large fluctuation with varying p. When p (cid:8)= 1, the clustering
+8.45%, 11.08%, and 7.24% on the BBCSport dataset, performance of our method is overall superior to that under
+respectively. This is because we leverage the tensor p=1. Note that when p=1, tensor Schatten p-norm degen-
+Schatten p-norm-based complete technique to construct erates to tensor nuclear norm [32]. On the BBCSport and
+the graph of entire data including missing view, the 3 Sources datasets, when p equals 0.5 and 0.3, respectively,
+learned graph via such a strategy well preserves the our method obtains the best ACC and NMI that are remark-
+relationship between the unmissing data. These results ably superior to that under p = 1. These results indicate that
+stronglyindicatethattheproposedmethodisveryeffec- tensor Schatten p-norm makes the rank of the learned graph
+tive in clustering the multiview data that none of the approximate the target rank well.
+samples has complete views. 2) Effect of Adaptive Weighting Strategy: Moreover, we
+5) For the results based on the second kind of incom- compare the clustering results w./w.o. the adaptive weight-
+plete multiview data, the proposed model significantly ing strategy. It should be pointed out that when we remove
+and consistently outperforms the single-view clustering the adaptive weighting strategy from (9), α(v) = 1/V. As can
+method, for example, BSV and Concat. Specifically, be seen in Table III, the adaptive weighting strategy plays an
+on the ORL dataset, in terms of Purity and NMI, it indispensable role in multiview clustering.
+Authorized licensed use limited to: SOUTHWEST JIAOTONG UNIVERSITY. Downloaded on November 25,2026 at 15:27:02 UTC from IEEE Xplore. Restrictions apply.
+========== PAGE 9 ==========
+XIAetal.:TENSORCOMPLETION-BASEDIMC 13643
+(a) (b)
+Fig.3. ConvergenceresultsontheORLdataset.(a)Errorconvergencecurves.(b)Clusteringresultsconvergencecurves.
+D. Convergence Analysis thank the anonymous reviewers and AE for their constructive
+comments and suggestions.
+In [35], the convergence of ALM has been well proved
+when the number of blocks is at most two, whereas its con-
+vergence is still an open problem when number of blocks
+REFERENCES
+is greater than or equal to three [45]. Since there are four
+variables (M, {Z(v)}V , {W(v)}V ) and F in our proposed [1] Y.Xie,W.Zhang,Y.Qu,L.Dai,andD.Tao,“Hyper-Laplacianregular-
+v=1 v=1 izedmultilinearmultiviewself-representationsforclusteringandsemisu-
+method, and the objective function is not smooth, it would
+pervised learning,” IEEE Trans. Cybern., vol. 50, no. 2, pp.572–586,
+be difficult to prove the convergence in theory. Fortunately, Feb.2020.
+experimentalresultsonrealdatasetsindicatethattheproposed [2] C. Zhang et al., “Generalized latent multi-view subspace clustering,”
+IEEETrans.PatternAnal.Mach.Intell.,vol.42,no.1,pp.86–99,Jan.
+method has a good convergence property. In Fig. 3(a), we
+2020.
+show the errors of variables of the proposed method in each [3] F. Nie, Z. Wang, R. Wang, and X. Li, “Submanifold-preserving dis-
+iteration on the ORL dataset. Here, the errors of variables criminantanalysiswithanauto-optimizedgraph,”IEEETrans.Cybern.,
+are CC 1 = (cid:6)Z t ( + v) 1 −Z t (v)(cid:6) ∞, CC 2 = (cid:6)M t+1 −M t (cid:6) ∞ and [4] Y vo . l P . a 5 n 0 g , , n J o . . X 8 i , e, pp F . . 3 N 6 ie 8 , 2– an 3 d 69 X 5, .L A i u , g “ . S 2 p 0 e 2 c 0 tr . alclusteringbyjointspectral
+CC
+3
+= (cid:6)M
+t
+(v)−Z
+t
+(v)(cid:6) ∞. According to Fig. 3(a), the results embeddingandspectralrotation,”IEEETrans.Cybern.,vol.50,no.1,
+verify that the proposed method can achieve convergence pp.247–258,Jan.2020.
+[5] G. Sun, Y. Cong, J. Dong, Y. Liu, Z. Ding, and H. Yu, “What
+within a few iterations. Moreover, in Fig. 3(b), we show
+and how: Generalized lifelong spectral clustering via dual memory,”
+the clustering results versus iteration number. According to IEEE Trans. Pattern Anal. Mach. Intell., early access, Feb. 11, 2021,
+Fig. 3(b), we can see that the proposed method obtains rela- doi:10.1109/TPAMI.2021.3058852.
+[6] W. Xia, X. Zhang, Q. Gao, X. Shu, J. Han, and X. Gao, “Multiview
+tively stable clustering performance within a few iterations.
+subspaceclusteringbyanenhancedtensornuclearnorm,”IEEETrans.
+These results well indicate that the proposed method can Cybern.,earlyaccess,Feb.26,2021,doi:10.1109/TCYB.2021.3052352.
+converges quickly. [7] Q.Wang,J.Cheng,Q.Gao,G.Zhao,andL.Jiao,“Deepmulti-viewsub-
+spaceclusteringwithunifiedanddiscriminativelearning,”IEEETrans.
+Multimedia,vol.23,pp.3483–3493,2021.
+V. CONCLUSION [8] A.Trivedi,P.Rai,H.DauméIII,andS.L.DuVall,“Multiviewclustering
+withincompleteviews,”inProc.NeurIPSWorkshop,2010,pp.1–7.
+In this article, we completed the incomplete graph with
+[9] S.-Y. Li, Y. Jiang, and Z.-H. Zhou, “Partial multi-view clustering,” in
+missing data referring to tensor complete, and presented an Proc.AAAI,2014,pp.1968–1974.
+effective incomplete multiview clustering model. To take the [10] W.Shao,L.He,andP.S.Yu,“Multipleincompleteviewsclusteringvia
+similaritystructureofinterviewgraphsintoaccount,thetensor
+weightednonnegativematrixfactorizationwithl2,1regularization,”in
+Proc.ECML,2015,pp.318–334.
+Schattenp-norm-basedcompletiontechniquewasleveragedto [11] J. Guo and W. Zhu, “Partial multi-view outlier detection based on
+completetheentiregraph,whichcanguaranteethatthelearned collectivelearning,”inProc.AAAI,2018,pp.298–305.
+[12] X.Liuetal.,“Efficientandeffectiveregularizedincompletemulti-view
+entiregraphnotonlyhaslow-rankstructurebutalsowellpre-
+clustering,” IEEE Trans. Pattern Anal. Mach. Intell., vol. 43, no. 8,
+servestherelationshipbetweentheunmissingdata.Afterthat, pp.2634–2646,Aug.2021.
+theconnectivityconstraintwasemployedonthelearnedgraph [13] D. Xie, X. Zhang, Q. Gao, J. Han, S. Xiao, and X. Gao, “Multiview
+to make sure that the connected components approximately clustering by joint latent representation and similarity learning,” IEEE
+Trans.Cybern.,vol.50,no.11,pp.4848–4854,Nov.2020.
+indicate clusters. This also helps guide the tensor completion.
+[14] C. Zhang, Q. Hu, H. Fu, P. Zhu, and X. Cao, “Latent multi-view
+Extensive experimental results indicated the efficacy of the subspaceclustering,”inProc.IEEECVPR,2017,pp.4333–4341.
+proposed incomplete multiview clustering method on kinds of [15] J. Wen, Y. Xu, and H. Liu, “Incomplete multiview spectral clustering
+with adaptive graph learning,” IEEE Trans. Cybern., vol. 50, no. 4,
+datasets in terms of three evaluation metrics. In the future, we
+pp.1418–1429,Apr.2020.
+plan to investigate the deep learning-based tensor completion [16] Q. Gao, P. Zhang, W. Xia, D. Xie, X. Gao, and D. Tao, “Enhanced
+method for incomplete multiview clustering. tensor RPCA and its application,” IEEE Trans. Pattern Anal. Mach.
+Intell.,vol.43,no.6,pp.2133–2140,Jun.2021.
+[17] H.Gao,F.Nie,X.Li,andH.Huang,“Multi-viewsubspaceclustering,”
+ACKNOWLEDGMENT inProc.IEEEICCV,2015,pp.4238–4246.
+[18] D.Xie,W.Xia,Q.Wang,Q.Gao,andS.Xiao,“Multi-viewclustering
+The authors would like to thank Dr. Jie Wen for providing
+byjointmanifoldlearningandtensornuclearnorm,”Neurocomputing,
+the codes and datasets of IMSC-AGL. They would like to vol.380,pp.105–114,Mar.2020.
+Authorized licensed use limited to: SOUTHWEST JIAOTONG UNIVERSITY. Downloaded on November 25,2026 at 15:27:02 UTC from IEEE Xplore. Restrictions apply.
+========== PAGE 10 ==========
+13644 IEEETRANSACTIONSONCYBERNETICS,VOL.52,NO.12,DECEMBER2022
+[19] G.Sun,Y.Cong,Y.Zhang,G.Zhao,andY.Fu,“Continualmultiview WeiXia(GraduateStudentMember,IEEE)received
+tasklearningviadeepmatrixfactorization,”IEEETrans.NeuralNetw. the B.Eng. degree in communication engineer-
+Learn.Syst.,vol.32,no.1,pp.139–150,Jan.2021. ing from the Lanzhou University of Technology,
+[20] J. Wen, Z. Zhang, Y. Xu, and Z. Zhong, “Incomplete multi-view Lanzhou, China, in 2018. He is currently pursuing
+clustering via graph regularized matrix factorization,” in Proc. ECCV thePh.D.degreeincommunicationandinformation
+Workshops,2018,pp.593–608. systeminXidianUniversity,Xi’an,China.
+[21] Z.Huang,P.Hu,J.T.Zhou,J.Lv,andX.Peng,“Partiallyview-aligned Hisresearchinterestsincludepatternrecognition,
+clustering,”inProc.NeurIPS,2020. machinelearning,anddeeplearning.
+[22] J.Wen,Z.Zhang,Z.Zhang,L.Fei,andM.Wang,“Generalizedincom-
+plete multiview clustering with flexible locality structure diffusion,”
+IEEETrans.Cybern.,vol.51,no.1,pp.101–114,Jan.2021.
+[23] X. Liu et al., “Late fusion incomplete multi-view clustering,” IEEE
+Trans. Pattern Anal. Mach. Intell., vol. 41, no. 10, pp.2410–2423,
+Oct.2019.
+[24] H. Zhao, H. Liu, and Y. Fu, “Incomplete multi-modal visual data Quanxue Gao received the B.Eng. degree from
+grouping,”inProc.IJCAI,2016,pp.2392–2398. Xi’an Highway University, Xi’an, China, in 1998,
+[25] W. Zhou, H. Wang, and Y. Yang, “Consensus graph learning for the M.S. degree from the Gansu University of
+incompletemulti-viewclustering,”inProc.PAKDD,2019,pp.529–540. Technology,Lanzhou,China,in2001,andthePh.D.
+[26] H. Wang, L. Zong, B. Liu, Y. Yang, and W. Zhou, “Spectral per- degreefromNorthwesternPolytechnicalUniversity,
+turbation meets incomplete multi-view data,” in Proc. IJCAI, 2019, Xi’an,in2005.
+pp.3677–3683. He was an Associate Research with the
+[27] J. Wen et al., “DIMC-net: Deep incomplete multi-view clustering Biometrics Center, The Hong Kong Polytechnic
+network,”inProc.ACMMM,2020,pp.3753–3761. University, Hong Kong, from 2006 to 2007. From
+[28] J. Wen, Z. Zhang, Y. Xu, B. Zhang, L. Fei, and G.-S. Xie, “CDIMC- 2015 to 2016, he was a Visiting Scholar with the
+net:Cognitivedeepincompletemulti-viewclusteringnetwork,”inProc. DepartmentofComputerScience,TheUniversityof
+IJCAI,2020,pp.3230–3236. TexasatArlington,Arlington,TX,USA.HeiscurrentlyaProfessorwiththe
+[29] Y. Lin, Y. Gou, Z. Liu, B. Li, J. Lv, and X. Peng, “COMPLETER: School of Telecommunications Engineering, Xidian University, Xi’an, and
+Incomplete multi-view clustering via contrastive prediction,” in Proc. alsoaKeyMemberofStateKeyLaboratoryofIntegratedServicesNetworks.
+IEEECVPR,2021,pp.11174–11183. He has authored around 80 technical articles in refereed journals and pro-
+[30] Q. Wang, H. Lian, G. Sun, Q. Gao, and L. Jiao, “iCmSC: Incomplete ceedings, including IEEE TRANSACTIONS ON PATTERN ANALYSIS AND
+cross-modalsubspaceclustering,”IEEETrans.ImageProcess.,vol.30, MACHINEINTELLIGENCE,IEEETRANSACTIONSONIMAGEPROCESSING,
+pp.305–317,2021. IEEETRANSACTIONSONNEURALNETWORKSANDLEARNINGSYSTEMS,
+[31] Q.Wang,Z.Ding,Z.Tao,Q.Gao,andY.Fu,“Generativepartialmulti- IEEE TRANSACTIONS ON CYBERNETICS, CVPR, AAAI, and IJCAI. His
+viewclusteringwithadaptivefusionandcycleconsistency,”IEEETrans. currentresearchinterestsincludepatternrecognitionandmachinelearning.
+ImageProcess.,vol.30,pp.1771–1783,2021.
+[32] C.Lu,J.Feng,Y.Chen,W.Liu,Z.Lin,andS.Yan,“Tensorrobustprin-
+cipalcomponentanalysiswithanewtensornuclearnorm,”IEEETrans.
+PatternAnal.Mach.Intell.,vol.42,no.4,pp.925–938,Apr.2020. Qianqian Wang received the B.Eng. degree in
+[33] F. R. Chung and F. C. Graham, Spectral Graph Theory. vol. 92. communication engineering from the Lanzhou
+Providence,RI,USA:Amer.Math.Soc.,1997. UniversityofTechnology,Lanzhou,China,in2014,
+[34] K.Fan,“OnatheoremofWeylconcerningeigenvaluesoflineartrans- andthePh.D.degreefromXidianUniversity,Xi’an,
+formationsI,”Proc.Nat.Acad.Sci.USA,vol.35,no.11,pp.652–655, China,in2019.
+1949. She is currently a Lecturer with the School
+[35] Z. Lin, M. Chen, and Y. Ma, “The augmented lagrange multiplier of Telecommunications Engineering, Xidian
+method for exact recovery of corrupted low-rank matrices,” 2010, University. Her research interests include pattern
+arXiv:1009.5055. recognition, dimensionality reduction, sparse
+[36] F.Nie,G.Cai,J.Li,andX.Li,“Auto-weightedmulti-viewlearningfor representation,andfacerecognition.
+imageclusteringandsemi-supervisedclassification,”IEEETrans.Image
+Process.,vol.27,no.3,pp.1501–1511,Mar.2018.
+[37] Y. Xie, D. Tao, W. Zhang, Y. Liu, L. Zhang, and Y. Qu, “On unify-
+ing multi-view self-representations for clustering by tensor multi-rank Xinbo Gao (Senior Member, IEEE) received the
+minimization,” Int. J. Comput. Vis., vol. 126, no. 11, pp.1157–1179, B.Eng.,M.Sc.,andPh.D.degreesinelectronicengi-
+2018. neering, signal and information processing from
+[38] A.Y.Ng,M.I.Jordan,andY.Weiss,“Onspectralclustering:Analysis XidianUniversity,Xi’an,China,in1994,1997,and
+andanalgorithm,”inProc.NeurIPS,2001,pp.849–856. 1999,respectively.
+[39] F. Nie, J. Li, and X. Li, “Parameter-free auto-weighted multiple graph From 1997 to 1998, he was a Research Fellow
+learning: A framework for multiview clustering and semi-supervised withtheDepartmentofComputerScience,Shizuoka
+classification,”inProc.IJCAI,2016,pp.1881–1887. University, Shizuoka, Japan. From 2000 to 2001,
+[40] R. Xia, Y. Pan, L. Du, and J. Yin, “Robust multi-view spectral clus- he was a Postdoctoral Research Fellow with
+tering via low-rank and sparse decomposition,” in Proc. AAAI, 2014, the Department of Information Engineering, The
+pp.2149–2155. Chinese University of Hong Kong, Hong Kong.
+[41] N. Rai, S. Negi, S. Chaudhury, and O. Deshmukh, “Partial multi- Since 2001, he has been with the School of Electronic Engineering, Xidian
+view clustering using graph regularized NMF,” in Proc. ICPR, 2016, University. He is currently a Cheung Kong Professor with the Ministry of
+pp.2192–2197. EducationofChina,aProfessorofPatternRecognitionandIntelligentSystem
+[42] M.vanBreukelen,R.P.W.Duin,D.M.J.Tax,andJ.E.denHartog, withXidianUniversity,andaProfessorofComputerScienceandTechnology
+“Handwritten digit recognition by combined classifiers,” Kybernetika, with Chongqing University of Posts and Telecommunications, Chongqing,
+vol.34,no.4,pp.381–386,1998. China.Hehaspublishedsixbooksandaround300technicalarticlesinref-
+[43] X.Cai,H.Wang,H.Huang,andC.H.Q.Ding,“Jointstagerecogni- ereedjournalsandproceedings.Hiscurrentresearchinterestsincludeimage
+tionandanatomicalannotationofdrosophilageneexpressionpatterns,” processing,computervision,multimediaanalysis,machinelearning,andpat-
+Bioinformatics,vol.28,no.12,pp.16–24,2012. ternrecognition.
+[44] D. Greene and P. Cunningham, “Practical solutions to the problem of Prof. Gao is on the Editorial Boards of several journals, including Signal
+diagonal dominance in kernel document clustering,” in Proc. ICML, Processing (Elsevier) and Neurocomputing (Elsevier). He served as the
+vol.148,2006,pp.377–384. General Chair/Co-Chair, a Program Committee Chair/Co-Chair, or a PC
+[45] G. Liu, Z. Lin, S. Yan, J. Sun, Y. Yu, and Y. Ma, “Robust recovery Member for around 30 major international conferences. He is a Fellow of
+ofsubspacestructuresbylow-rankrepresentation,”IEEETrans.Pattern the Institute of Engineering and Technology and the Chinese Institute of
+Anal.Mach.Intell.,vol.35,no.1,pp.171–184,Jan.2013. Electronics.
+Authorized licensed use limited to: SOUTHWEST JIAOTONG UNIVERSITY. Downloaded on November 25,2026 at 15:27:02 UTC from IEEE Xplore. Restrictions apply.

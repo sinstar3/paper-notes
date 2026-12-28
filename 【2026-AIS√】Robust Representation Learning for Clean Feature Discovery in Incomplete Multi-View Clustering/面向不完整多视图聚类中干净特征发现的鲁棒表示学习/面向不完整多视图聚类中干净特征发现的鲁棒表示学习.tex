@@ -1,0 +1,816 @@
+% !TEX program = xelatex
+\documentclass[UTF8,twocolumn]{ctexart}
+\usepackage[a4paper,margin=2.5cm]{geometry}
+\usepackage{amsmath,amssymb,amsfonts,amsthm,mathtools}
+\usepackage{graphicx}
+\usepackage{booktabs,array,multirow,tabularx}
+\usepackage{algorithm}
+\usepackage{algorithmicx}
+\usepackage{algpseudocode}
+\usepackage[normalem]{ulem}
+\usepackage{float}
+\usepackage{rotating}
+\usepackage[hidelinks]{hyperref}
+
+\graphicspath{{images/}}
+
+\newtheorem{definition}{定义}
+\newtheorem{theorem}{定理}
+\newtheorem{proposition}{命题}
+\newtheorem{corollary}{推论}
+\newtheorem{lemma}{引理}
+\newtheorem{assumption}{假设}
+\theoremstyle{remark}
+\newtheorem*{remark}{注}
+
+\title{面向不完整多视图聚类中干净特征发现的鲁棒表示学习}
+\author{Ping Hu$^{1}$，Chenggang Lu$^{1}$，Rui Zhang$^{2}$，Haijun Yan$^{1}$，Yesong Xu$^{1}$\\[2mm]
+\footnotesize $^{1}$安徽工程大学计算机与信息学院，芜湖，中国；$^{2}$安徽工程大学人工智能学院，芜湖，中国\\
+\footnotesize 通讯作者：Yesong Xu（yesong\_xu@ahpu.edu.cn）}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+基于图的不完整多视图聚类（incomplete multi-view clustering, IMVC）方法因其在视图缺失情况下捕捉数据内在结构的能力而受到广泛关注。然而，现有的图学习技术主要依赖样本之间的成对关系，这限制了它们对真实世界不完整数据中固有的复杂非线性结构进行建模的能力。为解决这些局限，本文提出一种新方法——不完整多视图聚类中的鲁棒特征发现（robust feature discovery in incomplete multi-view clustering, RIMVC），将基于学习的技术融入图表示模型。此外，为减轻噪声数据的影响，本文借助成熟的鲁棒主成分分析（robust principal component analysis, RPCA）框架来恢复干净的特征表示。随后引入神经网络的学习能力对图学习进行细化，从而增强不完整多视图数据的表示。该方法产生高质量的图表示，能显著改善下游聚类任务。大量实验评估表明，RIMVC 优于当前最先进的 IMVC 方法，展现出优越的性能与鲁棒性。
+\end{abstract}
+
+\noindent\textbf{关键词：}图学习；不完整多视图聚类；多视图聚类；相似图。
+
+\section{引言}
+\label{sec:intro}
+
+在信息时代，从数据中提取有价值的洞见以造福日常生活已变得愈发重要。数据的种类与规模正在迅速增长，例如大量新闻通过图像、文本及其他模态加以描述。因此，处理多视图数据已成为一项重要挑战。与单视图数据相比，多视图数据提供了更丰富的特征表示与互补的语义信息\cite{ref1,ref2,ref3}。此外，数据规模与种类的增长使得数据标注的成本越来越高，这促使近年来多视图聚类（multi-view clustering, MVC）受到广泛关注。MVC 的核心目标是将来自同一类别多个视图的样本归入同一簇，同时确保来自不同类别的样本被划分到不同的簇中。由于性能优越，MVC 已被广泛应用于机器学习、计算机视觉、高光谱图像聚类以及医学图像分析\cite{ref4}等实际任务\cite{ref5}。
+
+在过去十年中，研究者提出了大量 MVC 方法。这些方法大致可分为以下几类：基于子空间聚类的方法、基于图学习的方法、基于深度学习的方法以及基于张量表示的方法。其中，近年来基于图学习的 MVC 方法因其优越的聚类性能与坚实的理论保证而备受研究者关注。例如，Zhao 等\cite{ref6}提出了一种动态统一二部图学习框架，其中学习数据驱动的图滤波器以抑制高频噪声，并联合利用多粒度跨视图结构来学习聚类友好的统一图。与之并行，Guan 等\cite{ref7}设计了一种结构自适应的多视图图聚类模型，在嵌入空间中学习精细化的邻接矩阵，并对中心样本与边界样本采用对比学习与一致性学习，以增强结构同质性与簇的紧致性。此外，Zhang 等\cite{ref8}研究了一种具有增量实例与视图的动态 MVC 场景。
+
+需要指出的是，上述方法均面向处理完整多视图数据，即所有观测数据均可用。然而在实际应用中，数据常常是缺失的。例如在医疗数据采集过程中，由于各种现实约束，某些数据医生可能无法获取，如磁共振成像或血液检查报告。数据缺失导致两个主要问题：一方面，各视图可用样本数量的差异导致样本与视图之间的信息量失衡；另一方面，缺失或错配的视图显著削弱了多视图之间的互补性。因此，现有的 MVC 算法不再适用于不完整多视图数据，这给不完整多视图聚类（IMVC）的研究带来了重大挑战\cite{ref9,ref10}。
+
+现有的 IMVC 方法通常遵循两条主要策略。一种策略是直接利用观测数据恢复缺失样本，再使用补全后的数据构建相似图表示矩阵。该类的代表性工作由 Wen 等\cite{ref11}提出，他们引入潜变量对缺失样本建模，并采用联合矩阵分解框架基于一致性原则恢复缺失样本。此外，基于核的 IMVC 方法利用核函数恢复缺失视图，同时学习用于聚类的共识表示\cite{ref12}。基于神经网络的方法也被应用于缺失视图重建\cite{ref13,ref14}，取得了高质量的聚类性能。第二种策略侧重于直接从缺失样本构建统一图表示，并已得到广泛研究。例如，基于矩阵分解的方法使用带有视图缺失指示的加权模型来减轻不完整视图的影响\cite{ref15,ref16}；另一方面，基于图学习的方法从缺失视图构建不完整图矩阵，并将其组合以学习统一的共识表示\cite{ref10,ref17}。此外，基于变分自编码器与张量学习技术的深度 IMVC 网络也被用于解决 IMVC 问题\cite{ref18,ref19}。
+
+本文主要关注基于图学习的聚类方法，因其在处理不完整多视图数据方面的能力而备受关注，这主要归因于图学习方法捕捉数据潜在几何结构的能力。其核心思想是利用数据样本之间的相关性构建相似图矩阵，有助于发现跨视图的缺失信息，从而有效应对不完整多视图数据带来的挑战\cite{ref10,ref20}。尽管这些方法已展现出良好的聚类结果，但它们主要关注使用原始的、未经处理的数据来捕捉样本之间的相关性；此外，它们通常采用简单的线性方法构建图矩阵。由于真实世界场景中数据点之间的关系往往是复杂且非线性的，大多数传统的基于图学习的 IMVC（GIMVC）方法难以有效捕捉真实数据集中存在的复杂非线性关系。此外，直接从原始数据构图使这些方法特别容易受到噪声影响，从而降低聚类性能。
+
+为解决上述挑战，本文提出一种新方法——不完整多视图聚类中的鲁棒特征发现（RIMVC），旨在通过将基于学习的方法融入图表示模型来应对不完整 MVC 问题。RIMVC 框架的概览如图~\ref{fig:f1} 所示。具体而言，本文首次尝试利用经典的鲁棒主成分分析（RPCA）方法从原始数据中提取低秩分量，同时解决噪声问题与视图缺失问题。随后，我们利用神经网络强大的学习能力介入相似图的学习，从而更有效地揭示数据点之间的复杂结构。不同于"先 RPCA 去噪、再图学习"的流水线，RIMVC 将干净特征恢复、自适应相似图学习与神经图编码耦合于一个统一的优化框架之中，使恢复的干净特征与学到的图结构能够相互增强。因此，我们的模型能够有效发现不完整多视图数据中样本之间的关系，进而提升聚类性能。大量实验评估证实了所提方法的有效性与优越性。本文的主要贡献总结如下：
+
+\begin{enumerate}
+\item 据我们所知，我们是首个将经典 RPCA 框架应用于处理不完整多视图数据的工作，能够恢复干净且完整的特征表示。
+\item 我们将神经网络与传统图学习方法整合进一个统一框架，以增强图表示学习，进而有益于下游聚类任务。
+\item 在五个基准数据集（即 BDGP、ProteinFold、ORL、BBCSport 与 MSRCV1）上的大量实验表明，我们的方法展现出优越的聚类性能。
+\end{enumerate}
+
+本文其余部分组织如下：第~\ref{sec:related}~节介绍基本符号并简要总结相关文献；第~\ref{sec:method}~节详述 RIMVC 模型并讨论求解所定义目标函数的优化方法；第~\ref{sec:exp}~节对实验结果进行深入讨论；第~\ref{sec:conc}~节总结全文并展望未来研究方向。
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.95\linewidth]{fig1.png}
+\caption{所提 RIMVC 的结构。RIMVC 的核心思想是将神经网络的优势与经典图学习方法相融合，使模型能够有效学习图结构表示。}
+\label{fig:f1}
+\end{figure*}
+
+\section{相关工作}
+\label{sec:related}
+
+\subsection{符号与定义}
+
+多视图数据集记为 $Y=\{Y^1,\ldots,Y^l\}$，包含 $l$ 个不同的视图。对第 $v$ 个视图，数据矩阵 $Y^v=[y^v_1,\ldots,y^v_n]\in\mathbb{R}^{d_v\times n}$ 表示 $n$ 个样本，每个样本的维数为 $d_v$。相应地，视图 $v$ 中可用的样本表示为 $X^v=[x^v_1,\ldots,x^v_{n_v}]\in\mathbb{R}^{d_v\times n_v}$，其中 $n_v$ 表示可用样本的数量。此外，Frobenius 范数、$l_2$ 范数、$l_1$ 范数与核范数分别记为 $\|\cdot\|_F$、$\|\cdot\|_2$、$\|\cdot\|_1$ 与 $\|\cdot\|_*$。所用符号与定义总结于表~\ref{tab:t1}。
+
+\begin{table}[!htbp]
+\centering
+\caption{符号的定义与说明。}
+\label{tab:t1}
+\footnotesize
+\begin{tabularx}{\linewidth}{@{}cX@{}}
+\toprule
+符号 & 说明 \\
+\midrule
+$|\cdot|$ & 绝对值 \\
+$\|\cdot\|_F$ & Frobenius 范数，$\|A\|_F=\sqrt{\sum_{i,j}a_{ij}^2}$ \\
+$\|\cdot\|_2$ & $l_2$ 范数，$\|A\|_2=\sqrt{\sum_i a_i^2}$ \\
+$\|\cdot\|_1$ & $l_1$ 范数，$\|A\|_1=\sum_i |a_i|$ \\
+$\|\cdot\|_*$ & 核范数，即奇异值之和 \\
+$l$ & 视图数 \\
+$n$ & 样本数 \\
+$\zeta^v$ & 第 $v$ 个视图的编码器 \\
+$n_v$ & 第 $v$ 个视图的可用样本 \\
+$d_v$ & 第 $v$ 个视图的特征维数 \\
+$Y^v\in\mathbb{R}^{d_v\times n}$ & 第 $v$ 个视图的原始数据矩阵 \\
+$X^v\in\mathbb{R}^{d_v\times n_v}$ & 第 $v$ 个视图的可用数据矩阵 \\
+$\hat{X}^v\in\mathbb{R}^{d_v\times n}$ & 第 $v$ 个视图的干净数据矩阵 \\
+$E^v\in\mathbb{R}^{d_v\times n_v}$ & 第 $v$ 个视图的误差矩阵 \\
+$S^v\in\mathbb{R}^{n\times n}$ & 第 $v$ 个视图的相似图 \\
+$G^v\in\mathbb{R}^{n\times n_v}$ & 第 $v$ 个视图可用样本的指示矩阵 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{自适应图学习}
+
+Nie 等\cite{ref21}提出的方法利用欧氏距离度量点之间的分离程度，从而探索样本之间的连通性，并将概率值与各种距离相关联，这些距离表示样本之间的相似性关系。该框架表述如下：
+\begin{equation}
+\label{eq:c1}
+\resizebox{0.94\linewidth}{!}{\(
+\min_{S}\ \sum_{i,j=1}^{n}\|y_i-y_j\|_2^2\,s_{ij}+\alpha\,\Phi(S),\quad
+\mathrm{s.t.}\ S_i^{\top}\mathbf{1}=1,\ 0\le s_{ij}\le 1
+\)}
+\end{equation}
+其中 $y_i$ 表示数据集中的第 $i$ 个样本，$s_{ij}$ 衡量第 $j$ 个样本被选为 $y_i$ 邻居的可能性。项 $\|y_i-y_j\|^2$ 表示样本 $i$ 与 $j$ 之间的平方欧氏距离。距离越小，亲和性越强，邻居概率越高；距离越大，则关系越弱、概率越低。此外，$\Phi(S)$ 表示施加在相似图 $S$ 上的正则化项或约束项。在此框架基础上，已有若干代表性模型被提出以将其扩展到 MVC。例如，Wang 等\cite{ref22}独立构建各视图的相似图，随后将其融合为统一的共识表示。与之不同，Wang 等\cite{ref23}在谱域而非原始特征空间中进行图学习。Zheng 等\cite{ref24}提出了一种多视图谱聚类方法，通过采用带结构化约束的灵活图退化来避免线性融合可能相互冲突的图信息，并进一步通过二部图建模扩展到大规模数据。此外，Zhao 等\cite{ref25}将自适应图构建与尺寸约束的谱嵌入学习联合整合进一个统一优化框架，在显式鼓励均衡划分的同时提升了聚类的鲁棒性。
+
+\subsection{基于图学习的 IMVC}
+
+与其他 IMVC 方法相比，基于图学习的方法显式地从缺失视图中学习数据自适应的相似图，从而更好地捕捉复杂数据模式并利用潜在的几何结构。已有研究通常从预定义的不完整图构建共识图。例如，Wang 等\cite{ref26}通过对可用视图中对应行取平均来填补缺失行，然后学习融合系数将多个图聚合为一个统一的图。Cheng 等\cite{ref27}将置信感知的图补全与张量分解相结合：首先构建共识图，用置信图对其进行补全，再将所得张量分解为本质量分量与噪声分量，以恢复更精确的亲和图并衰减噪声。然而，由于这些方法将图构建与下游学习过程解耦，它们在很大程度上依赖初始图的质量，因而可能得到次优性能。
+
+与之相反，自适应图学习动态地构建依赖数据的相似图，相较于基于预定义图的方法提供了更大的灵活性。近期工作已成功将自适应图学习纳入 GIMVC 框架\cite{ref9,ref20,ref28}，取得了可观的结果。例如，Wen 等\cite{ref17}的代表性方法联合优化自适应图构建与共识表示学习：首先从低维嵌入构建各视图的图，然后在谱正则化下对其进行细化，最终导出用于聚类的共识表示。沿着这一研究思路，Cao 等\cite{ref28}为每个可用视图动态构建相似矩阵，并利用缺失视图指示对其进行补全与对齐，从而确保数据一致性并揭示潜在结构。低维表示在谱约束下学习，最终的聚类通过自适应加权谱旋转获得，无需后处理。Chen 等\cite{ref20}进一步提出了一步式图学习框架，同时利用稀疏相似图与低秩张量对齐处理 IMVC。类似地，Sun 等\cite{ref10}通过图拉普拉斯正则保持邻域关系，并引入动态可学习向量来处理跨视图的信息不平衡，从而在视图不完整的情况下实现有效聚类。Zhang 等\cite{ref29}将 IMVC 重新表述为不完整相似图学习与完整张量表示恢复的联合问题，其中各视图的相似图被堆叠为张量以捕捉视图间相关性。
+
+尽管现有的 GIMVC 方法\cite{ref9,ref20,ref28}已取得令人鼓舞的聚类性能，并大幅推进了 IMVC 研究，但仍有若干问题值得进一步研究。特别是，许多方法在原始未处理数据上构建图矩阵，并通常依赖相对简单的线性方案来编码成对关系，这可能限制其有效捕捉真实世界不完整多视图数据背后复杂非线性结构的能力。此外，直接从原始特征构图使得学到的亲和性特别容易受到噪声与离群点的影响，从而明显降低聚类性能。为解决这些挑战，我们提出了一种新的 RIMVC 框架。
+
+\section{方法}
+\label{sec:method}
+
+\subsection{所提公式}
+
+如上所述，原始不完整多视图数据中的噪声、离群点与缺失项会严重损害下游分析；直接从这些受损特征构建相似图可能扭曲样本间关系，进而损害聚类性能。受 RPCA 启发——RPCA 假设干净数据具有低秩结构，而损坏被建模为稀疏异常\cite{ref30,ref31}——我们将 RPCA 应用于每个视图，将其不完整数据矩阵分解为捕捉本质潜在模式的低秩分量与吸收噪声、离群点和缺失项的稀疏分量。在指示矩阵 $G$ 的引导下，我们首次尝试利用经典 RPCA 方法从不完整多视图数据中有效提取低秩分量，同时缓解噪声并适应视图缺失。所得去噪且近似完整的数据更忠实地反映样本间关系，为构建高质量相似图提供可靠基础，从而同时提升后续聚类的准确性与鲁棒性。在形式上，这导出如下公式：
+\begin{equation}
+\label{eq:c2}
+\resizebox{0.94\linewidth}{!}{\(
+\min_{\hat{X}^v,E^v}\ \sum_{v=1}^{l}\|\hat{X}^v\|_*+\lambda\sum_{v=1}^{l}\|E^v\|_1,
+\quad \mathrm{s.t.}\ X^v=\hat{X}^vG^v+E^v
+\)}
+\end{equation}
+其中 $\lambda>0$ 为权衡参数，核范数与 $l_1$ 范数分别用于施加低秩与稀疏约束。这里，$\hat{X}^v\in\mathbb{R}^{d_v\times n}$ 表示去除损坏后得到的干净低秩数据矩阵，$E^v\in\mathbb{R}^{d_v\times n_v}$ 捕捉稀疏误差，$G^v\in\mathbb{R}^{n\times n_v}$ 为定义如下的指示矩阵：
+\begin{equation}
+\label{eq:c3}
+\resizebox{0.94\linewidth}{!}{\(
+G^v_{ij}=
+\begin{cases}
+1, & \text{若 $\hat{X}^v$ 中第 $i$ 个样本对应于第 $j$ 个可用样本}\\
+0, & \text{其他}
+\end{cases}
+\)}
+\end{equation}
+指示矩阵 $G^v$ 通过对缺失样本补零来补全每个视图，从而有效利用可用观测值。在此之后，我们使用干净数据为每个视图构建基于图的相似矩阵。通常，特征距离较小的样本对表现出较大的相似性。为保持局部流形结构，我们采用自适应邻域分配机制从成对距离推断连接权重，可总结如下：
+\begin{equation}
+\label{eq:c4}
+\resizebox{0.94\linewidth}{!}{\(
+\begin{aligned}
+\min_{\hat{X}^v,E^v,S^v}\ &\sum_{v=1}^{l}\|\hat{X}^v\|_*+\lambda\sum_{v=1}^{l}\|E^v\|_1
++\alpha\sum_{v=1}^{l}\sum_{i,j=1}^{n}\|\hat{x}^v_i-x^v_j\|_2^2\,s^v_{ij}
++\beta\sum_{v=1}^{l}\|S^v\|_F^2\\
+\mathrm{s.t.}\ & X^v=\hat{X}^vG^v+E^v,\ \mathbf{1}^{\top}s_i^v=1,\ 0\le s^v_{ij}\le 1
+\end{aligned}
+\)}
+\end{equation}
+其中第三项通过自适应邻域分配保持局部流形结构，第四项对相似矩阵施加稀疏惩罚，以避免 $S^v$ 的平凡解。
+
+在实际场景中，数据点之间的关系往往是复杂且非线性的，而缺失项进一步加剧了这些挑战。传统的 GIMVC 模型通常依赖浅层线性机制，可能无法捕捉样本间错综复杂的结构。另一方面，基于神经网络的方法非常适合建模非线性映射；然而，直接在原始数据上运行的常规设计往往忽略每个视图内部的固有流形结构，并且仍然容易受到噪声与离群点的影响。为解决这些问题，我们将神经网络与图结构表示相结合，并将干净数据输入网络，从而在利用神经网络强大学习能力介入相似图学习的同时减轻损坏的影响，更有效地揭示数据点之间的复杂结构。通过这种方式，神经网络可以提取具有图感知能力的关键特征并建模数据点之间的非线性关系，而干净的图表示反过来提供信息丰富的结构先验，引导网络更好地捕捉潜在数据流形，充分利用可用信息并提升聚类准确率。
+
+用于第 $v$ 个视图的神经网络通过最小化如下损失函数进行训练：
+\begin{equation}
+\label{eq:c5}
+\resizebox{0.94\linewidth}{!}{\(
+J(\Omega^v)=\|S^v-\zeta^v(\hat{X}^v,\Omega^v)\|_F^2
+\)}
+\end{equation}
+其中编码器 $\zeta^v(\hat{X}^v,\Omega^v)=g(W^v_3\,g(W^v_2\hat{X}^v))$，$\Omega^v=\{W^v_2\in\mathbb{R}^{h\times d_v},W^v_3\in\mathbb{R}^{n\times h}\}$，实现为一个三层编码器。这里，$g$ 表示修正线性单元（ReLU）激活函数，即 $g(x)=\max(0,x)$，逐元素作用。参数 $h$ 表示隐藏单元数，$W^v_2$ 与 $W^v_3$ 分别为第二层与第三层的可训练权重矩阵。我们的目标是优先为下游聚类高效学习结构化表示，而非依赖更深、计算代价更高的网络。尽管加深网络增强了其捕捉非线性关系的能力，但也增加了过拟合风险。这种三层架构在不过度引入计算开销的前提下，保证了图结构表示的高效学习与复杂数据关系的有效建模，从而实现更快的收敛。
+
+因此，整体目标函数表述为：
+\begin{equation}
+\label{eq:c6}
+\resizebox{0.94\linewidth}{!}{\(\begin{aligned}
+\min_{\hat{X}^v,E^v,S^v,\Omega^v}\ &\sum_{v=1}^{l}\|\hat{X}^v\|_*+\lambda\sum_{v=1}^{l}\|E^v\|_1
++\alpha\sum_{v=1}^{l}\sum_{i,j=1}^{n}\|\hat{x}^v_i-\hat{x}^v_j\|_2^2\,s^v_{ij}
++\beta\sum_{v=1}^{l}\|S^v\|_F^2
++\gamma\sum_{v=1}^{l}\|S^v-\zeta^v(\hat{X}^v,\Omega^v)\|_F^2\\
+\mathrm{s.t.}\ & X^v=\hat{X}^vG^v+E^v,\ \mathbf{1}^{\top}s_i^v=1,\ 0\le s^v_{ij}\le 1
+\end{aligned}\)}
+\end{equation}
+其中 $\gamma$ 亦为权衡参数。总之，与通常依赖线性假设、并从原始输入特征静态构图的传统 GIMVC 方法相比，RIMVC 采用更灵活的设计，将自适应图学习与神经网络统一于单一框架之中。在该框架内，我们首先利用经典 RPCA 方法从不完整多视图数据中有效提取低秩分量，显式地同时处理噪声与视图缺失。恢复出的干净且近似完整的特征表示为图构建提供了更稳定的基础，增强了所学结构的鲁棒性与可靠性。随后，我们利用神经网络强大的学习能力介入相似图的学习，实现动态邻居关系与非线性特征表示的联合发现。这种集成使 RIMVC 能够更忠实地捕捉真实世界中常见的复杂依赖关系，并更充分地利用可用样本信息。总体而言，RIMVC 为解决 GIMVC 任务提供了一种可行且可推广的视角。
+
+\subsection{优化算法}
+
+由于式~\eqref{eq:c6}~中存在非线性激活函数以及变量之间的强耦合，所得的优化任务高度非凸。为处理该问题，我们采用迭代交替优化策略：每次更新一个变量而保持其他变量固定。具体而言，我们首先引入辅助变量 $U^v$ 来解耦 $\hat{X}^v$ 的更新，从而将问题~\eqref{eq:c6}~等价地改写为：
+\begin{equation}
+\label{eq:c7}
+\resizebox{0.94\linewidth}{!}{\(\begin{aligned}
+\min_{\hat{X}^v,E^v,S^v,\Omega^v,U^v}\ &\sum_{v=1}^{l}\|\hat{X}^v\|_*+\lambda\sum_{v=1}^{l}\|E^v\|_1
++\alpha\sum_{v=1}^{l}\sum_{i,j=1}^{n}\|u^v_i-u^v_j\|_2^2\,s^v_{ij}
++\beta\sum_{v=1}^{l}\|S^v\|_F^2
++\gamma\sum_{v=1}^{l}\|S^v-\zeta^v(U^v,\Omega^v)\|_F^2\\
+\mathrm{s.t.}\ & X^v=\hat{X}^vG^v+E^v,\ \mathbf{1}^{\top}s_i^v=1,\ 0\le s^v_{ij}\le 1,\ U^v=\hat{X}^v
+\end{aligned}\)}
+\end{equation}
+与式~\eqref{eq:c7}~对应的增广拉格朗日函数可表述为：
+\begin{equation}
+\label{eq:c8}
+\resizebox{0.94\linewidth}{!}{\(\begin{aligned}
+L(\hat{X}^v,E^v,S^v,\Omega^v,U^v,Q^{v}_1,Q^{v}_2)
+={}&\sum_{v=1}^{l}\|\hat{X}^v\|_*+\lambda\sum_{v=1}^{l}\|E^v\|_1
++\beta\sum_{v=1}^{l}\|S^v\|_F^2
++\alpha\sum_{v=1}^{l}\sum_{i,j=1}^{n}\|u^v_i-u^v_j\|_2^2\,s^v_{ij}
++\gamma\sum_{v=1}^{l}\|S^v-\zeta^v(U^v,\Omega^v)\|_F^2\\
+&+\frac{\mu}{2}\sum_{v=1}^{l}\left(\|\hat{X}^vG^v+E^v-X^v+Q^{v}_1/\mu\|_F^2
++\|\hat{X}^v-U^v+Q^{v}_2/\mu\|_F^2\right)\\
+\mathrm{s.t.}\ & \mathbf{1}^{\top}s_i^v=1,\ 0\le s^v_{ij}\le 1
+\end{aligned}\)}
+\end{equation}
+其中 $Q^{v}_1$ 与 $Q^{v}_2$ 表示拉格朗日乘子，$\mu>0$ 为惩罚参数。随后我们采用交替优化方案优化各变量：在每次迭代中更新一个变量而保持其他变量固定，且不同视图相关的更新独立进行。详细更新规则如下。
+
+\textbf{$\Omega^v$ 子问题：}在固定其他变量的情况下，优化 $\Omega^v$ 涉及最小化重构误差 $J(\Omega^v)=\|S^v-\zeta^v(\hat{X}^v,\Omega^v)\|_F^2$，其更新方式为：
+\begin{equation}
+\label{eq:c9}
+\resizebox{0.94\linewidth}{!}{\(
+\Omega^v=\Omega^v-\eta\,\frac{\partial J(\Omega^v)}{\partial \Omega^v}
+\)}
+\end{equation}
+其中 $\eta$ 为学习率，设为 $1\mathrm{e}{-4}$，$\partial J(\Omega^v)/\partial\Omega^v$ 表示损失函数的梯度。
+
+\textbf{$\hat{X}^v$ 子问题：}在固定其他变量的情况下，通过求解如下子问题更新 $\hat{X}^v$：
+\begin{equation}
+\label{eq:c10}
+\resizebox{0.94\linewidth}{!}{\(
+\min_{\hat{X}^v}\ \|\hat{X}^v\|_*+\frac{\mu}{2}\left(\|\hat{X}^vG^v-F^v\|_F^2+\|\hat{X}^v-C^v\|_F^2\right)
+\)}
+\end{equation}
+其中 $F^v=X^v-E^v-Q^{v}_1/\mu$，$C^v=U^v-Q^{v}_2/\mu$。对目标函数关于 $\hat{X}^v$ 求导并令其梯度为零，得到辅助变量 $H^v$ 的如下更新：
+\begin{equation}
+\label{eq:c11}
+\resizebox{0.94\linewidth}{!}{\(
+H^v=\left(F^v(G^v)^{\top}+C^v\right)\left(G^v(G^v)^{\top}+I\right)^{-1}
+\)}
+\end{equation}
+相应地，式~\eqref{eq:c10}~中的子问题可通过奇异值收缩获得闭式解：
+\begin{equation}
+\label{eq:c12}
+\resizebox{0.94\linewidth}{!}{\(
+\hat{X}^v=P^v\,\mathrm{diag}\!\left((\sigma-1/\mu)_+\right)(R^v)^{\top}
+\)}
+\end{equation}
+其中 $P^v$ 与 $R^v$ 分别表示 $H^v$ 的左、右奇异向量矩阵，$(x)_+=\max(x,0)$。
+
+\textbf{$E^v$ 子问题：}保持所有其他变量不变时，$E^v$ 的更新由下式给出：
+\begin{equation}
+\label{eq:c13}
+\resizebox{0.94\linewidth}{!}{\(
+\min_{E^v}\ \lambda\|E^v\|_1+\frac{\mu}{2}\| \hat{X}^vG^v+E^v-X^v+Q^{v}_1/\mu\|_F^2
+\)}
+\end{equation}
+优化问题~\eqref{eq:c13}~是一个典型的稀疏约束问题，其解析解可直接由 Kang 等\cite{ref31}导出：
+\begin{equation}
+\label{eq:c14}
+\resizebox{0.94\linewidth}{!}{\(
+E^v=\tau_{\lambda/\mu}\!\left(\hat{X}^vG^v-X^v+Q^{v}_1/\mu\right)
+\)}
+\end{equation}
+其中 $\tau$ 表示收缩算子。
+
+\textbf{$U^v$ 子问题：}保持所有其他变量不变时，该子问题可表述为：
+\begin{equation}
+\label{eq:c15}
+\resizebox{0.94\linewidth}{!}{\(
+\min_{U^v}\ 2\alpha\,\mathrm{Tr}\!\left((U^v)^{\top}L_{S^v}U^v\right)
++\frac{\mu}{2}\|\hat{X}^v-U^v+Q^{v}_2/\mu\|_F^2
++\gamma\|S^v-\zeta^v(U^v,\Omega^v)\|_F^2
+\)}
+\end{equation}
+其中 $2\mathrm{Tr}((U^v)^{\top}L_{S^v}U^v)=\sum_{i,j=1}^{n}\|u^v_i-u^v_j\|_2^2 s^v_{ij}$。非线性编码器的存在使式~\eqref{eq:c15}~无法闭式求解，且由于正则项 $\gamma\|S^v-\zeta^v(U^v,\Omega^v)\|_F^2$ 对 $U^v$ 的非线性依赖，其求解需要明显更多的迭代次数与更高的计算代价。为加速局部收敛、简化优化过程、降低计算开销，同时保持交替方案的稳定性，我们在更新 $U^v$ 时省略该项。在此温和近似下，式~\eqref{eq:c15}~允许如下替代闭式更新：
+\begin{equation}
+\label{eq:c16}
+\resizebox{0.94\linewidth}{!}{\(
+\min_{U^v}\ 2\alpha\,\mathrm{Tr}\!\left((U^v)^{\top}L_{S^v}U^v\right)
++\frac{\mu}{2}\|\hat{X}^v-U^v+Q^{v}_2/\mu\|_F^2
+\)}
+\end{equation}
+通过将目标函数关于 $U^v$ 的梯度（即 $4\alpha L_{S^v}U^v-\mu(\hat{X}^v-U^v+Q^{v}_2/\mu)$）置零，得到如下闭式解：
+\begin{equation}
+\label{eq:c17}
+\resizebox{0.94\linewidth}{!}{\(
+U^v=\left(\mu\hat{X}^v+Q^{v}_2\right)\left(\mu I+4\alpha L_{S^v}\right)^{-1}
+\)}
+\end{equation}
+
+\textbf{$S^v$ 子问题：}固定所有其他变量时，通过求解如下子问题更新 $S^v$：
+\begin{equation}
+\label{eq:c18}
+\resizebox{0.94\linewidth}{!}{\(
+\begin{aligned}
+\min_{S^v}\ &\alpha\sum_{i,j=1}^{n}\|u^v_i-u^v_j\|_2^2\,s^v_{ij}+\beta\|S^v\|_F^2
++\gamma\|S^v-\zeta^v(U^v,\Omega^v)\|_F^2\\
+\mathrm{s.t.}\ & \mathbf{1}^{\top}s_i^v=1,\ 0\le s^v_{ij}\le 1
+\end{aligned}
+\)}
+\end{equation}
+问题~\eqref{eq:c18}~具有按行可分离性，因此每个 $s_i^v$ 可独立优化。定义 $f^v_{ij}=\|u^v_i-u^v_j\|_2^2-2\gamma d^v_{ij}$，$D^v=\zeta^v(U^v,\Omega^v)$，则针对每个 $s_i^v$ 的优化变为：
+\begin{equation}
+\label{eq:c19}
+\resizebox{0.94\linewidth}{!}{\(
+\min_{s_i^v}\ \left\|s_i^v+\frac{\alpha f_i^v}{2(\beta+\gamma)}\right\|_2^2,
+\quad \mathrm{s.t.}\ \mathbf{1}^{\top}s_i^v=1,\ 0\le s^v_{ij}\le 1
+\)}
+\end{equation}
+由于该子问题解的稀疏性，我们仅更新每个 $s_i$ 的 $k$ 个最近邻，使其恰有 $k$ 个正元素，且对所有 $j>k$ 有 $s_{ij}=0$。相应地，该约束优化问题的拉格朗日函数可表述为：
+\begin{equation}
+\label{eq:c20}
+\resizebox{0.94\linewidth}{!}{\(
+L(s_i^v,\xi,\sigma)=\left\|s_i^v+\frac{\alpha f_i^v}{2(\beta+\gamma)}\right\|_2^2
+-\xi\left((\mathbf{1}^{\top}s_i^v)-1\right)-\sigma^{\top}s_i^v
+\)}
+\end{equation}
+其中 $\xi$ 为等式约束 $\mathbf{1}^{\top}s_i^v$ 的乘子，$\sigma\ge 0$ 汇集了 $s^v_{ij}\ge 0$ 的乘子。根据 Karush--Kuhn--Tucker（KKT）条件\cite{ref33,ref34}，通过将拉格朗日函数关于 $s_i^v$ 的偏导数置零，可导出最优值 $s_i^{v*}$：
+\begin{equation}
+\label{eq:c21}
+\resizebox{0.94\linewidth}{!}{\(
+s_i^{v*}=\left(\frac{\xi}{2}-\frac{\alpha f_i^v}{2(\beta+\gamma)}\right)_+
+\)}
+\end{equation}
+通过将 $f_i$ 的分量按升序排列，我们得到：
+\begin{equation}
+\label{eq:c22}
+\resizebox{0.94\linewidth}{!}{\(
+s_{i,k}^{v*}=
+\begin{cases}
+\dfrac{\xi}{2}-\dfrac{\alpha f^v_{i,k}}{2(\beta+\gamma)}>0,\\[2mm]
+\dfrac{\xi}{2}-\dfrac{\alpha f^v_{i,k+1}}{2(\beta+\gamma)}\le 0,\\[2mm]
+\displaystyle\sum_{j=1}^{k}\left(\dfrac{\xi}{2}-\dfrac{\alpha f^v_{i,j}}{2(\beta+\gamma)}\right)=1
+\end{cases}
+\)}
+\end{equation}
+通过对式~\eqref{eq:c22}~进行整理，可导出如下最优解\cite{ref22}：
+\begin{equation}
+\label{eq:c23}
+\resizebox{0.94\linewidth}{!}{\(
+s^{v*}_{i,j}=
+\begin{cases}
+\dfrac{f^v_{i,k+1}-f^v_{i,j}}{k\,f^v_{i,k+1}-\sum_{h=1}^{k}f^v_{i,h}}, & j\le k\\[2mm]
+0, & j>k
+\end{cases}
+\)}
+\end{equation}
+
+\textbf{$Q^{v}_1$、$Q^{v}_2$、$\mu$ 子问题：}这三个变量的更新由下式给出：
+\begin{equation}
+\label{eq:c24}
+\resizebox{0.94\linewidth}{!}{\(
+Q^{v}_1=Q^{v}_1+\mu\left(\hat{X}^vG^v+E^v-X^v\right)
+\)}
+\end{equation}
+\begin{equation}
+\label{eq:c25}
+\resizebox{0.94\linewidth}{!}{\(
+Q^{v}_2=Q^{v}_2+\mu\left(\hat{X}^v-U^v\right)
+\)}
+\end{equation}
+\begin{equation}
+\label{eq:c26}
+\resizebox{0.94\linewidth}{!}{\(
+\mu=\min\left(\rho\mu,\ \mu_{\max}\right)
+\)}
+\end{equation}
+其中 $\rho$ 表示大于 $1$ 的常数，引入该常数是为了加速收敛，$\mu_{\max}$ 表示惩罚参数 $\mu$ 的最大值。
+
+训练完成后，神经网络能够捕捉数据中复杂的内在关系与非线性映射，从而增强模型的有效性。随后，我们利用它从干净数据生成各视图的特征表示，并通过加权组合融合这些表示以获得统一的图 $S_{\mathrm{final}}$。最后，对 $S_{\mathrm{final}}$ 执行谱聚类以获得簇分配。整体流程总结于算法~\ref{alg:a1}。
+
+\begin{algorithm}[!htbp]
+\caption{RIMVC 算法}
+\label{alg:a1}
+\begin{algorithmic}[1]
+\State \textbf{输入：}不完整多视图数据矩阵 $X^v\in\mathbb{R}^{d_v\times n_v},\ v=1,2,\ldots,l$；指示矩阵 $G^v$；参数 $\lambda$、$\alpha$、$\beta$、$\gamma$。
+\State \textbf{初始化：}$S^v=0$；$Q^{v}_1=0$；$Q^{v}_2=0$；$E^v=0$；$U^v=X^v(G^v)^{\top}$；随机初始化 $\Omega^v$；$\epsilon=10^{-4}$；$\rho=1.1$；$\mu=10$；$\mu_{\max}=10^{10}$。
+\For{$v=1$ to $l$}
+  \While{未收敛}
+    \State 由式~\eqref{eq:c12}~计算 $\hat{X}^v$；
+    \State 由式~\eqref{eq:c14}~更新 $E^v$；
+    \State 由式~\eqref{eq:c23}~更新 $S^v$；
+    \State 由式~\eqref{eq:c16}~更新 $U^v$；
+    \State 分别由式~\eqref{eq:c24}、\eqref{eq:c25}、\eqref{eq:c26}~更新 $Q^{v}_1$、$Q^{v}_2$、$\mu$；
+  \EndWhile
+  \Repeat
+    \State 由式~\eqref{eq:c9}~更新 $\Omega^v$；
+  \Until{$J(\Omega^v)<\epsilon$}
+  \State 检查收敛条件：$\|\hat{X}^vG^v+E^v-X^v\|_\infty<\epsilon$ 且 $\|\hat{X}^v-U^v\|_\infty<\epsilon$；
+\EndFor
+\State 通过 $S_{\mathrm{final}}=\frac{1}{l}\sum_{v=1}^{l}\zeta^v(U^v,\Omega^v)$ 快速计算 $S_{\mathrm{final}}$；
+\State 对 $S_{\mathrm{final}}$ 应用谱聚类以获得最终簇分配。
+\State \textbf{输出：}聚类结果。
+\end{algorithmic}
+\end{algorithm}
+
+\subsection{复杂度分析}
+
+如算法~\ref{alg:a1}~所总结，整体计算代价由六类主要更新例程构成。令 $t_1$ 表示编码器训练的轮数，$t_2$ 表示交替优化迭代次数。通过奇异值收缩更新 $\hat{X}^v$ 涉及一次矩阵求逆与一次奇异值分解，需要 $O(n^3)$ 次运算。随后对 $U^v$ 的更新需要额外一次矩阵求逆与两次矩阵乘法，复杂度为 $O(n^3+dn^2)$，其中 $d=\max\{d_1,\ldots,d_l\}$ 为所有视图中的最大特征维数。利用 $k$ 近邻选择构建 $S^v$ 的代价为 $O(kn)$。每次更新 $E^v$ 与拉格朗日乘子涉及一次矩阵乘法（即 $O(dn^2)$）。最后，通过梯度下降优化 $\Omega^v$ 带来 $O(t_1n^3)$ 的开销。因此，对于具有 $l$ 个视图与 $t_2$ 次外层迭代的数据集，总时间复杂度为 $O\!\left(lt_2\left((1+t_1)n^3+dn^2+kn\right)\right)$。由于 $l$ 与 $t_2$ 通常远小于 $n$，三次项占主导地位，整体复杂度降为 $O(n^3)$。
+
+\section{实验}
+\label{sec:exp}
+
+本节在五个广泛使用的数据集上对 RIMVC 进行全面评估。我们首先将其聚类性能与九种当前最先进的不完整 MVC 方法进行比较，随后研究其收敛行为以及对关键超参数的敏感性，以进一步理解所学到的表示。最后，我们开展消融研究以检验每个主要组件的贡献。
+
+\subsection{数据集与不完整数据构造}
+
+为实现全面的性能比较，我们采用五个公认的多视图数据集。这些数据集的统计特征总结于表~\ref{tab:t2}，各数据集的详细介绍如下：
+
+\begin{enumerate}
+\item BDGP\cite{ref35}：该数据集包含来自生物实验的 2500 个果蝇胚胎样本，分为五个不同类别，使用医疗仪器提取用于基因表达研究。根据不同类型的词袋（bag-of-words）特征，BDGP 被划分为三个视图。
+\item ProteinFold$^{1}$：该数据集用于蛋白质折叠预测，包含分布于 27 个类别的 694 个带标注样本。每个实例由 12 种不同的特征表示刻画。
+\item ORL$^{2}$：共获取来自 40 位受试者的 400 张人脸图像，每人贡献 10 张图像。这些照片在不同光照条件与一天中的不同时间拍摄，受试者表现出不同的面部表情。在后续评估中，提取三种不同的特征类型形成三个独立视图：基于强度的特征、局部二值模式（LBP）特征与 Gabor 特征。
+\item BBCSport$^{3}$：该数据集由取自 BBC 新闻官方网站的新闻文章组成，包含 2 个不同的文本视图，涵盖 5 个明确定义的类别，即田径、板球、足球、橄榄球与网球。
+\item MSRCV1\cite{ref9}：该数据集由来自 8 个不同物体类别的 240 幅图像组成。在本研究中，我们聚焦于 7 个常用类别：树木、建筑物、飞机、牲畜、人脸、车辆与自行车。每个选定类别包含 30 个样本，每个样本由五个不同视图描述。
+\end{enumerate}
+
+\begin{table}[!htbp]
+\centering
+\caption{本研究使用的五个多视图数据集的描述。}
+\label{tab:t2}
+\footnotesize
+\begin{tabularx}{\linewidth}{@{}ccccX@{}}
+\toprule
+数据集 & 样本数 & 视图数 & 簇数 & 维数 \\
+\midrule
+BDGP & 2500 & 3 & 5 & 1000/500/250 \\
+ProteinFold & 694 & 27 & 12 & 27/27/$\ldots$/27/27 \\
+ORL & 400 & 3 & 40 & 4096/3304/6750 \\
+BBCSport & 544 & 2 & 5 & 3183/3203 \\
+MSRCV1 & 210 & 5 & 7 & 24/576/512/256/254 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+为模拟真实场景并全面评估 RIMVC 在不同不完整多视图设置下的鲁棒性，我们采用两种策略构建具有不同配置的不完整多视图数据。（i）成对保留：遵循 Wang 等\cite{ref36}的实验设置，我们首先随机保留 $n_p$ 个完全配对的样本，然后为其余样本生成随机索引矩阵，以确定哪些视图缺失。配对比例定义为 $p=n_p/n$，我们在 BDGP、ProteinFold 与 ORL 上取 $p\in\{0.1,0.3,\ldots,0.9\}$ 构建不完整多视图数据集。（ii）随机缺失样本：遵循 Wen 等\cite{ref17}的实验配置，我们使用 BBCSport 与 MSRCV1 数据集模拟随机缺失样本。对每个视图，样本以缺失比例 $r\in\{0.1,0.2,\ldots,0.5\}$ 被随机移除，同时确保每个实例至少保留一个可用视图。
+
+\subsection{对比方法与实验设置}
+
+为全面评估 RIMVC 的聚类能力，我们将九种最先进的不完整 MVC 方法与之比较：
+
+\begin{enumerate}
+\item \textbf{面向鲁棒不完整 MVC 的图正则化与特征感知矩阵分解（GREATF）\cite{ref37}}：GREATF 将自适应特征加权引入矩阵分解，以突出判别性特征并抑制冗余或噪声特征，同时利用图嵌入共识学习更好地保持结构信息。
+\item \textbf{基于邻域组结构保持的不完整 MVC 共识图学习（NGSP-CGL）\cite{ref38}}：NGSP-CGL 旨在发现与从样本对导出的局部邻域集合相关联的组式邻居结构。它引入一种新颖而简洁的嵌入约束，并与基于高斯核的邻居图相结合，以提高所得共识图的保真度。
+\item \textbf{具有结构对齐的可扩展不完整多视图聚类（SIMVC）\cite{ref35}}：SIMVC 为每个视图构建特定的锚图，以提取互补的跨视图信息。该方法引入新的结构对齐模块以增强视图间的锚点对应关系，图构建与对齐均在一个集成框架内同时优化，从而提升聚类性能。
+\item \textbf{基于高置信度局部结构的不完整 MVC 共识图学习（HCLS-CGL）\cite{ref39}}：HCLS-CGL 引入一种新颖的置信图，将其嵌入置信结构驱动的共识图学习模型中，利用局部邻域假设在无需外部辅助数据的情况下构建高质量共识图。这些图使用高斯核函数构建，可捕捉样本之间的非线性关系，增强共识图的质量与灵活性。
+\item \textbf{面向不完整 MVC 的样本级跨视图相似性学习（SCSL）\cite{ref9}}：SCSL 将所有数据点映射到统一潜在空间，构建同时捕捉类内与类间相关性的综合相似矩阵，并同时学习由图拉普拉斯正则验证的共识表示，以提升矩阵质量。
+\item \textbf{投影式不完整多视图聚类（PIMVC）\cite{ref40}}：PIMVC 将输入特征投影到紧凑的潜在空间，同时施加去相关约束，并在其上应用局部几何正则化。
+\item \textbf{基于二部图学习的一步式不完整多视图聚类（OIMVC）\cite{ref41}}：OIMVC 使用基于锚点的子空间学习从所有视图构建二部图，通过分配自适应权重将其整合为统一的共识图，并进一步施加拉普拉斯秩约束以直接导出聚类结果。
+\item \textbf{面向不完整 MVC 的鲁棒混合阶图学习（RMoGL）\cite{ref42}}：RMoGL 通过将自表示矩阵分解为去噪分量与残差分量来增强对噪声的鲁棒性。为建模复杂的高阶关系，基于恢复的数据构建自适应相似图。所得干净图编码多层次结构信息，并通过自加权融合机制为共识图作出贡献。
+\item \textbf{面向不完整 MVC 的双结构感知共识图学习（SWCGL）\cite{ref10}}：SWCGL 通过图拉普拉斯正则保持局部结构关系来处理 IMVC。它进一步集成可学习的自适应向量以缓解视图级信息不平衡，从而从未完整数据中实现有效聚类。
+\end{enumerate}
+
+所有对比方法的源代码均可通过其原始论文中提供的链接公开获取。对于具有可调超参数的方法，我们在相应研究推荐的范围内进行网格搜索调参，并报告最佳配置下聚类结果的均值与标准差。所有实验均在配备 Intel(R) Core(TM) i5-12600K CPU 与 64 GB RAM 的台式工作站上进行。为评估 RIMVC 的聚类性能，我们采用三个广泛使用的评价指标：准确率（ACC）、归一化互信息（NMI）与纯度（purity）\cite{ref43}。这些指标衡量预测标签与真实标注之间的一致性，数值越大表示聚类性能越好。
+
+\subsection{聚类性能与分析}
+
+表~\ref{tab:t3}--\ref{tab:t7}~总结了两种缺失数据设置下所有方法的聚类结果。为确保公平比较，每种方法运行十次，并报告相应的均值与标准差。最优结果以加粗显示，次优结果以下划线标示。需要注意的是，由于数值波动极小（小于 $10^{-4}$），部分标准差四舍五入为零。基于这些结果，我们得出以下观察：
+
+\begin{enumerate}
+\item 与现有的先进聚类方法相比，RIMVC 始终取得优越性能，在 ACC、NMI 与纯度上均有明显提升。在 BDGP 的第一种缺失数据设置下，当配对比例为 90\% 时，RIMVC 的纯度相较次优方法提升 8.79\%。即使配对比例降至 10\%，与 BDGP 上的亚军相比，其 ACC 仍取得 5.08\% 的提升。在 BBCSport 的第二种缺失数据设置下，当缺失比例高达 50\% 时，RIMVC 的 ACC 比次优方法高 2.94\%。这些结果验证了 RIMVC 在不完整多视图数据上的鲁棒性与有效性，进一步证明了其在 IMVC 任务中的优越性。
+\item 在 BBCSport 数据集上，RIMVC 取得了较高的 ACC 与 NMI，尽管在某些缺失比例下其纯度略逊于 HCLS-CGL。这一性能差距可能归因于 HCLS-CGL 依赖基于"邻近样本相似"这一启发式构建的置信图，在特定条件下可产生更高质量的共识图。此外，RIMVC 中简单的加权融合策略可能无法充分捕捉该数据集上不同视图的不同重要性。尽管如此，RIMVC 在具有挑战性的 BBCSport 数据集上仍取得极具竞争力的结果，进一步证明了其对 IMVC 任务的有效性。
+\item 与基于锚点的方法（如 SIMVC、OIMVC）以及基于图的方法（如 NGSP-CGL、HCLS-CGL、SCSL、RMoGL、SWCGL）相比，RIMVC 的聚类性能明显更优。这一改善主要源于 RIMVC 的整体设计。为减轻噪声与视图缺失的不利影响，我们首次在 GIMVC 场景下利用经典 RPCA 框架，从原始不完整多视图数据中有效提取低秩分量。恢复出的干净且近似完整的特征表示为后续图学习提供了稳定基础，带来更高质量的相似图并显著提升聚类准确率。
+\item 在两种设置下，随着不完整程度愈发严重，聚类性能总体下降。在 ORL 数据集上，SCSL 的 ACC 在配对比例 0.9 与 0.1 之间相差超过 16\%。类似地，在 MSRCV1 上，SIMVC 在缺失比例 0.1 时的 NMI 比缺失比例 0.5 时高约 17\%。这些现象表明，更高的缺失程度会加剧信息损失，凸显了充分利用可用信息的重要性。RIMVC 的一项关键优势在于神经网络与图结构表示的紧密集成：一方面，基于学习的编码器利用神经网络强大的学习能力介入相似图的学习，更有效地揭示数据点之间的复杂结构并提取判别性的图感知特征；另一方面，所得干净的图表示反过来引导网络更好地捕捉潜在数据结构并保持视图间的一致性。这种相互增强的交互使 RIMVC 即使在严重不完整的情况下也能更充分地利用可用信息，从而产生更可靠的聚类结果。
+\end{enumerate}
+
+% Auto-generated editable tables from tables.json — values identical to source PDF.
+\begin{table*}[!t]
+\centering
+\caption{不同配对比例下 BDGP 数据集上的聚类结果（均值 $\pm$ 标准差，\%）}
+\label{tab:t3}
+\scriptsize
+\resizebox{\textwidth}{!}{\begin{tabular}{@{}c|c|cccccccccc@{}}
+\toprule
+配对比例 & 指标 & {\scriptsize GREATF} & {\scriptsize NGSP-CGL} & {\scriptsize SIMVC} & {\scriptsize HCLS-CGL} & {\scriptsize SCSL} & {\scriptsize PIMVC} & {\scriptsize OIMVC} & {\scriptsize RMoGL} & {\scriptsize SWCGL} & {\scriptsize RIMVC} \\
+\midrule
+\multirow{3}{*}{0.9} & ACC & \shortstack{52.51$\pm$1.82} & \shortstack{46.05$\pm$1.37} & \shortstack{53.25$\pm$0.43} & \shortstack{31.34$\pm$0.17} & \shortstack{46.70$\pm$0.12} & \shortstack{34.37$\pm$2.66} & \shortstack{47.40$\pm$0.00} & \shortstack{48.03$\pm$0.47} & \shortstack{47.47$\pm$2.85} & \shortstack{55.24$\pm$0.00} \\
+ & NMI & \shortstack{25.31$\pm$0.22} & \shortstack{25.56$\pm$1.66} & \shortstack{28.56$\pm$1.04} & \shortstack{5.80$\pm$0.03} & \shortstack{21.42$\pm$0.16} & \shortstack{12.44$\pm$1.92} & \shortstack{24.47$\pm$0.00} & \shortstack{30.74$\pm$0.32} & \shortstack{29.06$\pm$0.88} & \shortstack{36.08$\pm$0.00} \\
+ & Purity & \shortstack{53.14$\pm$1.46} & \shortstack{46.21$\pm$1.29} & \shortstack{53.69$\pm$0.35} & \shortstack{32.40$\pm$0.09} & \shortstack{48.11$\pm$0.24} & \shortstack{36.40$\pm$3.21} & \shortstack{49.60$\pm$0.00} & \shortstack{48.09$\pm$0.45} & \shortstack{49.26$\pm$0.72} & \shortstack{62.48$\pm$0.00} \\
+\midrule
+\multirow{3}{*}{0.7} & ACC & \shortstack{49.87$\pm$0.79} & \shortstack{42.18$\pm$2.19} & \shortstack{49.97$\pm$1.22} & \shortstack{30.22$\pm$0.67} & \shortstack{36.42$\pm$0.04} & \shortstack{34.18$\pm$2.09} & \shortstack{46.36$\pm$0.00} & \shortstack{48.45$\pm$0.65} & \shortstack{44.54$\pm$2.22} & \shortstack{52.60$\pm$0.00} \\
+ & NMI & \shortstack{22.14$\pm$0.13} & \shortstack{22.72$\pm$1.91} & \shortstack{23.74$\pm$0.78} & \shortstack{5.57$\pm$0.28} & \shortstack{13.98$\pm$0.03} & \shortstack{11.66$\pm$2.84} & \shortstack{21.22$\pm$0.00} & \shortstack{25.86$\pm$1.03} & \shortstack{26.45$\pm$1.49} & \shortstack{32.13$\pm$0.00} \\
+ & Purity & \shortstack{50.48$\pm$0.45} & \shortstack{43.45$\pm$1.53} & \shortstack{50.58$\pm$0.91} & \shortstack{31.82$\pm$0.68} & \shortstack{38.25$\pm$0.02} & \shortstack{35.39$\pm$1.91} & \shortstack{47.48$\pm$0.00} & \shortstack{48.73$\pm$0.65} & \shortstack{47.01$\pm$0.51} & \shortstack{58.44$\pm$0.00} \\
+\midrule
+\multirow{3}{*}{0.5} & ACC & \shortstack{48.21$\pm$0.04} & \shortstack{39.05$\pm$0.79} & \shortstack{47.46$\pm$1.30} & \shortstack{28.87$\pm$0.21} & \shortstack{30.87$\pm$1.18} & \shortstack{33.85$\pm$3.02} & \shortstack{42.96$\pm$0.00} & \shortstack{41.14$\pm$0.14} & \shortstack{42.29$\pm$0.53} & \shortstack{51.00$\pm$0.00} \\
+ & NMI & \shortstack{20.10$\pm$0.09} & \shortstack{15.71$\pm$1.42} & \shortstack{22.20$\pm$1.55} & \shortstack{3.41$\pm$0.09} & \shortstack{10.83$\pm$0.06} & \shortstack{10.31$\pm$0.99} & \shortstack{17.06$\pm$0.00} & \shortstack{24.22$\pm$0.30} & \shortstack{20.44$\pm$0.73} & \shortstack{28.18$\pm$0.00} \\
+ & Purity & \shortstack{48.77$\pm$0.03} & \shortstack{39.05$\pm$0.79} & \shortstack{48.76$\pm$0.63} & \shortstack{29.43$\pm$0.09} & \shortstack{33.38$\pm$0.75} & \shortstack{34.64$\pm$2.63} & \shortstack{43.32$\pm$0.00} & \shortstack{41.39$\pm$0.18} & \shortstack{42.49$\pm$0.17} & \shortstack{56.36$\pm$0.00} \\
+\midrule
+\multirow{3}{*}{0.3} & ACC & \shortstack{45.30$\pm$0.66} & \shortstack{36.12$\pm$0.35} & \shortstack{45.22$\pm$1.06} & \shortstack{28.69$\pm$0.41} & \shortstack{31.50$\pm$0.05} & \shortstack{31.46$\pm$0.40} & \shortstack{40.88$\pm$0.00} & \shortstack{38.04$\pm$0.31} & \shortstack{38.84$\pm$1.22} & \shortstack{49.00$\pm$0.00} \\
+ & NMI & \shortstack{16.75$\pm$0.50} & \shortstack{11.69$\pm$0.58} & \shortstack{19.15$\pm$1.96} & \shortstack{3.36$\pm$0.17} & \shortstack{9.21$\pm$0.05} & \shortstack{8.69$\pm$0.51} & \shortstack{15.53$\pm$0.00} & \shortstack{20.79$\pm$0.20} & \shortstack{16.95$\pm$1.29} & \shortstack{24.17$\pm$0.00} \\
+ & Purity & \shortstack{45.54$\pm$0.49} & \shortstack{36.12$\pm$0.35} & \shortstack{45.98$\pm$0.06} & \shortstack{28.99$\pm$0.32} & \shortstack{33.26$\pm$0.06} & \shortstack{33.15$\pm$0.33} & \shortstack{41.04$\pm$0.00} & \shortstack{38.49$\pm$0.30} & \shortstack{39.31$\pm$1.13} & \shortstack{53.24$\pm$0.00} \\
+\midrule
+\multirow{3}{*}{0.1} & ACC & \shortstack{43.00$\pm$0.70} & \shortstack{34.25$\pm$0.15} & \shortstack{41.86$\pm$0.02} & \shortstack{26.88$\pm$0.14} & \shortstack{29.90$\pm$0.02} & \shortstack{32.36$\pm$1.59} & \shortstack{40.08$\pm$0.00} & \shortstack{35.18$\pm$0.63} & \shortstack{35.81$\pm$1.93} & \shortstack{48.08$\pm$0.00} \\
+ & NMI & \shortstack{14.20$\pm$0.56} & \shortstack{9.21$\pm$0.06} & \shortstack{17.62$\pm$0.06} & \shortstack{1.90$\pm$0.10} & \shortstack{8.50$\pm$0.01} & \shortstack{8.12$\pm$1.03} & \shortstack{13.55$\pm$0.00} & \shortstack{15.99$\pm$0.56} & \shortstack{12.87$\pm$0.93} & \shortstack{19.99$\pm$0.00} \\
+ & Purity & \shortstack{43.47$\pm$0.60} & \shortstack{34.32$\pm$0.08} & \shortstack{43.30$\pm$0.05} & \shortstack{26.99$\pm$0.14} & \shortstack{32.90$\pm$0.02} & \shortstack{32.60$\pm$1.33} & \shortstack{40.08$\pm$0.00} & \shortstack{35.26$\pm$0.48} & \shortstack{36.56$\pm$1.31} & \shortstack{49.44$\pm$0.00} \\
+\bottomrule
+\end{tabular}}
+\end{table*}
+
+\begin{table*}[!t]
+\centering
+\caption{不同配对比例下 Protein Fold 数据集上的聚类结果（均值 $\pm$ 标准差，\%）}
+\label{tab:t4}
+\scriptsize
+\resizebox{\textwidth}{!}{\begin{tabular}{@{}c|c|cccccccccc@{}}
+\toprule
+配对比例 & 指标 & {\scriptsize GREATF} & {\scriptsize NGSP-CGL} & {\scriptsize SIMVC} & {\scriptsize HCLS-CGL} & {\scriptsize SCSL} & {\scriptsize PIMVC} & {\scriptsize OIMVC} & {\scriptsize RMoGL} & {\scriptsize SWCGL} & {\scriptsize RIMVC} \\
+\midrule
+\multirow{3}{*}{0.9} & ACC & \shortstack{33.60$\pm$1.31} & \shortstack{34.09$\pm$1.40} & \shortstack{32.16$\pm$1.40} & \shortstack{32.13$\pm$1.45} & \shortstack{32.68$\pm$1.42} & \shortstack{33.75$\pm$2.22} & \shortstack{35.16$\pm$0.00} & \shortstack{23.52$\pm$0.95} & \shortstack{34.56$\pm$1.28} & \shortstack{36.74$\pm$1.84} \\
+ & NMI & \shortstack{43.34$\pm$0.60} & \shortstack{42.81$\pm$1.13} & \shortstack{40.22$\pm$0.69} & \shortstack{40.49$\pm$0.84} & \shortstack{43.59$\pm$0.73} & \shortstack{42.05$\pm$1.48} & \shortstack{43.65$\pm$0.00} & \shortstack{31.31$\pm$0.34} & \shortstack{42.76$\pm$0.80} & \shortstack{46.71$\pm$0.85} \\
+ & Purity & \shortstack{40.49$\pm$0.96} & \shortstack{41.05$\pm$1.27} & \shortstack{38.01$\pm$1.00} & \shortstack{39.17$\pm$0.76} & \shortstack{40.32$\pm$0.96} & \shortstack{39.71$\pm$1.58} & \shortstack{39.63$\pm$0.00} & \shortstack{29.57$\pm$0.67} & \shortstack{41.15$\pm$1.05} & \shortstack{42.79$\pm$1.67} \\
+\midrule
+\multirow{3}{*}{0.7} & ACC & \shortstack{33.72$\pm$1.06} & \shortstack{33.23$\pm$1.76} & \shortstack{30.43$\pm$1.10} & \shortstack{31.61$\pm$0.98} & \shortstack{32.13$\pm$1.61} & \shortstack{34.27$\pm$1.35} & \shortstack{31.41$\pm$0.00} & \shortstack{23.23$\pm$0.37} & \shortstack{34.48$\pm$1.43} & \shortstack{36.46$\pm$1.73} \\
+ & NMI & \shortstack{42.79$\pm$0.75} & \shortstack{40.83$\pm$0.92} & \shortstack{38.41$\pm$1.11} & \shortstack{38.47$\pm$0.48} & \shortstack{40.92$\pm$0.90} & \shortstack{41.44$\pm$1.14} & \shortstack{38.85$\pm$0.00} & \shortstack{29.94$\pm$0.51} & \shortstack{41.55$\pm$0.64} & \shortstack{44.21$\pm$0.73} \\
+ & Purity & \shortstack{39.65$\pm$1.54} & \shortstack{39.51$\pm$1.10} & \shortstack{35.82$\pm$1.61} & \shortstack{37.02$\pm$0.55} & \shortstack{38.88$\pm$1.12} & \shortstack{38.96$\pm$1.28} & \shortstack{37.03$\pm$0.00} & \shortstack{28.93$\pm$0.12} & \shortstack{40.40$\pm$0.93} & \shortstack{42.94$\pm$1.47} \\
+\midrule
+\multirow{3}{*}{0.5} & ACC & \shortstack{32.39$\pm$0.61} & \shortstack{31.89$\pm$1.64} & \shortstack{28.18$\pm$2.83} & \shortstack{29.97$\pm$1.28} & \shortstack{32.91$\pm$0.44} & \shortstack{31.07$\pm$1.94} & \shortstack{31.41$\pm$0.00} & \shortstack{21.27$\pm$0.61} & \shortstack{31.59$\pm$1.32} & \shortstack{36.14$\pm$1.12} \\
+ & NMI & \shortstack{41.61$\pm$0.95} & \shortstack{39.95$\pm$0.84} & \shortstack{36.29$\pm$2.15} & \shortstack{36.78$\pm$0.74} & \shortstack{40.81$\pm$0.22} & \shortstack{37.31$\pm$0.71} & \shortstack{36.72$\pm$0.00} & \shortstack{27.23$\pm$0.43} & \shortstack{40.09$\pm$0.59} & \shortstack{43.37$\pm$0.36} \\
+ & Purity & \shortstack{38.39$\pm$1.27} & \shortstack{38.69$\pm$1.00} & \shortstack{33.75$\pm$3.33} & \shortstack{34.86$\pm$1.26} & \shortstack{37.95$\pm$0.79} & \shortstack{36.14$\pm$0.72} & \shortstack{35.88$\pm$0.00} & \shortstack{26.43$\pm$0.42} & \shortstack{38.83$\pm$1.13} & \shortstack{39.28$\pm$1.30} \\
+\midrule
+\multirow{3}{*}{0.3} & ACC & \shortstack{30.86$\pm$1.18} & \shortstack{30.45$\pm$1.53} & \shortstack{27.26$\pm$1.60} & \shortstack{27.86$\pm$0.73} & \shortstack{31.73$\pm$0.97} & \shortstack{30.86$\pm$1.68} & \shortstack{26.95$\pm$0.00} & \shortstack{19.37$\pm$0.39} & \shortstack{31.47$\pm$1.26} & \shortstack{33.75$\pm$1.72} \\
+ & NMI & \shortstack{35.24$\pm$1.12} & \shortstack{36.53$\pm$0.73} & \shortstack{34.48$\pm$1.28} & \shortstack{32.17$\pm$0.63} & \shortstack{38.61$\pm$0.51} & \shortstack{38.14$\pm$0.92} & \shortstack{32.44$\pm$0.00} & \shortstack{24.08$\pm$0.22} & \shortstack{37.44$\pm$0.61} & \shortstack{42.46$\pm$1.07} \\
+ & Purity & \shortstack{36.46$\pm$0.73} & \shortstack{35.73$\pm$1.18} & \shortstack{32.68$\pm$1.69} & \shortstack{31.40$\pm$0.59} & \shortstack{36.74$\pm$0.96} & \shortstack{37.06$\pm$0.97} & \shortstack{31.99$\pm$0.00} & \shortstack{23.05$\pm$0.35} & \shortstack{36.54$\pm$1.11} & \shortstack{38.83$\pm$1.47} \\
+\midrule
+\multirow{3}{*}{0.1} & ACC & \shortstack{30.98$\pm$2.14} & \shortstack{30.21$\pm$1.11} & \shortstack{26.25$\pm$1.53} & \shortstack{26.62$\pm$1.28} & \shortstack{30.89$\pm$0.87} & \shortstack{30.43$\pm$1.47} & \shortstack{26.08$\pm$0.00} & \shortstack{18.96$\pm$0.49} & \shortstack{30.07$\pm$0.90} & \shortstack{32.99$\pm$1.65} \\
+ & NMI & \shortstack{39.13$\pm$0.92} & \shortstack{35.30$\pm$0.67} & \shortstack{33.77$\pm$0.89} & \shortstack{33.54$\pm$0.71} & \shortstack{38.27$\pm$0.30} & \shortstack{36.26$\pm$1.15} & \shortstack{30.92$\pm$0.00} & \shortstack{21.99$\pm$0.22} & \shortstack{36.08$\pm$0.66} & \shortstack{40.12$\pm$1.21} \\
+ & Purity & \shortstack{36.80$\pm$1.25} & \shortstack{33.78$\pm$0.97} & \shortstack{31.61$\pm$1.10} & \shortstack{32.00$\pm$0.91} & \shortstack{36.57$\pm$0.39} & \shortstack{35.68$\pm$1.13} & \shortstack{31.41$\pm$0.00} & \shortstack{22.68$\pm$0.39} & \shortstack{34.58$\pm$0.88} & \shortstack{37.02$\pm$1.51} \\
+\bottomrule
+\end{tabular}}
+\end{table*}
+
+\begin{table*}[!t]
+\centering
+\caption{不同配对比例下 ORL 数据集上的聚类结果（均值 $\pm$ 标准差，\%）}
+\label{tab:t5}
+\scriptsize
+\resizebox{\textwidth}{!}{\begin{tabular}{@{}c|c|cccccccccc@{}}
+\toprule
+配对比例 & 指标 & {\scriptsize GREATF} & {\scriptsize NGSP-CGL} & {\scriptsize SIMVC} & {\scriptsize HCLS-CGL} & {\scriptsize SCSL} & {\scriptsize PIMVC} & {\scriptsize OIMVC} & {\scriptsize RMoGL} & {\scriptsize SWCGL} & {\scriptsize RIMVC} \\
+\midrule
+\multirow{3}{*}{0.9} & ACC & \shortstack{75.20$\pm$3.81} & \shortstack{79.95$\pm$2.53} & \shortstack{75.10$\pm$2.30} & \shortstack{77.59$\pm$1.72} & \shortstack{77.25$\pm$2.93} & \shortstack{71.65$\pm$3.49} & \shortstack{52.00$\pm$0.00} & \shortstack{66.60$\pm$1.55} & \shortstack{79.81$\pm$2.44} & \shortstack{82.70$\pm$3.89} \\
+ & NMI & \shortstack{86.20$\pm$1.40} & \shortstack{89.27$\pm$0.90} & \shortstack{88.75$\pm$1.00} & \shortstack{86.65$\pm$0.82} & \shortstack{89.15$\pm$1.52} & \shortstack{83.83$\pm$1.84} & \shortstack{69.27$\pm$0.00} & \shortstack{79.32$\pm$0.46} & \shortstack{89.59$\pm$0.75} & \shortstack{93.51$\pm$1.30} \\
+ & Purity & \shortstack{78.25$\pm$2.53} & \shortstack{82.54$\pm$1.97} & \shortstack{78.75$\pm$2.16} & \shortstack{79.80$\pm$1.49} & \shortstack{80.20$\pm$2.47} & \shortstack{76.20$\pm$2.38} & \shortstack{58.75$\pm$0.00} & \shortstack{70.00$\pm$1.08} & \shortstack{82.43$\pm$1.70} & \shortstack{86.05$\pm$2.15} \\
+\midrule
+\multirow{3}{*}{0.7} & ACC & \shortstack{75.40$\pm$3.39} & \shortstack{78.62$\pm$2.48} & \shortstack{73.60$\pm$5.22} & \shortstack{76.99$\pm$0.47} & \shortstack{72.65$\pm$2.21} & \shortstack{71.35$\pm$4.29} & \shortstack{55.00$\pm$0.00} & \shortstack{58.10$\pm$0.42} & \shortstack{78.93$\pm$1.99} & \shortstack{81.75$\pm$2.70} \\
+ & NMI & \shortstack{86.26$\pm$1.71} & \shortstack{88.18$\pm$0.88} & \shortstack{87.64$\pm$1.65} & \shortstack{86.15$\pm$0.28} & \shortstack{86.57$\pm$0.83} & \shortstack{81.99$\pm$1.73} & \shortstack{66.02$\pm$0.00} & \shortstack{69.85$\pm$0.36} & \shortstack{88.85$\pm$0.60} & \shortstack{93.08$\pm$1.68} \\
+ & Purity & \shortstack{78.30$\pm$2.30} & \shortstack{80.95$\pm$1.79} & \shortstack{77.15$\pm$2.86} & \shortstack{79.64$\pm$0.80} & \shortstack{77.10$\pm$1.76} & \shortstack{75.30$\pm$2.61} & \shortstack{57.25$\pm$0.00} & \shortstack{61.70$\pm$0.82} & \shortstack{81.55$\pm$1.31} & \shortstack{84.75$\pm$2.86} \\
+\midrule
+\multirow{3}{*}{0.5} & ACC & \shortstack{73.55$\pm$2.80} & \shortstack{76.56$\pm$3.14} & \shortstack{72.35$\pm$4.62} & \shortstack{76.25$\pm$0.22} & \shortstack{66.60$\pm$1.07} & \shortstack{70.85$\pm$1.08} & \shortstack{50.75$\pm$0.00} & \shortstack{51.55$\pm$0.33} & \shortstack{77.04$\pm$2.19} & \shortstack{78.85$\pm$3.32} \\
+ & NMI & \shortstack{84.38$\pm$1.18} & \shortstack{86.29$\pm$0.96} & \shortstack{85.86$\pm$1.74} & \shortstack{84.42$\pm$0.13} & \shortstack{82.85$\pm$0.47} & \shortstack{81.30$\pm$0.72} & \shortstack{61.58$\pm$0.00} & \shortstack{62.00$\pm$0.26} & \shortstack{86.58$\pm$0.89} & \shortstack{87.91$\pm$1.27} \\
+ & Purity & \shortstack{76.20$\pm$1.87} & \shortstack{78.67$\pm$2.07} & \shortstack{75.50$\pm$3.68} & \shortstack{77.75$\pm$0.31} & \shortstack{71.40$\pm$1.35} & \shortstack{73.90$\pm$1.22} & \shortstack{52.75$\pm$0.00} & \shortstack{54.60$\pm$0.38} & \shortstack{79.45$\pm$1.64} & \shortstack{81.60$\pm$1.86} \\
+\midrule
+\multirow{3}{*}{0.3} & ACC & \shortstack{70.00$\pm$3.05} & \shortstack{72.65$\pm$1.99} & \shortstack{70.85$\pm$1.77} & \shortstack{72.50$\pm$0.35} & \shortstack{62.55$\pm$1.47} & \shortstack{65.95$\pm$1.39} & \shortstack{44.75$\pm$0.00} & \shortstack{43.85$\pm$0.60} & \shortstack{72.53$\pm$2.73} & \shortstack{76.15$\pm$3.05} \\
+ & NMI & \shortstack{83.24$\pm$2.08} & \shortstack{83.11$\pm$0.89} & \shortstack{84.32$\pm$1.24} & \shortstack{80.94$\pm$0.21} & \shortstack{80.01$\pm$0.41} & \shortstack{78.40$\pm$1.51} & \shortstack{56.04$\pm$0.00} & \shortstack{55.93$\pm$1.01} & \shortstack{83.36$\pm$1.10} & \shortstack{87.54$\pm$1.28} \\
+ & Purity & \shortstack{72.65$\pm$2.52} & \shortstack{74.66$\pm$1.66} & \shortstack{73.50$\pm$1.83} & \shortstack{73.60$\pm$0.22} & \shortstack{67.45$\pm$1.24} & \shortstack{69.15$\pm$1.33} & \shortstack{47.00$\pm$0.00} & \shortstack{46.50$\pm$1.08} & \shortstack{74.64$\pm$2.33} & \shortstack{80.50$\pm$1.91} \\
+\midrule
+\multirow{3}{*}{0.1} & ACC & \shortstack{64.20$\pm$1.12} & \shortstack{66.55$\pm$1.36} & \shortstack{61.45$\pm$4.59} & \shortstack{63.76$\pm$0.78} & \shortstack{60.70$\pm$3.64} & \shortstack{61.25$\pm$2.46} & \shortstack{39.50$\pm$0.00} & \shortstack{37.60$\pm$0.80} & \shortstack{66.41$\pm$1.87} & \shortstack{73.55$\pm$3.11} \\
+ & NMI & \shortstack{79.53$\pm$1.07} & \shortstack{79.10$\pm$0.51} & \shortstack{79.00$\pm$2.50} & \shortstack{73.93$\pm$0.31} & \shortstack{79.05$\pm$0.83} & \shortstack{75.75$\pm$2.01} & \shortstack{51.96$\pm$0.00} & \shortstack{51.59$\pm$1.16} & \shortstack{78.78$\pm$0.81} & \shortstack{85.28$\pm$1.11} \\
+ & Purity & \shortstack{67.50$\pm$1.41} & \shortstack{69.66$\pm$1.30} & \shortstack{65.95$\pm$4.08} & \shortstack{67.54$\pm$0.72} & \shortstack{66.00$\pm$2.80} & \shortstack{65.55$\pm$2.39} & \shortstack{42.00$\pm$0.00} & \shortstack{40.20$\pm$0.57} & \shortstack{69.14$\pm$1.68} & \shortstack{77.85$\pm$1.33} \\
+\bottomrule
+\end{tabular}}
+\end{table*}
+
+\begin{table*}[!t]
+\centering
+\caption{不同配对比例下 BBCSport 数据集上的聚类结果（均值 $\pm$ 标准差，\%）}
+\label{tab:t6}
+\scriptsize
+\resizebox{\textwidth}{!}{\begin{tabular}{@{}c|c|cccccccccc@{}}
+\toprule
+配对比例 & 指标 & {\scriptsize GREATF} & {\scriptsize NGSP-CGL} & {\scriptsize SIMVC} & {\scriptsize HCLS-CGL} & {\scriptsize SCSL} & {\scriptsize PIMVC} & {\scriptsize OIMVC} & {\scriptsize RMoGL} & {\scriptsize SWCGL} & {\scriptsize RIMVC} \\
+\midrule
+\multirow{3}{*}{0.1} & ACC & \shortstack{85.44$\pm$6.70} & \shortstack{85.29$\pm$4.13} & \shortstack{77.39$\pm$4.11} & \shortstack{82.94$\pm$3.08} & \shortstack{83.82$\pm$0.02} & \shortstack{84.63$\pm$7.64} & \shortstack{72.79$\pm$0.00} & \shortstack{76.25$\pm$0.08} & \shortstack{84.63$\pm$4.85} & \shortstack{90.44$\pm$0.00} \\
+ & NMI & \shortstack{72.00$\pm$5.96} & \shortstack{71.81$\pm$3.14} & \shortstack{65.35$\pm$0.34} & \shortstack{69.59$\pm$2.20} & \shortstack{68.13$\pm$0.19} & \shortstack{72.08$\pm$5.02} & \shortstack{52.39$\pm$0.00} & \shortstack{59.92$\pm$0.18} & \shortstack{71.90$\pm$2.78} & \shortstack{73.49$\pm$0.00} \\
+ & Purity & \shortstack{86.84$\pm$4.79} & \shortstack{85.96$\pm$3.13} & \shortstack{81.40$\pm$0.08} & \shortstack{83.93$\pm$1.92} & \shortstack{83.82$\pm$0.02} & \shortstack{86.69$\pm$5.49} & \shortstack{73.16$\pm$0.00} & \shortstack{78.09$\pm$0.08} & \shortstack{86.03$\pm$2.94} & \shortstack{90.44$\pm$0.00} \\
+\midrule
+\multirow{3}{*}{0.2} & ACC & \shortstack{86.29$\pm$3.42} & \shortstack{84.08$\pm$3.03} & \shortstack{72.87$\pm$4.32} & \shortstack{85.26$\pm$8.31} & \shortstack{80.77$\pm$0.60} & \shortstack{81.67$\pm$7.09} & \shortstack{63.79$\pm$0.00} & \shortstack{69.49$\pm$0.21} & \shortstack{83.27$\pm$6.96} & \shortstack{87.50$\pm$0.00} \\
+ & NMI & \shortstack{71.88$\pm$3.06} & \shortstack{69.72$\pm$3.18} & \shortstack{62.30$\pm$0.12} & \shortstack{71.73$\pm$4.69} & \shortstack{64.93$\pm$0.13} & \shortstack{69.18$\pm$6.08} & \shortstack{44.10$\pm$0.00} & \shortstack{53.90$\pm$0.33} & \shortstack{70.37$\pm$3.86} & \shortstack{72.18$\pm$0.00} \\
+ & Purity & \shortstack{86.32$\pm$3.38} & \shortstack{84.34$\pm$2.30} & \shortstack{79.74$\pm$0.08} & \shortstack{85.99$\pm$6.67} & \shortstack{80.77$\pm$0.60} & \shortstack{82.73$\pm$5.30} & \shortstack{63.79$\pm$0.00} & \shortstack{72.61$\pm$0.21} & \shortstack{85.55$\pm$3.74} & \shortstack{87.50$\pm$0.00} \\
+\midrule
+\multirow{3}{*}{0.3} & ACC & \shortstack{76.36$\pm$6.74} & \shortstack{83.68$\pm$5.95} & \shortstack{71.91$\pm$0.24} & \shortstack{77.35$\pm$0.60} & \shortstack{73.68$\pm$0.08} & \shortstack{79.76$\pm$5.51} & \shortstack{54.23$\pm$0.00} & \shortstack{60.88$\pm$0.15} & \shortstack{82.65$\pm$4.91} & \shortstack{85.71$\pm$0.00} \\
+ & NMI & \shortstack{64.14$\pm$4.29} & \shortstack{69.49$\pm$4.61} & \shortstack{61.38$\pm$0.57} & \shortstack{66.50$\pm$1.30} & \shortstack{58.72$\pm$0.43} & \shortstack{66.55$\pm$2.71} & \shortstack{31.23$\pm$0.00} & \shortstack{44.91$\pm$0.25} & \shortstack{69.52$\pm$3.63} & \shortstack{70.23$\pm$0.00} \\
+ & Purity & \shortstack{80.92$\pm$4.19} & \shortstack{85.07$\pm$4.13} & \shortstack{78.42$\pm$0.42} & \shortstack{81.10$\pm$1.05} & \shortstack{76.99$\pm$0.08} & \shortstack{82.39$\pm$2.15} & \shortstack{54.78$\pm$0.00} & \shortstack{66.40$\pm$0.15} & \shortstack{84.38$\pm$2.66} & \shortstack{85.71$\pm$0.00} \\
+\midrule
+\multirow{3}{*}{0.4} & ACC & \shortstack{76.47$\pm$4.94} & \shortstack{80.15$\pm$5.74} & \shortstack{72.54$\pm$0.21} & \shortstack{82.65$\pm$0.65} & \shortstack{54.01$\pm$0.57} & \shortstack{80.28$\pm$5.60} & \shortstack{53.68$\pm$0.00} & \shortstack{53.31$\pm$0.13} & \shortstack{81.11$\pm$3.80} & \shortstack{83.59$\pm$0.00} \\
+ & NMI & \shortstack{60.40$\pm$3.76} & \shortstack{67.77$\pm$3.83} & \shortstack{54.79$\pm$0.37} & \shortstack{66.86$\pm$5.40} & \shortstack{37.03$\pm$1.15} & \shortstack{64.71$\pm$2.95} & \shortstack{31.92$\pm$0.00} & \shortstack{34.32$\pm$0.25} & \shortstack{66.82$\pm$5.31} & \shortstack{68.26$\pm$0.00} \\
+ & Purity & \shortstack{79.26$\pm$3.17} & \shortstack{83.13$\pm$3.12} & \shortstack{77.50$\pm$0.48} & \shortstack{83.82$\pm$4.58} & \shortstack{55.66$\pm$0.68} & \shortstack{81.63$\pm$3.22} & \shortstack{54.78$\pm$0.00} & \shortstack{56.62$\pm$0.13} & \shortstack{83.22$\pm$2.26} & \shortstack{83.59$\pm$0.00} \\
+\midrule
+\multirow{3}{*}{0.5} & ACC & \shortstack{50.04$\pm$0.38} & \shortstack{51.51$\pm$2.12} & \shortstack{53.86$\pm$1.13} & \shortstack{54.96$\pm$6.23} & \shortstack{47.90$\pm$3.80} & \shortstack{47.71$\pm$5.91} & \shortstack{52.57$\pm$0.00} & \shortstack{48.57$\pm$0.20} & \shortstack{49.85$\pm$1.87} & \shortstack{57.90$\pm$0.00} \\
+ & NMI & \shortstack{36.68$\pm$0.92} & \shortstack{30.55$\pm$2.25} & \shortstack{30.49$\pm$0.02} & \shortstack{32.70$\pm$4.40} & \shortstack{24.69$\pm$5.82} & \shortstack{31.78$\pm$3.57} & \shortstack{26.59$\pm$0.00} & \shortstack{28.64$\pm$0.57} & \shortstack{34.60$\pm$4.58} & \shortstack{36.33$\pm$0.00} \\
+ & Purity & \shortstack{58.09$\pm$0.84} & \shortstack{55.96$\pm$1.28} & \shortstack{57.79$\pm$1.73} & \shortstack{60.68$\pm$4.71} & \shortstack{50.96$\pm$1.77} & \shortstack{55.72$\pm$3.34} & \shortstack{52.76$\pm$0.00} & \shortstack{52.43$\pm$0.20} & \shortstack{58.82$\pm$3.19} & \shortstack{57.90$\pm$0.00} \\
+\bottomrule
+\end{tabular}}
+\end{table*}
+
+\begin{table*}[!t]
+\centering
+\caption{不同配对比例下 MSRCV1 数据集上的聚类结果（均值 $\pm$ 标准差，\%）}
+\label{tab:t7}
+\scriptsize
+\resizebox{\textwidth}{!}{\begin{tabular}{@{}c|c|cccccccccc@{}}
+\toprule
+配对比例 & 指标 & {\scriptsize GREATF} & {\scriptsize NGSP-CGL} & {\scriptsize SIMVC} & {\scriptsize HCLS-CGL} & {\scriptsize SCSL} & {\scriptsize PIMVC} & {\scriptsize OIMVC} & {\scriptsize RMoGL} & {\scriptsize SWCGL} & {\scriptsize RIMVC} \\
+\midrule
+\multirow{3}{*}{0.1} & ACC & \shortstack{77.71$\pm$4.25} & \shortstack{88.29$\pm$1.70} & \shortstack{76.10$\pm$7.98} & \shortstack{84.40$\pm$4.61} & \shortstack{82.00$\pm$5.38} & \shortstack{82.29$\pm$6.47} & \shortstack{41.90$\pm$0.00} & \shortstack{40.76$\pm$0.80} & \shortstack{88.20$\pm$3.07} & \shortstack{90.48$\pm$0.27} \\
+ & NMI & \shortstack{66.92$\pm$2.96} & \shortstack{77.77$\pm$2.07} & \shortstack{65.48$\pm$6.42} & \shortstack{75.02$\pm$2.11} & \shortstack{73.41$\pm$2.23} & \shortstack{75.91$\pm$4.16} & \shortstack{37.53$\pm$0.00} & \shortstack{27.48$\pm$0.45} & \shortstack{79.16$\pm$2.86} & \shortstack{81.70$\pm$0.32} \\
+ & Purity & \shortstack{78.57$\pm$3.01} & \shortstack{88.29$\pm$1.70} & \shortstack{76.95$\pm$6.76} & \shortstack{84.83$\pm$3.30} & \shortstack{82.95$\pm$3.25} & \shortstack{83.90$\pm$4.22} & \shortstack{47.62$\pm$0.00} & \shortstack{41.81$\pm$1.03} & \shortstack{88.38$\pm$3.66} & \shortstack{90.48$\pm$0.27} \\
+\midrule
+\multirow{3}{*}{0.2} & ACC & \shortstack{76.86$\pm$5.72} & \shortstack{84.38$\pm$2.76} & \shortstack{69.43$\pm$6.01} & \shortstack{83.17$\pm$4.75} & \shortstack{81.24$\pm$0.43} & \shortstack{82.95$\pm$6.39} & \shortstack{47.14$\pm$0.00} & \shortstack{38.38$\pm$0.26} & \shortstack{88.10$\pm$0.48} & \shortstack{89.07$\pm$0.34} \\
+ & NMI & \shortstack{70.61$\pm$3.34} & \shortstack{74.54$\pm$2.83} & \shortstack{60.38$\pm$5.38} & \shortstack{72.43$\pm$2.99} & \shortstack{71.59$\pm$0.40} & \shortstack{74.91$\pm$4.96} & \shortstack{35.07$\pm$0.00} & \shortstack{24.53$\pm$0.78} & \shortstack{77.89$\pm$0.98} & \shortstack{79.44$\pm$0.61} \\
+ & Purity & \shortstack{78.95$\pm$4.74} & \shortstack{84.48$\pm$2.56} & \shortstack{70.29$\pm$4.66} & \shortstack{83.45$\pm$3.87} & \shortstack{81.24$\pm$0.43} & \shortstack{84.00$\pm$4.86} & \shortstack{47.14$\pm$0.00} & \shortstack{41.24$\pm$0.26} & \shortstack{88.10$\pm$0.48} & \shortstack{89.07$\pm$0.34} \\
+\midrule
+\multirow{3}{*}{0.3} & ACC & \shortstack{76.86$\pm$7.05} & \shortstack{82.76$\pm$0.40} & \shortstack{64.95$\pm$2.85} & \shortstack{81.98$\pm$3.95} & \shortstack{75.52$\pm$0.26} & \shortstack{81.05$\pm$2.74} & \shortstack{43.33$\pm$0.00} & \shortstack{37.90$\pm$1.15} & \shortstack{83.29$\pm$0.52} & \shortstack{85.05$\pm$0.26} \\
+ & NMI & \shortstack{65.50$\pm$3.17} & \shortstack{70.57$\pm$0.74} & \shortstack{57.34$\pm$2.53} & \shortstack{69.78$\pm$1.41} & \shortstack{67.68$\pm$0.64} & \shortstack{70.81$\pm$3.23} & \shortstack{30.67$\pm$0.00} & \shortstack{24.52$\pm$1.64} & \shortstack{70.56$\pm$0.67} & \shortstack{73.33$\pm$0.35} \\
+ & Purity & \shortstack{77.14$\pm$6.42} & \shortstack{82.76$\pm$0.40} & \shortstack{67.62$\pm$3.93} & \shortstack{82.33$\pm$2.36} & \shortstack{75.52$\pm$0.26} & \shortstack{81.05$\pm$2.74} & \shortstack{43.81$\pm$0.00} & \shortstack{38.48$\pm$1.56} & \shortstack{83.29$\pm$0.34} & \shortstack{85.05$\pm$0.26} \\
+\midrule
+\multirow{3}{*}{0.4} & ACC & \shortstack{75.71$\pm$1.43} & \shortstack{82.07$\pm$0.26} & \shortstack{67.14$\pm$5.62} & \shortstack{79.36$\pm$5.66} & \shortstack{73.62$\pm$1.74} & \shortstack{78.48$\pm$5.42} & \shortstack{46.19$\pm$0.00} & \shortstack{33.62$\pm$0.87} & \shortstack{82.57$\pm$0.26} & \shortstack{83.33$\pm$0.52} \\
+ & NMI & \shortstack{61.94$\pm$1.13} & \shortstack{70.14$\pm$0.54} & \shortstack{54.68$\pm$4.12} & \shortstack{68.77$\pm$3.20} & \shortstack{66.78$\pm$0.70} & \shortstack{68.97$\pm$3.56} & \shortstack{36.84$\pm$0.00} & \shortstack{17.38$\pm$0.87} & \shortstack{70.11$\pm$0.53} & \shortstack{72.71$\pm$0.73} \\
+ & Purity & \shortstack{75.71$\pm$1.43} & \shortstack{82.07$\pm$0.26} & \shortstack{67.52$\pm$5.25} & \shortstack{79.83$\pm$4.57} & \shortstack{75.52$\pm$0.26} & \shortstack{79.90$\pm$3.51} & \shortstack{47.62$\pm$0.00} & \shortstack{35.43$\pm$1.20} & \shortstack{82.57$\pm$0.26} & \shortstack{83.33$\pm$0.52} \\
+\midrule
+\multirow{3}{*}{0.5} & ACC & \shortstack{72.00$\pm$4.26} & \shortstack{77.24$\pm$3.46} & \shortstack{61.62$\pm$6.97} & \shortstack{77.64$\pm$4.37} & \shortstack{71.43$\pm$1.78} & \shortstack{76.95$\pm$2.71} & \shortstack{42.86$\pm$0.00} & \shortstack{34.67$\pm$1.73} & \shortstack{77.10$\pm$2.13} & \shortstack{79.52$\pm$0.21} \\
+ & NMI & \shortstack{60.12$\pm$2.54} & \shortstack{64.82$\pm$2.08} & \shortstack{48.42$\pm$4.43} & \shortstack{65.69$\pm$2.29} & \shortstack{63.00$\pm$0.80} & \shortstack{63.69$\pm$3.27} & \shortstack{33.41$\pm$0.00} & \shortstack{15.79$\pm$1.51} & \shortstack{65.67$\pm$1.71} & \shortstack{67.02$\pm$0.42} \\
+ & Purity & \shortstack{74.48$\pm$2.37} & \shortstack{77.24$\pm$3.46} & \shortstack{62.57$\pm$5.88} & \shortstack{78.24$\pm$2.55} & \shortstack{73.24$\pm$0.78} & \shortstack{76.95$\pm$2.71} & \shortstack{44.76$\pm$0.00} & \shortstack{35.24$\pm$1.61} & \shortstack{77.10$\pm$2.13} & \shortstack{79.52$\pm$0.21} \\
+\bottomrule
+\end{tabular}}
+\end{table*}
+
+\subsection{参数敏感性分析}
+
+所提模型涉及四个权衡参数 $\lambda$、$\alpha$、$\gamma$ 与 $\beta$。遵循 RPCA 的做法，我们在所有实验中为每个视图设置 $\lambda=1/\sqrt{\max(d_v,n)}$\cite{ref31}。随后，我们通过在区间 $[1\mathrm{e}{-5},1\mathrm{e}{2}]$、$[1\mathrm{e}{-2},1\mathrm{e}{2}]$ 与 $[1\mathrm{e}{-5},1\mathrm{e}{4}]$ 内分别改变 $\alpha$、$\gamma$ 与 $\beta$，对其余参数进行敏感性分析。由于式~\eqref{eq:c6}~中的 $\alpha$ 与 $\gamma$ 分别直接控制自适应图学习与图结构表示学习，它们的联合变化反映了图构建与神经编码之间的交互，而 $\beta$ 主要充当相似图正则化项，因此单独分析。实验在配对比例为 30\% 的 ORL 数据集与缺失比例为 10\% 的 MSRCV1 数据集上进行。如图~\ref{fig:f2}(a)--(c) 与图~\ref{fig:f3}(a)--(c) 所示，当 $\alpha$ 位于 $[1\mathrm{e}{-5},1\mathrm{e}{0}]$ 区间且 $\gamma$ 取自 $[1\mathrm{e}{0},1\mathrm{e}{2}]$ 时，RIMVC 保持良好的聚类性能。图~\ref{fig:f2}(d) 与图~\ref{fig:f3}(d) 的结果进一步表明，聚类性能对 $\beta$ 相对敏感。这一行为是预期的，因为 $\beta$ 控制施加在相似矩阵上的正则化强度，直接影响神经网络所学表示的质量。在实践中，我们建议从 $[1\mathrm{e}{0},1\mathrm{e}{4}]$ 范围内选择 $\beta$。
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.95\linewidth]{fig2.png}
+\caption{30\% 配对比例下 ORL 数据集上 RIMVC 在不同参数 $\alpha$、$\gamma$、$\beta$ 下的聚类性能。(a) ACC 随 $\alpha$ 与 $\gamma$ 的变化。(b) NMI 随 $\alpha$ 与 $\gamma$ 的变化。(c) Purity 随 $\alpha$ 与 $\gamma$ 的变化。(d) 性能随 $\beta$ 的变化。}
+\label{fig:f2}
+\end{figure}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.95\linewidth]{fig3.png}
+\caption{10\% 缺失比例下 MSRCV1 数据集上 RIMVC 在不同参数 $\alpha$、$\gamma$、$\beta$ 下的聚类性能（子图说明同图~\ref{fig:f2}）。}
+\label{fig:f3}
+\end{figure}
+
+此外，我们进一步研究了聚类性能对最近邻参数 $k$ 的敏感性。不同配对与缺失比例下，RIMVC 在 BDGP、ProteinFold 与 BBCSport 数据集上随 $k$ 变化的 ACC 值如图~\ref{fig:f4} 所示。经验结果表明，当 $k$ 在 10 至 12 范围内取值时，RIMVC 获得最佳聚类性能。在 BBCSport 上，不同 $k$ 值下的聚类性能保持相对稳定。基于这些发现，我们建议在后续实验中将 $k$ 设置在 10--12 范围内。
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.95\linewidth]{fig4.png}
+\caption{不同配对/缺失比例下 BDGP、ProteinFold 与 BBCSport 数据集上 RIMVC 的 ACC（\%）随最近邻数 $k$ 的变化。(a) BDGP。(b) ProteinFold。(c) BBCSport。}
+\label{fig:f4}
+\end{figure*}
+
+\subsection{编码器层数分析}
+
+编码器层数对我们的模型至关重要，因为它直接影响所学图结构表示的质量。为评估其影响，我们在配对比例为 50\% 的 ProteinFold 数据集与缺失比例为 10\% 的 MSRCV1 数据集上进行实验。在该实验中，其他超参数固定，编码器层数从 2 变化至 6。对每种编码器深度，实验重复十次，并报告平均聚类性能与运行时间。如图~\ref{fig:f5} 所示，从较浅设置增加层数会提升聚类性能，表明适度更深的编码器能更好地捕捉数据点之间的复杂非线性关系，并学习更具判别性的图感知表示。然而，进一步增加编码器深度并不必然带来更好的性能。尽管编码器以 RPCA 恢复的干净表示为输入，但该表示仍是从不完整数据估计得到的，而非真实的完整数据。过深的编码器可能对恢复特征与所学相似图中的局部波动、重构偏差或不稳定的邻居关系更加敏感。同时，更深的编码器引入更多可训练参数，增加优化难度与计算代价。因此，三层编码器在非线性表示能力、图结构判别性、优化稳定性与计算效率之间取得了更好的平衡，被选作 RIMVC 的默认架构。
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.95\linewidth]{fig5.png}
+\caption{50\% 配对比例下 ProteinFold 与 10\% 缺失比例下 MSRCV1 上不同层数 RIMVC 的聚类性能。(a) ProteinFold。(b) MSRCV1。}
+\label{fig:f5}
+\end{figure}
+
+\subsection{可视化分析}
+
+为更直观地比较不同基于图的方法所学到的图结构，我们进一步在缺失比例为 10\% 的 MSRCV1 数据集上可视化共识相似图。所提 RIMVC 与五种代表性的基于图的不完整 MVC 方法进行比较，包括 RMoGL、SCSL、HCLS-CGL、SWCGL 与 NGSP-CGL，相应结果如图~\ref{fig:f6} 所示。RMoGL、SCSL、HCLS-CGL 与 SWCGL 通常产生更稀疏的图结构，其中某些类别结构在视觉上较难区分；相比之下，RIMVC 学到的图呈现出更明显的块对角结构，类内连接更清晰，类间连接相对更弱。这些结果表明，RIMVC 能够学习到判别性更强、对聚类更友好的共识相似图，从而为下游谱聚类提供更可靠的图结构。
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.95\linewidth]{fig6.png}
+\caption{10\% 缺失比例下 MSRCV1 数据集上学到的共识相似图的可视化比较。(a) RMoGL。(b) SCSL。(c) HCLS-CGL。(d) SWCGL。(e) NGSP-CGL。(f) 本文方法。}
+\label{fig:f6}
+\end{figure*}
+
+\subsection{消融研究}
+
+所提 RIMVC 包含两个旨在提升聚类性能的关键组件，即干净数据构建与图结构表示学习。为评估其有效性，我们通过逐一移除每个组件开展消融实验。具体而言，将退化变体记为 RIMVC-d1（不含图结构表示学习）与 RIMVC-d2（不含干净数据构建）。其中，RIMVC-d1 通过移除图结构表示学习项，即式~\eqref{eq:c6}~的最后一项得到，表述为：
+\begin{equation}
+\label{eq:c27}
+\resizebox{0.94\linewidth}{!}{\(\begin{aligned}
+\min_{\hat{X}^v,E^v,S^v}\ &\sum_{v=1}^{l}\|\hat{X}^v\|_*+\lambda\sum_{v=1}^{l}\|E^v\|_1
++\alpha\sum_{v=1}^{l}\sum_{i,j=1}^{n}\|\hat{x}^v_i-\hat{x}^v_j\|_2^2\,s^v_{ij}
++\beta\sum_{v=1}^{l}\|S^v\|_F^2\\
+\mathrm{s.t.}\ & X^v=\hat{X}^vG^v+E^v,\ \mathbf{1}^{\top}s_i^v=1,\ 0\le s^v_{ij}\le 1
+\end{aligned}\)}
+\end{equation}
+其中相似图由干净数据构建，聚类分配通过对统一图 $\sum_{v=1}^{l}(|S^v|+|(S^v)^{\top}|)/l$ 应用谱聚类获得。RIMVC-d2 通过移除干净数据构建模块得到，可写为：
+\begin{equation}
+\label{eq:c28}
+\resizebox{0.94\linewidth}{!}{\(\begin{aligned}
+\min_{S^v,\Omega^v}\ &\alpha\sum_{v=1}^{l}\sum_{i,j=1}^{n}\|x^v_i-x^v_j\|_2^2\,s^v_{ij}
++\beta\sum_{v=1}^{l}\|S^v\|_F^2
++\gamma\sum_{v=1}^{l}\|S^v-\zeta^v(X^v,\Omega^v)\|_F^2\\
+\mathrm{s.t.}\ & \mathbf{1}^{\top}s_i^v=1,\ 0\le s^v_{ij}\le 1
+\end{aligned}\)}
+\end{equation}
+其中相似图直接由原始数据构建，随后以原始数据为输入应用图结构表示学习模块。
+
+我们在 10\% 配对比例或 10\% 缺失比例下，于五个多视图数据集上对这些退化变体进行基准测试，结果总结于表~\ref{tab:t8}，其中最优值以加粗显示。结果清楚地表明，RIMVC 的聚类性能明显优于 RIMVC-d1，凸显了图结构表示学习在捕捉数据点之间复杂关系与提升聚类质量方面的重要性。此外，RIMVC 始终优于 RIMVC-d2，表明由干净数据构建相似图对于实现针对数据不完整性的鲁棒性至关重要。综上所述，这些发现证实了两个所提组件的有效性。
+
+\begin{table*}[!t]
+\centering
+\caption{在 10\% 配对比例或 10\% 缺失比例下 RIMVC 在五个基准数据集上的消融研究。}
+\label{tab:t8}
+\scriptsize
+\resizebox{\textwidth}{!}{\begin{tabular}{@{}cc|ccccc@{}}
+\toprule
+模型 & 指标 & BDGP & ProteinFold & ORL & BBCSport & MSRCV1 \\
+\midrule
+\multirow{3}{*}{RIMVC-d1} & ACC & 33.77$\pm$0.00 & 26.48$\pm$0.74 & 69.90$\pm$1.57 & 57.90$\pm$0.00 & 75.24$\pm$0.34 \\
+ & NMI & 9.30$\pm$0.00 & 33.65$\pm$1.08 & 81.72$\pm$0.59 & 36.70$\pm$0.00 & 68.77$\pm$0.41 \\
+ & Purity & 42.11$\pm$0.00 & 32.25$\pm$0.88 & 74.05$\pm$0.86 & 63.24$\pm$0.00 & 78.10$\pm$0.23 \\
+\midrule
+\multirow{3}{*}{RIMVC-d2} & ACC & 35.84$\pm$0.00 & 29.47$\pm$0.40 & 71.30$\pm$2.25 & 88.05$\pm$0.00 & 87.62$\pm$0.26 \\
+ & NMI & 13.55$\pm$0.00 & 37.03$\pm$0.49 & 83.29$\pm$1.46 & 68.80$\pm$0.00 & 78.72$\pm$0.62 \\
+ & Purity & 46.12$\pm$0.00 & 33.21$\pm$0.44 & 75.70$\pm$1.82 & 88.05$\pm$0.00 & 87.62$\pm$0.31 \\
+\midrule
+\multirow{3}{*}{RIMVC} & ACC & \textbf{48.08$\pm$0.00} & \textbf{32.99$\pm$1.65} & \textbf{73.55$\pm$3.11} & \textbf{90.44$\pm$0.00} & \textbf{90.48$\pm$0.27} \\
+ & NMI & \textbf{19.99$\pm$0.00} & \textbf{40.12$\pm$1.21} & \textbf{85.28$\pm$1.11} & \textbf{73.49$\pm$0.00} & \textbf{81.70$\pm$0.32} \\
+ & Purity & \textbf{49.44$\pm$0.00} & \textbf{37.02$\pm$1.51} & \textbf{84.75$\pm$2.86} & \textbf{91.51$\pm$0.00} & \textbf{90.48$\pm$0.27} \\
+\bottomrule
+\end{tabular}}
+\end{table*}
+
+\subsection{收敛性分析}
+
+为从经验上验证所提 RIMVC 的收敛行为，我们在配对比例为 30\% 的 ORL 数据集、缺失比例为 10\% 的 BBCSport 数据集以及缺失比例为 40\% 的 MSRCV1 数据集上绘制总误差曲线，如图~\ref{fig:f7} 所示。具体而言，总误差定义为：
+\begin{equation}
+\label{eq:c29}
+\resizebox{0.94\linewidth}{!}{\(
+\mathrm{Error}=\max\left(\|\hat{X}^vG^v+E^v-X^v\|_\infty,\ \|\hat{X}^v-U^v\|_\infty\right)
+\)}
+\end{equation}
+其中第一项表示重构误差，第二项表示匹配误差。此外，由于编码器是在自适应学习到的相似图引导下基于 RPCA 恢复的干净特征进行训练的，交替优化会逐步细化图感知表示，并缓解初始迭代中可能的误差传播。如图~\ref{fig:f7} 所示，ACC 在初始迭代中快速上升，同时总误差急剧下降，随后在约十五次迭代后趋于稳定。两条曲线之后均进入平台期，清楚地表明 RIMVC 在有限次迭代内即可收敛。
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.95\linewidth]{fig7.png}
+\caption{30\% 配对比例的 ORL、10\% 缺失比例的 BBCSport 与 40\% 缺失比例的 MSRCV1 上 RIMVC 的准确率与收敛曲线。(a) ORL。(b) BBCSport。(c) MSRCV1。}
+\label{fig:f7}
+\end{figure*}
+
+\section{结论}
+\label{sec:conc}
+
+本文提出了一种新方法 RIMVC，以应对不完整且含噪声的 MVC 所带来的挑战。RIMVC 的主要目标是将基于学习的技术融入经典图表示模型，以学习高质量的图表示。我们首先采用 RPCA 恢复干净的特征表示，随后在一个统一框架中将图学习与神经网络相结合。该方法使 RIMVC 能够有效捕捉关键的图特征，并揭示数据点之间的潜在结构。大量实验结果表明，RIMVC 优于当前最先进的方法，取得了优越的聚类性能。然而，RIMVC 仍存在计算复杂度较高的问题，这可能限制其在大规模数据集上的适用性。在未来工作中，我们将研究基于锚点的图学习\cite{ref32}，以提升 RIMVC 在大规模不完整 MVC 中的效率。
+
+\section*{致谢}
+
+本研究得到国家自然科学基金（62302011、62401011、62406004）、安徽省教育厅科研项目（2024AH050132、2023AH050899）以及安徽省企业委托研发项目（HX202407018、HX202408003）的资助。
+
+\section*{利益冲突}
+
+作者声明不存在利益冲突。
+
+\section*{数据可用性}
+
+本研究中使用的数据可向通讯作者合理索取。
+
+\section*{注释}
+
+\begin{enumerate}
+\item \url{http://mkl.ucsd.edu/dataset/protein-fold-prediction/}
+\item \url{https://www.cl.cam.ac.uk/research/dtg/attarchive/facedatabase.html}
+\item \url{http://mlg.ucd.ie/datasets/segment.html}
+\end{enumerate}
+
+\begin{thebibliography}{99}
+\bibitem{ref1} S. Duan, Q. Shi, and J. Wu, ``Multimodal Sensors and ML-Based Data Fusion for Advanced Robots,'' Advanced Intelligent Systems 4, no. 12 (2022): 2200213.
+\bibitem{ref2} Y. Yu, H. Wang, L. Zong, B. Chen, Y. Li, and X. Yu, ``Chatmoda data: A Multimodal Agent for Automatic Molecular Data Processing,'' Advanced Intelligent Systems 7 (2024): 2401089.
+\bibitem{ref3} L. Zhou, G. Du, K. Lue, L. Wang, and J. Du, ``A Survey and an Empirical Evaluation of Multi-View Clustering Approaches,'' ACM Computing Surveys 56, no. 7 (2024): 1--38.
+\bibitem{ref4} Y. Ding, J. Liu, Y. He, et al., ``Fi-Net: Rethinking Feature Interactions for Medical Image Segmentation,'' Advanced Intelligent Systems 6, no. 12 (2024): 2400201.
+\bibitem{ref5} D. Zheng, P. C.-I. Pang, P. He, et al., ``Parallel Multimodal Language Model: Enhanced Breast Nodule Diagnosis through Parallel Multimodal Representations and Large Language Models,'' Advanced Intelligent Systems 8 (2025): 2500085.
+\bibitem{ref6} X. Zhao, S. Wang, X. Liu, and J. Liang, ``Multi-View Clustering via Dynamic Unified Bipartite Graph Learning,'' Pattern Recognition 156 (2024): 110715.
+\bibitem{ref7} R. Guan, W. Tu, S. Wang, et al., ``Structure-Adaptive Multi-View Graph Clustering for Remote Sensing Data,'' Proceedings of the AAAI Conference on Artificial Intelligence 39, no. 16 (2025): 16933--16941.
+\bibitem{ref8} C. Zhang, Z. Wang, X. Jia, Z. Li, C. Chen, and H. Li, ``Multi-View Clustering with Incremental Instances and Views,'' IEEE Transactions on Image Processing 34 (2025): 4203--4214.
+\bibitem{ref9} S. Liu, J. Zhang, Y. Wen, et al., ``Sample-Level Cross-View Similarity Learning for Incomplete Multi-View Clustering,'' Proceedings of the AAAI Conference on Artificial Intelligence 38, no. 12 (2024): 14017--14025.
+\bibitem{ref10} L. Sun, W. K. Wong, Y. Fu, et al., ``Dual Structure-Aware Consensus Graph Learning for Incomplete Multi-View Clustering,'' Pattern Recognition 165 (2025): 111582.
+\bibitem{ref11} J. Wen, Z. Zhang, Y. Xu, B. Zhang, L. Fei, and H. Liu, ``Unified Embedding Alignment with Missing Views Inferring for Incomplete Multi-View Clustering,'' Proceedings of the AAAI Conference on Artificial Intelligence 33, no. 01 (2019): 5393--5400.
+\bibitem{ref12} X. Liu, M. Li, C. Tang, et al., ``Efficient and Effective Regularized Incomplete Multi-View Clustering,'' IEEE Transactions on Pattern Analysis and Machine Intelligence 43, no. 8 (2020): 2634--2646.
+\bibitem{ref13} H. Gao, C. Liu, H. Sun, et al., ``Incomplete Multi-View Clustering with Cross-View Generation via Pre-Trained Transformer,'' Pattern Recognition 171 (2025): 112166.
+\bibitem{ref14} H. Tang and Y. Liu, ``Deep Safe Incomplete Multi-View Clustering: Theorem and Algorithm,'' in International Conference on Machine Learning (PMLR, 2022), 21090--21110.
+\bibitem{ref15} B. Hu, L. Han, Y. Xu, C. Tang, J. Zhu, and G.-F. Lu, ``Structure Regularized Consensus Dynamic Anchor Graph Learning for Incomplete Multi-View Clustering,'' Neural Networks 190 (2025): 107765.
+\bibitem{ref16} M. Hu and S. Chen, ``Doubly Aligned Incomplete Multi-View Clustering,'' in Proceedings of the 27th International Joint Conference on Artificial Intelligence (2018), 2262--2268.
+\bibitem{ref17} J. Wen, Y. Xu, and H. Liu, ``Incomplete Multiview Spectral Clustering with Adaptive Graph Learning,'' IEEE Transactions on Cybernetics 50, no. 4 (2020): 1418--1429.
+\bibitem{ref18} A. Li, S. Mei, C. Feng, T. Gao, and H. Huang, ``Deep Spectral Clustering Network for Incomplete Multi-View Clustering,'' Engineering Applications of Artificial Intelligence 148 (2025): 110387.
+\bibitem{ref19} W. Lv, C. Zhang, H. Li, X. Jia, and C. Chen, ``Joint Projection Learning and Tensor Decomposition-Based Incomplete Multiview Clustering,'' IEEE Transactions on Neural Networks and Learning Systems 35, no. 12 (2023): 17559--17570.
+\bibitem{ref20} J. Chen, H. Mao, W. L. Woo, C. Liu, Z. Wang, and X. Peng, ``One-Step Adaptive Graph Learning for Incomplete Multiview Subspace Clustering,'' IEEE Transactions on Knowledge and Data Engineering 37 (2025): 2771--2783.
+\bibitem{ref21} F. Nie, X. Wang, and H. Huang, ``Clustering and Projected Clustering with Adaptive Neighbors,'' in Proceedings of the 20th ACM SIGKDD International Conference on Knowledge Discovery and Data Mining (2014), 977--986.
+\bibitem{ref22} H. Wang, Y. Yang, and B. Liu, ``GMC: Graph-Based Multi-View Clustering,'' IEEE Transactions on Knowledge and Data Engineering 32, no. 6 (2019): 1116--1129.
+\bibitem{ref23} R. Wang, F. Nie, Z. Wang, H. Hu, and X. Li, ``Parameter-Free Weighted Multi-View Projected Clustering with Structured Graph Learning,'' IEEE Transactions on Knowledge and Data Engineering 32, no. 10 (2019): 2014--2025.
+\bibitem{ref24} Q. Zheng, ``Flexible and Parameter-Free Graph Learning for Multi-View Spectral Clustering,'' IEEE Transactions on Circuits and Systems for Video Technology 34, no. 9 (2024): 8966--8971.
+\bibitem{ref25} M. Zhao, F. Nie, C. Wang, and X. Li, ``Balanced and Discrete Multi-View Clustering with Adaptive Graph Learning,'' IEEE Transactions on Circuits and Systems for Video Technology (2025).
+\bibitem{ref26} H. Wang, L. Zong, B. Liu, Y. Yang, and W. Zhou, ``Spectral Perturbation Meets Incomplete Multi-View Data,'' in Proceedings of the 28th International Joint Conference on Artificial Intelligence, IJCAI'19 (AAAI Press, 2019), 3677--3683.
+\bibitem{ref27} Y. Cheng and P. Song, ``Incomplete Multi-View Clustering via Confidence Graph Completion Based Tensor Decomposition,'' Expert Systems with Applications 258 (2024): 125151.
+\bibitem{ref28} J. Cao, J. Hu, and R. Zhang, ``Adaptive Graph Learning Algorithm for Incomplete Multi-View Clustered Image Segmentation,'' Engineering Applications of Artificial Intelligence 139 (2025): 109264.
+\bibitem{ref29} C. Zhang, H. Li, W. Lv, Z. Huang, Y. Gao, and C. Chen, ``Enhanced Tensor Low-Rank and Sparse Representation Recovery for Incomplete Multi-View Clustering,'' Proceedings of the AAAI Conference on Artificial Intelligence 37, no. 9 (2023): 11174--11182.
+\bibitem{ref30} E. J. Cand\`es, X. Li, Y. Ma, and J. Wright, ``Robust Principal Component Analysis?,'' Journal of the ACM 58, no. 3 (2011): 1--37.
+\bibitem{ref31} Z. Kang, H. Pan, S. C. Hoi, and Z. Xu, ``Robust Graph Learning from Noisy Data,'' IEEE Transactions on Cybernetics 50, no. 5 (2019): 1833--1843.
+\bibitem{ref32} P. Hu, H. Yan, C. Lu, and Y. Xu, ``Efficiency and Effectiveness Clustering with Adaptive Neighbors for Large-Scale Data,'' Expert Systems with Applications 284 (2025): 127844.
+\bibitem{ref33} S. P. Boyd and L. Vandenberghe, Convex Optimization (Cambridge University Press, 2004).
+\bibitem{ref34} Y. Xu, S. Chen, J. Li, and J. Yang, ``Metric Learning-Based Subspace Clustering,'' IEEE Transactions on Neural Networks and Learning Systems 36 (2025): 10491--10503.
+\bibitem{ref35} Y. Wen, S. Wang, K. Liang, et al., ``Scalable Incomplete Multi-View Clustering with Structure Alignment,'' in Proceedings of the 31st ACM International Conference on Multimedia (2023), 3031--3040.
+\bibitem{ref36} S. Wang, X. Liu, L. Liu, et al., ``Highly-Efficient Incomplete Large-Scale Multi-View Clustering with Consensus Bipartite Graph,'' in Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition (2022), 9776--9785.
+\bibitem{ref37} J. Wen, G. Xu, Z. Tang, W. Wang, L. Fei, and Y. Xu, ``Graph Regularized and Feature Aware Matrix Factorization for Robust Incomplete Multi-View Clustering,'' IEEE Transactions on Circuits and Systems for Video Technology 34, no. 5 (2023): 3728--3741.
+\bibitem{ref38} W. K. Wong, C. Liu, S. Deng, et al., ``Neighbor Group Structure Preserving Based Consensus Graph Learning for Incomplete Multi-View Clustering,'' Information Fusion 100 (2023): 101917.
+\bibitem{ref39} J. Wen, C. Liu, G. Xu, et al., ``Highly Confident Local Structure Based Consensus Graph Learning for Incomplete Multi-View Clustering,'' in Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition (2023), 15712--15721.
+\bibitem{ref40} S. Deng, J. Wen, C. Liu, K. Yan, G. Xu, and Y. Xu, ``Projective Incomplete Multi-View Clustering,'' IEEE Transactions on Neural Networks and Learning Systems 35, no. 8 (2024): 10539--10551.
+\bibitem{ref41} M. Li, H. Lin, H. Xu, Z. Wang, X. Zhu, and X. Huang, ``One-Step Incomplete Multi-View Clustering Based on Bipartite Graph Learning,'' in ICASSP 2025-2025 IEEE International Conference on Acoustics, Speech and Signal Processing (ICASSP) (IEEE, 2025), 1--5.
+\bibitem{ref42} W. Guo, H. Che, M.-F. Leung, L. Jin, and S. Wen, ``Robust Mixed-Order Graph Learning for Incomplete Multi-View Clustering,'' Information Fusion 115 (2025): 102776.
+\bibitem{ref43} Y. Xu, S. Chen, J. Li, and J. Yang, ``Asymptotics-Aware Multi-View Subspace Clustering,'' IEEE Transactions on Multimedia 27 (2025): 3650--3663.
+\end{thebibliography}
+
+\end{document}

@@ -1,0 +1,2067 @@
+
+========== PAGE 1 ==========
+1
+Fast Multi-view Clustering via Ensembles:
+Towards Scalability, Superiority, and Simplicity
+Dong Huang, Member, IEEE, Chang-Dong Wang, Member, IEEE,
+and Jian-Huang Lai, Senior Member, IEEE,
+Abstract—Despitesignificantprogress,thereremainthreelimitationstothepreviousmulti-viewclusteringalgorithms.First,theyoften
+sufferfromhighcomputationalcomplexity,restrictingtheirfeasibilityforlarge-scaledatasets.Second,theytypicallyfusemulti-view
+informationviaone-stagefusion,neglectingthepossibilitiesinmulti-stagefusions.Third,dataset-specifichyperparameter-tuningis
+frequentlyrequired,furtherunderminingtheirpracticability.Inlightofthis,weproposeafastmulti-viewclusteringviaensembles
+(FastMICE)approach.Particularly,theconceptofrandomviewgroupsispresentedtocapturetheversatileview-wiserelationships,
+throughwhichthehybridearly-latefusionstrategyisdesignedtoenableefficientmulti-stagefusions.Withmultipleviewsextendedto
+many viewgroups,threelevelsofdiversity(w.r.t.features,anchors,andneighbors,respectively)arejointlyleveragedforconstructing
+theview-sharingbipartitegraphsintheearly-stagefusion.Then,asetofdiversifiedbaseclusteringsfordifferentviewgroupsare
+obtainedviafastgraphpartitioning,whicharefurtherformulatedintoaunifiedbipartitegraphforfinalclusteringinthelate-stagefusion.
+Notably,FastMICEhasalmostlineartimeandspacecomplexity,andisfreeofdataset-specifictuning.Experimentson22multi-view
+datasetsdemonstrateitsadvantagesinscalability(forextremelylargedatasets),superiority(inclusteringperformance),andsimplicity
+(tobeapplied)overthestate-of-the-art.Codeavailable:https://github.com/huangdonghere/FastMICE.
+IndexTerms—Dataclustering,Multi-viewclustering,Ensembleclustering,Large-scaleclustering,Hybridearly-latefusion,Lineartime.
+(cid:70)
+1 INTRODUCTION
+CLUSTERING analysis has been a fundamental yet chal- constructionisabasicstepinmanyMVCalgorithms,which
+lenging research topic in knowledge discovery and formulates the sample-wise relationship by computing an
+data mining [1]. It aims to partition a set of data samples N × N affinity matrix and generally takes O(N2d) time
+into a certain number of homogeneous groups, each of and O(N2) space, where N is the number of samples and
+which is referred to as a cluster. Among the various sub- d is the dimension. The graph partitioning (typically by
+topics in clustering analysis, multi-view clustering (MVC) spectral clustering) is another computationally expensive
+hasrecentlygainedaconsiderableamountofattentiondue step in many MVC algorithms [3], [4], [5], [6], [7], [8],
+to its advantage in fusing common and complementary in- which often requires singular value decomposition (SVD)
+formationfrommultipleviews(ordatasources)toenhance and takes O(N3) time and O(N2) space. Especially, the
+the clustering performance [2]. Despite the proposals of graph partitioning via spectral clustering is adopted as an
+manyMVCalgorithms,therearestillthreecrucialquestions important step in many MVC algorithms, such as multi-
+(withregardtoscalability,informationfusion,andhyperpa- view spectral clustering [3], [8], multi-view subspace clus-
+rametertuning,respectively)thatremaintobeaddressed. tering[6],[9],andmulti-viewgraphlearning[4],[5],which,
+First, how to enable MVC for very large-scale datasets? together with some other expensive matrix computations,
+Though a large quantity of MVC algorithms have been de- contributes to the O(N3) complexity bottleneck in these
+velopedinrecentyears,thehighcomputationalcomplexity MVCalgorithms[3],[4],[5],[6],[7],[8].
+is still a major hurdle for many of them to be applied in Second, in which stage should multi-view information be
+large-scale scenarios. In previous MVC works, there are fused? An essential task of MVC is to fuse the information
+several often-encountered complexity bottlenecks, such as from multiple views for robust clustering. The difference
+affinity graph construction, graph partitioning, and some in various MVC algorithms is typically reflected by in
+other expensive matrix computations. The affinity graph which stage and how they conduct the multi-view fusion.
+A naive strategy is to directly concatenate the features
+from multiple views and then perform some single-view
+• D. Huang is with the College of Mathematics and Informatics, South clustering algorithm on the concatenated features, which
+China Agricultural University, Guangzhou, China, and also with Key
+in practice is rarely adopted as it neglects the rich and
+Laboratory of Smart Agricultural Technology in Tropical South China,
+MinistryofAgricultureandRuralAffairs,China. complementary information across multiple views. In the
+E-mail:huangdonghere@gmail.com. MVC literature, the most widely-adopted strategy may be
+• C.-D. Wang and J.-H. Lai are with the School of Computer Science the early fusion [3], [8], [9], [10], which typically fuse the
+and Engineering, Sun Yat-sen University, Guangzhou, China, and also
+multi-view information in a unified clustering model via
+with Guangdong Key Laboratory of Information Security Technology,
+Guangzhou,China,andalsowithKeyLaboratoryofMachineIntelligence optimizationorsomeheuristics(asillustratedinFigs.1(a)).
+andAdvancedComputing,MinistryofEducation,China. Besidestheearlyfusion,anotherpopularstrategyisthelate
+E-mail:changdongwang@hotmail.com,stsljh@mail.sysu.edu.cn.
+fusion [6], [11], [12], [13], which first obtains multiple base
+3202
+naJ
+42
+]GL.sc[
+4v27511.3022:viXra
+========== PAGE 2 ==========
+2
+View1 Clustering Base
+Model Clustering View3
+View1 Clustering Base
+View2 Model Clustering
+Clustering View2 View1 View2 Base Result
+Clustering
+View3
+View3
+View2 Clustering
+Model
+View3
+… …
+Clustering
+Model
+Base
+Clustering
+…
+Multi-viewDataset Multi-viewDataset
+View1 View1 Cl M us o te d r e in l g Clu B s a te s r e ing Howto
+fusethem?
+View2 Cl M us o te d r e in l g Cl R us e t s e u r l i t ng View2 Cl M us o te d r e in l g Clu B s a te s r e ing Cl R us e t s e u r l i t ng
+Clustering Base
+View3 View3 Model Clustering
+LateFusion
+EarlyFusion
+(a)
+RandomViewGroups
+View1 Clustering Base
+Model Clustering View3 Multi-viewDataset
+Howto
+View1 Clustering Base fusethem?
+View2 Model Clustering
+Clustering View2 View1 View2 Base Result
+Clustering
+View3
+View3
+Howto
+diversifythem?View2 Clustering
+Model
+View3
+EarlyMulti-fusionviaRandomViewGroups LateFusion:ManytoOne
+… …
+Clustering
+Model
+Base
+Clustering
+…
+Multi-viewDataset Multi-viewDataset
+View1 View1 Cl M us o te d r e in l g Clu B s a te s r e ing Howto View1 Cl M us o te d r e in l g Clu B s a te s r e ing
+fusethem? View3
+View2 Cl M us o te d r e in l g Cl R us e t s e u r l i t ng View2 Cl M us o te d r e in l g Clu B s a te s r e ing Cl R us e t s e u r l i t ng View1 Clustering Base
+View2 Model Clustering
+Clustering Base
+View3 View3 Model Clustering Clustering
+View2 Result
+View1 View2
+LateFusion Base
+EarlyFusion Clustering
+View3
+(b)
+View3 RandomViewGroups
+Fig. 1. In which stage can the multi-view information be fused? Most
+existingMVCworksadopteither(a)earlyfusionor(b)latefusion(as
+illustratedonanexampleofthreeviews). View2 Clustering Multi-viewDataset Model
+View3
+Howto
+fusethem?
+clusterings by performing the clustering process on each
+viewseparatelyandthenfusesthesebaseclusteringsintoa
+morerobustclusteringresultinthefinalstage(asillustrated
+in Figs. 1(b)). While most of the existing MVC algorithms
+adopt either early fusion or late fusion, it is surprising that
+few of theHmowtohave gone beyond the single-stage fusion to
+diversifythem? explore the rich possibilities and potential benefits hidden
+inthemulti-stagefusionformulation.
+Third,EairslyMthultei-fudsiaontvaiasReatn-dosmpVeiecwifiGrcoupfisne-tuninLgatenFuescioen:sMsaanryyto?OneThereg-
+ularization hyperparameters or some other types of hyper-
+parametersareofteninvolvedinpreviousMVCalgorithms
+to adjust the influences of different terms (or components)
+[2],wheredataset-specificfine-tuningisfrequentlyrequired
+to seek the proper values of these hyperparameters in a
+probably extensive trial-and-error manner. However, un-
+like supervised or semi-supervised learning [14], [15], in
+the unsupervised situations it may be arguable whether
+the ground-truth labels can be used for guiding the fine-
+tuningprocess.Withoutthefine-tuningguidedbypartialor
+even all ground-truth labels, the practicality of these MVC
+algorithmsmaybesignificantlyweakened.Moreover,when
+the number of the tuning-intensive hyperparameters goes
+tothreeorevenmore,theirtuningcosts(typicallyviagrid-
+search) might become very expensive on large datasets (as
+reportedinTable7),whichgiverisetothecriticalquestion
+whetherthedataset-specifictuningcanbeeliminatedwhile
+maintainingrobustclusteringperformance.
+More recently several efforts have been made to deal
+with some of the above issues. In single-view clustering, it
+has proved to be an effective strategy to represent large-
+scale data samples via a set of anchors (also known as
+landmarksorrepresentatives)[16],[17],whichcansubstan-
+tially facilitate the computation of the graph construction
+andpartitioningforlarge-scaledatasets.Whenitgoesfrom
+single-view to multi-view, the anchor-based formulation
+stillshowsitspromisingability[18],[19],[20],[21],butalso
+faces a series of new challenges, ranging from multi-view
+anchorselectiontomulti-viewinformationfusion.Typically,
+Li et al. [18] selected a set of anchors by performing k-
+means on the concatenated multi-view features. With this
+unified anchor set, a bipartite graph is built between data
+samples and anchors on each view, and then multiple bi-
+partitegraphsarefusedintoaconsensusgraphforthefinal
+clustering[18].Wangetal.[21]exploitedtheself-expressive
+… …
+Clustering
+Model
+Base Clustering
+…
+Multi-viewDataset Multi-viewDataset
+Clustering Base
+View1 View1 Model Clustering Howto
+fusethem?
+Clustering Clustering Clustering Base Clustering
+View2 Model Result View2 Model Clustering Result
+Clustering Base
+View3 View3 Model Clustering
+LateFusion
+EarlyFusion
+RandomViewGroups
+Multi-viewDataset
+Howto fusethem?
+Howto
+diversifythem?
+EarlyMulti-fusionviaRandomViewGroups LateFusion:ManytoOne
+Fig.2.Illustrationofthehybridearly-latefusionstrategyonanexample ofthreeviews.Withthebenefitsbroughtinbytherandomviewgroups,
+thekeyquestionsariseastohowtodiversifythem,howtofusethem,
+andespeciallyhowtoensuretheclusteringrobustnesswhilemaintain-
+ingthescalabilityforextremelylargedatasets.
+losstolearnasetofunifiedanchorsandabipartitegraphfor
+all views. However, considering the diverse characteristics
+of multiple views, a single set of unified anchors may not
+sufficiently capture the rich and complementary informa-
+tion of all views. Different from the pursuit of a single
+anchor set for all views [18], [21], Kang et al. [19] learned
+a set of anchors on each view, and then built a bipartite
+graph on each view separately. Then the multiple bipartite
+graphs are combined into a unified graph for final cluster-
+ing. However, since each anchor set on a view is learned
+independentlyofotherviews,thecross-viewinformationis
+inherentlyneglectedintheconstructionofeachsingle-view
+graph, which may lead to a degraded capacity of multi-
+view expressiveness. Despite the progress, these methods
+[18],[19],[20],[21]eitherjointlyconstructasingleanchorset
+for all views [18], [20], [21] or separately construct a single
+anchor set for each view [19], which, however, neglect the
+possibilitieshiddenbetweensingleandall,anddwellinthe
+single-stage fusion strategy without the ability to capture
+theview-wiserelationshipsinmultiplestages.Furthermore,
+the requirement of dataset-specific hyperparameter-tuning
+in many of them [18], [19], [20], [22] also poses a practical
+hurdlefortheirreal-worldapplications.
+Tojointlyaddresstheabove-mentionedissues,inthispa-
+per,weproposeafastmulti-viewclusteringviaensembles
+(FastMICE) approach. Different from previous MVC ap-
+proaches that tend to work at either single views or all
+views in each stage, this paper first presents the concept
+of random view groups, which serves as the basic form of
+ourflexibleview-organizations.Specifically,witheachview
+group consisting of a random number of view members,
+the multiple views can be extended to many random view
+groups for investigating the view-wise relationships in a
+diversifiedmanner.Basedonrandomviewgroups,ahybrid
+early-late fusion strategy is devised to enable efficient and
+robustfusionsatmultiplestages(asshowninFig.2).Inthe
+early stage, multiple fusions are simultaneously performed
+========== PAGE 3 ==========
+3
+in multiple view groups, where three levels of diversity, theirfusionstage,mostoftheexistingMVCmethodscanbe
+namely, feature-level diversity, anchor-level diversity, and classified into two categories, i.e., the early fusion methods
+neighborhood-level diversity, are jointly leveraged to con- [3],[9],[10]andthelatefusionmethods[6],[11],[12].
+struct a set of view-sharing bipartite graphs. By efficient
+bipartite graph partitioning, a set of diversified base clus- Earlyfusionisprobablythemostwidely-adoptedfusion
+teringsareobtained,whicharefurtherutilizedtoconstruct strategyinMVC[3],[8],[9],[10],whichtypicallyformulates
+aunifiedbipartitegraphforachievingthefinalclusteringin the information of all views in a unified optimization or
+the late-stage fusion. It is noteworthy that our FastMICE heuristic model (as shown in Fig. 1(a)). In early fusion,
+approach has almost linear time and space complexity, the information of each view can be given via different
+and is capable of producing high-quality clustering results representations, such as the original features [9], transition
+without dataset-specific tuning. Extensive experiments are probability matrix [3], K-nearest-neighbor (K-NN) graph
+conducted on 22 real-world multi-view datasets, including [10], and so forth. Xia et al. [3] constructed a shared low-
+10 general-scale datasets and 12 large-scale datasets, which rank transition probability matrix by exploiting multiple
+demonstrate the scalability (for extremely large datasets), transition probability matrices from multiple views, and
+the superiority (in clustering performance), and the sim- then performed spectral clustering on the shared matrix
+plicity (to be applied) of our approach. For clarity, the for final clustering. Zhang et al. [9] conducted multi-view
+contributionsofthisworkaresummarizedbelow. subspaceclusteringbyminimizingaself-expressivelosson
+eachviewwiththetensorizedlow-rankconstraint.Xieetal.
+• This paper for the first time, to our knowledge,
+[23]extendedthetensorizedmulti-viewsubspaceclustering
+presentstheconceptofrandomviewgrouptocapture
+by further incorporating a local structure constraint. Liang
+the versatile view-wise relationships, which extends
+et al. [5], [10] performed graph fusion on multiple K-NN
+multipleviewstomanyrandomviewgroupsandmay
+graphs from multiple views with cross-view consistency
+significantly benefit the clustering robustness while
+andinconsistencyjointlymodeled.
+maintaininghighefficiency.
+• Ahybridearly-latefusionstrategyisdevised,which
+Late fusion is another popular fusion strategy in recent
+breaks through the conventional single-stage fusion
+years[6],[11],[12],[13],whichfirstbuildsabaseclustering
+paradigm and enables the multi-stage fusions to
+on each view (often separately) and then fuses them at the
+jointly explore different levels of the multi-view in-
+partition-level to obtain a consensus clustering (as shown
+formation.
+in Fig. 1(b)). Wang et al. [12] built the base clusterings by
+• Anovellarge-scaleMVCapproachtermedFastMICE
+performing kernel k-means clustering on each view, and
+is proposed, whose advantages are three-fold: (i) it
+learned a consensus clustering by maximizing alignment
+has almost linear time and space complexity and is
+between the consensus clustering and the base clusterings.
+feasible for very large-scale datasets; (ii) it is able
+Kangetal.[6]performedspectralclusteringonthesubspace
+to achieve superior clustering performance over the
+representation of each view to obtain a corresponding base
+state-of-the-artapproachesasconfirmedbyextensive
+clustering, and learned a consensus clustering by minimiz-
+experimental results; (iii) it is simple to be applied,
+ing the distance between a unified cluster indicator matrix
+where no dataset-specific hyperparameter-tuning is re-
+andthemultiplebaseclusterings[6].
+quiredacrossvariousmulti-viewdatasets.
+The remainder of the paper is organized as follows. TheseMVCmethods[3],[6],[8],[9],[10],[11],[12],[13]
+Section2reviewstherelatedworksonmulti-viewclustering seek to fuse the multi-view information in different stages
+and ensemble clustering. Section 3 describes the overall and through different techniques. Yet surprisingly, most of
+frameworkofourFastMICEapproach.Section4reportsthe themperformthefusioninasingle-stagemanner(eitherin
+experimentalresults.Finally,Section5concludesthispaper. the early stage or in the late stage), which lack the ability
+to go beyond the single-stage fusion to investigate more
+2 RELATED WORK possibilities in multi-stage fusions. Besides the limitation
+in their fusion strategy, another limitation is that many
+Inthispaper,weproposeanewlarge-scaleMVCapproach
+of them still suffer from quadratic or cubic computational
+termedFastMICE,whichinvolvesbothMVCandensemble
+complexity, which makes them almost infeasible for large-
+clustering (EC). In this section, the related works on MVC
+scale datasets. Recently some large-scale MVC methods
+andECwillbereviewedinSections2.1and2.2,respectively.
+havebeenproposed,amongwhichtheanchor-basedmeth-
+ods have been one of the representative categories [18],
+2.1 Multi-viewClustering
+[19],[20],[21].However,intermsofanchorselection,these
+In recent years, many MVC methods have been developed anchor-based methods either learn a unified anchor set for
+from different technical perspectives [2]. In spite of the all views [18], [20], [21] or learn a separate anchor set for
+difference in their specific models, they typically share a each view [19]. In terms of fusion stage, they still dwell
+common and essential task, that is, how to fuse the infor- in the single-stage fusion strategy. Moreover, for most of
+mation from multiple views. A straightforward strategy is the previous MVC methods, including the general-scale
+toconcatenatethefeaturesfromallviewsandthenperform methods [3], [6], [8], [9], [10], [11], [12] and the large-scale
+single-view clustering on the concatenated features, which, methods [18], [19], [20], [22], their requirement of dataset-
+however, ignores the multi-view complementariness and is specific hyperparameter-tuning also poses a major hurdle
+rarely adopted. Besides feature concatenation, according to fortheirreal-worldapplications.
+========== PAGE 4 ==========
+4
+2.2 EnsembleClustering TABLE1
+Notationsusedthroughoutthepaper
+The purpose of EC is to combine multiple base clusterings
+into a better and more robust consensus clustering [24],
+X Amulti-viewdataset
+[25], [26], [27], [28], [29], [30], [31]. In the final stage of our N #ofsamplesinthedataset
+FastMICEapproach,multiplebaseclusteringsarefusedinto V #ofviewsinthedataset
+a unified clustering result, which can be viewed as an EC
+Viewv Thev-thviewinthedataset
+Xv ∈RN×dv DatamatrixassociatedwithViewv
+process. Therefore, in this section, we will also review the VG Thesetofviewgroups
+relatedworksonEC. M #ofviewgroups
+PreviousECmethodscanmostlybeclassifiedintothree VG(m) Them-thviewgroup
+categories, i.e., the pair-wise co-occurrence based methods
+V(m) #ofviewmembersinVG(m)
+[24], [25], the median partition based methods [26], [27], Viewv (m) Thev-thviewmembersinVG(m)
+and the graph partitioning based methods [17], [29], [30], τv (m) FeaturesamplingratioforViewv (m)
+[32]. The pair-wise co-occurrence based methods typically X˜ v (m)∈RN×d˜( v m) DatamatrixafterfeaturesamplinginViewv (m)
+construct a co-association matrix by considering the pair-
+x˜(
+v
+m
+,i
+) Thei-thsampleinX˜
+v
+(m)
+p #ofanchorsforeachviewgroup
+wiseco-occurrencerelationshipinbaseclusterings,andthen
+p¯(m) #ofanchorsforaviewmember
+perform some clustering algorithm on the co-association
+K #ofnearestneighborsforeachviewgroup
+matrix to obtain the consensus clustering. Fred and Jain K¯(m) #ofnearestneighborsforaviewmember
+[24]proposedtheevidenceaccumulationclusteringmethod A( v m) TheanchorsetinViewv (m)
+whichimposeshierarchicalagglomerativeclusteringonthe a(
+v
+m
+,i
+) Thei-thanchorinA(
+v
+m)
+co-association matrix. Huang et al. [25] refined the co- Gv (m) Thebipartitesub-graphforViewv (m)
+association matrix by an entropy based local weighting L( v m) TheleftnodesetofGv (m)
+strategyandpresentedthelocallyweightedevidenceaccu- R( v m) TherightnodesetofGv (m)
+mulationmethod.Themedianpartitionbasedmethodstreat Bv (m) Thecross-affinitymatrixofGv (m)
+the EC problem as an optimization problem, which aims G(m) Theview-sharingbipartitegraphforVG(m)
+to find a median clustering by maximizing the similarity L(m) TheleftnodesetofG(m)
+between this clustering and the base clusterings. Topchy
+R(m) TherightnodesetofG(m)
+B(m) Thecross-affinitymatrixofG(m)
+et al. [26] cast the EC problem as a maximum-likelihood
+E(m) FullaffinitymatrixofgraphG(m)
+problem and solved it via the EM algorithm. Huang et
+L(m) GraphLaplacianofgraphG(m)
+al. [27] formulated the EC problem as a binary linear D(m) DegreematrixofgraphG(m)
+programming problem and solved it via the factor graph λ(m) Thei-theigenvalueofgraphG(m)
+i
+model.Thegraphpartitioningbasedmethodsrepresentthe y(m) Thei-theigenvectorofgraphG(m)
+i
+multiple base clusterings as a graph structure and obtain Gs (m) AsmallgraphwithR(m)asthenodeset
+the consensus clustering by partitioning this graph. Strehl Es (m) AffinitymatrixofgraphGs (m)
+and Ghosh [32] considered the concept of hyper-edge and L( s m) GraphLaplacianofgraphGs (m)
+presented three graph partitioning algorithms. Ren et al. Ds (m) DegreematrixofgraphGs (m)
+[29] took into account the importance of the objects and δ
+i
+(m) Thei-theigenvalueofgraphGs (m)
+devisedthreegraphpartitioningbasedconsensusfunctions u(
+i
+m) Thei-theigenvectorofgraphGs (m)
+forweighted-objectensembleclustering. Π TheensembleofM baseclusterings
+Despite the progress of these EC works [24], [25], [26], πm Them-thbaseclusteringinΠ
+C ThesetofallclustersinΠ
+[27], [28], [29], [30], [31], most of them are devised for
+Ci Thei-thclusterinC
+single-view datasets and lack the consideration of multi- kc #ofclustersinC
+view scenarios. Recently Tao et al. [33] proposed a multi- G AbipartitegraphbetweenX andC
+B Cross-affinitymatrixofgraphG.
+view ensemble clustering (MVEC) method, which learns a
+Gs AsmallgraphwithCasthenodeset
+consensus clustering from the multiple co-association ma- Es AffinitymatrixofgraphGs
+trices built in multiple views with low-rank and sparse
+constraints. Tao et al. [7] further incorporated marginal-
+ized denoising autoencoder into MVEC, and presented base clusterings is introduced in Section 3.4. Then the base
+a marginalized multi-view ensemble clustering (M2VEC) clusterings are fused into a unified clustering via a highly
+method. However, in MVEC and M2VEC, the base clus- efficient consensus function in Section 3.5. The time and
+terings in different views are generated separately, without spacecomplexityofFastMICEisanalyzedinSection3.6.
+leveragingmulti-viewcomplementarinessintheirensemble
+generation. Moreover, the high computational complexity
+3.1 Notations
+alsorestrictstheirapplicationsinlarge-scalescenarios.
+LetX ={x 1 ,x 2 ,··· ,x N }beadatasetwithN datasamples,
+where x i is the i-th sample. For a multi-view dataset, each
+3 PROPOSED FRAMEWORK
+data sample can be represented by features from different
+In this section, we describe the proposed FastMICE ap- views.Thus,themulti-viewdatasetcanbedenotedasX =
+proach in detail. Specifically, the notations are introduced {X 1 ,X 2 ,··· ,X V }, where X v ∈ RN×dv is the data matrix
+in Section 3.1. The formation of random view groups is of the v-th view, V is the number of views, and d v is the
+provided in Section 3.2. The view-sharing bipartite graph dimension of the v-th view. For convenience of the later
+isdescribedinSection3.3.Thegenerationofthediversified viewgroupformation,wedenotethesetofV viewsasV =
+========== PAGE 5 ==========
+5
+{View 1 ,View 2 ,··· ,View V },whereView v isthev-thview Itisworthmentioningthattheearly-fusionMVCmeth-
+in the dataset. Note that X v ∈ RN×dv is the data matrix ods (as shown in Fig. 1(a)) can be viewed as a special
+associated with the v-th view (i.e., View v). For clarity, the instanceofourviewgroupbasedformulationwithallviews
+notationsusedthroughoutthepaperaregiveninTable1. selectedintoasingleviewgroupbysettingV min =V max =
+The purpose of MVC is to fuse the information of V and M = 1. Similarly, the late fusion MVC methods (as
+multipleviewsforenhancedclustering.Inlarge-scalemulti- showninFig.1(b))canalsobeviewedasspecialinstanceof
+view scenarios, where the data size N can be very large, it our view group based formulation with each view being a
+becomesacriticalchallengehowtorobustlyfusethemulti- singleviewgroupbysettingV min =V max =1andM =V.
+viewinformationwhileensuringhighefficiencyandpracti-
+cality,whichwillbethefocusofourfollowingsections. 3.3 View-SharingBipartiteGraphConstruction
+Withmultiplerandomviewgroupsobtained,ournextgoal
+3.2 Early-StageViewGroupFormation istoperformtheearly-stagefusionintheviewgroups.Note
+that the early-stage fusion is not meant to achieve a single
+AnessentialtaskofMVCistofusetheinformationofmul-
+optimalsolutioninaone-shotmanner.Instead,itperforms
+tiple views for robust clustering result. The previous MVC
+fusionsonmultipleviewgroups,andbuildsmultipleview-
+algorithms differ from each other mainly in their fusion
+sharingbipartitegraphswithmulti-leveldiversities.Besides
+stages and fusion techniques [6], [8], [10], [12], [13], but
+thediversity,toenablethescalabilityforverylargedatasets,
+they generally have two characteristics in common. First,
+the efficiency is another of our key concerns during the
+theytendtoperformthemulti-viewfusioninasinglestage,
+early-stagemulti-fusionprocess.
+either early or late. Second, they often implicitly comply
+Particularly, in each view group, the bipartite graph
+with a single-or-all paradigm, where each stage of them
+structure is exploited to formulate the information of mul-
+involveseitherasinglevieworallviews.Forexample,inthe
+tiple view member. In recent years, the bipartite graph
+late fusion algorithms [6], [12], [13], each base clustering is
+structure has shown its advantage in handling large-scale
+constructed on a single view independently of other views,
+datasets [16], [17], [20], [21]. From the perspective of topol-
+while the final fusion process utilizes the base clusterings
+ogy,thebipartitegraphisbuiltbetweentheN datasamples
+fromallviewsinaone-shotmanner.However,thevastmid-
+and a set of p anchors (or representatives), typically with
+dle ground between single-views-independently and all-
+p (cid:28) N for large-scale datasets. From the perspective of
+views-togetherhasrarelybeexploredbypreviousworks.
+matrix notation, the bipartite graph can be represented by
+Different from the conventional single-or-all paradigm,
+an N ×p cross-affinity matrix with its (i,j)-th entry being
+in the section, we present the concept of random view
+the affinity between the i-th sample and the j-th anchor,
+groups, each of which encapsules a random number of
+which can also be regarded as encoding the data samples
+views and serves as a basic unit for the view-wise diver-
+viathissmallsetofanchors.
+sification and the hybrid early-late fusion in our FastMICE
+Toenhancethediversityofthebipartitegraphconstruc-
+framework. Formally, let VG(m) be the m-th view group,
+tion in multiple view groups, we simultaneously leverage
+with arandomly selected subsetof views, andV(m) be the
+three levels of diversification, corresponding to the feature-
+number of selected views in
+VG(m)
+. The number of views
+level, the anchor-level, and the neighborhood-level, respec-
+in each view group can be randomly chosen in the range
+tively.
+of [V min ,V max ], where V min and V max are respectively the Inthefeature-leveldiversification,wefirstperformran-
+lowerboundandtheupperboundofthenumberofselected
+dom feature sampling on each view member in a view
+viewssuchthat1≤V min ≤V max ≤V. group.Letτ
+v
+(m) denotethefeaturesamplingratioforthev-
+mem E b ac e h r. s T e o le e c n te h d an v c i e ew th i e n d t i h v e er v s i i e ty w o g f ro v u ie p w is gr c o a u ll p ed s, a w v e ie s w et thviewmemberinthem-thviewgroup(i.e.,View v (m) ).To
+injectthediversity,thesamplingratioforeachviewmember
+V
+th
+,
+e
+t
+l
+h
+o
+r
+w
+ou
+er
+gh
+bo
+w
+u
+h
+n
+i
+d
+ch
+V m
+ea
+in
+ch
+=
+vi
+1
+ew
+an
+g
+d
+ro
+t
+u
+h
+p
+e u
+ca
+p
+n
+pe
+h
+r
+a
+b
+v
+o
+e
+u
+a
+n
+t
+d
+le
+V
+a
+m
+st
+ax
+on
+=
+e
+israndomlychosenintherangeof[τ
+min
+,τ
+max
+],whereτ
+min
+view member and at most V view members. Thus, the m- and τ max are respectively the lower and the upper bounds
+th view group VG(m) can be formed by randomly selected of the sampling ratio such that 0 < τ min ≤ τ max ≤ 1.
+V(m) viewsfromthesetofallviews,denotedas By performing feature sub-sampling with a randomized
+sampling ratio, we can obtain a subset of features for each
+VG(m) ={View 1 (m),View 2 (m),··· ,View V (m (m ) ) }, (1) view member. For View v (m) , its data matrix after random
+R d w a N h t e a × r d m e ( v m a V ) t , r i i w e x w h a v ( e s m r s e ) oc d i i ( v s a m t t e ) h d i e s w t v h i - t e t h h d V i v m i i e e e w w ns v (m i m o ) n e i m s of d b t e e h r n is o in t v e i d e V w a G s ( m m X e ) v ( m . m T b ) h e ∈ r e . d o f ˜ e ( v b a m t t a A ) u in r ft = e s e s r t a h (cid:100) r m e a τ v n ( p c m d e li i ) o n li m · g ng d c f ( v a e o m n a f ) t b u a (cid:101) e r r e i e d s a s e a l t n h m v o e a t p e l r u l d i e e n d a . g u s , c X w e ˜ v d ( e m p d ) r i ∈ o m c R e e e n N d s × io t d o ˜ n v (m , co ) a , n n w s d t h ru e (cid:100) r c · e (cid:101) t
+By performing the randomization process repeatedly, a set
+abipartitesub-graphoneachviewmember,andthencom-
+ofrandomviewgroupscanbeobtained,thatis
+bine these bipartite sub-graphs into a unified view-sharing
+VG ={VG(1),VG(2),··· ,VG(M)}, (2) bipartite graph, where a set of p anchors are required and
+the K-NN sparsification is performed. In prior works, the
+where M is the number of the generated random view anchor set for multiple views can be obtained by perform-
+groups.Aseachviewgroupleadstothegenerationofabase ing k-means clustering on the concatenated features of all
+clustering,thenumberofviewgroupsisalsothenumberof views [18] or by optimizing some objective function to
+baseclusterings,alsoknownastheensemblesize. learn consensus anchors [21]. However, on the one hand,
+========== PAGE 6 ==========
+6
+they typically aim to find a set of anchors suitable for whichleadtotheview-sharingbipartitegraphfortheentire
+all views, without sufficient consideration to view-specific viewgroup,thatis
+characteristics. On the other hand, their anchor selection
+G(m) ={L(m),R(m),B(m)}, (6)
+orlearningprocessmayalsobecomputationallyexpensive
+whenfacingverylargedatasets. where L(m) = X is the left node set of the bipartite graph,
+Instead of pursuing a set of consensus anchors, we and R(m) = A(m)(cid:83) ,··· , (cid:83) A(m) is the right node set,
+distributethetaskoffindingpanchorstothemultipleview
+which is the un
+1
+ion of the anch
+V
+o
+(m
+r
+)
+sets of the V(m) view
+members.Withoutpriorknowledge,weexpectthemultiple members from VG(m) . The cross-affinity matrix for G(m)
+v Sp ie e w cifi m c e a m lly b , e e r a s c i h nt v h i e ew sam m e em vi b e e w r g is ro e u x p pe t c o te co d n t t o rib m u a t k e e eq a u c a o ll n y - . is defined as B(m) = [B¯ 1 (m),...,B¯ V (m (m ) ) ], where B¯ v (m) is
+tribution of p¯(m) = (cid:100)p/V(m)(cid:101) anchors. Similarly, in terms computedbynormalizingeachrowofB v (m) tounitnorm,so
+astoadjustmultiplebipartitesub-graphsintosimilarscales.
+of the neighborhood, each view member is expected to
+contributeK¯(m) =(cid:100)K/V(m)(cid:101)nearestneighbors.Thereafter, The time complexity of building the view-sharing bi-
+oneachviewmemberinVG(m)
+,weaimtobuildabipartite
+partite graph G(m) mainly comes from the anchor selec-
+sub-graphbetweenN samplesandp¯(m) anchors,witheach tion and the cross-affinity matrix construction. For the v-
+sampleconnectedtoK¯(m)
+nearestanchors.
+th view member in VG(m) , the anchor selection via hybrid
+Forthem-thviewgroupVG(m) ,theanchorselectionon representative selection takes
+O((p¯(m))2d˜(
+v
+m)t)
+time, where
+t m h a e tr v i - x th X˜ v v ( i m ew ) ) i m s e p m e b rf e o r rm V e ie d w v v (m ia ) t ( h a e sso h c y i b a r te id d r w ep it r h es t e h n e ta d ti a v ta e t tim is e th to e b n u u i m ld b t e h r e o c f ro i s te s- r a a f t fi io n n it s y . T m h a e t n rix it B ta v (m ke ) s v O ia ( a N p ( p p¯ r ( o m x ) im )1/ a 2 te )
+selectionstrategy[17],whichefficientlyobtainsasetofp¯(m) K-NN computation [17]. Thus the construction of a bipar-
+tite sub-graph (for a view member) takes O(N(p¯(m))1/2 +
+anchors,denotedas
+A( v m) ={a( v m ,1 ),a( v m ,2 ),··· ,a( v m ,p¯ ) (m) }, (3) ( w p¯ i ( t m h ) p¯ ) ( 2 m d˜( v ) m (cid:28) )t) N ti . m Th e, e w co h n ic s h tru is ct d io o n m o i f n a at v e i d ew b - y sh O a ( r N ing (p¯ b (m ip ) a ) r 1 t / i 2 te )
+wherea(
+v
+m
+,i
+) ∈Rd˜(
+v
+m) isthei-thanchorselectedfromX˜
+v
+(m)
+. s
+g
+u
+ra
+b
+p
+-g
+h
+ra
+fo
+p
+r
+h
+V
+s,
+G
+w
+(m
+h
+)
+ic
+i
+h
+nv
+i
+o
+n
+lv
+t
+e
+o
+s
+ta
+t
+l
+he
+ta
+c
+k
+o
+e
+ns
+O
+tr
+(
+u
+N
+ct
+(
+i
+p¯
+o
+(
+n
+m
+o
+))
+f
+1
+V
+/2
+(
+V
+m
+(
+)
+m
+b
+)
+i
+)
+pa
+ti
+r
+m
+tit
+e
+e
+.
+Then we define the bipartite sub-graph for the view With p¯(m) = (cid:100)p/V(m)(cid:101) and V(m) ≤ V, it is easy to know
+memberView v (m) asfollows: that p¯(m)V(m) ∈ [p,p+V(m)), leading to (p¯(m))1/2V(m) =
+G(m) ={L(m),R(m),B(m)}, (4) (p¯(m)(V(m))2)1/2 < ((p+V)V)1/2. With V (cid:28) p, the time
+v v v v
+complexity of constructing a view-sharing bipartite graph
+where L( v m) = X and R( v m) = A( v m) are the left and canbeobtainedasO(Np1/2V1/2).
+right node sets of the bipartite sub-graph, respectively,
+AsB¯
+v
+(m) isasparsematrixwithN·K¯(m)non-zeroentries
+and B v (m) ∈ RN×p¯(m) is the cross-affinity matrix. An edge andB(m) isasparsematrixwithN ·K¯(m)·V(m) non-zero
+between two nodes exists if and only if one node is a data entries,thespacecomplexityofconstructingaview-sharing
+sample, another node is an anchor, and this anchor is one
+bipartitegraphisO(NK¯(m)V(m)).WithK¯(m) =(cid:100)K/V(m)(cid:101)
+ofthesample’sK¯(m)-nearestanchors.Formally,the(i,j)-th andV(m) ≤V,wehaveK¯(m)V(m) ∈[K,K+V).Therefore
+entryofthecross-affinitymatrixB v (m) canbedefinedas thespacecomplexitycanbewrittenasO(N(K+V)).
+(cid:40)
+b(m) = Sim(x˜( v m ,i ),a( v m ,j )), ifa( v m ,j ) ∈N K¯(m) (x˜( v m ,i )), (5) 3.4 EnsembleGenerationinViewGroups
+v,ij 0, otherwise,
+Inthissection,wedescribetheensemblegeneration,i.e.,the
+where x˜(m) denotes the i-th sample in this view member generationofaset ofdiversifiedbaseclusterings,basedon
+v,i theview-sharingbipartitegraphsinmultipleviewgroups.
+(with reduced dimension), Sim(·) computes the similarity
+Specifically, with a view-sharing bipartite graph con-
+between two vectors, and N K (x) denotes the set of K- structed for each view group, a set of M view-sharing
+nearest anchors of sample x. Note that Sim(·) can be bipartite graphs, ranging from G(1) to G(M), can be built
+any similarity measure. Typically, we utilize the Gaussian
+fortheM viewgroups.Forthebaseclusteringineachview
+kernel similarity, which maps the Euclidean distance to a group, the number of clusters, say, k(m), will be randomly
+similarity measure via a Gaussian kernel. Thus, with each
+sample linked to
+K¯(m)
+nearest anchors, the cross-affinity
+selectedintherangeof[k
+min
+,k
+max
+],wherek
+min
+andk
+max
+arerespectivelythelowerboundandtheupperboundofthe
+matrixB v (m) canberepresentedasasparsematrixwithonly clusternumber.Inthefollowing,weproceedtodescribethe
+N·K¯(m)non-zerosentries,whosesparsitycansignificantly
+fast partitioning of the m-th view-sharing bipartite graph
+benefitthelatermatrixcomputations. intok(m) clusters.
+For the v-th view member in the m-th view group, Forthem-thviewgroup,therearetotallyN+p¯(m)·V(m)
+a bipartite sub-graph G v (m) (with the cross-affinity matrix nodesintheview-sharingbipartitegraphG(m),withN data
+B v (m) )canbeobtained.Fromtheperspectiveofinformation samples in the left node set and p¯(m)·V(m) anchors in the
+encoding, the cross-affinity matrix B v (m) can be regarded right node set. By treating G(m) as a general graph, its full
+as a representation matrix to encode the N data samples affinity matrix E(m) ∈ R(N+p¯(m)V(m))×(N+p¯(m)V(m)) can be
+by the p¯(m) anchors, with each row of B v (m) being a low- representedas
+dimensional feature vector for a data sample. As there are (cid:34) 0 B(m) (cid:35)
+V(m) view members in VG(m) , each data sample can be E(m) = (B(m)) (cid:62) 0 (7)
+represented(orencoded)bythetotallyp¯(m)·V(m) anchors,
+========== PAGE 7 ==========
+7
+To partition this graph via conventional spectral clustering where π(m) = {C(m),C(m),··· ,C(m)} is the m-th base
+1 2 k(m)
+[34], the following generalized eigen-decomposition prob- clustering, and C(m) is the i-th cluster in π(m). Each base
+i
+lemshouldbesolved: clustering consists of a certain number of clusters. For
+L(m)y(m) =λ(m)D(m)y(m), (8) convenience, we represent the set of clusters in all base
+clusteringsas
+whereL(m) =D(m)−E(m) isthegraphLaplacian,D(m) is
+thedegreematrixwithits(i,i)-thentrybeingthesumofthe C ={C 1 ,C 2 ,··· ,C kc }, (13)
+i-row in E(m). It takes O((N +p¯(m)V(m))3) time to solve whereC iisthei-thcluster,andk
+c
+= (cid:80)M
+m=1
+k(m)isthetotal
+this problem via SVD, which is computationally expensive
+numberofclustersinallbaseclusterings.
+forlarge-scaledatasets.
+To jointly formulate the information of multiple base
+Due to the imbalanced sizes of the left and right node
+clusterings, we construct a unified bipartite graph by treat-
+sets in the bipartite graph, with p¯(m)V(m) ≈ p (cid:28) N, the
+ing both the data samples and the base clusters as graph
+eigen-decompositionprobleminEq.(8)canbereducedtoan nodes, denoted as G = {L,R,B}, where L = X is the left
+eigen-decompositionproblemonasmallergraphG s (m) with node set with N data samples, R = C is the right node set
+a node set of p¯(m)V(m) anchors and an affinity matrix of with k c base clusters, and B ∈ RN×kc is the cross-affinity
+E s (m) = (B(m))(cid:62)(Dˆ(m))−1B(m), whose computation takes matrix.Alinkbetweentwonodesexistsifandonlyifoneof
+O(NK2) time, where Dˆ(m) is a diagonal matrix with its themisadatasampleandtheotheroneisabaseclusterthat
+(i,i)-th entry being the sum of the i-th row in the cross- contains the sample. Thus, the (i,j)-th entry of the cross-
+affinity matrix B(m). The generalized eigen-decomposition affinitymatrixB canbedefinedas
+problemonthereducedgraphG s (m) canbeformulatedas (cid:40)
+L( s m)u(m) =δ(m)D s (m)u(m), (9) b ij = 1 0 , , i o f th x e i r ∈ w C ise j , , (14)
+where L( s m) = D s (m) −E s (m) is the graph Laplacian, D s (m) Note that each data sample belongs to one and only one
+isthedegreematrixwithits(i,i)-thentrybeingthesumof cluster in a base clustering. With a total of M base cluster-
+thei-throwinE s (m) . ings, each data sample will be linked to exactly M clusters
+By solving the eigen-decomposition problem in Eq. (9) intheunifiedbipartitegraph.Thatis,ineachrowofB,there
+with O((p¯(m)V(m))3) ≈ O(p3) time, the first k(m) eigen- areexactlyM non-zeroentries.Therefore,Bisamatrixwith
+pairscanbeobtained,denotedas{δ(m),u(m)}k(m) with0= N ·M non-zeroentries.
+i i i=1
+δ(m) ≤ δ(m) ≤ ··· ≤ δ(m) < 1. Let {λ(m),y(m)}k(m) be Similar to the partitioning of the view-sharing bipartite
+1 2 k(m) i i i=1 graphG(m),theeigen-decompositionproblemoftheunified
+the first k eigen-pairs for the graph G(m) with 0 = λ( 1 m) ≤ bipartite graph G can also be tackled by conducting the
+λ( 2 m) ≤ ··· ≤ λ( k m (m ) ) < 1,whichcanbeefficientlycomputed eigen-decompositiononasmallergraphG s withanaffinity
+from{δ
+i
+(m),u(
+i
+m)}k
+i=
+(m
+1
+) withthefollowingproperties[35]: matrixE
+s
+=B(cid:62)Dˆ−1B,whosecomputationtakesO(NM2)
+time, where Dˆ is a diagonal matrix with its (i,i)-th entry
+λ(m)(2−λ(m))=δ(m),
+(10)
+i i i beingthesumofthei-throwinB.
+(cid:34) (cid:35)
+h(m) Toobtainthefinalclusteringresultwithkclusters,solv-
+y i (m) = u( i m) (11) ing the eigen-decomposition of the graph G s takes O(k c 3)
+i
+time. Then it takes O(NM) time to compute each of the k
+whereh(
+i
+m) =(Dˆ(m))−1B(m)u(
+i
+m)/(1−λ(
+i
+m)). eigenvectorsofG fromtheeigenvectorsofG s.Thereafter,it
+Thetimecomplexityofsolvingtheeigen-decomposition takes O(Nk2t) time to perform the k-means discretization.
+problem in Eq. (9) is O(p3). Due to the sparsity of B(m), Thus,thetimecomplexityoftheoverallconsensusfunction
+it takes O(NK) time to compute h(m) and obtain each withtheunifiedbipartitegraphisO(N(k2t+M2+Mk)+
+eigenvector {y(m)}k(m) from {u(m)}k i (m) . Then, the k(m) k c 3),andthespacecomplexityisO(N(k+M)).
+i i=1 i i=1
+eigenvectors will be stacked as a matrix with each row
+treating as a new feature vector, upon which the k-means 3.6 ComplexityAnalysis
+discretization can be performed to obtain the m-th base
+In the following, we will analyze the time and space com-
+clustering with O(N(k(m))2t) time. Since k(m) and k are
+plexityoftheproposedFastMICEapproach.
+generallyatsimilarscales,thetimecomplexityofgenerating
+the base clustering from a view-sharing bipartite graph is 3.6.1 TimeComplexity
+O(N(k2t+K2 +Kk)+p3), and the space complexity is
+This section analyzes the time complexity of FastMICE.
+O(N(k+K)).
+The generation of random view groups in Section3.2 takes
+O(MV)time.ThenittakesO(Np1/2V1/2)timetoconstruct
+3.5 Late-StageConsensusFunction a view-sharing bipartite graph in each view group, and to-
+Bypartitioningtheview-sharingbipartitegraphofthem-th tallyO(NMp1/2V1/2)timetoconstructtheview-sharingbi-
+viewgroup,weobtainabaseclusteringwithk(m) clusters. partitegraphsinalltheM viewgroupsinSection3.3.There-
+Then the set of base clusterings generated for the M view after,theensemblegenerationinSection3.4(toproduceM
+groupscanberepresentedas base clusterings) takes O(NM(k2t + K2 + Kk) + Mp3)
+time. Finally, the consensus function in Section 3.5 takes
+Π={π(1),π(2),··· ,π(M)}, (12) O(N(k2t+M2+Mk)+k
+c
+3)time.
+========== PAGE 8 ==========
+8
+TABLE2
+Descriptionofthebenchmarkdatasets.
+Dataset #Sample #View #Class Dimension
+MSRCv1 210 4 7 CM(24),GIST(512),LBP(256),GENT(254)
+Yale 165 3 15 Intensity4,096,LBP(3,304),Gabor(6,750)
+ORL 400 3 40 Intensity(4,096),LBP(3,304),Gabor(6,750)
+Movies 617 2 17 Keywords(1,878),Actors(1,398)
+BBCSport 544 2 5 View1(3,183),View2(3,203)
+General
+NH-550 550 3 5 Intensity(2,000),LBP(3,304),Gabor(6,750)
+Out-Scene 2,688 4 8 Color(432),GIST(512),HOG(256),LBP(48)
+Citeseer 3,312 2 6 Content(3,703),Citation(3,312)
+NH-4660 4,660 3 5 Intensity(2,000),LBP(3,304),Gabor(6,750)
+ALOI 10,800 4 100 Similarity(77),Haralick(13),HSV(64),RGB(125)
+NUS-WIDE 30,000 5 31 CH(64),CM(225),CORR(144),EDH(73),WT(128)
+VGGFace2-50 34,027 4 50 LBP(944),HOG(576),GIST(512),Gabor(640)
+VGGFace2-100 65,342 4 100 LBP(944),HOG(576),GIST(512),Gabor(640)
+VGGFace2-200 124,880 4 200 LBP(944),HOG(576),GIST(512),Gabor(640)
+CIFAR-10 60,000 4 10 LBP(944),HOG(576),GIST(512),Gabor(640)
+CIFAR-100 60,000 4 100 LBP(944),HOG(576),GIST(512),Gabor(640)
+Large
+YTF-10 38,654 4 10 LBP(944),HOG(576),GIST(512),Gabor(640)
+YTF-20 63,896 4 20 LBP(944),HOG(576),GIST(512),Gabor(640)
+YTF-50 126,054 4 50 LBP(944),HOG(576),GIST(512),Gabor(640)
+YTF-100 195,537 4 100 LBP(944),HOG(576),GIST(512),Gabor(640)
+YTF-200 286,006 4 200 LBP(944),HOG(576),GIST(512),Gabor(640)
+YTF-400 398,191 4 400 LBP(944),HOG(576),GIST(512),Gabor(640)
+In large-scale scenarios, the number of anchors may [22], VGGFace2-50, VGGFace2-100, VGGFace2-200, CIFAR-
+range from hundreds to thousands, which is much smaller 10, CIFAR-100, YTF-10 , YTF-20, YTF-50, YTF-100, YTF-
+than the data size N, but much larger than the number 200, and YTF-400. Note that VGGFace2-50, VGGFace2-100,
+of clusters k or the number of nearest neighbors K. With and VGGFace2-200 are three versions of the VGGFace21
+k,K,M,V (cid:28) p (cid:28) N, the overall time complexity of the dataset. CIFAR-10 and CIFAR-100 are two versions of the
+FastMICE approach can be written as O(NMp1/2V1/2), CIFAR2 dataset. And YTF-10 , YTF-20, YTF-50, YTF-100,
+whichislineartothedatasizeN. YTF-200,andYTF-400aresixversionsoftheYouTube-Faces3
+(YTF) dataset. The purpose of testing different versions
+3.6.2 SpaceComplexity (of different data sizes) of these large-scale datasets is to
+betterevaluatetheMVCalgorithmswithdifferentlevelsof
+This section analyzes the space complexity of FastMICE.
+scalability.ThedetailsofthedatasetsaregiveninTable2.
+The construction of a view-sharing bipartite graph takes
+O(N(K +V)) space, while its partitioning takes O(N(k+
+4.2 BaselineMethodsandExperimentalSettings
+K)) space. Since the base clusterings can be generated in
+Our proposed FastMICE method is experimentally com-
+a serial processing manner, the space complexity of gener-
+paredagainsttenMVCmethods,whicharelistedbelow.
+ating multiple base clusterings is still O(N(k +K +V)).
+The consensus function takes O(N(k + M)) space. Thus, • MVSC[18]:multi-viewspectralclustering.
+theoverallspacecomplexityofFastMICEisO(N(k+K + • AMGL[4]:auto-weightedmultiplegraphlearning.
+V +M)),whichisalsolineartothedatasizeN. • SwMC[42]:self-weightedmulti-viewclustering.
+• MVEC[33]:multi-viewensembleclustering.
+• M2VECkm [7]: marginalized multi-view ensemble
+4 EXPERIMENTS clusteringwithk-means
+• M2VECspec [7]: marginalized multi-view ensemble
+In this section, we evaluate the proposed FastMICE ap-
+clusteringwithspectralclustering
+proach against the state-of-the-art MVC approaches on a
+• BMVC[22]:binarymulti-viewclustering.
+varietyofgeneral-scaleandlarge-scalemulti-viewdatasets.
+• LMVSC [19]: large-scale multi-view subspace clus-
+TheexperimentsareconductedonaPCwithanInteli5-6600
+tering.
+CPUand16GBofRAM.
+• SMVSC [20]: scalable multi-view subspace cluster-
+ing.
+4.1 BenchmarkDatasets • FPMVS-CAG [21]: fast parameter-free multi-view
+subspaceclusteringwithconsensusanchorguidance.
+In the experiments, 22 real-world multi-view datasets are
+Among these baseline methods, BMVC, LMVSC,
+used,including10general-scaledatasetsand12large-scale
+SMVSC, and FPMVS-CAG are four large-scale MVC meth-
+datasets(asshowninTable2).
+Specifically, the 10 general-scale datasets are MSRCv1
+ods,MVEC,M2VECkm,andM2VECspec arethreeECbased
+[36], Yale [36], ORL [36], Movies [37], BBCSport [38], NH-
+1.www.robots.ox.ac.uk/∼vgg/data/vgg face2/
+550 [38], Out-Scene [39], Citeseer [13], NH-4660 [40], and 2.https://www.cs.toronto.edu/∼kriz/cifar.html
+ALOI [41], and the 12 large-scale datasets are NUS-WIDE 3.https://www.cs.tau.ac.il/∼wolf/ytfaces/
+========== PAGE 9 ==========
+9
+TABLE3
+AverageNMI(%)scoresover20runsbydifferentmulti-viewclusteringalgorithms.Oneachdataset,thebesttwoscoresarehighlightedinbold,
+whilethebestonein[boldandbrackets].
+Dataset MVSC AMGL SwMC MVEC M2VECkm M2VECspec BMVC LMVSC SMVSC FPMVS-CAG FastMICE
+MSRCv1 49.34±3.78 58.84±6.33 62.69±0.00 62.44±1.99 59.88±1.79 60.09±2.27 53.62±0.00 27.94±0.00 61.09±0.00 56.62±0.00 [71.04±3.77]
+Yale 64.10±3.25 61.78±2.21 66.28±0.00 64.61±1.11 48.48±9.28 50.08±3.73 27.57±0.00 61.64±0.00 61.68±0.00 49.76±0.00 [67.85±2.58]
+ORL 84.69±2.06 85.29±1.78 83.31±0.00 83.29±1.04 77.59±1.94 75.16±2.93 39.29±0.00 76.42±0.00 75.26±0.00 74.30±0.00 [87.01±1.15]
+Movies 22.85±1.50 22.72±0.88 16.75±0.00 25.03±1.15 28.27±0.42 28.19±1.12 [29.07±0.00]24.65±0.00 16.76±0.00 14.51±0.00 28.59±1.33
+BBCSport 69.29±14.02 87.32±6.91 46.93±0.00 [90.57±1.16]89.30±1.29 89.18±1.37 75.97±0.00 82.88±0.00 14.83±0.00 10.37±0.00 88.95±2.84
+NH-550 77.09±8.11 59.40±12.08 82.04±0.00 84.93±3.65 79.62±5.17 79.22±4.81 4.14±0.00 72.59±0.00 82.49±0.00 71.35±0.00 [93.17±4.99]
+OutdoorScene 23.39±14.73 44.19±3.96 43.69±0.00 48.90±0.55 47.99±0.42 47.84±0.59 53.66±0.00 45.97±0.00 51.67±0.00 53.04±0.00 [58.38±1.29]
+Citeseer 0.40±0.11 0.53±0.06 1.22±0.00 29.12±0.42 29.69±0.48 28.56±0.36 25.29±0.00 8.75±0.00 17.86±0.00 14.73±0.00 [31.71±2.03]
+NH-4660 53.98±19.66 8.19±2.82 8.77±0.00 85.01±4.17 85.05±0.38 84.11±2.91 74.13±0.00 68.06±0.00 66.64±0.00 67.15±0.00 [93.39±5.58]
+ALOI 30.48±2.14 68.07±1.72 N/A N/A N/A N/A 75.30±0.00 74.95±0.00 57.38±0.00 55.51±0.00 [83.39±0.75]
+NUS-WIDE N/A N/A N/A N/A N/A N/A [15.48±0.00]8.55±0.00 11.43±0.00 12.32±0.00 13.40±0.48
+VGGFace2-50 N/A N/A N/A N/A N/A N/A 13.64±0.00 13.62±0.00 11.16±0.00 12.33±0.00 [14.75±0.34]
+VGGFace2-100 N/A N/A N/A N/A N/A N/A 14.30±0.00 15.15±0.00 11.93±0.00 11.82±0.00 [15.71±0.29]
+VGGFace2-200 N/A N/A N/A N/A N/A N/A 14.42±0.00 15.35±0.00 11.13±0.00 9.58±0.00 [15.50±0.36]
+CIFAR-10 N/A N/A N/A N/A N/A N/A 17.51±0.00 13.54±0.00 18.37±0.00 18.41±0.00 [21.42±0.52]
+CIFAR-100 N/A N/A N/A N/A N/A N/A 15.34±0.00 14.50±0.00 13.93±0.00 13.75±0.00 [18.37±0.34]
+YTF-10 N/A N/A N/A N/A N/A N/A 79.80±0.00 71.70±0.00 77.91±0.00 76.86±0.00 [81.69±2.72]
+YTF-20 N/A N/A N/A N/A N/A N/A 74.17±0.00 75.06±0.00 79.81±0.00 77.82±0.00 [80.03±1.73]
+YTF-50 N/A N/A N/A N/A N/A N/A 82.29±0.00 80.92±0.00 80.59±0.00 79.59±0.00 [83.15±0.78]
+YTF-100 N/A N/A N/A N/A N/A N/A 82.97±0.00 79.62±0.00 75.97±0.00 67.27±0.00 [83.09±0.69]
+YTF-200 N/A N/A N/A N/A N/A N/A N/A 79.05±0.00 70.64±0.00 65.10±0.00 [82.01±0.23]
+YTF-400 N/A N/A N/A N/A N/A N/A N/A N/A N/A N/A [79.81±0.25]
+AverageRank 6.55 6.27 6.14 4.77 5.32 5.68 4.41 4.95 4.77 5.82 1.23
+*NotethatN/Aindicatestheout-of-memoryerror.
+TABLE4
+AverageARI(%)scoresover20runsbydifferentmulti-viewclusteringalgorithms.Oneachdataset,thebesttwoscoresarehighlightedinbold,
+whilethebestonein[boldandbrackets].
+Dataset MVSC AMGL SwMC MVEC M2VECkm M2VECspec BMVC LMVSC SMVSC FPMVS-CAG FastMICE
+MSRCv1 37.89±4.62 46.27±9.59 52.37±0.00 54.81±2.44 49.90±2.06 49.93±2.36 42.16±0.00 14.82±0.00 50.18±0.00 43.31±0.00 [65.49±5.21]
+Yale 40.15±5.28 34.35±4.13 44.82±0.00 42.67±1.60 20.39±9.86 23.60±4.62 1.77±0.00 37.25±0.00 37.56±0.00 25.30±0.00 [46.65±3.90]
+ORL 56.95±6.96 51.86±6.76 41.39±0.00 50.26±4.93 33.40±7.19 35.11±5.33 0.61±0.00 41.68±0.00 42.39±0.00 39.99±0.00 [65.16±2.76]
+Movies 5.80±1.23 5.89±1.20 1.86±0.00 10.44±0.65 10.10±0.53 9.91±0.67 [13.30±0.00]8.33±0.00 4.89±0.00 2.19±0.00 12.36±1.52
+BBCSport 67.10±18.72 89.82±10.05 37.39±0.00 [91.71±1.06]90.49±1.05 90.51±1.11 69.88±0.00 87.39±0.00 6.01±0.00 10.28±0.00 91.04±3.36
+NH-550 74.52±9.88 53.80±15.83 84.30±0.00 80.35±8.34 74.71±9.44 74.73±8.71 2.66±0.00 73.18±0.00 83.95±0.00 62.25±0.00 [92.55±8.92]
+OutdoorScene 18.95±12.56 33.84±3.90 33.82±0.00 41.01±0.88 38.55±0.63 38.19±0.96 42.94±0.00 38.04±0.00 42.91±0.00 43.72±0.00 [49.79±1.95]
+Citeseer 0.06±0.05 0.09±0.03 0.10±0.00 25.34±0.70 26.69±0.60 24.27±0.71 24.61±0.00 1.15±0.00 14.86±0.00 11.74±0.00 [31.18±2.26]
+NH-4660 48.17±23.18 2.76±2.15 2.88±0.00 83.05±5.29 82.23±0.46 81.26±4.20 68.54±0.00 62.11±0.00 61.11±0.00 60.93±0.00 [92.58±7.71]
+ALOI 5.97±1.23 11.69±2.23 N/A N/A N/A N/A 42.71±0.00 44.95±0.00 16.98±0.00 16.07±0.00 [66.40±1.50]
+NUS-WIDE N/A N/A N/A N/A N/A N/A 6.17±0.00 2.40±0.00 5.31±0.00 [6.39±0.00] 5.07±0.41
+VGGFace2-50 N/A N/A N/A N/A N/A N/A 3.68±0.00 3.35±0.00 2.70±0.00 3.21±0.00 [4.32±0.15]
+VGGFace2-100 N/A N/A N/A N/A N/A N/A 2.00±0.00 2.46±0.00 1.98±0.00 2.06±0.00 [2.47±0.09]
+VGGFace2-200 N/A N/A N/A N/A N/A N/A 1.06±0.00 1.28±0.00 0.92±0.00 0.86±0.00 [1.29±0.05]
+CIFAR-10 N/A N/A N/A N/A N/A N/A 10.95±0.00 8.09±0.00 12.56±0.00 12.63±0.00 [13.56±0.49]
+CIFAR-100 N/A N/A N/A N/A N/A N/A 3.39±0.00 2.14±0.00 3.22±0.00 3.04±0.00 [3.55±0.14]
+YTF-10 N/A N/A N/A N/A N/A N/A 69.92±0.00 56.96±0.00 66.04±0.00 65.04±0.00 [70.79±5.57]
+YTF-20 N/A N/A N/A N/A N/A N/A 52.56±0.00 56.35±0.00 [66.02±0.00]61.50±0.00 63.50±4.48
+YTF-50 N/A N/A N/A N/A N/A N/A 60.32±0.00 56.97±0.00 60.10±0.00 58.05±0.00 [61.24±2.34]
+YTF-100 N/A N/A N/A N/A N/A N/A 58.51±0.00 52.22±0.00 48.48±0.00 24.21±0.00 [60.00±2.27]
+YTF-200 N/A N/A N/A N/A N/A N/A N/A 49.30±0.00 35.82±0.00 19.43±0.00 [56.83±0.95]
+YTF-400 N/A N/A N/A N/A N/A N/A N/A N/A N/A N/A [51.49±1.14]
+AverageRank 6.55 6.45 6.27 4.64 5.73 5.77 4.55 5.00 4.41 5.27 1.27
+*NotethatN/Aindicatestheout-of-memoryerror.
+MVC methods, and AMGL, SwMC, and FPMVS-CAG are andM2VECspec,ifN >10,000,thetuningwillbeconducted
+three tuning-free MVC methods. For the baseline methods on a random subset of 10,000 samples. For M2VECkm and
+as well as the proposed method, if the distance metric can M2VECspec, whose computational costs rapidly increase
+becustomized,thenthecosinedistancewillbeadoptedfor with larger data sizes, if N > 1,000, the tuning will be
+the document datasets, such as Movies, BBCSport, and Cite- conductedonarandomsubsetof1,000samples.
+seer. Otherwise, their suggested distance (mostly Euclidean Note that the proposed FastMICE method does not
+distance)willbeadopted. require dataset-specific tuning. Though there exist several
+For each of the baseline methods, if the dataset-specific parametersinFastMICE,yettheseparameterscansafelybe
+tuning is needed, then each of its hyperparameters will set to some common values (or randomized in some com-
+be tuned in the range of {10−5,10−4,··· ,105}, unless the monranges)acrossvariousdatasets.Specifically,thefeature
+tuningrangeisspecificallysuggestedbythecorresponding sampling ratio τ v (m) for each view member is randomized
+paper.Toavoidtheexpensiveorevenunaffordablecompu- in [0.2,0.8]. The number of clusters k(m) in each base
+tationalcostsofhyperparameter-tuningontheentirelarge- clustering is randomized in [k,2k], where k is the desired
+scaledatasets,forallthebaselinemethodsexceptM2VECkm number of clusters in the final clustering. Besides these
+========== PAGE 10 ==========
+10
+TABLE5
+AverageACC(%)scoresover20runsbydifferentmulti-viewclusteringalgorithms.Oneachdataset,thebesttwoscoresarehighlightedinbold,
+whilethebestonein[boldandbrackets].
+Dataset MVSC AMGL SwMC MVEC M2VECkm M2VECspec BMVC LMVSC SMVSC FPMVS-CAG FastMICE
+MSRCv1 56.98±5.33 64.90±8.10 70.48±0.00 70.81±1.75 67.81±2.22 67.90±2.21 64.76±0.00 36.67±0.00 67.14±0.00 60.00±0.00 [79.64±5.18]
+Yale 59.03±4.26 60.12±3.74 61.21±0.00 62.21±1.79 45.18±8.23 44.03±3.86 22.42±0.00 55.15±0.00 56.97±0.00 44.24±0.00 [64.21±3.69]
+ORL 72.36±3.81 72.61±2.25 70.75±0.00 68.60±1.43 57.55±2.38 56.45±4.81 16.75±0.00 57.00±0.00 56.25±0.00 56.00±0.00 [73.05±2.63]
+Movies 25.19±1.31 26.17±1.39 20.91±0.00 27.07±0.83 27.49±0.75 27.78±0.98 [29.34±0.00]26.74±0.00 21.39±0.00 17.02±0.00 28.77±2.06
+BBCSport 77.67±12.79 94.43±7.15 62.87±0.00 [96.96±0.41]96.50±0.41 96.50±0.43 75.74±0.00 94.67±0.00 32.35±0.00 40.63±0.00 95.15±5.54
+NH-550 81.20±5.86 67.94±11.39 87.82±0.00 89.95±4.43 84.43±9.12 84.55±8.81 27.27±0.00 80.73±0.00 91.45±0.00 70.55±0.00 [93.98±9.26]
+OutdoorScene 31.82±10.36 49.91±5.12 45.46±0.00 62.55±0.92 59.58±0.50 59.69±1.17 63.62±0.00 59.86±0.00 63.32±0.00 63.58±0.00 [69.85±3.57]
+Citeseer 21.24±0.17 21.48±0.06 21.62±0.00 55.57±0.48 56.20±0.42 54.84±0.47 54.41±0.00 29.35±0.00 41.94±0.00 37.53±0.00 [59.32±1.60]
+NH-4660 62.93±14.53 36.29±1.84 33.88±0.00 88.09±4.27 86.00±1.43 85.70±2.74 85.94±0.00 73.76±0.00 71.61±0.00 71.31±0.00 [94.38±7.13]
+ALOI 12.36±0.83 60.00±2.06 N/A N/A N/A N/A 60.39±0.00 56.61±0.00 34.30±0.00 31.53±0.00 [75.62±1.58]
+NUS-WIDE N/A N/A N/A N/A N/A N/A 14.32±0.00 12.06±0.00 17.75±0.00 [19.41±0.00] 14.44±0.58
+VGGFace2-50 N/A N/A N/A N/A N/A N/A 11.86±0.00 11.55±0.00 9.83±0.00 10.74±0.00 [12.65±0.26]
+VGGFace2-100 N/A N/A N/A N/A N/A N/A 7.37±0.00 [8.46±0.00]6.56±0.00 7.21±0.00 8.09±0.26
+VGGFace2-200 N/A N/A N/A N/A N/A N/A 4.68±0.00 [5.14±0.00]4.16±0.00 4.22±0.00 5.08±0.16
+CIFAR-10 N/A N/A N/A N/A N/A N/A 28.03±0.00 25.81±0.00 29.20±0.00 29.55±0.00 [33.28±1.24]
+CIFAR-100 N/A N/A N/A N/A N/A N/A 8.95±0.00 7.96±0.00 8.14±0.00 9.06±0.00 [10.31±0.26]
+YTF-10 N/A N/A N/A N/A N/A N/A [78.62±0.00]69.32±0.00 73.81±0.00 71.49±0.00 76.74±4.39
+YTF-20 N/A N/A N/A N/A N/A N/A 60.79±0.00 63.88±0.00 [74.79±0.00]68.87±0.00 71.47±3.78
+YTF-50 N/A N/A N/A N/A N/A N/A [70.06±0.00]69.49±0.00 67.44±0.00 63.73±0.00 69.21±2.30
+YTF-100 N/A N/A N/A N/A N/A N/A 65.67±0.00 60.71±0.00 59.47±0.00 53.49±0.00 [66.83±1.67]
+YTF-200 N/A N/A N/A N/A N/A N/A N/A 55.00±0.00 52.88±0.00 50.45±0.00 [62.79±0.86]
+YTF-400 N/A N/A N/A N/A N/A N/A N/A N/A N/A N/A [56.40±0.82]
+AverageRank 6.59 6.14 6.27 4.68 5.41 5.64 4.45 4.82 4.82 5.55 1.55
+*NotethatN/Aindicatestheout-of-memoryerror.
+TABLE6
+AveragePUR(%)scoresover20runsbydifferentmulti-viewclusteringalgorithms.Oneachdataset,thebesttwoscoresarehighlightedinbold,
+whilethebestonein[boldandbrackets].
+Dataset MVSC AMGL SwMC MVEC M2VECkm M2VECspec BMVC LMVSC SMVSC FPMVS-CAG FastMICE
+MSRCv1 59.31±5.06 68.10±7.17 73.33±0.00 74.29±1.96 71.79±2.05 71.69±2.31 66.67±0.00 40.95±0.00 69.05±0.00 62.86±0.00 [81.98±3.13]
+Yale 60.33±3.59 61.27±2.86 61.82±0.00 63.70±1.58 46.94±7.71 46.39±3.32 24.24±0.00 56.97±0.00 56.97±0.00 46.67±0.00 [65.27±3.10]
+ORL 77.05±2.47 [78.08±1.87]76.75±0.00 75.41±1.08 67.85±1.60 62.78±3.65 18.00±0.00 63.50±0.00 60.25±0.00 60.00±0.00 77.33±2.03
+Movies 28.11±1.37 28.50±1.19 23.34±0.00 30.26±0.77 30.86±0.57 31.15±1.25 [32.25±0.00]28.36±0.00 23.50±0.00 18.64±0.00 32.00±1.87
+BBCSport 81.53±9.87 94.99±5.92 64.15±0.00 [96.96±0.41]96.50±0.41 96.50±0.43 85.29±0.00 94.67±0.00 42.83±0.00 48.16±0.00 95.89±3.27
+NH-550 83.55±6.19 69.02±10.93 87.82±0.00 89.95±4.43 86.89±4.76 87.01±4.54 35.64±0.00 84.00±0.00 91.45±0.00 82.73±0.00 [96.02±4.77]
+OutdoorScene 32.03±10.40 50.47±5.32 45.57±0.00 62.80±0.32 62.00±0.47 61.77±0.47 63.62±0.00 59.86±0.00 66.00±0.00 67.08±0.00 [70.50±2.73]
+Citeseer 21.39±0.11 21.57±0.05 22.04±0.00 57.22±0.46 57.90±0.41 56.44±0.47 56.40±0.00 31.76±0.00 47.01±0.00 42.81±0.00 [61.48±1.78]
+NH-4660 65.24±13.91 37.07±2.10 37.10±0.00 88.23±3.68 87.24±0.01 86.78±1.96 85.94±0.00 81.20±0.00 78.41±0.00 78.50±0.00 [95.41±4.90]
+ALOI 13.57±0.90 63.44±1.55 N/A N/A N/A N/A 63.27±0.00 59.76±0.00 35.28±0.00 32.13±0.00 [76.98±1.35]
+NUS-WIDE N/A N/A N/A N/A N/A N/A [28.57±0.00]20.09±0.00 22.81±0.00 23.61±0.00 24.75±0.57
+VGGFace2-50 N/A N/A N/A N/A N/A N/A 12.87±0.00 12.29±0.00 10.28±0.00 11.15±0.00 [13.67±0.27]
+VGGFace2-100 N/A N/A N/A N/A N/A N/A 8.19±0.00 [9.28±0.00]6.74±0.00 7.27±0.00 9.04±0.24
+VGGFace2-200 N/A N/A N/A N/A N/A N/A 5.40±0.00 5.71±0.00 4.37±0.00 4.26±0.00 [5.79±0.18]
+CIFAR-10 N/A N/A N/A N/A N/A N/A 30.55±0.00 27.48±0.00 32.40±0.00 32.85±0.00 [35.28±0.73]
+CIFAR-100 N/A N/A N/A N/A N/A N/A 10.05±0.00 9.37±0.00 8.64±0.00 9.45±0.00 [11.71±0.26]
+YTF-10 N/A N/A N/A N/A N/A N/A 81.40±0.00 73.09±0.00 78.89±0.00 76.22±0.00 [81.95±3.03]
+YTF-20 N/A N/A N/A N/A N/A N/A 69.33±0.00 72.33±0.00 [77.71±0.00]75.06±0.00 77.08±2.61
+YTF-50 N/A N/A N/A N/A N/A N/A [75.37±0.00]73.61±0.00 70.84±0.00 66.90±0.00 75.18±1.68
+YTF-100 N/A N/A N/A N/A N/A N/A [74.76±0.00]69.37±0.00 62.21±0.00 54.76±0.00 73.59±1.43
+YTF-200 N/A N/A N/A N/A N/A N/A N/A 65.14±0.00 57.19±0.00 51.55±0.00 [70.94±0.55]
+YTF-400 N/A N/A N/A N/A N/A N/A N/A N/A N/A N/A [68.11±0.39]
+AverageRank 6.68 6.00 6.23 4.68 5.27 5.64 4.41 4.95 4.95 5.64 1.45
+*NotethatN/Aindicatestheout-of-memoryerror.
+randomizations, the number of base clusterings M = 20, results w.r.t. NMI, ARI, ACC, and PUR are reported in
+thenumberofanchorsp=min{1,000,N},andthenumber Tables3,4,5,and6,respectively.
+ofnearestneighborsK = 5areusedintheexperimentson
+AsshowninTable3,FastMICEachievesthebestperfor-
+allbenchmarkdatasets. mance w.r.t. NMI on 19 out of the 22 datasets. Though the
+To evaluate the clustering performances of different MVEC method yields a higher NMI score than FastMICE
+MVCmethods,weadoptfourwide-usedevaluationmetrics on the BBCSport dataset, yet FastMICE outperforms or
+inourexperiments,namely,normalizedmutualinformation significantly outperforms MVEC on all the other datasets.
+(NMI)[32],adjustedRandindex(ARI)[31],accuracy(ACC) In comparison with the four large-scale baseline methods,
+[38], and purity (PUR) [38]. Larger values of these metrics namely, BMVC, LMVSC, SMVSC, and FPMVS-CAG, our
+indicatebetterclusteringresults. FastMICEmethodoutperformsthesemethodsonallbench-
+markdatasetsexceptMoviesandNUS-WIDE.
+4.3 PerformanceComparisonandAnalysis
+Further, we report the average ranks (across the twenty
+In this section, we experimentally compare our FastMICE datasets)oftheproposedmethodandthetenbaselinemeth-
+methodagainsttenbaselineMVCmethods.Thecomparison odsinTable3.Notethat,foradataset,iffourMVCmethods
+========== PAGE 11 ==========
+11
+80
+70 60 50
+40
+10 20 30
+Ensemble size
+)%( IMN 60 40
+20
+10 20 30
+Ensemble size
+(a) MSRCv1
+)%( IMN
+90
+85 80 75
+70
+10 20 30
+Ensemble size
+(b) Yale
+)%( IMN
+30
+20 10
+0
+10 20 30
+Ensemble size
+(c) ORL
+)%( IMN
+(d) Movies
+100
+80
+60
+40
+10 20 30
+Ensemble size
+)%(
+IMN
+100
+90
+80
+70
+10 20 30
+Ensemble size
+(e) BBCSport
+)%(
+IMN
+60
+50
+40
+10 20 30
+Ensemble size
+(f) NH-550
+)%(
+IMN
+35
+30
+25
+20
+15
+10 20 30
+Ensemble size
+(g) Out-Scene
+)%(
+IMN
+(h) Citeseer
+100
+80 60
+40
+10 20 30
+Ensemble size
+)%( IMN
+90
+85 80
+75
+70
+10 20 30
+Ensemble size
+(i) NH-4660
+)%( IMN 14 12
+10
+10 20 30
+Ensemble size
+(j) ALOI
+)%( IMN 16 14
+12
+10
+10 20 30
+Ensemble size
+(k) NUS-WIDE
+)%( IMN
+(l) VGGFace2-50
+16
+14
+12 10 20 30
+Ensemble size
+)%( IMN
+16
+14 12
+10 20 30
+Ensemble size
+(m) VGGFace2-100
+)%( IMN
+25
+20
+15 10 20 30
+Ensemble size
+(n) VGGFace2-200
+)%( IMN
+20
+15
+10 10 20 30
+Ensemble size
+(o) CIFAR-10
+)%( IMN
+(p) CIFAR-100
+85
+80
+75
+10 20 30
+Ensemble size
+)%( IMN 80 75
+70 10 20 30
+Ensemble size
+(q) YTF-10
+)%( IMN
+84
+83 82
+81 10 20 30
+Ensemble size
+(r) YTF-20
+)%( IMN
+84
+82
+80
+10 20 30
+Ensemble size
+(s) YTF-50
+)%( IMN
+(t) YTF-100
+84
+82
+80
+78
+76 10 20 30 Ensemble size
+)%(
+IMN
+84
+80
+76
+72 10 20 30 Ensemble size
+(u) YTF-200
+)%(
+IMN
+70
+69
+100 200
+p
+(v) YTF-400
+FastMICE MVEC M2VEC M2VEC
+km spec
+Fig. 3. The average NMI (%) scores over 20 runs by different EC
+basedMVCalgorithmswithvaryingensemblesizesM.Notethatifan
+algorithmisnotcomputationallyfeasibleonadataset,thenitscurvewill
+notappearinthecorrespondingsub-figure.
+are computationally feasible and seven MVC methods are
+computationally infeasible due to the out-of-memory error,
+then the seven infeasible methods will equally rank in the
+fifth position on this dataset. As can be seen in Table 3,
+the proposed FastMICE method achieves an average rank
+of 1.23, which significantly outperforms the second best
+methodwithanaveragerankof4.41.
+Similar advantages of the proposed method over the
+baselinescanalsobeobservedinTables4,5,and6.Interms
+of ARI, our FastMICE method achieves the best scores on
+18 out of the 22 datasets, with an average rank of 1.27.
+In terms of ACC, our FastMICE method achieves the best
+)%( IMN
+69
+68 67
+66
+100 165
+p
+(a) MSRCv1
+)%( IMN
+90
+85
+80
+100 200 300 400
+p
+(b) Yale
+)%( IMN
+30
+28 26
+24
+200 400 600
+p
+(c) ORL
+)%( IMN
+(d) Movies
+94 92
+90
+88
+86
+84
+100200300400500
+p
+)%(
+IMN
+100
+90
+80
+70
+200 400 600
+p
+(e) BBCSport
+)%(
+IMN
+60
+55
+50
+200 60010001400
+p
+(f) NH-550
+)%(
+IMN
+35
+30
+25
+200 60010001400
+p
+(g) Out-Scene
+)%(
+IMN
+(h) Citeseer
+100
+90 80
+70
+200 60010001400
+p
+)%( IMN
+86
+84 82
+80
+78
+200 60010001400
+p
+(i) NH-4660
+)%( IMN 14 12
+10
+200 60010001400
+p
+(j) ALOI
+)%( IMN 16 14
+12
+10
+200 60010001400
+p
+(k) NUS-WIDE
+)%( IMN
+(l) VGGFace2-50
+16
+15 14
+13 200 60010001400
+p
+)%( IMN
+16
+15.5
+15 14.5
+14 200 60010001400
+p
+(m) VGGFace2-100
+)%( IMN
+25
+20 15
+200 60010001400
+p
+(n) VGGFace2-200
+)%( IMN
+20
+19
+18 17 16
+15 200 60010001400
+p
+(o) CIFAR-10
+)%( IMN
+(p) CIFAR-100
+85
+80
+75 200 60010001400
+p
+)%( IMN
+85
+80 75
+70 200 60010001400
+p
+(q) YTF-10
+)%( IMN
+84
+82
+80
+200 60010001400
+p
+(r) YTF-20
+)%( IMN
+84
+82 80
+78
+200 60010001400
+p
+(s) YTF-50
+)%( IMN
+(t) YTF-100
+85
+80
+75 200 60010001400 p
+)%(
+IMN
+82
+80
+78
+76
+200 60010001400 p
+(u) YTF-200
+)%(
+IMN
+(v) YTF-400
+Fig. 4. The average NMI (%) scores over 20 runs by the proposed
+algorithmwithvaryingnumberofanchorsp.
+scores on 14 out of the 22 datasets, with an average rank
+of1.55.IntermsofPUR,ourFastMICEmethodachievesthe
+bestscoreson14outofthetwentydatasets,withanaverage
+rank of 1.45. The experimental results in Tables 3, 4, 5, and
+6 have confirmed the robust performance of our FastMICE
+methodwhencomparedwiththeotherMVCmethods.
+4.4 InfluenceofEnsembleSizeM
+In this section, we test the influence of the ensemble size
+M, which corresponds to the number of base clusterings
+and also the number of random view groups in FastMICE.
+The three EC based baseline methods, namely, MVEC,
+M2VECkm,andM2VECspec,similarlyinvolvetheensemble
+sizeM,whichwillalsobetestedinthecomparison.
+The performances of FastMICE and the three baselines
+areillustratedinFig.3.NotethatthethreeECbasedbaseline
+========== PAGE 12 ==========
+12
+TABLE7
+Timecosts(inseconds)ofdifferentmulti-viewclusteringalgorithms.TuneTime:Timecostfordataset-specifichyperparametertuning.RunTime:
+Timecostforrunningthealgorithm.
+Dataset MVSC AMGL SwMC MVEC M2VECkm M2VECspec BMVC LMVSC SMVSC FP
+C
+M
+A
+V
+G
+S- FastMICE
+TuneTime 2.10 - - 226.19 8,252.72 54.95 8.65 3.75 - -
+MSRCv1
+RunTime 0.26 0.16 2.46 3.19 12.83 12.86 0.06 0.46 1.17 2.31 0.33
+TuneTime 5.07 - - 141.30 3,663.22 98.64 7.75 8.55 - -
+Yale
+RunTime 0.53 0.08 1.40 4.78 4.65 4.70 0.08 0.56 2.57 3.21 1.81
+TuneTime 27.36 - - 1,442.16 55,123.16 233.75 16.63 56.55 - -
+ORL
+RunTime 2.77 0.40 7.39 31.40 116.87 116.92 0.24 1.50 10.73 22.90 6.67
+TuneTime 13.86 - - 3,823.81 94,912.10 297.74 16.96 13.84 - -
+Movies
+RunTime 1.33 1.59 15.54 54.12 178.80 179.01 0.21 0.74 4.83 7.54 3.18
+TuneTime 18.33 - - 2,267.14 111,283.96 234.11 13.20 11.18 - -
+BBCSport
+RunTime 1.81 0.91 16.48 32.82 178.83 179.00 0.22 0.75 3.94 7.09 6.85
+TuneTime 33.17 - - 2,350.40 117,688.03 364.87 19.12 12.75 - -
+NH-550
+RunTime 3.23 1.53 22.92 36.27 208.96 209.08 0.46 1.78 4.10 7.98 6.38
+TuneTime 92.35 - - 218,154.40 1,490,922.44 1,857.73 79.59 47.82 - -
+Out-Scene
+RunTime 9.20 53.79 1,644.44 4,495.78 34,118.99 34,140.06 1.31 4.97 14.63 29.12 4.93
+TuneTime 179.54 - - 37,1374.01 1,131,867.93 2,209.50 117.07 66.03 - -
+Citeseer
+RunTime 17.50 191.80 816.35 7,984.33 46,788.20 46,826.12 1.25 8.10 21.41 42.38 28.26
+TuneTime 522.87 - - 1,256,609.02 1,418,874.08 3,962.23 249.21 103.99 - -
+NH-4660
+RunTime 52.98 388.50 5,709.74 19,621.66 142,392.16 142,472.40 2.20 23.75 33.95 66.69 27.60
+TuneTime 2,073.97 - N/A N/A N/A 5,822.19 286.58 1,355.84 - -
+ALOI
+RunTime 205.71 4,760.38 N/A N/A N/A N/A 4.23 25.46 124.94 241.03 10.32
+TuneTime N/A N/A N/A N/A N/A 6,478.61 375.52 267.60 - -
+NUS-WIDE
+RunTime N/A N/A N/A N/A N/A N/A 12.73 91.99 203.15 386.47 14.43
+TuneTime N/A N/A N/A N/A N/A 5,677.58 348.02 587.33 - -
+VGGFace2-50
+RunTime N/A N/A N/A N/A N/A N/A 13.34 249.97 491.59 571.76 30.69
+TuneTime N/A N/A N/A N/A N/A 5,870.30 400.46 2,181.60 - -
+VGGFace2-100
+RunTime N/A N/A N/A N/A N/A N/A 26.12 663.49 3,989.61 1,788.38 62.63
+TuneTime N/A N/A N/A N/A N/A 6,334.40 853.80 9,613.44 - -
+VGGFace2-200
+RunTime N/A N/A N/A N/A N/A N/A 53.58 1,091.23 34,208.76 14,987.48 157.55
+TuneTime N/A N/A N/A N/A N/A 5,930.36 388.57 200.48 - -
+CIFAR-10
+RunTime N/A N/A N/A N/A N/A N/A 22.75 303.92 376.17 719.82 47.53
+TuneTime N/A N/A N/A N/A N/A 6,649.10 681.23 2,056.21 - -
+CIFAR-100
+RunTime N/A N/A N/A N/A N/A N/A 24.00 625.90 3,569.92 1,680.07 58.84
+TuneTime N/A N/A N/A N/A N/A 5,786.88 315.67 198.01 - -
+YTF-10
+RunTime N/A N/A N/A N/A N/A N/A 13.74 198.22 258.70 460.84 23.53
+TuneTime N/A N/A N/A N/A N/A 5,537.66 335.58 236.48 - -
+YTF-20
+RunTime N/A N/A N/A N/A N/A N/A 22.69 324.86 591.16 831.06 35.05
+TuneTime N/A N/A N/A N/A N/A 5,864.39 261.78 549.79 - -
+YTF-50
+RunTime N/A N/A N/A N/A N/A N/A 47.57 751.22 1,107.12 2,143.80 70.89
+TuneTime N/A N/A N/A N/A N/A 6,131.04 323.94 1,970.67 - -
+YTF-100
+RunTime N/A N/A N/A N/A N/A N/A 72.69 1,242.44 2,863.95 5,415.22 124.48
+TuneTime N/A N/A N/A N/A N/A N/A 816.28 8,587.07 - -
+YTF-200
+RunTime N/A N/A N/A N/A N/A N/A N/A 3,184.79 74,063.30 32,974.03 263.81
+TuneTime N/A N/A N/A N/A N/A N/A N/A N/A N/A -
+YTF-400
+RunTime N/A N/A N/A N/A N/A N/A N/A N/A N/A N/A 652.05
+*NotethatN/Aindicatestheout-of-memoryerror,andthesymbol“-”indicatesthatnodataset-specifictuningisneeded.
+**If the dataset-specific tuning is needed, the hyperparameters will be tuned in {10−5,10−4,···,105}, unless the tuning range is specifically given by the
+correspondingpaper.
+***ForthebaselinemethodsexceptM2VECkmandM2VECspec,ifN >10,000,thetuning(ifneeded)willbeconductedonarandomsubsetof10,000samples.For
+M2VECkmandM2VECspec,ifN >1,000,thetuningwillbeconductedonarandomsubsetof1,000samples.
+****ThedifferencebetweenM2VECkmandM2VECspecliesinthelaststep,whereeitherk-meansorspectralclusteringisused.Thuswetunethemtogether.
+methodsarenotcomputationallyfeasiblefordatasetslarger datasets,especiallyonthelarge-scaleonessuchasYTF-200
+than NH-4660, so their curves will be absent in the corre- andYTF-400,probablyduetothefactthatalargernumber
+spondingsub-figures.AsshowninFig.3,theproposedFast- of anchors may better reflect the overall structure of the
+MICE method yields consistently high-quality clustering data. As the number of anchors cannot exceed the number
+performancewithvaryingensemblesizes.Whencompared oforiginalsamples,inourexperiments,weusethenumber
+withtheotherECbasedmethods,FastMICEachievesover- ofanchorsp=min{1000,N}onallbenchmarkdatasets.
+allbetterperformancethanthebaselinesonthebenchmark
+datasets. Empirically, a relatively larger ensemble size is 4.6 InfluenceofNumberofNearestNeighborsK
+beneficial. In our experiments, we use the ensemble size
+Inthissection,wetesttheinfluenceofthenumberofnearest
+M =20onallbenchmarkdatasets.
+neighbors K in the FastMICE method, which corresponds
+to the number of (nearest) anchors that are linked to each
+4.5 InfluenceofNumberofAnchorsp
+data sample. Specifically, we illustrate the performance of
+In this section, we test the influence of the number of an- the proposed FastMICE method as the number of nearest
+chorspintheFastMICEmethod.AscanbeseeninFig.4,the neighbors goes from 1 to 10 in Fig. 5. As shown in Fig. 5,
+proposed FastMICE method shows consistent performance a moderate value of K can often be beneficial on most of
+asthenumberofanchorsgoesfrom100to1400.Empirically, thebenchmarkdatasets.Empirically,itissuggestedthatthe
+alargernumberofanchorscanbebeneficialonmostofthe numberofnearestneighborsbesetintherangeof[4,8].In
+========== PAGE 13 ==========
+13
+80
+70
+60
+50
+2 4 6 8 10
+K
+)%(
+IMN
+80
+70
+60
+50
+2 4 6 8 10
+K
+(a) MSRCv1
+)%(
+IMN
+95
+90 85
+80 75
+70
+2 4 6 8 10
+K
+(b) Yale
+)%(
+IMN
+40
+30
+20 10
+0
+2 4 6 8 10
+K
+(c) ORL
+)%(
+IMN
+(d) Movies
+100
+80 60
+40
+20
+2 4 6 8 10
+K
+)%( IMN
+100
+80 60 40
+20
+2 4 6 8 10
+K
+(e) BBCSport
+)%( IMN 60 55
+50
+2 4 6 8 10
+K
+(f) NH-550
+)%( IMN 40 30 20
+10
+0
+2 4 6 8 10
+K
+(g) Out-Scene
+)%( IMN
+(h) Citeseer
+100
+80
+60
+40
+20
+2 4 6 8 10
+K
+)%(
+IMN
+85
+80
+75
+2 4 6 8 10
+K
+(i) NH-4660
+)%(
+IMN
+16
+14
+12 10
+8
+2 4 6 8 10
+K
+(j) ALOI
+)%(
+IMN
+16
+15
+14 13
+12
+2 4 6 8 10
+K
+(k) NUS-WIDE
+)%(
+IMN
+(l) VGGFace2-50
+17
+16
+15
+14
+13
+2 4 6 8 10 K
+)%(
+IMN
+16
+15
+14
+13
+2 4 6 8 10 K
+(m) VGGFace2-100
+)%(
+IMN
+25
+20
+15
+2 4 6 8 10 K
+(n) VGGFace2-200
+)%(
+IMN
+20
+18
+16
+2 4 6 8 10 K
+(o) CIFAR-10
+)%(
+IMN
+(p) CIFAR-100
+84
+82
+80
+78
+2 4 6 8 10
+K
+)%(
+IMN
+85 80
+75
+70
+2 4 6 8 10
+K (q) YTF-10
+)%(
+IMN
+84
+82
+80
+2 4 6 8 10
+K (r) YTF-20
+)%(
+IMN
+84
+82
+80
+2 4 6 8 10
+K (s) YTF-50
+)%(
+IMN
+(t) YTF-100
+83
+82
+81
+80
+79
+2 4 6 8 10
+K
+)%(
+IMN
+80
+79
+78
+2 4 6 8 10
+K
+(u) YTF-200
+)%(
+IMN
+80
+60
+40 20
+0
+(v) YTF-400
+Fig. 5. The average NMI (%) scores over 20 runs by the proposed
+algorithmwithvaryingnumberofnearestneighborsK.
+our experiments, we use the number of nearest neighbors
+K =5onallbenchmarkdatasets.
+4.7 InfluenceofRandomViewGroups
+In this section, we test the influence of the random view
+groups in our framework. As discussed in Section 3.2, the
+previousearlyfusionmethodscanberegardedasaspecial
+instance of our view group formation with all views in a
+single group, while the late fusion methods can also be
+regardedasaspecialinstanceofourviewgroupformation
+withasingleviewineachgroup.Inthissection,wecompare
+our FastMICE method using random view groups against
+using a single view in each group and using all views
+in a group. As shown in Fig. 6, the use of random view
+groups leads to substantial improvements on most of the
+datasets. Though the use of all views in a group leads to
+)%(
+IMN
+70
+65
+60
+(a) MSRCv1
+)%(
+IMN
+85
+80
+75
+(b) Yale
+)%(
+IMN
+30
+20
+10
+0
+(c) ORL
+)%(
+IMN
+(d) Movies
+100
+50
+0
+)%( IMN
+100
+50
+0
+(e) BBCSport
+)%( IMN
+60
+55 50 45
+40
+(f) NH-550
+)%( IMN
+30
+20 10
+0
+(g) Out-Scene
+)%( IMN
+(h) Citeseer
+100
+50
+0
+)%(
+IMN
+85
+80
+75
+70
+(i) NH-4660
+)%(
+IMN
+14
+12
+10
+8
+(j) ALOI
+)%(
+IMN
+15
+10
+5
+(k) NUS-WIDE
+)%(
+IMN
+(l) VGGFace2-50
+15
+10
+5
+)%(
+IMN
+16
+12
+8
+(m) VGGFace2-100
+)%(
+IMN
+20
+15
+10
+(n) VGGFace2-200
+)%(
+IMN
+20
+15
+10
+5
+(o) CIFAR-10
+)%(
+IMN
+(p) CIFAR-100
+80
+75 70
+65
+)%(
+IMN
+80
+75
+70
+(q) YTF-10
+)%(
+IMN
+84
+80
+76
+(r) YTF-20
+)%(
+IMN
+85
+80
+75
+70
+(s) YTF-50
+)%(
+IMN
+(t) YTF-100
+80
+75
+70
+)%(
+IMN
+80
+75
+70
+65
+60
+(u) YTF-200
+)%(
+IMN
+(v) YTF-400
+Random View Group Single View in Each Group All Views in a Group
+Fig.6.Thecomparison(w.r.t.NMI(%))oftheproposedalgorithmusing
+randomviewgroupsagainsttreatingeachsingleviewasagroupand
+treatingallviewsasagroup.
+comparableperformancetotheuseofrandomviewgroups
+on the Yale dataset, yet on most of the other datasets the
+FastMICE method using random view groups outperforms
+orsignificantlyoutperformsthevariantsusingasingleview
+in each group or using all views in a group, which verifies
+thebenefitsbroughtinbytherandomviewgroups.
+4.8 ExecutionTime
+In this section, we evaluate the time costs of the FastMICE
+method and the other MVC methods on the benchmark
+datasets. Note that for the proposed FastMICE method, no
+dataset-specific hyperparameter-tuning is needed. For the
+baseline methods, if the dataset-specific hyperparameter-
+tuningisrequired,thenthetimecostsoftuningandrunning
+willberespectivelyreported.
+As shown in Table 7, more than half of the baseline
+methods cannot go beyond the ALOI dataset due to the
+========== PAGE 14 ==========
+14
+computational complexity bottleneck. Though the large- Natural Science Foundation of Guangdong Province
+scalebaselinemethods,includingBMVC,LMVSC,SMVSC, (2021A1515012203), and the Science and Technology Pro-
+and FPMVS-CAG, have shown their scalability for some gramofGuangzhou,China(202201010314).
+largerdatasets,yettheystillencounterheavycomputational
+burdensoreventheout-of-memoryerrorwhentheyprocess
+REFERENCES
+the YTF-200 or YTF-400 datasets. Remarkably, on the YTF-
+200 dataset with 286,006 samples, our FastMICE method [1] A. K. Jain, “Data clustering: 50 years beyond k-means,” Pattern
+only consumes 263.81 seconds of running time, while the RecognitionLetters,vol.31,no.8,pp.651–666,2010.
+[2] G. Chao, S. Sun, and J. Bi, “A survey on multiview clustering,”
+LMVSC, SMVSC, and FPMVS-CAG methods respectively
+IEEETransactionsonArtificialIntelligence,vol.2,no.2,pp.146–168,
+consume3,184.79seconds,74,063.30seconds,and32,974.03
+2021.
+seconds of running times. In terms of the YTF-400 dataset [3] R. Xia, Y. Pan, L. Du, and J. Yin, “Robust multi-view spectral
+with 398,191 samples, FastMICE is the only method that is clustering via low-rank and sparse decomposition,” in Proc. of
+AAAI Conference on Artificial Intelligence (AAAI), 2014, pp. 2149–
+computationally feasible on this large-scale dataset, which
+2155.
+demonstratestheclearadvantageofourFastMICEmethod [4] F. Nie, J. Li, and X. Li, “Parameter-free auto-weighted multiple
+inscalabilityforverylarge-scaledatasets. graphlearning:Aframeworkformultiviewclusteringandsemi-
+supervisedclassification,”inProc.ofInternationalJointConference
+To summarize, as shown in Tables 3, 4, 5, 6, and 7, the
+onArtificialIntelligence(IJCAI),2016,pp.1881–1887.
+proposed FastMICE method is capable of yielding highly
+[5] Y.Liang,D.Huang,C.-D.Wang,andP.S.Yu,“Multi-viewgraph
+competitiveclusteringperformanceoverthestate-of-the-art, learningbyjointmodelingofconsistencyandinconsistency,”IEEE
+whileshowingadvantageousscalabilityonverylarge-scale TransactionsonNeuralNetworksandLearningSystems,2022.
+[6] Z.Kang,X.Zhao,C.Peng,H.Zhu,J.T.Zhou,X.Peng,W.Chen,
+multi-viewdatasets.
+andZ.Xu,“Partitionlevelmultiviewsubspaceclustering,”Neural
+Networks,vol.122,pp.279–288,2020.
+[7] Z.Tao,H.Liu,S.Li,Z.Ding,andY.Fu,“Marginalizedmultiview
+5 CONCLUSION AND FUTURE WORK ensemble clustering,” IEEE Transactions on Neural Networks and
+LearningSystems,vol.31,no.2,pp.600–611,2020.
+Inthispaper,weproposeanewlarge-scaleMVCapproach
+[8] W.Liang,S.Zhou,J.Xiong,X.Liu,S.Wang,E.Zhu,Z.Cai,and
+termed FastMICE, which is featured by its scalability (for X. Xu, “Multi-view spectral clustering with high-order optimal
+extremely large-scale datasets), superiority (in clustering neighborhood laplacian matrix,” IEEE Transactions on Knowledge
+andDataEngineering,vol.34,no.7,pp.3418–3430,2022.
+performance),andsimplicity(tobeappliedwithoutdataset-
+[9] C. Zhang, H. Fu, S. Liu, G. Liu, and X. Cao, “Low-rank tensor
+specific tuning). In particular, different from the previous constrainedmultiviewsubspaceclustering,”inProc.ofIEEEInter-
+approaches that mostly adopt some types of single-stage nationalConferenceonComputerVision(ICCV),2015,pp.1582–1590.
+fusion strategies, this paper presents a hybrid early-late [10] Y. Liang, D. Huang, and C.-D. Wang, “Consistency meets in-
+consistency:Aunifiedgraphlearningframeworkformulti-view
+fusion strategy based on the random view groups. A large
+clustering,”inProc.ofIEEEInternationalConferenceonDataMining
+number of random view groups are first formed to serve (ICDM),2019,pp.1204–1209.
+as a flexible view-organizations to investigate the view- [11] X.Liu,X.Zhu,M.Li,L.Wang,C.Tang,J.Yin,D.Shen,H.Wang,
+andW.Gao,“Latefusionincompletemulti-viewclustering,”IEEE
+wise relationships. Then, three levels of diversity, i.e., the
+Transactions on Pattern Analysis and Machine Intelligence, vol. 41,
+feature-level diversity, the anchor-level diversity, and the
+no.10,pp.2410–2423,2019.
+neighborhood-level diversity, are jointly leveraged to ex- [12] S.Wang,X.Liu,E.Zhu,C.Tang,J.Liu,J.Hu,J.Xia,andJ.Yin,
+ploretherichandversatileinformationintherandomview “Multi-view clustering via late fusion alignment maximization,”
+in Proc. of International Joint Conference on Artificial Intelligence
+groups and thereby enable the highly efficient construction
+(IJCAI),2019,pp.3778–3784.
+of the view-sharing bipartite graphs. By fast partitioning [13] X.Liu,L.Liu,Q.Liao,S.Wang,Y.Zhang,W.Tu,C.Tang,J.Liu,
+of these view-sharing bipartite graphs from different view andE.Zhu,“Onepasslatefusionmulti-viewclustering,”inProc.
+groups, a set of diversified base clusterings can be gener- of International Conference on Machine Learning (ICML), 2021, pp.
+6850–6859.
+ated, which are further formulated into a unified bipartite
+[14] Z.Li,J.Tang,andT.Mei,“Deepcollaborativeembeddingforsocial
+graphforachievingthefinalclusteringresult. image understanding,” IEEE Transactions on Pattern Analysis and
+It is noteworthy that our FastMICE approach has al- MachineIntelligence,vol.41,no.9,pp.2070–2083,2019.
+[15] X. Wang, L. Fu, Y. Zhang, Y. Wang, and Z. Li, “MMatch: Semi-
+most linear time and space complexity, and is able to
+superviseddiscriminativerepresentationlearningformulti-view
+perform robustly and accurately on various general-scale classification,” IEEE Transactions on Circuits and Systems for Video
+and large-scale datasets without requiring dataset-specific Technology,vol.32,no.9,pp.6425–6436,2022.
+hyperparameter-tuning. Extensive experimental results on [16] D.CaiandX.Chen,“Largescalespectralclusteringvialandmark-
+based sparse representation,” IEEE Transactions on Cybernetics,
+22 multi-view datasets have demonstrated the superiority
+vol.45,no.8,pp.1669–1680,2015.
+of our FastMICE approach over the state-of-the-art. In the [17] D. Huang, C.-D. Wang, J.-S. Wu, J.-H. Lai, and C.-K. Kwoh,
+future work, the concept of random view groups and the “Ultra-scalablespectralclusteringandensembleclustering,”IEEE
+TransactionsonKnowledgeandDataEngineering,vol.32,no.6,pp.
+diversification-and-fusionstrategymayalsobeinvestigated
+1212–1226,2020.
+formoreMVCtasks,suchastheincompleteMVCtask[43]
+[18] Y. Li, F. Nie, H. Huang, and J. Huang, “Large-scale multi-view
+and the deep MVC task [44], [45], so as to promote their spectralclusteringviabipartitegraph,”inProc.ofAAAIConference
+robustnesswhileensuringscalabilityforverylargedatasets. onArtificialIntelligence(AAAI),2015,pp.2750–2756.
+[19] Z.Kang,W.Zhou,Z.Zhao,J.Shao,M.Han,andZ.Xu,“Large-
+scale multi-view subspace clustering in linear time,” in Proc. of
+AAAI Conference on Artificial Intelligence (AAAI), 2020, pp. 4412–
+ACKNOWLEDGMENTS
+4419.
+This project was supported by the NSFC (61976097, [20] M. Sun, P. Zhang, S. Wang, S. Zhou, W. Tu, X. Liu, E. Zhu, and
+C. Wang, “Scalable multi-view subspace clustering with unified
+62276277 & U22A2095), the National Key Research and
+anchors,” in Proc. of ACM International Conference on Multimedia
+Development Program of China (2021YFF1201200), the (ACMMM),2021,pp.3528–3536.
+========== PAGE 15 ==========
+15
+[21] S.Wang,X.Liu,X.Zhu,P.Zhang,Y.Zhang,F.Gao,andE.Zhu, ofIEEE/CVFConferenceonComputerVisionandPatternRecognition
+“Fast parameter-free multi-view subspace clustering with con- (CVPR),2021,pp.11169–11178.
+sensus anchor guidance,” IEEE Transactions on Image Processing, [45] Y.Lin,Y.Gou,X.Liu,J.Bai,J.Lv,andX.Peng,“Dualcontrastive
+vol.31,pp.556–568,2022. prediction for incomplete multi-view representation learning,”
+[22] Z.Zhang,L.Liu,F.Shen,H.T.Shen,andL.Shao,“Binarymulti- IEEE Transactions on Pattern Analysis and Machine Intelligence, in
+viewclustering,”IEEETransactionsonPatternAnalysisandMachine press,2022.
+Intelligence,vol.41,no.7,pp.1774–1782,2019.
+[23] Y.Xie,W.Zhang,Y.Qu,L.Dai,andD.Tao,“Hyper-laplacianreg-
+ularizedmultilinearmultiviewself-representationsforclustering
+and semisupervised learning,” IEEE Transactions on Cybernetics,
+vol.50,no.2,pp.572–586,2020.
+[24] A.L.N.FredandA.K.Jain,“Combiningmultipleclusteringsus-
+ingevidenceaccumulation,”IEEETransactionsonPatternAnalysis DongHuangreceivedtheB.S.degreeincom-
+andMachineIntelligence,vol.27,no.6,pp.835–850,2005. puter science in 2009 from South China Uni-
+[25] D.Huang,C.D.Wang,andJ.H.Lai,“Locallyweightedensemble versity of Technology, Guangzhou, China. He
+clustering,” IEEE Transactions on Cybernetics, vol. 48, no. 5, pp. receivedtheM.Sc.degreeincomputerscience
+1460–1473,2018. in 2011 and the Ph.D. degree in computer sci-
+[26] A. Topchy, A. K. Jain, and W. Punch, “Clustering ensembles: encein2015,bothfromSunYat-senUniversity,
+models of consensus and weak partitions,” IEEE Transactions on Guangzhou,China.HejoinedSouthChinaAgri-
+PatternAnalysisandMachineIntelligence,vol.27,no.12,pp.1866– culturalUniversityin2015,whereheiscurrently
+1881,2005. anAssociateProfessorwiththeCollegeofMath-
+[27] D. Huang, J. Lai, and C.-D. Wang, “Ensemble clustering using ematicsandInformatics.FromJuly2017toJuly
+factorgraph,”PatternRecognition,vol.50,pp.131–142,2016. 2018,hewasavisitingfellowwiththeSchoolof
+[28] D.Huang,J.-H.Lai,andC.-D.Wang,“Robustensembleclustering ComputerScienceandEngineering,NanyangTechnologicalUniversity,
+usingprobabilitytrajectories,”IEEETransactionsonKnowledgeand Singapore. His research interests include data mining and machine
+DataEngineering,vol.28,no.5,pp.1312–1326,2016. learning. He has published more than 60 papers in refereed journals
+[29] Y. Ren, C. Domeniconi, G. Zhang, and G. Yu, “Weighted-object andconferences,suchasIEEETKDE,IEEETNNLS,IEEETCYB,IEEE
+ensembleclustering:methodsandanalysis,”KnowledgeandInfor- TSMC-S,ACMTKDD,SIGKDD,AAAI,andICDM.Hewastherecipient
+mationSystems,vol.51,no.2,pp.661–689,2017. ofthe2020ACMGuangzhouRisingStarAward.
+[30] D.Huang,C.-D.Wang,H.Peng,J.-H.Lai,andC.-K.Kwoh,“En-
+hanced ensemble clustering via fast propagation of cluster-wise
+similarities,” IEEE Transactions on Systems, Man, and Cybernetics:
+Systems,vol.51,no.1,pp.508–520,2021.
+[31] D. Huang, C.-D. Wang, J.-H. Lai, and C.-K. Kwoh, “Toward
+multidiversified ensemble clustering of high-dimensional data:
+From subspaces to metrics and beyond,” IEEE Transactions on Chang-DongWangreceivedtheB.S.degreein
+Cybernetics,vol.52,no.11,pp.12231–12244,2022. appliedmathematicsin2008,theM.Sc.degree
+[32] A. Strehl and J. Ghosh, “Cluster ensembles: A knowledge reuse incomputersciencein2010,andthePh.D.de-
+frameworkforcombiningmultiplepartitions,”JournalofMachine greeincomputersciencein2013,allfromSun
+LearningResearch,vol.3,pp.583–617,2003. Yat-sen University, Guangzhou, China. He was
+[33] Z.Tao,H.Liu,S.Li,Z.Ding,andY.Fu,“Fromensembleclustering a visiting student at the University of Illinois at
+tomulti-viewclustering,”inProc.ofInternationalJointConference ChicagofromJanuary2012toNovember2012.
+onArtificialIntelligence(IJCAI),2017,pp.2843–2849. HeiscurrentlyanAssociateProfessorwiththe
+[34] A. Y. Ng, M. I. Jordan, and Y. Weiss, “On spectral clustering: SchoolofDataandComputerScience,SunYat-
+Analysis and an algorithm,” in Advances in Neural Information sen University, Guangzhou, China. His current
+ProcessingSystems(NIPS),2002,pp.849–856. researchinterestsincludemachinelearningand
+[35] Z. Li, X.-M. Wu, and S.-F. Chang, “Segmentation using super- datamining.Hehaspublishedmorethan100scientificpapersininter-
+pixels:Abipartitegraphpartitioningapproach,”inProc.ofIEEE national journals and conferences such as IEEE TPAMI, IEEE TKDE,
+ConferenceonComputerVisionandPatternRecognition(CVPR),2012. IEEE TNNLS, IEEE TSMC-C, ACM TKDD, Pattern Recognition, KDD,
+[36] M.-S. Chen, L. Huang, C.-D. Wang, D. Huang, and J.-H. Lai, ICDMandSDM.HisICDM2010paperwontheHonorableMentionfor
+“Relaxed multi-view clustering in latent embedding space,” In- BestResearchPaperAward.Hewasawarded2015ChineseAssocia-
+formationFusion,vol.68,pp.8–21,2021. tionforArtificialIntelligence(CAAI)OutstandingDissertation.
+[37] X.XieandS.Sun,“Multi-viewsupportvectormachineswiththe
+consensus and complementarity information,” IEEE Transactions
+onKnowledgeandDataEngineering,vol.32,no.12,pp.2401–2413,
+2020.
+[38] M.-S.Chen,L.Huang,C.-D.Wang,D.Huang,andP.S.Yu,“Multi-
+viewsubspaceclusteringwithgroupingeffect,”IEEETransactions
+onCybernetics,vol.52,no.8,pp.7655–7668,2022. Jian-Huang Lai received the M.Sc. degree in
+[39] Z.Hu,F.Nie,R.Wang,andX.Li,“Multi-viewspectralclustering appliedmathematicsin1989andthePh.D.de-
+viaintegratingnonnegativeembeddingandspectralembedding,” gree in mathematics in 1999 from Sun Yat-sen
+InformationFusion,vol.55,pp.251–259,2020. University,China.HejoinedSunYat-senUniver-
+[40] X.Cao,C.Zhang,H.Fu,S.Liu,andH.Zhang,“Diversity-induced sity in 1989 as an Assistant Professor, where
+multi-view subspace clustering,” in Proc. of IEEE Conference on he is currently a Professor with the School of
+ComputerVisionandPatternRecognition(CVPR),2015,pp.586–594. Data and Computer Science. His current re-
+[41] J.-M. Geusebroek, G. J. Burghouts, and A. W. M. Smeulders, searchinterestsincludetheareasofdigitalim-
+“Theamsterdamlibraryofobjectimages,”InternationalJournalof ageprocessing,patternrecognition,multimedia
+ComputerVision,vol.61,no.1,pp.103–112,2005. communication,waveletanditsapplications.He
+[42] F.Nie,J.Li,andX.Li,“Self-weightedmultiviewclusteringwith has published more than 200 scientific papers
+multiplegraphs,”inProc.ofInternationalJointConferenceonArtifi- intheinternationaljournalsandconferencesonimageprocessingand
+cialIntelligence(IJCAI),2017,pp.2564–2570. patternrecognition,suchasIEEETPAMI,IEEETKDE,IEEETNN,IEEE
+[43] M.Yang,Y.Li,P.Hu,J.Bai,J.C.Lv,andX.Peng,“Robustmulti- TIP,IEEETSMC-B,PatternRecognition,ICCV,CVPR,IJCAI,ICDMand
+view clustering with incomplete information,” IEEE Transactions SDM.Prof.LaiservesasaStandingMemberoftheImageandGraphics
+onPatternAnalysisandMachineIntelligence,vol.41,no.1,pp.1055– Association of China, and also serves as a Standing Director of the
+1069,2023. ImageandGraphicsAssociationofGuangdong.
+[44] Y.Lin,Y.Gou,Z.Liu,B.Li,J.Lv,andX.Peng,“Completer:Incom-
+plete multi-view clustering via contrastive prediction,” in Proc.

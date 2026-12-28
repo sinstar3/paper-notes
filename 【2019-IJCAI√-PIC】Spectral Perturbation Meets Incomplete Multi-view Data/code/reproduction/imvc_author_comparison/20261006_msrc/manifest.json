@@ -1,0 +1,99 @@
+{
+  "dataset_sha256": "b73b47fc8e729b9ef492364b569f3af950bbc53d522ce588e0970f8cfbf40ea6",
+  "mask_source": "reproduction\\msrc_missing_views\\20261006_040529",
+  "cases": [
+    {
+      "case": 0,
+      "missing_ratio": 0.0,
+      "mask_seed": 0
+    },
+    {
+      "case": 1,
+      "missing_ratio": 0.1,
+      "mask_seed": 0
+    },
+    {
+      "case": 2,
+      "missing_ratio": 0.1,
+      "mask_seed": 1
+    },
+    {
+      "case": 3,
+      "missing_ratio": 0.1,
+      "mask_seed": 2
+    },
+    {
+      "case": 4,
+      "missing_ratio": 0.3,
+      "mask_seed": 0
+    },
+    {
+      "case": 5,
+      "missing_ratio": 0.3,
+      "mask_seed": 1
+    },
+    {
+      "case": 6,
+      "missing_ratio": 0.3,
+      "mask_seed": 2
+    },
+    {
+      "case": 7,
+      "missing_ratio": 0.5,
+      "mask_seed": 0
+    },
+    {
+      "case": 8,
+      "missing_ratio": 0.5,
+      "mask_seed": 1
+    },
+    {
+      "case": 9,
+      "missing_ratio": 0.5,
+      "mask_seed": 2
+    }
+  ],
+  "cluster_seeds": [
+    0,
+    1,
+    2
+  ],
+  "n_init": 20,
+  "sgc": {
+    "k": 15,
+    "alpha": 5,
+    "lambda_": 1,
+    "maxIter": 5
+  },
+  "pic": {
+    "pn": 15,
+    "beta": 0.1
+  },
+  "author_sources": {
+    "references\\sgc_imvc\\Demo_3sources.m": "cb0905120794c27b66114d141056a547da4a9f82c5cca3ae0a87fb1af42dc3c7",
+    "references\\sgc_imvc\\Demo_bbc.m": "b5f663df72757a99ce9b6bdcb81b0cd819d282b6533dd9018106cbf26c30e936",
+    "references\\sgc_imvc\\Demo_Caltech7.m": "9c5ce523c8b3530809cb44ea6c3a92733bb9a6da49a8daaf99b41e812b132edc",
+    "references\\sgc_imvc\\FusionSum.m": "268c2a53a709d0e91d6db4e1e8fc423b16aedf2b660a1d33f1cff02de1255a1c",
+    "references\\sgc_imvc\\GraphFiltering.m": "1b5bff18ea4383f02a446aa1c85aa3ad2584bffa655e5cac3f355d81165f07c7",
+    "references\\sgc_imvc\\Initialization.m": "a5a11d6b8be1c86a5512040e66ec679c48d49cbfc03262ee4a158dc996258ede",
+    "references\\sgc_imvc\\NormalizeFeature.m": "7f4c7cd215461165fce5b6185eae196f9bdc76ed64b738c10c273dda0cd37740",
+    "references\\sgc_imvc\\SGC.m": "0fd1a6866048bce984fb04821765f57eb7b96a755f029bbecacedee64a0c5e31",
+    "references\\sgc_imvc\\SimilarityGraphCompletion.m": "4a91f3391a417045331fa514aa9c161b8bd48d5075186e280581cdc5ae945353",
+    "references\\sgc_imvc\\function\\L2_distance_nan.m": "3bbb5b24c8bf59fdb46d288818584356163d9c0d92cc46d478352cd4c8e7005e",
+    "references\\sgc_imvc\\function\\SimilarityCompletionAverage.m": "151d598687a8daf73993864d33f041e68095b1ea117e0e4cba1eddadcb685b6d",
+    "references\\sgc_imvc\\function\\SimilarityGeneration.m": "d826e69087729c494a0a0fc085fa22706eae0b167be13adf3310b4e79c421631",
+    "references\\pic_author\\main_pic.m": "78feb6ab6a62fffb0b28357202f9d39e15ee3115ef29625455936cea609e01ba",
+    "references\\pic_author\\randomlyGeneratePartialData.m": "fecb7518f0f3befad3a40c39b7d043812cbb56c2609e95aa86303ff92c0db4dd",
+    "references\\pic_author\\fun\\constructS_PNG.m": "c2a32233a3da3daa49f676525c3c1b958fe8fcfb5cd6e98359b01eeccac365dd",
+    "references\\pic_author\\fun\\L2_distance_nan.m": "3bbb5b24c8bf59fdb46d288818584356163d9c0d92cc46d478352cd4c8e7005e",
+    "references\\pic_author\\fun\\PIC.m": "426047b1aaad32ab5e810f8511ae4dbfddddb78d70748b3c77b066128b32d1a3",
+    "references\\pic_author\\fun\\SCompletion.m": "e8597d86162706978268e1e811824001f7b6c49a4a9859134f25f5c3d4c9c39d"
+  },
+  "compatibility_modification": "PIC Active-set -> interior-point-convex per author source comment; original unmodified",
+  "execution_sources": {
+    "scripts/PIC_compat.m": "a68a1b783175349e937b47c037bef1832a19026e34e03d73dc5912b982926cc5",
+    "scripts/run_imvc_authors.m": "b77530bf692c3a03045b77ef7b3e7496929d69c87b09370d671bf2b7f6cbf910",
+    "scripts/summarize_imvc_comparison.py": "40902f1a069d92ecc6a4769fa7b39e1e363ab5b0c72da1be601ab8c65744b9df"
+  },
+  "verification": "40 finite real embeddings; missing columns contain NaN; PIC compatibility copy differs only in function name and QP algorithm"
+}

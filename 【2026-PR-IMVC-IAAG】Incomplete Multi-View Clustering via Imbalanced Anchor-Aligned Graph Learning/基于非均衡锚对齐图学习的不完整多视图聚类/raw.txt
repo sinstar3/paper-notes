@@ -1,0 +1,1678 @@
+
+========== PAGE 1 ==========
+Pattern Recognition 180 (2026) 114290
+Contents lists available at ScienceDirect
+PatternRecognition
+journal homepage: www.elsevier.com/locate/pr
+Incompletemulti-viewclusteringviaimbalancedanchor-alignedgraph
+learning
+Enze Jia, Xuan Chena,b, Zhikui Chena ,∗, Chuan Xiaob
+aSchool of Software Technology, Dalian University of Technology,Dalian,116620,China
+bGraduate School of Information and Science, Osaka University,Osaka,565-0871,Japan
+A R T I C L E I N F O A B S T R A C T
+Keywords: A fundamental challenge in incomplete multi-view clustering (IMVC) arises from maintaining instance-wise
+Incomplete multi-view clustering consistency under arbitrary and heterogeneous view missing patterns. Anchor graph-based algorithms for IMVC
+Imbalanced anchor graph have demonstrated considerable promise, as they facilitate adaptive inference of the underlying neighborhood
+Anchor-aligned structure from partially observed data while preserving computational efficiency. Nevertheless, contemporary
+anchor-based IMVC methods commonly depend on a predefined set of anchors to facilitate clustering, despite
+the fact that determining the optimal anchor configuration remains an unresolved hyperparameter optimization
+problem. Moreover, imposing a uniform number of anchors across all views introduces theoretical limitations,
+thereby restricting the representational capacity and flexibility of view-specific anchors. To tackle these
+issues, we present a novel framework called incomplete multi-view clustering via imbalanced anchor-aligned
+graph learning (IMVC-IAAG), which simultaneously enhances anchor quality and constructs a unified, robust
+anchor graph through three synergistic alignment strategies: low-rank structural aligning between multi-
+scale anchor sets, scale-invariant aligning across inter-view anchor graphs, and block-diagonal structure
+aligning between the intra-view anchor graphs and feature representations. This comprehensive alignment
+framework effectively captures both the intrinsic local data structure and its underlying global distribution,
+while simultaneously revealing high-order, cross-scale coherent relationships. Extensive experiments conducted
+on standard benchmark datasets consistently validate that our approach achieves state-of-the-art performance.
+1. Introduction tensor constraints to impute missing kernel elements [6]. Zhou et al.
+proposes a one-step graph-based IMVC method OGIMC that jointly
+Multi-view clustering (MVC) has become a cornerstone of unsuper- completes missing graphs, fuses them into a consensus graph with
+vised learning, offering a powerful paradigm for analyzing complex adaptive view weights, and directly produces clustering results via a
+data by integrating complementary information from multiple sources rank constraint on the Laplacian matrix [7].
+or modalities [1–3]. Its success hinges on the fundamental assumption Among the various strategies devised for IMVC, anchor-based graph
+that all data instances are fully observed across every view. However, learning has emerged as a particularly promising avenue due to its
+this assumption is frequently violated in real-world scenarios. Sensor compelling balance between computational efficiency and model ef-
+failures, data corruption, or privacy constraints often lead to incomplete
+fectiveness [8,9]. By constructing a tractable bipartite graph between
+data, where a subset of instances is missing one or more views. This
+data instances and a small set of representative anchors, these meth-
+gives rise to the significant and practical challenge of incomplete multi- ods circumvent the prohibitive (𝑛2) cost associated with full graph
+view clustering (IMVC), a field dedicated to achieving robust clustering
+construction, making them scalable to large-scale datasets. However,
+from partially observed multi-view data [4,5].
+prevailing anchor-based IMVC methods are constrained by a critical
+To alleviate IMVC problem, a series of solutions have been care-
+and often unstated oversimplification: the presumption of a uniform
+fully developed, utilizing matrix factorization, graph learning, kernel
+number of anchors across all views [10,11]. This practice is concep-
+methods, and other techniques. For example, Wu et al. propose a
+tually flawed, as different views inherently exhibit distinct statistical
+kernel-based IMVC method KOALA that handles uncoupled and incom-
+plete data by learning cross-kernel alignment and applying low-rank
+properties, data densities, and varying degrees of incompleteness. A
+∗ Corresponding author.
+E-mail addresses: jienze@mail.dlut.edu.cn (E. Ji), stone.dlut@foxmail.com (X. Chen), zkchen@mail.dlut.edu.cn (Z. Chen), chuanx@ist.osaka-u.ac.jp
+(C. Xiao).
+https://doi.org/10.1016/j.patcog.2026.114290
+Received 12 November 2025; Received in revised form 1 June 2026; Accepted 16 June 2026
+Available online 22 June 2026
+0031-3203/© 2026 Elsevier Ltd. All rights are reserved, including those for text and data mining, AI training, and similar technologies.
+========== PAGE 2 ==========
+E. Ji et al. Pattern Recognition 180 (2026) 114290
+view with significant missing information or a simpler topology may BWIC-TIMC [20] jointly optimize view recovery with representation
+be efficiently represented by fewer anchors, while a more complex or learning or consensus generation. The landscape of deep incomplete
+complete view would necessitate a richer set for accurate representa- multi-view clustering (DIMVC) is further enriched by strategies that
+tion. Imposing a fixed anchor number not only restricts the model’s address specific learning challenges. For instance, Yuan et al. intro-
+flexibility and representational capacity but also introduces an addi- duces a framework RPCIC that utilizes cross-view contrastive learning
+tional burden for hyperparameter tuning, undermining the efficiency with robust discriminative loss to handle prototype misalignment [21].
+these methods seek to achieve. Yuan et al. proposes a prototype-based method PMIMC that utilizes
+To address this fundamental limitation, we propose a novel frame- relational consistency learning combined with prototype contrastive
+work termed Incomplete Multi-view Clustering via Imbalanced Anchor- learning to address prototype-unaligned problems while recovering
+Aligned Graph Learning (IMVC-IAAG). Our work is motivated by the missing data [22].
+principle that the representational capacity of each view should be To address the scalability issue in clustering, anchor-based methods
+respected by allowing it to adaptively determine its own optimal anchor
+have gained significant traction [23–25]. These methods typically learn
+scale. The central challenge then shifts from pre-defining anchor num-
+a consensus graph from the view-specific anchor graphs, effectively
+bers to effectively integrating these imbalanced, view-specific anchor
+capturing the underlying manifold structure while remaining computa-
+tionally efficient. This strategy reduces the computational complexity
+sets into a coherent clustering structure. To this end, the IMVC-IAAG
+from (𝑛2) to (𝑛𝑘), where n is the number of instances and 𝑘 ≪
+framework simultaneously enhances anchor quality and constructs a
+𝑛 is the number of anchors. For example, Xu et al. propose ASCR,
+unified, anchor graph through three synergistic alignment strategies:
+a fast IMVC method that unifies anchor learning, adaptive similar-
+(1) low-rank structural aligning between multi-scale anchor sets, (2)
+ity graph completion, and latent embedding reconstruction in a joint
+scale-invariant aligning across inter-view anchor graphs, and (3) block-
+framework to enhance robustness and exploit high-order cross-view
+diagonal structure aligning between the intra-view anchor graphs and
+correlations [26]. Gu et al. propose an efficient IMVC method EDISON
+feature representations. This comprehensive alignment framework is
+that uses an enhanced dictionary representation (EDR) with anchor
+designed to effectively capture both the intrinsic local data structure
+graphs to infer missing data, reduce computational complexity, and
+and its underlying global distribution, while simultaneously revealing
+improve clustering performance by recovering reliable subspace repre-
+high-order, cross-scale coherent relationships.
+sentations from incomplete views [27]. Zhong et al. proposes GUITAR,
+The main contributions of this work are summarized as follows:
+a tensorized incomplete multi-view clustering method that uses anchor-
+• We propose a novel IMVC framework that liberates the model based dictionary learning to efficiently reconstruct missing data and
+learn coefficient matrices, where the anchor graphs are regularized by a
+from the rigid constraint of a uniform anchor number across
+dual manifold constraint to preserve both view-specific and cross-view
+views, enabling view-specific, imbalanced anchor learning for
+local geometric structures [28]. Gu et al. proposes CAMEL, an IMVC
+more flexible and principled representation.
+method that uses anchor-based latent embeddings with a constant-
+• We design a multi-scale, low-rank graph alignment strategy that
+degree matrix approximation to efficiently capture graph connectivity
+seamlessly integrates the imbalanced anchor graphs from dif-
+and high-order correlations, enabling scalable and post-processing-free
+ferent views into a unified and discriminative affinity matrix,
+clustering [29].
+effectively capturing high-order correlations.
+Existing anchor-based multi-view methods exhibit two critical short-
+• We conduct comprehensive experiments on nine real-world multi- comings in incomplete data settings: the inflexible assumption of uni-
+view datasets under different missing ratios. Results demonstrate form anchor counts across views and the inability of standard fusion
+that our method consistently and significantly outperforms nine techniques to handle graphs with imbalanced structures. To address
+state-of-the-art IMVC baselines, validating its superiority and ro- these issues, we propose the Imbalanced Anchor-Aligned Graph Learn-
+bustness. ing framework, which introduces view-specific anchor determination
+and a multi-scale low-rank alignment strategy. This approach effec-
+The remainder of this paper is organized as follows. Section 2
+tively integrates heterogeneous anchor graphs into a unified represen-
+reviews related work. Sections 3and4 present the details of the pro- tation, overcoming previous limitations in scalability and robustness for
+posed method and its optimization. In Section 5, we conduct extensive incomplete multi-view clustering.
+experiments. Finally, Section 6 concludes the study.
+3. The proposed model
+2. Related work
+In this section, we present a unified framework that determines
+Incomplete multi-view clustering has emerged as a critical research the optimal number of anchors for each view adaptively and employs
+direction to address the practical challenge of missing views in real- a multi-scale, low-rank alignment strategy to fuse these view-specific
+world data. Consequently, a substantial body of research has been anchors, effectively capturing both the intrinsic local structure and the
+devoted to this problem, yielding a variety of strategies [12,13]. This high-order, consistent relationships across different scales. For clarity,
+section reviews existing approaches with distinct motivations and lim- the flowchart of the proposed approach is illustrated in Fig. 1. The
+itations and elucidates the key distinctions of our approach. primary symbols and notations employed in this paper are summarized
+The IMVC paradigm seeks to enable robust unsupervised learning in Table 1.
+despite absent views. Research in IMVC has subsequently branched
+along several methodological trajectories. For instance, one prominent
+3.1. Notations and problem settings
+strand leverages matrix factorization to distill latent representations
+In this study, we assume a dataset comprising 𝑛 samples {𝑥}𝑛 ,
+that reveal shared structures from partial data [14]. Another line 𝑖 𝑖=1
+each with 𝑉 views. Each sample 𝑥 is represented as a concatenation of
+of inquiry employs kernel learning, focusing on the reconstruction 𝑖
+view-specific feature vectors:
+of a complete kernel matrix from incomplete multi-view inputs [15,
+[ ]
+16]. Concurrently, graph-based paradigms have been developed, which 𝑥 = 𝑥(1),…,𝑥(𝑣) ∈R1×𝑑, (1)
+𝑖 𝑖 𝑖
+model inter-instance relationships across views and seek to recover
+the underlying graph topology from the available data structure [17, where 𝑥( 𝑖 𝑣)∈R1×𝑑𝑣 and 𝑑= ∑𝑉 𝑣=1 𝑑 𝑣 . Due to incompleteness, each view
+18]. The imputation of missing samples for view recovery presents 𝑥(𝑣) may contain missing instances. For incomplete multi-view data, the
+𝑖
+a complementary strategy in IMVC. Several methods rely on error missing entries in 𝑥(𝑣) are represented as zero or NaN values. The goal
+𝑖
+matrices or subspace assumptions to complete data by exploiting cross- of our approach is to assign the 𝑛 samples into 𝑘 clusters by effectively
+view correlations. For instance, methods such as RMoGL [19] and integrating the information from all incomplete views 𝑥(𝑣).
+𝑖
+2
+========== PAGE 3 ==========
+E. Ji et al. Pattern Recognition 180 (2026) 114290
+Fig. 1. Overview of the proposed method.
+Table 1 where 𝐵(𝑣) ∈ R𝑛×𝑘𝑣 and 𝐴(𝑣) ∈ R𝑘𝑣×𝑑𝑣 is the anchor graph and the
+Definition of the main notations. anchor matrix of the 𝑣th view respectively. We introduce a missing
+Notations Explanations mask matrix 𝑀(𝑣)∈{0,1}𝑛𝑣×𝑛 which is a diagonal matrix where 𝑀(𝑣)=
+𝑖𝑖
+𝑉, 𝑛, 𝑘 Counts of views, total samples and clusters 1 if the 𝑖th sample is present in the 𝑣th view, and 𝑀(𝑣) =0 otherwise.
+𝑖𝑖
+𝑛 𝑣 Counts of complete samples in the 𝑣th view For the 𝑣th view, we learn the anchor graph 𝐵(𝑣) and the associated
+𝑘 𝑣 Counts of imbalanced anchors in the 𝑣th view anchor matrix 𝐴(𝑣) by minimizing the following reconstruction error
+𝑑
+𝐼
+𝑣
+, 1, 0
+T
+Id
+h
+e
+e
+n t
+d
+it
+i
+y
+m e
+m
+n
+a
+s
+t
+io
+ri
+n
+x
+a
+,
+li
+a
+t
+l
+y
+l- o
+o
+n
+f
+e
+f
+s
+e a
+m
+tu
+a
+r
+t
+e
+ri
+s
+x ,
+i n
+a l
+t
+l
+h
+-z
+e
+e r
+𝑣
+o
+t
+s
+h
+m
+vi
+a
+e
+t
+w
+rix
+for the available data:
+𝑋 𝑀 (𝑣 (𝑣 ) ) ∈ ∈ R R 𝑛 𝑛 × 𝑣 𝑑 × 𝑣 𝑛 T T h h e e s m a a m s p k le m s a m tr a ix t ri c x o r r r e e p s r p e o s n e d n i t n in g g to in th th e e 𝑣 𝑣 th th v v ie ie w w min ∑ 𝑉 ‖ ‖𝑀(𝑣)𝑋(𝑣)−𝑀(𝑣)𝐵(𝑣)𝐴(𝑣)‖ ‖ 2 ,
+𝐴(𝑣) ∈R𝑘𝑣×𝑑𝑣 The anchor matrix in the 𝑣th view 𝐵(𝑣) 𝑣=1 ‖ ‖𝐹 (3)
+𝐵
+𝐶
+(
+(
+𝑣
+𝑣
+)
+)
+∈
+∈
+R
+R
+𝑛
+𝑘
+×
+×
+𝑘
+𝑑
+𝑣
+𝑣
+T
+T
+h
+h
+e
+e
+a
+a
+n
+n
+c
+c
+h
+h
+o
+o
+r
+r
+g
+ce
+ra
+n
+p
+te
+h
+r
+i
+i
+n
+n
+t
+t
+h
+h
+e
+e
+𝑣
+𝑣
+t
+t
+h
+h
+v
+v
+i
+i
+e
+e
+w
+w
+𝑠.𝑡. 𝐵(𝑣)𝐵(𝑣)𝑇 =𝐼
+𝑛
+,𝐶(𝑣)=𝑃(𝑣)𝐴(𝑣).
+𝑃(𝑣) ∈R𝑘×𝑘𝑣 The scale projection matrix in the 𝑣th view
+To enhance both the quality and stability of the anchors, we regu-
+𝐹(𝑣) ∈R𝑛×𝑘 The scale-consistent anchor graph in the 𝑣th view
+ ∈R𝑛×𝑘×𝑉 The 3rd-order tensor larize the anchor matrices with a low-rank-aligned constraint as 𝐶(𝑣)=
+𝑃(𝑣)𝐴(𝑣), where 𝑃(𝑣)∈R𝑘×𝑘𝑣 is a projection matrix that acts as a bridge,
+connecting the anchor matrix 𝐴(𝑣) to the anchor center 𝐶(𝑣) ∈ R𝑘×𝑑𝑣.
+This constraint ensures the row spaces of all 𝐴(𝑣) are aligned to a
+3.2. Imbalanced anchor-based graph learning shared anchor structure, enabling cross-view information integration.
+This formulation enforces that the column space of each view’s anchors
+Our method aims to capture the coarse-grained global structure resides in a common anchor center of rank at most 𝑘 (the number
+within each view. Traditional multi-view anchor-based methods typ- of clusters), regardless of 𝑘 . Spectrally, this low-rank alignment reg-
+𝑣
+ically predefine a fixed number of anchors 𝑘 for all views. This is ularizes anchor matrices by suppressing noise-related smaller singular
+suboptimal because different views may have distinct data distributions values while preserving dominant directions that encode shared clus-
+and densities. To enhance flexibility, we allow the number of anchors tering structures. In imbalanced settings where 𝑘 𝑣 varies across views,
+𝑘 to be view-specific. Our approach adaptively learns a set of rep- this constraint establishes a unified representational basis, aligning
+𝑣
+resentative anchors for each view 𝑣, with a view-specific cardinality multi-scale anchors to a common center and enabling extraction of
+𝑘 . This imbalanced anchor strategy allows the model to tailor its high-order, cross-scale relationships. In addition, a row-orthogonality
+gr
+𝑣
+anularity to the intrinsic information content and distribution of each constraint is imposed on the anchor graph as
+𝐵(𝑣)𝐵(𝑣)𝑇
+= 𝐼 𝑛 , which
+view. A feature-rich view can be represented by a larger set of anchors enhances its representational capacity and non-redundancy.
+to capture fine-grained details, whereas a sparser view can be effi-
+To facilitate adaptive anchor selection across multiple views, an
+ciently summarized by fewer, preventing overfitting and computational
+anchor initialization mechanism based on HBNC [30] is introduced. In
+our implementation, HBNC is achieved in two stages: The first stage of
+redundancy.
+HBNC recursively partitions data starting from a random target, with a
+Specifically, multi-view anchor graph clustering basically follows a
+minimum cluster size of 5 and stopping when fewer than 5 samples re-
+strategy of optimization-fusion. The first step is to optimize the anchor
+main. The second stage of HBNC refines the initial partition using a cri-
+graph on each view as follows: terion function that minimizes 𝐿=𝑑̄ (𝑘) /( 𝑘(𝑛−𝑘)⋅ ( 𝑑̄ (𝑘)−𝑑̄ (𝑘) )2 ) ,
+in 𝑛2 in out
+m 𝐵( i 𝑣 n ) ∑
+𝑣
+𝑉
+=1
+‖ ‖ ‖ 𝑋(𝑣)−𝐵(𝑣)𝐴(𝑣)‖ ‖ ‖ 2 𝐹 , (2) w Th h e e r o e p 𝑑̄ t i i n m (𝑘 a ) l a s n p d l i 𝑑 t ̄ ou is t (𝑘 t ) o ar m e i n th im e m ize e a 𝐿 n . i n C tr o a n - v a e n r d g e i n n c te e r - t c e l r u m st i e n r a d te is s t a w nc h e e s n .
+3
+========== PAGE 4 ==========
+E. Ji et al. Pattern Recognition 180 (2026) 114290
+the largest cluster contains <2% of samples or the relative intra-class Integrating all stages, the final optimization problem can be explic-
+distance ratio falls below 0.5. The HBNC scheme is capable of au- itly expressed as:
+tonomously determining the optimal anchor quantity 𝑘 for each view
+and generating principled initialization values 𝐴(𝑣), ther 𝑣 eby improving min ∑ 𝑉 { ‖ ‖𝑀(𝑣)𝑋(𝑣)−𝑀(𝑣)𝐵(𝑣)𝐴(𝑣)‖ ‖ 2
+the representational fidelity of the anchor space. 𝛺 𝑣=1 ‖ ‖𝐹
++ 𝛾‖ ‖𝐹(𝑣)−𝐵(𝑣)𝑃(𝑣)𝑇‖ ‖
+3.3. Scale-aligned anchor graph learning ‖ ‖2,1
+While the first stage learns a coarse representation, the next stage + 𝛽‖ ‖ ‖ 𝑋(𝑣)𝑋(𝑣)𝑇 −𝐹(𝑣)𝑃(𝑣)𝐵(𝑣)𝑇‖ ‖ ‖ 2 𝐹 } +𝛼‖  ‖𝜔,⊛ (6)
+focuses on extracting fine-grained, sample-wise characteristics and pre- 𝑠.𝑡.
+𝐶(𝑣)=𝑃(𝑣)𝐴(𝑣),𝐵(𝑣)𝐵(𝑣)𝑇
+=𝐼 𝑛 ,
+serving the data’s geometric structure. We aim to learn a refined anchor 𝑃(𝑣)𝑃(𝑣)𝑇 =𝐼 ,𝐹(𝑣)𝑇 𝐹(𝑣)=𝐼 ,
+graph 𝐹(𝑣) ∈ R𝑛×𝑘 for each view, which should reflect the complete 𝑘 𝑘
+ =𝛹([𝐹(1),𝐹(2),…,𝐹(𝑉)]),
+intrinsic data relationships.
+A core assumption in graph-based clustering is that the clustering
+𝛺={𝐴(𝑣),𝐵(𝑣),𝐸(𝑣),𝐹(𝑣),𝑃(𝑣)},
+s
+tu
+tr
+r
+u
+e
+c
+s
+t
+,
+u
+w
+re
+h i
+s
+c
+h
+h
+o u
+is
+ld
+t y
+b
+p
+e
+i c
+c
+a
+o
+l
+n
+ly
+s is
+r
+t
+e
+e
+fl
+n
+e
+t
+c t
+w
+ed
+it h
+b y
+th
+a
+e i
+b
+n
+l
+t
+o
+r
+c
+i
+k
+n
+-
+s
+d
+ic
+ia
+g
+g
+e
+o
+o
+n
+m
+al
+e t
+p
+r
+a
+y
+t t
+o
+e
+f
+r n
+t h
+i
+e
+n
+f
+t
+e
+h
+a
+e
+- w
+gl
+h
+o
+e
+b
+r
+a
+e
+l c
+‖
+o
+
+n
+‖
+s
+𝜔
+is
+,⊛
+te n
+d
+c
+e
+y
+n o
+a
+t
+m
+es
+o n
+w
+g
+e
+v
+ig
+ie
+h
+w
+te
+s
+d
+, w
+te
+h
+n
+i
+s
+c
+o
+h
+r
+i
+n
+s
+u
+d
+c
+e
+le
+fi
+a
+n
+r
+e d
+n o
+a
+r
+s
+m
+∑
+t
+𝑟
+hat
+𝜔
+en
+⋅
+f
+𝜎
+or
+(𝐹
+ce
+)
+s
+.
+similarity matrix. Since the similarity matrix can be approximated by 𝑖=1 𝑖 𝑖
+𝑋(𝑣)𝑋(𝑣)𝑇 , we enforce the following block-diagonal structure aligned 𝜎 𝑖 (𝐹) denotes the 𝑖th singular value of the block-diagonal matrix 𝐹
+obtained by applying the discrete Fourier transform along the third
+term between the intraview anchor graphs and similarity matrix:
+dimension of , and 𝜔 are non-negative weights that assign different
+𝑖
+m 𝐵( i 𝑣 n ) ∑
+𝑣
+𝑉
+=1
+‖ ‖ ‖ 𝑋(𝑣)𝑋(𝑣)𝑇 −𝐹(𝑣)𝑃(𝑣)𝐵(𝑣)𝑇‖ ‖ ‖ 2 𝐹 , (4) i e m xt p e o n r d t s a n th ce e s t t o a n d d i a ff r e d r e te n n t so si r n n g u u c la le r ar v a n l o u r e m s. b T y h a is d a w pt e i i v g e h l t y e d p en fo a r l m iz u in la g t i t o h n e
+singular components according to their significance, thereby preserving
+𝑠.𝑡. 𝑃(𝑣)𝑃(𝑣)𝑇 =𝐼
+𝑘
+,𝐹(𝑣)𝑇 𝐹(𝑣)=𝐼
+𝑘
+,
+critical structural information while suppressing noise. From an opti-
+where 𝑃(𝑣) is a projection matrix that acts as a bridge, connecting the mization perspective, minimizing ‖  ‖𝜔,⊛ promotes low-rankness in the
+coarse anchor graph 𝐵(𝑣) to the refined anchor graph 𝐹(𝑣) ∈ R𝑛×𝑘. To tensor domain, which, under the tensor singular value decomposition
+ensure the consistency of the clustering solution, we also constrain 𝐹(𝑣) framework, is equivalent to enforcing that the view-specific anchor
+to be orthogonal. This constraint ensures that the columns of 𝐹(𝑣) form graphs share a common column space and exhibit consistent row-wise
+an orthonormal basis, maximizing the minimum pairwise angle and patterns after transformation. Furthermore, a low tubal-rank tensor im-
+thus minimizing mutual information among anchors, which eliminates plies that each frontal slice can be represented as a linear combination
+redundant information across anchors. of a few basis tensors under the t-product, thereby inducing a strong
+Our term reconstructs this similarity matrix using the learned com- structural consistency where variations across views are confined to
+ponents
+𝐹(𝑣)𝑃(𝑣)𝐵(𝑣)𝑇
+, forming a low-rank approximation of
+𝑋(𝑣)𝑋(𝑣)𝑇
+. a low-dimensional manifold. This ensures that the consensus struc-
+Under the orthogonal constraint of 𝐹(𝑣), this approximation has rank ture emerges naturally from the data-driven alignment of view-specific
+at most 𝑘. A key result is that a positive semi-definite matrix can be graphs within a unified tensor space. It extends the low-rank concept to
+factorized as the product of a matrix and its transpose, where the factor tensors, allowing it to more effectively capture high-order correlations
+matrix has orthonormal columns, the rows of that factor matrix are
+than other traditional norms.
+necessarily orthogonal. This orthogonality implies that the similarity
+matrix is block-diagonal. Thus, minimizing this reconstruction error
+while maintaining orthogonality directly promotes a block-diagonal 4. Model optimization
+structure in the learned similarity matrix. Our term does not directly
+reconstruct the data but instead reconstructs the intrinsic structural In this section, we present the optimization procedure for the pro-
+relationships within the features, which refines and unifies the anchor posed model in detail. Given that the model involves multiple vari-
+graph of all views to the same scale. This preserves the global geometric
+ables, the optimization problem is solved using an Augmented La-
+structure of the features and lays the foundation for subsequent fusion.
+grangian Multiplier (ALM) framework combined with an Alternating
+To enhance the model’s robustness against noise and outliers po-
+Direction Minimization (ADM) strategy, in which variables are updated
+tentially present in the incomplete data, We introduce a sparse error
+matrix
+𝐷(𝑣)=𝐹(𝑣)−𝐵(𝑣)𝑃(𝑣)𝑇
+and regularize it using the 𝓁 2,1 -norm. The
+iter
+B
+at
+y
+i v
+in
+el
+t
+y
+ro
+w
+du
+h
+c
+il
+i
+e
+n g
+k e
+a
+e
+u
+p
+x
+i
+i
+n
+li
+g
+a r
+t
+y
+h e
+v a
+o
+r
+t
+i
+h
+a
+e
+b
+r
+l
+s
+e s
+f
+:
+i x
+𝐸
+e
+(
+d
+𝑣)
+.
+=𝐹(𝑣)−𝐵(𝑣)𝑃(𝑣)𝑇 ,  = and
+𝓁 -norm promotes row-sparsity in 𝐷(𝑣), enhancing the robustness of
+2,1 constructing the augmented Lagrangian function, the model defined in
+the model against noise and outliers and making the model resistant to
+Eq. (6) can be reformulated as the following constrained optimization
+sample-specific corruptions. Thus, the relationship is formulated as:
+problem:
+𝑉
+𝑠 m 𝐵 .𝑡 ( i . 𝑣 n ) ∑ 𝑣 𝐵 = ( 1 𝑣) ‖ ‖ ‖ 𝐵 𝐹 (𝑣 (𝑣 ) ) 𝑇 − = 𝐵 𝐼 (𝑣 , )𝑃 𝑃 ( ( 𝑣 𝑣 ) ) 𝑇 𝑃 ‖ ‖ ‖ (𝑣 2 ) ,1 𝑇 =𝐼 , (5) m 𝛺 in ∑ 𝑣 𝑉 =1 { ‖ ‖ ‖ 𝑀(𝑣)𝑋(𝑣)−𝑀(𝑣)𝐵(𝑣)𝐴(𝑣)‖ ‖ ‖ 2 𝐹
+𝐹(𝑣)𝑇 𝐹(𝑣)=𝐼 𝑛 𝑘 . 𝑘 + 𝛾‖ ‖ ‖ 𝐸(𝑣)‖ ‖ ‖2,1 +𝛽‖ ‖ ‖ 𝑋(𝑣)𝑋(𝑣)𝑇 −𝐹(𝑣)𝑃(𝑣)𝐵(𝑣)𝑇‖ ‖ ‖ 2 𝐹
++
+𝜆‖
+‖𝐹(𝑣)−𝐵(𝑣)𝑃(𝑣)𝑇 −𝐸(𝑣)+
+𝐾(𝑣)‖
+‖
+2
+(7)
+3.4. High-order consensus learning via weighted tensor nuclear norm 2‖
+‖
+𝜆 ‖
+‖𝐹
+unif
+T
+ie
+o
+d
+in
+cl
+t
+u
+e
+s
+g
+t
+r
+e
+a
+r
+t
+i
+e
+n g
+t h
+s
+e
+tr u
+v
+c
+i
+t
+e
+u
+w
+re
+-s p
+a
+e
+n
+c
+d
+i fi
+c
+c
+a p
+r
+t
+e
+u
+f
+r
+in
+e
+e
+c
+d
+o n
+a
+s
+n
+is
+c
+t
+h
+e
+o
+n
+r
+t s
+g
+t
+r
+r
+a
+u
+p
+c
+h
+tu r
+𝐹
+a
+(
+l
+𝑣 )
+p a
+i
+t
+n
+t
+t
+e
+o
+r n
+a
+s
++ 𝜆 2 ‖ ‖ ‖ ‖ 𝐶(𝑣)−𝑃(𝑣)𝐴(𝑣)+ 𝑈 𝜆 (𝑣)‖ ‖ ‖ ‖ 2 𝐹 } +𝛼‖  ‖𝜔,⊛
+across views, we introduce a tensorized learning framework that jointly + 𝜌‖ ‖− +  ‖ ‖ 2 ,
+2‖ 𝜌‖
+models all 𝐹(𝑣) within a unified tensor representation. We stack all 𝐹(𝑣) ‖ ‖𝐹
+into a third-order tensor  ∈ R𝑛×𝑘×𝑉 to promote cross-view complete where  ∈R𝑛×𝑘×𝑉 denote the Lagrangian multipliers and 𝜌>0, 𝜆>0
+consistency based on the learned representations. serve as the penalty factors.
+4
+========== PAGE 5 ==========
+E. Ji et al. Pattern Recognition 180 (2026) 114290
+Solving variables 𝐴(𝑣): By fixing the other variables, the variable 𝐴(𝑣) Solving variables 𝑃(𝑣): By fixing the other variables, the variable 𝑃(𝑣)
+is updated by solving the following problem: is updated by solving the following problem:
+m 𝐴( i 𝑣 n ) ∑ 𝑣 𝑉 =1 ⎧ ⎪ ⎨ ⎪ ⎩ ‖ ‖ ‖ + 𝑀 𝜆 2 ‖ ‖ ‖ ‖ (𝑣 𝐶 )𝑋 (𝑣 ( ) 𝑣 − )− 𝑃 𝑀 (𝑣) ( 𝐴 𝑣) ( 𝐵 𝑣) ( + 𝑣)𝐴 𝑈 ( 𝜆 ( 𝑣 𝑣 ) ) ‖ ‖ ‖ ‖ ‖ ‖ ‖ 2 𝐹 2 𝐹 . (8) 𝑃 + (𝑣) 𝜆 𝑃 m (𝑣 ‖ ‖ i ) n 𝑇 𝐹 = ( 𝐼 𝑣 𝑐 ) ∑ 𝑣 − 𝑉 =1 𝐵 { (𝑣) 𝛽 𝑃 ‖ ‖ ‖ (𝑣 𝑋 )𝑇 (𝑣 − )𝑋 𝐸 (𝑣 (𝑣 ) ) 𝑇 + − 𝐾 𝐹 ( ( 𝑣 𝑣 ) )𝑃 ‖ ‖ 2 (𝑣)𝐵(𝑣)𝑇‖ ‖ ‖ 2 𝐹 (16)
+Solving for each 𝐴(𝑣) individually, the closed-form solution can be 2‖ ‖ 𝜆 ‖ ‖𝐹
+expressed as:
++
+𝜆‖
+‖𝐶(𝑣)−𝑃(𝑣)𝐴(𝑣)+
+𝑈(𝑣)‖
+‖
+2 }
+.
+𝐴(𝑣)=(2𝐵(𝑣)𝑇𝑀(𝑣)𝑇𝑀(𝑣)𝐵(𝑣)+𝜆𝑃(𝑣)𝑇𝑃(𝑣))−1 2‖ ‖ 𝜆 ‖ ‖𝐹
+× [ 2𝐵(𝑣)𝑇𝑀(𝑣)𝑇𝑀(𝑣)𝑋(𝑣)+𝑃(𝑣)𝑇(𝜆𝐶(𝑣)+𝑈(𝑣)) ] . (9) Solving for each 𝑃(𝑣) individually, we have
+Solving variables 𝐵(𝑣): By fixing the other variables, the variable 𝐵(𝑣) 𝑃̂(𝑣)= [ (2𝛽𝐹(𝑣)𝑇𝑋(𝑣)𝑋(𝑣)𝑇 +𝜆𝐹(𝑣)𝑇 −𝜆𝐸(𝑣)𝑇 +𝐾(𝑣)𝑇)𝐵(𝑣)
+is updated by solving the following problem: + (𝜆𝐶(𝑣)+𝑈(𝑣))𝐴(𝑣)𝑇 ] × [ (2𝛽+𝜆)𝐵(𝑣)𝑇𝐵(𝑣) (17)
+min ∑ 𝑉 { ‖ ‖𝑀(𝑣)𝑋(𝑣)−𝑀(𝑣)𝐵(𝑣)𝐴(𝑣)‖ ‖ 2 + 𝜆𝐴(𝑣)𝐴(𝑣)𝑇 ]−1.
+𝐵(𝑣)𝐵(𝑣)𝑇=𝐼𝑛𝑣=1 ‖ ‖𝐹
+The product of the left and right singular matrices obtained from
++ 𝛽‖ ‖𝑋(𝑣)𝑋(𝑣)𝑇 −𝐹(𝑣)𝑃(𝑣)𝐵(𝑣)𝑇‖ ‖ 2 (10) the SVD of 𝑃̂(𝑣) is the optimal solution for 𝑃(𝑣).
+‖ ‖𝐹
++
+𝜆‖
+‖𝐹(𝑣)−𝐵(𝑣)𝑃(𝑣)𝑇 −𝐸(𝑣)+
+𝐾(𝑣)‖
+‖
+2 }
+.
+Solving Tensor : By keeping all other variables fixed, the auxiliary
+2‖ ‖ 𝜆 ‖ ‖𝐹 tensor  is updated by solving the following subproblem:
+Solving for each 𝐵(𝑣) individually, we have: 𝜌‖ (  )‖2
+𝐵̂(𝑣)=(2𝑀(𝑣)𝑇𝑀(𝑣)𝑋(𝑣)𝐴(𝑣)𝑇 +2𝛽𝑋(𝑣)𝑋(𝑣)𝑇𝐹(𝑣)𝑃(𝑣) m  in𝛾‖  ‖𝜔,⊛ + 2 ‖ ‖ ‖  − + 𝜌 ‖ ‖ ‖ . (18)
+‖ ‖𝐹
++ 𝜆𝐹(𝑣)𝑃(𝑣)−𝜆𝐸(𝑣)𝑃(𝑣)+𝐾(𝑣)𝑃(𝑣)) (11)
+× (2𝐴(𝑣)𝐴(𝑣)𝑇 +2𝛽𝑃(𝑣)𝑇𝑃(𝑣)+𝜆𝑃(𝑣)𝑇𝑃(𝑣))−1. Algorithm 1 Optimization procedure for IMVC-IAAG
+The optimal solution for 𝐵(𝑣) is obtained by taking the product of Input: Incomplete multi-view data
+{ 𝑋(𝑣)}𝑉
+𝑣=1 , trade-off parameters 𝛼, 𝛽
+the left and right singular matrices after performing the SVD on
+𝐵̂(𝑣). and 𝛾, and cluster number 𝑘.
+Solving variables 𝐸(𝑣): By fixing the other variables, the variable 𝐸(𝑣) 1: Initialization: 𝐸(𝑣) =𝐾(𝑣) =𝑇(𝑣) =𝐽(𝑣) =0;𝐵(𝑣) =𝐹(𝑣) =1;𝐶(𝑣) =
+is updated by solving the following problem:
+𝑃(𝑣) = 𝐼; 𝜌 = 10−5, 𝜆 = 10−5, 𝜇 = 2, 𝜌
+𝑚𝑎𝑥
+= 1010, 𝜆
+𝑚𝑎𝑥
+= 1010,
+𝜖=10−3; and initialize imbalanced anchors set 𝐴(𝑣) by HBNC [30]
+m 𝐸( i 𝑣 n ) ∑ 𝑣 𝑉 =1 ⎧ ⎪ ⎨ ⎪ + 𝜆 𝛾 1 2 ‖ ‖ ‖ 𝐸 ‖ ‖ ‖ 𝐸 (𝑣) (𝑣 ‖ ‖ ‖ ) 2 − ,1 (𝐹(𝑣)−𝐵(𝑣)𝑃(𝑣)𝑇 +𝐾 𝜆 (𝑣) ) ‖ ‖ ‖ 2 . (12) 2 3 : : a w lg h o i f l o r e i r t h n 𝑣 m o = t . c 1 o t n o v e 𝑉 rg d e o d do
+⎩ ‖ ‖𝐹 4: Update 𝐴(𝑣) by solving the problem in Eq.(9);
+Denote 𝐷(𝑣) is constructed by concatenating each column of matrix 5: Update 𝐵(𝑣) by solving the problem in Eq.(11);
+𝐹(𝑣)−𝐵(𝑣)𝑃(𝑣)𝑇+𝐾(𝑣) . According to Ref. [31], we can obtain the closed 6: Compute the closed-form solution for 𝐸(𝑣) by Eq.(13);
+form as follows: 𝜆 7: Update 𝐹(𝑣) by solving the problem in Eq.(15);
+8: Update 𝑃(𝑣) by solving the problem in Eq.(17);
+𝐸 ∶ ∗ ,𝑖 = ⎧ ⎪ ⎨ ‖𝐷 ‖ ∶ 𝐷 ,𝑖 ∶ ‖ ,𝑖 2 ‖ − 2 𝜇 𝛼 𝐷 ∶,𝑖 , 𝑖𝑓 ‖𝐷 ∶,𝑖‖2 > 𝜇 𝛼, (13) 1 9 0 : : e C n o d m p fo u r te the close-form solution for  by Eq.(19);
+⎪0, for otherwise,
+11: Update Lagrangian multipliers and penalty factors by solving
+⎩
+the problem in Eq.(20);
+where 𝐷 denotes the 𝑖th column of matrix 𝐷.
+∶,𝑖 12: Check the following convergence conditions:
+S
+is
+o
+u
+lv
+p
+i
+d
+n
+a
+g
+t e
+v
+d
+a
+b
+ri
+y
+a b
+so
+le
+lv
+s
+i n
+𝐹
+g
+(𝑣
+t
+)
+h
+:
+e
+B y
+fo
+f
+l
+i
+l
+x
+o
+i
+w
+ng
+in
+t
+g
+h e
+p r
+o
+o
+t
+b
+h
+l
+e
+e
+r
+m
+v
+:
+a riables, the variable 𝐹(𝑣) 1
+1
+3
+4
+:
+: end
+‖ 
+wh
+−
+il
+
+e
+‖∞ <𝜖.
+𝐹(𝑣)𝑇 m 𝐹 i ( n 𝑣)=𝐼𝑐 ∑ 𝑣 𝑉 =1 { 𝛽‖ ‖ ‖ 𝑋(𝑣)𝑋(𝑣)𝑇 −𝐹(𝑣)𝑃(𝑣)𝐵(𝑣)𝑇‖ ‖ ‖ 2 𝐹 O [𝐹 √ u ( 𝑉 1 t ) p , u ⋯ t: , 𝐹 √ W (𝑉 𝑉 e ) ] . f ir T s h t e co S n in s g tr u u l c a t r t V h a e l u f e u s D io e n c o c m o p n o s s e i n ti s o u n s ( g S r V ap D h ) a is s s 𝐹 ubse = -
++ 𝜆
+2
+‖ ‖
+‖ ‖
+𝐹(𝑣)−𝐵(𝑣)𝑃(𝑣)𝑇 −𝐸(𝑣)+ 𝐾
+𝜆
+(𝑣)‖ ‖
+‖ ‖
+2
+𝐹
+(14) q
+ap
+u
+p
+en
+ly
+t
+i
+l
+n
+y
+g
+p
+K
+er
+-m
+fo
+e
+rm
+an
+e
+s
+d
+t o
+o n
+th
+𝐹
+e
+,
+o
+a
+b
+n
+ta
+d
+i n
+th
+ed
+e
+l
+c
+e
+l
+f
+u
+t
+s
+s
+te
+in
+ri
+g
+n
+u
+g
+l a
+l
+r
+a b
+v
+e
+e
+l
+c
+s
+t o
+a
+r
+r
+s
+e
+.
+determined by
++
+𝜌‖
+‖𝐹(𝑣)−𝐽(𝑣)+
+𝑇(𝑣)‖
+‖
+2 }
+.
+2‖ ‖ 𝜌 ‖ ‖𝐹 To solving , the optimal solution can be computed by the tensor
+Solving for each 𝐹(𝑣) individually, the optimal solution can be tubal-shrinkage operator
+reformulated as the following constrained optimization problem:
+max Tr [ 𝐹(𝑣)𝑇(2𝛽𝑋(𝑣)𝑋(𝑣)𝑇𝐵(𝑣)𝑃(𝑣)𝑇 ∗=argm  in 𝛾 𝜌‖  ‖𝜔,⊛ + 1 2 ‖  − ‖ 2 𝐹 , (19)
+𝐹(𝑣)𝑇𝐹(𝑣)=𝐼𝑐 (15)
++ 𝜆𝐵(𝑣)𝑃(𝑣)𝑇 +𝜆𝐸(𝑣)−𝐾(𝑣)+𝜌𝐽(𝑣)−𝑇(𝑣)) ] . where =+  ,  = ∗∗𝑇. A derivation of the specific solution
+𝜌
+Denote 2𝛽𝑋(𝑣)𝑋(𝑣)𝑇𝐵(𝑣)𝑃(𝑣)𝑇+𝜆𝐵(𝑣)𝑃(𝑣)𝑇+𝜆𝐸(𝑣)−𝐾(𝑣)+𝜌𝐽(𝑣)−𝑇(𝑣)= form for Eq. (19)can be found in [32].
+𝐻(𝑣), the product of the left and right singular matrices 𝑈(𝑣) and 𝑉(𝑣)𝑇,
+obtained from performing the SVD on 𝐻(𝑣), is the optimal solution for Updating Lagrangian multipliers and penalty factors: By keeping
+𝐹(𝑣). all other variables fixed, the auxiliary tensor  can be updated by the
+5
+========== PAGE 6 ==========
+E. Ji et al. Pattern Recognition 180 (2026) 114290
+following rules: 5.1. Experimental settings
+⎧  ← +𝜌(−),
+5.1.1. Datasets
+⎪
+⎪
+𝐾(𝑣)←𝐾(𝑣)+𝜆 ( 𝐹(𝑣)−𝐵(𝑣)𝑃(𝑣)𝑇 −𝐸(𝑣)) ,
+We evaluate the performance of our method alongside existing
+⎪ 𝑈(𝑣)←𝑈(𝑣)+𝜆 ( 𝐶(𝑣)−𝑃(𝑣)𝐴(𝑣)) , (20) approaches on nine multi-view datasets: 100Leaves [33], Flowers17,1
+⎨ ⎪ 𝜌∗←min { 𝜇𝜌,𝜌 max } , Caltech101-20,2 BDGP [34], Scene15 [35], CCV,3 SUNRGBD,4 Animal5
+⎪ ⎪ 𝜆∗←min { 𝜇𝜆,𝜆 max } , and NUSWIDEOBJ [36]. 100Leaves comprises 1600 samples repre-
+⎩ senting 100 distinct plant species, with each sample captured from
+where 𝜇> 1 is a constant introduced in order to accelerate the conver- three views of 64 dimensions each. Flowers17 dataset consists of 1360
+gence. The pseudocode summarizing the overall optimization process images covering 17 flower categories with 80 images per class, pro-
+is provided in Algorithm 1. viding 7 views of uniform 1360 dimensions. Caltech101-20 contains
+Complexity Analysis: The computational complexity analysis re-
+2386 samples across 20 object categories, represented by 6 views with
+veals the efficiency and scalability of the proposed framework, which
+dimensions of 48, 40, 254, 1984, 512, and 928. The BDGP(4v) genome
+dataset comprises 2500 samples from 5 categories, characterized by 4
+hinges on the coordinated operation of several solvers denoted as
+𝐴(𝑣), 𝐵(𝑣), 𝐸(𝑣), 𝐹(𝑣), 𝑃(𝑣), and . The overall time complexity is gov- views of 1000, 500, 250, and 79 dimensions. Scene15 includes 4485
+scene images from 15 classes with 3 views of 20, 59, and 40 dimensions.
+erned by the most computationally intensive operation among the
+The CCV video dataset contains 6773 samples from 20 categories,
+constituent solvers. As detailed, the complexity of individual operations
+represented by 3 views of 20 dimensions each. SUNRGBD includes
+ranges from (𝑉𝑛𝑘 𝑑 ) for basic matrix inversions and multiplica-
+𝑣 𝑣 10,335 real RGB-D images depicting indoor scenes, categorized into 45
+tions to (2𝑉𝑛𝑘log(𝑉𝑛)+𝑉2𝑘𝑛) for tensor operations involving 3-D
+clusters, with each RGB image associated with both a depth map and
+FFT/iFFT and t-SVD. The final, dominant complexity is determined
+a segmentation map of 4096 dimensions each. Animal includes 11,673
+to be (𝑉𝑛2𝑑
+𝑣
+) per iteration. Consequently, the total time complex-
+animal images distributed across 20 categories, with each sample rep-
+ity for the entire iterative algorithm scales linearly with the number resented by four views of 2689, 2000, 2001 and 2000 dimensions.
+of iterations, yielding (𝑖𝑡𝑒𝑟 × 𝑉𝑛2𝑑 𝑣 ). This analysis confirms that Finally, NUSWIDEOBJ contains 30,000 web samples that are from
+the method maintains a polynomial-time complexity, underscoring its 31 classes. Each sample is characterized by five feature views with
+computational tractability for large-scale data analysis. dimensionalities of 65, 226, 145, 74, and 129, respectively. Additional
+Convergence Analysis: Although the optimization problem in Eq. details of several datasets are presented in Table 2.
+(6) is non-convex and non-smooth, each subproblem becomes strongly To simulate partial observation settings, we vary the proportion of
+convex when the other variables are fixed, allowing us to obtain retained instances with missing rates MR = {0.1,0.3,0.5,0.7}. Specif-
+an exact closed-form solution. Algorithm 1 employs an alternating ically, in the first view, a subset of 𝑛×MR entries is systematically
+direction minimization (ADM) strategy, solving these convex subprob- removed, where n denotes the total number of entries. For the second
+lems sequentially and ensuring a monotonic decrease in the objective view, another 𝑛×MR entries are randomly removed, ensuring that no
+function. In particular, for the 𝐴(𝑣)-subproblem, Eq. (9) is a strongly entries removed in the first view are removed again. This guarantees
+convex function of A(v), which has a unique closed-form solution. that each entry remains observable in at least one view. For all remain-
+The solution process is stable and convergent. In the 𝐵(𝑣)-subproblem, ing views, a similar random removal procedure with 𝑛×MR entries is
+Eq. (11) becomes a quadratic optimization problem that can be solved
+applied.
+using SVD or the orthogonal Procrustes method under orthogonal
+constraints. It has a closed-form solution, ensuring precise convergence 5.1.2. Compared methods
+of the subproblem. In the 𝐸(𝑣)-subproblem, Eq. (13) is a group sparse We compare the proposed method against the following state-of-the-
+regularization problem, and its closed-form solution takes the form of art incomplete multi-view clustering approaches:
+soft-threshold shrinkage. The uniqueness and convergence of the solu-
+1. SIMVC-SA(ACMMM’23) [37]: This work presents a scalable
+tion are guaranteed by the convexity of the 𝓁 -norm. 𝐹(𝑣)-subproblem
+2,1 framework that achieves efficient and accurate multi-view clus-
+in Eq. (15) and 𝑃(𝑣)-subproblem in Eq. (17) can also be transformed
+tering through the joint optimization of incomplete anchor graph
+into an orthogonal Procrustes problem, which can be solved using SVD.
+construction and structure alignment across multiple views.
+This approach yields a closed-form solution, ensuring the convergence
+2. CCA-IMC(TCSVT’24) [38]: The method optimizes the aligned
+of the subproblem. In the -subproblem, Eq. (19) is solved using
+anchors in their original feature space by means of a shared
+the tensor singular value threshold (t-SVT) operator. It belongs to a
+graph structure, effectively resolving anchor mismatching and
+convex optimization problem, and the existence and uniqueness of its
+delivering enhanced clustering performance.
+solution are guaranteed by the convexity of the tensor nuclear norm. 3. SCBGL(TCSVT’24) [39]: It achieves self-completion of missing
+Consequently, the proposed algorithm is theoretically guaranteed to information by constructing a global-guided consensus anchor
+converge. matrix and leveraging both intra-view and inter-view bipartite
+graphs.
+4. DAQINT(TCYB’24) [40]: The method predefines multiple anchor
+5. Experiments
+sets for each view and utilizes adaptive weighting to approxi-
+mate the optimal number, ultimately producing bipartite graphs
+To assess the effectiveness of the proposed approach, we bench- across diverse scales.
+mark its performance against current state-of-the-art methods across
+nine real-world datasets. In addition, we perform a series of abla-
+tions, visualization, sensitivity analyses, convergence and execution 1 http://www.robots.ox.ac.uk/~vgg/data/flowers/17/.
+2 http://data.caltech.edu/records/mzrjq-6wc02.
+time comparison experiments to systematically evaluate its properties
+3 http://www.ee.columbia.edu/ln/dvmm/CCV/.
+and behavior. All experiments are conducted on a computer equipped 4 https://rgbd.cs.princeton.edu/.
+with an Intel Core U7-265K processor (3.90 GHz) and 32 GB of RAM, 5 https://github.com/wangsiwei2010/large_scale_multi-view_clustering_
+using MATLAB R2025a. datasets.
+6
+========== PAGE 7 ==========
+E. Ji et al. Pattern Recognition 180 (2026) 114290
+Table 2
+Overview of the several datasets.
+Datasets Type Samples 𝑛 Views 𝑉 Clusters 𝑘 Dimensions 𝑑 𝑣
+100Leaves Plants 1600 3 100 [64, 64, 64]
+Flowers17 Flower 1360 7 17 [1360, 1360, 1360, 1360, 1360, 1360, 1360]
+Caltech101-20 Object 2386 6 20 [48, 40, 254, 1984, 512, 928]
+BDGP Genome 2500 4 5 [1000, 500, 250, 79]
+Scene15 Scene 4485 3 15 [20, 59, 40]
+CCV Video 6773 3 20 [20, 20, 20]
+SUNRGBD Scene 10335 2 45 [4096, 4096]
+Animal Animal 11673 4 20 [2689, 2000, 2001, 2000]
+NUSWIDEOBJ Object 30000 5 31 [65, 226, 145, 74, 129]
+Table 3
+Results [𝑚𝑒𝑎𝑛(𝑠𝑡𝑑)] on 100Leaves, Flowers17, Caltech101-20 datasets with different incomplete rates.
+MR Method 100Leaves Flowers17 Caltech101-20
+ACC NMI Pur ACC NMI Pur ACC NMI Pur
+SIMVC-SA(ACMMM’23) 71.48(1.04) 86.38(0.93) 74.16(1.21) 50.91(0.78) 49.60(0.52) 53.23(0.69) 47.38(0.26) 58.37(0.90) 75.01(0.84)
+CCA-IMC(TCSVT’24) 56.61(1.18) 76.59(1.72) 59.33(0.39) 49.63(2.35) 47.68(1.82) 49.67(1.79) 47.56(0.63) 54.52(0.37) 76.74(0.88)
+SCBGL(TCSVT’24) 70.34(0.29) 85.50(0.48) 72.75(0.36) 47.72(1.18) 46.72(0.99) 50.72(1.26) 56.44(0.19) 61.66(0.07) 76.26(0.10)
+DAQINT(TCYB’24) 59.83(0.13) 78.85(0.34) 62.24(0.28) 46.88(0.57) 45.49(1.04) 44.24(0.75) 52.91(1.41) 57.22(1.27) 75.60(2.38)
+DCGA(TNNLS’25) 61.83(1.65) 80.55(1.01) 64.65(1.73) 55.15(0.92) 54.36(0.77) 56.62(1.03) 50.88(0.47) 62.66(0.76) 79.51(0.68)
+0.1
+PBDAL(TMM’25) 86.74(0.89) 95.80(0.30) 89.46(0.43) 90.04(0.39) 89.47(0.24) 90.31(0.63) 59.46(0.81) 72.19(0.35) 88.02(1.10)
+ASCR(AAAI’25) 81.22(1.72) 93.90(0.66) 84.17(1.58) 75.78(1.21) 85.20(0.55) 78.10(0.91) 60.77(0.52) 77.85(0.16) 85.54(0.31)
+GUITAR(NIPS’25) 74.29(0.72) 87.85(0.83) 77.19(1.36) 68.43(1.19) 67.30(0.74) 69.60(0.87) 59.48(0.41) 71.25(1.52) 84.69(1.24)
+OIMC-IAGD(KBS’26) 70.17(1.93) 86.75(0.70) 73.31(1.67) 50.67(1.34) 50.28(0.68) 52.65(1.09) 61.78(0.73) 63.09(0.22) 75.94(0.17)
+Ours 91.87(0.34) 96.77(0.51) 93.25(0.82) 93.53(0.48) 92.41(0.16) 93.52(0.89) 69.20(0.95) 79.05(0.24) 89.52(0.44)
+SIMVC-SA(ACMMM’23) 71.86(0.34) 86.46(1.12) 74.44(0.87) 47.77(2.02) 45.56(1.45) 52.57(1.78) 43.65(0.98) 52.01(2.21) 74.05(1.65)
+CCA-IMC(TCSVT’24) 40.62(2.01) 65.95(1.55) 42.74(1.92) 44.01(1.21) 42.88(1.67) 41.56(2.11) 46.51(1.44) 50.22(1.89) 75.14(0.97)
+SCBGL(TCSVT’24) 69.23(1.22) 84.99(0.98) 71.76(1.51) 43.69(0.97) 42.95(1.12) 48.50(1.06) 54.41(0.77) 59.42(1.24) 76.51(0.89)
+DAQINT(TCYB’24) 42.18(0.89) 67.68(1.44) 44.73(2.02) 38.79(0.73) 38.53(0.98) 36.71(2.15) 45.03(1.71) 45.80(0.88) 69.56(1.43)
+DCGA(TNNLS’25) 41.48(1.12) 66.93(1.67) 43.98(1.88) 50.59(0.98) 50.42(0.33) 51.91(1.55) 47.61(1.70) 58.30(1.25) 75.57(1.01)
+0.3
+PBDAL(TMM’25) 86.74(0.57) 95.99(0.88) 89.33(0.64) 88.84(0.72) 87.91(0.91) 89.26(0.79) 57.73(1.03) 71.48(0.95) 86.75(0.68)
+ASCR(AAAI’25) 80.33(0.56) 95.10(0.11) 84.25(0.45) 74.50(0.81) 84.08(0.24) 77.46(0.59) 55.87(0.48) 77.73(0.17) 85.39(0.35)
+GUITAR(NIPS’25) 65.56(0.10) 81.05(0.22) 67.97(1.94) 68.09(0.35) 65.84(1.28) 68.24(1.13) 57.13(0.02) 67.53(0.75) 81.67(0.18)
+OIMC-IAGD(KBS’26) 56.37(2.02) 76.66(0.71) 58.97(1.74) 46.59(1.66) 47.62(1.22) 48.81(2.05) 61.03(1.16) 60.48(0.44) 76.18(0.38)
+Ours 87.12(0.43) 95.48(0.92) 90.12(0.76) 92.67(0.55) 91.26(0.68) 92.63(0.81) 66.67(1.10) 76.75(0.39) 89.10(0.61)
+SIMVC-SA(ACMMM’23) 71.15(0.87) 86.13(1.35) 73.66(2.11) 42.96(0.69) 40.68(1.73) 50.82(1.45) 40.52(0.90) 48.19(1.03) 73.63(1.61)
+CCA-IMC(TCSVT’24) 31.64(0.45) 60.91(1.22) 33.88(1.59) 44.20(1.03) 42.02(0.26) 41.89(1.14) 47.33(0.78) 48.13(1.11) 75.57(1.47)
+SCBGL(TCSVT’24) 69.96(2.03) 85.57(0.98) 73.00(0.69) 44.16(1.37) 41.76(0.80) 48.65(0.47) 52.87(1.25) 55.72(0.72) 75.99(0.41)
+DAQINT(TCYB’24) 34.08(0.95) 62.91(0.42) 36.77(1.61) 34.47(1.77) 32.71(0.53) 33.46(2.01) 36.39(1.26) 37.44(0.79) 64.82(1.98)
+DCGA(TNNLS’25) 31.91(1.63) 60.99(0.45) 34.16(0.58) 48.97(0.36) 48.76(2.14) 50.07(0.62) 48.66(1.55) 58.66(1.49) 76.28(1.14)
+0.5
+PBDAL(TMM’25) 84.16(1.02) 93.13(0.69) 86.69(1.47) 67.54(0.56) 71.04(0.22) 68.56(0.53) 53.24(1.13) 68.97(0.74) 86.24(0.95)
+ASCR(AAAI’25) 80.17(0.52) 93.04(0.13) 83.72(0.38) 74.62(0.81) 84.42(0.24) 77.36(0.59) 54.23(0.48) 75.62(0.17) 83.32(0.35)
+GUITAR(NIPS’25) 65.26(1.15) 80.91(1.96) 68.14(0.16) 64.93(0.65) 63.17(0.08) 67.65(2.70) 51.70(1.08) 60.64(0.91) 75.10(1.22)
+OIMC-IAGD(KBS’26) 41.48(1.26) 67.98(0.44) 44.25(0.85) 41.19(2.08) 40.86(1.72) 42.63(2.15) 59.12(0.92) 57.92(0.33) 73.85(0.27)
+Ours 85.43(0.57) 93.91(0.64) 87.56(1.18) 87.58(0.93) 91.14(1.86) 90.22(1.45) 64.00(0.29) 76.30(0.47) 88.22(0.73)
+SIMVC-SA(ACMMM’23) 70.29(1.48) 85.72(0.73) 72.78(2.35) 40.19(1.12) 38.67(2.01) 47.92(0.56) 33.90(2.67) 42.77(1.89) 67.71(0.94)
+CCA-IMC(TCSVT’24) 29.73(2.13) 58.14(1.27) 31.02(0.85) 42.37(2.44) 39.10(1.56) 40.09(0.38) 42.84(1.91) 43.19(2.18) 71.02(0.62)
+SCBGL(TCSVT’24) 62.46(0.97) 77.83(2.52) 66.21(1.34) 41.28(0.76) 38.36(2.23) 46.23(1.48) 51.79(0.59) 54.36(1.87) 74.25(2.09)
+DAQINT(TCYB’24) 32.91(1.71) 59.76(0.49) 33.83(2.86) 32.18(1.05) 30.90(1.94) 31.84(2.32) 33.85(0.83) 35.14(2.41) 62.96(1.28)
+DCGA(TNNLS’25) 28.26(1.22) 55.04(0.91) 30.50(1.28) 39.93(1.46) 38.78(0.84) 50.29(1.45) 40.31(0.82) 46.86(0.74) 67.67(0.53)
+0.7
+PBDAL(TMM’25) 75.83(0.72) 83.12(0.23) 78.00(0.47) 64.04(0.25) 67.16(0.14) 66.04(0.20) 48.76(0.93) 62.00(0.33) 74.66(0.35)
+ASCR(AAAI’25) 79.96(1.61) 93.45(0.73) 83.02(1.52) 72.38(2.46) 82.37(1.28) 75.45(1.98) 52.71(3.15) 70.09(1.77) 81.76(1.76)
+GUITAR(NIPS’25) 63.69(0.83) 79.58(1.34) 66.36(1.47) 60.59(0.23) 65.91(0.11) 61.25(0.24) 49.82(0.75) 54.38(0.63) 70.58(2.19)
+OIMC-IAGD(KBS’26) 34.76(1.54) 55.24(0.94) 37.33(1.77) 31.39(1.21) 29.62(0.85) 31.74(1.03) 57.28(4.09) 53.30(0.81) 67.18(0.03)
+Ours 83.49(1.85) 95.30(0.44) 86.58(1.57) 81.82(2.17) 89.27(0.32) 85.27(0.29) 58.14(1.59) 76.25(0.23) 86.68(1.20)
+5. DCGA(TNNLS’25) [24]: Jointly modeling intra-view and inter- coefficient matrices, where the anchor graphs are regularized by
+view correlations is achieved through information bottleneck- a dual manifold constraint.
+guided anchor learning and alignment, which enables anchors 9. OIMC-IAGD(KBS’26) [23]: The method achieves a unified frame-
+to retain essential knowledge. work for structure imputation and clustering by jointly optimiz-
+6. PBDAL(TMM’25) [25]: It integrates a paired and balanced dy- ing imputed anchor graph learning and discrete label acquisi-
+namic anchor learning mechanism, designed to supervise an- tion.
+chor consistency and fairness, with an enhanced bipartite graph
+In all baseline methods evaluated in this study, we utilize the official
+tensor learning strategy.
+implementations released by the original authors. To ensure a fair
+7. ASCR(AAAI’25) [26]: The method achieves reliable graph com- and reproducible comparison, we employ precisely the hyperparameter
+pletion by employing independent anchor learning and sam- ranges specified as optimal in the original paper. Specifically, we
+ple embeddings within a latent subspace, all while preserving change 𝜆 in [ 1𝑒−4,1𝑒−2,1,1𝑒2,1𝑒4 ] , search 𝜇 in [ 1𝑒−4,1𝑒−2,0,1,1𝑒2,
+discriminative semantic information across incomplete views. 1𝑒4 ] , tune anchor numbers in [ 𝑐,2𝑐,5𝑐 ] in SIMVC-SA. In CCA-IMVC, the
+8. GUITAR(NIPS’25) [28]: The method uses anchor-based dictio- anchors number and 𝜆 are searched in
+[
+𝑐,2𝑐,3𝑐,4𝑐,5𝑐
+]
+and
+[
+1𝑒−2,1𝑒−1,
+] [ ]
+nary learning to efficiently reconstruct missing data and learn 1,1𝑒1,1𝑒2 , respectively. For SCBGL, we search 𝜆 in range 1𝑒−2,1𝑒−1 ,
+1
+7
+========== PAGE 8 ==========
+E. Ji et al. Pattern Recognition 180 (2026) 114290
+Table 4
+Results [𝑚𝑒𝑎𝑛(𝑠𝑡𝑑)] on BDGP, Scene15, CCV datasets with different incomplete rates.
+MR Method BDGP Scene15 CCV
+ACC NMI Pur ACC NMI Pur ACC NMI Pur
+SIMVC-SA(ACMMM’23) 52.20(0.32) 28.14(0.24) 48.29(0.19) 35.35(0.08) 28.37(0.17) 32.58(0.13) 21.43(0.22) 17.96(0.16) 25.35(0.14)
+CCA-IMC(TCSVT’24) 41.61(1.13) 17.73(0.87) 41.57(1.56) 33.53(2.44) 29.37(1.08) 33.76(0.65) 21.49(2.31) 17.53(1.92) 24.38(1.27)
+SCBGL(TCSVT’24) 55.42(0.96) 32.20(1.58) 53.96(1.44) 35.11(0.79) 29.27(2.07) 31.91(1.67) 21.51(0.53) 17.15(2.05) 27.08(1.88)
+DAQINT(TCYB’24) 49.12(1.74) 27.34(0.42) 48.34(1.71) 32.54(1.33) 26.04(1.95) 31.87(2.28) 19.57(0.80) 15.18(2.46) 22.57(1.16)
+DCGA(TNNLS’25) 61.64(1.53) 38.74(1.20) 62.16(0.84) 55.30(2.09) 54.79(1.51) 58.91(0.64) 37.22(0.58) 35.25(1.43) 41.83(2.07)
+0.1
+PBDAL(TMM’25) 95.21(1.28) 87.79(0.56) 95.21(1.74) 88.43(0.93) 90.81(1.76) 91.48(2.19) 49.30(0.84) 45.88(1.61) 52.77(2.35)
+ASCR(AAAI’25) 95.52(1.04) 88.49(1.35) 95.52(0.67) 86.01(0.53) 90.90(1.19) 89.81(0.48) 65.67(1.19) 71.73(0.46) 71.64(0.94)
+GUITAR(NIPS’25) 73.96(2.31) 68.73(3.22) 74.44(1.55) 59.34(1.06) 44.88(0.71) 59.72(0.95) 46.43(0.87) 42.72(0.69) 51.00(0.86)
+OIMC-IAGD(KBS’26) 75.54(1.47) 51.95(0.83) 76.76(2.36) 62.32(1.12) 58.56(2.04) 63.94(0.59) 40.72(2.86) 44.62(1.37) 48.80(1.56)
+Ours 99.32(1.25) 97.55(0.64) 98.65(1.41) 96.59(0.98) 94.29(0.73) 93.44(0.18) 79.94(0.26) 72.77(0.42) 75.12(1.10)
+SIMVC-SA(ACMMM’23) 49.76(0.71) 22.42(0.87) 44.01(1.98) 31.89(1.05) 26.59(0.19) 30.05(0.56) 21.25(1.91) 16.39(1.76) 25.73(0.94)
+CCA-IMC(TCSVT’24) 39.24(1.08) 14.68(1.24) 40.86(0.72) 33.31(1.85) 28.43(2.46) 31.35(1.07) 20.91(0.58) 16.23(2.19) 22.55(1.43)
+SCBGL(TCSVT’24) 52.38(0.95) 27.39(1.87) 49.77(1.61) 33.88(0.84) 26.46(2.05) 30.24(1.52) 20.29(2.48) 15.92(0.67) 26.89(1.88)
+DAQINT(TCYB’24) 45.24(1.79) 25.54(0.46) 45.66(1.00) 28.79(1.38) 22.81(1.96) 28.42(2.41) 18.03(0.71) 13.71(1.14) 19.77(2.07)
+DCGA(TNNLS’25) 57.28(2.15) 33.37(0.92) 58.12(1.26) 44.02(1.53) 42.42(0.49) 47.10(0.34) 35.36(1.87) 32.84(0.63) 40.03(2.28)
+0.3
+PBDAL(TMM’25) 94.69(1.42) 86.18(0.78) 94.69(2.11) 87.89(1.35) 89.12(0.59) 90.30(2.02) 47.51(0.97) 43.41(1.68) 51.91(1.64)
+ASCR(AAAI’25) 96.20(0.66) 89.67(0.49) 96.20(0.54) 77.86(1.81) 82.25(2.17) 80.69(0.43) 61.60(0.38) 70.74(0.48) 67.81(0.86)
+GUITAR(NIPS’25) 70.60(0.49) 63.89(0.28) 70.92(0.39) 57.83(0.00) 43.79(0.00) 59.89(0.00) 45.92(0.80) 41.82(0.71) 50.09(0.94)
+OIMC-IAGD(KBS’26) 70.90(1.54) 45.52(0.87) 71.28(2.33) 60.48(1.06) 56.35(1.98) 63.07(0.62) 39.97(0.65) 44.99(0.39) 48.47(0.60)
+Ours 98.92(0.39) 96.31(0.56) 97.86(0.19) 96.39(0.94) 93.93(0.67) 93.27(0.08) 77.94(0.78) 71.69(0.35) 75.41(1.12)
+SIMVCSA(ACMMM’23) 47.44(1.38) 20.17(0.72) 43.87(1.26) 29.36(1.09) 24.12(0.95) 29.72(0.53) 19.84(2.43) 14.69(1.17) 23.99(1.84)
+CCA-IMC(TCSVT’24) 40.69(2.15) 15.40(0.91) 39.55(1.64) 30.91(0.38) 26.30(0.43) 30.22(0.67) 19.53(0.49) 14.35(2.07) 20.92(1.86)
+SCBGL(TCSVT’24) 49.32(0.96) 24.85(1.32) 45.39(0.78) 30.56(0.85) 25.31(1.19) 29.08(1.51) 20.04(1.47) 14.91(0.63) 27.28(1.24)
+DAQINT(TCYB’24) 44.52(1.71) 25.59(0.58) 44.14(2.14) 24.52(1.42) 21.06(1.99) 27.23(2.36) 16.69(0.76) 12.56(1.58) 18.26(2.03)
+DCGA(TNNLS’25) 54.52(2.27) 29.56(1.13) 55.40(0.88) 42.98(2.41) 41.26(0.64) 46.74(1.35) 33.39(1.92) 31.00(0.57) 37.74(2.49)
+0.5
+PBDAL(TMM’25) 88.14(1.46) 88.07(0.83) 88.21(2.21) 87.18(1.02) 89.02(1.77) 90.14(2.14) 47.43(0.69) 42.28(1.96) 51.05(2.32)
+ASCR(AAAI’25) 94.92(0.09) 87.67(0.28) 94.92(0.17) 75.63(0.45) 81.35(0.89) 79.98(0.74) 60.90(1.16) 67.37(0.92) 66.43(0.72)
+GUITAR(NIPS’25) 69.00(0.65) 63.70(0.63) 69.56(0.95) 58.00(0.33) 39.02(0.18) 58.00(0.33) 45.16(0.20) 40.98(0.27) 49.65(0.72)
+OIMC-IAGD(KBS’26) 61.66(1.80) 36.18(0.77) 63.04(2.33) 58.86(1.08) 53.91(1.92) 60.88(0.56) 39.59(0.43) 44.52(0.25) 47.63(0.32)
+Ours 98.08(0.32) 94.29(0.64) 96.23(0.18) 94.83(0.97) 92.80(0.76) 90.53(1.09) 76.71(1.85) 70.94(2.27) 74.55(1.43)
+SIMVC-SA(ACMMM’23) 43.32(1.75) 17.76(1.40) 41.78(0.68) 28.46(1.95) 22.97(0.43) 27.48(2.16) 18.28(1.02) 13.81(2.49) 21.83(1.39)
+CCA-IMC(TCSVT’24) 38.82(0.39) 14.29(0.56) 38.27(1.84) 30.12(2.47) 25.88(0.91) 29.93(1.73) 17.79(2.08) 13.27(0.65) 18.26(1.46)
+SCBGL(TCSVT’24) 48.28(0.97) 23.63(0.22) 43.09(0.67) 26.82(0.70) 22.19(2.31) 25.58(1.18) 19.25(2.39) 13.30(0.84) 25.96(2.05)
+DAQINT(TCYB’24) 42.13(1.73) 24.67(0.48) 42.86(2.28) 22.36(1.01) 19.87(2.42) 25.47(0.67) 16.42(2.03) 12.08(1.77) 17.99(0.96)
+DCGA(TNNLS’25) 48.00(2.10) 24.99(1.67) 49.31(1.86) 29.05(0.97) 27.08(0.37) 32.72(0.65) 24.35(0.28) 20.03(0.39) 28.10(0.36)
+0.7
+PBDAL(TMM’25) 80.22(0.01) 82.17(0.01) 83.46(0.02) 80.87(0.27) 79.19(0.17) 83.64(0.26) 45.63(0.04) 41.75(0.03) 49.65(0.06)
+ASCR(AAAI’25) 91.29(0.23) 81.70(0.29) 91.29(0.23) 72.62(1.92) 72.46(0.60) 76.84(0.84) 60.17(1.76) 61.53(0.61) 62.49(1.70)
+GUITAR(NIPS’25) 61.32(1.66) 56.61(2.32) 62.68(1.23) 48.18(1.83) 33.12(1.45) 42.58(1.19) 44.16(3.17) 39.12(0.58) 48.28(0.93)
+OIMC-IAGD(KBS’26) 56.14(1.58) 29.49(1.32) 55.52(1.58) 54.68(2.15) 51.94(1.15) 59.72(1.56) 35.05(0.11) 40.42(0.40) 39.35(0.01)
+Ours 92.48(0.05) 82.24(0.14) 92.42(0.37) 91.97(3.69) 90.81(0.78) 89.51(2.01) 69.03(2.94) 68.70(0.60) 70.72(1.13)
+[ ]
+𝜆 and 𝜆 chosen from 1𝑒−3,1𝑒−2,1𝑒−1,1,1𝑒1,1𝑒2 . In DAQINT, we in bold, while the second-best results are underlined. ‘OM’ denotes
+2 3 [ ] [
+tune the parameters 𝜆 in 1𝑒−2,1𝑒−1,1,1𝑒1,1𝑒2 and 𝛽 in 1𝑒2,1𝑒3,1𝑒4, unavailable results due to out-of-memory errors. Based on these results,
+1𝑒5,1𝑒6
+]
+. In DCGA, we tune 𝛼 and 𝛽 in
+[
+1𝑒−3,1𝑒−2,1𝑒−1,1,1𝑒1
+]
+, the several observations can be drawn:
+[ ]
+anchors number in 𝑐,2𝑐,3𝑐,4𝑐,5𝑐 . For PBDAL, we set 𝛽 and 𝛾 in
+[ 2−5,2−3,2−1,2,23,25] , 𝑚 in [ 2𝑐,3𝑐,5𝑐,7𝑐,10𝑐 ] . For ASCR, we search 𝛼 • Our method consistently achieves state-of-the-art performance
+in the range
+[ 22,23,24,25,26,27]
+. In GUITAR, we search 𝜆 , 𝜆 and 𝜆
+across all datasets and incomplete rates, outperforming existing
+in the range
+[ 10−3,10−2,10−1,100,101]
+. In OIMC-IAGD, 𝜆
+1
+, 𝛽,
+2
+𝛾 were
+3 approaches by substantial margins. Notably, on the BDGP dataset,
+defined as
+[
+1𝑒−2,1𝑒−1,1,1𝑒1,1𝑒2
+]
+, the number of anchors was selected
+it attains near-perfect clustering accuracy. These results demon-
+from
+[
+𝑐+5,𝑐+10,𝑐+20,𝑐+50
+]
+.
+strate the robustness of the proposed framework in handling
+varying degrees of missing information.
+• The method exhibits remarkable robustness to increasing data
+5.1.3. Evaluation metrics
+incompleteness, while the performance of most state-of-the-art
+The superiority of the proposed IMVC-IAAG method is quantified
+incomplete multi-view clustering approaches degrades substan-
+using three standard and widely accepted evaluation metrics: accuracy
+tially as the missing rate rises to 0.7. On challenging benchmarks
+(ACC), normalized mutual information (NMI), and purity (Pur), where
+such as CCV, Animal and NUSWIDEOBJ, our method exhibits
+higher values indicate better clustering quality.
+remarkable scalability and discriminative power.
+• The method’s generalizability is confirmed by its leading per-
+5.2. Comparison results
+formance across both simpler datasets (Flowers17) and more
+complex, real-world visual databases (SUNRGBD), underscoring
+Tables 3–5 present the clustering performance of various incom-
+its effectiveness in learning discriminative representations from
+plete multi-view clustering methods on nine datasets under different
+incomplete multi-view data.
+missing ratios. For each method, we present the mean performance
+and standard deviation (denoted as 𝑚𝑒𝑎𝑛(𝑠𝑡𝑑)) computed over the ten Meanwhile, post-hoc Nemenyi tests are executed according to the
+runs, thereby ensuring statistical robustness and reproducibility of the average ACC, NMI and Purity on all datasets across all missing rates to
+findings. The best result for each dataset and metric is highlighted verify the statistical superiority of our method. As illustrated in Fig. 2,
+8
+========== PAGE 9 ==========
+E. Ji et al. Pattern Recognition 180 (2026) 114290
+Table 5
+Results [𝑚𝑒𝑎𝑛(𝑠𝑡𝑑)] on Animal, SUNRGBD, NUSWIDEOBJ datasets with different incomplete rates.
+MR Method Animal SUNRGBD NUSWIDEOBJ
+ACC NMI Pur ACC NMI Pur ACC NMI Pur
+SIMVC-SA(ACMMM’23) 15.83(0.29) 11.56(0.10) 17.02(0.42) 19.61(0.73) 27.46(1.63) 40.54(0.89) 15.74(0.32) 13.52(0.11) 23.71(0.27)
+CCA-IMC(TCSVT’24) 16.41(0.37) 12.46(0.58) 19.71(0.43) 18.54(1.71) 25.20(0.86) 38.42(1.79) 13.66(0.46) 16.43(0.74) 22.63(0.52)
+SCBGL(TCSVT’24) 17.20(0.93) 12.50(0.28) 19.40(0.67) 18.92(0.74) 26.28(1.19) 39.21(1.35) 14.62(1.43) 11.78(0.69) 23.21(1.28)
+DAQINT(TCYB’24) 25.27(0.64) 21.12(0.47) 28.34(1.21) 19.05(1.09) 23.00(1.33) 35.66(0.82) 13.73(1.13) 11.54(0.42) 23.46(0.77)
+DCGA(TNNLS’25) 19.26(1.14) 16.79(0.38) 23.08(1.27) 17.93(0.82) 25.69(1.43) 37.91(0.67) 14.94(0.93) 15.63(0.78) 26.48(0.29)
+0.1
+PBDAL(TMM’25) 36.11(1.28) 32.70(0.57) 39.79(1.46) 22.27(0.84) 36.51(1.15) 42.79(0.69) 17.69(1.14) 16.70(1.71) 26.08(1.03)
+ASCR(AAAI’25) 80.32(0.19) 88.08(0.37) 86.73(0.42) 22.58(0.83) 35.51(0.46) 46.46(0.50) 19.74(0.52) 21.60(0.65) 29.57(0.77)
+GUITAR(NIPS’25) 34.11(0.02) 31.05(0.08) 37.87(0.23) 19.60(0.04) 28.05(0.44) 35.10(0.17) OM OM OM
+OIMC-IAGD(KBS’26) 47.52(0.91) 43.77(1.18) 50.84(1.02) 19.42(0.53) 21.67(0.19) 36.81(0.21) 16.75(1.19) 12.44(0.85) 23.09(1.26)
+Ours 87.58(2.01) 89.03(1.72) 92.10(1.82) 27.90(0.08) 41.24(0.07) 50.56(0.11) 19.93(0.35) 21.24(0.54) 30.02(0.73)
+SIMVC-SA(ACMMM’23) 16.23(1.24) 13.85(0.47) 20.36(1.13) 19.51(0.89) 27.36(1.42) 40.25(0.68) 15.30(0.37) 12.72(0.53) 21.70(1.08)
+CCA-IMC(TCSVT’24) 16.12(0.76) 11.34(1.21) 19.30(0.48) 17.02(0.95) 16.85(1.33) 28.78(0.62) 13.02(0.45) 15.27(0.58) 22.45(1.19)
+SCBGL(TCSVT’24) 17.31(1.02) 13.61(0.39) 20.77(1.29) 19.73(0.84) 20.10(0.46) 30.64(0.73) 13.39(1.36) 11.65(0.87) 23.05(0.51)
+DAQINT(TCYB’24) 23.09(0.63) 18.68(1.17) 26.21(0.55) 16.56(0.43) 20.31(0.79) 32.27(1.34) 11.25(0.28) 8.64(0.46) 20.21(1.12)
+DCGA(TNNLS’25) 18.06(1.33) 15.45(0.67) 22.04(0.49) 15.31(1.28) 21.88(1.14) 33.17(0.82) 14.22(1.22) 13.87(1.19) 25.09(0.29)
+0.3
+PBDAL(TMM’25) 32.78(0.61) 27.86(1.04) 35.50(0.94) 19.43(1.46) 29.52(0.87) 37.68(1.32) 16.00(2.02) 14.13(1.51) 24.62(0.23)
+ASCR(AAAI’25) 81.44(0.27) 89.88(0.76) 86.39(0.51) 23.78(1.42) 36.74(0.68) 47.32(0.29) 18.30(0.39) 20.67(1.76) 28.33(1.49)
+GUITAR(NIPS’25) 34.23(0.21) 30.76(0.09) 38.15(0.11) 19.09(0.04) 27.35(1.02) 33.81(0.35) OM OM OM
+OIMC-IAGD(KBS’26) 45.61(1.15) 41.63(1.34) 48.95(1.41) 19.08(0.46) 21.01(0.24) 36.50(0.37) 13.72(0.82) 9.99(1.32) 21.10(0.93)
+Ours 86.02(0.54) 88.87(0.58) 90.56(1.12) 24.82(0.79) 39.53(1.46) 47.82(0.93) 19.20(1.05) 19.13(0.53) 28.80(0.17)
+SIMVC-SA(ACMMM’23) 15.99(0.47) 14.48(0.63) 19.77(1.35) 19.57(1.42) 27.41(0.96) 40.39(0.71) 15.21(1.29) 12.18(0.88) 20.36(0.53)
+CCA-IMC(TCSVT’24) 15.40(0.79) 10.41(0.34) 18.03(0.62) 14.30(0.51) 16.11(0.58) 27.47(1.48) 12.22(0.43) 13.42(0.57) 21.82(0.89)
+SCBGL(TCSVT’24) 17.75(0.28) 12.55(0.46) 20.20(0.94) 20.11(0.69) 22.95(1.33) 35.17(0.86) 13.27(0.17) 11.36(0.62) 22.66(0.44)
+DAQINT(TCYB’24) 21.87(0.82) 17.41(0.57) 25.12(1.24) 14.89(1.03) 17.45(0.38) 29.31(0.75) 10.95(0.68) 7.66(0.29) 19.87(0.51)
+DCGA(TNNLS’25) 15.48(0.36) 12.24(0.52) 19.04(1.42) 13.77(0.87) 18.83(1.21) 30.50(0.64) 12.69(0.33) 11.48(0.71) 22.99(1.02)
+0.5
+PBDAL(TMM’25) 32.40(0.87) 28.50(1.24) 37.43(0.56) 16.13(0.38) 25.15(0.73) 33.12(1.09) 13.63(1.00) 12.24(1.32) 22.92(1.07)
+ASCR(AAAI’25) 79.38(2.26) 87.90(1.58) 84.58(1.41) 22.34(0.83) 37.89(0.39) 45.50(0.69) 16.59(0.58) 18.13(0.51) 27.35(0.81)
+GUITAR(NIPS’25) 32.13(0.50) 27.62(0.11) 35.43(0.57) 17.35(0.26) 25.49(1.92) 32.29(0.36) OM OM OM
+OIMC-IAGD(KBS’26) 43.58(2.17) 39.47(1.78) 46.71(1.59) 17.72(0.42) 19.37(0.14) 34.42(0.60) 12.48(0.87) 8.47(0.91) 20.28(0.65)
+Ours 85.91(1.03) 88.09(0.68) 88.33(1.29) 24.09(0.47) 39.38(1.42) 47.77(0.85) 17.38(0.12) 17.89(0.67) 27.45(1.08)
+SIMVC-SA(ACMMM’23) 14.85(0.36) 11.43(0.19) 16.27(0.58) 17.18(0.44) 22.52(0.87) 34.51(1.62) 13.02(0.51) 10.78(0.32) 17.40(0.97)
+CCA-IMC(TCSVT’24) 15.17(0.84) 10.03(0.27) 17.39(0.41) 12.66(1.19) 14.92(0.78) 24.49(0.63) 10.00(0.38) 12.66(0.15) 21.55(0.76)
+SCBGL(TCSVT’24) 16.78(0.03) 11.92(0.15) 18.79(0.17) 18.64(1.13) 19.83(0.98) 30.21(1.57) 11.22(0.39) 10.47(0.12) 20.74(0.39)
+DAQINT(TCYB’24) 20.54(0.26) 15.77(0.25) 24.38(1.32) 14.03(0.81) 17.13(1.48) 29.07(1.08) 10.34(0.74) 7.28(0.09) 19.13(0.16)
+DCGA(TNNLS’25) 15.01(0.22) 11.96(0.18) 18.72(0.26) 11.80(0.18) 19.53(0.27) 30.22(0.17) 11.52(0.22) 10.01(0.14) 21.63(0.24)
+0.7
+PBDAL(TMM’25) 22.53(0.03) 18.70(0.01) 26.06(0.06) 14.97(0.19) 21.43(0.20) 31.04(0.25) 11.96(0.10) 10.84(0.06) 19.26(0.07)
+ASCR(AAAI’25) 78.04(1.53) 77.18(1.14) 80.18(1.35) 21.49(0.33) 34.97(0.40) 43.42(0.37) 13.48(0.19) 16.27(0.16) 21.95(0.23)
+GUITAR(NIPS’25) 31.69(1.22) 26.97(1.03) 35.40(0.99) 15.52(0.14) 23.61(0.84) 31.36(0.78) OM OM OM
+OIMC-IAGD(KBS’26) 32.92(0.12) 28.76(0.36) 36.20(0.40) 13.48(0.25) 16.53(0.17) 29.53(0.01) 10.26(0.25) 8.07(0.02) 20.63(0.06)
+Ours 85.12(1.54) 87.74(0.41) 86.49(0.84) 22.50(1.08) 37.88(0.47) 45.49(0.67) 14.06(0.17) 17.08(0.12) 22.76(0.13)
+Fig. 2. Nemenyi test on all datastets across all missing rates.
+the results demonstrate that our method significantly outperforms all 2. Anchors low-rank aligned term: Removing the low-rank align-
+nine comparison methods at a significance level of 𝑝=0.05. ment constraints 𝐶(𝑣) = 𝑃(𝑣)𝐴(𝑣) and 𝐵(𝑣)𝐵(𝑣)𝑇 = 𝐼 in Eq. (3)
+𝑛
+from IMVC-IAAG.
+5.3. Ablation studies 3. Block-diagonal aligned term: Removing the Block-Diagonal
+Aligned term by setting 𝛽 = 0 in Eq. (6) from IMVC-IAAG,
+To evaluate the individual contributions of the core components
+thereby disabling the structural consistency between the simi-
+within our multi-view learning framework, we conducted a systematic
+larity matrix
+𝑋(𝑣)𝑋(𝑣)𝑇
+and the anchor graph
+𝐹(𝑣)𝑃(𝑣)𝐵(𝑣)𝑇
+.
+ablation study. The experiment specifically investigated the impact
+of three key design choices: imbalanced anchors, anchors low-rank
+The evaluation was performed on three standard datasets,
+aligned, and block-diagonal aligned on model performance. Three key
+Caltech101-20, Scene15 and CCV. under various view missing rates
+design choices are analyzed, leading to the full IMVC-IAAG and its three
+(MR) to simulate real-world incomplete data scenarios. Performance
+ablated variants:
+was measured using Normalized Mutual Information (NMI). As shown
+1. Imbalanced anchors term: Removing the adaptive HBNC-based in Table 6, several observations can be drawn:
+anchor initialization, which means that the anchors are not The results indicate that the model’s superior performance stems
+automatically selected, and we use the K-means method instead. from the synergistic effect of the aforementioned components, rather
+9
+========== PAGE 10 ==========
+E. Ji et al. Pattern Recognition 180 (2026) 114290
+Table 6
+Ablation study evaluating core components of the proposed method.
+Imbalanced Anchors low-rank Block-diagonal Caltech101-20 (ACC%↑) Scene15 (ACC%↑) CCV (ACC%↑)
+anchors aligned aligned MR = 0.1 MR = 0.3 MR = 0.5 MR = 0.1 MR = 0.3 MR = 0.5 MR = 0.1 MR = 0.3 MR = 0.5
+✓ ✓ 64.89 63.22 60.48 91.34 86.17 84.91 70.13 67.58 62.44
+✓ ✓ 65.72 63.91 61.13 93.92 91.30 79.72 68.87 65.92 62.27
+✓ ✓ 56.67 53.07 50.80 85.56 82.89 80.75 65.07 63.19 61.64
+✓ ✓ ✓ 69.20 66.67 64.00 96.59 96.39 94.83 79.94 77.94 76.71
+than any single factor. The full model with all three components performance across a broad parameter range, Caltech101-20 and CCV
+enabled (final row) achieved optimal and highly stable NMI scores reveals distinct optimal regions, emphasizing the necessity of dataset-
+across both datasets and all missing rates. Notably, on the Scene15 specific parameter tuning to ensure model generalizability and efficacy.
+dataset, the complete model achieved an NMI of approximately 94.29% Although the optimal parameter values vary across datasets, we observe
+at a high missing rate (MR = 0.5), demonstrating its robust perfor- that each dataset exhibits a broad stable plateau where performance re-
+mance. Conversely, the removal of any single component resulted in mains near-optimal. Based on experiments across benchmark datasets,
+a significant performance degradation. For instance, using anchor low- we recommend a default parameter setting of 𝛼=10,𝛽=10−2,𝛾=10−3,
+rank alignment without block-diagonal alignment (third row) led to the which achieves competitive performance on all datasets while requiring
+most substantial performance drop on the Caltech101-20 dataset, un- no per-dataset tuning.
+derscoring the critical importance of jointly modeling both inter-view
+correlations and intra-view data structure. Furthermore, increasing the
+5.6. Convergence analysis
+number of anchors while employing an incomplete alignment strategy
+The convergence analysis presented herein demonstrates the robust
+(second row) yielded moderate but unstable results, further validating
+and stable training dynamics of the proposed model across three dis-
+the necessity of the proposed full framework.
+tinct datasets Scene15, Caltech101-20 and CCV under varying missing
+In summary, this ablation study clearly verifies the effectiveness
+rates (MR). As illustrated in Fig. 5, the residual curves exhibit a
+of each component in our model architecture and demonstrates that
+consistent and rapid decline with increasing iterations, while the key
+their integration is crucial for achieving high-performing and robust
+performance metrics, including Normalized Mutual Information (NMI),
+multi-view learning.
+Accuracy (ACC), and the Purity, show a corresponding monotonic
+rise before stabilizing at high-performance plateaus. This synchronized
+5.4. Visualization
+behavior, observed even under a significant missing rate of 0.5 on the
+CCV dataset, indicates effective optimization. The convergence of both
+To provide a more intuitive comparison, we visualize the learned residuals and performance metrics within a finite number of iterations
+representations of the CCV, Caltech101-20 and Scene15 datasets with underscores the model’s reliability and efficiency in achieving optimal
+30% missing ratio using t-SNE in Fig. 3. Notably, at the first iteration, clustering results, highlighting its general applicability to real-world
+samples of different clusters are heavily overlapped and scattered in the data with inherent incompleteness.
+representation space. However, when the iteration converges, samples
+exhibit a significantly compact and clear clustering structures, i.e., sam- 5.7. Execution time comparison
+ples belonging to the same cluster are tightly gathered while those
+from different clusters are well-separated. This remarkable transition To assess the efficiency of IMVC-IAAG, we illustrate how the run-
+substantiates that our method can effectively mine clustering patterns ning times of multiple IMVC algorithms on nine multiview datasets
+of incomplete multi-view data. with varying missing data ratios in Fig. 6. As observed, in comparison
+The embedding for the datasets, maintain well-defined and separa- with several existing approaches, including bipartite graph methods
+ble clusters, which correlate with their high quantitative metrics. This CCA-IMVC, DAQINT, tensor-based IMVC method PBDAL and GUITAR,
+compelling visual evidence aligns with the numerical results, demon- and one-step clustering algorithms OIMC-IAGD, our method achieves
+strating the model’s efficacy in preserving the intrinsic manifold struc- improved computational efficiency maintaining strong clustering per-
+ture of the data and learning semantically meaningful representations, formance. While the SIMVC-SA, SCBGL, DCGA and ASCR demonstrate
+even when a portion of the features is absent. faster execution speeds, their performance is limited by the quality of
+the constructed consensus graph. This is because IMVC-IAAG integrates
+5.5. Parameters analysis
+the weighted tensor nuclear norm constraint on the tensor, which
+requires SVD operations and the optimization of tensor Lagrangian
+To ensure the robustness and generalizability of the proposed in-
+multipliers, thereby increasing computational cost. Nevertheless, IMVC-
+IAAG achieves an effective balance between clustering accuracy and
+complete multi-view learning algorithm, a comprehensive parameter
+computational efficiency, demonstrating its suitability for large-scale
+sensitivity analysis was conducted. The presented sensitivity analysis
+IMVC tasks.
+provides a systematic evaluation of the model’s robustness by exam-
+ining the influence of its key parameters 𝛼, 𝛽, and 𝛾 on clustering
+6. Conclusion
+accuracy (ACC) under varying missing rates. As illustrated in Fig. 4,
+the algorithm exhibits a remarkable degree of robustness across a wide In this paper, we proposed a novel Imbalanced Anchor-Aligned
+range of parameter values. For Scene15 dataset with 0.3 missing rate, Graph Learning (IMVC-IAAG) framework, which represents a signifi-
+performance remains consistently high across a wide range of parame- cant advancement in incomplete multi-view clustering. By fundamen-
+ter values when 𝛽 is fixed at 0.001. When 𝛼 lies in the range [0.1−10], tally challenging the conventional paradigm of uniform anchor num-
+the stability is ensured regardless of the value of 𝛾. For Caltech101- bers across views, our method enables a more flexible and principled
+20 dataset, the optimal ACC is achieved when 𝛼 is around 10 and 𝛾 approach that respects the intrinsic data distribution and information
+is very small. In contrast, on the more challenging CCV dataset with density of each view. The novel integration of multi-scale anchor
+0.5 missing data, ACC exhibits pronounced variation, particularly as set alignment, cross-view graph fusion, and block-diagonal structure
+𝛼 and 𝛾 are adjusted, underscoring the heightened parameter sensitiv- preservation effectively captures both local geometric structures and
+ity under significant data incompleteness. The three-dimensional bar high-order global consistencies, leading to robust and discriminative
+plots offer an intuitive visualization: while Scene15 maintains strong representations.
+10
+========== PAGE 11 ==========
+E. Ji et al. Pattern Recognition 180 (2026) 114290
+Fig. 3. t-SNE visualization of the constructed consensus representation.
+Fig. 4. Parameter sensitivity analysis of IMVC-IAAG on three datasets in terms of ACC.
+11
+========== PAGE 12 ==========
+E. Ji et al. Pattern Recognition 180 (2026) 114290
+Fig. 5. Convergence analysis results on Scene15, Caltech101-20 and CCV datasets.
+Fig. 6. Runtime comparison: All methods on each dataset.
+CRediT authorship contribution statement References
+[1] J. Wen, B. Zhang, Y. Xu, J. Yang, N. Han, Adaptive weighted nonnegative
+Enze Ji: Writing – original draft, Project administration, Methodol-
+low-rank representation, Pattern Recognit. 81 (2018) 326–340.
+ogy, Investigation. Xuan Chen: Writing – review & editing, Visualiza- [2] J. Zhao, G.-F. Lu, Clean affinity matrix learning with rank equality constraint
+tion, Software, Data curation, Conceptualization. Zhikui Chen: Writing for multi-view subspace clustering, Pattern Recognit. 134 (2023) 109118.
+– review & editing, Supervision, Methodology, Funding acquisition. [3] W. Cao, Z. Zhang, C. Liu, R. Li, Q. Jiao, Z. Yu, H.-S. Wong, Unsupervised
+discriminative feature learning via finding a clustering-friendly embedding space,
+Chuan Xiao: Supervision, Methodology, Funding acquisition.
+Pattern Recognit. 129 (2022) 108768.
+[4] H. Tang, Y. Liu, Deep safe incomplete multi-view clustering: Theorem and
+algorithm, in: Proceedings of the International Conference on Machine Learning,
+Declaration of competing interest 2022, pp. 21090–21110.
+[5] J. Wen, Z. Zhang, Z. Zhang, L. Fei, B. Zhang, A survey on incomplete multiview
+clustering, IEEE Trans. Cybern. 53 (2) (2023) 1136–1149.
+The authors declare that they have no known competing finan-
+[6] T. Wu, Z. Li, Z. Gu, J. Yuan, S. Feng, KOALA: Kernel coupling and element im-
+cial interests or personal relationships that could have appeared to putation induced multi-view clustering, in: Proceedings of the AAAI Conference
+influence the work reported in this paper. on Artificial Intelligence, 2025, pp. 21581–21589.
+[7] B. Zhou, J. Ji, Z. Gu, Z. Zhou, G. Ding, S. Feng, One-step graph-based incomplete
+multi-view clustering, Multimedia Syst. 30 (1) (2024).
+Acknowledgment [8] S. Liu, S. Wang, P. Zhang, K. Xu, X. Liu, C. Zhang, F. Gao, Efficient one-pass
+multi-view subspace clustering with consensus anchors, in: Proceedings of the
+AAAI Conference on Artificial Intelligence, 2022, pp. 7576–7584.
+This work is supported in part by the National Natural Science [9] Y. Mi, H. Chen, Z. Yuan, C. Luo, S.-J. Horng, T. Li, Fast multi-view subspace
+Foundation of China (No. 62476038).
+[10]
+c
+X
+l
+.
+u
+S
+st
+h
+e
+u
+r
+,
+i n
+X
+g
+.
+w
+Zh
+it
+a
+h
+n g
+b
+,
+a l
+Q
+a
+.
+n
+G
+ce
+a o
+a
+,
+n
+M
+ch
+.
+o
+Y
+rs
+a n
+g
+g
+u
+,
+i d
+R
+a
+.
+n
+W
+ce
+a
+,
+n
+P
+g
+a
+,
+t
+X
+te
+.
+r
+G
+n
+a
+R
+o
+e
+,
+c
+S
+o
+e
+g
+l
+n
+f-
+i
+w
+t.
+e
+1
+ig
+4
+h
+5
+t e
+(
+d
+2 0
+a
+2
+n
+4
+c
+)
+h
+1
+or
+0 9
+g
+8
+ra
+9
+p
+5
+h
+.
+learning for multi-view clustering, IEEE Trans. Multimed. 25 (2022) 5485–5499.
+[11] B. Yang, X. Zhang, Z. Li, F. Nie, F. Wang, Efficient multi-view K-means clustering
+Data availability
+with multiple anchor graphs, IEEE Trans. Knowl. Data Eng. 35 (7) (2023)
+6887–6900.
+Data will be made available on request.
+[12] B. Cai, G.-F. Lu, X. Guo, T. Wu, Tensorized latent representation with automatic
+dimensionality selection for multi-view clustering, Pattern Recognit. 160 (2025)
+111192.
+12
+========== PAGE 13 ==========
+E. Ji et al. Pattern Recognition 180 (2026) 114290
+[13] X. Guo, G.-F. Lu, Tensor-based incomplete multiple kernel clustering with [28] Z. Zhong, Z. Gu, P. Yang, Y. zhou, R. Guo, Gaussian regression-driven ten-
+auto-weighted late fusion alignment, Pattern Recognit. 164 (2025) 111601. sorized incomplete multi-view clustering with dual manifold regularization, in:
+[14] N. Rai, S. Negi, S. Chaudhury, O. Deshmukh, Partial multi-view clustering Proceedings of Neural Information Processing Systems, 2025, pp. 72102–72131.
+using graph regularized NMF, in: Proceedings of the International Conference [29] Z. Gu, Z. Zhong, X. Zhang, B. Li, Constant degree matrix-driven incomplete
+on Pattern Recognition, 2016, pp. 2192–2197. multi-view clustering via connectivity-structure and embedding tensor learning,
+[15] X. Liu, M. Li, C. Tang, J. Xiong, E. Zhu, S. Zhou, Efficient and effective in: Proceedings of International Conference on Learning Representations, 2026.
+regularized incomplete multi-view clustering, IEEE Trans. Pattern Anal. Mach. [30] H. Ma, S. Wang, S. Yu, S. Liu, J.-J. Huang, H. Wu, X. Liu, E. Zhu, Automatic
+Intell. 43 (8) (2021) 2634–2646. and aligned anchor learning strategy for multi-view clustering, in: Proceedings
+[16] X. Liu, M. Li, C. Tang, J. Xiong, E. Zhu, Late fusion incomplete multi-view of the ACM International Conference on Multimedia, 2024, pp. 5045–5054.
+clustering, IEEE Trans. Pattern Anal. Mach. Intell. 41 (10) (2019) 2410–2423. [31] G. Liu, Z. Lin, S. Yan, J. Sun, Y. Yu, Y. Ma, Robust recovery of subspace structures
+[17] J. Chen, H. Xu, J. Xue, Q. Gao, C. Deng, Z. Lv, Incomplete multi-view clustering by low-rank representation, IEEE Trans. Pattern Anal. Mach. Intell. 35 (1) (2013)
+based on hypergraph, Inf. Fusion 117 (2025) 102804. 171–184.
+[18] J. Cui, Y. Fu, C. Huang, J. Wen, Low-rank graph completion-based incomplete [32] Q. Gao, P. Zhang, W. Xia, D. Xie, X. Gao, D. Tao, Enhanced tensor RPCA and its
+multiview clustering, IEEE Trans. Neural Networks Learn. Syst. 35 (6) (2024) application, IEEE Trans. Pattern Anal. Mach. Intell. 43 (6) (2021) 2133–2140.
+8064–8074. [33] C. Mallah, J. Cope, J. Orwell, et al., Plant leaf classification using probabilistic
+[19] W. Guo, H. Che, M.F. Leung, L. Jin, S. Wen, Robust mixed-order graph learning integration of shape, texture and margin features, Signal Process. Pattern
+for incomplete multi-view clustering, Inf. Fusion 115 (000) (2025). Recognit. Appl. 5 (1) (2013) 45–54.
+[20] M. Yao, H. Wang, Y. Chen, X. Fu, Between/within view information completing [34] Z. Long, C. Zhu, P. Comon, Y. Ren, Y. Liu, Feature space recovery for efficient
+for tensorial incomplete multi-view clustering, IEEE Trans. Multimed. 27 (2025) incomplete multi-view clustering, IEEE Trans. Knowl. Data Eng. 36 (9) (2023)
+1538–1550. 4664–4677.
+[21] H. Yuan, S. Lai, X. Li, J. Dai, Y. Sun, Z. Ren, Robust prototype completion [35] C. Tang, Z. Li, J. Wang, X. Liu, W. Zhang, E. Zhu, Unified one-step multi-view
+for incomplete multi-view clustering, in: Proceedings of the ACM International spectral clustering, IEEE Trans. Knowl. Data Eng. 35 (6) (2022) 6449–6460.
+Conference on MultiMedia, 2024, pp. 10402–10411. [36] T. Chua, J. Tang, R. Hong, H. Li, Z. Luo, Y. Zheng, NUS-WIDE: a real-world
+[22] H. Yuan, Y. Sun, F. Zhou, J. Wen, S. Yuan, X. You, Z. Ren, Prototype matching web image database from national university of Singapore, in: Proceedings of
+learning for incomplete multi-view clustering, IEEE Trans. Image Process. 34 the ACM International Conference on Image and Video Retrieval, 2009.
+(2025) 828–841. [37] Y. Wen, S. Wang, K. Liang, W. Liang, X. Wan, X. Liu, S. Liu, J. Liu, E.
+[23] J. Wu, R. Chen, H. Wang, X. Zhang, B. Yang, B. Chen, One-step incomplete Zhu, Scalable incomplete multi-view clustering with structure alignment, in:
+multi-view clustering via imputed anchor graph discretization, Knowl.-Based Proceedings of the ACM International Conference on Multimedia, 2023, pp.
+Syst. (2026) 114935. 3031–3040.
+[24] W.-J. He, Z. Zhang, X. Zhu, Dual-correlation-guided anchor learning for scalable [38] S. Yu, S. Wang, Y. Wen, Z. Wang, Z. Luo, E. Zhu, X. Liu, How to construct
+incomplete multi-view clustering, IEEE Trans. Neural Networks Learn. Syst. 36 corresponding anchors for incomplete multiview clustering, IEEE Trans. Circuits
+(9) (2025) 17336–17349. Syst. Video Technol. 34 (4) (2024) 2845–2860.
+[25] X. Li, Y. Pan, Y. Sun, Q. Sun, Y. Sun, I.W. Tsang, Z. Ren, Incomplete multi- [39] X. Zhao, Q. Shen, Y. Chen, Y. Liang, J. Chen, Y. Zhou, Self-completed bipartite
+view clustering with paired and balanced dynamic anchor learning, IEEE Trans. graph learning for fast incomplete multi-view clustering, IEEE Trans. Circuits
+Multimed. 27 (2025) 1486–1497. Syst. Video Technol. 34 (4) (2024) 2166–2178.
+[26] D. Xu, C. Zhang, C. Guo, C. Chen, H. Li, Fast incomplete multi-view clustering [40] S. Yu, P. Zhang, S. Wang, Z. Dong, H. Yang, E. Zhu, X. Liu, Differentiated anchor
+with adaptive similarity completion and reconstruction, in: Proceedings of the quantity assisted incomplete multiview clustering without number-tuning, IEEE
+AAAI Conference on Artificial Intelligence, 2025, pp. 21734–21742. Trans. Cybern. 54 (11) (2024) 7024–7037.
+[27] Z. Gu, Z. Li, S. Feng, EDISON: enhanced dictionary-induced tensorized incomplete
+multi-view clustering with Gaussian error rank minimization, in: Proceedings of
+the International Conference on Machine Learning, 2024, pp. 16548–16567.
+13

@@ -1,0 +1,49 @@
+{
+  "config": {
+    "noise_weight": 0.01,
+    "rho": 1.0,
+    "max_iter": 1000,
+    "abs_tol": 1e-05,
+    "rel_tol": 0.0001,
+    "zero_diagonal": true
+  },
+  "continuous_config": {
+    "solver": "basis_als",
+    "coordinate_dim": 16,
+    "hidden_dim": 64,
+    "steps": 20,
+    "als_tol": 1e-06,
+    "basis_warm_start": true,
+    "seed": 0
+  },
+  "ranks": [
+    15,
+    15,
+    2
+  ],
+  "neighbors": 10,
+  "mask_seeds": [
+    0,
+    1,
+    2
+  ],
+  "cluster_seeds": [
+    0,
+    1,
+    2
+  ],
+  "requested_missing_ratio": 0.5,
+  "normalization": "author_l2",
+  "model": "hard continuous Tucker + masked sparse noise + graph simplex; no TNN",
+  "data_sha256": "b73b47fc8e729b9ef492364b569f3af950bbc53d522ce588e0970f8cfbf40ea6",
+  "sources": {
+    "src/robust_continuous_completion.py": "8e97f845643514f949adcaab7512bbeb153c424d404565dc71a0fa6f0a4b0d20",
+    "src/continuous_tucker.py": "541ae522667a2e8f1efbaff62ed0be3aa96795bd3f1be5aef6c2a90f45528541",
+    "src/incomplete_multiview.py": "610a4d68b6b93c94cca62dab51a96461377a9fe00fff6787aa6eb6c74e6bd0f9",
+    "src/ridge.py": "ad397e82d937a76c5fee0fb9510702053c55e66b7a90f5a0da5b9b3ed31e78bd",
+    "src/tucker.py": "831a3d4ec602595002ba931122bdf9036c980c7fb6a6f6cfb61b1912f7339c68",
+    "demo/Demo_MSRC_Robust_Tucker.py": "f6691a23442b3341335975f12ed8415a10978eaf36fa150a0db2fa28f0af5b5b"
+  },
+  "torch_version": "2.4.1+cu121",
+  "labels": "post-fit evaluation only"
+}

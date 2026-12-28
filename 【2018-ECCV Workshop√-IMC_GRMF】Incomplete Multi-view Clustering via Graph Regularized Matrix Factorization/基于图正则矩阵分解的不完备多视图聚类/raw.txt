@@ -1,0 +1,782 @@
+
+========== PAGE 1 ==========
+Incomplete Multi-view Clustering via
+Graph Regularized Matrix Factorization
+B
+Jie Wen1, Zheng Zhang1,2, Yong Xu1( ), and Zuofeng Zhong1
+1 Bio-Computing Research Center, Harbin Institute of Technology, Shenzhen,
+Shenzhen 518055, Guangdong, China
+wenjie@hrbeu.edu.cn, darrenzz219@gmail.com, yongxu@ymail.com,
+zfzhong2010@gmail.com
+2 The University of Queensland, Brisbane, Australia
+Abstract. Clustering with incomplete views is a challenge in multi-
+view clustering. In this paper, we provide a novel and simple method
+to address this issue. Specially, the proposed method simultaneously
+exploitsthelocalinformationofeachviewandthecomplementaryinfor-
+mation among views to learn the common latent representation for all
+samples,whichcangreatlyimprovethecompactnessanddiscriminability
+of the obtained representation. Compared with the conventional graph
+embeddingmethods,theproposedmethoddoesnotintroduceanyextra
+regularizationtermandcorrespondingpenaltyparametertopreservethe
+local structure of data, and thus does not increase the burden of extra
+parameterselection.Byimposingtheorthogonalconstraintonthebasis
+matrix of each view, the proposed method is able to handle the out-
+of-sample. Moreover, the proposed method can be viewed as a unified
+framework for multi-view learning since it can handle both incomplete
+and complete multi-view clustering and classification tasks. Extensive
+experiments conducted on several multi-view datasets prove that the
+proposed method can significantly improve the clustering performance.
+·
+Keywords: Multi-view clustering Incomplete view
+·
+Common latent representation Out-of-sample
+1 Introduction
+Multi-view clustering has been achieved great development and has been suc-
+cessfullyappliedinmanyapplications,suchasimageretrieval[9],webpageclas-
+sification[1,25],andspeechrecognition[12].Recently,manymethodshavebeen
+proposed, such as multi-view k-means clustering [2], multi-view spectral clus-
+tering via bipartite graph [10], and co-regularized multi-view spectral clustering
+[8], etc. Compared with the single-view clustering, multi-view clustering can
+exploit the complementary information among multiple views, and thus has the
+potential to achieve a better performance [29].
+J. Wen and Z. Zhang—Equally contributed.
+(cid:2)c SpringerNatureSwitzerlandAG2019
+L.Leal-Taix´eandS.Roth(Eds.):ECCV2018Workshops,LNCS11132,pp.593–608,2019.
+https://doi.org/10.1007/978-3-030-11018-5_47
+========== PAGE 2 ==========
+594 J. Wen et al.
+For the conventional multi-view clustering, they commonly require that the
+available samples should have all of the views. However, it always happens that
+some views are missing for parts of samples in real world applications [18]. For
+example, the data obtained by the blood test and images scanned by the mag-
+netic resonance can be regarded as two necessary views for diagnosing the dis-
+ease. However, it is often the case that we only have the results of one view for
+some individuals since they would like to take only one of the two tests. In this
+case,theconventionalmethodsfail.Inthispaper,werefertotheclusteringtask
+with incomplete views as incomplete multi-view clustering (IMC).
+For IMC, a few methods have been proposed, which can be commonly cate-
+gorized into two groups. The one group is based on completing the incomplete
+views. For example, Trivedi et al. proposed a kernel CCA based method, which
+triestorecoverthekernelmatrixoftheincompleteviewandthenlearnstwopro-
+jectionsforthetwoviews,respectively[18].However,itrequiresatleastonecom-
+plete view for reference. In other words, it is not applicable to the case that all
+views are incomplete. To address this issue, Gao et al. proposed a two-step app-
+roach, which first fills in the missing views with the corresponding average of all
+samples, and then learns the common representation for the two views based on
+the spectral graph theory [5]. The shortcoming of this approach is that it intro-
+ducessomeuselessevennoisyinformationtothedata.Fordatawithsmallincom-
+pletepercentages,thisapproachmaybeeffective.However,forthedatawithlarge
+incompletepercentages,thisapproachisharmfultofindthecommonrepresenta-
+tionsincetheseuselessinformationmaydominatetherepresentationlearning[17].
+Theothergroupfocusesondirectlylearningthecommonlatentsubspaceorrep-
+resentation for all views, in which the most representative works are the partial
+multi-view clustering (PVC) [30], multi-incomplete-view clustering (MIC) [17],
+and incomplete multi-modality grouping (IMG) [28]. Based on the non-negative
+matrixfactorization(NMF),PVCdirectlylearnsacommonlatentrepresentation
+for two views by simply regularizing different views of the same sample to have
+thesamerepresentation[30].MICjointlylearnsthelatentrepresentationofeach
+viewandtheconsensusrepresentationbyutilizingtheweightedNMFalgorithm,
+in which the missing views are constrained with the small weight even 0 during
+learning[17].IMGcanbeviewedasanextensionofPVC,whichfurtherembeds
+anadaptivelylearnedgraphonthelatentrepresentation[28].
+Although some methods have been proposed to address the IMC problem,
+several problems still exist which limit their performances. For example, these
+methodsallignorethegeometricstructureofdata.Thisindicatesthattheintrin-
+sic geometric structure of data may be destroyed in the representation space,
+which may lead to a bad performance. The second shortcoming of these meth-
+ods, especially MIC and IMG, is that there are many penalty parameters (more
+thanthree)tobeset.Thesetunableparametersdirectlyinfluencetheclustering
+performance and limit its real applications because it is still an open prob-
+lem to adaptively select the optimal parameter for different datasets. The third
+shortcomingisthatthesemethodsallcannothandletheout-of-sampleproblem.
+In this paper, we propose a novel and simple IMC method, named incomplete
+========== PAGE 3 ==========
+Incomplete Multi-view Clustering 595
+multi-view clustering via graph regularized matrix factorization (IMC GRMF),
+to solve the above problems and improve the performance. Similar to PVC, the
+matrix factorization technique is exploited to learn the common latent repre-
+sentation, in which the representation corresponding to those samples with all
+views are regularized to be consistent. In addition, a nearest neighbor graph is
+neatlyimposedonthereconstructionerrorsofthematrixfactorizationtoexploit
+the local geometric structure of data, which enables the method to learn a more
+compact and discriminative representation for clustering. Compared with the
+other methods, our approach does not introduce any extra regularization term
+and corresponding penalty parameter to preserve the locality structure of data.
+Extensive experimental results prove the effectiveness of the proposed method
+for incomplete multi-view clustering.
+2 Notations and Related Work
+2.1 Notations
+Let X(k) = [X c (k)T ;X¯(k)T]T ∈ R(nc+n k)×m k be the kth view of data, where
+each sample in the corresponding view is represented by a row vector with m k
+features, n c is the number of paired samples (i.e., there are no missing views for
+these samples). x(k) denotes the features of the kth view of the ith sample. We
+i
+refer to the kth view as Vi(k). X¯(k) ∈Rn k ×m k represents that n k samples only
+contain the features of Vi(k) while the features of the other views are missing.
+(cid:2)v
+Thetotal samples ofthedata isn=n c+ n k.ForamatrixA∈Rm×n,itsl F
+k(cid:3)=1
+(cid:2)n (cid:2)m (cid:2)n (cid:2)m
+norm and l 1 norm are defined as (cid:3)A(cid:3) F = a2 i,j and (cid:3)A(cid:3) 1 = |a i,j |,
+j=1i=1 j=1i=1
+respectively,wherea
+i,j
+denotestheithrowandjthcolumnelementofmatrixA
+[14,23]. Tr(·) is the trace operation. We use AT to denote the transposition of
+matrix A [15]. I is the identity matrix. A≥0 means that all elements of matrix
+A are not less than zero.
+2.2 Partial Multi-View Clustering (PVC)
+For data with two incomplete views, PVC seeks to learn a common latent sub-
+space for both two views, where different views of the same sample should have
+thesamerepresentation[14].ThelearningmodelofPVCisformulatedasfollows:
+(cid:4)(cid:5) (cid:6) (cid:5) (cid:6) (cid:4) (cid:4)(cid:5) (cid:6)(cid:4)
+Pc,P¯(1),P¯ m (2 i ) n ,U(1),U(2)
+(cid:4)
+(cid:4) (cid:4) (cid:4)
+(cid:5)
+X X ¯ c ( ( 1 1 ) )
+(cid:6)
+−
+(cid:5)
+P P¯ c (1)
+(cid:6)
+U(1) (cid:4) (cid:4) (cid:4)
+(cid:4)
+2
+F
++λ (cid:4) (cid:4) (cid:4)
+(cid:4)(cid:5)
+P P¯ c (1)
+(cid:6)
+(cid:4) (cid:4) (cid:4)
+(cid:4)1
++ (cid:4) (cid:4) (cid:4) X X ¯ c ( ( 2 2 ) ) − P P¯ c (2) U(2) (cid:4) (cid:4) (cid:4) 2 +λ (cid:4) (cid:4) (cid:4) P P¯ c (2) (cid:4) (cid:4) (cid:4) (1)
+F 1
+s.t.U(1) ≥0,U(2) ≥0,P
+c
+≥0,P¯(1) ≥0,P¯(2) ≥0,
+========== PAGE 4 ==========
+596 J. Wen et al.
+where λ is the penalty parameter. U(1) ∈ RK×m1 and U(2) ∈ RK×m2 are the
+latent space basis matrices for the two views, P c ∈ Rnc×K, P¯(1) ∈ Rn1×K, and
+P¯(2) ∈Rn2×K arethelatentrepresentationsoftheoriginaldata,K isthefeature
+dimension in the latent space.
+For PVC, the ⎡new re⎤presentation corresponding to all samples can be
+P
+c
+expressed as P = ⎣P¯(1)⎦ ∈ Rn×K. Then the conventional k-means can be
+P¯(2)
+performed on it to obtain the final clustering result.
+3 The Proposed Method
+For multi-view data, learning a common latent representation for all views is
+one of the most favorite approaches in the field of multi-view clustering. How-
+ever, how to learn a compact and discriminative common representation for the
+incompletemulti-viewdataisachallengetask.Inthissection,anovelmulti-view
+clustering framework shown in Fig.1 is provided to address this issue, in which
+the local information of each view and the complementary information across
+different views are jointly integrated.
+Fig.1. The description of IMC GRMF. In this work, we suppose that there are only
+n c samples (paired samples) have features of all views.
+3.1 Learning Model of the Proposed Method
+Inpastyears,exploitingthelocalitygeometricstructureofdatahasbeenproved
+aneffectiveapproachforrepresentationlearning,whichnotonlycanimprovethe
+discriminability and compactness of the learned representation, but also avoids
+overfitting [3,13,16,20,22,26,27]. For example, in [13,16], a nearest neighbor
+graph is introduced to constrain the new representation or basis for incomplete
+multi-view clustering. Although the purpose is realized, the complexity is also
+increasedbecausetheycommonlyintroduceatleastonetunablepenaltyparam-
+eter to the model. Since some basic models already have two or more tuned
+parameters, introducing any extra tuned parameter to the model will greatly
+========== PAGE 5 ==========
+Incomplete Multi-view Clustering 597
+increase the burden in parameter selection. So the conventional graph embed-
+ding approaches are not a good choice to guide the representation learning. In
+this section, we propose a novel and simple approach to solve this challenge, in
+which the local information of each view are embedded into the learning model
+based on the following Lemma [21].
+Lemma 1: For three samples {x ,x ,x } ∈ Rm, suppose x and x are the
+1 2 3 1 2
+nearest neighbor to each other, x is not the nearest neighbor to samples x
+3 1
+and x 2 . If there is a complete dictionary U ∈ Rk×m that satisfies x i = p i U
+(i = {1,2,3}), where p i ∈ Rk can be viewed as the reconstruction coefficient.
+Then we have the following conclusion: the reconstructed sample p U (p U)
+2 1
+is also the nearest neighbor to the original sample x (x ) and is still not the
+1 2
+nearest neighbor to sample x .
+3
+TheprooftoLemma1isverysimpleandthusweomitithere.FromLemma1,
+we know that the reconstruction operation does not destroy the local geometric
+structure of the original data. Inspired by this motivation, we design the fol-
+lowing objective function to exploit the local information of data for common
+representation learning:
+min (cid:2)v nc (cid:2)+n k nc (cid:2)+n k (cid:4) (cid:4) (cid:4)x(k)−p(k)U(k) (cid:4) (cid:4) (cid:4) 2 w(k)+λ (cid:2)v (cid:4) (cid:4)P(k) (cid:4) (cid:4)
+P(k),U(k)k=1 j=1 i=1 i j 2 i,j 2 k=1 1 (2)
+s.t.U(k)U(k)T =I,
+whereλ isapenaltyparameter.p(k) isthenewrepresentationofthejthsample
+2 j
+in the kth view. w(k) is a binary value which is simply pre-defined as follows:
+i,j
+(cid:11) (cid:12) (cid:13) (cid:12) (cid:13)
+w(k) =
+1,if x(
+i
+k) ∈Φ x(
+j
+k) orx(
+j
+k) ∈Φ x(
+i
+k)
+(3)
+i,j
+0, otherwise,
+(cid:12) (cid:13)
+where Φ x(k) denotes the sample set of nearest neighbors to sample x(k).
+j j
+By introducing the binary weight to regularize the data reconstruction, the
+locality structure of the original data in each view can be well preserved. Mean-
+while, from (2), we can find that the proposed method does not introduce any
+extra regularization term and corresponding tuned parameter to preserve such
+locality property, which greatly reduces the complexity of penalty parameter
+selection in comparison with the other graph regularized IMC methods, such
+as DCNMF [13] and GPMVC [16] which all commonly introduce at least an
+extratunedpenaltyparametertopreservesuchlocalityproperty.Forthepaired
+samplesacrossdifferentviews,theirnewrepresentationshouldbeconsensus.To
+this end, we further add a regularization term based on the paired information
+of different views as follows:
+(cid:4) (cid:4)
+min (cid:2)v nc (cid:2)+n k nc (cid:2)+n k(cid:4) (cid:4)x(k)−p(k)U(k) (cid:4) (cid:4) 2 w(k)
+i j i,j
+P(k),Pc + ,U λ (k) (cid:2) k v =1(cid:4) (cid:4)G j= (k 1 )P( i k = ) 1 −Pc (cid:4) (cid:4)2 +λ (cid:2)v (cid:4) (cid:4)P 2 (k) (cid:4) (cid:4) (4)
+1 F 2 1
+k=1 k=1
+s.t.U(k)U(k)T =I,
+========== PAGE 6 ==========
+598 J. Wen et al.
+where λ is a penalty parameter. Pc ∈ Rc×K is the common latent represen-
+1
+tation for the paired samples of different views. G(k) ∈ Rnc×(nc+n k) can be
+viewed as an(cid:5)index(cid:6) matrix used to remove the unpaired representation P¯(k)
+P(k)
+from P(k) = P¯ c (k) . Since the first n c samples of each view are regarded as the
+paired samples, matrix G(k) can be simply defined as follows:
+(cid:14)
+G(k)
+=
+1, if i=j
+(5)
+i,j 0,otherwise.
+For model (4), P = [PcT,P¯(1)T,...,P¯(v)T]T can be viewed as the new rep-
+resentations for all samples. After obtaining the new representations, we use
+k-means algorithm to partition those samples into their respective groups. Sev-
+eral good properties of the proposed model (4) are summarized as follows.
+Remark 1: Theproposedmethodisnotonlyaclusteringalgorithm,butalsoan
+unsupervisedclassificationalgorithmbecauseitcanhandletheout-of-sample.In
+essence,foranysamplex(k)inthekthview,itsnewrepresentationisobtainedby
+i
+the matrix factorization
+x(k) =p(k)U(k),
+which is equivalent to
+x(k)U(k)T =p(k)
+i i i i
+since U(k)U(k)T = I. Therefore, when the basis matrix U(k) is obtained, we
+can first achieve the discriminative representation for any new coming sample
+y(k) by projecting it onto the basis matrix as p( y k)=y(k)U(k)T, and then use the
+conventionalunsupervisedclassificationmethodslikek-nearestneighborclassify
+to predict its label.
+Remark 2: Theproposedmodel(4)isaunifiedmulti-viewlearningframework,
+which can be applied to the incomplete and complete cases by defining different
+index matrices G(k).
+Remark 3: Theproposedmethodsimultaneouslyexploitsthelocalinformation
+of each view and the complementary information across different views, which
+is beneficial to learn a more compact and discriminative representation for clus-
+tering, and thus has the potential to perform better. Moreover, embedding the
+local information into the model can avoid the overfitting in handing the new
+sample.
+Remark 4: Most importantly, we do not introduce any extra regularization
+termtopreservethelocalgeometricstructureofdata.Inotherwords,compared
+withtheconventionalgraphembeddingmethods,theproposedmethoddoesnot
+increase the burden of parameter tuning.
+Remark 5: The proposed method has the potential to recover the missing
+views. Specifically, for a sample with only the kth view x(k), when its new rep-
+resentation p is obtained via the proposed method, we can recover its fth
+x(k)
+missing view via x(f) =p U(f).
+x(k)
+========== PAGE 7 ==========
+Incomplete Multi-view Clustering 599
+3.2 Solution to IMC GRMF
+For the first term of (4), we can rewrite it into the following equivalent formula
+(cid:15)v n(cid:15)c+n k n(cid:15)c+n k (cid:4) (cid:4) (cid:4)x(k)−p(k)U(k) (cid:4) (cid:4) (cid:4) 2 w(k)
+i j i,j
+2
+k=1 j=1 i=1
+(cid:16) (cid:17) (cid:18) (cid:17) (cid:18)(cid:19)
+=
+(cid:15)v Tr X
+(cid:17)
+(k)TD(k)X(k) +Tr
+(cid:18)
+U(k)TP(k)TD(k)P(k)U(k)
+, (6)
+−2Tr X(k)TW(k)P(k)U(k)
+k=1
+where D(k) is a diagonal matrix with each diagonal element D(k) =
+nc (cid:2)+n
+k W(k).
+i,i i,j
+j=1
+Considering that the first term of (6) is constant and condition U(k)U(k)T = I,
+we can simplify (4) as follows according to (6):
+(cid:12) (cid:13) (cid:15)v (cid:4) (cid:4) (cid:15)v (cid:4) (cid:4)
+(cid:4) (cid:4)2 (cid:4) (cid:4)
+L P(k),Pc,U(k) =λ (cid:4)G(k)P(k)−Pc(cid:4) +λ (cid:4)P(k)(cid:4)
+1 2
+F 1
+k=1 k=1
+(cid:15)v (cid:12) (cid:12) (cid:13) (cid:12) (cid:13)(cid:13) (7)
++ Tr P(k)TD(k)P(k) −2Tr X(k)TW(k)P(k)U(k) .
+k=1
+Then all variables can be calculated alternatively as follows.
+Step 1: Calculate U(k). The basis matrix U(k) for each view can be calculated
+by optimizing the following problem:
+(cid:12) (cid:13)
+min −2Tr X(k)TW(k)P(k)U(k) . (8)
+U(k)U(k)T=I
+Then we can obtain the optimum value of U(k) as [19,31]:
+U(k) =J(k)B(k)T,
+(9)
+whereJ(k) andB(k) aretherightandleftsingularmatricesof(X(k)TW(k)P(k)),
+i.e., X(k)TW(k)P(k) =B(k)Σ(k)J(k)T.
+Step 2: Calculate P(k). Fixing the other variables, variable P(k) can be calcu-
+lated by minimizing the following problem:
+(cid:4) (cid:4) (cid:4) (cid:4)
+(cid:4) (cid:4)2 (cid:4) (cid:4)
+minλ (cid:4)G(k)P(k)−Pc(cid:4) +λ (cid:4)P(k)(cid:4)
+1 2
+(cid:12) P(k) (cid:13) (cid:12) F (cid:13)1 (10)
++Tr P(k)TD(k)P(k) −2Tr X(k)TW(k)P(k)U(k) .
+Define A(k) = U(k)X(k)TW(k) +λ PcTG(k), M(k) = D(k) +λ G(k)TG(k).
+1 1
+Obviously, M(k) is still a diagonal matrix with all diagonal elements M(k) >0.
+i,i
+Thus, (10) can be rewritten into the following equivalent problem:
+(cid:4) (cid:4)
+(cid:4)
+(cid:4)
+(cid:12) (cid:13)
+1
+(cid:16) (cid:12) (cid:13)
+−1
+(cid:19) T(cid:4)
+(cid:4)
+2 (cid:4)
+(cid:4)
+(cid:4)
+(cid:4)
+min(cid:4) M(k) 2P(k)− A(k) M(k) 2 (cid:4) +λ (cid:4)P(k)(cid:4) . (11)
+(cid:4) (cid:4) 2
+P(k) 1
+F
+========== PAGE 8 ==========
+600 J. Wen et al.
+(cid:17) (cid:18)
+Define C(k) =(A(k) M(k)
+−1
+2)T, problem (11) can be rewritten as follows
+min n(cid:15)c+n k M i ( , k i ) (cid:4) (cid:4) (cid:4) (cid:4) P i ( , k : )−C i ( , k : ) (cid:20)(cid:21) M i ( , k i ) (cid:4) (cid:4) (cid:4) (cid:4) 2 +λ 2 (cid:4) (cid:4) (cid:4)P i ( , k : ) (cid:4) (cid:4) (cid:4) . (12)
+P(k) i=1 2 1
+whereP(k) andC(k) denotetheithrowvectorofmatricesP(k) andC(k),respec-
+i,: i,:
+tively.Forproblem(12),itssolutioncanbecomputedindependentlytoeachrow
+by the conventional shrinkage operation as follows [19]:
+(cid:16) (cid:20)(cid:21) (cid:19)
+P(k) =Θ (cid:2) C(k) M(k) , (13)
+i,: λ2 2M
+i
+(
+,
+k
+i
+) i,: i,i
+where Θ denotes the shrinkage operator.
+Step 3: Calculate Pc. Fixing the other variables, the common latent represen-
+tation Pc can be calculated by solving the following minimization problem:
+(cid:15)v (cid:4) (cid:4)
+(cid:4) (cid:4)2
+min (cid:4)G(k)P(k)−Pc(cid:4) . (14)
+Pc F
+k=1
+Problem (14) has the following closed form solution:
+(cid:15)v
+Pc
+=
+G(k)P(k)/v.
+(15)
+k=1
+Algorithm 1 summarizes the computing procedures of IMC GRMF.
+Algorithm 1. IMC GRMF (solving problem (4))
+Input: Multi-view X(k), index matrix G(k), k∈[1,v], parameters λ 1, λ 2.
+Initialization: Initialize P(k) and U(k) (cid:3)with random values, construct the nearest
+(cid:2)v
+neighbor graph W(k), Pc = G(k)P(k) v.
+k=1
+while not converged do
+for k from 1 to v
+Update U(k) using (9).
+Update P(k) using (13).
+end
+Update Pc using (15).
+end while
+Output: Pc,P(k),U(k)
+========== PAGE 9 ==========
+Incomplete Multi-view Clustering 601
+3.3 Computational Complexity and Convergence Property
+ForAlgorithm1,itisobviousthatthebiggestcomputationalcostisthesingular
+valuedecomposition(SVD)inStep1.Notethatthecomputationalcomplexities
+ofmatrixmultiplicationandadditionareignoredsincetheircomputationalcosts
+are far less than SVD. Thus, we only take into account the computational com-
+plexityofStep1.Generally,thecomputationalcomplexityofSVDisO(mn2)for
+am
+(cid:17)
+×nm(cid:18)atrix[11].Therefore,thecomputationalcomplexityofStep1isabout
+O vmK2 . v is the number of views, K is the reduced dimension or the num-
+ber of clusters. Therefore, the com(cid:17) putatio(cid:18)n complexity of the proposed method
+listed in Algorithm 1 is about O τvmK2 , where τ is the iteration number.
+Fromtheabovepresentations,itisobvioustoseethattheproposedoptimiza-
+tion problem (7) is convex with respect to variables P(k),Pc,U(k), respectively.
+Then we have the following Theorem1.
+Theorem 1: The objective function value of problem (4) is monotonically
+decreasing during the iteration.
+(cid:12) (cid:13)
+Proof. Suppose Υ P(k),Pc,U(k) denotes the objective function value at the
+t t t
+tth iteration. Since all sub-problems with respect to variables P(k),Pc,U(k) are
+convexandhavetheclosedformsolution,thefollowinginequationsaresatisfied:
+(cid:12) (cid:13) (cid:12) (cid:13)
+Υ P(k),Pc,U(k) ≥Υ P(k),Pc,U(k)
+(cid:12)t t t (cid:13) t(cid:12) t t+1 (cid:13)
+(16)
+≥Υ P(k),Pc,U(k) ≥Υ P(k),Pc ,U(k) .
+t+1 t t+1 t+1 t+1 t+1
+This inequation illustrates that the objective function value of problem (4)
+is monotonically decreasing during the iteration. Thus we complete the proof.
+Meanwhile,wecanfin(cid:12)dthatproblem(cid:13)(4)islowerboundedbecauseitatleast
+satisfies the condition Υ P(k),Pc,U(k) ≥ 0, thus Theorem1 guarantees that
+t t t
+the proposed method will finally converge to the local optimal solution after a
+few iterations.
+4 Experiments and Analysis
+4.1 Experimental Settings
+Dataset: (1) Handwritten digit dataset [2]: The used handwritten digit is
+composed of 2000 samples from 10 digits, i.e., 0–9. Each sample is represented
+by two views, in which the one is represented by a feature vector with 240
+features obtained by the average of pixels in 2×3 windows, and the other one
+is represented by the Fourier coefficient vector with 76 features. (2) BUAA-
+visnir face dataset (BUAA) [7]: Following the experimental settings in [28],
+we evaluate different methods on the first 10 persons with 90 visual images
+and 90 near infrared images. Each image was pre-resized to a 10×10 matrix
+========== PAGE 10 ==========
+602 J. Wen et al.
+and then transformed into the vector. (3) Cornell dataset [1,6]: This dataset
+contains 195 webpages collected from the Cornell University. Webpages in the
+dataset are partitioned into five classes and each webpage is represented by two
+views, i.e., the content view and citation view. (4) Caltech101 dataset [4]:
+The original Caltech101 dataset contains 8677 images from 101 objects. In the
+experiments, a subset named Caltech7 [10], which is composed of 1474 images
+from 7 classes, is used to compare different methods. The popular two types of
+features, i.e., GIST and LBP, are extracted from each image as the two views.
+The above used datasets are briefly summarized in Table1.
+Evaluation: Three well-known matrices, i.e., clustering accuracy (ACC), nor-
+malized mutual information (NMI), and purity are chosen to evaluate the per-
+formance of different methods [2]. For the above datasets, we randomly select
+the percentage of 10, 30, 50, 70, and 90 samples as the paired samples with all
+views, and treat the remaining samples as incomplete samples, in which half of
+samples only have one of the views. All methods are repeatedly performed 5
+times and their average values (%) are reported for comparison.
+Compared Methods: Following the experimental settings in [17,28], we com-
+pare the proposed method with the following baselines. (1) BSV (Best Single
+View): BSV first fills in the missing views with the average of samples in the
+correspondingview,andthenperformsk-meansoneachviewseparately.Finally,
+the best clustering result of the two views is reported. (2) Concat: It first fills
+in all missing views with the average of samples of the corresponding view, and
+then concatenates all views of each sample into one feature vector, followed by
+performing k-means to obtain the clustering result. (3) PVC [30]. PVC uses
+the non-negative matrix factorization technique to learn a common latent rep-
+resentation for incomplete multi-view clustering. (4) IMG [28]: IMG extends
+thePVCbyembeddingtheadaptivelylearnedLaplaciangraph.(5)Doublecon-
+strained NMF (DCNMF) [13]: DCNMF is an extension of PVC, which further
+introducesaLaplaciangraphregularizerintoPVC.(6)Graphregularizedpartial
+multi-view clustering (GPMVC) [16]: GPMVC can be viewed as an improved
+method to DCNMF, which exploits a scale normalization technique in the con-
+sensusrepresentationlearningterm.Thecodeoftheproposedmethodisavailable
+at: http://www.yongxu.org/lunwen.html.
+Table 1. Description of the used benchmark datasets.
+Database ClassNo. No.ofview No.ofsamples FeatureNo.ofVi(1)/Vi(2)
+Handwrittendigit 10 2 2000 240/76
+BUAA 10 2 90 100/100
+Cornell 5 2 195 195/1703
+Caltech7 7 2 1474 512/928
+========== PAGE 11 ==========
+Incomplete Multi-view Clustering 603
+4.2 Experimental Results and Analyses
+The clustering results of different methods on the above four datasets are enu-
+merated in Tables2, 3, 4, 5 and Fig.2. It is obvious to see that the proposed
+method can significantly improve the ACC, NMI, and purity. In particular, the
+proposed method archives nearly 8% higher than those of the related methods
+in terms of the ACC on the BUAA dataset. The good performance strongly
+validates the effectiveness of the proposed method in handling the IMC tasks.
+Besides,wecanobtainthefollowingobservationsfromtheexperimentalresults.
+(1)Generally,withtheratioofmissingviewsdecreases,theclusteringperfor-
+mances of all methods improve obviously. This proves that the complementary
+information of different views is very useful in multi-view learning.
+(2) In most cases, BSV and Concat perform much worse than the other
+methods.Thisprovesthatfillinginthemissingviewswiththeaverageofsamples
+of the corresponding view is not a useful approach.
+(3) DCNMF, GPMVC and the proposed method perform better than PVC
+in most cases. Compared with PVC, the other two methods and the proposed
+method all exploit the local geometric structure of each view to guide the rep-
+resentation learning. Thus, the experimental results prove that the local infor-
+mation of each view contain very useful information, which is beneficial to learn
+a more compact and discriminative representation. Meanwhile, we can find that
+our method achieves better performance than DCNMF and GPMVC, which
+furtherprovestheeffectiveness oftheproposednovel graphregularization term.
+Table 2. ACCs/NMIs (%) of different methods on the handwritten digit dataset.
+Method/Rate 0.1 0.3 0.5 0.7 0.9
+BSV 43.08/37.04 50.46/44.48 57.39/51.50 64.44/58.61 69.29/66.26
+Concat 46.01/47.71 57.46/54.43 66.45/61.12 78.64/70.30 86.63/79.34
+PVC 63.81/55.13 70.90/60.85 73.44/64.88 75.20/68.54 77.82/72.83
+IMG 69.22/58.04 75.41/62.38 76.36/64.91 77.54/68.21 81.78/73.57
+DCNMF 51.21/54.23 76.63/65.56 80.61/74.41 86.16/78.14 89.16/80.90
+GPMVC 65.60/60.99 74.04/63.99 76.94/72.23 79.06/73.68 81.08/75.24
+Ours 72.70/66.48 79.67/71.28 86.22/77.27 88.98/80.48 90.77/83.55
+Table 3. ACCs/NMIs (%) of different methods on the BUAA dataset.
+Method/Rate 0.1 0.3 0.5 0.7 0.9
+BSV 48.33/43.10 56.96/53.03 64.26/61.78 70.81/69.91 80.16/82.56
+Concat 45.62/51.22 46.61/51.95 47.46/52.43 52.34/56.51 57.58/62.66
+PVC 57.41/61.35 66.46/67.07 70.01/71.97 75.92/78.70 80.73/84.22
+IMG 53.95/54.72 67.39/67.53 76.14/76.74 79.36/82.83 80.78/85.90
+DCNMF 58.36/61.78 67.58/68.75 72.15/72.05 76.58/79.66 82.42/86.42
+GPMVC 58.98/62.12 68.75/70.25 74.28/74.33 78.28/81.63 84.24/86.78
+Ours 63.82/64.64 76.72/76.04 82.76/81.35 86.20/85.77 92.62/91.20
+========== PAGE 12 ==========
+604 J. Wen et al.
+Table 4. ACCs/NMIs (%) of different methods on the cornell dataset.
+Method/Rate 0.1 0.3 0.5 0.7 0.9
+BSV 42.41/8.66 43.93/8.19 44.84/8.89 46.32/12.69 47.66/19.34
+Concat 38.80/8.07 38.06/7.56 36.96/8.30 36.79/10.21 38.48/13.47
+PVC 42.56/15.76 42.56/16.00 43.79/18.21 42.56/19.76 43.03/21.03
+IMG 45.13/12.56 45.79/16.62 47.08/19.24 45.51/20.89 44.76/22.98
+DCNMF 39.94/13.59 43.29/17.72 43.18/19.17 45.74/21.69 45.52/23.98
+GPMVC 40.39/13.90 43.86/16.07 46.53/18.99 44.56/15.03 44.35/17.07
+Ours 46.99/17.23 47.40/18.36 49.03/21.01 48.78/22.11 49.20/25.02
+Table 5. ACCs/NMIs (%) of different methods on the Caltech7 dataset.
+Method/Rate 0.1 0.3 0.5 0.7 0.9
+BSV 42.66/29.04 40.97/32.11 39.83/35.13 42.92/38.83 46.99/44.16
+Concat 36.83/33.82 31.74/34.44 36.36/34.56 43.38/38.15 47.08/45.44
+PVC 43.46/38.99 43.96/40.26 44.46/40.17 44.76/41.60 44.34/41.94
+IMG 42.05/32.38 42.36/33.29 42.23/35.05 41.17/35.96 43.23/37.64
+DCNMF 40.63/33.86 44.53/38.19 45.62/41.40 48.50/41.24 50.74/44.04
+GPMVC 45.57/40.05 47.19/40.96 46.99/41.83 46.99/42.61 49.10/46.02
+Ours 50.88/41.01 51.15/42.74 51.40/45.69 51.79/46.78 51.88/48.28
+100
+80
+60
+40
+20
+0 0.1 0.3 0.5 0.7 0.9
+Rate of paired views
+)%(
+ytiruP
+100
+80
+60
+BSV
+Concat 40
+PVC IMG DCNMF 20 GPMVC
+IMC_GRMF
+0 0.1 0.3 0.5 0.7 0.9
+Rate of paired views
+(a) Handwritten digit
+)%(
+ytiruP
+BSV
+Concat
+PVC
+IMG DCNMF GPMVC
+IMC_GRMF
+(b) BUAA
+60
+50
+40
+30
+20
+10
+0
+0.1 0.3 0.5 0.7 0.9
+Rate of paired views
+)%(
+ytiruP
+100
+80
+60
+BSV
+Concat 40
+PVC
+IMG
+DCNMF 20 GPMVC
+IMC_GRMF
+0
+0.1 0.3 0.5 0.7 0.9
+Rate of paired views
+(c) Cornell
+)%(
+ytiruP BSV
+Concat
+PVC
+IMG
+DCNMF GPMVC
+IMC_GRMF
+(d) Caltech7
+Fig.2. Purity (%) of different methods on the above four datasets.
+========== PAGE 13 ==========
+Incomplete Multi-view Clustering 605
+4.3 Parameter Analysis
+Figure3 shows the ACC versus the parameters λ and λ on the handwritten
+1 2
+digit and BUAA datasets with 70% paired samples. It is obvious that the ACC
+of the proposed method is relatively stable in some local areas, which indicates
+that the proposed method is insensitive to the selection of parameters to some
+extent. Moreover, we can find that when the two parameters are selected with
+propervaluesfromthecandidaterangeof([100,102],[10 −5,10 −1]),theproposed
+method can achieve the satisfactory performance. This indicates that a relative
+largervalueofparameterλ encouragesabetterperformance.Inourwork,weuse
+1
+thegridsearchingapproachtofindtheoptimalcombinationsofthetwoparame-
+tersfromthetwodimensionalgridformedby([100,102],[10 −5,10 −1])[24].
+Figure4 plots the relationships of ACC and the number of nearest neighbors
+of the proposed method on the handwritten digit and BUAA datasets. From
+the figures, we have the following conclusions: (1) The clustering performance is
+insensitive to the selection of nearest neighbor number to some extent when the
+nearest neighbor number is located in the proper range, such as [8,18] for the
+handwritten digit dataset and [2,6] for the BUAA dataset. (2) Generally, the
+number of nearest neighbors should better be less than the number of sample
+of each class. For example, from Fig.3(b), we can find that when the number of
+nearest neighbors is larger than the number of sample per class, i.e., N > 10,
+the ACC decreases dramatically. However, in the real world applications, it is
+impossible to obtain the real number of sample per class. In this work, we use
+the following criterion to select the number of the nearest neighbors. Suppose
+we try to partition the available multi-view data with n samples into c groups,
+m = n/c. If m (cid:5) 10, then we empirically select 10 as the number of nearest
+neighbors, otherwise we select min(m−4,2) as the nearest neighbor number.
+(a) Handwritten digit (b) BUAA
+Fig.3. ACC (%) versus parameters λ 1 and λ 2 of the proposed method on (a) hand-
+written digit and (b) BUAA datasets with 70% paired samples.
+4.4 Experimental Convergence Study
+Figure5 shows the objective function value and ACC at each iteration step on
+the handwritten digit and BUAA datasets with 70% paired samples. From the
+========== PAGE 14 ==========
+606 J. Wen et al.
+(a) Handwritten digit (b) BUAA
+Fig.4. ACC (%) versus the number of nearest neighbors of our method on (a) hand-
+written digit and (b) BUAA datasets with 50% and 70% paired samples.
+(a) Handwritten digit (b) BUAA
+Fig.5. The objective function value and ACC (%) versus the iteration step of the
+proposed method on (a) handwritten digit and (b) BUAA datasets with 70% paired
+samples.
+figures, it is obvious to see that the objective function value decreases dramat-
+ically in the first few iteration steps (within 20 iterations). The experimental
+results plotted in the two figures prove the good convergence property of our
+method.
+5 Conclusions
+In this paper, we propose a novel framework for multi-view learning, which not
+only can handle the incomplete and complete multi-view clustering, but also is
+able to deal with the out-of-sample. Moreover, the proposed method has the
+potential to complete the missing views for any sample. Besides, we provide a
+novel approach to exploit the local information of data without introducing any
+extra regularization term and penalty parameter, which does not increase the
+complexityandcomputationalburden.Extensiveexperimentalresultsprovethe
+effectiveness of the proposed method.
+Acknowledgments. This work is supported in part by Economic, Trade and infor-
+mation Commission of Shenzhen Municipality (Grant no. 20170504160426188).
+========== PAGE 15 ==========
+Incomplete Multi-view Clustering 607
+References
+1. Blum, A., Mitchell, T.: Combining labeled and unlabeled data with co-training.
+In: COLT, pp. 92–100. ACM (1998)
+2. Cai,X.,Nie,F.,Huang,H.:Multi-viewk-meansclusteringonbigdata.In:IJCAI,
+pp. 2598–2604 (2013)
+3. Fei, L., Xu, Y., Zhang, B., Fang, X., Wen, J.: Low-rank representation integrated
+withprincipallinedistanceforcontactlesspalmprintrecognition.Neurocomputing
+218, 264–275 (2016)
+4. Fei-Fei, L., Fergus, R., Perona, P.: Learning generative visual models from few
+training examples: an incremental bayesian approach tested on 101 object cate-
+gories. Comput. Vis. Image Underst. 106(1), 59–70 (2007)
+5. Gao, H., Peng, Y., Jian, S.: Incomplete multi-view clustering. In: Shi, Z., Vadera,
+S., Li, G. (eds.) IIP 2016. IAICT, vol. 486, pp. 245–255. Springer, Cham (2016).
+https://doi.org/10.1007/978-3-319-48390-0 25
+6. Guo,Y.:Convexsubspacerepresentationlearningfrommulti-viewdata.In:AAAI,
+vol. 1, pp. 387–393 (2013)
+7. Huang,D.,Sun,J.,Wang,Y.:Thebuaa-visnirfacedatabaseinstructions.Technical
+report IRIP-TR-12-FR-001, School of Computational Science and Engineering,
+Beihang University, Beijing, China (2012)
+8. Kumar, A., Rai, P., Daume, H.: Co-regularized multi-view spectral clustering. In:
+NIPS, pp. 1413–1421 (2011)
+9. Li,M.,Xue,X.B.,Zhou,Z.H.:Exploitingmulti-modalinteractions:aunifiedframe-
+work. In: IJCAI, pp. 1120–1125 (2009)
+10. Li, Y., Nie, F., Huang, H., Huang, J.: Large-scale multi-view spectral clustering
+via bipartite graph. In: AAAI, pp. 2750–2756 (2015)
+11. Liu, G., Lin, Z., Yan, S., Sun, J., Yu, Y., Ma, Y.: Robust recovery of subspace
+structures by low-rank representation. IEEE TPAMI 35(1), 171–184 (2013)
+12. Ngiam, J., Khosla, A., Kim, M., Nam, J., Lee, H., Ng, A.Y.: Multimodal deep
+learning. In: ICML, pp. 689–696 (2011)
+13. Qian,B.,Shen,X.,Gu,Y.,Tang,Z.,Ding,Y.:DoubleconstrainedNMFforpartial
+multi-view clustering. In: DICTA, pp. 1–7. IEEE (2016)
+14. Qin, J., et al.: Binary coding for partial action analysis with limited observation
+ratios. In: CVPR, pp. 146–155 (2017)
+15. Qin,J.,etal.:Zero-shotactionrecognitionwitherror-correctingoutputcodes.In:
+CVPR, pp. 2833–2842 (2017)
+16. Rai,N.,Negi,S.,Chaudhury,S.,Deshmukh,O.:Partialmulti-viewclusteringusing
+graph regularized NMF. In: ICPR, pp. 2192–2197. IEEE (2016)
+17. Shao,W.,He,L.,Yu,P.S.:Multipleincompleteviewsclusteringviaweightednon-
+negative matrix factorization with L 2,1 regularization. In: Appice, A., Rodrigues,
+P.P.,SantosCosta,V.,Soares,C.,Gama,J.,Jorge,A.(eds.)ECMLPKDD2015.
+LNCS(LNAI),vol.9284,pp.318–334.Springer,Cham(2015).https://doi.org/10.
+1007/978-3-319-23528-8 20
+18. Trivedi,A.,Rai,P.,Daum´eIII,H.,DuVall,S.L.:Multiviewclusteringwithincom-
+plete views. In: NIPSW, pp. 1–7 (2010)
+19. Wen,J.,etal.:Robustsparselineardiscriminantanalysis.In:IEEETCSVT(2018).
+https://doi.org/10.1109/TCSVT.2018.2799214
+20. Wen,J.,Fang,X.,Xu,Y.,Tian,C.,Fei,L.:Low-rankrepresentationwithadaptive
+graph regularization. Neural Netw. 108, 83–96 (2018)
+========== PAGE 16 ==========
+608 J. Wen et al.
+21. Wen, J., Han, N., Fang, X., Fei, L., Yan, K., Zhan, S.: Low-rank preserving pro-
+jection via graph regularized reconstruction. In: IEEE TCYB, vol. 99, pp. 1–13
+(2018). https://doi.org/10.1109/TCYB.2018.2799862
+22. Zhang,Y.,Zhang,Z.,Qin,J.,Zhang,L.,Li,B.,Li,F.:Semi-supervisedlocalmulti-
+manifold isomap by linear embedding for feature extraction. Pattern Recogn. 76,
+662–678 (2018)
+23. Zhang, Z., Zhao, M., Chow, T.W.: Binary-and multi-class group sparse canonical
+correlation analysis for feature extraction and classification. IEEE TKDE 25(10),
+2192–2205 (2013)
+24. Zhang, Z., Lai, Z., Xu, Y., Shao, L., Wu, J., Xie, G.S.: Discriminative elastic-net
+regularized linear regression. IEEE TIP 26(3), 1466–1481 (2017)
+25. Zhang, Z., et al.: Highly-economized multi-view binary compression for scalable
+image clustering. In: Ferrari, V., Hebert, M., Sminchisescu, C., Weiss, Y. (eds.)
+ECCV 2018, Part XII. LNCS, vol. 11216, pp. 731–748. Springer, Cham (2018).
+https://doi.org/10.1007/978-3-030-01258-8 44
+26. Zhang, Z., Shao, L., Xu, Y., Liu, L., Yang, J.: Marginal representation learning
+with graph structure self-adaptation. IEEE TNNLS (2017). https://doi.org/10.
+1109/TNNLS.2017.2772264
+27. Zhang,Z.,Xu,Y.,Shao,L.,Yang,J.:Discriminativeblock-diagonalrepresentation
+learning for image recognition. IEEE TNNLS 29(7), 3111–3125 (2018)
+28. Zhao,H.,Liu,H.,Fu,Y.:Incompletemulti-modalvisualdatagrouping.In:IJCAI,
+pp. 2392–2398 (2016)
+29. Zhao, J., Xie, X., Xu, X., Sun, S.: Multi-view learning overview: recent progress
+and new challenges. Inf. Fusion 38, 43–54 (2017)
+30. Zhi,S.Y.,Zhou,H.:Partialmulti-viewclustering.In:AAAI,pp.1968–1974(2014)
+31. Zou, H., Hastie, T., Tibshirani, R.: Sparse principal component analysis. J. Com-
+put. Graph. Stat. 15(2), 265–286 (2006)

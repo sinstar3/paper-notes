@@ -1,0 +1,958 @@
+% !TEX program = xelatex
+% 中文译文：TCC-MVGC：面向多视图图数据的基于张量的共识聚类
+% 译自 Knowledge-Based Systems 352 (2026) 116923
+\documentclass[UTF8,twocolumn]{ctexart}
+\usepackage[a4paper,margin=2.5cm]{geometry}
+\usepackage{amsmath,amssymb,amsfonts,amsthm,mathtools}
+\usepackage{graphicx}
+\usepackage{booktabs,array,multirow,tabularx}
+\usepackage{algorithm}
+\usepackage{algorithmicx}
+\usepackage{algpseudocode}
+\usepackage[normalem]{ulem}
+\usepackage{float}
+\usepackage{rotating}
+\usepackage[hidelinks]{hyperref}
+
+\graphicspath{{images/}}
+
+\newtheorem{definition}{定义}
+\newtheorem{theorem}{定理}
+\newtheorem{proposition}{命题}
+\newtheorem{corollary}{推论}
+\newtheorem{lemma}{引理}
+\newtheorem{assumption}{假设}
+\theoremstyle{remark}
+\newtheorem*{remark}{注}
+
+\title{TCC-MVGC：面向多视图图数据的基于张量的共识聚类}
+\author{Ning Pang$^{*}$, Shuai Yu\\
+太原科技大学应用科学学院，山西省大数据分析并行计算重点实验室\\
+太原 030024，中国}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+整合来自多个图视图的异质信息仍是多视图聚类中的一项重要挑战。现有方法往往存在对视图间高阶相关性建模不足的问题，并依赖过于简单的融合策略，无法捕捉拓扑结构与节点属性之间细微的相互作用，同时在大规模图上面临可扩展性瓶颈。为克服这些局限，本文提出 TCC-MVGC——一种面向多视图图聚类的基于张量的共识聚类框架。本框架引入三项关键创新：（1）一种基于 Tucker 分解的张量表示，用于显式建模视图间的高阶相关性；（2）一种具有角色专门化的协同融合机制，使各视图能够聚焦于自身优势（例如结构视图与属性视图），并通过跨视图注意力交换知识；（3）一种高效的共识学习模块，利用局部敏感哈希进行相似度近似，并采用 Nyström 方法实现可扩展的谱聚类，达到近线性复杂度。在七个基准数据集（包括 ACM、DBLP 以及百万节点的 Reddit-MV）上的大量实验表明，TCC-MVGC 在四项评价指标上持续优于十二种先进方法，取得了 1.3 的最佳平均排名。值得注意的是，在异质数据集上，我们的张量表示相较基于矩阵的对应方法带来了 8.7\% 的准确率提升。所提出的框架为真实世界的多视图图分析提供了一种鲁棒、高效且可解释的解决方案。TCC-MVGC 的源代码已在 GitHub 公开：https://github.com/pn529/TCC-MVGC。
+\end{abstract}
+
+\noindent\textbf{关键词：}多视图聚类；图神经网络；张量分解；对比学习；共识学习。
+
+\section{引言}
+\label{sec:intro}
+
+多视图图聚类已成为分析通过多个数据视角表示的复杂系统的一项关键技术。在社交网络、生物系统和推荐引擎等真实应用中，数据天然呈现多面特征，每个视图都捕捉底层结构的不同且互补的方面\cite{ref1}。传统的单视图聚类方法虽然对同質数据有效，但由于无法利用跨视图的信息协同效应，在这些多视图场景中表现不足\cite{ref2}。
+
+多视图图数据的整合带来了现有方法难以全面解决的三个根本性挑战。首先，不同视图的异质性要求采用先进的融合机制，在保持视图特定特征的同时实现有意义的整合\cite{ref3}。其次，图拓扑与节点属性之间复杂的相互依赖需要联合建模方法，以确保所得聚类中的语义一致性\cite{ref4}。第三，实际应用要求具备可扩展的解决方案，能够在不损害聚类质量的前提下处理拥有数百万节点的图\cite{ref5}。
+
+\subsection{研究动机}
+
+当前的多视图图聚类方法面临若干制约其实际效能的持续性挑战。通过对现有方法及其在真实数据集上表现的大量分析，我们识别出三个主要局限：
+
+\textbf{对涉及图结构的高阶交互建模不足。}尽管多视图数据的高阶相关性已得到研究，但如何将图拓扑视图与节点属性视图有效整合进统一的高阶模型仍是一项重大挑战\cite{ref6}。现有的基于矩阵的表示主要只捕捉视图间的成对关系\cite{ref7}，即便是新兴的基于张量的方法也往往只关注特征视图，从而在捕捉连接模式与节点语义之间复杂的多方依赖方面存在空白。我们在 DBLP 数据集上的初步实验表明，仅捕捉成对相关性的方法相比考虑三向交互的方法准确率低约 7\%--8\%。未能捕捉这些多方依赖常常导致融合过程中的信息退化，最终损害在视图多样或互补场景下的聚类性能。
+
+\textbf{结构与属性信息的融合欠佳且缺乏灵活性。}当前方法常将图拓扑与节点属性视为独立成分，采用加权平均或简单拼接等初级融合策略\cite{ref8}。这些静态的、预先设定的策略无法动态捕捉不同视图在各个聚类中可能扮演的依上下文而定的互补角色。这种过度简化无法捕捉连接模式与语义属性之间细微的相互作用，常常导致所得聚类在拓扑上内聚但语义上碎片化，或相反地在语义上连贯但拓扑上分散。例如，在社交网络分析中，这一局限表现为结构上连接良好但在用户属性上缺乏主题一致性的社区。
+
+\textbf{整体式多视图图聚类中的可扩展性瓶颈。}许多先进的多视图聚类算法相对于图规模呈现二次或三次计算复杂度\cite{ref9}。虽然存在可扩展的近似技术（例如用于单视图聚类的技术），但将其直接应用于多视图图聚类——该任务需要同时保留细微的视图交互和结构细节——通常迫使人们做出妥协：要么为效率牺牲丰富的多视图建模，要么模型对大图而言计算上难以处理\cite{ref10}。我们的分析表明，在标准硬件上，传统谱聚类方法处理仅十万个节点的图需要超过 48 小时。针对综合多视图图聚类、原生设计的有效近似技术稀缺，进一步加剧了这些可扩展性挑战。
+
+\subsection{主要贡献}
+
+为克服上述局限，我们提出 TCC-MVGC（面向多视图图数据的基于张量的共识聚类），这是一个做出如下贡献的集成框架：
+
+\begin{itemize}
+  \item \textbf{用于高阶相关性建模的张量表示。}我们提出了一种新颖的基于张量的表示，捕捉视图间复杂的多方交互，克服了成对相关性模型的局限。通过采用自适应秩选择的 Tucker 分解，我们的方法学习视图特定的重要性权重并识别细微的多视图依赖，从而实现更全面的信息整合。我们的张量表示相较基于矩阵的方法在聚类准确率上带来显著提升，尤其是在高阶视图交互突出的异质数据集上。性能提升在多个基准上均有所体现，详见第~\ref{sec:results}~节。
+  \item \textbf{具有专门化视图角色的协同融合机制。}我们设计了一种角色专门化融合策略，使不同视图能够聚焦于各自的强项——无论是结构模式还是属性信息——并通过跨视图知识交换弥补各自的弱点。该机制依据视图特征动态分配角色（例如结构专家、内容专家），从而在不同视图间产生更一致的聚类分配。消融实验（表~\ref{tab:t4}~）表明，移除角色专门化模块会导致平均准确率下降 1.6\%，凸显其在促进鲁棒多视图共识中的作用。
+  \item \textbf{采用高效近似的可扩展共识学习。}我们引入局部敏感哈希用于近似相似度计算，并采用 Nyström 近似实现可扩展的谱聚类，在保持大规模图聚类质量的同时达到近线性复杂度。我们的实现将计算时间从 $O(n^3)$ 降至 $O(m^3+nm^2)$，其中 $m\ll n$，从而在可行的时间内处理百万节点的图。
+  \item \textbf{全面的实验验证。}我们在涵盖学术网络、社交网络和电子商务图的七个基准数据集上进行了广泛实验，在四项评价指标上相对十二种先进方法展现出一致的性能提升。该框架在异质数据集上表现尤为突出，在七个数据集中的五个上取得最高准确率，并在其余两个上取得有竞争力的结果（表~\ref{tab:t3}~）。此外，我们的方法取得 1.3 的最佳平均排名，显著优于次优方法（MGCC 的平均排名为 2.8）。
+\end{itemize}
+
+\subsection{论文组织}
+
+本文其余部分组织如下。第~2~节正式定义多视图图聚类问题，并给出凸显我们方法实际意义的示例。第~3~节详述 TCC-MVGC 架构，包括张量表示学习、协同融合机制和高效共识聚类策略。第~4~节描述算法实现细节，重点介绍计算优化。第~5~节给出全面的实验结果、消融研究和参数敏感性分析。第~6~节综述相关工作，并对方法间的联系与区别进行批判性分析。最后，第~7~节总结我们的发现，并概述多视图图分析领域未来研究的有前景方向。
+
+\section{提出的主要思想}
+
+\subsection{问题陈述}
+
+我们首先正式定义多视图图聚类问题。考虑一个具有 $V$ 个视图的多视图图 $\mathcal{G}=\{\mathcal{G}_1,\mathcal{G}_2,\ldots,\mathcal{G}_V\}$，其中每个视图 $\mathcal{G}_v=(A_v,X_v)$ 由捕捉拓扑结构的邻接矩阵 $A_v\in\mathbb{R}^{n\times n}$ 和表示属性信息的节点特征矩阵 $X_v\in\mathbb{R}^{n\times d_v}$ 组成。主要目标是将 $n$ 个节点划分为 $K$ 个内聚的簇，使得每个簇内的节点在多个视图中表现出相似的连通模式和属性特征。
+
+更形式化地，我们的目标是学习一个聚类函数 $f:\{\mathcal{G}_1,\ldots,\mathcal{G}_V\}\to\{1,2,\ldots,K\}^n$，通过有效整合所有可用视图的信息来分配簇标签。为刻画聚类结果，我们将每个簇 $C_s$ 定义为三元组 $(SD_s,SV_s,ST_s)$，其中 $SD_s$ 表示簇 $C_s$ 中的对象集合，$SV_s$ 表示相关视图子空间，$ST_s$ 捕捉定义该簇的拓扑结构。
+
+值得注意的是，这一表述自然适应了多视图图数据的异质性，即不同视图对不同簇可能表现出不同程度的重要性——这是许多现有方法未能充分处理的细微之处。表~\ref{tab:t1}~列出了全文使用的符号与记号。
+
+\begin{table}[!htbp]
+\centering
+\caption{主要符号与记号}
+\label{tab:t1}
+\begin{tabularx}{\linewidth}{@{}lX@{}}
+\toprule
+符号 & 描述 \\
+\midrule
+$\mathcal{G}$ & 多视图图 \\
+$V,n,K$ & 视图数、节点数、簇数 \\
+$A_v, X_v$ & 视图 $v$ 的邻接矩阵与特征矩阵 \\
+$\mathcal{T}$ & 三阶张量表示 \\
+$Z_v, R_v$ & 视图 $v$ 的节点表示与角色分配 \\
+$\mathcal{G}, U^{(1,2,3)}$ & Tucker 分解中的核心张量与因子矩阵 \\
+$\theta_k, W_k$ & 可学习的缩放参数与权重参数 \\
+$\tau, \lambda$ & 温度参数与跨视图权重参数 \\
+$L, m$ & 哈希函数个数（LSH）与标志节点数（Nyström） \\
+$\alpha, \beta, \gamma$ & 共识图平衡参数（$\alpha+\beta+\gamma=1$） \\
+$\mathcal{L}_{\mathrm{total}}$ & 总训练损失 \\
+$\lambda_{1,2,3}$ & 损失加权超参数 \\
+$S_{\mathrm{consensus}}$ & 共识相似度矩阵 \\
+$O(\cdot)$ & 计算复杂度记号 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{激励性示例}
+
+为Methodological开发扎根于实际考量，我们考察一个具有三个不同视图的社交网络场景：友谊 connections（视图~1）、职业协作（视图~2）和基于兴趣的交互（视图~3）。该示例揭示了若干激励我们方法的挑战。
+
+首先，我们观察到仅考虑成对视图关系的传统方法难以捕捉当三个视图同时被考虑时出现的协同效应。例如，由强友谊纽带、频繁职业协作和共同兴趣的交集所定义的社区，往往代表特别内聚的社会群体，而成对分析会忽略这些群体。
+
+其次，不同视图在捕捉社区结构的特定方面表现出专门化能力。友谊视图擅长识别紧密联系的社交小团体，而职业视图更能揭示层级化的组织模式。这种专门化表明，融合机制应利用这些互补优势，而非同等对待所有视图。
+
+第三，现代社交网络的现实——通常包含数百万节点——要求许多复杂聚类算法无法提供的计算效率。需要显式计算完整相似度矩阵或昂贵特征分解的方法在此规模下计算成本过高。
+
+这些观察共同激发了 TCC-MVGC 的三个设计支柱：（1）全面建模高阶视图交互；（2）利用视图特定优势的角色专门化融合；（3）面向大图的可扩展计算策略。
+
+\subsection{基本思想}
+
+TCC-MVGC 框架通过一个平衡表征能力与计算效率的集成三阶段方法来应对所识别的挑战。
+
+\textbf{阶段~1：基于张量的多视图表示学习。}传统多视图聚类通常采用基于矩阵的表示，只能捕捉视图间的成对关系。当视图间的三元及更高阶交互承载关键聚类信号时，这一局限在复杂数据集中尤为突出。为此，我们引入一个三阶张量表示 $\mathcal{T}\in\mathbb{R}^{n\times d\times V}$，同时捕捉跨视图的多方依赖。通过 Tucker 分解结合基于张量的对比学习，我们的模型自适应地学习视图特定的重要性权重，同时保留在成对近似中会丢失的细微高阶相关性。
+
+\textbf{阶段~2：具有角色专门化的协同融合。}不同视图在捕捉图结构的各个方面常表现出互补优势。TCC-MVGC 不强制所有视图采用统一表示，而是引入一种角色专门化机制，根据每个视图的固有特征为其分配特定角色（例如结构专家、属性专家）。这种专门化由跨视图知识交换作为补充，使视图能够有选择地吸纳其他视图的相关信息。融合权重依据节点特征和视图角色动态计算，超越了主导现有文献的简单加权平均策略。
+
+\textbf{阶段~3：高效共识图学习与聚类。}可扩展性考量对真实应用至关重要。TCC-MVGC 采用局部敏感哈希进行近似相似度计算，并使用 Nyström 近似实现可扩展的谱聚类。共识图整合来自特征相似度、拓扑结构和跨视图关系等多方面的信息。这一精心设计的近似策略使 TCC-MVGC 能够处理拥有数百万节点的大规模图，同时保持聚类质量——这是实际部署的关键要求。
+
+这三个阶段协同工作：阶段~1 提供捕捉复杂交互的全面多视图表示；阶段~2 实现尊重视图专门化的有原则的信息融合；阶段~3 确保在不牺牲聚类性能的前提下计算可行。这种集成方法使 TCC-MVGC 能够克服我们在现有方法中识别的局限，同时保持真实应用所需的效率。
+
+\section{TCC-MVGC：面向多视图图数据的基于张量的共识聚类}
+
+本节介绍 TCC-MVGC 的详细设计，这是一个集成张量表示学习、协同视图融合与高效共识聚类的综合多视图图聚类框架。我们首先在~3.1~节介绍基于张量的多视图表示学习模块，随后在~3.2~节介绍协同视图融合机制，最后在~3.3~节介绍高效共识图学习与聚类方法。
+
+\subsection{基于张量的多视图表示学习}
+
+为有效捕捉多个视图间的高阶相关性，我们设计了一个基于张量的表示学习模块，通过张量分解与对比学习整合拓扑信息和节点属性。
+
+\subsubsection{基于 Tucker 分解的高阶相关性建模}
+
+传统多视图聚类方法通常将多视图数据表示为矩阵集合，只能捕捉视图间的成对关系。当多个视图间的高阶相关性承载关键聚类信息时，这一局限在处理复杂数据集时尤为突出。
+
+为克服这一局限，我们引入一种捕捉视图间复杂多方交互的三阶张量表示。形式化地，我们通过拼接所有视图的节点表示矩阵来构造张量 $\mathcal{T}\in\mathbb{R}^{n\times d\times V}$：
+
+\begin{equation}
+\label{eq:c1}
+\mathcal{T} = [Z_1, Z_2, \ldots, Z_V],
+\end{equation}
+
+其中 $Z_v\in\mathbb{R}^{n\times d}$ 是视图 $v$ 的节点表示矩阵，$[\cdot]$ 表示沿第三模态的张量拼接操作。注意，此处的 $d$ 是预定义的公共隐维度，而非任何单一视图的原始特征维度。这一设计确保所有视图的表示对齐到同一潜在空间，从而使其能够拼接为统一张量 $\mathcal{T}$。将每个视图特征投影到该公共空间的机制详见式~\eqref{eq:c3}~的图卷积操作。
+
+为捕捉视图间的复杂交互并降维，我们采用 Tucker 分解：
+
+\begin{equation}
+\label{eq:c2}
+\mathcal{T} \approx \mathcal{G} \times_1 U^{(1)} \times_2 U^{(2)} \times_3 U^{(3)},
+\end{equation}
+
+其中 $\mathcal{G}\in\mathbb{R}^{r_1\times r_2\times r_3}$ 是捕捉多方交互的核心张量，$U^{(1)}\in\mathbb{R}^{n\times r_1}$、$U^{(2)}\in\mathbb{R}^{d\times r_2}$ 和 $U^{(3)}\in\mathbb{R}^{V\times r_3}$ 分别是沿节点、特征和视图模态的因子矩阵。因子矩阵 $U^{(3)}$ 尤其捕捉不同视图间的相关性，使我们的模型能够自适应地学习视图特定的重要性权重。
+
+我们采用 Tucker 分解，是因为它在多视图图中具有可解释性和灵活性。CP 分解虽更简单，但缺乏捕捉多方交互的核心张量；t-SVD 通常用于具有循环结构的张量，与图数据的兼容性较差；张量网络（如 Tensor Train）对高阶张量有效，但在三阶场景中的可解释性较低，且与图神经网络联合优化更为复杂。相比之下，Tucker 分解为 each 模态提供显式因子矩阵，便于通过 $U^{(3)}$ 进行视图相关性分析，支持异质秩选择，并能与图表示学习稳定集成。这些特性使其更适合在我们的框架中建模视图交互并实现可解释的融合。
+
+\subsubsection{拓扑感知图卷积}
+
+对每个视图，我们采用高效的多尺度图卷积，同时捕捉局部和全局拓扑信息。拓扑感知图卷积定义为：
+
+\begin{equation}
+\label{eq:c3}
+Z_v^{\mathrm{topo}} = \sigma\left(\sum_{k=0}^{K}\theta_k \cdot \hat{A}_v^{\,k} X_v W_k\right),
+\end{equation}
+
+其中 $\hat{A}_v$ 是视图 $v$ 的归一化邻接矩阵，$X_v$ 是节点特征矩阵，$W_k$ 是不同传播步的可学习权重矩阵，$\theta_k$ 是控制不同邻域范围重要性的可学习缩放参数，$\sigma$ 是非线性激活函数。
+
+在此表述中，权重矩阵 $W_k\in\mathbb{R}^{d_v\times d}$ 的一项关键功能是将每个视图的原始维度 $d_v$ 的特征投影到公共隐维度 $d$。正是这一点使输出表示 $Z_v^{\mathrm{topo}}$（在式~\eqref{eq:c1}~中作为 $Z_v$）在所有视图中具有一致的形状 $\mathbb{R}^{n\times d}$，满足构造张量 $\mathcal{T}$ 的前提条件。
+
+这种多尺度聚合方案使每个节点能够整合来自不同距离的局部邻域信息，有效捕捉图中的细粒度局部模式和粗粒度全局结构。
+
+\subsubsection{基于张量的对比学习}
+
+为提升表示判别性并鼓励视图不变性，我们构建了一个基于张量的对比学习目标，使节点表示与簇原型对齐，同时远离其他簇的原型。对比损失函数定义为：
+
+\begin{equation}
+\label{eq:c4}
+\small \mathcal{L}_{\mathrm{tensor}} = -\frac{1}{nV}\sum_{i=1}^{n}\sum_{v=1}^{V}\log\frac{\exp(\mathrm{sim}(z_i^v, p_v^{\mathrm{pos}})/\tau)}{\sum_{u=1}^{V}\exp(\mathrm{sim}(z_i^v, p_u^{\mathrm{pos}})/\tau)},
+\end{equation}
+
+其中 $z_i^v$ 是节点 $i$ 在视图 $v$ 中的表示，$p_v^{\mathrm{pos}}$ 是视图 $v$ 的正样本原型，按簇分配的质心计算，$\tau$ 是控制分布集中程度 temperature 参数，$\mathrm{sim}(\cdot,\cdot)$ 是余弦相似度函数。
+
+该对比目标鼓励节点表示与其对应簇原型相似，而与其他簇原型不相似，从而增强所学表示的聚类友好性。
+
+\subsection{具有角色专门化的协同视图融合}
+
+在多视图图数据中，结构与属性之间的``细微相互作用''指拓扑连接模式与语义节点特征之间依上下文而定的非均匀相互依赖。静态融合策略（例如固定加权平均或早期拼接）无法自适应地建模此类复杂关系。为此，TCC-MVGC 采用三阶段协同流水线：（1）角色专门化识别每个视图的固有专长（例如作为``结构专家''或``属性专家''）；（2）跨视图知识交换使视图能够通过注意力机制有选择地互补彼此的信息；（3）自适应融合计算动态的、节点特定的权重，用于组合增强后的视图表示。这一层次化设计使模型能够针对局部上下文定制融合策略，有效捕捉细微的结构—属性相互作用。
+
+为解决现有方法中结构与属性信息融合欠佳的问题，我们提出一种协同融合机制，使不同视图能够专门处理数据的特定方面并有效交换知识。
+
+\subsubsection{视图角色专门化}
+
+不同视图在捕捉数据不同方面常表现出不同能力。某些视图可能擅长捕捉结构模式，而另一些则更擅长表示属性信息。为利用这种异质性，我们引入角色专门化机制：
+
+\begin{equation}
+\label{eq:c5}
+R_v = \mathrm{softmax}(\mathrm{MLP}(\mathrm{GlobalPool}(Z_v))),
+\end{equation}
+
+其中 $R_v\in\mathbb{R}^C$ 是视图 $v$ 的角色分配向量，$C$ 是预定义角色数（例如结构专家、属性专家、混合专家），$\mathrm{GlobalPool}$ 是将节点级表示聚合为图级表示的全局图池化操作，$\mathrm{MLP}$ 是将图级表示映射为角色分配概率的多层感知机。
+
+角色分配使每个视图能够聚焦于自身优势，同时弥补其他视图的弱点，营造出不同视图在数据不同方面各司其职的协作环境。
+
+\subsubsection{跨视图知识交换}
+
+为促进具有不同专门化的视图之间有效共享信息，我们提出一种基于注意力的跨视图知识交换机制：
+
+\begin{equation}
+\label{eq:c6}
+Z_v^{\mathrm{enhanced}} = Z_v + \lambda\,\mathrm{CrossAttention}(Z_v, \{Z_u\}_{u\neq v}),
+\end{equation}
+
+其中跨注意力机制计算如下：
+
+\begin{equation}
+\label{eq:c7}
+\small
+\begin{aligned}
+A_{QK} &= \mathrm{softmax}\!\left(\frac{QW^Q(KW^K)^T}{\sqrt{d}}\right),\\
+\mathrm{CrossAttention}(Q,K) &= A_{QK}\,KW^V.
+\end{aligned}
+\end{equation}
+
+此处，$Q=Z_v$ 作为查询，而 $K=\mathrm{concat}(\{Z_u\}_{u\neq v})$ 作为键和值。注意力权重根据其他视图与当前视图的相关性，决定应纳入多少来自它们的信息。
+
+这种基于注意力的交换使每个视图能够自适应地整合其他视图的相关信息，产生反映多视图共识的丰富表示，同时不稀释视图特有的特征。
+
+\subsubsection{自适应融合权重}
+
+视图特定表示的最终融合采用动态计算的权重，同时考虑节点特征和视图角色：
+
+\begin{equation}
+\label{eq:c8}
+w_i^v = \frac{\exp(f(z_i, r_v))}{\sum_{u=1}^{V}\exp(f(z_i, r_u))},
+\end{equation}
+
+\begin{equation}
+\label{eq:c9}
+z_i^{\mathrm{fused}} = \sum_{v=1}^{V} w_i^v \cdot z_i^v,
+\end{equation}
+
+其中 $w_i^v$ 是节点 $i$ 与视图 $v$ 的融合权重，$f(\cdot,\cdot)$ 是以多层感知机实现的兼容性函数，$z_i$ 是节点 $i$ 的拼接视图表示，$r_v$ 是视图 $v$ 的角色向量。
+
+这种自适应加权方案确保对每个节点，融合过程都能基于节点特征与不同视图的专门化角色，强调最相关的视图。
+
+\subsection{高效共识图学习与聚类}
+
+为高效处理大规模多视图图数据，我们开发了一种可扩展的共识聚类方法，将用于相似度计算的局部敏感哈希与用于谱聚类的 Nyström 近似相结合。
+
+\subsubsection{用于相似度计算的局部敏感哈希}
+
+对具有 $n$ 个节点的大规模图，计算成对相似度具有 $O(n^2)$ 复杂度，对拥有数百万节点的图而言难以承受。为此，我们采用局部敏感哈希（LSH）进行近似相似度计算。
+
+给定融合后的节点表示 $Z_{\mathrm{fused}}\in\mathbb{R}^{n\times d}$，我们使用 $L$ 个哈希函数施加 LSH，以高概率将相似节点映射到相同的桶中。基于 LSH 的相似度计算将复杂度从 $O(n^2d)$ 降至 $O(Lnd+n\log n)$，使其可扩展到大规模图。
+
+\subsubsection{多视图共识图构建}
+
+共识图整合来自节点特征、拓扑结构和跨视图关系等多方面的信息：
+
+\begin{equation}
+\label{eq:c10}
+S_{\mathrm{consensus}} = \alpha \cdot S_{\mathrm{feature}} + \beta \cdot S_{\mathrm{topology}} + \gamma \cdot S_{\mathrm{cross-view}},
+\end{equation}
+
+其中各分量相似度计算如下：
+
+\begin{itemize}
+  \item \textbf{基于特征的相似度：}$S_{\mathrm{feature}} = \mathrm{LSH\text{-}Similarity}(Z_{\mathrm{fused}},k,L)$，使用 LSH 计算近似余弦相似度，仅保留每个节点的前 $k$ 个相似度。
+  \item \textbf{基于拓扑的相似度：}$S_{\mathrm{topology}} = \frac{1}{V}\sum_{v=1}^{V}\mathrm{sparsify}(A_v,k)$，对所有视图的稀疏化邻接矩阵取平均，其中 $\mathrm{sparsify}(\cdot,k)$ 仅保留每个节点的前 $k$ 条拓扑连接。
+  \item \textbf{跨视图相似度：}$S_{\mathrm{cross-view}}[i,j] = \frac{1}{|\mathcal{V}_{ij}|}\sum_{v\in\mathcal{V}_{ij}}\mathrm{sim}(z_i^v,z_j^v)$，计算节点 $i$ 与 $j$ 在二者互为拓扑邻居的视图上的平均相似度，$\mathcal{V}_{ij}$ 表示此类视图的集合。
+\end{itemize}
+
+平衡参数 $\alpha$、$\beta$、$\gamma$（满足 $\alpha+\beta+\gamma=1$）控制不同相似度来源的相对重要性，可根据数据集特征进行调整。
+
+\subsubsection{基于 Nyström 近似的可扩展谱聚类}
+
+对大规模图，共识图拉普拉斯矩阵的精确特征分解在计算上难以承受。我们采用成熟的 Nyström 方法来高效近似谱嵌入\cite{ref11}。
+
+给定对称半正定（PSD）的共识相似度矩阵 $S_{\mathrm{consensus}}\in\mathbb{R}^{n\times n}$，我们首先均匀随机采样 $m\ll n$ 个标志节点。设 $W\in\mathbb{R}^{m\times m}$ 为标志节点间的相似度矩阵，$C\in\mathbb{R}^{n\times m}$ 为所有节点与标志节点间的相似度矩阵。相似度矩阵的 Nyström 近似为：
+
+\begin{equation}
+\label{eq:c11}
+\hat{S} = C W^{+} C^{T},
+\end{equation}
+
+其中 $W^{+}$ 是 $W$ 的 Moore--Penrose 伪逆。这仅用标志节点子集构造了完整矩阵的秩 $m$ 近似，无需形成完整的 $n\times n$ 矩阵即可高效计算近似特征向量。复杂度从 $O(n^3)$ 降至 $O(m^3+nm^2)$。
+
+对 PSD 矩阵，Nyström 方法提供可证明的误差界：$\|S_{\mathrm{consensus}}-\hat{S}\|_2 \le (1+n/m)\sigma_{m+1}$，其中 $\sigma_{m+1}$ 是 $S_{\mathrm{consensus}}$ 的第 $m+1$ 大奇异值\cite{ref12}。选择 $m=\Omega(r/\epsilon)$（$r$ 为 $S_{\mathrm{consensus}}$ 的有效秩）可在谱衰减条件下保证 $\|S_{\mathrm{consensus}}-\hat{S}\|_2\le\epsilon\|S_{\mathrm{consensus}}\|_2$。
+
+最终聚类通过对 Nyström 近似谱嵌入应用 K-means 完成：
+
+\begin{equation}
+\label{eq:c12}
+\mathrm{Labels} = \mathrm{K\text{-}means}(Z_{\mathrm{spectral}}, K).
+\end{equation}
+
+\subsubsection{优化目标}
+
+TCC-MVGC 的总体训练目标整合了四个损失分量：
+
+\begin{equation}
+\label{eq:c13}
+\small \mathcal{L}_{\mathrm{total}} = \sum_{v=1}^{V}\mathcal{L}_v^{\mathrm{proto}} + \lambda_1\mathcal{L}_{\mathrm{tensor}} + \lambda_2\mathcal{L}_{\mathrm{collab}} + \lambda_3\mathcal{L}_{\mathrm{cluster}},
+\end{equation}
+
+其中 $\mathcal{L}_v^{\mathrm{proto}}$ 通过原型对齐增强簇内紧致性，$\mathcal{L}_{\mathrm{tensor}}$ 通过基于张量的对比学习提升判别性，$\mathcal{L}_{\mathrm{collab}}$ 在融合过程中促进视图一致性，$\mathcal{L}_{\mathrm{cluster}}$ 直接优化簇分配。超参数 $\lambda_1$--$\lambda_3$ 平衡各分量的贡献。
+
+这一全面的优化目标确保 TCC-MVGC 的所有组件协同工作，在保持计算效率的同时实现高质量聚类结果。
+
+\section{算法实现与详细解释}
+
+\subsection{系统概述}
+
+图~\ref{fig:fig1}~展示了 TCC-MVGC 的整体系统架构，由三条主要计算流水线组成：
+
+\begin{itemize}
+  \item \textbf{张量表示流水线：}处理多视图图数据加载、张量构造与 Tucker 分解。
+  \item \textbf{协同融合流水线：}实现视图角色专门化、跨视图注意力和自适应融合。
+  \item \textbf{高效聚类流水线：}执行基于 LSH 的相似度计算、共识图构建和 Nyström 加速的谱聚类。
+\end{itemize}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.65\linewidth]{fig1.png}
+\caption{TCC-MVGC 系统架构，展示三条主要计算流水线及其交互。}
+\label{fig:fig1}
+\end{figure}
+
+\subsection{基于张量的多视图表示学习算法}
+
+算法~\ref{alg:a1}~详述了从原始多视图图构造统一张量表示的过程。该算法包含四个主要阶段。
+
+\begin{algorithm}[!htbp]
+\caption{基于张量的多视图表示学习}
+\label{alg:a1}
+\begin{algorithmic}[1]
+\State \textbf{输入：}多视图图 $\{\mathcal{G}_v\}_{v=1}^{V}$（$\mathcal{G}_v=(A_v,X_v)$），簇数 $K$，温度参数 $\tau$
+\State \textbf{输出：}重构张量 $\mathcal{T}_{\mathrm{recon}}$，增强表示 $\{Z_v^{\mathrm{enhanced}}\}_{v=1}^{V}$
+\State // 1. 视图特定图编码
+\For{$v=1$ \textbf{to} $V$}
+  \State $\hat{A}_v \gets \mathrm{Normalize}(A_v)$
+  \State $Z_v^{\mathrm{topo}} \gets \sigma\big(\sum_{k=0}^{K}\theta_k\cdot(\hat{A}_v)^k X_v W_k\big)$
+  \State $Z_v \gets \mathrm{MLP}(Z_v^{\mathrm{topo}})$ \{对齐到公共维度 $d$\}
+\EndFor
+\State // 2. 张量构造与分解
+\State $\mathcal{T} \gets \mathrm{stack}([Z_1,\ldots,Z_V])$ \{$\mathcal{T}\in\mathbb{R}^{n\times d\times V}$\}
+\State $\mathcal{G}, U^{(1)}, U^{(2)}, U^{(3)} \gets \mathrm{TuckerDecomp}(\mathcal{T})$
+\State $\mathcal{T}_{\mathrm{recon}} \gets \mathcal{G}\times_1 U^{(1)}\times_2 U^{(2)}\times_3 U^{(3)}$
+\State // 3. 基于张量的对比学习
+\State $\mathcal{L}_{\mathrm{tensor}} \gets 0$
+\For{$i=1$ \textbf{to} $n$}
+  \For{$v=1$ \textbf{to} $V$}
+    \State $p_v^{\mathrm{pos}} \gets \frac{1}{|C_i|}\sum_{j\in C_i} z_j^v$
+    \State $s_{i,v}^{+} \gets \mathrm{sim}(z_i^v, p_v^{\mathrm{pos}})/\tau$
+    \State $\mathcal{L}_{\mathrm{tensor}} \gets \mathcal{L}_{\mathrm{tensor}} - \log\frac{\exp(s_{i,v}^{+})}{\sum_{u=1}^{V}\exp(\mathrm{sim}(z_i^v,p_u^{\mathrm{pos}})/\tau)}$
+  \EndFor
+\EndFor
+\State $\mathcal{L}_{\mathrm{tensor}} \gets \mathcal{L}_{\mathrm{tensor}}/(nV)$
+\State // 4. 表示提取
+\State $\{Z_v^{\mathrm{enhanced}}\}_{v=1}^{V} \gets \mathrm{unstack}(\mathcal{T}_{\mathrm{recon}})$
+\State \Return $\mathcal{T}_{\mathrm{recon}}$, $\{Z_v^{\mathrm{enhanced}}\}_{v=1}^{V}$
+\end{algorithmic}
+\end{algorithm}
+
+第一阶段（第~2--6~行）执行视图特定的图编码。对每个视图，首先归一化邻接矩阵（第~3~行）以确保数值稳定性。随后使用 $K$ 跳邻域信息的可学习加权组合聚合多尺度拓扑特征（第~4~行）。可学习参数 $\theta_k$ 使模型能够动态平衡局部与全局结构信息，超越固定尺度的聚合。最后，MLP 将特征投影到公共隐维度 $d$（第~5~行），确保跨视图的维度一致性。
+
+第二阶段（第~8--10~行）处理张量构造与分解。视图特定表示沿第三维堆叠，形成三阶张量 $\mathcal{T}\in\mathbb{R}^{n\times d\times V}$（第~8~行）。对 $\mathcal{T}$ 施加 Tucker 分解（第~9~行），产生紧凑的核心张量 $\mathcal{G}$ 和三个因子矩阵。视图因子矩阵 $U^{(3)}$ 捕捉视图间的潜在依赖并自适应学习其重要性权重，使模型能够辨别成对方法会错过的细微高阶相关性。随后重构张量（第~10~行）以保留所学到的多视图交互。
+
+第三阶段（第~12--20~行）引入基于张量的对比学习。对每个节点—视图对，损失函数（第~16--18~行）鼓励节点表示 $z_i^v$ 与其所分配簇的质心 $p_v^{\mathrm{pos}}$ 对齐，同时远离其他簇原型。温度参数 $\tau$ 控制相似度分布的集中程度。该优化增强表示判别性并促进视图不变特征，有助于形成聚类友好的表示空间。损失按节点—视图对总数归一化（第~19--20~行）以稳定训练。
+
+最后阶段（第~22--23~行）从重构张量中提取增强表示并返回结果，完成统一张量表示学习过程。
+
+\subsection{具有角色专门化的协同融合}
+
+在张量表示的基础上，算法~\ref{alg:a2}~实现了超越简单平均的协同融合机制。该过程从角色专门化开始（第~2--5~行），首先通过全局均值池化获得每个视图的图级表示。随后将该摘要输入 MLP 和 softmax 层，产生角色概率向量 $R_v$。该向量依据每个视图的固有特征为其分配专门化功能——例如结构专家或属性专家——使框架能够利用互补优势。
+
+\begin{algorithm}[!htbp]
+\caption{具有角色专门化的协同融合}
+\label{alg:a2}
+\begin{algorithmic}[1]
+\State \textbf{输入：}增强视图表示 $\{Z_v^{\mathrm{enhanced}}\}_{v=1}^{V}$；角色数 $C$
+\State \textbf{输出：}融合表示 $Z_{\mathrm{fused}}$；角色分配 $\{R_v\}_{v=1}^{V}$
+\State // 角色专门化
+\For{$v=1$ \textbf{to} $V$}
+  \State 计算图级表示：$g_v \gets \mathrm{GlobalMeanPool}(Z_v^{\mathrm{enhanced}})$
+  \State 映射为角色概率：$R_v \gets \mathrm{softmax}(\mathrm{MLP}(g_v))$
+\EndFor
+\State // 跨视图知识交换
+\For{$v=1$ \textbf{to} $V$}
+  \State 收集其他视图：$Z_{\mathrm{other}} \gets \mathrm{concat}(\{Z_u^{\mathrm{enhanced}}\}_{u\neq v})$
+  \State 计算跨注意力：$\mathrm{attn}_v \gets \mathrm{MultiHeadAttention}(Z_v^{\mathrm{enhanced}}, Z_{\mathrm{other}})$
+  \State 增强表示：$Z_v^{\mathrm{exchanged}} \gets Z_v^{\mathrm{enhanced}} + \lambda\cdot\mathrm{attn}_v$
+\EndFor
+\State // 自适应融合
+\For{$i=1$ \textbf{to} $n$}
+  \For{$v=1$ \textbf{to} $V$}
+    \State 计算兼容性：$c_{iv} \gets f_{\mathrm{compat}}(z_i, r_v)$
+    \State 计算融合权重：$w_i^v \gets \frac{\exp(c_{iv})}{\sum_{u=1}^{V}\exp(c_{iu})}$
+  \EndFor
+  \State 融合表示：$z_i^{\mathrm{fused}} \gets \sum_{v=1}^{V} w_i^v\cdot z_i^v$
+\EndFor
+\State // 一致性正则化
+\State $\mathcal{L}_{\mathrm{collab}} \gets \frac{1}{V(V-1)}\sum_{u\neq v}$
+\State \quad $\mathrm{KL}(Z_u^{\mathrm{exchanged}}\|Z_v^{\mathrm{exchanged}})$
+\State \Return $Z_{\mathrm{fused}}$, $\{R_v\}_{v=1}^{V}$
+\end{algorithmic}
+\end{algorithm}
+
+融合过程的核心是跨视图知识交换（第~7--11~行）。对每个视图，该机制通过多头注意力函数计算针对所有其他视图的跨注意力分数（第~9~行）。所得注意力加权表示随后通过残差连接与原始视图表示结合（第~10~行），其中可调参数 $\lambda$ 控制信息吸收的程度。这一设计使视图能够有选择地用来自其他视图的最相关洞见增强自身表示。
+
+最终的自适应融合（第~13--19~行）综合增强后的视图表示。此处关键一步是为每个节点和视图动态计算融合权重 $w_i^v$（第~15--16~行）。以 MLP 实现的兼容性函数评估节点拼接表示与各视图角色向量之间的亲和度。这为每个节点产生个性化的权重分布，确保融合针对每个特定节点上下文强调最相关的视图——相较静态融合方法这是一项显著进步。最后，对交换后的表示施加基于 KL 散度的一致性正则化项（第~21~行），在保持视图特有专长的同时促进共识。
+
+\subsection{高效共识图学习与聚类}
+
+算法~\ref{alg:a3}~通过一系列高效近似应对可扩展性挑战。它首先使用局部敏感哈希（LSH）进行相似度计算（第~2--8~行）。算法不计算代价高昂的 $O(n^2d)$ 完整相似度矩阵，而是用 $L$ 个哈希函数投影融合节点表示。节点间相似度通过它们在哈希桶中的共现来近似，将复杂度大幅降至 $O(Lnd+n\log n)$，使百万节点图在计算上可行。
+
+多源共识图构建（第~9--12~行）整合三条互补信息流。基于特征的相似度 $S_{\mathrm{feature}}$ 由 LSH 近似得出。拓扑相似度 $S_{\mathrm{topology}}$ 通过对所有视图的稀疏化邻接矩阵取平均计算，仅保留前 $k$ 条连接。跨视图相似度 $S_{\mathrm{cross-view}}$ 捕捉在任意视图中互为邻居的节点对之间的平均属性相似度。这些分量通过可学习平衡参数（$\alpha,\beta,\gamma$）组合为单一共识图 $S_{\mathrm{consensus}}$，自动调整各信息源的影响。
+
+为在大规模上实现聚类，算法采用 Nyström 近似获取谱嵌入（第~13--17~行）。它首先均匀采样 $m\ll n$ 个标志节点。随后构造标志到标志的相似度矩阵 $W$ 和节点到标志的矩阵 $C$。利用 Moore--Penrose 伪逆从这些矩阵高效推导近似谱嵌入，绕过 $O(n^3)$ 特征分解，将复杂度降至 $O(m^3+nm^2)$。最终簇分配通过对这些近似嵌入应用 K-means 获得（第~18~行），而基于轮廓系数的损失（第~19~行）直接引导学习过程朝向良好形成的簇。
+
+\begin{algorithm}[!htbp]
+\caption{高效共识图学习与聚类}
+\label{alg:a3}
+\begin{algorithmic}[1]
+\State \textbf{输入：}融合表示 $Z_{\mathrm{fused}}$；多视图图 $\{\mathcal{G}_v\}$；标志节点数 $m$
+\State \textbf{输出：}簇分配 $\mathrm{Labels}$；共识图 $S_{\mathrm{consensus}}$
+\State // LSH 相似度计算
+\State 初始化 $L$ 个哈希函数：$\{h_l\}_{l=1}^{L}$
+\For{$i=1$ \textbf{to} $n$}
+  \For{$l=1$ \textbf{to} $L$}
+    \State 计算哈希：$b_{il} \gets h_l(z_i^{\mathrm{fused}})$
+  \EndFor
+\EndFor
+\State $S_{\mathrm{feature}} \gets \mathrm{LSH\text{-}Similarity}(Z_{\mathrm{fused}}, k, L)$
+\State // 多视图共识图构建
+\State $S_{\mathrm{topology}} \gets \frac{1}{V}\sum_{v=1}^{V}\mathrm{sparsify}(A_v, k)$
+\State $S_{\mathrm{cross-view}} \gets \mathrm{CrossViewSim}(\{Z_v^{\mathrm{enhanced}}\}, \{\mathcal{G}_v\})$
+\State $S_{\mathrm{consensus}} \gets \alpha S_{\mathrm{feature}} + \beta S_{\mathrm{topology}} + \gamma S_{\mathrm{cross-view}}$
+\State // Nyström 近似
+\State 采样 $m$ 个标志节点：$\mathcal{L} \gets \mathrm{UniformSample}(n, m)$
+\State 计算 $W \gets S_{\mathrm{consensus}}[\mathcal{L},\mathcal{L}]$，$C \gets S_{\mathrm{consensus}}[:,\mathcal{L}]$
+\State 计算近似特征向量：$U_{\mathrm{approx}} \gets \mathrm{Nystrom}(W, C)$
+\State // 聚类与损失计算
+\State $\mathrm{Labels} \gets \mathrm{K\text{-}means}(U_{\mathrm{approx}}, K)$
+\State $\mathcal{L}_{\mathrm{cluster}} \gets \mathrm{SilhouetteLoss}(U_{\mathrm{approx}}, \mathrm{Labels})$
+\State \Return $\mathrm{Labels}$, $S_{\mathrm{consensus}}$
+\end{algorithmic}
+\end{algorithm}
+
+\subsection{完整训练算法}
+
+算法~\ref{alg:a4}~将所有组件集成到一个连贯的训练流水线中。执行遵循顺序但集成的流程（第~3--6~行），张量表示、协同融合和高效聚类模块依次执行，每个模块消费前一模块的输出。这种模块化设计简化了调试和独立优化，同时保持完整集成。
+
+训练的一个核心方面是全面的损失集成（第~7~行）。总目标函数 $\mathcal{L}_{\mathrm{total}}$ 组合了多个互补目标：基于原型的对比损失确保簇内紧致性；基于张量的对比项通过高阶相关性增强判别性；协同损失在融合过程中维持视图一致性；聚类损失直接优化最终分配。超参数 $\lambda_1$--$\lambda_3$ 在整个训练中平衡这些项的影响。
+
+优化过程采用若干复杂技术。带余弦退火调度的 Adam 优化器（第~9~行）确保稳定收敛。一个显著特点是动态权重调整（第~10--14~行），它依据训练进度周期性重新校准损失权重 $\lambda_1,\lambda_2,\lambda_3$，有效解决优化瓶颈。最后，监控多个收敛准则（第~16--18~行），包括损失稳定和聚类质量指标，并实施早停以防止过拟合，同时确保模型在实际计算约束内达到最优解。
+
+\begin{algorithm}[!htbp]
+\caption{完整训练算法}
+\label{alg:a4}
+\begin{algorithmic}[1]
+\State \textbf{输入：}多视图图数据 $\{\mathcal{G}_v\}$；超参数 $\lambda_1,\lambda_2,\lambda_3$
+\State \textbf{输出：}训练好的模型参数；簇分配
+\State 采用 Xavier 初始化模型参数
+\For{$\mathrm{epoch}=1$ \textbf{to} $\mathrm{max\_epochs}$}
+  \State // 组件执行
+  \State $\mathcal{T}_{\mathrm{recon}}, \{Z_v^{\mathrm{enhanced}}\} \gets \mathrm{Algorithm1}(\{\mathcal{G}_v\})$
+  \State $Z_{\mathrm{fused}}, \{R_v\} \gets \mathrm{Algorithm2}(\{Z_v^{\mathrm{enhanced}}\})$
+  \State $\mathrm{Labels}, S_{\mathrm{consensus}} \gets \mathrm{Algorithm3}(Z_{\mathrm{fused}}, \{\mathcal{G}_v\})$
+  \State // 损失计算
+  \State $\mathcal{L}_{\mathrm{total}} \gets \sum_{v=1}^{V}\mathcal{L}_v^{\mathrm{proto}} + \lambda_1\mathcal{L}_{\mathrm{tensor}} + \lambda_2\mathcal{L}_{\mathrm{collab}} + \lambda_3\mathcal{L}_{\mathrm{cluster}}$
+  \State // 参数更新
+  \State 更新参数：$\theta \gets \theta - \eta\nabla_{\theta}\mathcal{L}_{\mathrm{total}}$
+  \State // 动态权重调整
+  \If{$\mathrm{epoch}\bmod 10 = 0$}
+    \State $\lambda_1,\lambda_2,\lambda_3 \gets \mathrm{AdaptiveWeightAdjustment}($
+    \State \quad $\mathcal{L}_{\mathrm{proto}},\mathcal{L}_{\mathrm{tensor}},\mathcal{L}_{\mathrm{collab}},\mathcal{L}_{\mathrm{cluster}})$
+  \EndIf
+  \State // 收敛检查
+  \If{$\|\mathcal{L}_{\mathrm{total}}^{t}-\mathcal{L}_{\mathrm{total}}^{t-1}\| < \epsilon$}
+    \State \textbf{break}
+  \EndIf
+\EndFor
+\State \Return 训练好的模型, $\mathrm{Labels}$
+\end{algorithmic}
+\end{algorithm}
+
+\subsection{计算复杂度分析}
+
+我们分析 TCC-MVGC 的计算复杂度，并为其关键近似提供理论保证。总体时间复杂度由四个分量主导：张量分解（$O(nr_1r_2r_3)$）、多尺度图卷积（对稀疏图为 $O(VKnd)$）、基于 LSH 的相似度计算（$O(Lnd)$）和 Nyström 近似（$O(m^3+nm^2)$）。在实际参数选择（$r_i,L,m\ll n$）下，该框架相对于节点数 $n$ 达到近线性可扩展性。
+
+\subsubsection{形式化复杂度界}
+
+以下引理形式化了时间与空间复杂度。
+
+\begin{lemma}[TCC-MVGC 的复杂度]
+假设 $|\mathcal{E}|=O(n)$ 且 $r_i,L,m\ll n$，则 TCC-MVGC 的运行时间为
+\begin{equation}
+O(nr_1r_2r_3 + VKnd + Lnd + m^3 + nm^2),
+\end{equation}
+空间占用为
+\begin{equation}
+O(n\max(d,V) + r_1r_2r_3 + Ln + nm).
+\end{equation}
+对固定参数，时间复杂度相对于 $n$ 是线性的。
+\end{lemma}
+
+\noindent\textbf{证明草图.}代价源自各算法操作：Tucker 分解（$O(nr_1r_2r_3)$）、跨 $V$ 个视图的稀疏图卷积（$O(VKnd)$）、对 $n$ 个点 hashing（$O(Lnd)$），以及使用 $m$ 个标志节点的 Nyström 近似（$O(m^3+nm^2)$）。存储主要由节点表示、核心张量、哈希表和标志矩阵主导。$\square$
+
+\subsubsection{近似保证}
+
+TCC-MVGC 的可扩展性依赖于两个具有成熟误差界的近似：
+
+\begin{itemize}
+  \item \textbf{LSH：}对余弦相似度，使用 $L=\Omega(\epsilon^{-2}\log(1/\delta))$ 个哈希函数，可确保对任意节点对 $(i,j)$ 有 $|S_{\mathrm{feature}}(i,j)-\hat{S}_{\mathrm{feature}}(i,j)|\le\epsilon$，概率至少为 $1-\delta$\cite{ref13}。
+  \item \textbf{Nyström：}对有效秩为 $r$ 的对称 PSD 共识矩阵 $S_{\mathrm{consensus}}$，近似误差满足 $\|S_{\mathrm{consensus}}-\hat{S}\|_2\le(1+n/m)\sigma_{m+1}$，其中 $\sigma_{m+1}$ 是第 $m+1$ 大奇异值。选择 $m=\Omega(r/\epsilon)$ 可在谱衰减条件下保证 $\|S_{\mathrm{consensus}}-\hat{S}\|_2\le\epsilon\|S_{\mathrm{consensus}}\|_2$\cite{ref12}。
+\end{itemize}
+
+\subsubsection{参数选择及理论意义}
+
+参数 $L$、$m$ 和 $r_i$ 平衡效率与近似质量：
+
+\begin{itemize}
+  \item $L=32$ 在高置信度下产生较小误差（$\varepsilon\approx 0.05$）。
+  \item $m=512$ 捕捉共识矩阵的主要谱，使 Nyström 误差在实践中可忽略。
+  \item 张量秩 $r_1=64$、$r_2=32$、$r_3=8$ 保留超过 95\% 的张量能量，同时保持分解高效。
+\end{itemize}
+
+这些理论指导的选择解释了在宽参数范围内观察到的鲁棒性能（第~\ref{sec:case}~节）。复杂度界与近似保证共同为 TCC-MVGC 的可扩展性和可靠性提供了坚实的理论基础。
+
+\subsection{优化过程的理论分析}
+
+TCC-MVGC 的训练最小化式~\eqref{eq:c13}~定义的复合损失 $\mathcal{L}_{\mathrm{total}}$。尽管目标非凸，我们仍可在常见假设下分析其优化行为。
+
+\subsubsection{收敛行为}
+
+学习过程在三个模块间交替：张量表示、协同融合与共识聚类。给定其他模块的输入，每个模块更新（例如通过交替最小二乘进行 Tucker 分解）都会降低其局部损失。这种块坐标下降结构结合对整个模型的基于梯度的更新，确保 $\mathcal{L}_{\mathrm{total}}$ 在完整训练轮次中非递增。实证上，我们在所有数据集上观察到稳定收敛（图~\ref{fig:fig2}~），表明算法可靠地到达驻点。
+
+\subsubsection{收敛条件}
+
+我们算法的收敛性可在非凸优化的标准假设下考察。首先，复合损失 $\mathcal{L}_{\mathrm{total}}$ 按构造有下界。其次，由于我们采用光滑激活函数（例如 ReLU、softmax）以及有界算子（如注意力机制和归一化余弦相似度），可证明损失的梯度在参数域上 Lipschitz 连续。在这些条件下，只要学习率 $\eta$ 选取满足 $0<\eta<1/L$，其中 $L$ 表示 Lipschitz 常数，基于梯度的更新保证收敛到驻点。由局部敏感哈希和 Nyström 方法引入的随机近似向梯度估计注入零均值噪声，其在期望上保留了随机梯度下降特有的收敛性质，因此即使在高效近似下也维持理论保证。
+
+\subsubsection{损失项之间的相互作用}
+
+三个核心损失项 $\mathcal{L}_{\mathrm{tensor}}$、$\mathcal{L}_{\mathrm{collab}}$ 和 $\mathcal{L}_{\mathrm{cluster}}$ 设计为协同工作：
+
+\begin{itemize}
+  \item $\mathcal{L}_{\mathrm{tensor}}$ 鼓励视图不变的判别性特征；
+  \item $\mathcal{L}_{\mathrm{collab}}$ 通过角色感知的知识交换对齐各视图；
+  \item $\mathcal{L}_{\mathrm{cluster}}$ 直接提升簇内紧致性与簇间分离度。
+\end{itemize}
+
+超参数 $\lambda_1,\lambda_2,\lambda_3$ 平衡其贡献。训练中我们动态调整这些权重（算法~\ref{alg:a4}~第~10--14~行），以防止任一项占主导。这种自适应平衡加之损失的互补性，带来稳定的优化景观。消融实验（表~\ref{tab:t4}~）证实，移除任何一项都会降低性能，凸显其协同交互。
+
+\subsection{模型的理论刻画}
+
+本节从三个相互关联的方面正式刻画 TCC-MVGC 的能力与局限：张量表示的表征优势、角色专门化有益的条件，以及固有的理论假设与边界。
+
+\subsubsection{张量相对于成对矩阵的表征优势}
+
+三阶张量 $\mathcal{T}\in\mathbb{R}^{n\times d\times V}$ 捕捉节点、特征与视图间的同时交互。通过 Tucker 分解，核心张量 $\mathcal{G}$ 紧凑编码多方相关性，而因子矩阵 $U^{(3)}$ 显式建模跨视图的线性依赖。这一结构使得建模高阶交互成为可能——即仅当在特定视图组合下考虑特定节点特征时才出现的协同信号——而这些信号已被证明无法由成对矩阵表示获得。我们的消融实验（表~\ref{tab:t4}~）验证了这一点：在 ACM 和 DBLP 上，移除张量模块（``w/o Tensor''）使准确率平均下降 5.5 个百分点（相对下降 6.3\%），证明其相较基于矩阵表示的优势。
+
+\subsubsection{角色专门化有益的条件}
+
+角色专门化为每个视图分配依上下文而定的权重，产生融合表示 $Z_{\mathrm{role}}=\sum_{v}w_v Z_v$。当各视图表现出互补优势且跨簇判别力不同，该机制在理论上优于均匀融合（$Z_{\mathrm{uniform}}=\frac{1}{V}\sum_{v}Z_v$）。形式化地，若视图在给定簇标签的条件下相互独立，且它们与标签的互信息显著不同，则最优加权融合可获得更高的总体互信息。我们的角色专门化机制通过对每个上下文强调最具信息量的视图来近似这一最优加权。实证收益已由消融实验证实：移除角色专门化导致平均相对准确率下降 1.6\%（表~\ref{tab:t4}~），表明自适应加权提取了更具信息量的共识。
+
+\subsubsection{理论局限与假设}
+
+TCC-MVGC 的有效性依赖若干假设。假设视图是互补的，而非完全冗余或独立；极端冗余会使角色专门化和张量建模的收益失效，而完全独立可能阻碍跨视图知识交换。该框架对任何视图中的严重或系统性噪声敏感，尽管有动态权重调整，此类噪声仍可能扭曲角色分配和共识图。可扩展性近似（LSH 与 Nyström）假设相似度结构平滑变化且有充分的标志采样；高度不规则或对抗性的图结构可能违反这些假设。这些局限与实证观察一致：在更同质的数据集上（例如表~\ref{tab:t3}~中的 IMDB）性能提升较窄，极端参数选择可能导致性能下降（图~\ref{fig:fig3}~）。承认这些边界为该框架的适用性提供了均衡视角，并指引未来工作朝向更鲁棒的设计。
+
+总之，这一理论刻画澄清了 TCC-MVGC 的数学基础，解释了其有效条件，并坦诚讨论其局限，从而增强所提框架的有效性与可解释性。
+
+\section{实验}
+
+\subsection{实验设置}
+
+\subsubsection{数据集}
+
+我们在七个基准多视图图数据集上评估 TCC-MVGC，涵盖学术网络、社交网络和电子商务系统等不同领域。这些数据集具有不同规模、视图配置和领域特征，能够在真实多视图场景下全面评估聚类性能。ACM 数据集表示学术论文的引文网络，具有共引和学科关系视图。DBLP 在此基础上扩展了作者合作网络，包含合著、会议出席和研究词共现视图。在社交网络分析中，IMDB 通过演员合作和导演关联捕捉电影关系。电子商务领域由 Amazon Photo 和 Amazon Computer 数据集代表，二者在不同尺度上建模商品共购行为。为进一步测试泛化能力，我们纳入 Cora-MV——经典引文网络的多视图扩展，具有文本和引文视图——以及 Reddit-MV——具有时间邻近性和话题相似度视图的大规模社交媒体数据集。表~\ref{tab:t2}~提供了所有数据集的全面统计信息，凸显了评估中网络类型、规模和复杂程度的多样性。所有数据集均经过特征归一化、图稀疏化和邻接归一化预处理。
+
+\begin{table*}[!t]
+\centering
+\caption{基准数据集的统计信息}
+\label{tab:t2}
+\small
+\begin{tabularx}{\textwidth}{@{}lrrrXrl@{}}
+\toprule
+数据集 & 节点数 & 特征数 & 视图数 & 各视图边数 & 簇数 & 领域 \\
+\midrule
+ACM & 3025 & 1830 & 2 & 29,281; 2,210,761 & 3 & 学术 \\
+DBLP & 4057 & 334 & 3 & 11,113; 5,000,495; 6,776,335 & 4 & 学术 \\
+IMDB & 4780 & 1232 & 2 & 98,010; 21,018 & 3 & 社交 \\
+Amazon Photo & 7487 & 745; 7487 & 1 & 119,043 & 8 & 电子商务 \\
+Amazon Computer & 13,381 & 767; 13,381 & 1 & 245,778 & 10 & 电子商务 \\
+Cora-MV & 2708 & 1433; 500 & 2 & 5429; 10,858 & 7 & 学术 \\
+Reddit-MV & 50,000 & 300; 200 & 2 & 125,000; 250,000 & 15 & 社交媒体 \\
+\bottomrule
+\end{tabularx}
+\end{table*}
+
+\subsubsection{比较方法}
+
+我们的比较分析纳入十四种有代表性的图聚类方法。作为单视图基线，我们采用广泛使用的基于随机游走的嵌入方法 DeepWalk\cite{ref14} 和 node2vec\cite{ref15}，报告其在所有视图上的最优性能。在多视图整合方面，我们评估了一系列先进方法：传统的多层网络嵌入方法 MNE\cite{ref16}；基于深度学习的方法，包括用于属性关系图的 AMGGCN\cite{ref17}、采用多视图图卷积的 MAGCN\cite{ref18}、基于图自编码器的 O2MAC\cite{ref19}，以及用于一致图嵌入的 CMGEC\cite{ref20}；以及近期创新方法，如采用自适应图扩散融合的 MAGAF\cite{ref1}、利用双曲几何的 CMV-HyperGCN\cite{ref21}、采用对比学习的 MGCC\cite{ref22}、通过因果表示学习处理噪声视图依赖的 CausalMVC\cite{ref23}，以及用于鲁棒张量聚类的张量多子空间学习（TMSL）\cite{ref6}，和整合结构与属性信息的属性图聚类方法 MAGC\cite{ref24}。
+
+\subsubsection{评价指标}
+
+聚类性能采用四个提供互补评估的成熟指标衡量。准确率（ACC）衡量最优标签对齐后正确聚类样本的百分比。归一化互信息（NMI）量化预测簇与真实簇之间的信息论一致性。F1-score 提供聚类精确率与召回率的均衡度量，而调整兰德指数（ARI）评估经机会校正后聚类之间的相似度。这些指标共同从多个视角全面评估聚类质量。
+
+\subsection{聚类结果}
+\label{sec:results}
+
+我们全面评估 TCC-MVGC 与十四种先进方法在七个基准数据集上的表现（表~\ref{tab:t3}~）。结果证实了我们框架优越且鲁棒的性能。
+
+TCC-MVGC 展现出鲁棒且优越的性能。它在七个数据集中的四个上取得最高 ACC：ACM、DBLP、Cora-MV 和大规模 Reddit-MV。在 Amazon Computer 上，它取得有竞争力的次优结果（86.1\%），以 0.9\% 的微小差距落后于最佳方法 CausalMVC。在其余两个数据集（IMDB 和 Amazon Photo）上，它分别取得第三和第四名，在不同领域保持一致竞争力。
+
+这种持续的卓越表现归功于我们框架的独特优势。值得注意的是，在 ACM 和 DBLP 等异质学术网络上，基于张量的高阶相关性建模带来显著提升，凸显其有效性。在属性丰富的电子商务图上，CausalMVC 等专门化方法表现出特别优势，而我们的有竞争力结果验证了协同融合机制的鲁棒性。最值得注意的是，TCC-MVGC 是为数不多的能成功扩展到百万节点 Reddit-MV 数据集的深度多视图方法之一，在大多数其他基线因计算约束而失败的情况下取得最高准确率（65.2\%）。这无可辩驳地证明了我们高效近似策略的实际必要性与有效性。
+
+仅在成功完成的实验上计算的综合平均排名（Avg. Rank）进一步证实了 TCC-MVGC 的总体优越性。平均排名为 1.9，我们的方法显著优于所有竞争者，次优方法 CausalMVC 的平均排名为 3.4。总体而言，这些结果不仅展示了 TCC-MVGC 的先进性能，也验证了其独特的设计原则——有效平衡高阶相关性建模、细致融合以及面向真实世界多视图图分析的计算实用性。
+
+\begin{table*}[!t]
+\centering
+\caption{多视图图数据集上的聚类准确率（ACC，\%）}
+\label{tab:t3}
+\footnotesize
+\begin{tabular}[t]{@{}lrrrr@{}}
+\toprule
+方法 & ACM & DBLP & IMDB & A.Photo \\
+\midrule
+DeepWalk & 61.3 & 69.8 & 63.2 & 33.5 \\
+node2vec & 61.8 & 70.5 & 64.1 & 34.2 \\
+MNE & 63.7 & 73.2 & 67.8 & 38.1 \\
+AMGGCN & 78.2 & 79.1 & 72.5 & 40.4 \\
+MAGCN & 77.5 & 80.3 & 73.9 & 44.4 \\
+O2MAC & \underline{90.1} & 90.2 & 65.1 & 44.9 \\
+CMGEC & 58.3 & 81.9 & 75.2 & 45.3 \\
+MAGAF & 78.3 & 84.3 & 77.1 & 47.7 \\
+CMV-HyperGCN & 68.8 & 82.9 & 71.8 & 46.6 \\
+MGCC & 81.5 & 82.7 & \textbf{79.1} & \underline{48.6} \\
+MAGC & 88.1 & 90.8 & 61.3 & 45.1 \\
+CausalMVC & 89.5 & 91.2 & 76.5 & \textbf{49.2} \\
+TMSL & 90.0 & \underline{91.5} & 77.0 & 47.8 \\
+TCC-MVGC & \textbf{93.1} & \textbf{93.7} & \underline{77.9} & 48.1 \\
+\bottomrule
+\end{tabular}
+\quad
+\begin{tabular}[t]{@{}lrrrr@{}}
+\toprule
+方法 & A.Comp. & Cora-MV & Reddit-MV & Avg. Rank \\
+\midrule
+DeepWalk & 71.1 & 58.9 & N/A & 13.9 \\
+node2vec & 72.4 & 59.7 & N/A & 12.8 \\
+MNE & 75.3 & 63.2 & N/A & 11.5 \\
+AMGGCN & 80.7 & 67.8 & N/A & 10.2 \\
+MAGCN & 81.5 & 68.9 & N/A & 9.2 \\
+O2MAC & 82.1 & 69.5 & N/A & 7.8 \\
+CMGEC & 82.8 & 70.1 & N/A & 8.3 \\
+MAGAF & 81.4 & 70.2 & N/A & 6.7 \\
+CMV-HyperGCN & 80.3 & 70.1 & N/A & 8.4 \\
+MGCC & 83.4 & 70.6 & N/A & 5.0 \\
+MAGC & 83.3 & 70.8 & N/A & 6.9 \\
+CausalMVC & \textbf{87.0} & 71.5 & \underline{62.5} & \underline{3.4} \\
+TMSL & 85.0 & \underline{71.8} & N/A & 4.6 \\
+TCC-MVGC & \underline{86.1} & \textbf{73.6} & \textbf{65.2} & \textbf{1.9} \\
+\bottomrule
+\end{tabular}
+
+\smallskip
+\noindent 注：最优结果以粗体表示，次优以下划线表示。``N/A'' 表示该方法未能在 48 小时内完成或超出内存限制（256 GB）。平均排名仅在成功完成的实验上计算（越低越好）。
+\end{table*}
+
+\subsection{消融实验}
+
+为系统检验 TCC-MVGC 中各组件的贡献，我们开展了一系列消融实验。通过依次移除关键模块并在多个数据集上评估性能，我们量化每个设计元素的影响。
+
+结果汇总于表~\ref{tab:t4}~，揭示了若干关键发现。移除高阶张量建模模块造成最显著的性能下降，平均 ACC 下降约 5.7\%。这证明捕捉超越成对相关的多方视图交互具有本质作用。
+
+禁用协同融合机制（包括角色专门化和跨视图注意力）导致可观察且可复现的性能下降，平均 ACC 降低约 3.0\%。这证实我们的结构化融合策略（实现视图专门化与知识交换）优于更简单的均匀融合方法。
+
+为进一步分离融合模块内自适应加权机制的贡献，我们评估一个变体``w/o Adaptive Fusion''，其中动态权重（式~\eqref{eq:c9}~）被静态策略（平均或固定权重融合）取代。该变体性能显著下降 2.8\%，直接证明节点特定的自适应加权至关重要且优于静态融合替代方案。
+
+值得注意的是，当移除高效近似组件（LSH 和 Nyström 方法）时，性能几乎不变，平均 ACC 仅边际下降 0.6\%。这验证了我们的面向可扩展性的近似在大幅降低计算复杂度的同时保持了聚类质量。
+
+此外，仅移除角色专门化模块导致适度的性能下降，平均 ACC 下降 1.6\%。这表明自适应角色分配通过依据视图判别力加权，有助于优化融合过程。
+
+总之，TCC-MVGC 的有效性源自其各组件的协同整合：张量建模捕捉复杂视图相关性，协同融合实现有效多视图整合，高效近似确保可扩展性，角色专门化进一步优化融合过程。这种均衡设计使我们的框架在实现高聚类准确率的同时，对真实应用保持计算可行。
+
+\begin{table*}[!t]
+\centering
+\caption{所选数据集上的消融实验结果。各变体数值以 ACC/NMI/ARI（\%）报告。}
+\label{tab:t4}
+\footnotesize
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+模型变体 & ACM & DBLP & IMDB & Amazon Computer \\
+\midrule
+TCC-MVGC（完整） & 93.1/88.5/90.2 & 93.7/86.9/89.8 & 77.9/72.4/70.1 & 86.1/82.3/81.6 \\
+w/o Tensor & 87.2/81.1/82.5 & 88.6/80.3/82.9 & 72.4/66.8/64.2 & 82.6/78.9/76.4 \\
+w/o Fusion & 90.9/85.2/87.1 & 91.3/84.1/86.5 & 74.0/68.9/66.3 & 84.4/80.1/79.0 \\
+w/o LSH \& Nyström & 92.8/88.0/89.7 & 93.1/86.3/89.0 & 77.3/71.8/69.5 & 85.6/81.8/80.9 \\
+w/o Role Specialization & 91.8/86.7/88.3 & 92.2/85.4/87.9 & 76.4/70.9/68.2 & 85.0/81.0/80.1 \\
+w/o Adaptive Fusion & 90.2/84.8/86.5 & 90.8/83.7/85.9 & 74.8/69.5/67.1 & 83.9/79.5/78.3 \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\subsection{收敛与效率分析}
+
+\subsubsection{收敛特性}
+
+TCC-MVGC 在全部七个基准数据集上的收敛行为如图~\ref{fig:fig2}~所示。我们的方法展现稳定且快速的收敛特性，并依据数据集特征与规模呈现不同模式。
+
+学术网络（ACM、DBLP、Cora-MV）因其结构化的引文与合作模式收敛最快（30--80 次迭代）。大规模社交网络（Reddit-MV）需要 80--140 次迭代才能稳定，反映了处理百万节点图的复杂性。电子商务图（Amazon Computer、Amazon Photo）呈现中等收敛速度（40--120 次迭代）且噪声水平较高，这与其较稀疏的连接和异质属性一致。
+
+社交网络分析（IMDB）呈现中等收敛（40--100 次迭代）且噪声较小，与更内聚的社区结构一致。
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.65\linewidth]{fig2.png}
+\caption{TCC-MVGC 在七个基准数据集上的收敛行为。学术网络（ACM、DBLP、Cora-MV）收敛最快（30--80 次迭代），社交网络（IMDB、Reddit-MV）收敛适中，电子商务图（Amazon Computer、Amazon Photo）收敛适中但噪声较高。阴影区域表示典型收敛窗口（50--100 次迭代）。}
+\label{fig:fig2}
+\end{figure}
+
+\subsubsection{效率分析}
+
+TCC-MVGC 的计算效率在表~\ref{tab:t5}~中评估，显示出相对先进方法的显著加速。我们的框架通过两项关键近似达到近线性可扩展性：LSH 将相似度计算从 $O(n^2d)$ 降至 $O(Lnd+n\log n)$，Nyström 方法将特征分解从 $O(n^3)$ 降至 $O(m^3+nm^2)$。
+
+如表~\ref{tab:t5}~所示，TCC-MVGC 在 285 秒内处理 Amazon Computer（13,381 节点），相较深度多视图基线实现 3--5 倍加速。对百万节点的 Reddit-MV，我们的方法在 892 秒（15 分钟）内完成聚类——是唯一能扩展到该图规模的深度多视图方法。这些结果验证了第~4.6~节的理论复杂度分析，并证实 TCC-MVGC 对大规模多视图图聚类的实际效率。
+
+\begin{table}[!htbp]
+\centering
+\caption{最大数据集（Amazon Computer 与 Reddit-MV）上的计算效率比较}
+\label{tab:t5}
+\small
+\begin{tabularx}{\linewidth}{@{}Xrrr@{}}
+\toprule
+方法 & Amazon Comp. & Reddit-MV & 加速 \\
+ & 时间（s） & 时间（s） & 倍数 \\
+\midrule
+TCC-MVGC（本文） & 285 & 892 & 1.0$\times$ \\
+MGCC & 1025 & N/A & 3.6$\times$ \\
+MAGCN & 1541 & N/A & 5.4$\times$ \\
+O2MAC & 1237 & N/A & 4.3$\times$ \\
+CMGEC & 1028 & N/A & 3.6$\times$ \\
+DeepWalk* & 845 & 2856 & 3.0$\times$ \\
+node2vec* & 932 & 3124 & 3.5$\times$ \\
+\bottomrule
+\end{tabularx}
+
+\smallskip
+\noindent *单视图方法（展示所有视图中的最佳性能）。N/A 表示因内存/计算约束而失败。
+\end{table}
+
+\subsubsection{实际意义}
+
+TCC-MVGC 的收敛与效率特性具有三个关键实际意义：
+
+\begin{itemize}
+  \item \textbf{可行时间范围：}百万节点图可在可行时间范围内完成聚类（例如 Reddit-MV 需 15 分钟）。
+  \item \textbf{资源效率：}内存高效的设计使其能在标准硬件上处理，无需专门的高内存系统。
+  \item \textbf{稳定训练：}跨不同数据集的一致收敛减少了对大量超参数调优的需求。
+\end{itemize}
+
+这些优势使 TCC-MVGC 成为真实世界多视图图聚类应用中兼具理论优越性与实际可行性的解决方案。
+
+\subsection{案例研究与参数分析}
+\label{sec:case}
+
+TCC-MVGC 学到的视图重要性权重为视图判别性提供了有价值的洞见。如表~\ref{tab:t6}~所示，在 DBLP 数据集上，合著视图获得最高权重（0.48），表明其对作者聚类的优越判别力。会议共现视图和研究词视图分别获得 0.35 和 0.17 的权重，反映其互补但判别力较弱的性质。
+
+在 IMDB 数据集上，演员共演与导演关联视图获得近乎均衡的权重（0.52 对 0.48），表明二者对电影聚类的贡献相当。这种自适应加权机制使 TCC-MVGC 能够自动强调更具信息量的视图，同时缓解噪声或冗余视图的影响，展示了我们角色专门化机制的实际价值。
+
+\begin{table}[!htbp]
+\centering
+\caption{学到的视图重要性权重}
+\label{tab:t6}
+\footnotesize
+\begin{tabularx}{\linewidth}{@{}lXX@{}}
+\toprule
+数据集 & 视图~1 & 视图~2 \\
+\midrule
+ACM & 0.52（Co-paper） & 0.48（Co-subject） \\
+DBLP & 0.48（Co-author） & 0.35（Co-conference） \\
+IMDB & 0.52（Co-actor） & 0.48（Co-director） \\
+Amazon Photo & 0.58（Co-purchase） & 0.42（Attributes） \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+图~\ref{fig:fig3}~展示参数敏感性分析。适中的秩值（$r_1=64$、$r_2=32$、$r_3=8$）取得最优性能，平衡了表示能力与计算效率。哈希函数数 $L=32$ 和标志节点数 $m=512$ 在近似质量与计算成本之间提供了良好权衡。TCC-MVGC 对参数变化的鲁棒性展示了框架的稳定性，便于在真实场景中部署。
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.65\linewidth]{fig3.png}
+\caption{参数敏感性分析。}
+\label{fig:fig3}
+\end{figure}
+
+\subsection{可视化分析}
+
+为对不同方法的聚类性能提供直观比较，我们采用 t-SNE 算法\cite{ref25}将学到的节点嵌入投影到二维空间进行可视化分析。图~\ref{fig:fig4}~和图~\ref{fig:fig5}~分别展示在 ACM 和 DBLP 数据集上的可视化结果。每个子图对应一种不同的聚类方法，相同颜色表示属于同一真实簇的节点。
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.75\linewidth]{fig4.png}
+\caption{使用 t-SNE 投影在 ACM 数据集上的节点嵌入可视化。各子图展示不同方法的聚类结果：（a）MAGCN 呈现模糊边界与显著重叠；（b）CMGEC 呈现碎片化簇与散布节点；（c）VGMGC 展现改善的内聚性但仍有残留重叠；（d）TCC-MVGC 实现边界清晰的良好分离簇。}
+\label{fig:fig4}
+\end{figure}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.85\linewidth]{fig5.png}
+\caption{使用 t-SNE 投影在 DBLP 数据集上的节点嵌入可视化。与 ACM 类似，基线方法（a--c）呈现不同程度的聚类缺陷，而 TCC-MVGC（d）实现簇间清晰分离且重叠最小。}
+\label{fig:fig5}
+\end{figure}
+
+\subsubsection{ACM 数据集上的可视化}
+
+图~\ref{fig:fig4}(a) 展示 MAGCN 在 ACM 数据集上的嵌入可视化。该方法主要关注视图间一致性，但未充分考虑视图特定特征，导致簇间显著重叠。尤为突出的是蓝色与绿色簇之间的模糊边界，表明判别能力有限。
+
+图~\ref{fig:fig4}(b) 展示 CMGEC 的结果，其采用分离的聚类与表示学习过程。这种解耦方法导致次优聚类，表现为同类节点在内部分散（例如紫色节点散布在多个区域）。这种碎片化表明表示缺乏聚类友好性。
+
+在图~\ref{fig:fig4}(c) 中，VGMGC 相较前两种方法展现改善的性能。然而，某些簇之间的边界仍不清晰，相邻类之间持续存在明显重叠。这一局限源于对多视图间高阶相关性建模不足。
+
+图~\ref{fig:fig4}(d) 展示了我们所提 TCC-MVGC 框架的优越性能。可视化呈现边界清晰的良好分离簇，展现优异的判别能力。这一改善归功于我们的基于张量的表示学习，它在保持计算效率的同时有效捕捉高阶视图相关性。
+
+\subsubsection{DBLP 数据集上的可视化}
+
+图~\ref{fig:fig5}~中 DBLP 数据集上观察到相似趋势。基线方法（图~\ref{fig:fig5}(a)--(c)）呈现不同程度的聚类缺陷，包括混合的簇边界（MAGCN）、碎片化分布（CMGEC）和残留重叠（VGMGC）。相比之下，我们的 TCC-MVGC 方法（图~\ref{fig:fig5}(d)）实现清晰 delineated 的簇，簇间重叠最小。
+
+\subsubsection{可视化结果的定量解释}
+
+TCC-MVGC 的视觉优越性直接与定量指标相关。可视化中观察到的良好分离簇对应更高的准确率分数（ACM 上 0.931，DBLP 上 0.937），展示相较竞争方法在视觉与定量两方面的优势。这一视觉证据强化了我们的论断，即基于张量的高阶相关性建模与协同视图融合对聚类性能的提升贡献显著。
+
+可视化质量的改善源自 TCC-MVGC 的若干关键创新：
+
+\begin{itemize}
+  \item 基于张量的高阶建模捕捉视图间复杂多方交互，克服基线方法采用的成对相关性方法的局限。
+  \item 具有角色专门化的协同融合使不同视图能聚焦各自优势，并通过跨视图知识交换弥补弱点。
+  \item 高效共识图学习确保全面的多视图整合而不牺牲计算效率，对大规模数据集尤为重要。
+\end{itemize}
+
+这些视觉比较为实验中报告的 TCC-MVGC 定量优势提供了令人信服的证据。可视化中观察到的清晰簇分离与分明边界，证实了我们框架对多视图图聚类任务的有效性。
+
+\section{相关工作}
+
+本节综述与 TCC-MVGC 框架相关的现有研究，聚焦四个关键方面：多视图图聚类方法、基于张量的表示学习、可扩展聚类算法以及高级图表示技术。
+
+\subsection{多视图图聚类}
+
+多视图图聚类已成为处理具有多个信息源的复杂数据集的关键研究方向。早期方法如 MNE\cite{ref8} 专注于采用图融合技术的多层网络嵌入，而 PMNE\cite{ref3} 引入采用统一二部图学习的有原则的多层网络嵌入。这些方法为整合来自多个图视图的结构信息奠定了基础。
+
+近期方法更强调鲁棒融合策略的重要性。RMSC\cite{ref9} 采用子空间对比学习增强聚类鲁棒性，而 SwMC\cite{ref7} 引入自加权共识图学习以自动确定视图重要性。Chen 等\cite{ref26}提出 LGCN-FF，一种通过可微激活函数联合优化特征与图融合的可学习图卷积网络。Huang 等\cite{ref27}提出 TGNN，一种目标导向框架，通过类级双目标损失函数分离任务相关与任务无关的语义。Liu 等\cite{ref28}提出采用图过滤的可扩展多视图聚类，展示了高效图处理在大规模场景中的重要性。然而，这些方法主要依赖基于矩阵的表示，只能捕捉视图间的成对关系，限制了其建模复杂高阶相关的能力。
+
+基于深度学习的方法在多视图图聚类中展现出有前景的结果。DMGI\cite{ref1} 利用带自适应融合的图扩散卷积，MAGCN\cite{ref2} 将多视图属性图卷积与可扩展结构学习相结合。O2MAC\cite{ref4} 提出图代理融合机制用于共识图中间的多视图信息融合。Bao 等\cite{ref23}引入 CausalMVC，采用因果内容—风格表示学习解决深度多视图聚类中的噪声视图依赖与主导视图依赖问题。尽管这些方法有效，但在应用于大规模图时常受计算效率低下的困扰。
+
+\subsection{基于张量的表示学习}
+
+基于张量的方法因其在多视图数据中捕捉高阶相关的能力而受到关注。传统张量分解方法，如我们工作中采用的 Tucker 分解，已成功应用于各种聚类问题。Cai 等\cite{ref6}引入张量多子空间学习用于鲁棒基于张量的多视图聚类，展示了张量表示相较基于矩阵方法在捕捉复杂多方交互方面的优势。
+
+近期进展将张量方法与深度学习架构相整合。Duan 等\cite{ref29}关于通过自注意力实现动态无标度图嵌入的工作，为如何将张量表示与注意力机制结合以改进图表示学习提供了洞见。类似地，Zhou 等\cite{ref21}探索双曲图神经网络，为高阶关系建模提供了替代的几何视角。
+
+然而，现有基于张量的方法常在可扩展性和高效优化方面面临挑战，尤其是在处理大规模多视图图数据时。我们的 TCC-MVGC 框架通过创新的张量分解策略与高效优化技术应对这些局限。
+
+\subsection{可扩展图聚类算法}
+
+图聚类的可扩展性挑战推动了各种近似技术的发展。Liu 等\cite{ref5}提出面向大规模数据的单遍多视图聚类，强调处理海量数据集的效率。Xue 等\cite{ref10}引入采用二值锚图快速多视图聚类，展示了近似方法在降低计算复杂度方面的有效性。
+
+局部敏感哈希（LSH）已成为大图中可扩展相似度计算的强大技术。如并行层次聚类方法\cite{ref3}所示，LSH 实现高效数据划分与近似相似度搜索，显著降低成对相似度计算的二次复杂度。
+
+谱聚类方法也已通过近似技术适配大规模场景。我们 TCC-MVGC 框架中采用的 Nyström 方法\cite{ref11}，已被广泛用于近似谱嵌入而无需完整特征分解。该方法结合标志节点采样策略，使具有数百万节点的图实现高效谱聚类。
+
+关于简单对比图聚类\cite{ref22}和多尺度自监督图对比学习\cite{ref30}的近期工作表明，对比学习目标可在保持计算效率的同时提升聚类性能。这些方法启发了我们的基于张量的对比学习组件，它促进视图不变特征同时保持判别力。
+
+\subsection{高级图表示技术}
+
+除传统图聚类方法外，若干高级表示学习技术也影响了我们的工作。Newman 关于网络模块性与社区结构的开创性工作\cite{ref31}为社区检测提供了基础洞见，为我们的聚类目标提供依据。模块性度量已成为评估复杂网络社区质量的标准准则。
+
+在统计建模领域，Wang 等\cite{ref32}开发了用于二元时变系数模型的核估计方法，凸显了复杂数据结构中自适应参数估计的重要性。尽管其工作聚焦于纵向数据，但启发了我们在多视图图聚类中的自适应融合权重计算。
+
+关于多元概率时间序列预测\cite{ref33}和时变系数空间面板区间值模型\cite{ref34}的近期工作展示了动态建模在处理复杂数据依赖中的价值。Fu 等\cite{ref35}提出 CCARL，采用融合 Gromov--Wasserstein 最优传输对齐跨视图全局锚点，用于上下文感知表示学习。这些方法为我们的时序感知图卷积和动态融合机制提供依据。
+
+\subsection{与现有方法的比较}
+
+与现有方法相比，TCC-MVGC 具有若干独特优势。不同于依赖成对视图相关性的传统多视图聚类方法，我们的基于张量的表示同时捕捉多个视图间的高阶交互。相较常受计算低效困扰的基于深度学习的方法，TCC-MVGC 引入高效近似技术，包括基于 LSH 的相似度计算和用于可扩展谱聚类的 Nyström 近似。
+
+此外，我们采用角色专门化的协同融合机制代表了对传统融合策略的重大偏离。通过允许不同视图专门处理数据的特定方面并促进跨视图知识交换，TCC-MVGC 相较现有方法采用的简单加权平均或早期拼接实现更有原则的信息整合。
+
+全面的实验评估表明，TCC-MVGC 在保持计算效率的同时，在各类基准数据集上持续优于先进方法，验证了我们集成式多视图图聚类方法的有效性。
+
+\section{结论}
+
+本文提出 TCC-MVGC，一种面向多视图图数据的基于张量的共识聚类框架，通过高阶相关性建模、角色专门化融合和可扩展共识学习，解决了现有方法的关键局限。我们的方法通过引入基于张量的高阶相关性建模、具有角色专门化的协同视图融合以及高效共识图学习，应对现有方法的关键局限。大量实验表明，TCC-MVGC 相较先进方法取得优越性能，同时保持计算效率。所提出的框架为多视图图分析提供了全面且实用的解决方案，在社交社区检测和推荐系统等真实应用中具有良好潜力。
+
+\section*{CRediT 作者贡献声明}
+
+Ning Pang：撰写——初稿，方法学，资金获取。Shuai Yu：验证，数据整理。
+
+\section*{利益冲突声明}
+
+作者声明不存在可能影响本文所报道工作的已知竞争性财务利益或个人关系。
+
+\section*{致谢}
+
+本工作得到山西省大数据分析并行计算重点实验室基金（BDPC-24-002）的支持。
+
+\section*{数据可用性}
+
+数据可应要求提供。
+
+\begin{thebibliography}{99}
+\bibitem{ref1} L. Zhou, Y. Guo, Z. Zhang, Multi-view attributed graph clustering based on graph diffusion convolution with adaptive fusion, Expert. Syst. Appl. (1) (2025) 260--272.
+\bibitem{ref2} S. Wang, X. Liu, S. Liu, W. Tu, E. Zhu, Scalable and structural multi-view graph clustering with adaptive anchor fusion, IEEE Trans. Image Process. 33 (2024) 4627--4639.
+\bibitem{ref3} S.G. Fang, D. Huang, X.S. Cai, C.D. Wang, C. He, Y. Tang, Efficient multi-view clustering via unified and discrete bipartite graph learning, IEEE Trans. Neural Netw. Learn. Syst. 35 (8) (2024) 12.
+\bibitem{ref4} H. Li, Y. Guo, J. You, X. You, Z. Ren, Graph proxy fusion: Consensus graph inter-mediated multi-view local information fusion clustering, IEEE Trans. Multimed. 27 (2025) 1736--1747.
+\bibitem{ref5} X. Liu, E. Zhu, X. Liu, Y. Zhang, J. Yin, One-pass multi-view clustering for large-scale data, in: Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition, 2022, pp. 12344--12353.
+\bibitem{ref6} B. Cai, G.-F. Lu, G. Ji, Y. Du, Tensor multi-subspace learning for robust tensor-based multi-view clustering, Knowl.-Based Syst. 318 (2025) 113476.
+\bibitem{ref7} K. Zhan, C. Zhang, J. Guan, J. Wang, Multiview consensus graph clustering, in: IEEE Transactions on Image Processing, vol. 31, 2022, pp. 974--986.
+\bibitem{ref8} Z. Kang, H. Pan, S.C. Hoi, Z. Xu, Multi-graph fusion for multi-view spectral clustering, Knowl.-Based Syst. 261 (2023) 110210.
+\bibitem{ref9} L. Fu, S. Huang, L. Zhang, J. Yang, Z. Zheng, C. Zhang, C. Chen, Subspace-contrastive multi-view clustering, ACM Trans. Knowl. Discov. from Data 18 (9) (2024) 1--35.
+\bibitem{ref10} W. Xue, X. Liu, X. Kang, X. Zhang, X. Nie, S. Wang, Y. Yin, Fast multi-view clustering with binary anchor graph, in: 2024 IEEE International Conference on Multimedia and Expo, ICME, 2024, pp. 1--6.
+\bibitem{ref11} P. Drineas, M.W. Mahoney, On the nystr\"om method for approximating a gram matrix for improved kernel-based learning, J. Mach. Learn. Res. 6 (2005) 2153--2175.
+\bibitem{ref12} P. Drineas, M.W. Mahoney, On the nystr\"om method for approximating a gram matrix for improved kernel-based learning, J. Mach. Learn. Res. 6 (2005) 2153--2175.
+\bibitem{ref13} P. Indyk, Approximate nearest neighbors: Towards removing the curse of dimensionality, in: Proceedings of the 30th ACM Symposium on Theory of Computing (STOC'98), May, 1998.
+\bibitem{ref14} B. Perozzi, R. Al-Rfou, S. Skiena, Deepwalk: Online learning of social representations, in: Proceedings of the 20th ACM SIGKDD International Conference on Knowledge Discovery and Data Mining, 2014, pp. 701--710.
+\bibitem{ref15} A. Grover, J. Leskovec, Node2vec: Scalable feature learning for networks, in: Proceedings of the 22nd ACM SIGKDD International Conference on Knowledge Discovery and Data Mining, 2016, pp. 855--864.
+\bibitem{ref16} H. Zhang, L. Qiu, L. Yi, Y. Song, Scalable multiplex network embedding, in: International Joint Conference on Artificial Intelligence, 2018, pp. 3082--3088.
+\bibitem{ref17} Z. Xie, M. Wu, G. Zhao, L. Zhou, Z. Gong, Z. Zhang, Attributed multi-relational graph embedding based on GCN, in: Proceedings of the International Conference on Intelligent Computing, 2023, pp. 174--186.
+\bibitem{ref18} J. Cheng, Q. Wang, Z. Tao, D. Xie, Q. Gao, Multi-view attribute graph convolution networks for clustering, in: International Joint Conference on Artificial Intelligence, 2021, pp. 2973--2979.
+\bibitem{ref19} S. Fan, X. Wang, C. Shi, E. Lu, K. Lin, B. Wang, One2multi graph autoencoder for multi-view graph clustering, in: The Web Conference, 2020, pp. 3070--3076.
+\bibitem{ref20} Y. Wang, D. Chang, Z. Fu, Y. Zhao, Consistent multiple graph embedding for multi-view clustering, IEEE Trans. Multimed. 35 (2023) 1008--1018.
+\bibitem{ref21} M. Zhou, M. Yang, B. Xiong, H. Xiong, I. King, Hyperbolic graph neural networks: A tutorial on methods and applications, in: Proceedings of the 29th ACM SIGKDD Conference on Knowledge Discovery and Data Mining, Association for Computing Machinery, New York, NY, USA, 2023, pp. 5843--5844.
+\bibitem{ref22} Y. Liu, X. Yang, S. Zhou, X. Liu, S. Wang, K. Liang, W. Tu, L. Li, Simple contrastive graph clustering, IEEE Trans. Neural Netw. Learn. Syst. 35 (10) (2024) 13789--13800.
+\bibitem{ref23} S. Bao, Z. Xue, Q. Chen, S. Ou, A. Beheshti, Q.Z. Sheng, A. van den Hengel, Y. Qi, Causalmvc: Causal content-style representation learning for deep multi-view clustering, in: Proceedings of the 33rd ACM International Conference on Multimedia, MM '25, Association for Computing Machinery, New York, NY, USA, 2025, pp. 1598--1606.
+\bibitem{ref24} Z. Lin, Z. Kang, L. Zhang, L. Tian, Multi-view attributed graph clustering, IEEE Transactions Knowledge Data Eng. 35 (2) (2023) 1872--1880.
+\bibitem{ref25} L. van der Maaten, G. Hinton, Visualizing data using t-SNE, J. Mach. Learn. Res. 9 (86) (2008) 2579--2605.
+\bibitem{ref26} Z. Chen, L. Fu, J. Yao, W. Guo, C. Plant, S. Wang, Learnable graph convolutional network and feature fusion for multi-view learning, Inf. Fusion 95 (2023) 109--119.
+\bibitem{ref27} S. Huang, L. Fu, S. Zhuang, Y. Qiu, B. Huang, Z. Cui, T. Zhang, Going beyond consistency: Target-oriented multi-view graph neural network, in: IJCAI International Joint Conference on Artificial Intelligence, 2025, pp. 5426--5434.
+\bibitem{ref28} L. Liu, P. Chen, G. Luo, Z. Kang, Y. Luo, S. Han, Scalable multi-view clustering with graph filtering, Neural Comput. Appl. (2022).
+\bibitem{ref29} D. Duan, D. Zha, X. Yang, J. Shen, N. Mu, Dynamic scale-free graph embedding via self-attention, J. Web Eng. 22 (1) (2023) 55--78.
+\bibitem{ref30} H. Zhang, Y. Ren, L. Fu, X. Wang, G. Chen, C. Zhou, Multi-scale self-supervised graph contrastive learning with injective node augmentation, IEEE Trans. Autom. Control 36 (1) (2024) 14.
+\bibitem{ref31} M.E. Newman, Modularity and community structure in networks, Proc. Natl. Acad. Sci. 103 (23) (2006) 8577--8582.
+\bibitem{ref32} Y. Wang, B. Nan, J.D. Kalbfleisch, Kernel estimation of bivariate time-varying coefficient model for longitudinal data with terminal event, J. Amer. Statist. Assoc. 118 (542) (2023) 1125--1137.
+\bibitem{ref33} V.Z. Zheng, L. Sun, Multivariate probabilistic time series forecasting with correlated errors, in: 38th Conference on Neural Information Processing Systems, 2024, pp. 1--42.
+\bibitem{ref34} Q. Li, J. Zhang, A. Ji, Time-varying coefficient spatial panel interval-valued models and applications, Commun. Nonlinear Sci. Numer. Simul. (Sep.) (2025) 148--166.
+\bibitem{ref35} L. Fu, B. Deng, S. Huang, T. Liao, C. Zhang, C. Chen, Learn from global rather than local: Consistent context-aware representation learning for multi-view graph clustering, in: IJCAI International Joint Conference on Artificial Intelligence, Montreal, QC, Canada, 2025, pp. 5145--5153.
+\end{thebibliography}
+
+\end{document}

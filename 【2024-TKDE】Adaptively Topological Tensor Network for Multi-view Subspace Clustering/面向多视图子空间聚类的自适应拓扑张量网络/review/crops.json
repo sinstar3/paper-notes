@@ -1,0 +1,13 @@
+{
+  "assets": [
+    {"file": "original-table-2.png", "page": 16, "bbox": [130, 150, 480, 632], "label": "Table 2", "description": "Image reconstruction results of Tucker, TT, TR, FCTN, ATN, ATTN on five images (RSE / Time / Storage Cost)"},
+    {"file": "original-table-3.png", "page": 17, "bbox": [130, 120, 480, 200], "label": "Table 3", "description": "Real iteration number of TT, TR, FCTN, ATN, ATTN in image reconstruction"},
+    {"file": "original-table-4.png", "page": 17, "bbox": [130, 390, 480, 495], "label": "Table 4", "description": "Statistics of six multi-view datasets (samples, views, clusters, objective, 5-D tensor size)"},
+    {"file": "original-table-5.png", "page": 17, "bbox": [130, 505, 480, 650], "label": "Table 5", "description": "Clustering results on Yale dataset (lambda=0.5), six metrics"},
+    {"file": "original-table-6.png", "page": 32, "bbox": [130, 494, 480, 650], "label": "Table 6", "description": "Clustering results on UCI Digits dataset (lambda=0.1), six metrics"},
+    {"file": "original-table-7.png", "page": 33, "bbox": [130, 132, 480, 276], "label": "Table 7", "description": "Clustering results on Reuters dataset (lambda=0.1), six metrics"},
+    {"file": "original-table-8.png", "page": 33, "bbox": [130, 309, 480, 465], "label": "Table 8", "description": "Clustering results on 100leaves dataset (lambda=0.1), six metrics"},
+    {"file": "original-table-9.png", "page": 33, "bbox": [130, 498, 480, 655], "label": "Table 9", "description": "Clustering results on Caltech101-7 dataset (lambda=0.01), six metrics"},
+    {"file": "original-table-10.png", "page": 34, "bbox": [130, 315, 480, 472], "label": "Table 10", "description": "Clustering results on MSRCV1 dataset (lambda=0.1), six metrics"}
+  ]
+}

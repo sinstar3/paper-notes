@@ -1,0 +1,877 @@
+\documentclass[UTF8, twocolumn]{ctexart}
+\usepackage{amsmath, amssymb, amsfonts}
+\usepackage{graphicx}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{geometry}
+\usepackage{amsthm}
+\usepackage{algorithm}
+\usepackage{algorithmicx}
+\usepackage{algpseudocode}
+\usepackage{ulem}
+\usepackage{array}
+\usepackage{multirow}
+\usepackage{float}      % 若使用 [H] 表格位置参数
+\usepackage{rotating}   % 若使用 sidewaystable 环境（可选）
+\usepackage{amsmath,amssymb}
+\usepackage{amsthm}
+\usepackage{graphicx}
+\usepackage{amsmath}
+\usepackage{mathtools}
+
+% 定义定理类环境
+\newtheorem{definition}{定义}
+\newtheorem{theorem}{定理}
+\newtheorem{proposition}{命题}
+\newtheorem{corollary}{推论}
+
+% 定义 remark 环境（不带编号）
+\theoremstyle{remark}
+\newtheorem*{remark}{注}
+
+\usepackage{amsthm}
+
+\geometry{a4paper, margin=2.5cm}
+\DeclareMathOperator{\fold}{fold}
+\DeclareMathOperator{\bcirc}{bcirc}
+\DeclareMathOperator{\unfold}{unfold}
+
+
+\title{同时噪声抑制与条目补全：一种面向不完整多视图聚类的张量方法}
+\date{}   % 清除日期
+\begin{document}
+	
+	\maketitle
+	
+	\begin{abstract}
+		在多视图聚类中，近年来对高阶关系学习的兴趣显著增长。张量已被提出作为描述这些关系的固有手段。遗憾的是，任意信号损坏，例如噪声和特定视图中的缺失实例，经常伴随多视图数据，这可能导致张量不可靠或不精确。对于不完整多视图聚类（IMVC），如何恢复受损张量的特征，以使其充分挖掘不同视图之间的高阶关系，仍然是一项具有挑战性的任务。为克服这一挑战，本文提出了一种面向 IMVC 的统一张量学习框架，该框架通过无缝集成张量鲁棒主成分分析（TRPCA）与低秩张量补全（LRTC），联合考虑基于低秩张量的高阶学习、稀疏噪声去除和缺失条目补全。具体而言，受损张量的补全与补全后张量的稀疏噪声去除在统一框架中同时进行，其中，由于 TRPCA 与 LRTC 相互作用增强了低秩恢复，所获得的低秩张量能够更有效地捕获多视图数据内在的高阶结构信息。在各种基准数据集上进行的大量研究表明，所提出的框架优于当前最先进的方法。
+	\end{abstract}
+	
+	\noindent\textbf{关键词（Index Terms）：}不完整多视图聚类，噪声去除，高阶学习，鲁棒张量补全。。
+	
+	\section{引言}
+	
+	近年来，跨不同领域的快速进步导致了多视图数据（MVD）的激增，涵盖文本、音频、视频等，给多媒体分析带来了前所未有的挑战 [1]-[3]。
+	
+	一般来说，大量视图可能以更完整的方式提供事实，因为视图的各种特征提供了丰富的互补信息 [4]。因此，利用多视图聚类（MVC）[5] 能够增强聚类的有效性。遗憾的是，在实际中，经常可以看到 MVD 可能受到特定视图中缺失实例的困扰 [6]。例如，个人通常有选择地将个人详细信息（如体重、身高和年龄）输入 APP。这导致相关视图中的 MVD 不完整。在这种情况下，传统 MVC 方法难以有效处理不完整 MVD（IMVD），促使学者将注意力转向不完整 MVC（IMVC）[7]。
+	
+	为了解决 IMVC 问题，已经开发了多种 IMVC 方法 [7]。基于矩阵分解（MF）的 IMVC 方法 [8]-[11] 努力寻找跨所有视图的公共潜在表示，而不管其完整性如何。这些方法在处理高维数据时特别有效，因为它降低了维度并从每个视图中提取最具信息量的特征。创新性地，Wen 等人 [10] 将公共表示学习和缺失视图补全结合到一个统一的 MF 框架中，其中包括一种基于当前视图的可用实例推断缺失实例的机制。Liu 等人 [4] 提出了一种稀疏正则化和图嵌入的多视图 MF 方法，该方法结合了稀疏约束和局部图嵌入项，有助于获得结构化的共识表示，同时解决不同视图之间信息不平衡的挑战。最近，Wan 等人 [12] 提出了一种判别性特征恢复和张量化 MF 方法。该方法在统一框架中通过低秩张量约束恢复缺失视图、学习判别性嵌入并利用视图之间的高阶相关性。这类方法强调导出跨所有视图公共的统一表示。然而，由于不完整视图导致的信息丢失，这种表示可能显著偏离原始数据固有的表示。
+	
+	IMVC 中的深度学习技术 [13] 利用神经网络的表示学习能力来处理不完整视图。为了生成更具信息量的表示，设计了一种双重预测机制 [14]，以最大化视图的信息熵及其互信息。然而，它只能处理双视图数据。这一限制严重阻碍了其实际应用。尽管深度模型在某些数据集上可能获得理想的表示 [15], [16]，但它们通常需要大量参数才能产生有利于聚类的特征。这是因为训练目标与获得统一特征空间的目标不一致 [17]。这也导致不可避免的低效。
+	
+	基于图的 IMVC 方法 [18]-[24] 揭示了跨多个视图的数据点之间的复杂分布和内在相关性。Wen 等人 [25] 提出联合学习聚类分配和图结构，这增强了聚类过程的一致性和凝聚力。这种同时学习的方法允许模型迭代地细化聚类结果和底层图，从而比之前的两阶段方法 [9], [26] 获得更好的性能。Jiang 等人 [27] 提出自适应融合跨视图相似性以学习统一图，并恢复具有一致结构的缺失样本，以共同增强相似性学习和数据补全。Yang 等人 [28] 提出集成张量低秩约束、自表示和图学习，以抑制不平衡和不完整多视图无监督特征选择中的噪声。Xia 等人 [29] 提出了一种增强的基于张量核范数的 IMVC 方法，该方法通过结合加权张量 Schatten-p 范数的最小化，专注于补全不完整图并捕获多样视角。最近，Zhang 和 He [30] 提出将张量表示学习、图学习、缺失相似性学习和聚类过程统一到一个单一的凝聚模型中。这种集成方法确保每个组件协同增强其他组件，从而获得更好的整体聚类性能。然而，填充可能基于不准确的图，导致最终图不是反映数据内在关系的一致图。
+	
+	尽管 IMVC 取得了进展，但仍存在以下挑战：（1）大多数方法直接在实例层面处理不完整性问题，并且需要足够的可用实例来实现缺失实例恢复。当缺失率很高时，每个视图的样本量会非常小，使用上述技术准确计算公共潜在表示或推断缺失样本可能具有挑战性；（2）大多数方法只关注一致性结构，很少考虑视图间交互和相互补全。在这种情况下，这些视图之间的互补信息往往被忽视；（3）大多数方法忽视了 IMVD 经常受到污染的事实。因此，所获得的共识表示或图可能表现出不精确或次优性，从而无法准确描述数据点之间的实际联系。特别是，它们只能分别处理缺失值和噪声污染问题。例如，为了对不完整数据进行分组，Francis 等人 [31] 在张量框架中重建不完整观测，而没有考虑噪声损坏。然而，在实际场景中，张量数据经常伴随随机信号损坏，例如稀疏噪声和缺失条目 [32]。因此，恢复和噪声去除问题既普遍又重要。
+	
+	在本文中，我们提出了一种新颖的面向不完整多视图聚类的统一张量学习框架（UTLF\_IMC），旨在解决上述问题。我们利用有限实例为每个视图构建不完整图。所提出的 UTLF\_IMC 方法通过将这些图矩阵堆叠为三阶张量，补全具有缺失条目和稀疏损坏的不完整图矩阵。由于学习到的张量是基于原始数据补全的，而原始数据总是受损的，这表明当前张量包含噪声。为了减少噪声的影响并更好地刻画样本之间的相似性，我们进一步将恢复的张量分解为低秩张量和稀疏张量。与早期工作相比，我们的 UTLF\_IMC 方法是一种简单有效的联合学习方案，它同时优化恢复的张量和低秩张量，使得它们通过交替优化方法相互增强，以探索 MVD 潜在的高阶相关性。因此，除了补全不完整图之外，我们的模型还恢复低秩干净张量数据，将低秩张量补全（LRTC）[33] 和张量鲁棒主成分分析（TRPCA）[34] 无缝集成到一个统一框架中，以优雅的方式建模各种视图之间的高阶交叉信息。
+	
+	本文的贡献总结如下：
+	
+	我们为解决 IMVC 这一具有挑战性的问题提供了新颖的视角。我们提出了一种统一的张量学习框架，用于恢复具有稀疏噪声的不完整图，这是 IMVC 中一个比先前工作更普遍且困难的问题，因为先前工作要么只考虑缺失视图的恢复，要么忽略原始数据中的噪声。特别地，我们不是直接在实例层面处理不完整性问题，而是将 LRTC 和 TPRCA 集成到一个统一框架中，将视图缺失问题转化为图张量补全和噪声去除问题。高阶跨视图互补信息和不完整图中的缺失条目可以在统一优化框架中同时被探索。与先前直接从噪声数据补全不完整图的方法不同，恢复的低秩张量的质量得到提高，因为它是从干净数据自适应构建的。我们设计了一种利用交替方向乘子法求解相关优化问题的优化方法。从 IMVD 获得的大量实验结果证实，所提出方法的有效性超过了最先进的对应方法。
+	
+	\section{预备知识}
+	
+	\subsection{符号说明}
+	
+	为便于使用，我们在表 I 中总结了常用符号。三阶张量是本研究的主要关注对象。关于张量的更详细描述可见文献 [34]。
+	
+	\begin{table}[htbp]
+		\centering
+		\caption{本文符号一览}
+		\label{tab:notations}
+		\resizebox{\linewidth}{!}{%
+			\begin{tabular}{ll}
+				\toprule
+				符号 & 含义 \\
+				\midrule
+				\(c\) & 聚类数 \\
+				\(\mathbf{A}\) & 矩阵 \\
+				\(V\) & 视图数 \\
+				\(\mathcal{A}\) & 张量 \\
+				\(\|\mathbf{A}\|_F\) & \(\|\mathbf{A}\|_F = \sqrt{\sum_{ij} \mathbf{A}_{ij}^2}\) \\
+				\(\mathrm{Tr}(\cdot)\) & 迹运算 \\
+				\(\mathbf{A}^T\) & \(\mathbf{A}\) 的转置 \\
+				\(\mathbf{I}\) & 单位矩阵 \\
+				\(\mathbf{A}_i\) & \(\mathbf{A}\) 的第 \(i\) 行 \\
+				\(\mathbf{A}_{:,j}\) & \(\mathbf{A}\) 的第 \(j\) 列 \\
+				\(\mathbf{A}_{i,j}\) & \(\mathbf{A}\) 的第 \((i,j)\) 个元素 \\
+				\(\mathbf{A} \geq 0\) & \(\mathbf{A}\) 的每个元素非负 \\
+				\(\mathbf{1}\) & 全 1 向量 \\
+				\(\|\mathbf{A}\|_*\) & \(\mathbf{A}\) 的奇异值之和 \\
+				\(\mathcal{A}_{i,j,k}\) & \(\mathcal{A}\) 的第 \((i,j,k)\) 个元素 \\
+				\(\|\mathcal{A}\|_F\) & \(\|\mathcal{A}\|_F = \sqrt{\sum_{ijk} \mathcal{A}_{ijk}^2}\) \\
+				\(\mathcal{A}^{(i)}\) & \(\mathcal{A}\) 的第 \(i\) 个水平切片 \\
+				\(\mathcal{A}_{(i)}\) & \(\mathcal{A}\) 的第 \(i\) 个正面切片 \\
+				\(\mathcal{A}_{(i)}\) & \(\mathcal{A}\) 的第 \(i\) 个侧面切片 \\
+				\(\mathcal{A} * \mathcal{B}\) & \(\mathcal{A}\) 与 \(\mathcal{B}\) 的 t-积 \\
+				\(\|\mathcal{A}\|_1\) & \(\|\mathcal{A}\|_1 = \sum_{ijk} |\mathcal{A}_{ijk}|\) \\
+				\(\|\mathcal{A}\|_\infty\) & \(\|\mathcal{A}\|_\infty = \max_{ijk} |\mathcal{A}_{ijk}|\) \\
+				\(\|\mathcal{A}\|_*\) & 基于 t-SVD 的张量核范数 \\
+				\(\mathcal{A} = \mathrm{fft}(\mathcal{A},[1,3])\) & 沿第 1、3 维的快速傅里叶变换 \\
+				\(\mathcal{A}^T\) & \(\mathcal{A}\) 的转置 \\
+				\(\mathcal{A} = \mathcal{A}^{(i)}\) & 切片表示 \\
+				\bottomrule
+			\end{tabular}%
+		}
+	\end{table}
+	
+	\subsection{谱聚类}
+	
+	对于包含 \(N\) 个样本的数据集 \(\mathbf{X}\in \mathbb{R}^{m\times N}\)，谱聚类试图学习用于聚类的低维表示 \(\mathbf{F}\in \mathbb{R}^{N\times c}\) [35]。其可形式化为：
+	\begin{equation}
+		\min_{\mathbf{F}^T\mathbf{F} = \mathbf{I}}\mathrm{Tr}(\mathbf{F}^T\mathbf{L}\mathbf{F}), \tag{1}
+	\end{equation}
+	其中 \(\mathbf{L}\in \mathbb{R}^{N\times N}\) 为拉普拉斯矩阵，通常定义为 \(\mathbf{L} = \mathbf{I} - \mathbf{D}^{-\frac{1}{2}}\mathbf{W}\mathbf{D}^{-\frac{1}{2}}\)。对角矩阵 \(\mathbf{D}\in \mathbb{R}^{N\times N}\) 的定义使其第 \(i\) 个对角元素为向量 \(\mathbf{W}\mathbf{1}\) 的第 \(i\) 个元素，其中 \(\mathbf{W}\) 是对称亲和矩阵。存在许多方法 [36] 可用于构造 \(\mathbf{W}\)。例如，我们可以通过求解以下目标函数获得用于聚类的有效 \(\mathbf{W}\) [37]：
+	\begin{equation}
+		\resizebox{\linewidth}{!}{$
+			\min_{\mathbf{W}_{i,i}\mathbf{1} = \mathbf{1},\mathbf{W}_{i,j}\geq 0}\sum_{i = 1}^{N}\sum_{j = 1}^{N}(\| \mathbf{X}_{i,i} - \mathbf{X}_{i,j}\|_{2}^{2}\mathbf{W}_{i,j} + \lambda \mathbf{W}_{i,j}^{2})
+			$}
+		\tag{2}
+	\end{equation}
+	其中每个 \(\mathbf{W}_{i,j}\) 通常表示 \(\mathbf{X}_{i,i}\) 与 \(\mathbf{X}_{i,j}\) 之间的相似度。
+	
+	一旦获得 \(\mathbf{W}\)，我们就可以完成谱聚类过程以获得 \(\mathbf{F}\)。然后，我们对 \(\mathbf{F}\) 的行应用标准聚类算法，例如 [38]，以导出最终的聚类分配。
+	
+	\subsection{TRPCA 与 LRTC}
+	
+	TRPCA 的目标是准确恢复被稀疏误差破坏的具有低秩结构的张量。给定观测张量 \(\mathcal{A}\)，它可以表示为两个分量之和：低秩张量 \(\mathcal{Z}\) 和稀疏张量 \(\mathcal{E}\)。TRPCA 的公式旨在解决以下问题：
+	\begin{equation}
+		\begin{array}{rl}
+			\min_{\mathcal{Z},\mathcal{E}} & \| \mathcal{Z}\|_{\otimes} + \lambda \| \mathcal{E}\|_{1},\\
+			\mathrm{s.t.} & \mathcal{A} = \mathcal{Z} + \mathcal{E}.
+		\end{array} \tag{3}
+	\end{equation}
+	
+	与 TRPCA 不同，LRTC 专注于恢复部分观测条目中的缺失值。给定观测集合 \(\Omega\)，从已知条目中恢复缺失条目可以形式化为：
+	\begin{equation}
+		\min_{\mathcal{A}}\| \mathcal{A}\|_{\otimes},\quad \mathrm{s.t.}\quad \mathcal{P}_{\Omega}(\mathcal{A}) = \mathcal{P}_{\Omega}(\tilde{\mathcal{S}}), \tag{4}
+	\end{equation}
+	其中 \(\mathcal{P}_{\Omega}(\cdot)\) 是一个投影算子，它从 \(\Omega\) 中选择观测条目并将其余条目替换为零，而 \(\tilde{\mathcal{S}}\) 是带有缺失条目的观测张量数据。
+	
+	实际上，如果给定的观测数据不仅不完整而且不可靠，情况可能会变得更加复杂。上述两个模型都无法单独处理这种情况。对于 TRPCA，它假设数据张量是完全观测的，因此不直接处理缺失数据。对于 LRTC，噪声会导致更大的恢复误差，使得补全后的张量显著偏离真实的低秩张量。因此，在 IMVC 中同时解决这两个问题，构建一个统一的学习模型是有益的。
+	
+	\section{方法}
+	
+	如前一节所述，大多数现有的 IMVC 工作，例如 [29]、[30] 和 [6]，从初始图恢复完整图，这些初始图是通过计算原始样本之间的距离构建的。这种恢复策略忽略了原始数据的冗余和噪声，导致用于聚类的图次优。特别是，当观测数据受到严重损坏时，不完整图中给定的条目不仅是部分的，而且是不准确的。为了使 IMVC 有效且鲁棒，我们提出了一种面向 IMVC 的统一张量学习框架（UTLF\_IMC）。
+	
+	\subsection{模型构建}
+	
+	假设总共有 \(N\) 个不同的样本，每个样本在每个视图中都有一个实例。第 \(v\) 个视图中相应的未缺失实例表示为 \(\mathbf{X}^{(v)}\in \mathbb{R}^{d_v\times N_u^v}\)，其中 \(d_v\) 是第 \(v\) 个视图的维度，\(N_u^v\) 是视图 \(v\) 中未缺失实例的数量。我们用 \(\mathbf{X}_{i,j}^{(v)}\) 表示 \(\mathbf{X}^{(v)}\) 的第 \(i\) 列，即 \(\mathbf{X}_{i,j}^{(v)}\) 是视图 \(v\) 中的第 \(i\) 个未缺失实例。对于每个视图，我们可以首先计算相似度矩阵 \(\mathbf{S}^{(v)}\in \mathbb{R}^{N_u^v\times N_u^v}\)。由于不完整性，每个相似度矩阵 \(\mathbf{S}^{(v)}\) 具有不同的维度。因此，很难直接探索不同视图之间的相关性。一种将相似度矩阵恢复为与完整相似度矩阵相同维度的朴素方法，是在相关视图的相似度矩阵中将与缺失实例相关的权重设置为 0。具体而言，可以定义关于视图 \(v\) 的索引矩阵 \(\mathbf{P}^{(v)}\in \mathbb{R}^{N_u^v\times N}\) 来补全相似度矩阵，如下所示：
+	
+	\begin{equation}
+		\mathbf{P}_{i,j}^{(v)} = \left\{ \begin{array}{ll}
+			1, & \mathrm{if~}\mathbf{X}_{i,j}^{(v)}\mathrm{~is~the~original~}j\mathrm{-th~instance~of~view~}v,\\
+			0, & \mathrm{otherwise.}
+		\end{array} \right. \tag{5}
+	\end{equation}
+	
+	然后我们可以基于相似度 \(\mathbf{S}^{(v)}\) 得到一个新的相似度矩阵
+	
+	\begin{equation}
+		\tilde{\mathbf{S}}^{(v)} = \mathbf{P}^{(v)T}\mathbf{S}^{(v)}\mathbf{P}^{(v)}\in \mathbb{R}^{N\times N} \tag{6}
+	\end{equation}
+	
+	特别是，\(\tilde{\mathbf{S}}^{(v)}\) 中与缺失实例相关的每个条目都被设置为零。通过利用可访问实例的真实相似度信息，可以研究视图之间的相关性。
+	
+	将每个 \(\tilde{\mathbf{S}}^{(v)}\) 合并为一个维度为 \(N\times V\times N\) 的三阶张量，以巧妙地提取来自不同视图的交叉信息，这似乎是很自然的。此外，我们应该充分利用未缺失实例之间的相似性来预测缺失条目，并进一步减少缺失视图的负面影响。因此，我们为 IMVC 应用低秩张量补全模型，如下所示：
+	
+	\begin{equation}
+		\begin{array}{rl}
+			\min_{\mathcal{A}} & \| \mathcal{A}\|_{\otimes}\\
+			\mathrm{s.t.} & \mathcal{P}_{\Omega}(\mathcal{A}) = \mathcal{P}_{\Omega}(\tilde{\mathcal{S}}),
+		\end{array} \tag{7}
+	\end{equation}
+	
+	其中 \(\mathcal{A}\in \mathbb{R}^{N\times V\times N}\)，\(\tilde{\mathcal{S}} (:,v,:) \coloneqq \tilde{\mathcal{S}}^{(v)}\)，\(\Omega\) 表示原始数据集中观测条目的索引，\(\mathcal{P}_{\Omega}\) 是投影算子，定义如下：
+	
+	\begin{equation}
+		\mathcal{P}_{\Omega}(\mathcal{A})_{i,j,k} = \left\{ \begin{array}{ll}
+			\tilde{\mathcal{S}}_{i,j,k}, & (i,j,k)\in \Omega \\
+			0, & (i,j,k)\notin \Omega .
+		\end{array} \right. \tag{8}
+	\end{equation}
+	
+	我们可以观察到，模型 (7) 没有考虑原始数据中隐藏的噪声。换句话说，在模型 (7) 中补全相似度张量 \(\tilde{\mathcal{S}}\) 可能会受到噪声的干扰。我们知道，TRPCA 可以准确恢复多维数据的低秩分量和稀疏分量。然而，LRTC 和 TRPCA 都无法解决同时涉及稀疏噪声和缺失条目的问题；也就是说，这些条目不仅是部分观测的，而且被过度损坏。因此，模型 (7) 可以重写为
+	
+	\begin{equation}
+		\resizebox{\linewidth}{!}{$
+			\begin{array}{rl}
+				\min_{\mathcal{A},\mathcal{Z},\mathcal{E}} & \| \mathcal{Z}\|_{\otimes} + \lambda \| \mathcal{E}\|_{1} \\
+				\mathrm{s.t.} & \mathcal{P}_{\Omega}(\mathcal{A}) = \mathcal{P}_{\Omega}(\tilde{\mathcal{S}}),\mathcal{A} = \mathcal{Z} + \mathcal{E},\mathcal{Z}^{(v)}\geq 0,\mathcal{Z}^{(v)}\mathbf{1} = \mathbf{1},
+			\end{array}
+			$}
+		\tag{9}
+	\end{equation}
+	
+	其中 \(\mathcal{Z}\in \mathbb{R}^{N\times V\times N}\)，\(\mathcal{Z}(:,v,:) = \mathbf{Z}^{(v)}\in \mathbb{R}^{N\times N}\)，\(\mathcal{E}\in \mathbb{R}^{N\times V\times N}\)，\(\lambda\) 是平衡参数。为了使 \(\mathcal{Z}\) 的每个条目直接以概率形式揭示样本之间的相似度，我们强制 \(\mathbf{Z}^{(v)}\geq 0\) 且 \(\mathbf{Z}^{(v)}\mathbf{1} = \mathbf{1}\)。一旦求解式 (9)，最终相似度矩阵可以通过以下公式构建：
+	
+	\begin{equation}
+		\mathbf{M} = \frac{1}{V}\sum_{v = 1}^{V}\frac{\mathbf{Z}^{(v)} + \mathbf{Z}^{(v)T}}{2}. \tag{10}
+	\end{equation}
+	
+	使用 \(\mathbf{M}\) 构造拉普拉斯矩阵，使我们能够在求解谱聚类问题后获得最终聚类结果。
+	
+	与许多其他基于图学习的 IMVC 方法直接从噪声数据构建相似度图不同，我们的低秩张量是从干净的完整张量自适应构建的。因此，噪声的影响被降低，并且在低秩张量约束下可以更好地探索跨视图信息。特别地，张量补全和噪声去除的过程是同时进行的，允许迭代改进。
+	
+	\subsection{优化}
+	
+	我们借助基于 ADMM 的优化方法 [39] 提出一种交替优化算法。首先，我们引入辅助变量 \(\mathcal{B}\) 和 \(\mathcal{C}\) 来分离 \(\mathcal{Z}\)。然后式 (9) 变为：
+	
+	\begin{equation}
+		\resizebox{\linewidth}{!}{$
+			\begin{array}{rl}
+				\min_{\mathcal{A},\mathcal{Z},\mathcal{C},\mathcal{E},\mathcal{B}} & \| \mathcal{B}\|_{\otimes} + \lambda \| \mathcal{E}\|_{1}\\
+				\mathrm{s.t.} & \mathcal{P}_{\Omega}(\mathcal{A}) = \mathcal{P}_{\Omega}(\tilde{\mathcal{S}}),\mathcal{A} = \mathcal{Z} + \mathcal{E},\mathcal{Z} = \mathcal{B},\mathcal{Z} = \mathcal{C},\\
+				& \mathcal{C}^{(v)}\geq 0,\mathcal{C}^{(v)}\mathbf{1} = \mathbf{1},
+			\end{array}
+			$}
+		\tag{11}
+	\end{equation}
+	
+	其中 \(\mathcal{B}\in \mathbb{R}^{N\times V\times N}\)，\(\mathcal{C}\in \mathbb{R}^{N\times V\times N}\)，且 \(\mathcal{C}(:,v,:) = \mathcal{C}^{(v)}\in \mathbb{R}^{N\times N}\)。
+	
+	我们针对式 (11) 构造增广拉格朗日函数，如下：
+	
+	\begin{equation}
+		\resizebox{\linewidth}{!}{$
+			\begin{array}{rl}
+				\mathcal{L}(\mathcal{A},\mathcal{B},\mathcal{C},\mathcal{E},\mathcal{Z}) = & \| \mathcal{B}\|_{\otimes} + \lambda \| \mathcal{E}\|_{1}\\
+				& +\frac{\mu}{2}\left\| \mathcal{Z} - \mathcal{B} + \frac{\mathcal{Q}_{1}}{\mu}\right\|_{F}^{2} + \frac{\mu}{2}\left\| \mathcal{Z} - \mathcal{C} + \frac{\mathcal{Q}_{2}}{\mu}\right\|_{F}^{2}\\
+				& +\frac{\mu}{2}\left\| \mathcal{A} - \mathcal{Z} - \mathcal{E} + \frac{\mathcal{Q}_{3}}{\mu}\right\|_{F}^{2}
+			\end{array}
+			$}
+		\tag{12}
+	\end{equation}
+
+	其中 \(\mathcal{Q}_1\in \mathbb{R}^{N\times V\times N}\)，\(\mathcal{Q}_2\in \mathbb{R}^{N\times V\times N}\) 和 \(\mathcal{Q}_3\in \mathbb{R}^{N\times V\times N}\) 表示拉格朗日乘子，\(\mu >0\) 是自适应惩罚因子。我们还有 \(\mathcal{Q}_1(:,v,:) = \mathcal{Q}_1^{(v)}\)，\(\mathcal{Q}_2(:,v,:) = \mathcal{Q}_2^{(v)}\)，以及 \(\mathcal{Q}_3(:,v,:) = \mathcal{Q}_3^{(v)}\)。
+	
+	因此，优化过程可以分解为五个不同的部分。
+	
+	\begin{equation}
+		\resizebox{\linewidth}{!}{$
+			\begin{array}{rl}
+				\mathcal{L}(\mathcal{A},\mathcal{B},\mathcal{C},\mathcal{E},\mathcal{Z}) = & \| \mathcal{B}\|_{\otimes} + \lambda \| \mathcal{E}\|_{1}\\
+				& +\frac{\mu}{2}\left\| \mathcal{Z} - \mathcal{B} + \frac{\mathcal{Q}_{1}}{\mu}\right\|_{F}^{2} + \frac{\mu}{2}\left\| \mathcal{Z} - \mathcal{C} + \frac{\mathcal{Q}_{2}}{\mu}\right\|_{F}^{2}\\
+				& +\frac{\mu}{2}\left\| \mathcal{A} - \mathcal{Z} - \mathcal{E} + \frac{\mathcal{Q}_{3}}{\mu}\right\|_{F}^{2}
+			\end{array}
+			$}
+		\tag{12}
+	\end{equation}
+\subsubsection{\(\mathcal{A}\)-子问题}
+	\begin{equation}
+		\resizebox{\linewidth}{!}{$
+			\begin{array}{rl}
+				\mathcal{L}(\mathcal{A},\mathcal{B},\mathcal{C},\mathcal{E},\mathcal{Z}) = & \| \mathcal{B}\|_{\otimes} + \lambda \| \mathcal{E}\|_{1}\\
+				& +\frac{\mu}{2}\left\| \mathcal{Z} - \mathcal{B} + \frac{\mathcal{Q}_{1}}{\mu}\right\|_{F}^{2} + \frac{\mu}{2}\left\| \mathcal{Z} - \mathcal{C} + \frac{\mathcal{Q}_{2}}{\mu}\right\|_{F}^{2}\\
+				& +\frac{\mu}{2}\left\| \mathcal{A} - \mathcal{Z} - \mathcal{E} + \frac{\mathcal{Q}_{3}}{\mu}\right\|_{F}^{2}
+			\end{array}
+			$}
+		\tag{12}
+	\end{equation}
+
+	对于变量 \(\mathcal{A}\)，固定式 (12) 中与其无关的那些变量。将关于 \(\mathcal{A}\) 的优化子问题重写如下：
+	
+	\begin{equation}
+		\begin{array}{rl}
+			\min & \frac{\mu}{2}\left\| \mathcal{A} - \mathcal{Z} - \mathcal{E} + \frac{\mathcal{Q}_3}{\mu}\right\| _F^2\\
+			\mathrm{s.t.} & \mathcal{P}_{\Omega}(\mathcal{A}) = \mathcal{P}_{\Omega}(\tilde{\mathcal{S}}).
+		\end{array} \tag{13}
+	\end{equation}
+	
+	由于不同视图之间互不干扰，上述公式等价地简化为 \(V\) 个子问题。因此，每个变量 \(\mathbf{A}^{(v)}\) 可以独立更新。于是，我们有：
+	
+	\begin{equation}
+		\resizebox{\linewidth}{!}{$
+			\begin{array}{rl}
+				\mathbf{A}^{(v)*} = & \underset {\mathbf{A}^{(v)}}{\arg \min}\frac{\mu}{2}\left\| \mathbf{A}^{(v)} - \mathbf{Z}^{(v)} - \mathbf{E}^{(v)} + \frac{\mathbf{Q}_3^{(v)}}{\mu}\right\| _F^2\\
+				& +\mathrm{Tr}(\mathbf{Q}_4^{(v)T}(\mathcal{P}_{\Omega}(\mathbf{A}^{(v)} - \tilde{\mathbf{S}}^{(v)})))
+			\end{array}
+			$}
+		\tag{14}
+	\end{equation}
+	
+	\begin{equation}
+		= \underset {\mathbf{A}^{(v)}}{\arg \min}\mu \left\| \mathbf{A}^{(v)} - \frac{1}{2}\mathbf{H}^{(v)} + \frac{1}{2\mu}\mathcal{P}_{\Omega}(\mathbf{Q}_4^{(v)T})\right\| _F^2,
+	\end{equation}
+	
+	其中 \(\mathbf{H}^{(v)} = \mathbf{Z}^{(v)} + \mathbf{E}^{(v)} - \frac{\mathbf{Q}_3^{(v)}}{\mu}\)，\(\mathbf{Q}_4^{(v)}\) 是拉格朗日乘子。式 (14) 关于 \(\mathbf{A}^{(v)}\) 的一阶导数为
+	
+	\begin{equation}
+		\mathbf{A}^{(v)} - \frac{1}{2}\mathbf{H}^{(v)} + \frac{1}{2\mu}\mathcal{P}_{\Omega}(\mathbf{Q}_4^{(v)T}). \tag{15}
+	\end{equation}
+	
+	令式 (15) 为零，我们得到
+	
+	\begin{equation}
+		\mathbf{A}^{(v)*} = \frac{1}{2}\mathbf{H}^{(v)} - \frac{1}{2\mu}\mathcal{P}_{\Omega}(\mathbf{Q}_4^{(v)T}). \tag{16}
+	\end{equation}
+	
+	\subsubsection{\(\mathcal{B}\)-子问题}
+	
+	对于辅助变量 \(\mathcal{B}\)，固定式 (12) 中与其无关的那些变量。将关于 \(\mathcal{B}\) 的优化子问题重写如下：
+	
+	\begin{equation}
+		\mathcal{B}^{*} = \underset {\mathcal{B}}{\arg \min}\| \mathcal{B}\|_{\otimes} + \frac{\mu}{2}\left\| \mathcal{Z} - \mathcal{B} + \frac{\mathcal{Q}_{1}}{\mu}\right\|_{F}^{2}. \tag{17}
+	\end{equation}
+	
+	求解式 (17) 是一个最小化张量核范数的传统优化问题。我们可以应用定理 4.2 [34] 来求解。
+	
+	\subsubsection{\(\mathcal{C}\)-子问题}
+	
+	我们消去与 \(\mathcal{C}\) 无关的变量。与 \(\mathcal{C}\) 相关的优化子问题可以重述为：
+	
+	\begin{equation}
+		\begin{array}{rl}
+			\underset {\mathcal{C}}{\min} & \frac{\mu}{2}\left\| \mathcal{Z} - \mathcal{C} + \frac{\mathcal{Q}_2}{\mu}\right\| _F^2\\
+			\mathrm{s.t.} & \mathbf{C}^{(v)}\geq 0,\mathbf{C}^{(v)}\mathbf{1} = \mathbf{1}.
+		\end{array} \tag{18}
+	\end{equation}
+	
+	由于不同视图互不冲突，我们可以分别更新每个变量 \(\mathbf{C}^{(v)}\)，因此上述公式可以等价地转化为 \(V\) 个子问题：
+	
+	\begin{equation}
+		\begin{array}{rl}
+			\min_{\mathbf{C}^{(v)},\mathbf{C}_{i,i}^{(v)} = 0} & \frac{\mu}{2}\left\| \mathbf{Z}^{(v)} - \mathbf{C}^{(v)} + \frac{\mathbf{Q}_2^{(v)}}{\mu}\right\|_F^2\\
+			& -\psi_i^{(v)T}(\mathbf{C}^{(v)}\mathbf{1} - \mathbf{1}).
+		\end{array} \tag{19}
+	\end{equation}
+	
+	其中向量 \(\psi^{(v)}\) 是拉格朗日乘子。定义 \(\mathbf{R}^{(v)} = \mathbf{Z}^{(v)} + \frac{\mathbf{Q}_2^{(v)}}{\mu}\)，问题 (19) 可以重述为以下优化：
+	
+	\begin{equation}
+		\min_{\mathbf{C}^{(v)}\geq 0,\mathbf{C}_{i,i}^{(v)} = 0}\frac{\mu}{2}\left\| \mathbf{C}^{(v)} - \mathbf{R}^{(v)}\right\|_F^2 -\psi_i^{(v)T}(\mathbf{C}^{(v)}\mathbf{1} - \mathbf{1}), \tag{20}
+	\end{equation}
+	
+	显然，式 (20) 对于每一行是独立的。因此，我们可以将式 (20) 简化为以下问题：
+	
+	\begin{equation}
+		\min_{\mathbf{C}_{i,i}^{(v)}\geq 0,\mathbf{C}_{i,i}^{(v)} = 0}\frac{\mu}{2}\left\| \mathbf{C}_{i,i}^{(v)} - \mathbf{R}_{i,i}^{(v)}\right\|_F^2 -\psi_i^{(v)T}(\mathbf{C}_{i,i}^{(v)}\mathbf{1} - 1), \tag{21}
+	\end{equation}
+	
+	其中 \(\psi_i^{(v)}\) 是向量 \(\psi^{(v)}\) 的第 \(i\) 个元素。在给定条件下，式 (21) 的最优解如下 [40]：
+	
+	\begin{equation}
+		\mathbf{C}_{i,j}^{(v)} = \left\{ \begin{array}{ll}
+			0, & j = i\\
+			\mathbf{R}_{i,j}^{(v)} + \frac{\psi_i^{(v)}}{\mu}, & \text{otherwise}.
+		\end{array} \right. \tag{22}
+	\end{equation}
+	
+	随后，为了确保矩阵 \(\mathbf{C}^{(v)}\) 的每个元素都大于零，我们应用 \(\mathbf{C}^{(v)} = \max (\mathbf{C}^{(v)},0)\)，这将 \(\mathbf{C}^{(v)}\) 中所有小于零的元素设置为零，而其他元素保持不变。鉴于约束 \(\mathbf{C}_{i,i}^{(v)}\mathbf{1} = 1\)，拉格朗日乘子 \(\psi_i^{(v)}\) 更新如下：
+	
+	\begin{equation}
+		\psi_i^{(v)} = \frac{\mu\left(1 - \sum_{j = 1,j\neq i}^{V}\mathbf{R}_{i,j}^{(v)}\right)}{V - 1}. \tag{23}
+	\end{equation}
+	
+	\subsubsection{\(\mathcal{E}\)-子问题}
+	
+	类似地，\(\mathcal{E}\) 通过求解以下子问题来更新：
+	
+	\begin{equation}
+		\min_{\pmb {\mathcal{E}}}\lambda \| \pmb {\mathcal{E}}\|_{1} + \frac{\mu}{2}\left\| \pmb {\mathcal{A}} - \pmb {\mathcal{Z}} - \pmb {\mathcal{E}} + \frac{\pmb{Q}_{3}}{\mu}\right\|_{F}^{2}.
+		\tag{24}
+	\end{equation}
+	
+	
+	问题 (24) 的闭式解如下 [34]：
+	
+	\begin{equation}
+		\pmb{\mathcal{E}}^{*} = \vartheta_{\lambda /\mu}\left(\pmb {\mathcal{A}} - \pmb {\mathcal{Z}} + \frac{\pmb{Q}_{3}}{\mu}\right), \tag{25}
+	\end{equation}
+	
+	其中 \(\vartheta\) 是收缩算子。
+	
+	\subsubsection{\(\mathcal{Z}\)-子问题}
+	
+	固定其他变量，求解式 (12) 中的变量 \(\mathcal{Z}\) 退化为最小化以下 \(V\) 个方程：
+	
+	\begin{equation}
+		\resizebox{\linewidth}{!}{$
+			\begin{array}{rl}
+				\mathcal{L}(\mathbf{Z}^{(v)}) = & \left\| \mathbf{Z}^{(v)} - \mathbf{B}^{(v)} + \frac{\mathbf{Q}_1^{(v)}}{\mu}\right\|_F^2\\
+				& +\left\| \mathbf{Z}^{(v)} - \mathbf{C}^{(v)} + \frac{\mathbf{Q}_2^{(v)}}{\mu}\right\|_F^2\\
+				& +\left\| \mathbf{Z}^{(v)} - \mathbf{A}^{(v)} + \mathbf{E}^{(v)} - \frac{\mathbf{Q}_3^{(v)}}{\mu}\right\|_F^2.
+			\end{array}
+			$}
+		\tag{26}
+	\end{equation}
+	
+	接下来，我们可以通过将 \(\mathcal{L}(\mathbf{Z}^{(v)})\) 关于 \(\mathbf{Z}^{(v)}\) 的导数等于零来计算变量 \(\mathbf{Z}^{(v)}\)，如下所示：
+	
+	\begin{equation}
+		\resizebox{\linewidth}{!}{$
+			\begin{array}{r}
+				\frac{\partial L(\mathbf{Z}^{(v)})}{\partial\mathbf{Z}^{(v)}} = 2\mathbf{Z}^{(v)} - 2\mathbf{K}_1^{(v)} + 2\mathbf{Z}^{(v)} - 2\mathbf{K}_2^{(v)}\\
+				+2\mathbf{Z}^{(v)} - 2\mathbf{K}_3^{(v)} = 0.
+			\end{array}
+			$}
+		\tag{27}
+	\end{equation}
+	
+	因此，我们得到以下方程：
+	
+	\begin{equation}
+		\mathbf{Z}^{(v)*} = \frac{1}{3} (\mathbf{K}_1^{(v)} + \mathbf{K}_2^{(v)} + \mathbf{K}_3^{(v)}), \tag{28}
+	\end{equation}
+	
+	其中 \(\mathbf{K}_1^{(v)} = \mathbf{B}^{(v)} - \frac{\mathbf{Q}_1^{(v)}}{\mu}\)，\(\mathbf{K}_2^{(v)} = \mathbf{C}^{(v)} - \frac{\mathbf{Q}_2^{(v)}}{\mu}\)，且 \(\mathbf{K}_3^{(v)} = \mathbf{A}^{(v)} - \mathbf{E}^{(v)} + \frac{\mathbf{Q}_3^{(v)}}{\mu}\)。
+	
+	\subsubsection{拉格朗日乘子和惩罚参数的更新}
+	
+	拉格朗日乘子 \(\mathbf{Q}_1, \mathbf{Q}_2, \mathbf{Q}_3\) 和 \(\mathbf{Q}_4\) 以及惩罚参数 \(\mu\) 使用以下公式更新：
+	
+	\begin{equation}
+		\begin{array}{rl}
+			\mathbf{Q}_1 & = \mathbf{Q}_1 + \mu (\mathcal{Z} - \mathcal{B}),\\
+			\mathbf{Q}_2 & = \mathbf{Q}_2 + \mu (\mathcal{Z} - \mathcal{C}),\\
+			\mathbf{Q}_3 & = \mathbf{Q}_3 + \mu (\mathcal{A} - \mathcal{Z} - \mathcal{E}),\\
+			\mathbf{Q}_4 & = \mathbf{Q}_4 + \mu \mathcal{P}_{\Omega}(\mathcal{A} - \tilde{\mathcal{S}}),\\
+			\mu & = \min (\rho \mu ,\mu_0),
+		\end{array} \tag{33}
+	\end{equation}
+	
+	其中 \(\rho\) 是大于 1 的正实数。
+	
+	为清晰起见，我们在算法 1 中概述了 UTLF\_IMC 所经历的整个优化过程。
+	
+	\begin{algorithm}[t]
+		\caption{面向不完整多视图聚类的统一张量学习框架（UTLF\_IMC）}
+		\textbf{输入:} 不完整多视图数据 $\{\mathbf{X}^{(v)}\}_{v=1}^{V}$，索引矩阵 $\{\mathbf{P}^{(v)}\}_{v=1}^{V}$，参数 $\lambda >0$，以及 $\epsilon = 0.001$。\\
+		\textbf{初始化:} $\mathbf{Q}_1 = \mathbf{0}$，$\mathbf{Q}_2 = \mathbf{0}$，$\mathbf{Q}_3 = \mathbf{0}$，$\mathbf{Q}_4 = \mathbf{0}$，$\rho = 1.1$，$\mu_0 = 0.01$，$\mathcal{A} = \mathcal{Z}$，其中 $\mathcal{A}_1 = \tilde{\mathcal{S}}_1$。
+		\begin{algorithmic}[1]
+			\State 通过 [37] 构造 $\mathbf{S}^{(v)}$。
+			\State 通过式 (6) 计算 $\tilde{\mathbf{S}}^{(v)}$：$\tilde{\mathbf{S}}^{(v)} = \mathbf{P}^{(v)\top}\mathbf{S}^{(v)}\mathbf{P}^{(v)}$。
+			\While{未收敛}
+			\State 通过式 (16) 更新 $\mathbf{A}^{(v)}$，$\nu = 1,\ldots ,V$。
+			\State 通过求解式 (17) 更新 $\mathbf{B}$。
+			\State 通过式 (22) 更新 $\mathbf{C}^{(v)}$，$\nu = 1,\ldots ,V$。
+			\State 通过式 (28) 更新 $\mathbf{Z}^{(v)}$，$\nu = 1,\ldots ,V$。
+			\State 通过式 (25) 更新 $\mathcal{E}$。
+			\State 通过式 (29)-(33) 更新 $\mathbf{Q}_1$、$\mathbf{Q}_2$、$\mathbf{Q}_3$、$\mathbf{Q}_4$ 和 $\mu$。
+			\State 检查收敛条件：$\| \mathcal{A} - \mathcal{Z} - \mathcal{E}\|_{\infty}< \epsilon$。
+			\EndWhile
+			\State 通过式 (10) 计算最终相似度图 $\mathbf{M}$。
+			\State 对 $\mathbf{M}$ 应用谱聚类。
+		\end{algorithmic}
+		\textbf{输出:} 聚类结果。
+	\end{algorithm}
+	
+	\subsection{计算复杂度和收敛性分析}
+	
+	为简单起见，我们省略与矩阵加法、基于元素的矩阵除法、矩阵乘法和减法相关的计算成本，因为这些操作的复杂度远低于其他操作。如算法 1 所示，求解变量 \(\mathcal{B}\) 的操作对所提算法造成最大的计算负担。为了求解 \(\mathcal{B}\)-子问题，需要对一个 \(N \times V \times N\) 的张量执行 FFT 和逆 FFT，耗时 \(O(N^2 V \log (N))\)，并在傅里叶域中对 \(N \times N \times V\) 矩阵进行奇异值分解，耗时 \(O(N^2 V^2)\)。因此，由于 \(\log (N) > V\)，且在多视图场景中 \(N \gg V\)，所建议技术的总体复杂度为 \(O(N^2 V \log (N))\)。
+	
+	我们使用 ADMM 框架优化 UTLF\_IMC，该框架将问题分解为三个子问题。如文献 [41] 所指出的，多块 ADMM 的理论收敛性证明仍然具有挑战性。然而，遵循文献 [25] 中的策略，当式 (12) 中的拉格朗日函数满足 Lipschitz 可微性且所有子问题均为强凸时，可以保证收敛。
+	
+	\section{实验与分析}
+	
+	本节通过使用四个具有挑战性的多视图数据集，进行全面的实验研究，以证明我们提出的 UTLF\_IMC 方法的有效性。具体而言，所提出的 UTLF\_IMC 方法在归一化互信息（NMI）和准确率（ACC）方面进行评估，特别是与当前先进的基于张量学习的 IMVC 技术进行比较。随后，进行消融研究。为了增强理解，我们为基于图的方法可视化学习到的图结构。最后，提供超参数分析和收敛行为分析。实验在配备 MATLAB 2019b 开发环境、Intel Core i9-10940X 处理器和 32GB RAM 的 Windows 11 上进行。
+	
+	\subsection{数据集与不完整数据构建}
+	
+	表 II 提供了所有数据集的摘要。视图 \(v\) 的特征维度由 \(d_{v}\) 表示。这些多视图数据集的一些示例如图 1 所示。遵循现有研究 [7] 中的标准协议，我们引入随机缺失来构建不完整多视图数据集以进行公平比较。具体而言，我们以随机方式从每个视图中消除一些实例，同时确保每个样本至少有一个视图的信息。
+	
+	\begin{figure}[htbp]
+		\centering
+		\includegraphics[width=0.95\linewidth]{fig1}
+		\caption{来自几个数据集的示例。(a) MSRC；(b) ORL；(c) Hdigit。}
+		\label{fig:datasets}
+	\end{figure}
+	
+	结果，我们通过从每个视图中随机移除百分之三十、百分之五十、百分之七十和百分之九十的实例，构建了四个不完整数据集。我们的高缺失率设置可以有效反映真实多媒体应用中严重的数据损坏。
+	
+	\begin{table}[htbp]
+		\centering
+		\caption{所用基准数据集概览}
+		\label{tab:datasets}
+		\resizebox{\linewidth}{!}{%
+			\begin{tabular}{lccccccc}
+				\toprule
+				Dataset & \(d_1\) & \(d_2\) & \(d_3\) & \(d_4\) & \(d_5\) & \#instances & \#clusters \\
+				\midrule
+				MSRC   & 254   & 245   & 125   & 762   & 256 & 210    & 7  \\
+				ORL    & 4,096 & 3,304 & 6,750 & -     & -   & 400    & 40 \\
+				Hdigit & 784   & 256   & -     & -     & -   & 10,000 & 10 \\
+				BBC    & 4,659 & 4,633 & 4,665 & 4,684 & -   & 685    & 5  \\
+				\bottomrule
+			\end{tabular}%
+		}
+	\end{table}
+	
+	\begin{figure}[htbp]
+		\centering
+		\caption{来自几个数据集的示例。(a) MSRC；(b) ORL；(c) Hdigit。}
+	\end{figure}
+	
+	\subsection{对比方法与评价指标}
+	
+	为了评估所提出的 UTLF\_IMC 方法的有效性，我们与几种 IMVC 方法进行了全面比较，包括 NCut [35]、IMVDG [8]、DAIMC [9]、UEAF [10]、GIMC\_FLSD [11]、AGC\_IMC [6]、LSIMC [4]、PIMC [42]、SCSL [19]，以及基于张量的 TCIMC [29]、TTLG [30] 和 DFRTMF [12]。各种方法的超参数彼此不一致。例如，DFRTMF 的超参数 \(\lambda\) 在 \(\{10^{-4},10^{-3},10^{-2},10^{-1}\}\) 中搜索，而 TTLG 的 \(\lambda\) 在 \(\lambda \in \{10^{-1},1\}\) 范围内调整。考虑到不同基线算法的不同参数空间、初始化策略和迭代收敛准则，我们严格采用其已发表工作中建议的原始参数配置、初始化方案和停止规则。所有比较方法均在相同的硬件和软件环境下实现和评估，以进行公平比较。对于我们的 UTLF\_IMC 方法，我们也对 \(\lambda\) 采用网格搜索策略，搜索集合为 \(\{10^{-4},10^{-3},10^{-2},10^{-1}\}\)，所有实验的最大 ADMM 迭代次数设置为 40。正如后续参数分析实验所验证的，0.01 是该超参数的合适设置。此外，原始数据矩阵的每一列都被归一化为单位范数，以统一特征之间的值域。随后，通过求解式 (2) 构建作为算法输入的 \(k\)-近邻图，其中 \(k\) 在 \(\{5,7,9,11\}\) 上调整。我们选择 ACC 和 NMI 作为评估指标，基于 [25]、[4] 和 [42] 中描述的流行实验设置。这些评估指标的值越大，表示聚类结果越好，模型性能越好。每个评估指标的范围为 0 到 1。我们对每种竞争方法进行了 20 次独立实验，并提供了平均值及标准差。
+	
+	\subsection{实验结果与分析}
+	
+	表 III、IV、V 和 VI 显示了五个多视图数据集在不同缺失率下的聚类结果，以及每种方法的 ACC 和 NMI 的平均值和标准差。其中，每个数据集上最好的结果用粗体标出，同时第二好的结果用下划线标出。
+	
+	在所有具有不同缺失率的数据集上，我们提出的 UTLF\_IMC 方法明显优于其他基线算法。此外，实验结果清楚地证明了以下几点：
+	
+	单视图 NCut 方法在所有数据集上表现最差。以 ACC 指标为例，我们可以发现所提方法在 MSRC 数据集上至少超过 NCut 50\%。这表明传统的单视图聚类方法缺乏有效整合和利用来自多个来源或视图信息的固有框架。当不同类型的数据表示同一对象的不同方面时，传统的单视图聚类方法可能无法充分利用组合信息的全部潜力，导致聚类结果次优。此外，通过简单地将缺失实例替换为可用实例的平均值进行插补的策略可能会引入偏差或不准确性，从而进一步降低聚类性能。基于 MF 的方法，即 IMVDG、DAIMC、UEAF、GIMC\_FLSD 和 LSIMC，在某些数据集上表现出良好的性能，而在其他数据集上表现较差。例如，LSIMC 在 BBC 数据集上取得了第二好的性能，但在 ORL 数据集上比我们的 UTLF\_IMC 至少低 30\%。这表明基于 MF 的方法泛化能力有限。几种基于自适应修复的方法，包括 UEAF、AGC\_IMC 以及基于张量的 TCIMC 和 DFRTMF，在特定数据集上表现出优势；然而，它们忽略了原始数据中固有的噪声，导致在其他数据集上性能次优。以 MSRC 数据集为例，与其他基线相比，AGC\_IMC 在 30\% 缺失率下取得了令人满意的 ACC 为 90.95\%。然而，在受噪声污染的 ORL 数据集上，AGC\_IMC 在 ACC 和 NMI 方面至少落后于所提出的 UTLF\_IMC 方法 20\%。
+	
+	\begin{table*}[t]
+		\centering
+		\caption{使用 MSRC 数据集通过平均 NMI (\%) 和 ACC (\%) 评估不同方法的性能。}
+		\label{tab:msrc}
+		\resizebox{\linewidth}{!}{%
+			\begin{tabular}{lcccccccc}
+				\toprule
+				\multirow{2}{*}{方法} & \multicolumn{4}{c}{ACC (\%)} & \multicolumn{4}{c}{NMI (\%)} \\
+				\cmidrule(lr){2-5} \cmidrule(lr){6-9}
+				& 30\% & 50\% & 70\% & 90\% & 30\% & 50\% & 70\% & 90\% \\
+				\midrule
+				NCut      & 40.86(0.70) & 40.69(2.51) & 31.52(0.83) & 36.07(1.08) & 29.54(0.88) & 25.43(1.95) & 15.32(1.37) & 22.54(1.69) \\
+				IMVDG     & 72.60(1.51) & 65.56(0.48) & 60.90(0.50) & 57.74(0.27) & 59.56(1.96) & 52.69(0.37) & 48.47(0.59) & 43.70(0.35) \\
+				DAIMC     & 81.38(2.50) & 77.10(6.99) & 72.05(4.94) & 66.90(2.75) & 69.47(2.61) & 66.18(4.94) & 60.12(3.77) & 51.60(2.26) \\
+				UEAF      & 74.02(0.99) & 55.50(0.62) & 58.86(3.81) & 43.02(0.42) & 63.84(1.81) & 47.49(1.14) & 45.74(1.42) & 39.91(0.55) \\
+				GIMC\_FLSD & 82.29(0.78) & 78.38(0.52) & 73.71(2.56) & 72.29(0.29) & 72.65(0.44) & 65.87(0.51) & 59.74(2.47) & 56.09(0.51) \\
+				AGC\_IMC   & 90.95(0.00) & 85.24(0.00) & 81.93(0.10) & 77.62(0.00) & 83.70(0.00) & 74.44(0.00) & 69.51(0.09) & 59.68(0.00) \\
+				LSIMC     & 75.98(0.72) & 73.78(0.82) & 70.74(2.47) & 68.43(0.22) & 66.49(0.79) & 62.96(0.79) & 58.61(1.62) & 57.62(0.48) \\
+				PIMC      & 89.43(0.39) & 85.45(1.16) & 80.38(0.48) & 76.43(1.17) & 80.80(0.65) & 75.37(1.10) & 68.75(0.49) & 61.55(1.15) \\
+				TCIMC     & 82.07(0.23) & 75.31(2.26) & 79.41(3.54) & 78.21(0.30) & 73.68(0.29) & 66.59(0.53) & 66.21(2.83) & 62.34(0.22) \\
+				TTGL      & 84.71(0.96) & 78.71(2.35) & 79.14(1.84) & 80.07(0.42) & 74.78(0.69) & 67.23(1.18) & 66.84(1.20) & 64.55(0.39) \\
+				SCSL      & 82.41(0.11) & 82.26(0.21) & 78.98(0.31) & 72.67(0.24) & 72.99(0.25) & 69.76(0.46) & 66.75(0.28) & 60.83(0.49) \\
+				DFRTMF    & 93.33(0.00) & 76.67(0.00) & 92.38(0.00) & 89.05(0.00) & 87.99(0.00) & 81.37(0.00) & 86.29(0.00) & 84.44(0.00) \\
+				UTLF\_IMC & \textbf{100.00(0.00)} & \textbf{99.52(0.00)} & \textbf{98.62(0.26)} & \textbf{95.76(0.15)} & \textbf{100.00(0.00)} & \textbf{98.91(0.00)} & \textbf{96.86(0.60)} & \textbf{91.57(0.33)} \\
+				\bottomrule
+			\end{tabular}%
+		}
+	\end{table*}
+
+	基于图的方法，包括 AGC\_IMC、TCIMC、TTLG 和 SCSL，通常在所有指标上优于非图方法。例如，SCSL 通过利用视图之间的样本关系和视图内的样本关系，学习跨视图的完整相似度图，在 ORL 数据集上取得了第二好的聚类性能。然而，该方法可能受到噪声的影响，在 ACC 方面至少落后于我们的 UTLF\_IMC 方法 15\%。基于张量的方法，包括 TCIMC、TTLG、DFRTMF 和 UTLF\_IMC，与其他方法相比表现出明显的优势。例如，DFRTMF 在大多数情况下取得了第二好的性能，而我们提出的 UTLF\_IMC 始终获得最佳结果。这可以归因于张量在捕获视图之间高阶关系方面的自然优势。
+	
+	\begin{table*}[t]
+		\centering
+		\caption{使用 ORL 数据集通过平均 NMI (\%) 和 ACC (\%) 评估不同方法的性能。}
+		\label{tab:orl}
+		\resizebox{\linewidth}{!}{%
+			\begin{tabular}{lcccccccc}
+				\toprule
+				\multirow{2}{*}{方法} & \multicolumn{4}{c}{ACC (\%)} & \multicolumn{4}{c}{NMI (\%)} \\
+				\cmidrule(lr){2-5} \cmidrule(lr){6-9}
+				& 30\% & 50\% & 70\% & 90\% & 30\% & 50\% & 70\% & 90\% \\
+				\midrule
+				NCut      & 25.31(1.28) & 23.31(1.58) & 24.86(1.54) & 25.38(1.38) & 45.25(2.44) & 42.22(4.89) & 45.59(4.24) & 46.18(3.45) \\
+				IMVDG     & 72.34(0.73) & 66.58(0.82) & 60.53(1.04) & 51.71(1.80) & 84.40(0.59) & 77.98(0.38) & 71.16(0.76) & 62.10(1.07) \\
+				DAIMC     & 67.80(2.72) & 68.33(3.95) & 62.30(2.61) & 62.05(3.34) & 82.82(1.52) & 82.49(2.18) & 78.98(1.33) & 77.74(1.65) \\
+				UEAF      & 63.11(3.72) & 55.46(1.85) & 52.10(2.21) & 41.63(1.61) & 77.05(2.02) & 68.67(1.07) & 64.23(1.65) & 54.82(1.37) \\
+				GIMC\_FLSD & 64.40(2.79) & 54.28(1.64) & 51.25(1.86) & 42.24(1.33) & 77.75(1.49) & 71.31(1.07) & 67.43(1.179) & 60.94(1.08) \\
+				AGC\_IMC   & 74.51(0.58) & 70.11(0.75) & 62.79(1.19) & 52.00(1.45) & 84.55(0.35) & 81.30(0.37) & 76.97(0.48) & 70.20(0.64) \\
+				LSIMC     & 58.84(1.75) & 56.55(1.95) & 52.59(1.63) & 48.53(1.64) & 74.41(0.82) & 72.78(1.00) & 70.76(0.86) & 66.85(0.85) \\
+				PIMC      & 67.01(2.49) & 63.11(2.83) & 62.11(2.83) & 57.98(3.09) & 82.40(1.19) & 80.25(1.38) & 79.71(1.34) & 76.28(1.65) \\
+				TCIMC     & 78.19(0.28) & 75.89(0.59) & 76.11(0.90) & 75.59(0.68) & 89.75(0.38) & 88.68(0.25) & 87.36(0.69) & 86.39(0.35) \\
+				TTGL      & 50.13(2.23) & 42.88(0.00) & 35.61(1.39) & 27.78(1.35) & 68.52(1.41) & 61.55(1.24) & 56.33(1.37) & 48.28(0.99) \\
+				SCSL      & 76.44(2.90) & 69.64(1.30) & 65.98(2.39) & 64.40(1.27) & 88.14(1.78) & 85.02(0.48) & 81.66(1.16) & 81.55(0.49) \\
+				DFRTMF    & 70.25(0.00) & 83.25(0.00) & 78.75(0.00) & 75.75(0.00) & 84.27(0.00) & 90.73(0.00) & 87.73(0.00) & 86.69(0.00) \\
+				UTLF\_IMC & \textbf{96.56(0.41)} & \textbf{92.51(0.75)} & \textbf{85.98(0.76)} & \textbf{80.39(1.45)} & \textbf{97.89(0.17)} & \textbf{95.01(0.26)} & \textbf{91.59(0.47)} & \textbf{88.04(0.97)} \\
+				\bottomrule
+			\end{tabular}%
+		}
+	\end{table*}
+
+	为了验证我们的 UTLF\_IMC 相对于最先进竞争方法的性能优越性，每种方法在基准数据集上独立运行 20 次，记录每次试验的聚类 ACC。我们采用标准显著性水平 0.05 进行统计检验；\(p\) 值低于该阈值表示性能差异具有统计学意义。如表 VII 所总结，我们的方法与基线方法之间的所有 \(p\) 值均满足该标准，证实了我们性能提升的统计显著性，并验证了所提出的 UTLF\_IMC 的有效性。
+	
+	与这些方法相比，UTLF\_IMC 不仅考虑低秩张量补全以补全不完整图，还利用张量鲁棒主成分分析来处理图学习过程中产生的噪声。上述结果表明，我们的 UTLF\_IMC 取得了更优的性能，并且更适合不同数据集下的 IMVC 任务。
+	
+	\begin{table*}[t]
+		\centering
+		\caption{使用 Hdigit 数据集通过平均 NMI (\%) 和 ACC (\%) 评估不同方法的性能。}
+		\label{tab:hdigit}
+		\resizebox{\linewidth}{!}{%
+			\begin{tabular}{lcccccccc}
+				\toprule
+				\multirow{2}{*}{方法} & \multicolumn{4}{c}{ACC (\%)} & \multicolumn{4}{c}{NMI (\%)} \\
+				\cmidrule(lr){2-5} \cmidrule(lr){6-9}
+				& 30\% & 50\% & 70\% & 90\% & 30\% & 50\% & 70\% & 90\% \\
+				\midrule
+				NCut      & 14.64(0.11) & 19.63(0.00) & 21.49(0.42) & 17.73(0.25) & 20.01(0.15) & 22.15(0.00) & 25.87(1.10) & 19.18(0.32) \\
+				IMVDG     & 62.16(0.33) & 61.02(0.22) & 58.04(0.00) & 63.95(2.55) & 55.50(0.20) & 53.55(0.22) & 46.95(0.00) & 49.57(0.24) \\
+				DAIMC     & 67.36(4.54) & 66.60(4.45) & 55.61(3.67) & 51.42(2.32) & 59.95(2.52) & 55.98(2.12) & 46.79(2.31) & 43.17(2.64) \\
+				UEAF      & 82.80(0.46) & 74.78(0.27) & 58.99(0.75) & 54.69(0.23) & 69.67(0.47) & 60.90(0. \\
+				% 原文在此处截断，后续数据缺失
+				\bottomrule
+			\end{tabular}%
+		}
+	\end{table*}
+	
+	\begin{table*}[t]
+		\centering
+		\caption{使用 Hdigit 数据集通过平均 NMI (\%) 和 ACC (\%) 评估不同方法的性能。}
+		\label{tab:hdigit}
+		\resizebox{\linewidth}{!}{%
+			\begin{tabular}{lcccccccc}
+				\toprule
+				\multirow{2}{*}{方法} & \multicolumn{4}{c}{ACC (\%)} & \multicolumn{4}{c}{NMI (\%)} \\
+				\cmidrule(lr){2-5} \cmidrule(lr){6-9}
+				& 30\% & 50\% & 70\% & 90\% & 30\% & 50\% & 70\% & 90\% \\
+				\midrule
+				NCut      & 14.64(0.11) & 19.63(0.00) & 21.49(0.42) & 17.73(0.25) & 20.01(0.15) & 22.15(0.00) & 25.87(1.10) & 19.18(0.32) \\
+				IMVDG     & 62.16(0.33) & 61.02(0.22) & 58.04(0.00) & 63.95(2.55) & 55.50(0.20) & 53.55(0.22) & 46.95(0.00) & 49.57(0.24) \\
+				DAIMC     & 67.36(4.54) & 66.60(4.45) & 55.61(3.67) & 51.42(2.32) & 59.95(2.52) & 55.98(2.12) & 46.79(2.31) & 43.17(2.64) \\
+				UEAF      & 82.80(0.46) & 74.78(0.27) & 58.99(0.75) & 54.69(0.23) & 69.67(0.47) & 60.90(0. \\
+				% 原文在此处截断，后续数据缺失
+				\bottomrule
+			\end{tabular}%
+		}
+	\end{table*}
+	
+	\begin{table*}[t]
+		\centering
+		\caption{UTLF\_IMC 与其他方法在四个数据集上的 ACC 和 NMI 比较。}
+		\label{tab:acc_nmi_comparison}
+		\resizebox{\linewidth}{!}{%
+			\begin{tabular}{lcccccccc}
+				\toprule
+				\multirow{2}{*}{Metrics} & \multicolumn{4}{c}{ACC (\%)} & \multicolumn{4}{c}{NMI (\%)} \\
+				\cmidrule(lr){2-5} \cmidrule(lr){6-9}
+				Missing rate & 30\% & 50\% & 70\% & 90\% & 30\% & 50\% & 70\% & 90\% \\
+				\midrule
+				NCut      & 42.51(0.66) & 37.74(1.18) & 37.90(1.24) & 36.07(1.58) & 28.34(1.60) & 15.03(0.93) & 11.38(1.08) & 10.51(1.44) \\
+				IMVDG     & 65.35(0.77) & 58.05(0.92) & 56.36(0.27) & 52.74(1.29) & 53.31(1.09) & 43.55(0.44) & 44.02(0.83) & 36.44(1.04) \\
+				DAIMC     & 62.28(7.32) & 57.50(7.88) & 59.88(8.66) & 58.92(8.81) & 51.89(6.26) & 47.29(7.12) & 48.36(7.07) & 44.84(6.64) \\
+				UEAF      & 86.60(0.08) & 84.09(0.00) & 66.72(0.16) & 62.50(0.55) & 69.25(0.15) & 70.08(0.00) & 61.33(0.29) & 54.29(0.59) \\
+				GIMC\_FLSD & 78.54(0.00) & 86.86(0.00) & 87.15(0.00) & 87.29(0.00) & 57.43(0.00) & 69.66(0.00) & 67.69(0.00) & 69.32(0.00) \\
+				AGC\_IMC   & 78.39(0.00) & 91.68(0.00) & 91.53(0.00) & 89.64(0.00) & 65.94(0.00) & 76.73(0.00) & 75.37(0.00) & 71.62(0.00) \\
+				LSIMC     & 93.07(0.07) & 92.88(0.06) & 92.70(0.00) & 91.18(0.09) & 79.61(0.19) & 79.69(0.13) & 79.09(0.00) & 76.01(0.16) \\
+				PIMC      & 87.69(0.83) & 88.04(0.21) & 91.96(0.03) & 90.07(0.03) & 70.77(0.16) & 72.90(0.49) & 77.11(0.06) & 75.64(0.07) \\
+				TCIMC     & 80.32(0.15) & 73.05(1.96) & 91.24(0.00) & 88.96(0.07) & 69.08(0.29) & 58.87(2.01) & 75.43(0.00) & 70.42(0.18) \\
+				TTGL      & 92.41(0.00) & 92.99(0.00) & 91.93(0.18) & 89.56(0.07) & 78.92(0.00) & 80.55(0.02) & 77.60(0.41) & 72.51(0.20) \\
+				SCSL      & 52.36(0.07) & 46.57(0.00) & 46.51(0.07) & 53.14(0.00) & 44.51(0.09) & 32.80(0.00) & 32.71(0.04) & 33.06(0.00) \\
+				DFRTMF    & 75.47(0.00) & 75.91(0.00) & 57.96(0.00) & 71.53(0.00) & 63.66(0.00) & 65.30(0.00) & 58.67(0.00) & 65.68(0.00) \\
+				UTLF\_IMC & \textbf{95.85(0.07)} & \textbf{95.62(0.00)} & \textbf{95.04(0.00)} & \textbf{94.39(0.08)} & \textbf{92.85(0.03)} & \textbf{86.65(0.00)} & \textbf{84.69(0.00)} & \textbf{82.67(0.16)} \\
+				\bottomrule
+			\end{tabular}%
+		}
+	\end{table*}
+	
+	\subsection{可视化}
+	
+	所提出的 UTLF\_IMC 将原始不完整张量分解为低秩完整张量和稀疏误差张量。然后，我们可以在低秩完整张量上构建共识图用于聚类。图 2 和图 3 提供了共识图结构的可视化，以直观地展示从 UTLF\_IMC 获得的共识图的有效性。图 2 (a) 展示了在 30\% 缺失率的 MSRC 数据集上学习到的共识图，其中对角块的数量等于聚类数。结果表明，UTLF\_IMC 准确捕获了共识图的块对角结构。相比之下，AGC\_IMC、TCIMC 和 TTLG 生成的相似度图缺乏清晰的结构模式，表明其有效捕获类内样本关系的能力有限。SCSL 的相似度图在图 3 (e) 中显示出不太明显的结构，反映了其无法充分探索类内样本相关性。总之，通过 UTLF\_IMC 获得的共识图表现出更明显的类间差异和类内紧致性。这些可视化结果证实了我们的方法能够有效识别和...
+	
+	\begin{figure}[htbp]
+		\centering
+		\includegraphics[width=0.95\linewidth]{fig2}
+		\caption{UTLF\_IMC、AGC\_IMC 和 TCIMC 在 30\% 缺失率的 MSRC 数据集上学习到的图的可视化。}
+		\label{fig:visualization_msrc_1}
+	\end{figure}
+	
+	\begin{figure}[htbp]
+		\centering
+		\includegraphics[width=0.95\linewidth]{fig3}
+		\caption{TTGL 和 SCSL 在 30\% 缺失率的 MSRC 数据集上学习到的图的可视化。}
+		\label{fig:visualization_msrc_2}
+	\end{figure}
+	
+	...仅能够处理双视图数据。表 III-VI 中的先前实验已经证明它们的性能不令人满意，因为它们未能有效探索多个视图之间的互补信息。因此，我们后续的重点将放在其他方法的鲁棒性上，即是否能够在各种噪声干扰下准确提取视图之间的互补和异构信息以增强聚类性能。
+	
+	图 1 (a) 显示 MSRC 数据集非常干净。我们通过向不同视图添加不同程度的噪声，使用 MSRC 数据集构建了一个受损的多视图数据集。图像示例如图 4 所示。我们的技术在表 VIII 所示的结果中在每个指标上都优于基线。特别是，我们的 UTLF\_IMC 在 ACC 和 NMI 方面至少超过第二好的方法 20\%。这证明了多视图学习的优势，即利用多视图数据的互补性，以及从数据中消除噪声的重要性。
+	
+	\begin{figure}[htbp]
+		\centering
+		\includegraphics[width=0.95\linewidth]{fig4}
+		\caption{受污染 MSRC 数据集的一些样本图像。相应的噪声图像被方差为 1 的高斯噪声污染。}
+		\label{fig:corrupted_msrc}
+	\end{figure}
+
+	
+	\begin{table}[htbp]
+		\centering
+		\caption{在 50\% 缺失率的受污染 MSRC 数据集上的聚类结果比较。}
+		\label{tab:corrupted_msrc}
+		\resizebox{\linewidth}{!}{%
+			\begin{tabular}{lcccccc}
+				\toprule
+				Corruptions (\%) & 0\% & 10\% & 20\% & 30\% & 40\% & Average \\
+				\midrule
+				\multicolumn{7}{c}{ACC (\%)} \\
+				\midrule
+				DAIMC     & 77.10 & 56.24 & 38.33 & 34.62 & 30.81 & 47.42 \\
+				UEAF      & 55.50 & 52.74 & 51.52 & 39.88 & 39.60 & 47.85 \\
+				GIMC\_FLSD & 78.38 & 75.12 & 70.91 & 64.00 & 57.21 & 69.12 \\
+				AGC\_IMC   & 85.24 & 75.71 & 73.81 & 73.31 & 68.60 & 75.33 \\
+				LSIMC     & 73.78 & 64.14 & 58.29 & 61.00 & 62.07 & 63.86 \\
+				PIMC      & 85.45 & 75.76 & 59.74 & 52.02 & 41.45 & 62.88 \\
+				TCIMC     & 75.31 & 73.10 & 69.64 & 61.17 & 68.71 & 69.59 \\
+				TTGL      & 78.71 & 84.14 & 80.52 & 69.95 & 69.76 & 76.62 \\
+				SCSL      & 82.26 & 62.26 & 55.00 & 37.76 & 33.36 & 54.13 \\
+				DFRTMF    & 93.33 & 80.00 & 83.33 & 62.86 & 71.43 & 78.19 \\
+				
+				
+				 & \textbf{100.00} & \textbf{100.00} & \textbf{100.00} & \textbf{99.52} & \textbf{99.05} & \textbf{99.71} \\
+				\midrule
+				\multicolumn{7}{c}{NMI (\%)} \\
+				\midrule
+				DAIMC     & 66.18 & 45.21 & 27.33 & 21.13 & 17.41 & 35.45 \\
+				UEAF      & 47.49 & 38.91 & 36.42 & 27.56 & 27.00 & 35.48 \\
+				GIMC\_FLSD & 65.87 & 64.37 & 54.62 & 50.09 & 43.03 & 55.60 \\
+				AGC\_IMC   & 74.44 & 65.18 & 64.00 & 55.90 & 50.64 & 62.03 \\
+				LSIMC     & 62.96 & 57.60 & 47.53 & 48.56 & 46.59 & 52.65 \\
+				PIMC      & 75.37 & 67.51 & 58.71 & 49.35 & 38.70 & 57.93 \\
+				TCIMC     & 66.59 & 66.80 & 59.70 & 51.95 & 49.82 & 58.97 \\
+				TTGL      & 67.23 & 75.07 & 66.13 & 55.26 & 52.34 & 63.21 \\
+				SCSL      & 69.76 & 60.78 & 47.04 & 28.74 & 20.02 & 45.27 \\
+				DFRTMF    & 87.99 & 75.52 & 78.24 & 63.32 & 70.07 & 75.03 \\
+				UTLF\_IMC & \textbf{100.00} & \textbf{100.00} & \textbf{100.00} & \textbf{98.92} & \textbf{97.84} & \textbf{99.35} \\
+				\bottomrule
+			\end{tabular}%
+		}
+	\end{table}
+	
+	\subsection{消融研究}
+	
+	为了进一步研究稀疏张量误差项的作用，我们在 UTLF\_IMC 上进行消融实验。我们构建了一个变体 UTLF\_IMC \(\lambda = 0\)，仅移除式 (9) 中的张量误差项，而保持其他组件不变。基准数据集上的比较 NMI 结果总结在表 IX 中。结果表明，我们完整的 UTLF\_IMC 在所有数据集上始终比 UTLF\_IMC \(\lambda = 0\) 取得更好的聚类性能，平均 NMI 提高了 10\%。
+	
+	\begin{table}[htbp]
+		\centering
+		\caption{在 90\% 缺失率下，UTLF\_IMC 及其变体在不同数据集上的 NMI (\%) 比较结果。}
+		\label{tab:ablation}
+		\resizebox{\linewidth}{!}{%
+			\begin{tabular}{lccccc}
+				\toprule
+				Variants & MSRC & ORL & Hdigit & BBC & Average \\
+				\midrule
+				UTLF\_IMC\(\lambda=0\) & 64.98 & 87.21 & 94.23 & 69.19 & 78.02 \\
+				UTLF\_IMC & \textbf{91.57} & \textbf{88.04} & \textbf{95.28} & \textbf{82.67} & \textbf{89.39} \\
+				\bottomrule
+			\end{tabular}%
+		}
+	\end{table}
+	
+	\subsection{超参数分析}
+	
+	所建议的 UTLF\_IMC 包含一个参数，即正则化参数 \(\lambda\)，它可能影响聚类性能。在实验中，使用网格搜索技术调整参数，\(\lambda\) 的值取自集合 \(\{0.001,0.01,0.1,1,10,100,1000\}\)。图 5 显示了 UTLF\_IMC 在五个真实世界数据集上不同参数设置下的 ACC 值和 NMI 值。显然，UTLF\_IMC 方法对参数 \(\lambda\) 敏感。但幸运的是，当 \(\lambda\) 值设置为 0.01 时，在所有数据集上都出现了优越的聚类结果。具体而言，当 \(\lambda = 0.01\) 时，UTLF\_IMC 在 MSRC、Hdigit 和 BBC 数据集上取得了最佳聚类性能。在 ORL 数据集上，当 \(\lambda\) 值为 0.01 时，UTLF\_IMC 也取得了令人满意的性能，ACC 值非常接近最佳 ACC 值。因此，实际上，0.01 是 \(\lambda\) 的最佳选择。
+	
+	我们进一步评估了邻居数 \(k\) 在 3 到 11 范围内对四个数据集在 90\% 缺失率下的影响。如图 6 所示，我们方法的整体性能相当稳定。特别地，当 \(k\) 从 \(\{5,7,9,11\}\) 中选择时，聚类准确率几乎没有波动。这表明我们的方法即使面对严重的数据缺失，对 \(k\) 的变化也具有很强的鲁棒性，并且无需重复调整参数。
+	
+	\begin{figure}[htbp]
+		\centering
+		\includegraphics[width=0.95\linewidth]{fig5}
+		\caption{UTLF\_IMC 在 30\% 缺失率的 MSRC、ORL、Hdigt 和 BBC 上关于 \(\lambda\) 的 ACC 值。}
+		\label{fig:acc_lambda}
+	\end{figure}
+	
+	
+	\begin{figure}[htbp]
+		\centering
+		\includegraphics[width=0.95\linewidth]{fig6}
+		\caption{UTLF\_IMC 在 90\% 缺失率的 MSRC、ORL、Hdigt 和 BBC 上关于邻居数 \(k\) 的 ACC 值。}
+		\label{fig:acc_k}
+	\end{figure}
+	
+	\subsection{收敛性分析}
+	
+	我们利用 ADMM 风格的方法 [39] 迭代求解式 (9) 中的优化问题。由于存在六个块变量 [43]，算法 1 的收敛性在理论上难以证明。本节对算法的收敛性能进行实证研究。图 7 展示了在 MSRC、ORL、BBC 和 Hdigit 数据集上迭代过程中误差值 \(\| \mathcal{A} - \mathcal{Z} - \mathcal{E}\|_{\infty}\) 的变化。每个数据集的缺失率设置为 70\%。在所有这些中，表示误差-迭代关系的曲线在最初 30 次迭代内急剧下降，随后迅速趋于平稳。这种模式表明，所提出的优化算法有望在可接受的迭代次数内收敛。
+	
+	\begin{figure}[htbp]
+		\centering
+		\includegraphics[width=0.95\linewidth]{fig7}
+		\caption{UTLF\_IMC 在 70\% 缺失率的 MSRC、ORL、BBC 和 Hdigt 上的收敛曲线。}
+		\label{fig:convergence}
+	\end{figure}
+
+	\section{结论}
+	
+	本文提出了一种全新的面向不完整多视图聚类的统一张量学习框架（UTLF\_IMC），该框架将张量恢复和高阶学习统一到一个单一模型中。为了减轻不完整性的影响，UTLF\_IMC 一方面补全不完整张量。相反，UTLF\_IMC 将由 LRTC 生成的完整张量分解为内在张量和稀疏张量，以减少由原始不完整多视图数据带来的稀疏噪声的影响。在最终相似度图生成过程中，内在张量用于描述数据中的真实相似性。提出了一种新的高效方法用于求解 UTLF\_IMC 模型。在许多著名数据集上的综合测试结果证实，UTLF\_IMC 的性能优于最先进的 IMVC 技术。我们的方法在大规模数据集上的应用将受到 SVD 的限制。未来我们将考虑使用二分图来简化它，同时保持其强大的功能。
+	
+	此外，所提出的方法在实际部署中存在一定的局限性。它严重依赖于对齐和同步的多视图数据，并且当不同视图未对齐时性能往往会下降。此外，该框架作为离线算法工作，无法直接处理流式和增量数据。这些问题将在我们未来的工作中进行探索。
+	
+	\section*{致谢}
+	
+	本工作部分得到了国家自然科学基金（项目号：12326333 和 62576116）、广东省基础与应用基础研究基金（项目号：2024A1515011729）、陕西省数学与物理基础科学研究计划（项目号：22JSQ024）、粤港澳应用数学中心青年研究员启动计划（项目号：2025A1515060002）以及广东省社会科学项目（项目号：GD23YMK04）的资助。
+	
+	\begin{thebibliography}{99}
+		
+		\bibitem{1} D. Xu, C. Zhang, Z. Li, C. Chen, and H. Li, ``Fast disentangled slim tensor learning for multi-view clustering,'' \emph{IEEE Transactions on Multimedia}, vol. 27, pp. 1254--1265, 2025.
+		
+		\bibitem{2} B. Jiang, Z. Wang, J. Yang, G.-K. Xu, W. Chen, C. Zhang, X. Liang, P. Zhou, W. Sheng, and W. Ding, ``Self-enhanced density clustering for high dimension and low sample size data,'' in \emph{Proceedings of the 32nd ACM SIGKDD Conference on Knowledge Discovery and Data Mining V. 1}, 2026, pp. 508--519.
+		
+		\bibitem{3} B. Jiang, C. Zhang, Z. Wang, X. Liang, P. Zhou, L. Du, Q. Zhang, W. Ding, and Y. Liu, ``Scalable fuzzy clustering with collaborative structure learning and preservation,'' \emph{IEEE Transactions on Fuzzy Systems}, vol. 33, no. 9, pp. 3047--3060, 2025.
+		
+		\bibitem{4} C. Liu, Z. Wu, J. Wen, Y. Xu, and C. Huang, ``Localized sparse incomplete multi-view clustering,'' \emph{IEEE Transactions on Multimedia}, vol. 25, pp. 5539--5551, 2023.
+		
+		\bibitem{5} U. Fang, M. Li, J. Li, L. Gao, T. Jia, and Y. Zhang, ``A comprehensive survey on multi-view clustering,'' \emph{IEEE Transactions on Knowledge and Data Engineering}, vol. 35, no. 12, pp. 12350--12368, 2023.
+		
+		\bibitem{6} J. Wen, K. Yan, Z. Zhang, Y. Xu, J. Wang, L. Fei, and B. Zhang, ``Adaptive graph completion based incomplete multi-view clustering,'' \emph{IEEE Transactions on Multimedia}, vol. 23, pp. 2493--2504, 2021.
+		
+		\bibitem{7} J. Wen, Z. Zhang, L. Fei, B. Zhang, Y. Xu, Z. Zhang, and J. Li, ``A survey on incomplete multiview clustering,'' \emph{IEEE Transactions on Systems, Man, and Cybernetics: Systems}, vol. 53, no. 2, pp. 1136--1149, 2023.
+		
+		\bibitem{8} H. Zhao, H. Liu, and Y. Fu, ``Incomplete multi-modal visual data grouping,'' in \emph{Proceedings of the Twenty-Fifth International Joint Conference on Artificial Intelligence}, ser. IJCAI'16. AAAI Press, 2016, p. 2392--2398.
+		
+		\bibitem{9} M. Hu and S. Chen, ``Doubly aligned incomplete multi-view clustering,'' in \emph{Proceedings of the 27th International Joint Conference on Artificial Intelligence}, ser. IJCAI'18. AAAI Press, 2018, p. 2262--2268.
+		
+		\bibitem{10} J. Wen, Z. Zhang, Y. Xu, B. Zhang, L. Fei, and H. Liu, ``Unified embedding alignment with missing views inferring for incomplete multi-view clustering,'' AAAI Press, 2019.
+		
+		\bibitem{11} J. Wen, Z. Zhang, Z. Zhang, L. Fei, and M. Wang, ``Generalized incomplete multiview clustering with flexible locality structure diffusion,'' \emph{IEEE Transactions on Cybernetics}, vol. 51, no. 1, pp. 101--114, 2021.
+		
+		\bibitem{12} X. Wang, Y. Zhang, J. Zhang, and Y. Zhou, ``Incomplete multiview clustering using discriminative feature recovery and tensorized matrix factorization,'' \emph{IEEE Transactions on Circuits and Systems for Video Technology}, vol. 35, no. 11, pp. 10716--10727, 2025.
+		
+		\bibitem{13} A. R. Chowdhury, A. Gupta, and S. Das, ``Deep multi-view clustering: A comprehensive survey of the contemporary techniques,'' \emph{Information Fusion}, vol. 119, p. 103012, 2025.
+		
+		\bibitem{14} Y. Lin, Y. Gou, X. Liu, J. Bai, J. Lv, and X. Peng, ``Dual contrastive prediction for incomplete multi-view representation learning,'' \emph{IEEE Transactions on Pattern Analysis and Machine Intelligence}, vol. 45, no. 4, pp. 4447--4461, 2023.
+		
+		\bibitem{15} J. Chen, H. Mao, W. L. Woo, and X. Peng, ``Deep multiview clustering by contrasting cluster assignments,'' in \emph{2023 IEEE/CVF International Conference on Computer Vision (ICCV)}, 2023, pp. 16706--16715.
+		
+		\bibitem{16} J. Jin, S. Wang, Z. Dong, X. Liu, and E. Zhu, ``Deep incomplete multi-view clustering with cross-view partial sample and prototype alignment,'' in \emph{2023 IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR)}, 2023, pp. 11600--11609.
+		
+		\bibitem{17} H. Zhang, Y. Zhu, and X. Li, ``Toward projected clustering with aggregated mapping,'' \emph{IEEE Transactions on Image Processing}, vol. 32, pp. 4103--4113, 2023.
+		
+		\bibitem{18} X. Yu, G. Chao, Y. Jiang, G. Ke, and D. Chu, ``Incomplete multi-view clustering via mutual information,'' \emph{IEEE Transactions on Multimedia}, 2025.
+		
+		\bibitem{19} S. Liu, J. Zhang, Y. Wen, X. Yang, S. Wang, Y. Zhang, E. Zhu, C. Tang, L. Zhao, and X. Liu, ``Sample-level cross-view similarity learning for incomplete multi-view clustering,'' \emph{Proceedings of the AAAI Conference on Artificial Intelligence}, vol. 38, no. 12, pp. 14017--14025, Mar. 2024.
+		
+		\bibitem{20} X. Ma, Y. She, S. Lin, F. Xie, X. Chen, T. Shu, and G. Zhong, ``Unified grassmann manifold-based completion and alignment for incomplete multi-view clustering,'' \emph{IEEE Transactions on Consumer Electronics}, pp. 1--1, 2026.
+		
+		\bibitem{21} J. Wen, G. Xu, Z. Tang, W. Wang, L. Fei, and Y. Xu, ``Graph regularized and feature aware matrix factorization for robust incomplete multiview clustering,'' \emph{IEEE Transactions on Circuits and Systems for Video Technology}, vol. 34, no. 5, pp. 3728--3741, 2024.
+		
+		\bibitem{22} G. Zhong, M. Zhong, S. Wu, Y. Liang, P. Song, S. Lin, and X. Zhu, ``Locality adaptive incomplete multi-view subspace clustering: G. Zhong et al.'' \emph{Data Mining and Knowledge Discovery}, vol. 39, no. 4, p. 36, 2025.
+		
+		\bibitem{23} N. Liang, Z. Yang, D. Xiang, J. Xu, G. Zhou, and S. Xie, ``Localization graph generation based matrix factorization for incomplete multi-view clustering,'' \emph{IEEE Transactions on Emerging Topics in Computing}, pp. 1--14, 2026.
+		
+		\bibitem{24} Y. Cai, H. Che, W. Guo, B. Pan, and M.-F. Leung, ``Tensorized anchor alignment for incomplete multi-view clustering,'' \emph{Neural Networks}, p. 107981, 2025.
+		
+		\bibitem{25} J. Wen, Y. Xu, and H. Liu, ``Incomplete multiview spectral clustering with adaptive graph learning,'' \emph{IEEE Transactions on Cybernetics}, vol. 50, no. 4, pp. 1418--1429, 2020.
+		
+		\bibitem{26} W. Shao, L. He, and P. S. Yu, ``Multiple incomplete views clustering via weighted nonnegative matrix factorization with regularization,'' in \emph{Joint European conference on machine learning and knowledge discovery in databases}. Springer, 2015, pp. 318--334.
+		
+		\bibitem{27} B. Jiang, C. Zhang, X. Liang, P. Zhou, J. Yang, X. Wu, J. Guan, W. Ding, and W. Sheng, ``Collaborative similarity fusion and consistency recovery for incomplete multi-view clustering,'' in \emph{Proceedings of the AAAI conference on artificial intelligence}, vol. 39, no. 17, 2025, pp. 17617--17625.
+		
+		\bibitem{28} X. Yang, H. Che, and M.-F. Leung, ``Tensor-based unsupervised feature selection for error-robust handling of unbalanced incomplete multi-view data,'' \emph{Information Fusion}, vol. 114, p. 102693, 2025.
+		
+		\bibitem{29} W. Xia, Q. Gao, Q. Wang, and X. Gao, ``Tensor completion-based incomplete multiview clustering,'' \emph{IEEE Transactions on Cybernetics}, vol. 52, no. 12, pp. 13635--13644, 2022.
+		
+		\bibitem{30} Z. Zhang and W.-J. He, ``Tensorized topological graph learning for generalized incomplete multi-view clustering,'' \emph{Information Fusion}, vol. 100, p. 101914, 2023.
+		
+		\bibitem{31} J. Francis, B. M. and S. N. George, ``A unified tensor framework for clustering and simultaneous reconstruction of incomplete imaging data,'' \emph{ACM Trans. Multimedia Comput. Commun. Appl.}, vol. 16, no. 3, aug 2020.
+		
+		\bibitem{32} Y. Chen, A. Jalali, S. Sanghavi, and C. Caramanis, ``Low-rank matrix recovery from errors and erasures,'' \emph{IEEE Transactions on Information Theory}, vol. 59, no. 7, pp. 4324--4337, 2013.
+		
+		\bibitem{33} J. Liu, P. Musialski, P. Wonka, and J. Ye, ``Tensor completion for estimating missing values in visual data,'' \emph{IEEE Transactions on Pattern Analysis and Machine Intelligence}, vol. 35, no. 1, pp. 208--220, 2013.
+		
+		\bibitem{34} C. Lu, J. Feng, Y. Chen, W. Liu, Z. Lin, and S. Yan, ``Tensor robust principal component analysis with a new tensor nuclear norm,'' \emph{IEEE Transactions on Pattern Analysis and Machine Intelligence}, vol. 42, no. 4, pp. 925--938, 2020.
+		
+		\bibitem{35} J. Shi and J. Malik, ``Normalized cuts and image segmentation,'' \emph{IEEE Transactions on Pattern Analysis and Machine Intelligence}, vol. 22, no. 8, pp. 888--905, 2000.
+		
+		\bibitem{36} H. Jia, S. Ding, X. Xu, and R. Nie, ``The latest research progress on spectral clustering,'' \emph{Neural Computing and Applications}, vol. 24, pp. 1477--1486, 2014.
+		
+		\bibitem{37} F. Nie, G. Cai, J. Li, and X. Li, ``Auto-weighted multi-view learning for image clustering and semi-supervised classification,'' \emph{IEEE Transactions on Image Processing}, vol. 27, no. 3, pp. 1501--1511, 2018.
+		
+		\bibitem{38} R. Wang, H. Chen, Y. Lu, Q. Zhang, F. Nie, and X. Li, ``Discrete and balanced spectral clustering with scalability,'' \emph{IEEE Transactions on Pattern Analysis and Machine Intelligence}, vol. 45, no. 12, pp. 14321--14336, 2023.
+		
+		\bibitem{39} S. Boyd, N. Parikh, E. Chu, B. Peleato, and J. Eckstein, ``Distributed optimization and statistical learning via the alternating direction method of multipliers,'' \emph{Found. Trends Mach. Learn.}, vol. 3, no. 1, p. 1--122, jan 2011.
+		
+		\bibitem{40} F. Nie, X. Wang, M. I. Jordan, and H. Huang, ``The constrained laplacian rank algorithm for graph-based clustering,'' in \emph{Proceedings of the Thirtieth AAAI Conference on Artificial Intelligence}, ser. AAAI'16. AAAI Press, 2016, p. 1969--1976.
+		
+		\bibitem{41} C. Chen, B. He, Y. Ye, and X. Yuan, ``The direct extension of admm for multi-block convex minimization problems is not necessarily convergent,'' \emph{Mathematical Programming}, vol. 155, no. 1, pp. 57--79, 2016.
+		
+		\bibitem{42} S. Deng, J. Wen, C. Liu, K. Yan, G. Xu, and Y. Xu, ``Projective incomplete multi-view clustering,'' \emph{IEEE Transactions on Neural Networks and Learning Systems}, pp. 1--13, 2023.
+		
+		\bibitem{43} C. Tang, X. Zhu, X. Liu, M. Li, P. Wang, C. Zhang, and L. Wang, ``Learning a joint affinity graph for multiview subspace clustering,'' \emph{IEEE Transactions on Multimedia}, vol. 21, no. 7, pp. 1724--1736, 2019.
+		
+	\end{thebibliography}
+
+\end{document}

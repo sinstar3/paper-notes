@@ -1,0 +1,1112 @@
+
+========== PAGE 1 ==========
+IEEETRANSACTIONSONKNOWLEDGEANDDATAENGINEERING,VOL.35,NO.6,JUNE2023 6449
+Unified One-Step Multi-View Spectral Clustering
+ChangTang ,ZhenglaiLi ,JunWang ,XinwangLiu ,WeiZhang ,andEnZhu
+Abstract—Multi-viewspectralclustering,whichexploitsthecomplementaryinformationamonggraphsofdiverseviewstoobtain
+superiorclusteringresults,hasattractedintensiveattentionrecently.However,mostexistingmulti-viewspectralclusteringmethods
+obtaintheclusteringpartitionsinatwo-stepscheme,i.e.,spectralembeddingandsubsequentk-means.Thistwo-stepscheme
+inevitablyseekssub-optimalclusteringresultsduetotheinformationlossduringthetwo-stepsprocesses.Besides,existingmulti-view
+spectralclusteringmethodsdonotjointlyutilizetheinformationofgraphsandembeddingmatrices,whichalsodegradesfinalclustering
+results.Tosolvetheseissues,weproposeaunifiedone-stepmulti-viewspectralclusteringmethod,whichintegratesthespectral
+embeddingandk-meansintoaunifiedframeworktoobtaindiscreteclusteringlabelswithaone-stepstrategy.Undertheobservation
+thattheinnerproductoftheembeddingmatrixisalow-rankapproximationofthegraph,wecombinegraphsandembeddingmatrices
+ofdifferentviewstoobtainaunifiedgraph.Then,wedirectlycapturethediscreteclusteringindicatormatrixfromtheunifiedgraph.
+Furthermore,wedesignaneffectiveoptimizationalgorithmtosolvetheresultantproblem.Finally,asetofexperimentsonvarious
+datasetsareconductedtoverifytheeffectivenessoftheproposedmethod.Thedemocodeofthisworkispubliclyavailableatrgb]
+0,0,1https://github.com/guanyuezhen/UOMvSC.
+IndexTerms—Clustering,multi-viewlearning,multi-viewspectralclustering,spectralembedding
+Ç
+1 INTRODUCTION exploring the underlying structure of data, leading to
+intensivestudiesofmulti-viewclustering.
+CLUSTERING algorithms aim to partition data into their
+Based on the way of generating partition from multi-
+groups in an unsupervisedmanner. As a usefultool to
+view information, existing multi-view clustering methods
+analyze data structure, clustering algorithms have been
+can be generally divided into three categories, including
+widely studied and employed in various fields, such as
+matrix factorization based ones [17], [18], [19], [20], graph-
+documents clustering [1], image retrieval [2], community
+basedones[21],[22],[23],[24],[25],[26],[27],[28],[29],and
+detection in social networks [3], [4], and single-cell RNA-
+deeplearning-basedones[30],[31],[32].Thematrixfactori-
+seqdataclustering[5].Withthedevelopmentoftheinfor-
+zation-basedmethodsfactorizedataintoaconsensusrepre-
+mationtechnique,datacanbeeasilyobtainedfromvarious
+sentationtocapturethecomplementaryinformationamong
+sourcesordifferentfeaturedescriptors[6],[7],[8],[9].For
+multipleviews,then,obtaintheclusteringresultsuponthe
+example,imageandlanguagearejointlyexploredinvision
+consensus representation. The deep learning-based meth-
+and language understanding tasks [10]. The SIFT [11],
+ods utilize powerful presentation capabilities of the deep
+HOG [12], LBP [13] and GIST [14] feature descriptors
+neural network to seek the clustering results from multi-
+are widely used in image/video processing [15], [16].
+view data. The graph-based methods also known as multi-
+Compared with the single view feature, the multi-view
+view spectral clustering algorithms learn the data similari-
+one usually gives more comprehensive information for
+ties from diverse views and capture the clustering results
+basedonspectralclustering[33].
+Spectralclustering,owningtoitswell-definedmathemati-
+(cid:1) ChangTang,ZhenglaiLi,andJunWangarewiththeSchoolofComputer,
+ChinaUniversityofGeosciences,Wuhan430074,China. cal formulation and the ability to cluster data of arbitrary
+E-mail:{tangchang, yuezhenguan, wang_jun}@cug.edu.cn. shape,hasbeenintensivelystudiedrecently.Themulti-view
+(cid:1) Xinwang Liu is with the Shandong Provincial Key Laboratory of Com- spectralclusteringmethodsusuallycontaintwomainstages:
+puterNetworks,ShandongComputerScienceCenter(NationalSupercom-
+1) constructing similarity graphs from multi-view data; 2)
+puting Center in Jinan), Qilu University of Technology (Shandong
+Academy of Sciences), Jinan 250000, China. E-mail: xinwangliu@nudt. conductingthespectralclusteringonthesimilaritygraphsto
+edu.cn. obtainthefinalpartitionresults.Thepurposeofthefirststage
+(cid:1) EnZhuiswiththeSchoolofComputer,NationalUniversityofDefense
+istoexploretheneighborhoodcorrelationbetweendatasam-
+Technology,Changsha410073,China.E-mail:enzhu@nudt.edu.cn.
+ples.Duetodiversesourcesofdataacquisition,thefeatures
+Manuscript received 12 December 2021; revised 12 April 2022; accepted 2
+ofmulti-viewdataareofredundancy,correlation,anddiver-
+May2022.Dateofpublication5May2022;dateofcurrentversion1May
+2023. sity[34].Thus,howtoeffectivelyexploretheinformationof
+ThisworkwassupportedinpartbytheNationalScienceFoundationofChina multi-view data to constructthesimilaritygraphandboost
+underGrant62076228,andinpartbyNaturalScienceFoundationofShan-
+the clustering performance becomes a critical problem in
+dongProvinceunderGrantZR2021LZH001,andinpartbyNaturalScience
+multi-viewspectralclusteringtasks.Thesecondstagemainly
+FoundationofHubeiProvinceunderGrant2020CFB644,andinpartbythe
+OpeningFundofStateKeyLabforNovelSoftwareTechnology,NanjingUni- focuses on how to obtain more accurate discrete clustering
+versityunderGrantKFKT2021B24. resultsfromthepre-computedsimilaritygraphs.Forexam-
+Correspondingauthors:XinwangLiuandWeiZhang.)
+ple,Abhisheketal.[35]employedaco-regularizingstrategy
+RecommendedforacceptancebyL.Nie.
+DigitalObjectIdentifierno.10.1109/TKDE.2022.3172687 to capture the consensus underlying clustering structure of
+1041-4347©2022IEEE.Personaluseispermitted,butrepublication/redistributionrequiresIEEEpermission.
+Seeht_tps://www.ieee.org/publications/rights/index.htmlformoreinformation.
+Authorized licensed use limited to: SOUTHWEST JIAOTONG UNIVERSITY. Downloaded on November 25,2026 at 15:46:19 UTC from IEEE Xplore. Restrictions apply.
+========== PAGE 2 ==========
+6450 IEEETRANSACTIONSONKNOWLEDGEANDDATAENGINEERING,VOL.35,NO.6,JUNE2023
+multiple graphs under a spectral clustering framework. In resultsanddiscussions.InSection6,weprovideaconclusion
+[36], a self-weighted learning framework is designed to ofthispaper.
+obtain a shared graph from multiple pre-computed graphs
+withdiverseviewconfidence.UndertheLaplacianrankcon-
+2 RELATEDWORK
+straint,theclusteringresultscanbedirectlyobtainfromthe
+sharedgraphbydeterminingtheconnectedcomponentsofa Inthissection,wegiveabriefreviewofexistingmulti-view
+graph.Inthiswork,wemainlyfocusonthesecondstageto clustering methods which can be generally grouped into
+obtainamoreaccuratediscretepartitionmatrixfromsimilar- three categories, i.e., matrix factorization based ones [17],
+itygraphsforclustering. [19], [20], graph-based ones [21], [22], [23], [24], [26], [27],
+Although existing multi-view clustering methods can anddeeplearning-basedones[30],[31],[32].
+achieve promising performance, we observe that they still The matrix factorization-based methods factorize data
+suffer from two drawbacks. First, most of them employ a into a consensus representation to capture the complemen-
+two-step approach to obtain the discrete clustering results tary information among multiple views, then, obtain the
+from the pre-computed multi-view similarity graphs, clustering results upon the consensus representation. Liu
+including, spectral embedding and subsequent k-means. etal.[37]proposedamatrixfactorization-basedmulti-view
+Suchatwo-steppipelineleadstosub-optimalresultquality clustering method by seeking a factorization that provides
+dueto the information lossduringthe two-step procedure. compatible solutions across diverse views. Based on deep
+Second,theydonotjointlyutilizetheinformationofgraphs matrixfactorization[38],Zhaoetal.[20]progressivelyfactor-
+and embedding matrices to obtain the clustering results. izedthemulti-viewdataintoaconsensuslatentspacetocap-
+Consideringtheinnerproductofanembeddingmatrixisa turethecomplementaryinformationamongmultipleviews.
+low-rank approximation of similarity graph (discussed in Meanwhile,aLaplacianregularizationisintroducedtopre-
+Section 4.1), it contains partial clustering structure, but less servethelocalityofdatainthelatentspace.Consideringthe
+noise information of similarity graph. Thus, a combination data distribution in the learned subspace, Yang et al. [19]
+oftheinnerproductoftheembeddingmatrixandsimilarity proposed a tri-factorization-based non-negative matrix fac-
+graphcanprovidemoreaccurateclusteringresults. torizationmodeltolearndecompositionsinauniformdistri-
+To solve the above issues, we propose UOMvSC (short butiontoboosttheseparabilityofthelearnedrepresentation.
+for Unified One-step Multi-view Spectral Clustering), a Thedeeplearning-basedmethodsutilizethepowerfulpre-
+novel solution that integrates multiple spectral embedding sentationcapabilitiesofthe deepneuralnetworktoseekthe
+matrices and graphs into a unified graph from which the clustering results from multi-view data. In [31], a consistent
+clusteringresultsareobtainedinaone-stepmanner.Specifi- generativeadversarialnetworkisdesignedtolearnacommon
+cally, UOMvSC linearly combines multi-view embedding representationfrom incompletemulti-viewfor clustering. In
+matricesandgraphstoformulateaunifiedgraph,inwhich [32],multipledeepembeddingfeaturesarelearnedtocompre-
+the clusteringstructure isenhancedandthenoiseinforma- hensivelydepicteachimage.Then,ajointlearningframework
+tion is suppressed. Then, we directly obtain the clustering is proposed to simultaneously conduct feature embedding,
+resultsfromtheunifiedgraph. multi-viewinformationfusing,anddataclustering.In[30],a
+Thecontributionsaresummarizedasfollows, deepmulti-viewclusteringmethodwithacollaborativetrain-
+ingschemeisproposedtocapturetheconsensus-complemen-
+(cid:1) We propose UOMvSC to incorporate the spectral tary information of different views and collaboratively learn
+clusteringandk-meansintooneframeworktoobtain thefeaturepresentationandclusterassignments.
+a unified graph, in which the information of view- Thegraph-basedmethodslearnthedatasimilaritiesfrom
+specificgraphsandspectralembeddingmatricesare diverse views and capture the clustering results based on
+jointly exploited. As a result, the block-diagonal spectral clustering. The clustering performance of graph-
+structure of the similarity graph is enhanced, while based methods largely depends on the quality of learned
+theinaccuratesimilaritiesaresuppressed. similarity graphs and the effectiveness of approaches to
+(cid:1) We directly obtain the discrete clustering indicators obtain the clustering results. The self-representation [39]
+from the unified graph without other post-process- and adaptive neighbor graph learning [40] are two useful
+ing. The one-step scheme can reduce information approachestoconstructthesimilarityofdatasamples.Base
+lossandobtainbetterclusteringresults. on them, various methods are proposed to learn superior
+(cid:1) Tosolvetheresultantproblem,wepartiallyrelaxthe graphs from multi-view data for clustering. In [41], a sub-
+clustering indicators into continuous values to for- space segmentation-based method is proposed to learn a
+mulate an equivalent optimization problem and jointaffinitygraph frommultiple views for clustering with
+design an effective optimization algorithm to solve arankconstraintandadiversityregularization.Zhangetal.
+the resultant model. Extensive experiments on vari- [21] jointly learned the latent representation and subspace
+ous benchmark datasets are conducted to demon- representations,andfurthercombinedthelatentrepresenta-
+stratetheefficacyoftheproposedmethod. tionlearningprocesswithaneuralnetworktoimprovethe
+The rest of this paper is organized as follows. Section 2 generalization.In[42],theadaptiveneighborgraphlearning
+givesabriefreviewofthemostrelatedwork.InSection3,we manner is extended into a multi-view version to learn a
+present the preliminaries, including the formulations of Laplacianrankconstrainedgraphfrommulti-viewdatafor
+spectralclusteringandk-means.Thedetailsoftheproposed clustering. Another kind of method mainly focuses on
+methodanddesignedoptimizationalgorithmareintroduced studyinghowtolearnsuperiorclusteringresultsfromsome
+in Section 4. Section 5 provides a series of experimental pre-computed similarity graphs [43], [44], [45], [46]. The
+Authorized licensed use limited to: SOUTHWEST JIAOTONG UNIVERSITY. Downloaded on November 25,2026 at 15:46:19 UTC from IEEE Xplore. Restrictions apply.
+========== PAGE 3 ==========
+TANGETAL.:UNIFIEDONE-STEPMULTI-VIEWSPECTRALCLUSTERING 6451
+work in [43] fuses multiple graph structures to explore the where
+(
+underlyingconsensusdatageometricpropertyandlearnsa
+common Laplacian rank constrained graph for clustering. L (cid:2) ¼
+D(cid:5)
+1
+S;
+1
+Ratio(cid:5)cut
+: (6)
+In [44], the spectral embedding and spectral rotation are D(cid:5)2ðD(cid:5)SÞD(cid:5)2; Normalized(cid:5)cut
+integratedintoaunifiedlearningframeworktojointlylearn
+TheoptimalsolutionofHcanbeobtainedbytakingthe
+the embedding matrix and clustering indicators. Mean-
+eigenvectorscorrespondingtothesmallestkeigenvaluesof
+while, the anchor graph is utilized to further reduce the (cid:2)
+L. And the final discrete clustering results can be captured
+computationalcomplexity.
+by conducting spectral rotation or k-means on the spectral
+Existing multi-view clustering methods still suffer from
+embeddingmatrixH.
+two drawbacks. First, employing a two-step approach to
+obtainthediscreteclusteringresultsfromthepre-computed
+3.2 k-means
+multi-view similarity graphs would obtain sub-optimal
+clustering results. Second, the information of graphs and k-means clustering is a widely used method to obtain the
+embedding matrices are not jointly exploited in existing discrete clustering indicator matrix Y from the spectral
+multi-viewclusteringmethods.Toreduceinformationloss,
+embeddingmatrixH.Andtheprocesscanbeformulatedas,
+weproposeanovelmulti-viewspectralclusteringmethod.
+Xn Xk
+min y
+ic
+kh
+i
+(cid:5)m
+c
+k 2
+2
+3 PRELIMINARIES Y i¼1 c¼1
+3.1 SpectralClustering s:t: Y2f0;1gn(cid:4)k;y1¼1: (7)
+i
+a
+G
+n
+iv
+d
+e
+d
+n
+d
+a
+en
+si
+o
+n
+t
+g
+in
+le
+g
+-v
+th
+ie
+e
+w
+nu
+d
+m
+ata
+b
+s
+e
+e
+r
+t
+o
+X
+fs
+¼
+am
+½x
+p
+1;
+le
+.
+s
+..
+a
+;
+n
+x
+d
+n (cid:3)>
+fe
+2
+atu
+R
+r
+n
+e
+(cid:4)
+s
+d
+,w
+w
+e
+ith
+ca
+n
+n
+whereh
+i
+andm
+c
+aretheithsampleandcthclustercentroid
+of the spectral embedding matrix, respectively. Eq. (7) can
+constructaweightedundirectedgraphGðX;SÞ todepictthe
+berewrittenintomatrixfactorizationversionas[47],
+correlationofsamples.Thegoalofspectralclusteringistocut
+the graph into k unconnected sub-graphs C1;...;C k. There
+max TrððY>YÞ(cid:5)
+1
+2Y>HH>YðY>YÞ(cid:5)
+1
+2Þ
+aretwowidelyusedgraphcutmethods,including,Ratio-cut
+Y
+andNormalized-cut.Theycanbeformulatedasfollows, s:t: Y2f0;1gn(cid:4)k;y1¼1: (8)
+i
+RcutðC1;...;C k Þ¼
+Xk
+cutð j C C l ; j C
+(cid:2)
+l Þ (1) 4 THEPROPOSEDMETHOD
+l¼1 l Inthissection,wefirstintegratethespectralclusteringand
+Xk
+cutðC;C
+(cid:2)
+Þ k-meansintoaunifiedframework,inwhichtheinformation
+NcutðC1;...;C k Þ¼ volðC l Þ l ; (2) of similarity graph and low dimensional spectral embed-
+l¼1 l
+ding matrix can be jointly explored. Then, we extend the
+(cid:2) (cid:2)
+whereC ldenotesthecomplementpartofC l,cPutðC
+l
+;C
+l
+Þcuts single-viewclusteringframeworkintoamulti-viewversion.
+(cid:2)
+the connection between C l and C l, volðC l Þ P ¼ i2Cl d ii, d ii is Finally, we design an effective iteration algorithm for opti-
+thedegreeofsamplex icomputedasd ii ¼ n j¼1 s ij. mizingtheresultantproblem.
+P P
+be B re y w t r r i a t n te s n fo a r s m th in e g follo k l¼ w 1 i c n ut g ð jC C t l l j ; r C (cid:2) a lÞ ce in m to inim k l¼ iz 1 i y n y > l > l g L y y l f l o , r E m q u . l ( a 1 t ) io c n an , 4 G . i 1 ven A a U s n y i m fie m d et L r e ic ar a n n i d ng do F u ra b m ly e s w to o c r h k astic graph A x con-
+structedfromdataXwithadegreematrixD ¼I,thespec-
+x
+min TrððY>YÞ(cid:5) 1 2Y>LYðY>YÞ(cid:5) 1 2Þ tralclusteringinEq.(5)canbefurtherrewrittenas,
+Y
+s:t: Y2f0;1gn(cid:4)k;y i 1¼1: (3) m H in kA x (cid:5)HH>k 2 F s:t: H>H¼I k : (9)
+whereYisadiscreteclusteringindicatormatrix,L¼D(cid:5)S AsobservedinEq.(9),theinnerproductofaspectralembed-
+is the Laplacian matrix of graph S, D represents a degree dingmatrixHisalow-rankapproximationofthesimilarity
+matrix. graph A x. Thus, the inner product of spectral embedding
+SimilartotheRatio-cut,theNormalized-cutinEq.(2)can matrix can preserve partial clustering structure and filter
+berewrittenas, somenoiseinformationofthesimilaritygraph.Andacombi-
+nation of similarity graph and corresponding embedding
+min TrðD 1 2ðY>DYÞ(cid:5) 1 2Y>D(cid:5) 1 2LD(cid:5) 1 2YðY>DYÞ(cid:5) 1 2D 1 2Þ matrixenablestoprovidemoreaccurateclusteringresults.
+Y By replacing the similarity matrix S with the symmetric
+s:t: Y2f0;1gn(cid:4)k;y i 1¼1: (4) anddoublystochasticgraphA x,Eqs.(3)and(4)canbeboth
+rewrittenas,
+The problem in Eqs. (3) and (4) are hard to be opti-
+mized, since Y is discrete. A widely used manner is to max TrððY>YÞ(cid:5) 1 2Y>A YðY>YÞ(cid:5) 1 2Þ
+x
+relax the discrete Y into continuous values. In such a Y
+scheme,theproblemsinEqs.(3)and(4)canbothreformu- s:t: Y2f0;1gn(cid:4)k;y1¼1: (10)
+i
+latedintofollowingoptimizationform,
+min TrðH>L (cid:2) HÞ s:t: H>H¼I
+k
+; (5)
+eas
+S
+il
+i
+y
+nc
+in
+e
+t
+E
+eg
+q
+r
+s
+a
+.
+t
+(
+e
+10
+th
+)
+e
+a
+m
+nd
+in
+(8
+to
+)h
+a
+a
+u
+v
+n
+e
+ifi
+si
+e
+m
+d
+i
+f
+l
+r
+a
+a
+r
+m
+fo
+e
+r
+w
+m
+o
+u
+r
+l
+k
+at
+a
+i
+s
+o
+,
+ns,wecan
+H
+Authorized licensed use limited to: SOUTHWEST JIAOTONG UNIVERSITY. Downloaded on November 25,2026 at 15:46:19 UTC from IEEE Xplore. Restrictions apply.
+========== PAGE 4 ==========
+6452 IEEETRANSACTIONSONKNOWLEDGEANDDATAENGINEERING,VOL.35,NO.6,JUNE2023
+Proof. By taking the Singular Value Decomposition of A(cid:6),
+i,e.,A(cid:6) ¼U a SSSSSSS a U> a ,wecanseethat,
+TrðH(cid:6)>A(cid:6)FÞ
+¼TrðH(cid:6)>U SSSSSSS U>FÞ
+a a a
+¼TrðH(cid:6)>U SSSSSSS0:5SSSSSSS0:5 U>FÞ
+a a a a
+1
+(cid:7) ðkH(cid:6)>U SSSSSSS0:5 k 2 þkF>U SSSSSSS0:5 k 2 Þ
+2 a a F a a F
+1
+¼ ðTrðH(cid:6)>A(cid:6)H(cid:6)ÞþTrðF>A(cid:6)FÞÞ
+2
+(cid:2) (cid:3)
+Fig.1.ThesimilaritymatricesconstructedonMSRV1dataset.Forbetter 1 Xk
+visualization,thesimilaritiesarescaledinto½0;1(cid:3). (cid:7) 2 s i þTrðF>A(cid:6)FÞ ; (14)
+i¼1
+1 1
+max TrððY>YÞ(cid:5)2Y>A(cid:6)YðY>YÞ(cid:5)2Þ wheres
+i
+;i¼1;...;karethetopklargestsingularvalues
+Y
+of matrix A(cid:6). The equivalence of the inequation holds
+s:t: Y2f0;1gn(cid:4)k;y i 1¼1; whenH(cid:6) ¼F.AscanbePseenfromEq.(14),TrðH(cid:6)>A(cid:6)FÞ
+A(cid:6) ¼ð1(cid:5)(cid:2)ÞA x þ(cid:2)HH>: (11) is a lower-bound of 1 2 ð k i¼1 s iPþTrðF>A(cid:6)FÞÞ. Thus, we
+can utilize TrðH(cid:6) P >A(cid:6)FÞ(cid:5)0:5 k i¼1 s i to approximate
+w sa h ti e s r fi e n A g (cid:6) 0 is (cid:7) a (cid:2) u (cid:7) ni 1 fi . ed In g E ra q p . h ( , 11 (cid:2) ), is H a H c > om ca b n ina b t e io t n re c a o t e e f d fic a i s en a t m Tr a ð x F i > m A iz (cid:6)F in Þ g . S E i q n . ce (12) k i i ¼ s 1 c s o i n c c a e n ptu be all t y re e a q te u d iv a a s len a t c t o o n m sta a n xi t - ,
+denseconnectedgraph.Here,weadopttheadaptiveneigh- mize TrðH(cid:6)> 1 A(cid:6)FÞ with constraints H(cid:6)>H(cid:6) ¼I k and
+borgraphlearningapproach[40]tofurtherfiltersomeinac- F¼YðY>YÞ(cid:5)2. tu
+curate sample correction and construct a similarity graph
+A h.Afterwards,Eq.(11)canberewrittenas,
+AsobservedinEq.(13),theunifiedgraphA(cid:6) ¼ð1(cid:5)(cid:2)ÞA
+x
+þ(cid:2)A h wellencodestheinformationofsimilaritygraphand
+1 1 lowdimensionalspectralembeddingmatrix.
+max TrððY>YÞ(cid:5)2Y>A(cid:6)YðY>YÞ(cid:5)2Þ
+Y
+s:t: Y2f0;1gn(cid:4)k;y1¼1; 4.2 TheProposedMulti-ViewSpectralClustering
+i
+The samples are commonly described by multiple feature
+A(cid:6) ¼ð1(cid:5)(cid:2)ÞA x þ(cid:2)A h : (12) descriptors or captured from diverse sources. Considering
+this case, we extend above single-view framework into a
+AsseeninFig.1,A xisconstructedfromoriginalfeatures. multi-view version. Let fAð x vÞgV v¼1 be the view-specific sym-
+Thus, A x preserves the underlying clustering structure as metricanddoublystochasticgraphs,andfHðvÞgV v¼1 betheir
+wellasmixednoiseinformation.ThespectralembeddingH corresponding spectral embedding matrices. The similarity
+preservesthetopkprincipalcomponentsofA x.Asaresult, matrices fAð h vÞgV v¼1 can be also obtained from fHðvÞgV v¼1.
+thenoisesandsomeinformationontheclusteringstructure Then,weintegratethesegraphsintoaunifiedgraphwhich
+canbesomewhatfilteredout.Inthispaper,weintegrateA x canbeformulatedas,
+and A h into a unified similarity matrix to enhance the XV XV
+block-diagonal structure and suppress inaccurate similari- A(cid:6) ¼ð1(cid:5)(cid:2)Þ a AðvÞþ(cid:2) b AðvÞ
+tiestoobtainbetterclusteringresults. v x v h
+v¼1 v¼1
+Eq. (12) is hard to solve due to discrete constraint on XV XV
+H Y. (cid:6)> H H e (cid:6) re ¼ , w I k e a p n a d rti H al (cid:6) ly (cid:8) re Y l ð a Y x > Y YÞ i (cid:5) n 1 2 t . o A co n n d tin E u q o . u ( s 12 v ) al i u s es tr , a i n .e s . - , s:t: v¼1 a 2 v ¼1;a v (cid:9)0; v¼1 b 2 v ¼1;b v (cid:9)0: (15)
+ferred as,
+wherea vandb
+v
+aretheweightsofvthviewgraphandspec-
+max TrðH(cid:6)>A(cid:6)YðY>YÞ(cid:5) 1 2Þ tral embedding matrix, respectively. Considering that Av x
+Y;H(cid:6) andAv depictdifferentaspectsofthesamplecorrelationsof
+h
+s:t: H(cid:6)>H(cid:6) ¼I ;Y2f0;1gn(cid:4)k;y1¼1; vthview.WeassignAv andAv withdifferentviewweights,
+k i x h
+A(cid:6) ¼ð1(cid:5)(cid:2)ÞA x þ(cid:2)A h ; (13) i.e., a v, b v , to fully exploit the complementary information
+amongdiverseviews.
+Basedtheunifiedsimilaritygraph,wehave,
+In such a formulation, the problem can be easier solved
+by an iteration algorithm. In each iteration, Y can be 1
+updatedbytheapproachin[48],[49],[50],whileH(cid:6) canbe H
+m
+(cid:6);Y
+a
+;a
+x
+;b
+TrðH(cid:6)>A(cid:6)YðY>YÞ(cid:5)2Þ
+obtained by
+1
+performing Singular Value Decomposition on XV XV
+A(cid:6)YðY>YÞ(cid:5)2. Please refer Section 4.3 for detailed solutions. s:t: a 2 ¼1;a (cid:9)0; b 2 ¼1;b (cid:9)0;
+v v v v
+We further verify that solving Eq. (12) is equal to solving v¼1 v¼1
+Eq.(13)asfollows, Y2f0;1gn(cid:4)k;y1¼1;H(cid:6)>H(cid:6) ¼I ;
+i k
+Theorem 1. maximizing Eq. (12) is conceptually equivalent to
+XV XV
+F ma ¼ xi Y m ð i Y ze >Y T Þ(cid:5) rð 1 2 H . (cid:6)>A(cid:6)FÞ with constraints H(cid:6)>H(cid:6) ¼I k and A(cid:6) ¼ð1(cid:5)(cid:2)Þ v¼1 a v Að x vÞþ(cid:2) v¼1 b v Að h vÞ: (16)
+Authorized licensed use limited to: SOUTHWEST JIAOTONG UNIVERSITY. Downloaded on November 25,2026 at 15:46:19 UTC from IEEE Xplore. Restrictions apply.
+========== PAGE 5 ==========
+TANGETAL.:UNIFIEDONE-STEPMULTI-VIEWSPECTRALCLUSTERING 6453
+Eq. (16) integrates the spectral clustering and k-means max TrðH(cid:6)>MÞ s:t: H(cid:6)>H(cid:6) ¼I k : (23)
+H(cid:6)
+into a unified framework, in which the information of the
+spectral embedding matrices and similarity graphs are
+jointly explored to generate the clustering results. Besides, AccordingtotheTheoremin[51],theoptimalsolutionof
+The clustering indicator matrix can be directly obtained H(cid:6)inEq.(23)canbeobtainedas,
+fromtheunfiedgraphwithoutotherpost-processing.
+H(cid:6) ¼U
+m
+V>
+m
+; (24)
+4.3 Optimization
+whereU mandV maretherightandleftpartsoftheSingular
+In this part, we design an effective iteration algorithm for
+ValueDecompositionofmatrixM,respectively.
+optimizingtheresultantprobleminEq.(16).Byemploying Updateaaaaaaa:whenvariablesY;H(cid:6);bbbbbbbinEq.(16)arefixed,we
+analternativeoptimizationstrategy,Eq.(16)canbedivided
+have,
+into four sub-problems including, Y sub-problem, H(cid:6) sub-
+problem,aaaaaaasub-problemandbbbbbbbsub-problem.
+max
+XV
+a h s:t:
+XV
+a 2 ¼1;a (cid:9)0: (25)
+Update Y: when variables H(cid:6);aaaaaaa;bbbbbbb are fixed, the problem a v v v v
+v¼1 v¼1
+inEq.(16)canberewrittenas,
+1
+where h ¼TrðH(cid:6)>AðvÞYðY>YÞ(cid:5)2Þ, the closed-form solution
+1 v x
+max TrðH(cid:6)>A(cid:6)YðY>YÞ(cid:5)2Þ ofa vcanbeformulatedas,
+Y
+s:t: Y2f0;1gn(cid:4)k;y i 1¼1: (17) a v ¼qffi P ffiffiffi h ffiffiffivffiffiffiffiffiffiffiffiffiffi: (26)
+V h2
+Eq.(17)isequaltothefollowingoptimizationproblem, v¼1 v
+1
+Updatebbbbbbb:whenvariablesY;H(cid:6);aaaaaaainEq.(16)arefixed,we
+max TrððYðY>YÞ(cid:5)2Þ>ðA(cid:6)>H(cid:6)ÞÞ
+have,
+Y
+s:t: Y2f0;1gn(cid:4)k;y1¼1: (18) XV XV
+i max b g s:t: b2 ¼1;b (cid:9)0: (27)
+b v v v v
+v¼1 v¼1
+TakingG¼A(cid:6)>H(cid:6)toEq.(18),theformulationofEq.(18) where g ¼TrðH(cid:6)>AðvÞYðY>YÞ(cid:5) 1 2Þ, the closed-form solution
+canbetransformedas, v h
+ofb canbesimilarlyupdatedas,
+v
+1
+m Y ax ¼ T X r k ðð P Yð p n i Y ¼ffi > 1ffiffi Y ffi y ffiffiiffi Þ cffiffi (cid:5) g ffii 2 c Þ>GÞ b v ¼qffi P ffiffiffi g ffiffi V v ffiv ¼ ffiffiffi 1 ffiffi g ffiffiffi 2 v ffiffi: (28)
+c¼1 y> c y c We summarized the whole procedure for solving the
+s:t: Y2f0;1gn(cid:4)k;y1¼1: (19) probleminEq.(16)inAlgorithm1.IneachiterationofAlgo-
+i
+rithm 1, we only need to update Y once via Eq. (21) rather
+pffiffiffiffiffiffiffiffiffiffi than multiple times with another iteration process as [48],
+AsgiveninEq.(19), y> c y c involvesallrowsofY.Thus, [49],[50].
+we tend to sequentially solve Y row by row. Assume we
+(cid:2)
+havecapturedtheoptimalsolutionofEq.(19)asY,weonly 4.4 AlgorithmAnalysis
+need to explore the increment of objective function values
+4.4.1 GraphConstruction
+inEq.(19),wheny changesfrom0to1.Theincrementcan
+ic
+Weadoptaadaptivegraphlearningmethod[40]tocompute
+beformulatedas[49],
+P P
+the similarity matrices. Given multi-view data
+fXðvÞgV
+v¼1,
+d ic ¼ n j¼p1ffi y y ffiffi > jffifficffi y g ffiffiffijfficffi þ ffiffi þ ffiffiffi ð ffiffi g 1 ffiffiiffic (cid:5) ffiffi ð ffi 1 ffiffi y ffiffi (cid:5) ffiffiffi Þ ffiffi y ic Þ (cid:5) n j¼p1ffi y y ffiffi > jffifficffi y g ffiffiffijfficffi (cid:5) ffiffi (cid:5) ffiffiffi y ffiffi g ffiffiiffic y ic : (20) X vi ð e vÞ w 2 f R ea dv t (cid:4) u n r , es w , h s e a r m e p d l v e , s n a , n a d nd to V ta d l e v n i o ew te s t , h r e es n p u e m ct b iv er e s ly o . f T v h th e
+c c ic c c ic adaptivegraphlearningmethodcanbeformulatedas,
+Afterwards,ithrowofYcanbeobtainedas, Xn Xn
+y ic ¼< arg c m 2½ a 1; x k(cid:3) d ic >; (21)
+m
+A ð x
+i
+v
+n
+Þ i¼1 j¼1
+kxð
+i
+vÞ(cid:5)
+Xn
+xð
+j
+vÞk 2
+2
+Að
+x
+v
+i
+Þ
+j
+þgAð
+x
+v
+i
+Þ
+j
+2
+(29)
+where < : > denotes 1 if the argument is true or 0 s:t: 0(cid:7)Að x v i Þ j (cid:7)1; Að x v i Þ j ¼1;
+otherwise.
+i¼1
+Update H(cid:6): when variables Y;aaaaaaa;bbbbbbb are fixed, the problem where xðvÞ and xðvÞ are the ith and jth samples of vth view,
+i j
+inEq.(16)canberewrittenas, AðvÞ istheði;jÞthelementofvthviewsimilaritymatrixAðvÞ.
+xij x
+Afterward,wecalculatethespectralembeddingHðvÞofAðvÞ,
+1 x
+max TrðH(cid:6)>A(cid:6)YðY>YÞ(cid:5)2Þ anduseHðvÞtoconstructsimilaritymatrixAðvÞ
+viaEq.(29).
+H(cid:6) h
+s:t: H(cid:6)>H(cid:6) ¼I k : (22) 4.4.2 InitializationofH(cid:6)andY
+1
+Taking M¼A(cid:6)YðY>YÞ(cid:5)2 to Eq. (22), the formulation of In our experiment, we concatenate the features of multi-
+Eq.(22)canberewrittenas, viewdatafirst.Then,weconstructasimilaritymatrixS cvia
+Authorized licensed use limited to: SOUTHWEST JIAOTONG UNIVERSITY. Downloaded on November 25,2026 at 15:46:19 UTC from IEEE Xplore. Restrictions apply.
+========== PAGE 6 ==========
+6454 IEEETRANSACTIONSONKNOWLEDGEANDDATAENGINEERING,VOL.35,NO.6,JUNE2023
+adaptiveneighborgraphlearning[40].TheH(cid:6) isinitialized methylation,2,000dimensionsgeneexpression,333dimen-
+as the spectral embedding of S c. Finally, we perform sions microRNA expression, and 209 dimensions reverse-
+k-meansclusteringonH(cid:6)toobtaindiscreteclusteringparti- phaseproteinarrayexpressionfeaturesareextracted.
+tionswhichareusedtoinitializematrixY. 100leaves2: This set contains 1,600 samples of 100 plant
+species. Shape descriptor, texture histogram, and fine-scale
+marginareextractedtodepicteachsample.
+4.4.3 ComputationalComplexity
+ORL:3 It consists of 400 face recognition images from 40
+Themaincomplexityoftheproposedmethodliesinsolving
+different persons. For each image, three types of features,
+Y,H(cid:6).ForupdatingY,itcostsOðnkÞineachiteration,where
+including, 4,096 dimension intensity, 3,304 dimension LBP,
+n and k are the number of samples and clusters, respec-
+and6,750dimensionGaborfeaturesareextracted.
+tively. For updating H(cid:6), it costs Oðnk2Þ to solve singlur handwritten4: It consists of 2,000 handwritten digital
+value decomposion in each iteration. For computing V
+imagesof0to9.Eachsampleisrepresentedintermsofsix
+views similarity graphs fAð x vÞgV v¼1 and embedding matrices different feature sets, i.e., 76 dimensions FOU, 216 dimen-
+fHðvÞgV
+v¼1, it cost
+OðVn2Þ
+and
+OðVn2kÞ,
+respectively. There-
+sions FAC, 64 dimensions KAR, 240 dimensions Pix, 47
+fore, the total complexity of Algorithm 1 is
+Oðnktþnk2tþ
+dimensionsZER,andsixdimensionsMOR.
+Vn2þVn2kÞ,wheretrepresentsthenumberofiterations.
+sence-15[53]:Itconsistsof4,485sceneimagesof15classes
+with both indoor and outdoor environments. For each
+Algorithm 1. Unified One-Step Multi-View Spectral
+image,the 20 dimensions PHOG, 59 dimensions GIST, and
+Clustering 40dimensionsLBPfeaturesareadopted.
+Input: Multi-view data fXðvÞgV v¼1, parameter (cid:2), clustering
+numberk; 5.2 ComparedMethods
+Output:ClusteringresultsY;
+To validate the superiority of our method, we compare it
+1: ComputesimilaritygraphsfAð
+x
+vÞgV v¼1andfA
+h
+ðvÞgV v¼1;
+with12methods.Thesemethodsarelistedasfollows:
+2:
+Initializet¼1,Y,H(cid:6),(cid:3)¼10(cid:5)6
+;
+CoReg[35]:Co-regularizedmulti-viewspectralclustering.
+3: whilenotconvergeddo
+AASC[54]:Affinityaggregationforspectralclustering.
+4: UpdatevariableaaaaaaaviaEq.(26);
+RMSC [55]: Robust multi-view spectral clustering via
+5: UpdatevariablebbbbbbbviaEq.(28);
+6: UpdateUnifiedgraphA(cid:6)viaEq.(15); low-rankandsparsedecomposition.
+7: UpdatevariableH(cid:6)viaEq.(24); MVGL[56]:GraphLearningforMultiviewClustering.
+WMSC [57]: Weighted multi-view spectral clustering
+8: UpdatevariableYviaEq.(21);
+9: Checkconvergenceconditiont(cid:9)2andjobjðt(cid:5)1Þ(cid:5)objðtÞj < (cid:3); basedonspectralperturbation.
+objðtÞ
+10: t¼tþ1; AWP[58]:MultiviewClusteringviaAdaptivelyWeighted
+11: end Procrustes.
+12: returnclusteringresultsY; MCGC[59]:Multiviewconsensusgraphclustering.
+GMC[24]:Graph-basedmulti-viewclustering.
+SMSC[60]:Multi-viewspectralclusteringviaintegrating
+nonnegativeembeddingandspectralembedding.
+4.4.4 ConvergenceProperty
+CGD [61]: Multi-View Clustering via Cross-View Graph
+Theoreticallyprovingthewholeconvergenceofthemethod Diffusion.
+is not easy. Fortunately, each sub-problem can obtain a OPMC [62]: One-pass Multi-view Clustering for Large-
+locally optimal solution in each iteration and convergence scaleData.
+well. At the same time, the proposed method is upper CDMGC[63]:MeasuringDiversityinGraphLearning:A
+boundedbythesumoftheklargesteigenvaluesoftheuni-
+UnifiedFrameworkforStructuredMulti-viewClustering.
+fied graph A(cid:6). Therefore, the proposed method convergen-
+ces.Besides,theproposedmethodconvergeswellinreality,
+5.3 ExperimentalSettings
+whichwillbeverifiedinthenextsection.
+Inourexperiments,wefirstscaleeachfeatureofthemulti-
+view data into range ½0;1(cid:3), then generate multiple graphs
+5 EXPERIMENTS
+for all methods via the adaptive neighbor graph learning
+5.1 Datasets method[40].Thenumberofnearestneighborsoftheadap-
+tiveneighborgraphlearningmethodandthatofothercom-
+We evaluate the proposed method on six widely used
+pared methods are set to 15 for all datasets. For the
+multi-view datasets. The details of the multi-view datasets
+proposed method, we search parameter(cid:2) in rang ½0:0:05:
+areasfollows,
+MSRCV11: It consists of 210 scene recognition images 1(cid:3) with a grid search scheme. The parameters of the com-
+pared methods are tuned in the ranges as suggestions in
+belonging to seven classes. Each image is represented by
+their papers. For each compared method, we repeat each
+five different feature sets, i.e., 256 dimensions LBP, 100
+experiment20timestosuppresstheimpactsoftherandom
+dimensions HOG, 512 dimensions GIST, 1302 dimensions
+initialization in k-means and report average results and
+CENTRIST,and210dimensionsSIFT.
+LGG[52]:Itisacancerdatasetthatconsistsof267samples
+of 3 classes. For each sample, the 2,000 dimension DNA 2.https://archive.ics.uci.edu/ml/datasets/One-
+hundredþplantþspeciesþleavesþdataþset
+3.http://www.uk.research.att.com/facedatabase.html
+1.https://www.microsoft.com/en-us/research/project/ 4.https://archive.ics.uci.edu/ml/datasets/Multiple+Features
+Authorized licensed use limited to: SOUTHWEST JIAOTONG UNIVERSITY. Downloaded on November 25,2026 at 15:46:19 UTC from IEEE Xplore. Restrictions apply.
+========== PAGE 7 ==========
+TANGETAL.:UNIFIEDONE-STEPMULTI-VIEWSPECTRALCLUSTERING 6455
+TABLE1
+ClusteringPerformanceonSixMulti-ViewDatasets
+Datasets Methods F-score Precision Recall NMI AR ACC Purity
+CoReg 0.7502(cid:10)0.0083 0.7467(cid:10)0.0111 0.7538(cid:10)0.0061 0.7491(cid:10)0.0055 0.7098(cid:10)0.0099 0.8533(cid:10)0.0078 0.8533(cid:10)0.0078
+AASC 0.6918(cid:10)0.0049 0.6605(cid:10)0.0053 0.7262(cid:10)0.0045 0.7214(cid:10)0.0036 0.6394(cid:10)0.0058 0.7586(cid:10)0.0027 0.8062(cid:10)0.0027
+RMSC 0.6881(cid:10)0.0057 0.6636(cid:10)0.0048 0.7144(cid:10)0.0067 0.7108(cid:10)0.0003 0.6357(cid:10)0.0066 0.7712(cid:10)0.0011 0.8062(cid:10)0.0035
+MVGL 0.7405(cid:10)0.0000 0.6856(cid:10)0.0000 0.8049(cid:10)0.0000 0.7832(cid:10)0.0000 0.6947(cid:10)0.0000 0.8190(cid:10)0.0000 0.8190(cid:10)0.0000
+WMSC 0.7026(cid:10)0.0005 0.6810(cid:10)0.0011 0.7257(cid:10)0.0003 0.7224(cid:10)0.0004 0.6529(cid:10)0.0006 0.7888(cid:10)0.0023 0.8095(cid:10)0.0000
+AWP 0.7937(cid:10)0.0000 0.7675(cid:10)0.0000 0.8217(cid:10)0.0000 0.7953(cid:10)0.0000 0.7591(cid:10)0.0000 0.8810(cid:10)0.0000 0.8810(cid:10)0.0000
+MSRV1
+MCGC 0.7068(cid:10)0.0000 0.6660(cid:10)0.0000 0.7530(cid:10)0.0000 0.7350(cid:10)0.0000 0.6562(cid:10)0.0000 0.7857(cid:10)0.0000 0.8048(cid:10)0.0000
+GMC 0.7240(cid:10)0.0000 0.6672(cid:10)0.0000 0.7915(cid:10)0.0000 0.7733(cid:10)0.0000 0.6751(cid:10)0.0000 0.7571(cid:10)0.0000 0.8095(cid:10)0.0000
+SMSC 0.7373(cid:10)0.0000 0.7292(cid:10)0.0000 0.7455(cid:10)0.0000 0.7466(cid:10)0.0000 0.6944(cid:10)0.0000 0.8333(cid:10)0.0000 0.8333(cid:10)0.0000
+CGD 0.6827(cid:10)0.0002 0.6586(cid:10)0.0008 0.7085(cid:10)0.0008 0.7068(cid:10)0.0004 0.6293(cid:10)0.0002 0.7710(cid:10)0.0021 0.8000(cid:10)0.0000
+OPMC 0.7563(cid:10)0.0000 0.7441(cid:10)0.0000 0.7688(cid:10)0.0000 0.7599(cid:10)0.0000 0.7162(cid:10)0.0000 0.8714(cid:10)0.0000 0.8714(cid:10)0.0000
+CDMGC 0.7127(cid:10)0.0000 0.6554(cid:10)0.0000 0.7931(cid:10)0.0000 0.7622(cid:10)0.0000 0.6609(cid:10)0.0000 0.7810(cid:10)0.0000 0.8048(cid:10)0.0000
+Ours 0.8252(cid:10)0.0000 0.8189(cid:10)0.0000 0.8315(cid:10)0.0000 0.8226(cid:10)0.0000 0.7967(cid:10)0.0000 0.9095(cid:10)0.0000 0.9095(cid:10)0.0000
+CoReg 0.7471(cid:10)0.0000 0.7663(cid:10)0.0000 0.7288(cid:10)0.0000 0.6462(cid:10)0.0000 0.5968(cid:10)0.0000 0.8614(cid:10)0.0000 0.8614(cid:10)0.0000
+AASC 0.8857(cid:10)0.0000 0.8627(cid:10)0.0000 0.9100(cid:10)0.0000 0.7892(cid:10)0.0000 0.8119(cid:10)0.0000 0.9401(cid:10)0.0000 0.9401(cid:10)0.0000
+RMSC 0.9040(cid:10)0.0000 0.8919(cid:10)0.0000 0.9164(cid:10)0.0000 0.8207(cid:10)0.0000 0.8433(cid:10)0.0000 0.9513(cid:10)0.0000 0.9513(cid:10)0.0000
+MVGL 0.8150(cid:10)0.0000 0.7630(cid:10)0.0000 0.8746(cid:10)0.0000 0.7148(cid:10)0.0000 0.6873(cid:10)0.0000 0.8951(cid:10)0.0000 0.8951(cid:10)0.0000
+WMSC 0.8779(cid:10)0.0000 0.9073(cid:10)0.0000 0.8504(cid:10)0.0000 0.7823(cid:10)0.0000 0.8063(cid:10)0.0000 0.9363(cid:10)0.0000 0.9363(cid:10)0.0000
+AWP 0.4954(cid:10)0.0000 0.5018(cid:10)0.0000 0.4891(cid:10)0.0000 0.2037(cid:10)0.0000 0.1896(cid:10)0.0000 0.5880(cid:10)0.0000 0.5993(cid:10)0.0000
+LGG
+MCGC 0.7027(cid:10)0.0000 0.6368(cid:10)0.0000 0.9841(cid:10)0.0000 0.6073(cid:10)0.0000 0.4181(cid:10)0.0000 0.7640(cid:10)0.0000 0.7640(cid:10)0.0000
+GMC 0.8418(cid:10)0.0000 0.7994(cid:10)0.0000 0.8890(cid:10)0.0000 0.7379(cid:10)0.0000 0.7352(cid:10)0.0000 0.9139(cid:10)0.0000 0.9139(cid:10)0.0000
+SMSC 0.8315(cid:10)0.0000 0.8683(cid:10)0.0000 0.7977(cid:10)0.0000 0.6916(cid:10)0.0000 0.7342(cid:10)0.0000 0.8951(cid:10)0.0000 0.8951(cid:10)0.0000
+CGD 0.8690(cid:10)0.0000 0.8961(cid:10)0.0000 0.8435(cid:10)0.0000 0.7780(cid:10)0.0000 0.7918(cid:10)0.0000 0.9326(cid:10)0.0000 0.9326(cid:10)0.0000
+OPMC 0.7625(cid:10)0.0000 0.7412(cid:10)0.0000 0.7852(cid:10)0.0000 0.6087(cid:10)0.0000 0.6086(cid:10)0.0000 0.8614(cid:10)0.0000 0.8614(cid:10)0.0000
+CDMGC 0.8313(cid:10)0.0000 0.8220(cid:10)0.0000 0.8650(cid:10)0.0000 0.7015(cid:10)0.0000 0.7250(cid:10)0.0000 0.8989(cid:10)0.0000 0.8989(cid:10)0.0000
+Ours 0.9270(cid:10)0.0000 0.9387(cid:10)0.0000 0.9207(cid:10)0.0000 0.8666(cid:10)0.0000 0.8823(cid:10)0.0000 0.9625(cid:10)0.0000 0.9625(cid:10)0.0000
+CoReg 0.9347(cid:10)0.0103 0.9023(cid:10)0.0146 0.9710(cid:10)0.0054 0.9861(cid:10)0.0024 0.9341(cid:10)0.0104 0.9387(cid:10)0.0133 0.9509(cid:10)0.0077
+AASC 0.8024(cid:10)0.0661 0.6989(cid:10)0.0938 0.9506(cid:10)0.0083 0.9730(cid:10)0.0054 0.8002(cid:10)0.0670 0.8999(cid:10)0.0186 0.9228(cid:10)0.0133
+RMSC 0.9459(cid:10)0.0127 0.9249(cid:10)0.0219 0.9681(cid:10)0.0043 0.9867(cid:10)0.0018 0.9453(cid:10)0.0128 0.9588(cid:10)0.0080 0.9672(cid:10)0.0059
+MVGL 0.9573(cid:10)0.0000 0.9464(cid:10)0.0000 0.9685(cid:10)0.0000 0.9879(cid:10)0.0000 0.9569(cid:10)0.0000 0.9706(cid:10)0.0000 0.9744(cid:10)0.0000
+WMSC 0.9505(cid:10)0.0061 0.9250(cid:10)0.0100 0.9775(cid:10)0.0038 0.9895(cid:10)0.0011 0.9500(cid:10)0.0062 0.9556(cid:10)0.0065 0.9634(cid:10)0.0047
+AWP 0.8582(cid:10)0.0000 0.7727(cid:10)0.0000 0.9650(cid:10)0.0000 0.9707(cid:10)0.0000 0.8567(cid:10)0.0000 0.8625(cid:10)0.0000 0.8669(cid:10)0.0000
+100leaves
+MCGC 0.9589(cid:10)0.0000 0.9502(cid:10)0.0000 0.9677(cid:10)0.0000 0.9872(cid:10)0.0000 0.9585(cid:10)0.0000 0.9725(cid:10)0.0000 0.9763(cid:10)0.0000
+GMC 0.9755(cid:10)0.0000 0.9660(cid:10)0.0000 0.9852(cid:10)0.0000 0.9945(cid:10)0.0000 0.9753(cid:10)0.0000 0.9788(cid:10)0.0000 0.9838(cid:10)0.0000
+SMSC 0.9743(cid:10)0.0000 0.9696(cid:10)0.0000 0.9790(cid:10)0.0000 0.9916(cid:10)0.0000 0.9740(cid:10)0.0000 0.9812(cid:10)0.0000 0.9856(cid:10)0.0000
+CGD 0.9533(cid:10)0.0088 0.9354(cid:10)0.0140 0.9720(cid:10)0.0045 0.9885(cid:10)0.0018 0.9528(cid:10)0.0089 0.9627(cid:10)0.0083 0.9690(cid:10)0.0068
+OPMC 0.6736(cid:10)0.0000 0.5387(cid:10)0.0000 0.8988(cid:10)0.0000 0.9270(cid:10)0.0000 0.6698(cid:10)0.0000 0.7106(cid:10)0.0000 0.7331(cid:10)0.0000
+CDMGC 0.9816(cid:10)0.0000 0.9738(cid:10)0.0000 0.9897(cid:10)0.0000 0.9957(cid:10)0.0000 0.9815(cid:10)0.0000 0.9825(cid:10)0.0000 0.9875(cid:10)0.0000
+Ours 0.9886(cid:10)0.0000 0.9880(cid:10)0.0000 0.9892(cid:10)0.0000 0.9960(cid:10)0.0000 0.9885(cid:10)0.0000 0.9944(cid:10)0.0000 0.9944(cid:10)0.0000
+CoReg 0.7236(cid:10)0.0206 0.6731(cid:10)0.0288 0.7828(cid:10)0.0142 0.9033(cid:10)0.0063 0.7167(cid:10)0.0212 0.7933(cid:10)0.0162 0.8241(cid:10)0.0106
+AASC 0.5862(cid:10)0.0399 0.4875(cid:10)0.0498 0.7385(cid:10)0.0241 0.8704(cid:10)0.0121 0.5746(cid:10)0.0414 0.7161(cid:10)0.0245 0.7707(cid:10)0.0200
+RMSC 0.7312(cid:10)0.0226 0.7062(cid:10)0.0189 0.7774(cid:10)0.0200 0.8997(cid:10)0.0071 0.7247(cid:10)0.0232 0.8075(cid:10)0.0194 0.8411(cid:10)0.0133
+MVGL 0.3023(cid:10)0.0000 0.1883(cid:10)0.0000 0.7661(cid:10)0.0000 0.8295(cid:10)0.0000 0.2761(cid:10)0.0000 0.6325(cid:10)0.0000 0.6975(cid:10)0.0000
+WMSC 0.7037(cid:10)0.0215 0.6490(cid:10)0.0286 0.7690(cid:10)0.0161 0.8968(cid:10)0.0067 0.6963(cid:10)0.0222 0.7909(cid:10)0.0135 0.8227(cid:10)0.0127
+AWP 0.6312(cid:10)0.0000 0.5283(cid:10)0.0000 0.7839(cid:10)0.0000 0.8728(cid:10)0.0000 0.6210(cid:10)0.0000 0.7050(cid:10)0.0000 0.7125(cid:10)0.0000
+ORL
+MCGC 0.5319(cid:10)0.0002 0.4507(cid:10)0.0003 0.7478(cid:10)0.0000 0.8346(cid:10)0.0000 0.5191(cid:10)0.0002 0.6950(cid:10)0.0000 0.7300(cid:10)0.0000
+GMC 0.3840(cid:10)0.0000 0.2519(cid:10)0.0000 0.8078(cid:10)0.0000 0.8628(cid:10)0.0000 0.3621(cid:10)0.0000 0.6400(cid:10)0.0000 0.7225(cid:10)0.0000
+SMSC 0.7006(cid:10)0.0000 0.6333(cid:10)0.0000 0.7839(cid:10)0.0000 0.8998(cid:10)0.0000 0.6929(cid:10)0.0000 0.7750(cid:10)0.0000 0.8175(cid:10)0.0000
+CGD 0.6962(cid:10)0.0178 0.6372(cid:10)0.0242 0.7676(cid:10)0.0140 0.8947(cid:10)0.0058 0.6885(cid:10)0.0184 0.7690(cid:10)0.0161 0.8099(cid:10)0.0137
+OPMC 0.4802(cid:10)0.0000 0.4169(cid:10)0.0000 0.5661(cid:10)0.0000 0.7948(cid:10)0.0000 0.4663(cid:10)0.0000 0.6225(cid:10)0.0000 0.6575(cid:10)0.0000
+CDMGC 0.3401(cid:10)0.0000 0.2160(cid:10)0.0000 0.8106(cid:10)0.0000 0.8530(cid:10)0.0000 0.3159(cid:10)0.0000 0.6425(cid:10)0.0000 0.7250(cid:10)0.0000
+Ours 0.7984(cid:10)0.0000 0.7677(cid:10)0.0000 0.8317(cid:10)0.0000 0.9259(cid:10)0.0000 0.7936(cid:10)0.0000 0.8575(cid:10)0.0000 0.8800(cid:10)0.0000
+CoReg 0.9606(cid:10)0.0000 0.9603(cid:10)0.0000 0.9609(cid:10)0.0000 0.9535(cid:10)0.0000 0.9562(cid:10)0.0000 0.9800(cid:10)0.0000 0.9800(cid:10)0.0000
+AASC 0.8507(cid:10)0.0002 0.8382(cid:10)0.0001 0.8635(cid:10)0.0004 0.8838(cid:10)0.0002 0.8339(cid:10)0.0002 0.8770(cid:10)0.0003 0.8770(cid:10)0.0003
+RMSC 0.3751(cid:10)0.0196 0.2466(cid:10)0.0177 0.7865(cid:10)0.0052 0.6449(cid:10)0.0177 0.2634(cid:10)0.0254 0.4589(cid:10)0.0135 0.5503(cid:10)0.0220
+MVGL 0.8507(cid:10)0.0000 0.7927(cid:10)0.0000 0.9179(cid:10)0.0000 0.9080(cid:10)0.0000 0.8328(cid:10)0.0000 0.8520(cid:10)0.0000 0.8820(cid:10)0.0000
+WMSC 0.8126(cid:10)0.0003 0.8031(cid:10)0.0003 0.8222(cid:10)0.0003 0.8565(cid:10)0.0003 0.7916(cid:10)0.0003 0.8460(cid:10)0.0002 0.8460(cid:10)0.0002
+handwritten
+AWP 0.9550(cid:10)0.0000 0.9548(cid:10)0.0000 0.9552(cid:10)0.0000 0.9472(cid:10)0.0000 0.9500(cid:10)0.0000 0.9770(cid:10)0.0000 0.9770(cid:10)0.0000
+MCGC 0.9477(cid:10)0.0000 0.9473(cid:10)0.0000 0.9480(cid:10)0.0000 0.9362(cid:10)0.0000 0.9419(cid:10)0.0000 0.9735(cid:10)0.0000 0.9735(cid:10)0.0000
+GMC 0.8715(cid:10)0.0000 0.8308(cid:10)0.0000 0.9164(cid:10)0.0000 0.9110(cid:10)0.0000 0.8565(cid:10)0.0000 0.8840(cid:10)0.0000 0.8840(cid:10)0.0000
+SMSC 0.8474(cid:10)0.0000 0.8347(cid:10)0.0000 0.8605(cid:10)0.0000 0.8802(cid:10)0.0000 0.8302(cid:10)0.0000 0.8715(cid:10)0.0000 0.8715(cid:10)0.0000
+CGD 0.8204(cid:10)0.0000 0.7756(cid:10)0.0000 0.8708(cid:10)0.0000 0.8664(cid:10)0.0000 0.7993(cid:10)0.0000 0.8210(cid:10)0.0000 0.8640(cid:10)0.0000
+Authorized licensed use limited to: SOUTHWEST JIAOTONG UNIVERSITY. Downloaded on November 25,2026 at 15:46:19 UTC from IEEE Xplore. Restrictions apply.
+========== PAGE 8 ==========
+6456 IEEETRANSACTIONSONKNOWLEDGEANDDATAENGINEERING,VOL.35,NO.6,JUNE2023
+TABLE1
+(Continued)
+Datasets Methods F-score Precision Recall NMI AR ACC Purity
+OPMC 0.7566(cid:10)0.0000 0.7180(cid:10)0.0000 0.7995(cid:10)0.0000 0.7913(cid:10)0.0000 0.7280(cid:10)0.0000 0.8045(cid:10)0.0000 0.8110(cid:10)0.0000
+CDMGC 0.8563(cid:10)0.0000 0.7978(cid:10)0.0000 0.9244(cid:10)0.0000 0.9168(cid:10)0.0000 0.8391(cid:10)0.0000 0.8540(cid:10)0.0000 0.8850(cid:10)0.0000
+Ours 0.9610(cid:10)0.0000 0.9602(cid:10)0.0000 0.9619(cid:10)0.0000 0.9558(cid:10)0.0000 0.9567(cid:10)0.0000 0.9805(cid:10)0.0000 0.9805(cid:10)0.0000
+CoReg 0.3292(cid:10)0.0041 0.3168(cid:10)0.0051 0.3433(cid:10)0.0049 0.4643(cid:10)0.0050 0.2773(cid:10)0.0045 0.4409(cid:10)0.0115 0.4910(cid:10)0.0090
+AASC 0.3380(cid:10)0.0045 0.2839(cid:10)0.0057 0.4175(cid:10)0.0039 0.4786(cid:10)0.0030 0.2786(cid:10)0.0053 0.4544(cid:10)0.0118 0.4976(cid:10)0.0129
+RMSC 0.3305(cid:10)0.0038 0.3248(cid:10)0.0032 0.6447(cid:10)0.0451 0.4636(cid:10)0.0056 0.2799(cid:10)0.0040 0.4459(cid:10)0.0051 0.4966(cid:10)0.0066
+MVGL 0.2104(cid:10)0.0000 0.1246(cid:10)0.0000 0.6762(cid:10)0.0000 0.3658(cid:10)0.0000 0.1060(cid:10)0.0000 0.2849(cid:10)0.0000 0.2981(cid:10)0.0000
+WMSC 0.3517(cid:10)0.0036 0.3317(cid:10)0.0032 0.3743(cid:10)0.0070 0.5001(cid:10)0.0024 0.3004(cid:10)0.0037 0.4520(cid:10)0.0072 0.5298(cid:10)0.0092
+AWP 0.3239(cid:10)0.0000 0.2960(cid:10)0.0000 0.3577(cid:10)0.0000 0.4545(cid:10)0.0000 0.2686(cid:10)0.0000 0.4334(cid:10)0.0000 0.4821(cid:10)0.0000
+scene-15 MCGC 0.2955(cid:10)0.0000 0.2438(cid:10)0.0000 0.7163(cid:10)0.0000 0.4355(cid:10)0.0000 0.2311(cid:10)0.0000 0.3987(cid:10)0.0000 0.4417(cid:10)0.0000
+GMC 0.3055(cid:10)0.0000 0.2061(cid:10)0.0000 0.5901(cid:10)0.0000 0.5079(cid:10)0.0000 0.2262(cid:10)0.0000 0.3837(cid:10)0.0000 0.4107(cid:10)0.0000
+SMSC 0.3249(cid:10)0.0000 0.2929(cid:10)0.0000 0.3648(cid:10)0.0000 0.4693(cid:10)0.0000 0.2689(cid:10)0.0000 0.4163(cid:10)0.0000 0.4742(cid:10)0.0000
+CGD 0.3579(cid:10)0.0043 0.3443(cid:10)0.0046 0.3726(cid:10)0.0039 0.4996(cid:10)0.0032 0.3082(cid:10)0.0047 0.4732(cid:10)0.0034 0.5228(cid:10)0.0038
+OPMC 0.2811(cid:10)0.0000 0.2750(cid:10)0.0000 0.2874(cid:10)0.0000 0.4094(cid:10)0.0000 0.2265(cid:10)0.0000 0.3871(cid:10)0.0000 0.4421(cid:10)0.0000
+CDMGC 0.2475(cid:10)0.0000 0.1480(cid:10)0.0000 0.8363(cid:10)0.0000 0.4460(cid:10)0.0000 0.1492(cid:10)0.0000 0.3104(cid:10)0.0000 0.3195(cid:10)0.0000
+Ours 0.3690(cid:10)0.0000 0.3315(cid:10)0.0000 0.4160(cid:10)0.0000 0.5254(cid:10)0.0000 0.3164(cid:10)0.0000 0.4845(cid:10)0.0000 0.5298(cid:10)0.0000
+Thehighestandthesecondhighestvaluesundereachmetricareboldedandunderlined,respectively.
+standard deviations. In addition, seven evaluation metrics, usually gains promising clustering performance in
+including accuracy (ACC), normalized mutual information somedatasets.
+(NMI), adjusted Rand index (ARI), F-score, Precision, To furthercomparetheproposed methodwithcompeti-
+Recall, and Purity are employed to evaluate the perfor- tors,werecordtheaverageCPUrunningtimeaswellasthe
+mance.Notethathighervaluesofthesemetricsindicatethe ACC performance of each method in Table 2. From this
+better performance of clustering results. All methods are table,weobtainthefollowingobservations:
+implemented with MATLAB R2020a and conducted on a
+(cid:1) Theproposedmethodcanachievethebestclustering
+PC with Ubuntu 20.04 system, Inter Core i7-7700 3.6 GHz
+performance at a considerable running time cost
+CPU,and32GBRAM.
+comparedwithothercompetitors.
+(cid:1) Most competitors, such as, CoReg, RMSC, MVGL,
+5.4 PerformanceEvaluation
+and MCGC, etc, need to perform singular value
+Wereporttheclusteringresultsmeasuredbysevenmetrics decompositionontheLaplacianmatrixwithsizen(cid:4)
+on the six multi-view datasets in Table 1. From this table, n,whichisverytime-consuming.
+weobtainthefollowingobservations: (cid:1) CGDmethodcarriesoutthecross-viewgraphdiffu-
+sion to capture the complementary information
+(cid:1) Theclusteringperformanceoftheproposedmethod
+among diverse views. however, the computing time
+consistentlyoutperformsthatofallcomparedmeth-
+is intolerable when the number of samples is exten-
+ods. For example, the proposed method captures a
+sivelarge.
+betterperformanceofabout1.13and0.8percentage
+Totally,theproposedmethodisefficientandeffectivefor
+in terms of ACC and NMI than the second per-
+clusteringmulti-viewdata.
+former (CGD) on the scene-15 dataset. Therefore, it
+demonstratestheeffectivenessofproposedmethod
+which jointly explores the information of the simi- 5.5 AblationStudies
+larity graphs and spectral embedding matrices and Theproposed methodconsists of two key components, i.e.,
+capturesclusteringindicatorsinaone-stepmanner. learning unified graph and one-step manner. To verify the
+(cid:1) TheproposedmethodoutperformsSMSCwhichcar- effectivenessof thesetwo parts, we formulated three meth-
+ries out matrix factorization on multiple Laplacian ods for comparison, including UOMvSC-wo-O, UOMvSC-
+matrices to obtain a consensus clustering indicator wo-Ah,andUOMvSC-wo-Ax.ForUOMvSC-wo-Omethod,
+matrix for clustering. Since SMSC ignores the infor- wefirst obtain spectral embeddingmatrixfrom thelearned
+mation of view-specific embedding matrices and unifiedgraph,thenperformk-meanstocapturethediscrete
+only considers the non-negativity of clustering indi- clustering results. For UOMvSC-wo-Ah andandUOMvSC-
+cators,theclusteringperformanceislimited. wo-Ax methods, we only utilize view-specific graphs or
+(cid:1) Among all competitors, our method, AWP, MCGC, spectral embedding matrices to perform clustering. The
+GMC,SMSC,andCDMGCcanobtaintheclustering clustering performance measured by seven metrics on six
+partition results without other post-processing. Fur- benchmark datasets are reported in Table 3. As seen from
+thermore, the GMC method jointly learns the view- results, the clustering performance decreases when the key
+specific graphs, view-weights, and a Laplacian rank components of the proposed method are dropped out.
+constrainedunifiedgraph,fromwhichtheclustering This strongly indicates the effectiveness of the proposed
+results can be directly captured. And GMC method components.
+Authorized licensed use limited to: SOUTHWEST JIAOTONG UNIVERSITY. Downloaded on November 25,2026 at 15:46:19 UTC from IEEE Xplore. Restrictions apply.
+========== PAGE 9 ==========
+TANGETAL.:UNIFIEDONE-STEPMULTI-VIEWSPECTRALCLUSTERING 6457
+TABLE2
+TheClusteringResultsinTermsofACCandAverageCPURunningTime(sec.)ofDifferentMethodsonSixDatasets
+Method MSRCV1 LGG 100leaves ORL handwritten sence-15
+ACC runningtime ACC runningtime ACC runningtime ACC runningtime ACC runningtime ACC runningtime
+CoReg 0.8533 1.0231 0.8614 0.4716 0.9387 41.4690 0.7933 3.8981 0.9800 29.4093 0.4409 154.6188
+AASC 0.7586 2.4697 0.9401 0.4268 0.8999 13.0357 0.7161 2.6324 0.8770 3.7248 0.4544 18.1562
+RMSC 0.7712 0.9079 0.9513 0.9331 0.9588 54.8059 0.8075 2.9887 0.4589 96.3689 0.4459 912.4662
+MVGL 0.8190 3.0300 0.8951 2.6115 0.9706 79.5868 0.6325 8.3227 0.8520 63.8117 0.2849 1096.8229
+WMSC 0.7888 0.9545 0.9363 0.3607 0.9556 13.8862 0.7909 1.8781 0.8460 5.9886 0.4520 21.4511
+AWP 0.8810 0.2905 0.5880 0.1106 0.8625 2.5414 0.7050 0.4979 0.9770 5.7354 0.4334 13.1430
+MCGC 0.7857 1.7310 0.7640 1.3868 0.9725 49.2979 0.6950 5.6132 0.9735 23.5376 0.3987 160.3354
+GMC 0.7571 0.9557 0.9139 0.4879 0.9788 5.3476 0.6400 0.5898 0.8840 25.2614 0.3837 312.6088
+SMSC 0.8333 0.5524 0.8951 0.2816 0.9812 10.7882 0.7750 0.9497 0.8715 12.5581 0.4163 38.4127
+CGD 0.7710 3.3349 0.9326 3.7772 0.9627 119.3134 0.7690 11.0049 0.8210 333.5162 0.4732 1710.3768
+OPMC 0.8714 0.1976 0.8614 0.4816 0.7106 0.6805 0.6225 2.9695 0.8045 0.8778 0.3871 1.0682
+CDMGC 0.7810 0.1279 0.8989 0.1840 0.9825 4.2940 0.6425 0.4106 0.8540 15.9718 0.3104 136.6304
+Ours 0.9095 0.3395 0.9625 0.8105 0.9944 10.1792 0.8575 0.8514 0.9805 19.0913 0.4845 100.2653
+5.6 ParameterSensitivityandConvergence in Eq. (15) is respectively degraded into the original
+Analysis graph and inner product of spectral embedding matrix,
+The proposed method contains a balance parameter in and clustering performance is reduced in such cases. It
+Eq. (16), i.e., (cid:2), which is utilized to negotiate the infor- indicates the effectiveness of jointly exploring the infor-
+mation of graph and embedding matrix. To study the mation of graph and embedding matrix.
+parameter sensitivity, we conduct experiments on six Fig.3givestheobjectivefunctionvaluesoftheproposed
+multi-view datasets. We report the clustering perfor- method on six multi-view datasets varying with different
+mance measured by ACC, NMI, and Purity varying with iterations. From this figure, we observe that the objective
+different (cid:2) in Fig. 2. As can be seen, the clustering per- function values of the proposed method increase very fast
+formance of the proposed method slightly fluctuates and converge within several iteration times. Thus, the pro-
+with different (cid:2). When (cid:2) is 0 or 1, the unified graph A(cid:6) posedmethodcontainsstrongconvergence.
+TABLE3
+TheAblationStudyoftheProposedMethodonSixBenchmarkMulti-ViewDatasets
+Datasets Methods F-score Precision Recall NMI AR ACC Purity
+UOMvSC-wo-O 0.7017(cid:10)0.0000 0.6798(cid:10)0.0000 0.7251(cid:10)0.0000 0.7219(cid:10)0.0000 0.6519(cid:10)0.0000 0.7826(cid:10)0.0023 0.8095(cid:10)0.0000
+UOMvSC-wo-Ah 0.7705(cid:10)0.0000 0.7597(cid:10)0.0000 0.7816(cid:10)0.0000 0.7821(cid:10)0.0000 0.7329(cid:10)0.0000 0.8714(cid:10)0.0000 0.8714(cid:10)0.0000
+MSRV1
+UOMvSC-wo-Ax 0.7826(cid:10)0.0000 0.7668(cid:10)0.0000 0.7990(cid:10)0.0000 0.8115(cid:10)0.0000 0.7467(cid:10)0.0000 0.8762(cid:10)0.0000 0.8762(cid:10)0.0000
+UOMvSC 0.8252(cid:10)0.0000 0.8189(cid:10)0.0000 0.8315(cid:10)0.0000 0.8226(cid:10)0.0000 0.7967(cid:10)0.0000 0.9095(cid:10)0.0000 0.9095(cid:10)0.0000
+UOMvSC-wo-O 0.8804(cid:10)0.0000 0.9102(cid:10)0.0000 0.8524(cid:10)0.0000 0.7774(cid:10)0.0000 0.8102(cid:10)0.0000 0.9363(cid:10)0.0000 0.9363(cid:10)0.0000
+UOMvSC-wo-Ah 0.6632(cid:10)0.0000 0.6579(cid:10)0.0000 0.6685(cid:10)0.0000 0.6287(cid:10)0.0000 0.4521(cid:10)0.0000 0.7865(cid:10)0.0000 0.7865(cid:10)0.0000
+LGG
+UOMvSC-wo-Ax 0.9231(cid:10)0.0000 0.9387(cid:10)0.0000 0.9080(cid:10)0.0000 0.8666(cid:10)0.0000 0.8768(cid:10)0.0000 0.9625(cid:10)0.0000 0.9625(cid:10)0.0000
+UOMvSC 0.9270(cid:10)0.0000 0.9387(cid:10)0.0000 0.9207(cid:10)0.0000 0.8666(cid:10)0.0000 0.8823(cid:10)0.0000 0.9625(cid:10)0.0000 0.9625(cid:10)0.0000
+UOMvSC-wo-O 0.9615(cid:10)0.0064 0.9439(cid:10)0.0088 0.9815(cid:10)0.0032 0.9912(cid:10)0.0016 0.9612(cid:10)0.0065 0.9668(cid:10)0.0059 0.9726(cid:10)0.0045
+UOMvSC-wo-Ah 0.9873(cid:10)0.0000 0.9867(cid:10)0.0000 0.9880(cid:10)0.0000 0.9954(cid:10)0.0000 0.9872(cid:10)0.0000 0.9938(cid:10)0.0000 0.9938(cid:10)0.0000
+100leaves
+UOMvSC-wo-Ax 0.9556(cid:10)0.0000 0.9405(cid:10)0.0000 0.9712(cid:10)0.0000 0.9893(cid:10)0.0000 0.9552(cid:10)0.0000 0.9688(cid:10)0.0000 0.9725(cid:10)0.0000
+UOMvSC 0.9886(cid:10)0.0000 0.9880(cid:10)0.0000 0.9892(cid:10)0.0000 0.9960(cid:10)0.0000 0.9885(cid:10)0.0000 0.9944(cid:10)0.0000 0.9944(cid:10)0.0000
+UOMvSC-wo-O 0.7704(cid:10)0.0165 0.7420(cid:10)0.0209 0.8037(cid:10)0.0153 0.9171(cid:10)0.0065 0.7649(cid:10)0.0169 0.8320(cid:10)0.0135 0.8550(cid:10)0.0125
+UOMvSC-wo-Ah 0.7984(cid:10)0.0000 0.7677(cid:10)0.0000 0.8317(cid:10)0.0000 0.9259(cid:10)0.0000 0.7936(cid:10)0.0000 0.8575(cid:10)0.0000 0.8800(cid:10)0.0000
+ORL
+UOMvSC-wo-Ax 0.7260(cid:10)0.0000 0.6772(cid:10)0.0000 0.7822(cid:10)0.0000 0.9032(cid:10)0.0000 0.7192(cid:10)0.0000 0.7875(cid:10)0.0000 0.8150(cid:10)0.0000
+UOMvSC 0.7984(cid:10)0.0000 0.7677(cid:10)0.0000 0.8317(cid:10)0.0000 0.9259(cid:10)0.0000 0.7936(cid:10)0.0000 0.8575(cid:10)0.0000 0.8800(cid:10)0.0000
+UOMvSC-wo-O 0.8643(cid:10)0.0000 0.8599(cid:10)0.0000 0.9202(cid:10)0.0000 0.9055(cid:10)0.0000 0.8492(cid:10)0.0000 0.8845(cid:10)0.0000 0.8845(cid:10)0.0000
+UOMvSC-wo-Ah 0.9561(cid:10)0.0000 0.9551(cid:10)0.0000 0.9570(cid:10)0.0000 0.9505(cid:10)0.0000 0.9512(cid:10)0.0000 0.9780(cid:10)0.0000 0.9780(cid:10)0.0000
+handwritten
+UOMvSC-wo-Ax 0.9502(cid:10)0.0000 0.9490(cid:10)0.0000 0.9514(cid:10)0.0000 0.9462(cid:10)0.0000 0.9447(cid:10)0.0000 0.9750(cid:10)0.0000 0.9750(cid:10)0.0000
+UOMvSC 0.9610(cid:10)0.0000 0.9602(cid:10)0.0000 0.9619(cid:10)0.0000 0.9558(cid:10)0.0000 0.9567(cid:10)0.0000 0.9805(cid:10)0.0000 0.9805(cid:10)0.0000
+UOMvSC-wo-O 0.3518(cid:10)0.0060 0.3357(cid:10)0.0011 0.3697(cid:10)0.0121 0.4966(cid:10)0.0014 0.3012(cid:10)0.0057 0.4626(cid:10)0.0046 0.5268(cid:10)0.0009
+UOMvSC-wo-Ah 0.3690(cid:10)0.0000 0.3315(cid:10)0.0000 0.4160(cid:10)0.0000 0.5004(cid:10)0.0000 0.3164(cid:10)0.0000 0.4375(cid:10)0.0000 0.5030(cid:10)0.0000
+scene-15 UOMvSC-wo-Ax 0.3567(cid:10)0.0000 0.3231(cid:10)0.0000 0.3982(cid:10)0.0000 0.5230(cid:10)0.0000 0.3036(cid:10)0.0000 0.4785(cid:10)0.0000 0.5242(cid:10)0.0000
+UOMvSC 0.3690(cid:10)0.0000 0.3315(cid:10)0.0000 0.4160(cid:10)0.0000 0.5254(cid:10)0.0000 0.3164(cid:10)0.0000 0.4845(cid:10)0.0000 0.5298(cid:10)0.0000
+Thehighestandthesecondhighestvaluesundereachmetricareboldedandunderlined,respectively.
+Authorized licensed use limited to: SOUTHWEST JIAOTONG UNIVERSITY. Downloaded on November 25,2026 at 15:46:19 UTC from IEEE Xplore. Restrictions apply.
+========== PAGE 10 ==========
+6458 IEEETRANSACTIONSONKNOWLEDGEANDDATAENGINEERING,VOL.35,NO.6,JUNE2023
+Fig.2.Theparametersensitivitysixmulti-viewdatasetsintermsofACC, Fig. 3. Convergencecurves of the proposed methodon six multi-view
+NMI,andPurity,respectively. datasets.
+In our future work, we propose to integrate adaptive
+6 CONCLUSION graph learning and one-step spectral clustering into a uni-
+fiedframework.
+Inthispaper,weproposedanovelmulti-viewspectralclus-
+tering method by jointly utilizing the information of view-
+specificgraphsandembeddingmatrices.Aunifiedgraphis ACKNOWLEDGMENTS
+introduced bycombining view-specific graphs and embed-
+The authors wish to gratefully acknowledge the anonymous
+dingmatrices.Basedontheunifiedgraph,wedirectlysolve
+reviewersfortheconstructivecommentsofthispaper.Chang
+thespectralclusteringproblemtoobtaintheclusteringindi-
+TangandZhenglaiLicontributeequallytothiswork.
+cator. An efficient optimization algorithm was designed to
+solvetheresultantmodel.Extensiveexperimentsonvarious
+benchmarkdatasetswereconductedtoverifytheefficacyof REFERENCES
+ourmethod. [1] I.S.Dhillon,“Co-clusteringdocumentsandwordsusingbipartite
+The proposed method consists of three aspects of spectralgraphpartitioning,”inProc.Int.Conf.Knowl.Discov.Data
+strengths.First,theproposedmethodcanachievesuperior Mining,2001,pp.269–274.
+[2] X.Dong,L.Liu,L.Zhu,Z.Cheng,andH.Zhang,“Unsupervised
+clustering results compared with other methods. Second,
+deepk-meanshashingforefficientimageretrievalandclustering,”
+it cost a considerable running time to partition data. IEEETrans.CircuitsSyst.VideoTechnol.,vol.31,no.8,pp.3266–3277,
+Third,themotivationandformulationoftheproposedare Aug.2021.
+[3] N. Veldt, D. F. Gleich, and A. Wirth, “A correlation clustering
+simple and intuitive, which makes it can be further
+framework for community detection,” in Proc. World Wide Web
+extended to copy with other tasks, i.e., incomplete multi-
+Conf.,2018,pp.439–448.
+view clustering. The proposed method contains a parame- [4] X.Zhaoetal.,“Multi-viewtensorgraphneuralnetworksthrough
+ter (cid:2)whichisusedtobalance AðvÞ and AðvÞ .Thus, itneeds reinforced aggregation,” IEEE Trans. Knowl. Data Eng., early
+x h
+access,Feb.11,2022,doi:10.1109/TKDE.2022.3142179.
+to carefully adjust this parameter to obtain considerable
+[5] V.Y.Kiselevetal.,“SC3:Consensusclusteringofsingle-cellRNA-
+results for real-world applications. In this paper, we seqdata,”NatureMethods,vol.14,no.5,pp.483–486,2017.
+mainly focus on the approach to obtain a more accurate [6] P.Zhou,L.Du,L.Shi,H.Wang,andY.-D.Shen,“Recoveryofcor-
+discrete partition matrix from the similarity graphs for ruptedmultiplekernelsforclustering,”inProc.24thInt.JointConf.
+Artif.Intell.,2015,pp.4105–4111.
+clustering.Thus,wesimplyutilizethepre-computedsimi-
+[7] C.Tangetal.,“Featureselectiveprojectionwithlow-rankembed-
+laritygraphstoperformclustering.Also,adaptivelylearn- dingandduallaplacianregularization,”IEEETrans.Knowl.Data
+ing the similarity graphs can provide better performance. Eng.,vol.32,no.9,pp.1747–1760,Sep.2020.
+Authorized licensed use limited to: SOUTHWEST JIAOTONG UNIVERSITY. Downloaded on November 25,2026 at 15:46:19 UTC from IEEE Xplore. Restrictions apply.
+========== PAGE 11 ==========
+TANGETAL.:UNIFIEDONE-STEPMULTI-VIEWSPECTRALCLUSTERING 6459
+[8] C.Tangetal.,“Cross-viewlocalitypreserveddiversityandconsen- [33] A. Y. Ng, M. I. Jordan, and Y. Weiss, “On spectral clustering:
+suslearningformulti-viewunsupervisedfeatureselection,”IEEE Analysisandanalgorithm,”inProc.Adv.NeuralInf.Process.Syst.,
+Trans.Knowl.DataEng.,vol.34,no.10,pp.4705–4716,Oct.2022. 2002,pp.849–856.
+[9] Z.Zhangetal.,“Inductivestructureconsistenthashingviaflexible [34] S.WangandW.Guo,“Sparsemultigraphembeddingformulti-
+semantic calibration,” IEEE Trans. Neural Netw. Learn. Syst., modal feature representation,” IEEE Trans. Multimedia, vol. 19,
+vol.32,no.10,pp.4514–4528,Oct.2021. no.7,pp.1454–1466,Jul.2017.
+[10] K.Yi,J.Wu,C.Gan,A.Torralba,P.Kohli,andJ.B.Tenenbaum, [35] A. Kumar, P. Rai, and H. Daume, “Co-regularized multi-view
+“Neural-symbolicVQA:Disentanglingreasoningfromvisionand spectral clustering,” in Proc. Adv. Neural Inf. Process. Syst., 2011,
+language understanding,” in Proc. Int. Conf. Neural Inf. Process. pp.1413–1421.
+Syst.,2018,pp.1039–1050. [36] F.Nie,J.Li,andX.Li,“Self-weightedmultiviewclusteringwith
+[11] D.G.Lowe,“Distinctiveimagefeaturesfromscale-invariantkey- multiple graphs,” in Proc. Int. Joint Conf. Artif. Intell., 2017,
+points,”Int.J.Comput.Vis.,vol.60,no.2,pp.91–110,2004. pp.2564–2570.
+[12] N. Dalal and B. Triggs, “Histograms of oriented gradients for [37] J.Liu,C.Wang,J.Gao,andJ.Han,“Multi-viewclusteringviajoint
+humandetection,”inProc.IEEEConf.Comput.Vis.PatternRecog- nonnegative matrix factorization,” in Proc. SIAM Int. Conf. Data
+nit.,2005,pp.886–893. Mining,2013,pp.252–260.
+[13] T.Ojala,M.Pietikainen,andT.Maenpaa,“Multiresolutiongray- [38] G.Trigeorgis,K.Bousmalis,S.Zafeiriou,andB.W.Schuller,“A
+scaleandrotationinvarianttextureclassificationwithlocalbinary deep matrix factorization method for learning attribute repre-
+patterns,” IEEE Trans. Pattern Anal. Mach. Intell., vol. 24, no. 7, sentations,”IEEETrans.PatternAnal.Mach.Intell.,vol.39,no.3,
+pp.971–987,Jul.2002. pp.417–429,Mar.2017.
+[14] A. Oliva and A. Torralba, “Modelingthe shape of the scene: A. [39] E. Elhamifar and R. Vidal, “Sparse subspace clustering: Algo-
+holistic representation of the spatial envelope,” Int. J. Comput. rithm,theory,andapplications,”IEEETrans.PatternAnal.Mach.
+Vis.,vol.42,no.3,pp.145–175,2001. Intell.,vol.35,no.11,pp.2765–2781,Nov.2013.
+[15] C. Tang et al., “DeFusionNet: Defocus blur detection via recur- [40] F.Nie,X.Wang,andH.Huang,“Clusteringandprojectedcluster-
+rently fusing and refining discriminative multi-scale deep ing with adaptive neighbors,” in Proc. Int. Conf. Knowl. Discov.
+features,” IEEE Trans. Pattern Anal. Mach. Intell., vol. 44, no. 2, DataMining,2014,pp.977–986.
+pp.955–968,Feb.2022. [41] C. Tang et al., “Learning joint affinity graph for multi-view
+[16] Z. Zhang, H. Luo, L. Zhu, G. Lu, and H. T. Shen, “Modality- subspace clustering,” IEEE Trans. Multimedia, vol. 21, no. 7,
+invariant asymmetric networks for cross-modal hashing,” IEEE pp.1724–1736,Jul.2019.
+Trans.Knowl.DataEng.,earlyaccess,Jan.21,2022,doi:10.1109/ [42] F.Nie,G.Cai,andX.Li,“Multi-viewclusteringandsemi-super-
+TKDE.2022.3144352. vised classification with adaptive neighbours,” in Proc. AAAI
+[17] Y.Wang,L.Wu,X.Lin,andJ.Gao,“Multiviewspectralclustering Conf.Artif.Intell.,2017,pp.2408–2414.
+viastructuredlow-rankmatrixfactorization,”IEEETrans.Neural [43] K.Zhan,C.Niu,C.Chen,F.Nie,C.Zhang,andY.Yang,“Graph
+Netw.Learn.Syst.,vol.29,no.10,pp.4833–4843,Oct.2018. structure fusion for multiview clustering,” IEEE Trans. Knowl.
+[18] Z.Zhang,L.Liu,F.Shen,H.T.Shen,andL.Shao,“Binarymulti- DataEng.,vol.31,no.10,pp.1984–1993,Oct.2019.
+view clustering,” IEEE Trans. Pattern Anal. Mach. Intell., vol. 41, [44] Q.Qiang,B.Zhang,F.Wang,andF.Nie,“Fastmulti-viewdiscrete
+no.7,pp.1774–1782,Jul.2019. clusteringwithanchorgraphs,”inProc.AAAIConf.Artif.Intell.,
+[19] Z.Yang,N.Liang,W.Yan,Z.Li,andS.Xie,“Uniformdistribution 2021,pp.9360–9367.
+non-negativematrixfactorizationformultiviewclustering,”IEEE [45] Z.Lietal.,“Consensusgraphlearningformulti-viewclustering,”
+Trans.Cybern.,vol.51,no.6,pp.3249–3262,Jun.2021. IEEETrans.Multimedia,vol.24,pp.2461–2472,May2021.
+[20] H. Zhao, Z. Ding, and Y. Fu, “Multi-view clustering via deep [46] Z.Li,C.Tang,J.Chen,C.Wan,W.Yan,andX.Liu,“Diversityand
+matrix factorization,” in Proc. AAAI Conf. Artif. Intell., 2017, consistency learning guided spectral embedding for multi-view
+pp.2921–2927. clustering,”Neurocomputing,vol.370,pp.128–139,2019.
+[21] C. Zhang et al., “Generalized latent multi-view subspace [47] C. Bauckhage, “K-means clustering is matrix factorization,”
+clustering,”IEEETrans.PatternAnal.Mach.Intell.,vol.42,no.1, 2015,arXiv:1512.07548.
+pp.86–99,Jan.2020. [48] X.Chen,F.Nie,J.Z.Huang,andM.Yang,“Scalablenormalized
+[22] Z.Kang,W.Zhou,Z.Zhao,J.Shao,M.Han,andZ.Xu,“Large- cutwithimprovedspectralrotation,”inProc.Int.JointConf.Artif.
+scale multi-view subspace clustering in linear time,” in Proc. Intell.,2017,pp.1518–1524.
+AAAIConf.Artif.Intell.,2020,pp.4412–4419. [49] Z.Wang,X.Dai,P.Zhu,R.Wang,X.Li,andF.Nie,“Fastoptimi-
+[23] P. Zhang et al., “Consensus one-step multi-view subspace zation of spectral embedding and improved spectral rotation,”
+clustering,”IEEETrans.Knowl.DataEng.,vol.34,no.10,pp.4676– IEEE Trans. Knowl. Data Eng., early access, Jul. 26, 2021,
+4689,Oct.2022. doi:10.1109/TKDE.2021.3098806.
+[24] H. Wang, Y. Yang, and B. Liu, “GMC: Graph-based multi-view [50] X. Chen, W. Hong, F. Nie, D. He, M. Yang, and J. Z. Huang,
+clustering,”IEEETrans.Knowl.DataEng.,vol.32,no.6,pp.1116–1129, “Spectralclusteringoflarge-scaledatabydirectlysolvingnormal-
+Jun.2020. ized cut,” in Proc. Int. Conf. Knowl. Discov. Data Mining, 2018,
+[25] P.Zhou,Y.-D.Shen,L.Du,F.Ye,andX.Li,“Incrementalmulti-view pp.1206–1215.
+spectralclustering,”Knowl.-BasedSyst.,vol.174,pp.73–86,2019. [51] J.Huang,F.Nie,andH.Huang,“Spectralrotationversusk-means
+[26] Z.LinandZ.Kang,“Graphfilter-basedmulti-viewattributedgraph in spectral clustering,” in Proc. AAAI Conf. Artif. Intell., 2013,
+clustering,”inProc.Int.JointConf.Artif.Intell.,2021,pp.19–26. pp.431–437.
+[27] Y. Li, F. Nie, H. Huang, and J. Huang, “Large-scale multi-view [52] C.G.A.R.Network,“Comprehensive,integrativegenomicanaly-
+spectralclusteringviabipartitegraph,”inProc.AAAIConf.Artif. sisofdiffuselower-gradegliomas,”NewEnglandJ.Med.,vol.372,
+Intell.,2015,pp.2750–2756. no.26,pp.2481–2498,2015.
+[28] C.-D.Wang,J.-H.Lai,andP.S.Yu,“Multi-viewclusteringbased [53] L.Fei-FeiandP.Perona,“ABayesianhierarchicalmodelforlearn-
+on belief propagation,” IEEE Trans. Knowl. Data Eng., vol. 28, ingnaturalscenecategories,”inProc.IEEEConf.Comput.Vis.Pat-
+no.4,pp.1007–1021,Apr.2016. ternRecognit.,2005,pp.524–531.
+[29] Z. Lin, Z. Kang, L. Zhang, and L. Tian, “Multi-view attributed [54] H.-C.Huang,Y.-Y.Chuang,andC.-S.Chen,“Affinityaggregation
+graph clustering,” IEEE Trans. Knowl. Data Eng., early access, for spectral clustering,” in Proc. IEEE Conf. Comput. Vis. Pattern
+Aug.06,2021,doi:10.1109/TKDE.2021.3101227. Recognit.,2012,pp.773–780.
+[30] J.Xu,Y.Ren,G.Li,L.Pan,C.Zhu,andZ.Xu,“Deepembedded [55] R.Xia,Y.Pan,L.Du,andJ.Yin,“Robustmulti-viewspectralclus-
+multi-view clustering with collaborative training,” Inf. Sci., tering via low-rank and sparse decomposition,” in Proc. AAAI
+vol.573,pp.279–290,2021. Conf.Artif.Intell.,2014,pp.2149–2155.
+[31] Q.Wang,Z.Ding,Z.Tao,Q.Gao,andY.Fu,“Partialmulti-view [56] K. Zhan, C. Zhang, J. Guan, and J. Wang, “Graph learning for
+clusteringviaconsistentGAN,”inProc.IEEEInt.Conf.DataMin- multiview clustering,” IEEE Trans. Cybern., vol. 48, no. 10,
+ing,2018,pp.1290–1295. pp.2887–2895,Oct.2018.
+[32] Y.Xieetal.,“Jointdeepmulti-viewlearningforimageclustering,” [57] L.Zong,X.Zhang,X.Liu,andH.Yu,“Weightedmulti-viewspec-
+IEEE Trans. Knowl. Data Eng., vol. 33, no. 11, pp. 3594–3606, tral clustering based on spectral perturbation,” in Proc. AAAI
+Nov.2021. Conf.Artif.Intell.,2018,Art.no.566.
+Authorized licensed use limited to: SOUTHWEST JIAOTONG UNIVERSITY. Downloaded on November 25,2026 at 15:46:19 UTC from IEEE Xplore. Restrictions apply.
+========== PAGE 12 ==========
+6460 IEEETRANSACTIONSONKNOWLEDGEANDDATAENGINEERING,VOL.35,NO.6,JUNE2023
+[58] F. Nie, L. Tian, and X. Li, “Multiview clustering via adaptively Xinwang Liu received the PhD degree from the
+weightedprocrustes,”inProc.Int.Conf.Knowl.Discov.DataMin- NationalUniversityofDefenseTechnology(NUDT),
+ing,2018,pp.2022–2030. China.HeisnowassistantresearcheroftheSchool
+[59] K. Zhan, F. Nie, J. Wang, and Y. Yang, “Multiview consensus of Computer Science, NUDT. His current research
+graph clustering,” IEEE Trans. Image Process., vol. 28, no. 3, interests include kernel learning and unsupervised
+pp.1261–1270,Mar.2019. feature learning. He has published more than 60
+[60] Z.Hu,F.Nie,R.Wang,andX.Li,“Multi-viewspectralclustering peer-reviewed papers, including those in highly
+viaintegratingnonnegativeembeddingandspectralembedding,” regarded journals and conferences such as IEEE
+Inf.Fusion,vol.55,pp.251–259,2020. TransactionsonPatternAnalysisandMachineIntel-
+[61] C.Tangetal.,“CGD:Multi-viewclusteringviacross-viewgraph ligence, IEEE Transactions on Image Processing,
+diffusion,”inProc.AAAIConf.Artif.Intell.,2020,pp.5924–5931. IEEETransactionsonNeuralNetworksandLearn-
+[62] J.Liuetal.,“One-passmulti-viewclusteringforlarge-scaledata,” ingSystems,ICCV,AAAI,IJCAI,etc.HeregularlyservesontheTechnical
+inProc.Int.Conf.Comput.Vis.,2021,pp.12344–12353. ProgramCommitteesoftopconferencessuchasNIPS,ICML,CVPR,ICCV,
+[63] S.Huang,I.Tsang,Z.Xu,andJ.C.Lv,“Measuringdiversityin IJCAIandAAAI.
+graph learning: A. unified framework for structured multi-view
+clustering,” IEEE Trans. Knowl. Data Eng., vol. 34, no. 12,
+pp.5869–5883,Dec.2022. WeiZhangreceivedtheBEdegreefromZhejiang
+University,in2004,theMSdegreefromLiaoning
+University,in2008,andthePhDdegreefromthe
+ChangTangreceivedthePhDdegreefromTian- ShandongUniversityofScienceandTechnology,
+jin University, Tianjin, China, in 2016. He joined in 2018. He is currently an associate professor
+the AMRL Lab of the University of Wollongong with the Shandong Computer Science Center
+(National Supercomputing Center in Jinan), Qilu
+betweenSeptember2014andSeptember2015.
+UniversityofTechnology (Shandong Academyof
+HeisnowafullprofessorwiththeSchoolofCom-
+Sciences). His research interests include future
+puterScience,ChinaUniversityofGeosciences,
+generationnetworkarchitectures,edgecomputing
+Wuhan, China. He has published more than 50
+andedgeintelligence.
+peer-reviewed papers, including those in highly
+regardedjournalsandconferencessuchasIEEE
+Transactions on Pattern Analysis and Machine
+Intelligence, IEEE Transactions on Multimedia, EnZhureceivedthePhDdegreefromtheNational
+IEEETransactionsonKnowledgeandDataEngineering,IEEETransac- UniversityofDefenseTechnology(NUDT),China.
+tionsonHuman-MachineSystems,ICCV,CVPR,IJCAI,AAAIandACM HeisnowprofessorwiththeSchoolofComputer
+MM,etc.HeservesasanassociateeditorofBMCBioinformatics,young Science,NUDT,China.Hismainresearchinterests
+editorofCAAITransactionsonIntelligenceTechnology,andComputer arepatternrecognition,imageprocessing,machine
+Engineering.HeregularlyservesontheTechnicalProgramCommittees vision and machine learning. He has published
+orasareachairofsometopconferencessuchasNIPS,ICML,CVPR, more than 150 peer-reviewed papers, including
+ICCV, ECCV, IJCAI, ICME and AAAI. His current research interests IEEE Transactions on Circuits and Systems for
+includemulti-viewlearningandcomputervision. Video Technology, IEEE Transactions on Neural
+NetworksandLearningSystems,PatternRecogni-
+tion, AAAI, IJCAI, etc. He was awarded China
+ZhenglaiLireceivedtheBEandMSdegreesfrom NationalExcellenceDoctoralDissertation.
+theChinaUniversityofGeosciences,Wuhan,China,
+in2018and2021,respectively.Currently,heiswork-
+ingtowardthePhDdegreewiththeChinaUniversity " For more information on this or any other computing topic,
+ofGeosciences,Wuhan,China.Hisresearchinter- pleasevisitourDigitalLibraryatwww.computer.org/csdl.
+estfocusesonmulti-viewlearning.
+JunWangreceivedtheBEdegreeininformation
+management and information system from the
+HubeiUniversityofTechnology,Wuhan,China,in
+2019.Heiscurrentlyworkingtowardthemaster’s
+degree with the School of Computer Science,
+ChinaUniversityofGeosciences,Wuhan,China.
+Hisresearchinterestsincludemulti-viewlearning
+andcomputervision.
+Authorized licensed use limited to: SOUTHWEST JIAOTONG UNIVERSITY. Downloaded on November 25,2026 at 15:46:19 UTC from IEEE Xplore. Restrictions apply.

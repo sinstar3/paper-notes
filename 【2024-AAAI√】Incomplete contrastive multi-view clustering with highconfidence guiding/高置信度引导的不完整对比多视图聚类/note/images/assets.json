@@ -1,0 +1,150 @@
+{
+  "source_pdf": "Incomplete contrastive multi-view clustering with highconfidence guiding.pdf",
+  "source_sha256": "12fb90ea490c93d61583c26ee5fda1190b52833666d612a9887df63fd8c2bcfd",
+  "assets": [
+    {
+      "file": "original-table-1.png",
+      "label": "Table 1",
+      "page": 5,
+      "bbox": [
+        54,
+        54,
+        558,
+        224
+      ],
+      "size": [
+        1512,
+        510
+      ],
+      "sha256": "3274486d361afcad88dd0dddeb5b7c8eff579c535188e4b238c84d3db817460a",
+      "has_caption": false,
+      "text_chars": 1095
+    },
+    {
+      "file": "original-table-2.png",
+      "label": "Table 2",
+      "page": 6,
+      "bbox": [
+        54,
+        522,
+        293,
+        576
+      ],
+      "size": [
+        717,
+        162
+      ],
+      "sha256": "74ceec0dd1af76cfee0c699aacd6e7147dd6bf1aa2e82b67918cccb39c9560a2",
+      "has_caption": false,
+      "text_chars": 303
+    },
+    {
+      "file": "original-table-4.png",
+      "label": "Table 4",
+      "page": 11,
+      "bbox": [
+        54,
+        84,
+        558,
+        484
+      ],
+      "size": [
+        1512,
+        1200
+      ],
+      "sha256": "fc83a6b43f93a7cb33f3406df7fb6e3d985d7ac3f03c4a5c0a99e24c8592a2d1",
+      "has_caption": false,
+      "text_chars": 4593
+    },
+    {
+      "file": "original-figure-2.png",
+      "label": "Figure 2",
+      "page": 2,
+      "bbox": [
+        54,
+        400,
+        293,
+        483
+      ],
+      "size": [
+        717,
+        249
+      ],
+      "sha256": "390516104d9dd743b7ab805b7f7b7d87388dbc9558176447dda0fb3cd0dfc991",
+      "has_caption": false,
+      "text_chars": 566
+    },
+    {
+      "file": "original-figure-3.png",
+      "label": "Figure 3",
+      "page": 6,
+      "bbox": [
+        54,
+        45,
+        558,
+        167
+      ],
+      "size": [
+        1512,
+        366
+      ],
+      "sha256": "b7218491f1a5bc2570af5b40567daf6221cc8823f7fcfd0e7ddd2c771465b014",
+      "has_caption": false,
+      "text_chars": 472
+    },
+    {
+      "file": "original-figure-4.png",
+      "label": "Figure 4",
+      "page": 7,
+      "bbox": [
+        54,
+        45,
+        558,
+        193
+      ],
+      "size": [
+        1512,
+        444
+      ],
+      "sha256": "42e2161afeaaf7d4e5e1882d730ebada18942aa7a628983856b4e7acf1234cdb",
+      "has_caption": false,
+      "text_chars": 149
+    },
+    {
+      "file": "original-figure-6.png",
+      "label": "Figure 6",
+      "page": 7,
+      "bbox": [
+        318,
+        215,
+        558,
+        353
+      ],
+      "size": [
+        720,
+        414
+      ],
+      "sha256": "7daa27312cea6b1161dc4594705c162546549e8e2f7c7b0e58b3d007206d255d",
+      "has_caption": false,
+      "text_chars": 115
+    },
+    {
+      "file": "original-figure-7.png",
+      "label": "Figure 7",
+      "page": 7,
+      "bbox": [
+        318,
+        400,
+        558,
+        541
+      ],
+      "size": [
+        720,
+        423
+      ],
+      "sha256": "2f47ba16748b5834750f28e7a16bc01ae4fb961aac2f1cc059e65aca9e5626dc",
+      "has_caption": false,
+      "text_chars": 117
+    }
+  ]
+}

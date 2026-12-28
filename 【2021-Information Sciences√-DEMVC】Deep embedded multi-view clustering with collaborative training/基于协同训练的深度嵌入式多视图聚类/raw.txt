@@ -1,0 +1,622 @@
+
+========== PAGE 1 ==========
+DEEP EMBEDDED MULTI-VIEW CLUSTERING WITH
+COLLABORATIVE TRAINING
+APREPRINT
+JieXua,YazhouRena,∗,GuofengLia,LiliPana,CeZhuaandZenglinXub,c
+aUniversityofElectronicScienceandTechnologyofChina,Chengdu,China
+bHarbinInstituteofTechnology,Shenzhen,China
+cPengChengLab,Shenzhen,China
+July28,2020
+ABSTRACT
+Multi-viewclusteringhasattractedincreasingattentionsrecentlybyutilizinginformationfrommul-
+tiple views. However, existing multi-view clustering methods are either with high computation
+and space complexities, or lack of representation capability. To address these issues, we propose
+deep embedded multi-view clustering with collaborative training (DEMVC) in this paper. Firstly,
+the embedded representations of multiple views are learned individually by deep autoencoders.
+Then, both consensus and complementary of multiple views are taken into account and a novel
+collaborative training scheme is proposed. Concretely, the feature representations and cluster as-
+signments of all views are learned collaboratively. A new consistency strategy for cluster centers
+initialization is further developed to improve the multi-view clustering performance with collab-
+orative training. Experimental results on several popular multi-view datasets show that DEMVC
+achieves significant improvements over state-of-the-art methods. The code and datasets are avail-
+ableathttps://github.com/JieXuUESTC/DEMVC.
+Keywords Deepembeddedclustering;Multi-viewclustering;Unsupervisedlearning;Collaborativetraining
+1 Introduction
+Clusteranalysisisafundamentalunsupervisedlearningtaskinmachinelearning,whichcategorizesdatasamples
+withoutlabelsbasedontheirassociationwitheachother[3,4,20,21]. Recently, clusteringmethodsbasedondeep
+neural networks (DNN) have achieved impressive clustering performance [32, 35, 38, 23, 19, 22]. However, these
+methodstypicallysolveasingle-viewclusteringproblem.
+In many real-world clustering tasks, a data example often has different observable views. For instance, a web-
+pagecanbedescribedbybothpagecontentandlinkage,anobjectcanbecapturedwithdifferentposes,ahandwritten
+digit can be written by different persons. To significantly make use of multiple views’ complementary information
+to enhance the clustering performance, multi-view clustering (MVC) has been proposed. The consensus and com-
+plementaryprinciplesaretwobasicconceptsinmulti-viewclustering[9]. Ontheonehand,sincemultipleviewsare
+exactly multiple maps of the same object, the consensus principle seeks to make multiple predictions of the same
+objectconsistentamongmultipleviews. Ontheotherhand,duetothediversityofdifferentviews,thecomplementary
+principleaimsatcomprehensivelyutilizingthecomplementaryinformationofallviewstomakebetterpredictions.
+The key of multi-view clustering is to effectively mine the information contained in multiple views to achieve
+betterclusteringperformance.Multi-viewinformationincludescommoninformationandcomplementaryinformation
+amongmultipleviews. Commoninformationreferstothesimilarinformationcontainedinmultipleviews. Forexam-
+ple, bothoftwopicturesaboutcatshavecontourandfacialfeatures. Thecommoninformationofmultipleviewsis
+∗Correspondingauthor:yazhou.ren@uestc.edu.cn
+0202
+luJ
+62
+]GL.sc[
+1v76031.7002:viXra
+========== PAGE 2 ==========
+APREPRINT-JULY28,2020
+helpfultoimprovetheunderstandingofthecommonnessoftheresearchobjects. Complementaryinformationmeans
+thatmultipleviewshavespecificinformationaboutthesameobject. Oneviewoftencontainsincompleteinformation,
+while complementary information can complement each other. For example, one view shows the side of a cat and
+theothershowsthefrontofthecat,thesetwoviewsallowforamorecompletedepictionofthecat. Inordertofully
+depictthecat,allthesescatteredcomplementaryinformationindifferentviewsisuseful. Inourstudy,extractingcom-
+moninformationandcomplementaryinformationarecorrespondingtotheconsensusandcomplementaryprinciples,
+respectively.
+In general, the multi-view clustering approaches can be divided into four categories as below: (1) canonical
+correlationanalysisbasedMVC,e.g.,[12,10],associatestworelatedviewstoexploreinformationthatisconducive
+toclustering;(2)subspaceclusteringbasedMVC,e.g.,[14,13],exploresasharedrepresentationofmultipleviewsto
+obtainasimilaritymetricmatrixforspectralclustering;(3)matrixfactorizationbasedMVC,e.g.,[18,17],decomposes
+eachviewintoalow-rankmatrixwithspecificconstraintsandthenappliesaspecificclusteringalgorithm;(4)graph
+basedMVC,e.g.,[15,11],usesmultipleviews’informationtoconstructgraphsforclustering.
+AlthoughexistingMVCmethodshavebeensuccessfullyappliedinvariousfields,theystillhavetwomaindis-
+advantages. (1)TraditionalshallowMVCapproacheshavelimitedrepresentationcapabilityandarenotapplicablefor
+manyapplications,e.g.,imageclustering. (2)Existingmethodsusuallysolvespectralclusteringormatrixfactoriza-
+tionproblems, leadingtohighcomputationandspacecomplexities. Thus, thesemethodscannothandlelarge-scale
+dataclusteringtasks.
+To address the above mentioned issues, we propose a novel MVC model in this work, namely deep embedded
+multi-viewclusteringwithcollaborativetraining(DEMVC).Consideringasimpleclusteringoftwoviews,wesetone
+viewasthereferredviewanduseitsobjectivetoguidethetrainingofitselfandtheotherview.Weexpectthattheview
+withbetterclusteringperformancewillserveasaguidetotheotherview,soastobetterminethecommoninformation
+andcomplementaryinformationinbothviewsthatisbeneficialtoclusteringandenhancetheclusteringperformance.
+Thisideacanbeextendedtoclusteringofmultipleviews.
+To this end, DEMVC firstly performs feature learning individually for each view by employing deep autoen-
+coders—withgoodrepresentationcapability—toobtaintheembeddedfeaturerepresentations. Secondly,DEMVC
+appliesk-meansononeview(whichisnamedthereferredview)toobtaintheinitialclustercentersintheembedded
+spaceandthencomputestheauxiliarytargetdistributionofthisview. Thisauxiliarydistributionofthereferredview
+is used to refine the deep autoencoders and clustering soft assignments for all views. Each view will become the
+referredviewinsequencetoensurethatthemulti-viewclusteringtakesfulladvantageofallviews. Performingsuch
+collaborative training, all views share the same auxiliary target distribution in every round, and each view can learn
+fromitsownviewandtheotherviews. Finally,theclusteringassignmentsofallviewsaresummarizedtogeneratethe
+finalclusteringresult. ItisverifiedthattheconsensusandcomplementaryprinciplesofMVCareguaranteedbythe
+proposedframework.
+Insummary,thecontributionsofthispaperarethree-folds:
+• Weproposeanoveldeepembeddedmulti-viewclusteringmethod, whichcanwellutilizethecommonand
+complementaryinformationofmultipleviewsbytrainingmultipledeepneuralnetworkscollaboratively.
+• Asharedschemeoftheauxiliarydistributionandanewconsistencystrategyofclustercentersinitialization
+aredevelopedtoimprovetheperformanceofMVC.
+• Theproposedmodelhasgoodrepresentationcapability. Inaddition,itcanbesolvedefficientlyandapplied
+tolarge-scaledatasets. ExperimentsonseveralpopulardatasetsdemonstratethatDEMVCachievesstate-of-
+the-artperformance.
+2 RelatedWork
+Deep clustering. In recent years, a number of clustering methods based on deep neural networks have been
+proposed. In deep embedded clustering (DEC) [32], the cluster assignment and the deep autoencoders are jointly
+learned.Toavoiddistortionoftheembeddedspace,[34]proposedanimprovedversionofDEC(IDEC).[33]proposed
+adeepconvolutionalembeddedclusteringalgorithmtoimprovetheperformanceofDEConimagedata.Specifically,it
+usesaconvolutionalautoencodertolearntheembeddedfeaturespaceinanend-to-endmanner. [35]furtherimproved
+the performance of DEC by stacking multinomial logistic regression function on top of a multi-layer convolutional
+autoencoder. [27] introduced a deep neural network with a novel self-expressive layer to improve the traditional
+subspace clustering. [37] introduced a method that uses deep neural networks to update multiple subspaces and
+simultaneously combine the reconstruction error to obtain the embedded space, which realizes end-to-end subspace
+2
+========== PAGE 3 ==========
+APREPRINT-JULY28,2020
+clustering. [26]appliedDECtosemi-supervisedclustering. [39]proposedacooperativesubspaceclusteringmethod,
+whichcanfindclustersofdatapointsfromajointlow-dimensionalsubspace.
+Inthispaper,wefollowtheideaofdeepembeddedclusteringandusethesamedeepautoencoderas[34,36,19],
+tolearntherepresentationsandclusteringassignmentsofsamplesinlow-dimensionalembeddedspaceforeachview.
+Inaddition,weproposeamulti-viewcollaborativetrainingstrategytoapplydeepembeddedclusteringtomulti-view
+learning.
+Multi-viewclustering. Canonicalcorrelationanalysis(CCA)[7]isusedtofindlinearprojectionsoftwomax-
+imally correlated random vectors. [12] explored linearly correlated representation by learning nonlinear transfor-
+mations of two views with deep canonical correlation analysis (DCCA). [10] proposed deep canonically correlated
+autoencoders(DCCAE),whichisanimprovedversionofDCCA.Subspacemulti-viewclusteringapproachesassume
+thatmultipleviewsofdatacomefromthesamelatentspace. [14]proposedadiversity-inducedmulti-viewclustering
+method by extending the traditional subspace clustering. [16] proposed a multi-view clustering method by learning
+thepotentialsubspacerepresentationsofsamples. [13]applieddeeplearningtomulti-modalsubspaceclustering. [28]
+presented a multi-view sparse subspace clustering method. Combining with convolutional autoencoders and CCA-
+basedself-expressivemodule,[29]introducedadeepmulti-viewsparsesubspaceclustering. [17]proposedtoencode
+collaborativelydescriptorsofmulti-viewimagesintoabinarycodespace. [8]useddifferentkindsofautoencodersto
+learnmultipledeepembeddedfeaturesandclusteringassignmentswithmulti-viewfusionmechanism. [11]proposed
+amulti-viewclusteringmethodtofirstlylearnaconnectiongraphforeachviewandthenminimizethediscrepancyof
+pairwiseconnectiongraphs. [15]exploredLaplacianrankconstrainedgraphandproposedaselfweightedmulti-view
+clusteringmethod. [25]proposedanovelmulti-viewco-clusteringmethod,whichlearnsoptimalweightforbipartite
+graphsautomatically. [24]proposedathree-waymulti-viewdataclustering(uncertain,belong-toandnotbelong-to)
+vialow-rankmatrices.[31,30]appliedself-pacedlearninginmulti-viewclusteringtoaddressthenon-convexityissue.
+Based on the consensus principle and complementary principle of multi-view clustering, this paper proposes
+a novel deep embedded multi-view clustering method. Unlike the above mentioned MVC methods, our approach
+achievestheconsistencyofmulti-viewpredictionbyanovelcollaborativetrainingstrategywhichsharesanauxiliary
+distributionalternately. Experimentsshowthatthismethodcanmineboththecommoninformationandcomplemen-
+taryinformationinmulti-viewdata,andcanimprovethemulti-viewclusteringperformancesignificantly.
+3 ProposedMethod
+Thissectionpresentsourdeepembeddedmulti-viewclusteringwithcollaborativetraining(DEMVC)indetail.
+3.1 Multi-viewCollaborativeTraining
+Consider clustering the dataset {xxxv ∈ RD}N into K clusters, where N is the number of samples and D is
+i i=1
+the dimensionality. Let V be the number of views and represent that there are V subsamples for each object to be
+clustered.Forthev-thview(v =1,2,...,V),letfv andgv betheencoderanddecoder,respectively.ΘandΩarethe
+Θ Ω
+correspondinglearnableparameters. Basedonthenonlinearmappingabilityofneuralnetworks,fv andgv realize:
+Θ Ω
+zzzv =fv(xxxv) (1)
+i Θ i
+and
+xxxˆv =gv(zzzv)=gv(fv(xxxv)), (2)
+i Ω i Ω Θ i
+wherezzzv ∈ Rd is the embedded point, which is encoded by fv, ofxxxv in the low d-dimensional feature space. gv
+i Θ i Ω
+decodeszzzv andreconstructsthesampleasxxxˆv ∈RD. Formulti-viewclustering,wedefinethelossfunctionas:
+i i
+V V
+(cid:88) (cid:88)
+L= Lv+γ Lv, (3)
+r c
+v=1 v=1
+whereLv andLv arethereconstructionlossandclusteringlossofthev-thview, respectively. γ isatrade-offcoef-
+r c
+ficient. In fact, Eq. (3) can be considered as a multi-view generalized version of IDEC [34]. Following IDEC, the
+trade-offparameterγ issetto0.1. CombinedwithEq.(2),thereconstructionlossisdefinedas:
+N
+Lv = 1 (cid:88) (cid:107)xxxv−gv(fv(xxxv))(cid:107)2. (4)
+r N i Ω Θ i 2
+i=1
+3
+========== PAGE 4 ==========
+APREPRINT-JULY28,2020
+(a) Beforeoptimization (b) Afteroptimization (c) Beforeoptimization (d) Afteroptimization
+Figure1: ThemechanismofdeepembeddedclusteringtominimizeKLdivergence. Trianglesandrhomboidsrepresentdifferent
+classes.Thetwocoordinates(q andq )ofapointrepresenttheprobabilitiesthatthecorrespondingsamplebelongstotwoclasses,
+•1 •2
+respectively.Obviously,q +q =1holds.
+•1 •2
+Defineµµµv ∈ Rd as the j-th cluster center of the v-th view. The Kullback-Leibler (KL) divergence is used to
+j
+definetheclusteringloss:
+Lv =KL(Pv||Qv)= (cid:88)
+N
+(cid:88)
+K
+pv log
+pv
+ij, (5)
+c ij qv
+i=1j=1 ij
+whereqv ∈RK isthesimilaritybetweentheembeddedpointzzzv andclustercenterµµµv andiscalculatedbyStudent’s
+ij i j
+t-distribution[1]as:
+(1+(cid:107)zzzv−µµµv(cid:107)2)−1
+qv = i j . (6)
+ij (cid:80) (1+(cid:107)zzzv−µµµv(cid:107)2)−1
+j i j
+In a clustering task, qv is treated as the soft label that represents the probability of assigning the i-th sample of the
+ij
+v-thviewtothej-thcategory. Withtheoperationofsquareandnormalizationofclusteringsoftlabelq ,DEC[32]
+ij
+built the auxiliary target p ∈ RK to implement deep single-view clustering. Similarly, pv in our deep multi-view
+ij ij
+clusteringiscalculatedby:
+(qv)2/ (cid:80) qv
+pv = ij i ij . (7)
+ij (cid:80) ((qv)2/ (cid:80) qv)
+j ij i ij
+Theautoencodershavegoodrepresentationcapability,butthelearnedrepresentationsmaynotsuitableforclus-
+tering. WeregardthesoftlabelqasapointintheK-dimensionalspace. ByminimizingtheKLdivergenceofQand
+P, DEC and IDEC refine autoencoders such that the soft label q is more distinguishing. We take 2-class clustering
+for example as shown in Figure 1(a) and (b). After minimizing the KL divergence, the two clusters become better
+separated. Therefore, the refined encoders can acquire more discriminative clustering capabilities, this is why DEC
+andIDECcanachieveimpressiveclusteringperformance. However,theyoptimizetheKLdivergenceaccordingtoa
+singleview. Inthisway,thosehardsamples(thesamplesthatareclosetootherclasses,thatarefuzzyandhardtodis-
+tinguish)arepronetomisclassification. AsshowninFigure1(c)and(d),somesampleswhichneartheclassification
+boundarymightbemisclassified.
+IfEq.(3)isoptimizeddirectly, theembeddedfeaturesandclusteringassignmentsofeachviewwillbelearned
+independently. Thus,thecomplementaryinformationofmultipleviewsisignored. But,aswementionedpreviously,
+morecomplementaryinformationshouldbeusedandtheclusteringpredictionofmultipleviewsshouldbeconsistent
+asfaraspossible. Hence,inordertousethecommoninformationandcomplementaryinformationofmultipleviews,
+we let each view become the referred view in turn to guide the whole networks to learn the features, which are
+conducivetoclustering. Thistrainingideaiscalledmulti-viewcollaborativetraining. Specifically, wedefinePr as
+theauxiliarytargetdistributionofthereferredview. InEq.(5),letPr bethesharedauxiliarytargetdistributionforall
+views. Then,theclusteringlossofthev-thviewis:
+Lv =KL(Pr||Qv). (8)
+c
+4
+========== PAGE 5 ==========
+APREPRINT-JULY28,2020
+(a) Before coordinate align-(b) After coordinate align-(c) The referred view with(d) Another view with mis-
+ment ment correctsamples predictedsamples
+Figure2:ThemechanismbywhichDEMVCworks.
+Whenaviewbecomesthereferredview,allviewsarecollaborativelytrainedforacertainamountofiterations.
+Let(qr , qr )representthereferredview’scoordinates, asshowninFigure2(a)and(b). Sincetheproposedcollab-
+•1 •2
+orative training shares the same auxiliary target distribution Pr across all views, it can align the coordinates of the
+otherviewsaccordingtothereferredview’scoordinatesystem. Whensettingthereferredviewinmultipleviews,the
+accurately predicted samples of the referred view can correct the mispredicted samples in other views, as shown in
+Figure2(c)and(d). However,thereferredviewmayalsohavesomemispredictedsampleswhichmaymisleadother
+views. Therefore,itisnecessarytochangethereferredviewalternatelyduringcollaborativetraining,sothatmultiple
+viewscansuperviseeachothertoobtainmoreaccurateQv. Inthisway,everyviewcanbecomethereferredviewin
+turn to mine the useful complementary information of multiple views to obtain better clustering performance. This
+correspondstothecomplementaryprincipleofmulti-viewclustering.
+AfterincorporatingEq.(8),thenewclusteringlossfunctionofcollaborativetraining,Eq.(3)becomes:
+V N V
+L= (cid:88) 1 (cid:88) (cid:107)xxxv−gv(fv(xxxv))(cid:107)2+γ (cid:88) KL(Pr||Qv). (9)
+N i Ω Θ i 2
+v=1 i=1 v=1
+Forthecollaborativetraining—wheremultipleviewsinturnbecomethereferredview,itisnecessarytooptimize
+the reconstruction loss, as the first term of Eq. (9), to maintain the representation capability of the autoencoders for
+allviews. Otherwise,becauseofthedifferencesbetweenviews,thereferredviewtendtodestroythecapabilityofthe
+otherautoencoderstoextracttheinformationfromtheirviews. Inthisway,theautoencoderscannotaccuratelyextract
+thecommoninformationandcomplementaryinformationofmultipleviews,resultinginpoorclusteringperformance.
+Therefore,bothclusteringlossandreconstructionlossareretainedinDEMVC.
+The autoencoders, in the beginning, with random network parameters do not have representation capability of
+the input data. In order to avoid that the referred view guides blindly the training of all views, we first pre-train
+deep autoencoders of all views via minimizing Eq. (4). Then, we collaboratively fine-tune all autoencoders, cluster
+assignments and cluster centers of all views by minimizing Eq. (9). Please refer to Section 4.3 for implementation
+details. ThetrainingframeworkofourmodelisshowninFigure3.
+Whenthefine-tuningphaseisfinished,basedonthesoftlabelqv,theclusteringpredictionofi-thsampleofv-th
+ij
+viewiscomputedby:
+sv =argmax(qv). (10)
+i ij
+j
+In fact, with the influence of shared auxiliary target distribution Pr, the final status of collaborative training is
+that the distribution of clustering soft labels Qv of multiple views are similar to each other. For most samples, the
+predictivesoftlabelsqv oftheirmultipleviewsareconsistentandaligned,correspondingtotheconsensusprinciple
+ij
+ofmulti-viewclustering. Thefinalpredictionisobtainedbyaveragingthemulti-viewclusteringsoftlabelsas:
+V
+1 (cid:88)
+s =argmax( qv). (11)
+i j V ij
+v=1
+5
+========== PAGE 6 ==========
+APREPRINT-JULY28,2020
+z1 L1=KL(P1||Q1)
+c
+x1
+L1 Q1 P1
+r
+z2 L2=KL(P1||Q2)
+c
+x2
+L2 Q2 P2
+r
+… … … …
+… … … …
+zV L
+c
+V=KL(P1||QV)
+xV
+LV QV PV
+r
+Encoding Decoding Clustering
+Figure3: TheframeworkofDEMVC.ItconsistsofV encoders,V decoders,andV clusteringlayers. Thediagramshowsthat
+thefirstviewisbecomingthereferredviewasshownwithsolidlines. ThedashedlinesrepresentthecorrespondingPisdonot
+participateincalculationinthisround.Thereferredviewwillchangesequentially.
+AccordingtoEq. (11),forthesampleswithconsistentpredictionofmultipleviews,thefinalpredictionisthesame.
+For those samples whose predictions are inconsistent, the final prediction have the chance to correct the misaligned
+predictionbyintegratingthesoftlabelsofmultipleviews.
+3.2 Consistencystrategyforclustercentersinitialization
+According to Eq. (6), qv is calculated byzzzv andµµµv. Before the fine-tuning phase, consider setting the cluster
+ij i j
+centersµµµv ofmutipleviewstobethesametobetterfollowtheconsensusprinciple. Inthisway,multipleviewsarenot
+j
+limitedtotheirownclustercentersandareeasiertoaccepttheguidanceofthereferredview. Weusek-means[3]to
+initializetheclusteringcentersinthefirstreferredview(denotedbyV ). Thecorrespondinglossfunctionis:
+s
+(cid:88) N (cid:88) K (cid:13) (cid:13)2
+LVs = (cid:13)zzzVs −cccVs(cid:13) , (12)
+k−means (cid:13) i j (cid:13)
+i=1j=1
+wherecccVs ∈Rd(j =1,2,...,K)isthej-thclustercenterofthereferredviewinthelowd-dimensionalspace. Then,
+j
+welet:
+µµµv =cccVs,∀v ∈{1,2,...,V}. (13)
+j j
+In Eq. (6), theµµµv of all views are initialized with the same cluster centers. Note that the cluster centers of the
+referred view are shared by other views only in the initialization phase. In the fine-tuning phase, the cluster centers
+ofeachviewarelearnedbymulti-viewcollaborativetrainingandonlytheauxiliarytargetdistributionofthereferred
+viewareshared.
+The time and space complexities of DEMVC are in the same level with IDEC, which are linear to N. This
+allowsouralgorithmtodealwithlarge-scaledataclusteringproblems. TheproposedDEMVCmodelissummarized
+inAlgorithm1.
+6
+========== PAGE 7 ==========
+APREPRINT-JULY28,2020
+Algorithm1DeepEmbeddedMulti-viewClusteringwithCollaborativeTraining
+Input:
+Multi-viewdataset,numberofclustersK
+Output:
+Multi-viewclusterassignmentsss
+Reconstructedsamplesxxxˆv
+1: //Initializationphase
+2: Pre-traindeepautoencodersbyEq.(4)
+3: InitializeclustercentersbyEq.(13)
+4: //Fine-tuningphase
+5: whilenotreachingthemaximumiterationsdo
+6: forV r in{1,2,...,V}do
+7: Calculatemulti-viewpredictionQv byEq.(6)
+8: CalculatePr ofthereferredviewV r byEq.(7)
+9: Fine-tuneallthedeepautoencodersbyEq.(9)
+10: endfor
+11: endwhile
+12: Outputsssandxxxˆv calculatedbyEq.(11)andEq.(2)
+4 ExperimentalSetup
+4.1 Datasets
+NosiyMnist-RotatingMnist (Noisy-Rotating). The Mnist dataset [5] collects 70,000 samples of 28×28 pixel
+sizefrom10classes,i.e.,digits0-9.Following[10],weconstructRotatingMnistbyrandomlyrotatingtheimageswith
+angles uniformly sampled from [-π/4,π/4]. To build NosiyMnist, for each sample in RotatingMnist, we randomly
+selectanimagewiththesamelabelfromtheMnistdataset.Then,eachpixelismaskedwithindependentrandomnoise
+uniformlysampledfrom[0,255]. Afterthat,thevaluesofallpixelsaretruncatedto[0,255]. Inmulti-viewclustering,
+NosiyMnistandRotatingMnistaretwodifferentviewscorrespondingtoeachother.
+Mnist-USPS. USPS is also a handwritten digital dataset, each sample of which is a 16×16 image. Mnist and
+USPSaretreatedastwodifferentviewsofdigits. Weusethesamedatasetas[11]did,eachviewofwhichcontains
+5000digits. Everyclassprovides500samples.
+Fashion-10K.WeusethetestsetofFashiondataset[6],whichconsistsof10,00028×28grayimages.Itcontains
+10categories,suchasT-shirt,Dress,Coatandisamorechallengingdataset. Weconsiderthistestsetasthefirstview,
+andthenforeachsample,werandomlyselectasamplewiththesamelabelfromthissettoconstructthesecond/third
+view. Differentviewsofeachsamplearedifferentindividualsfromthesamecategory.
+Mnist-10K.ThetestsetofMnistdatasetisusedasthefirstview. Thesecond/thirdviewsareconstructedinthe
+samewayasFashion-10K.
+Theinputfeaturesofeachdatasetarescaledto[0,1].
+4.2 ComparingMethods
+We compare our DEMVC against the following multi-view clustering methods on NosiyMnist-RotatingMnist
+andMnist-USPS:
+(1)deepcanonicalcorrelationanalysis(DCCA)[12].
+(2)deepcanonicallycorrelatedautoencoders(DCCAE)[10].
+(3)diversity-inducedmulti-viewsubspaceclustering(DiMSC)[14].
+(4)latentmulti-viewsubspaceclustering(LMSC)[16].
+(5)binarymulti-viewclustering(BMVC)[17].
+(6)multi-viewclusteringwithoutparameterselection(COMIC)[11].
+In order to illustrate the significant improvement of our DEMVC compared to single-view deep clustering ap-
+proaches,wetestseveralstate-of-the-artdeepclusteringmethodsonFashion-10KandMnist-10K:
+7
+========== PAGE 8 ==========
+APREPRINT-JULY28,2020
+Table1: Comparisonofmulti-viewclusteringalgorithms. Thesuffixes‘-V1’and‘-V2’representtheclusteringresultsofthefirst
+view(NoisyMnistorMnist),andthesecondview(RotatingMnistorUSPS),repsectively.
+Noisy-Rotating Mnist-USPS
+Methods
+ACC NMI ACC NMI
+DCCA(ICML2013) 97.00† 92.00† 97.42∗ 93.60∗
+DCCAE(ICML2015) 97.50† 93.40† 98.00∗ 94.70∗
+DiMSC(CVPR2015) - - 48.34∗ 36.02∗
+LMSC(CVPR2017) - - 78.60∗ 78.49∗
+BMVC(TPAMI2018) 85.61 81.48 88.68 89.93
+COMIC+SC(ICML2019) - - 97.44∗ 94.83∗
+DEMVC-V1 99.51 98.37 99.71 99.24
+DEMVC-V2 99.08 97.16 99.81 99.35
+DEMVC 99.87 99.53 99.83 99.49
+(1)deepembeddedclustering(DEC)[32].
+(2)improveddeepembeddedclustering(IDEC)[34].
+(3)deepembeddedclusteringwithdataaugmentation(DEC-DA)[36].
+(4)deepclusteringnetwork(DCN)[38].
+(5)k-subspaceclusteringnetwork(k-SCN)[37].
+(6)neuralcollaborativesubspaceclustering(NCSC)[39].
+4.3 ImplementationDetails
+Network settings. All the used autoencoders are the same convolutional autoencoder. Following deep single-
+viewclusteringmethods[36,19],thestructureofencoderis: Input → Conv5 → Conv5 → Conv3 → Fc . That
+32 64 128 10
+is,theconvolutionkernelsizesare5-5-3andstrideof2asdefault,andchannelsare32-64-128. Thedimensionality
+isreducedto10sincetheembeddedlayerFc isafullyconnectednetwork, whichismadeupof10neurons. The
+10
+encodersanddecodersofmultipleviewsaresymmetriccorrespondingly. TheReLUisalwayschosenastheactivation
+functionexceptfortheinput,embedded,outputandclusteringlayers.
+WeuseAdamanddefaultparametersinKeras1 tooptimizetheentirenetworks. TheautoencodersofDEMVC
+are pre-trained for 500 epochs for each view. In the fine-tuning phase, when a view becomes the referred view, it
+guideseachview(includingitself)totrain200batchesinanend-to-endmanner. Thebatchsizeis256andthenumber
+of fine-tuning iterations is 20,000. All experiments of DEMVC are performed on Windows PC with Intel (R) Core
+(TM)i5-9400FCPU@2.90GHz,16.0GBRAM,andGeForceRTX2060GPU(6GBcaches).
+4.4 EvaluationMeasures
+Thequantitativemetricsareadjustedrandindex(ARI),unsupervisedclusteringaccuracy(ACC),andnormalized
+mutual information (NMI). A larger value of ARI/ACC/NMI indicates a better clustering result. All the reported
+results(exceptforthosevaluesexcerptedfromthepapers)aretheaveragevaluesof5independentruns.
+5 ResultsandAnalysis
+5.1 ResultsonRealData
+Table1showstheresultsofcomparingmethodsonNoisyMnist-RotatingMnistandMnist-USPS.Here,theresults
+marked with ‘∗’ and ‘†’ are excerpted from [11] and [10], respectively. ‘-’ denotes that the corresponding methods,
+whicharebasedonsubspaceclusteringorspectralclustering,arewithhighcomplexityandcannotsolvetheclustering
+task of 70,000 data samples. The best three results in each column are highlighted in boldface. It can be seen that
+1https://github.com/fchollet/keras
+8
+========== PAGE 9 ==========
+APREPRINT-JULY28,2020
+Table2:Comparisonofsingle-viewdeepclusteringalgorithms. Thesuffixes‘-2views’and‘-3views’indicatethat2and3views
+arebuiltwiththecorrespondingdataset(Fashion-10KandMnist-10K),respectively.
+Mnist-10K Fashion-10K
+Methods
+ACC NMI ACC NMI
+DEC(ICML2016) 83.41 79.22 56.70 61.29
+IDEC(IJCAI2017) 84.25 82.77 57.43 61.55
+DCN(ICML2017) 83.31‡ 80.86‡ 58.67‡ 59.40‡
+DEC-DA(ACML2018) 97.93 95.81 53.55 59.91
+k-SCN(ACCV2018) 87.14‡ 78.15‡ 63.78‡ 62.04‡
+NCSC(arXiv2019) 94.09‡ 86.12‡ 72.14‡ 68.60‡
+DEMVC-2views 99.87 99.60 84.75 87.14
+DEMVC-3views 99.99 99.96 78.99 90.88
+Input-view1
+Output-view1
+Input-view2
+Output-view2
+Input
+Output
+Figure 4: Reconstructed results of multi-view decoders. On NoisyMnist-RotatingMnist, the first and third rows are the corre-
+sponding input images of view1 and view2, and the second and fourth rows are the images reconstructed by the corresponding
+decoders. The fifth and sixth rows are the corresponding input and output images on Fashion-10K. The decoders of DEMVC
+removeunnecessarynoisesfromtheinputpicturesandmakesampleslooklikemorestandard,indicatingtheirgoodreconstructed
+capability.
+DEMVC can always achieve the best performance. After sufficient fine-tuning, the soft cluster assignmentsqqq1 and
+i
+qqq2 are almost the same. In this case, some mispredicted assignments can be corrected to some extent by averaging
+i
+them. Therefore, DEMVC’s final clustering performance is slightly better than that of the two views (DEMVC-V1
+andDEMVC-V2). Itisworthnotingthatthealigneddegreeofmulti-viewclusteringsoftassignmentscanreflectthe
+progress of collaborative training. When the soft clustering assignments of multiple views are almost consistent, it
+indicatesthatDEMVCreachestheconsensusprincipleandmeetsthestoppingcriterion.
+Whencomparingwithsingle-viewdeepclusteringmethods,wedirectlyapplythemonthetestsetofMnistand
+Fashionbecausetheycanonlydealwithoneviewclusteringtask. TheresultsareshowninTable2,wherethevalues
+with ‘‡’ are obtained from [39]. The best two values in each column are highligted. In the case of two views, the
+performanceofDEMVCisbetterthanallthesingle-viewmethods. TheperformanceofDEMVCwiththreeviewsis
+better than that with two views in general. This shows that our approach can effectively extract useful feature from
+multipleviews,andalsovalidatestheeffectivenessofourapproachappliesinmulti-viewclustering.
+9
+========== PAGE 10 ==========
+APREPRINT-JULY28,2020
+(a) NoisyMnist (b) RotatingMnist
+(c) USPS (d) Fashion-10K
+Figure5:Visualizationoftheembeddedfeaturesviat-SNE.
+5.2 VisualizationofResults
+The reconstructed results of DEMVC are shown in Figure 4. Specifically, the image “6”, in the NoisyMnist
+datasetinthefirstline,fillstheemptyspaceinthehollowpositionofthedigital“6”. Afterthesampleisreconstructed
+bythedecoder,theredundantpartofthehollowpositionoftheimage“6”isdiscarded. Thehandwrittendigit“6”has
+a hollow part, which is the common feature of the images “6” in the training dataset. The autoencoder obtained by
+DEMVCaccuratelycapturesthiscommoninformation.Inaddition,theprocessingofFashion-10Kbytheautoencoder
+focusesonthecontouroftheextractedobject. ThereasonisthatthesimilarityofclothingproductsinFashion-10K
+mainlyliesintheirappearanceandshape,whilethelogoorpatternontheclothingproductsarenotsoimportant.
+It is shown that, on the noisy digits, rotating digits, and fashionable products, DEMVC’s multi-view decoders
+can effectively reconstruct the images based on the low-dimensional embedded features of the input samples. The
+model can even patch up the missing parts while ignoring the unnecessary information of the samples — such as
+noise, rotation and redundant parts — and finally make the samples look more standard. This indicates its good
+representationcapabilityofsamplefeaturesandreconstructioncapability,whichisthepremisetoimproveclustering
+performance.
+10
+========== PAGE 11 ==========
+APREPRINT-JULY28,2020
+(a) IDECvs.Coo (b) IDECvs.Coo
+(c) Coovs.Coo+SetC (d) Coovs.Coo+SetC
+Figure6:Thetrainingprocessandthecomparisonofdifferentmodules.
+Wefurthervisualizetheembeddedfeaturesoffourdatasetsin2-dimensionalspaceviat-SNE[1], asshownin
+Figure5.Pointsofthesameclassareplottedwiththesamecolor.Forthesakeofdemonstration,theground-truthlabel
+ofeachpointisalsoplotted. Wecanseethatpointsfromthesameclusterarehighlyconcentratedandthedifferent
+clusters are well separated, verifying again the impressive representation capability and clustering performance of
+DEMVC.
+OnFashion-10K,somefashionableproducts,e.g.,pullover,coat,andshirt,looksimilarinimagesof28×28pixel
+size. Sosomepointsfromtheseclassesareclosedtoeachother,asshowninFigure5(d). Nevertheless,theclustering
+performance of DEMVC is still significantly better than that of other single-view algorithms. We think that more
+information(e.g,semi-supervisedinformation)isneededtofurtherseparatethosesamples.
+5.3 ModuleAnalysis
+This section explores the role of each module of DEMVC. In Figure 6 and Table 3, ‘IDEC-V1’ means IDEC
+isappliedonthefirstviewofthecorrespondingdataset. ‘Coo’representscollaborativetrainingwithoutthestrategy
+of sharing cluster centers in the beginning. ‘Coo+SetC’ represents collaborative training method with consistency
+strategyofclustercentersinitialization.
+Figure6(a)andFigure6(b)showtheresultsofIDECandCooonNoisyMnist-RotatingMnistandFashion-10K
+(withthreeviews). Theproposedcollaborativetrainingconstantlyswitchesthereferredview, sothemultipleviews
+11
+========== PAGE 12 ==========
+APREPRINT-JULY28,2020
+Table3:TheinfluenceofdifferentmodulesofDEMVC.‘2views’meanstwoviewsareconstructedforthecorrespondingdataset.
+NoisyMnist-RotatingMnist Mnist-USPS Mnist-10K(2views) Fashion-10K(2views)
+Module ACC NMI ARI ACC NMI ARI ACC NMI ARI ACC NMI ARI
+IDEC-V1 88.91 83.54 79.67 81.24 78.17 71.36 84.25 82.77 77.56 57.43 61.55 45.31
+IDEC-V2 59.22 60.81 44.05 66.20 68.75 55.72 83.58 81.52 76.52 48.84 60.57 40.82
+Coo-V1 88.53 93.46 86.51 99.64 98.98 99.20 90.09 96.64 89.69 70.21 81.37 64.10
+Coo-V2 87.53 91.76 84.59 99.72 99.23 99.38 90.05 96.54 89.63 70.18 81.25 64.10
+Coo+SetC-V1 99.51 98.37 98.92 99.71 99.24 99.25 99.83 99.49 99.62 84.61 86.83 78.49
+Coo+SetC-V2 99.08 97.16 97.95 99.81 99.35 99.47 99.74 99.28 99.41 84.73 87.09 78.73
+DEMVC 99.87 99.53 99.71 99.83 99.49 99.63 99.87 99.60 99.70 84.75 87.14 78.80
+canteacheachothersuchthattheirclusteringperformanceincreasesalternately. Overall,forallviews,collaborative
+trainingsignificantlyoutperformsgeneraltraining,i.e.,applyingIDEConeachviewindependently.
+Figure 6(c) and Figure 6(d) give the results of Coo and Coo+SetC. It can be observed that the final clustering
+performance of Coo+SetC is much better than that of Coo, verifying the effectiveness of the developed consistency
+strategyofclustercentersinitialization. ForCoo+SetC,exceptforthereferredview, theNMIofotherviewsislow,
+becausetheclusteringcentersofthereferredviewmaynotwellrepresenttheclusteringcentersoftheseviewsinthe
+beginning. However,insubsequenttraining,theperformanceofallviewscooperativelyincreasebenefitingfromthe
+collaborativetrainingandconsistencystrategyandgetbetterresults.
+ResultsofdifferentmodulesofDEMVConfourdatasetsareshowninTable3.Thisablationstudydemonstrating
+again that the collaborative training and consistency strategy of initial centers are necessary and useful. Ultimately,
+DEMVCgetsmoreaccuratepredictionbyaveragingthesoftlabelsofmultipleviews.
+6 Conclusion
+Inthiswork,wepresentanoveldeepembeddedmulti-viewclusteringalgorithm(DEMVC).Throughmulti-view
+collaborativetraining,eachviewcanguideallviews,inturn,tolearntheembeddedfeatures.DEMVCalsousesanew
+consistencystrategyforclustercentersinitializationandfollowstheconsensusandcomplementaryprinciplesofmulti-
+viewclustering. Theproposedframeworkcanmakeuseofthemulti-viewcommonandcomplementaryinformation
+to enhance clustering performance. Extensive experiments demonstrate the effectiveness of the proposed model. In
+addition,DEMVCisofO(N)complexityandcanbeusedforlarge-scaledataclustering.
+Acknowledgments
+This work was supported in part by the National Key Research and Development Program of China (No.
+2018AAA0100204),theNationalNaturalScienceFoundationofChina(No. 61806043),andtheChinaPostdoctoral
+ScienceFoundation(No. 2016M602674).
+References
+[1] LaurensvanderMaatenandGeoffreyHinton. Visualizingdatausingt-sne. JMLR,9:2579–2605,2008.
+[2] FrançoisChollet. keras,github. GitHubrepository,https://github.com/fchollet/keras,2015.
+[3] JamesMacQueen. Somemethodsforclassificationandanalysisofmultivariateobservations. InProceedingsof
+the5thBerkeleySymposiumonMathematicalStatisticsandProbability,pages281–297,1967.
+[4] AndrewYNg,MichaelIJordan,andYairWeiss. Onspectralclustering: Analysisandanalgorithm. InNIPS,
+pages849–856,2002.
+[5] YannLeCun, LéonBottou, YoshuaBengio, andPatrickHaffner. Gradient-basedlearningappliedtodocument
+recognition. ProceedingsoftheIEEE,86(11):2278–2324,1998.
+[6] HanXiao,KashifRasul,andRolandVollgraf. Fashion-mnist: anovelimagedatasetforbenchmarkingmachine
+learningalgorithms. arXivpreprintarXiv:1708.07747,2017.
+[7] TheodoreWAnderson. Anintroductiontomultivariatestatisticalanalysis. Technicalreport,1958.
+12
+========== PAGE 13 ==========
+APREPRINT-JULY28,2020
+[8] Bingqian Lin, Yuan Xie, Yanyun Qu, Cuihua Li, and Xiaodan Liang. Jointly deep multi-view learning for
+clusteringanalysis. arXivpreprintarXiv:1808.06220,2018.
+[9] ChangXu,DachengTao,andChaoXu.Asurveyonmulti-viewlearning.arXivpreprintarXiv:1304.5634,2013.
+[10] WeiranWang, RamanArora, KarenLivescu, andJeffBilmes. Ondeepmulti-viewrepresentationlearning. In
+ICML,pages1083–1092,2015.
+[11] XiPeng,ZhenyuHuang,JianchengLv,HongyuanZhu,andJoeyTianyiZhou. COMIC:Multi-viewclustering
+withoutparameterselection. InICML,pages5092–5101,2019.
+[12] GalenAndrew, RamanArora, JeffBilmes, andKarenLivescu. Deepcanonicalcorrelationanalysis. InICML,
+pages1247–1255,2013.
+[13] MahdiAbavisaniandVishalMPatel. Deepmultimodalsubspaceclusteringnetworks. IEEEJournalofSelected
+TopicsinSignalProcessing,12(6):1601–1614,2018.
+[14] XiaochunCao,ChangqingZhang,HuazhuFu,SiLiu,andHuaZhang. Diversity-inducedmulti-viewsubspace
+clustering. InCVPR,pages586–594,2015.
+[15] FeipingNie,JingLi,andXuelongLi. Self-weightedmultiviewclusteringwithmultiplegraphs. InIJCAI,pages
+2564–2570,2017.
+[16] Changqing Zhang, Qinghua Hu, Huazhu Fu, Pengfei Zhu, and Xiaochun Cao. Latent multi-view subspace
+clustering. InCVPR,pages4279–4287,2017.
+[17] Zheng Zhang, Li Liu, Fumin Shen, Heng Tao Shen, and Ling Shao. Binary multi-view clustering. TPAMI,
+41(7):1774–1782,2018.
+[18] Handong Zhao, Zhengming Ding, and Yun Fu. Multi-view clustering via deep matrix factorization. In AAAI,
+2017.
+[19] YazhouRen, NiWang, MingxiaLi, andZenglinXu. Deepdensity-basedimageclustering. Knowledge-Based
+Systems,197:105841,2020.
+[20] GuoZhongandChi-ManPun. Nonnegativeself-representationwithafixedrankconstraintforsubspacecluster-
+ing. InformationSciences,2020.
+[21] MaryamAbdolaliandMohammadRahmati. Neitherglobalnorlocal: Ahierarchicalrobustsubspaceclustering
+forimagedata. InformationSciences,514:333–353,2020.
+[22] NairouzMrabah,MohamedBouguessa,andRiadhKsantini. Adversarialdeepembeddedclustering: onabetter
+trade-offbetweenfeaturerandomnessandfeaturedrift. arXivpreprintarXiv:1909.11832,2019.
+[23] Jianlong Chang, Lingfeng Wang, Gaofeng Meng, Shiming Xiang, and Chunhong Pan. Deep adaptive image
+clustering. InProceedingsoftheIEEEinternationalconferenceoncomputervision,pages5879–5887,2017.
+[24] HongYu,XinchengWang,GuoyinWang,andXianhuaZeng. Anactivethree-wayclusteringmethodvialow-
+rankmatricesformulti-viewdata. InformationSciences,507:823–839,2020.
+[25] Shudong Huang, Zenglin Xu, Ivor W Tsang, and Zhao Kang. Auto-weighted multi-view co-clustering with
+bipartitegraphs. InformationSciences,512:18–30,2020.
+[26] YazhouRen,KangrongHu,XinyiDai,LiliPan,StevenCHHoi,andZenglinXu. Semi-superviseddeepembed-
+dedclustering. Neurocomputing,325:121–130,2019.
+[27] Pan Ji, Tong Zhang, Hongdong Li, Mathieu Salzmann, and Ian Reid. Deep subspace clustering networks. In
+AdvancesinNeuralInformationProcessingSystems,pages24–33,2017.
+[28] MariaBrbic´ andIvicaKopriva. Multi-viewlow-ranksparsesubspaceclustering. PatternRecognition,73:247–
+258,2018.
+[29] XiaoliangTang,XuanTang,WanliWang,LiFang,andXianWei. Deepmulti-viewsparsesubspaceclustering.
+In Proceedings of the 2018 VII International Conference on Network, Communication and Computing, pages
+115–119,2018.
+[30] YazhouRen,ShudongHuang,PengZhao,MinghaoHan,andZenglinXu. Self-pacedandauto-weightedmulti-
+viewclustering. Neurocomputing,2019.
+[31] ChangXu, DachengTao, andChaoXu. Multi-viewself-pacedlearningforclustering. InIJCAI,pages3974–
+3980,2015.
+[32] JunyuanXie,RossGirshick,andAliFarhadi. Unsuperviseddeepembeddingforclusteringanalysis. InICML,
+pages478–487,2016.
+13
+========== PAGE 14 ==========
+APREPRINT-JULY28,2020
+[33] Xifeng Guo, Xinwang Liu, En Zhu, and Jianping Yin. Deep clustering with convolutional autoencoders. In
+ICONIP,pages373–382.Springer,2017.
+[34] XifengGuo,LongGao,XinwangLiu,andJianpingYin.Improveddeepembeddedclusteringwithlocalstructure
+preservation. InIJCAI,pages1753–1759,2017.
+[35] Kamran Ghasedi Dizaji, Amirhossein Herandi, Cheng Deng, Weidong Cai, and Heng Huang. Deep clustering
+viajointconvolutionalautoencoderembeddingandrelativeentropyminimization. InICCV,pages5736–5745,
+2017.
+[36] Xifeng Guo, En Zhu, Xinwang Liu, and Jianping Yin. Deep embedded clustering with data augmentation. In
+ACML,pages550–565,2018.
+[37] TongZhang,PanJi,MehrtashHarandi,RichardHartley,andIanReid. Scalabledeepk-subspaceclustering. In
+ACCV,pages466–481.Springer,2018.
+[38] BoYang,XiaoFu,NicholasDSidiropoulos,andMingyiHong.Towardsk-means-friendlyspaces:Simultaneous
+deeplearningandclustering. InICML,pages3861–3870,2017.
+[39] Tong Zhang, Pan Ji, Mehrtash Harandi, Wenbing Huang, and Hongdong Li. Neural collaborative subspace
+clustering. arXivpreprintarXiv:1904.10596,2019.
+14

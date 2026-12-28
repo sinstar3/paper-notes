@@ -1,0 +1,976 @@
+
+========== PAGE 1 ==========
+IEEETRANSACTIONSONARTIFICIALINTELLIGENCE,VOL.5,NO.3,MARCH2024 1207
+O-Minus Decomposition for Multiview Tensor
+Subspace Clustering
+YingcongLu,YipengLiu ,SeniorMember,IEEE,ZhenLong ,StudentMember,IEEE,ZhangxinChen ,
+andCeZhu ,Fellow,IEEE
+Abstract—Withthepowerfulabilitytoexploitthelatentstruc- subspaceregression,datafusion,anomalydetection,discriminant
+tureofself-representationinformation,multipleoff-the-shelflow analysis,etc.
+rank tensor constraints have been employed in multiview tensor
+subspaceclustering(MTSC)forachievingsignificantperformance. IndexTerms—Graph-basedmultiviewclustering,low-rankself-
+However,currentapproachesmainlysufferfromaseriesofprob- representation,multiviewsubspaceclustering,tensornetwork.
+lems, such as the deficient exploration of self-representation due
+to the unbalanced unfolding matrices, the inability to simulta-
+neously capture both intraview and interview information, and I. INTRODUCTION
+so forth. All these will lead to MTSC with insufficient access to
+global information, which is contrary to the target of multiview TENSOR, a higher order generation of vector and matrix,
+clustering. To alleviate these problems, we propose a new tensor provides a natural representation for high-dimensional
+decompositioncalledO-minusdecomposition(OMD)formultiview data. For example, ORL multiview dataset [1] is a third-order
+clustering.Specifically,basedonthetensorringformat,wepresent tensorXI×C v ×V (v =1,...,V),whereIisthenumberofsam-
+theO-minusstructure,whichconsistsofacirclewithanefficient
+bridge linking two weakly correlated factors. In this way, the ples,C v isthefeaturesizeofthevthview,andV isthenumber
+informationfromintraviewandinterviewcanbebetterobtained of views. Tensor decomposition allows us to simultaneously
+simultaneously.Moreover,theenhancedcapacitytocaptureglobal explorealldimensionstoobtainmorelatentinformation,which
+low-rank informationwill be achieved. Thealternating direction hasattractedattentioninaseriesoffields,e.g.,imageprocess-
+method of multipliers is used to solve the proposed optimization
+ing[2],[3],machinelearning[4],[5],andsignalprocessing[6],
+modelforOMD-MVC.Numericalexperimentsonsixbenchmark
+[7]. Tensor-based multiview clustering is one of them, which
+datasets demonstrate the superiority of our proposed method in
+termsofF-score,precision,recall,normalizedmutualinformation, separates multiview data into clusters by exploiting the latent
+adjustedrandindex,andaccuracy. informationoftheircorrespondingself-representationtensors.
+ImpactStatement—Thisarticleproposesanoveltensordecom- Mostmultiviewtensorsubspaceclustering(MTSC)methods
+position, which strengthens the representation capacity of data
+arebasedontheassumptionthattheirself-representationtensors
+structure by adding latent factors. This attempt provides a dis-
+are low rank [8], [9], [10], [11], [12]. For example, Zhang et
+tinctiveperspectivetodesignaseriesofnewpowerfultensorde-
+compositions for specific machine learning applications. On the al. [8] considered all the subspace representations of the indi-
+otherhand,mostexistingtensorsubspaceclusteringmethodsare vidualviewsasathird-ordertensorwithunfoldingformoftensor
+based on t-SVD, which can only handle three-order tensors and low-rankconstraints.However,thetensornuclearnormissim-
+maynotfullyexploitthelow-rankinformationonthethirdmode.
+plyarank-sumnorm,whichdescribesthelow-rankinformation
+Withanewwell-balancedarchitecture,theproposedmodelhasthe
+inthematrix-SVD-basedspace,leadingtothesuboptimalrepre-
+powerfulabilitytocapturethehigh-ordercorrelationinformation
+betweenviewsandsamplesinclusteringandobtainsanoutstanding sentation[9],[13].Withtheemergenceofanewtypeofdecom-
+implementationperformance.Itcanmotivateaseriesofnewtensor position for third-order tensors [14], [15], multiple multiview
+subspacelearningmethods,suchasprincipalcomponentanalysis, subspaceclusteringmethodsbasedonthetensorsingularvalue
+decomposition(t-SVD)havebeenproposed[10],[11],[12].In
+this way, the low-rank information cannot be fully discovered
+inthethirdmodewitht-SVD[16].Althoughexistingmethods
+always utilize the rotation operation of the self-representation
+Manuscriptreceived7November2022;revised16March2023;accepted
+tensor to explore the correlations across different views, the
+4 July 2023. Date of publication 10 July 2023; date of current version 15
+March2024.ThisworkwassupportedinpartbytheNationalNaturalScience acquisition of high-order interview information is insufficient.
+FoundationofChina(NSFC)underGrant62171088,GrantU19A2052,and Therefore, with the t-SVD-based methods, the interview and
+Grant 62020106011, and in part by Medico-Engineering Cooperation Funds
+intraview information cannot be explored simultaneously. On
+fromUniversityofElectronicScienceandTechnologyofChina(UESTC)under
+GrantZYGX2021YGLH215andGrantZYGX2022YGRH005.Thispaperwas account of these, multiview spectral clustering tailored tensor
+recommendedforpublicationbyAssociateEditorChaoliSunuponevaluation low-rankrepresentation(MVSC-TLRR)[17]proposedtwodif-
+ofthereviewers’comments.(Correspondingauthor:YipengLiu.)
+ferent novel low-rank constraints to capture the interview and
+TheauthorsarewiththeSchoolofInformationandCommunicationEngi-
+neering,UniversityofElectronicScienceandTechnologyofChina(UESTC), intraview relationships, respectively. Xia et al. [18] developed
+Chengdu611731,China(e-mail:yipengliu@uestc.edu.cn). the tensorized bipartite graph learning (TBGL) for multiview
+This article has supplementary downloadable material available at clustering, which imposes the Schatten p-norm to explore the
+https://doi.org/10.1109/TAI.2023.3293479,providedbytheauthors.
+DigitalObjectIdentifier10.1109/TAI.2023.3293479 similarities of interview and (cid:2) 1,2-norm penalty to explore the
+2691-4581©2023IEEE.Personaluseispermitted,butrepublication/redistributionrequiresIEEEpermission.
+Seehttps://www.ieee.org/publications/rights/index.htmlformoreinformation.
+Authorized licensed use limited to: SOUTHWEST JIAOTONG UNIVERSITY. Downloaded on October 13,2026 at 11:07:46 UTC from IEEE Xplore. Restrictions apply.
+========== PAGE 2 ==========
+1208 IEEETRANSACTIONSONARTIFICIALINTELLIGENCE,VOL.5,NO.3,MARCH2024
+TABLEI
+SUMMARYOFNOTATIONSINTHISARTICLE
+Fig. 1. Graphical illustration of OMD for a fourth-order tensor X ∈ 1) WeproposetheO-Minusdecomposition.Differentfrom
+RI1×I2×I3×I4,whereG(n),n=1,...,5,arethesubtensors. the existing tensor networks, it allows more valid inter-
+action among nonadjacent factors and obtains a better
+low-rankrepresentationforhigh-dimensionaldata.
+2) WeapplyOMDtoaunifiedmultiviewclusteringframe-
+interview’s. Both of them have achieved satisfying clustering work.Theproposedmodel,namelyOMD-MVC,utilizes
+performancewhiletryingtofullyexploretheglobalinformation the OMD to capture the low-rank properties of self-
+in low-rank multiview clustering (LRMVC). Nonetheless, the representationtensorfrommultiviewdata.Thealternating
+low-rank constraints proposed in these two methods are still direction method of multipliers (ADMM) is applied to
+mainly based on the matrix forms, and both of them indepen- solvetheoptimizationmodel.
+dentlyexploittheinterviewandintraviewrelationships. 3) Weconductextensiveexperimentsonsixreal-worldmul-
+Fortunately, in tensor networks, multiple tensor decomposi- tiview datasets to demonstrate the superiority of our
+tion models have provided the compact and flexible represen- method. Compared with state-of-the-art models, OMD-
+tationtocapturethegloballow-rankinformationdirectly[19], MVC achieves highly competitive or even better perfor-
+[20],[21],[22],[23].Oneofthemwithgreatpotentialistheten- manceintermsofsixevaluationmetrics.
+sorring(TR)format[24],whichcanbegraphicallyinterpretedas Theremainderofthisarticleisorganizedasfollows.SectionII
+acyclicinterconnectionofthird-ordertensors.Intheclustering givestheusednotations,mathematicalbackgrounds,andrelated
+tasks,Yuetal.[25]have incorporated theTRformatandpro- works. The proposed tensor network is presented in detail in
+posedthenonnegativetensorring(NTR)andgraph-regularized Section III. Section IV gives the multiview clustering method
+NTR decomposition for the multiway representation learning basedonthenewlyproposedtensornetwork.Theexperimental
+with satisfying performance. However, it can be clearly seen resultsaredemonstratedandanalyzedinSectionV.Finally,the
+that the TR contains the loop structure, which only connects conclusionisdrawninSectionVI.
+the adjacent modes, leading to the incomplete acquisition of
+therelationshipsbetweennonadjacentmodesandtheessential II. NOTATIONS,PRELIMINARIES,ANDRELATEDWORKS
+clusteringinformation.
+A. Notations
+Considering the above problems, we propose the O-Minus
+Wegiveabriefintroductionaboutnotationsandpreliminaries
+decomposition(OMD)formultiviewsubspaceclustering.Aswe
+inthissection.Throughoutthisarticle,weuselowercaseletters,
+mentionedabove,theTRarchitecturesuffersfromadeficiency
+boldlowercaseletters,bolduppercaseletters,andcalligraphic
+in exploring the correlations between the weakly connected
+letterstodenotescalars,vectors,matrices,andtensors,respec-
+modes,whichmayresultinthelossofglobalclusteringinforma-
+tively,e.g.,a,a,A,andA.Someotherfrequentlyusednotations
+tioninMTSC.Tothisend,weaddtheextratensorfactorbasedon
+arelistedinTableI,whereAisathird-ordertensorandAisa
+theTRarchitectureandproposetheO-minusstructureforMTSC
+matrix.
+in the following considerations. First, from the perspective of
+two-pointcorrelationsinhigh-energyphysics[26],wetrytoadd
+B. Preliminaries
+the“bridge”withatensorfactorbasedontheloopstructureto
+capture the low-rank information between nonadjacent modes Definition 1 (Mode-n unfolding [28]): For tensor A∈
+better. Nonetheless, more links will generate more loops and RI 1 ×···×I N, its matricization along the nth mode is denoted as
+hyperparameters(fromtensornetworkranks),whichwillcause A(n) ∈RI n ×I 1 I 2 ···I n−1 I n+1 ···I N.
+considerable difficulties in tensor contraction and specifying Definition 2 (n-unfolding [23]): Given an N-way tensor
+the optimal collection of ranks [23]. Therefore, according to A∈RI 1 ×···×I N, the definition of its n-unfolding is expressed
+the fact that TR has exponential correlation decay [27], we asA(cid:4)n(cid:5) ∈RI 1 ···I n ×I n+1 ···I N.
+bridgethemostdistanttensorfactorsinthetensornetworkand Definition3(Mode-nproduct[28]): Themode-nproductof
+giveagraphicalillustrationofanexampleoffourth-ordertensor A∈RI 1 ×···×I N andmatrixB∈RJ×I n isdefinedas
+decomposition in Fig. 1. This unique internal architecture is
+similarto“(cid:3)”,namelyO-Minus. X =A× nB∈RI 1 ×···×I n−1 ×J×I n+1 ×···×I N. (1)
+Authorized licensed use limited to: SOUTHWEST JIAOTONG UNIVERSITY. Downloaded on October 13,2026 at 11:07:46 UTC from IEEE Xplore. Restrictions apply.
+========== PAGE 3 ==========
+LUetal.:O-MINUSDECOMPOSITIONFORMULTIVIEWTENSORSUBSPACECLUSTERING 1209
+Definition4(TensorNetworkContraction[29]): Givenaten- usesthestandardclusteringalgorithmtoproducethefinalclus-
+sornetworkcomposedofN subtensors{G(n)}(n=1,...,N), ters[35].Givenamultiviewdataset,whichhasV multipleviews
+then G is denoted as the tensor network contraction result of {Xv ∈RC v ×N} (v =1,...,V), a general multiview graph
+{G(n)}(n=1,...,N), whose general mathematical equation clusteringoptimizationmodelcanbeformulatedasfollows:
+canbewrittenas
+(cid:2)V (cid:2)N (cid:2)N
+G = (cid:2)N R 1 n(cid:2),R 2 n,··· ⎧ ⎨ ⎩ D 1(cid:2),D 2 ,···(cid:6)N G(n) ({r 1 n,r 2 n··· ,d 1 ,d 2 ···}) ⎫ ⎬ ⎭ m M i i n v=1j=1 1 2 (cid:6)(Xi)v −(Xj)v (cid:6)2 2 m i,j +λ j=1 m2 i,j
+n=1 r 1 n,r 2 n,··· d 1 ,d 2 ··· n=1 s.t.M T i 1=1,0≤m i,j ≤1 (3)
+= TC({G(n)}N n=1 ) (2) whereM∈RN×N istheaffinitymatrix,Mi istheithcolumn
+ofmatrixM,(Xi)v denotestheithcolumnofXv,andλisthe
+where {D 1 ,D 2 ,...} are geometrical indexes, each of which tradeoffparameter.
+is normally shared two tensors and will be contracted, R= By defining the graph Laplacian matrix L=D−(M+
+{R 1 1,R 2 1,...,R 1 N,R 2 N,...} are open bounds, each of which M(cid:10) T)/2,whereDisadiagonalmatrixwhoseithdiagonalentry
+o in n d ly ex b e e s l , o G ng re s p t r o e o se n n e t t s e a n P so t r h .A or f d te e r r c te o n n s t o ra r c w ti i n th g P all t t h h e e to g t e a o l m nu et m ri b c e a r l is j (m i,j +m j,i)/2,(3)canberewrittenas
+oftheopenindexesR. (cid:2)V (cid:11) (cid:12)
+min tr XLX
+T +λ(cid:6)M(cid:6)2
+F
+M
+v=1
+C. RelatedWorks
+s.t.M T 1=1,0≤M≤1. (4)
+This section reviews closely related works, including low-
+rank approximation-based multiview subspace and multiview Basedon(4),worksin[36],[37],[38],[39]useaparameter-
+graphclustering. freemultiplegraphclusteringmodeltolearntheoptimalweight
+1) Low-Rank Approximation-Based Multiview Subspace for graphs automatically. Moreover, Nie et al. introduced a
+Clustering: Subspace learning-based multiview clustering multiviewlearningmodelwithadaptiveneighbors[40],which
+methodsassumethateachsamplecanberepresentedasalinear simultaneouslyperformsclusteringandlocalstructurelearning.
+combinationofallthesamples[30]. Wang et al. raised a general graph-based multiview clustering
+Chenetal.[31]utilizedtheTuckerdecompositiontoobtain (GMC) method [41], which not only obtains the final clusters
+the “clean” representation tensor from view-specific matrices. directly but also constructs the graph of each view and the
+He et al. [32] introduced a tensor-based multilinear multiview fusion graph jointly; thus they can help each other mutually.
+clustering(MMC)method.Undertheconsiderationofcanonical Moreover, Liang et al. [42] introduced a unified framework
+polyadic decomposition (CPD) [33], the MMC can explore basedonmultiviewgraphlearning,simultaneouslyincorporat-
+the higher order interaction information among the multiple ingmultiviewconsistencyandmultiviewinconsistencyintothe
+views. Recently, tensor singular value decomposition (t-SVD) multiviewclustering.
+based tensor nuclear norm [14], [15] shows satisfying perfor-
+manceincapturinglow-rankinformationforthird-ordertensor. III. O-MINUSDECOMPOSITION
+Thus, many t-SVD-based works [9], [10], [11] are proposed
+ThissectiongivesthemathematicalformulationofO-Minus
+for better capturing the high-order correlation hidden in third-
+decompositionwithitscorrespondingsolutionindetail.
+order tensor from multiview data. To preserve the consensus
+acrossdifferentviews,Xieetal.[9]proposedthet-SVD-MSC
+A. DecompositionFormulation
+model, which adopts the t-SVD-based tensor nuclear norm to
+LRMVC. Consider that those self-representation-based sub- WeemploytheextratensorfactorbasedontheTRarchitec-
+space clustering methods will lead to high computation com- ture and propose the O-minus structure in this paper with the
+plexity, the essential tensor learning for multiview spectral followingconsiderations.
+clustering (ETLMSC) [10] with Markov chain-based spectral Firstly,fromtheperspectiveoftwo-pointcorrelationsinhigh-
+clustering and the unified graph and low-rank tensor learning energy physics [26], appending moderate lines with effective
+(UGLTL)[11]havebeenproposed.Zhengetal.[34]developeda vertexesbetweentwoslightlycorrelatedfactorswillstrengthen
+bilinearfactorization-basedclusteringmethodwithorthogonal- theirrelationships.Basedonthis,ratherthandirectlylinkthetwo
+ityandlow-rankconstrainttoeffectivelyexploretheconsensus non-adjacentmodes,wetrytoaddthe“bridge”withacoretensor
+information of multiview data. Jia et al. [17] proposed struc- basedontheTRstructuretocapturethelow-rankinformation
+turedsparseandsymmetriclow-rankconstraintsonhorizontal better.
+andfrontalslicestoexploitinter-andintra-viewrelationships. However, more “bridge” means more hyperparameters (i.e.,
+Works in [18] capture the interview information by Schatten predefined ranks), leading to the challenge of specifying the
+p-normandintraviewinformationbyemployingthe(cid:2) 1,2-norm optimalcollectionofranksnumerically,makingthetaskcostly
+regularizationandconnectivityconstraint. andtedious.Takethefullyconnectedtensornetworkdecompo-
+2) MultiviewGraphClustering: Graphlearning-basedmul- sition(FCTN)[43]foranexample.AlthoughFCTNhastheout-
+tiview clustering obtains a fusion graph across all views and standing capability for characterizing the intrinsic correlations
+Authorized licensed use limited to: SOUTHWEST JIAOTONG UNIVERSITY. Downloaded on October 13,2026 at 11:07:46 UTC from IEEE Xplore. Restrictions apply.
+========== PAGE 4 ==========
+1210 IEEETRANSACTIONSONARTIFICIALINTELLIGENCE,VOL.5,NO.3,MARCH2024
+betweenanytwomodesoftensors,itgenerates(N2−N)/2hy- where A(cid:8)=n =A (cid:8)=n (n=1or3), and A(cid:8)=n =A (cid:8)=n (n=
+(cid:4)3(cid:5) (cid:4)2(cid:5)
+perparameters(fromFCTNranks),whichscalesquadraticallyin 2or4). Moreover, we have A(cid:8)=n =TC({G(n 1 )}5 ). A (cid:8)=n
+tensororderN.Ontheotherhand,morelinkswillproducemore n 1 (cid:8)=n (cid:4)2(cid:5)
+loopssimultaneously,whichwillcauseconsiderabledifficulties andA (cid:8)= (cid:4)3 n (cid:5) arethen-unfoldingmatricesofA(cid:8)=n.
+intensorcontractionandthecomputationalcomplexityburden For better understanding, we take X(1) as an example, and
+ofthetensornetworks[23].Therefore,inO-Minus,forfourth therestistheanalogy.Then,theelementaryequationofX can
+orderorevenhigherordertensors,themostweaklycorrelated berewrittenas
+modes will be chosen to build the “bridge” for enhancing the X (i 1 ,i 2 ,i 3 ,i 4)
+representativeability. (cid:13) (cid:14)
+(cid:2)
+Thirdly,sincetheringarchitecturehasexponentialcorrelation = G(1) (d 4 ,i 1 ,d 1 ,d 5) G(2) (d 1 ,i 2 ,d 2)
+decay [27], the correlation between two subtensors that are
+d
+farther away (with a larger number of interval subtensors) is (cid:15)(cid:16)
+muchweakerthanthatofclosersubtensors(withasmallnumber G(3) (d 2 ,i 3 ,d 3 ,d 6)G(4) (d 3 ,i 4 ,d 4)G (5) (d 5 ,d 6))
+of interval subtensors). Based on that, the pair of nonadjacent
+(cid:2)
+modeswiththefarthestdistanceisthemostweaklycorrelated
+= G(1) (d 4 ,i 1 ,d 1 ,d 5)A(cid:8)=1 (d 4 ,d 1 ,d 5 ,i 2 ,i 3 ,i 4) (7)
+modeintheringarchitecture.
+d
+Combining the above considerations, we bridge the most
+where
+distant tensor factors in the tensor network and illustrate an
+example of fourth-order tensor decomposition in Fig. 1. This A(cid:8)=1 (d 4 ,d 1 ,d 5 ,i 2 ,i 3 ,i 4)=G(2) (d 1 ,i 2 ,d 2)G(3) (d 2 ,i 3 ,d 3 ,d 6)
+unique internal architecture is similar to “(cid:3),” thus namely
+O-Minus. Given a fourth-order tensor X ∈RI 1 ×I 2 ×I 3 ×I 4, the G(4) (d 3 ,i 4 ,d 4)G (5) (d 5 ,d 6)). (8)
+mathematicalformulationoftheOMDisasfollows: Therefore, the mode-1 matricization of tensor X can be ex-
+I 1(cid:2),...,I 4 D 1(cid:2),...,D 6 pressedas
+X = i 1 ,...,i 4 d 1 ,...,d 6 G(1) (d 4 ,i 1 ,d 1 ,d 5)G(2) (d 1 ,i 2 ,d 2) X(1)(i 1 ,i 2 i 3 i 4)= (cid:2)(cid:17) G(1) (i 1 ,d 4 d 1 d 5)A (cid:8)= (cid:4)3 1 (cid:5) (d 4 d 1 d 5 ,i 2 i 3 i 4) (cid:18) .
+d
+G(3) (d 2 ,i 3 ,d 3 ,d 6)G(4) (d 3 ,i 4 ,d 4)G (5) (d 5 ,d 6)) where A (cid:8)=1 is the 3-unfolding of A(cid:8)=1. When n=2,3,4, the
+(cid:4)3(cid:5)
+= TC({G(n)}5 ) (5) followingequationscanbeobtainedbyanalogy:
+n=1 (cid:2)(cid:17) (cid:18)
+where {D 1 ,...,D 6 } are geometrical indexes, each of which X(2)(i 2 ,i 1 i 3 i 4)= G(2) (i 2 ,d 1 d 2)A (cid:8)= (cid:4)2 2 (cid:5) (d 1 d 2 ,i 1 i 3 i 4)
+is shared with two tensors and should be contracted. Specif- d
+R ica D l 2 ly × , I 3 × G D (1 3 ) ×D ∈ 6 R , D G 4 ( × 4 I ) 1 × ∈ D R 1 × D D 3 × 5, I 4 × G D ( 4 2 , ) ∈ an R d D 1 G ×I ( 2 5 × ) D ∈ 2, RD G 5 ( × 3 D ) 6 ∈ . X(3)(i 3 ,i 1 i 2 i 4)=
+(cid:2)(cid:17)
+G(3) (i 3 ,d 2 d 3 d 6)A (cid:8)= (cid:4)3 3 (cid:5) (d 2 d 3 d 6 ,i 1 i 2 i 4)
+(cid:18)
+[D 1 ,...,D 6]TisdenotedastherankofOMD. (cid:2) d (cid:17) (cid:18)
+From the graphical illustration of OMD in Fig. 1, it can be X(4)(i 4 ,i 1 i 2 i 3)= G(4) (i 4 ,d 3 d 4)A (cid:8)= (cid:4)2 4 (cid:5) (d 3 d 4 ,i 1 i 2 i 3)
+clearlyseenthattheoverallarchitectureofourproposedtensor
+d
+network is relatively compact and balanced. In this way, the
+whereA (cid:8)=2 ,A (cid:8)=3 ,andA (cid:8)=4 arethen-unfoldingofA(cid:8)=2,A(cid:8)=3,
+O-minusstructureisappliedtoenhancetherelationshipsamong (cid:4)2(cid:5) (cid:4)3(cid:5) (cid:4)2(cid:5)
+the adjacent and nonadjacent modes of X simultaneously. In andA(cid:8)=4.
+addition,thecomputationalcomplexityoftensornetworkcon- Theorem 2: Suppose that we have an O-Minus decomposi-
+tractioncanbecontrolled. tionX =TC({G(n)}5 n=1 ),andtheelementaryequationcanbe
+rewrittenas
+B. ALSAlgorithm X (i 1 ,i 2 ,i 3 ,i 4)
+(cid:2)
+To compute the O-Minus decomposition, we employ the = G(1) (d 4 ,i 1 ,d 1 ,d 5)G(2) (d 1 ,i 2 ,d 2)G(3) (d 2 ,i 3 ,d 3 ,d 6)
+alternation least squares (ALS) algorithm, which has been
+d
+widely used for CPD, Tucker decomposition, and TR decom-
+position[24],[44],[45].Supposingthatwehaveafourth-order G(4) (d 3 ,i 4 ,d 4)G (5) (d 5 ,d 6)
+tensorX ∈RI 1 ×I 2 ×I 3 ×I 4,theoptimizationmodelforapproxi- (cid:2)
+mationatensorX bytheproposedOMDcanbeformulatedas = G (5) (d 5 ,d 6)A˜(d 5 ,d 6 ,i 1 ,i 2 ,i 3 ,i 4).
+follows: d 5 ,d 6
+Hence,thevectorizedformofX canbewrittenas
+min (cid:6)X −TC({G(n)}5 n=1 )(cid:6) F . (6) (cid:2)
+{G(n)}5 n=1 x(1,i 1 i 2 i 3 i 4)= g (5) (1,d 5 d 6)A˜ (cid:4)2(cid:5)(d 5 d 6 ,i 1 i 2 i 3 i 4).
+Theorem 1: Given an O-Minus decomposition X = d 5 ,d 6
+TC({G(n)}5 n=1 ), the corresponding mode-n unfolding based Basedonthat,wehavex=g(5)A˜ (cid:4)2(cid:5),wherex∈R1×I 1 I 2 I 3 I 4,
+matrixequivalenceof(6)canbewrittenasX(n) =G ( (2 n ) ) (A(cid:8)=n), g(5) ∈R1×D 5 D 6 are the vectorized form of X and G(5),
+Authorized licensed use limited to: SOUTHWEST JIAOTONG UNIVERSITY. Downloaded on October 13,2026 at 11:07:46 UTC from IEEE Xplore. Restrictions apply.
+========== PAGE 5 ==========
+LUetal.:O-MINUSDECOMPOSITIONFORMULTIVIEWTENSORSUBSPACECLUSTERING 1211
+respectively. Furthermore, A˜ can be calculated by A˜=
+Algorithm1:OMD-ALS.
+T of C A˜ ({ . G(n)}4 n=1 )∈RD 5 ×D 6 ×I 1 ×···×I 4, A˜ (cid:4)2(cid:5) is the 2-unfolding I I n n p it u ia t l : iz X at ∈ ion R : I I 1 n × i I t 2 ia × l I iz 3 × e I { 4 G ,t ( o n l ) a } ls 5 =1 . 0−12,f 1 =0,i=0.
+n=1
+From Fig. 1, Theorems 1 and 2, the optimization problem X =TC({G(n)}5 );
+new n=1
+(6)canbechangedintoafewsubproblemsbyalternatingleast whilei≤iter do
+max
+squares method. In detail, by fixing all but one factor, the X =X ;
+last new
+problemcanreducetothreeleast-squaresproblems: forn=1:4do
+1) SubproblemwithrespecttoG(n)(n=1,...,4): A(cid:8)=n =TC({G(n 1 )}5 );
+n (cid:8)=n
+1
+min(cid:6)X(n) −(G (
+(2
+n
+)
+) )(A (cid:8)=n )(cid:6)
+F
+(9) G (
+(2
+n
+)
+) ←argmin(cid:6)X(n) −(G (
+(2
+n
+)
+) )(A(cid:8)=n)(cid:6) F;
+(n)
+G (2) G(n)=Φ(G (n) ,size(G(n)));
+(2)
+whereA(cid:8)=n =TC({G(n 1 )}5 ).AfterobtainingG (n) , endfor
+n 1 (cid:8)=n (2) A˜=TC({G(n)}4 );
+the updating of G(n) can be achieved by G(n)=Φ(G ( (2 n ) ) , A˜=Φ(A˜,[∼,I 1 · n · = ·I 1 4]),x=Φ(X,[∼,I 1 ···I 4]);
+size(G(n))),whereΦ(·,s)isanoperatorthatreshapes1 a g(5) ←argmin(cid:6)x−(g(5))A˜ (cid:4)2(cid:5) (cid:6) F;
+tensorusingthesizevectors. G(5)=Φ(g(5),size(G(5)));
+2) SubproblemwithrespecttoG(5): X =TC({G(n)}5 );
+new n=1
+m g( i 5 n ) (cid:6)x−(g (5) )A˜ (cid:4)2(cid:5) (cid:6) F (10) i f f 1 f = 1 ≤ (cid:6)X t l (cid:6) a o s X t l − a la l X s s t (cid:6) ne F t w h (cid:6) F en ;
+where A˜=TC({G(n)}4 n=1 ), and A˜ = Φ(A˜,[∼,I 1 break;
+· th · e ·I u 4 p ]) d . a x ti = ng Φ o (X f G ,[∼ (5) ,I c 1 a · n ·· b I e 4 a ]) c . h A ie f v te e r d o b b y ta G ini ( n 5) g = th Φ e (g g ( ( 5 5 ) ), , e i n = d i if +1;
+size(G(5))). endwhile
+Moreover, five factors (i.e., {G(n)}5 ) can be initialized Output:{G(n)}5 n=1 .
+n=1
+using the randomization method or truncated SVD with spe-
+cific values of ranks. In our experiments, we choose the for-
+mer way to initialize all factors, and the stopping condition is s.t.Xv =XvZv+Ev , v =1,2,...,V
+(cid:6)X −X (cid:6) /(cid:6)X (cid:6) ≤tol ,whereX isthevalueatthe
+last las i t teratio ne n w , X F i la s st co F nstruct a e ls d from the las n t ew iteration, and M T 1=1,0≤M≤1
+new
+tol als is a predefined threshold. The overall procedure of the Z =Φ(TC({G(n)}5 n=1 ),[I,I,V])
+OMD-ALSalgorithmcanbefoundinAlgorithm1.
+Z =Ω(Z1 ,Z2 ,...,ZV),E=[E1;E2;··· ;EV] (11)
+IV. O-MINUSDECOMPOSITIONFORMULTIVIEWTENSOR
+where {G(n)}5 are tensor factors, M∈RI×I is the affinity
+SUBSPACECLUSTERING n=1
+matrix, and L is the graph Laplacian matrix of M, which is
+In this section, we first apply OMD to the low-rank tensor M∈RI×I istheaffinitymatrix.E=[E1;E2;··· ;EV]makes
+optimization model for multiview clustering. The ADMM is alltheerrormatrices{Ev }(v =1,...,V)verticallyconnected
+used to solve it and its computational complexity is briefly along the columns, and function Ω(·) constructs the matrices
+analyzed. {Zv }(v =1,...,V)intoathird-ordertensor.Also,μandλare
+positivepenaltyscalars.
+A. OptimizationModel AfterobtainingtheaffinitymatrixM,K-means[46],spectral
+To better exploit the low-rank data structure, we apply the clustering[47]andotherclusteringmethodscanbeutilizedto
+proposedOMDtoaunifiedclusteringmodel,whichintegrates yieldthefinalclusteringresults.
+self-representation learning and spectral clustering. Given a
+datasetthathasV views{Xv ∈RI×C v},v =1,...,V,where
+B. Solution
+C visthefeaturedimensionofthevthfeatureandIisthenumber
+The optimization problem (11) can be solved by ADMM.
+ofdatasamplesineachview.Theproposedoptimizationmodel
+Since variable Z has appeared in the objective function and
+basedonOMDforthemultiviewcluster(OMD-MVC)canbe
+threeconstraintssimultaneously,weintroduceanextravariable
+formulatedasfollows:
+StomakeZ separable,whichresultsintheequivalenceof(11)
+(cid:2)V (cid:11) (cid:12) asfollows:
+min μ tr Z T v LZv +λ(cid:6)M(cid:6)2 F +(cid:6)E(cid:6) 2,1
+{G Z (n ,E )} , 5 n M =1 , v=1 min μ (cid:2)V tr(Z T v LZv)+λ(cid:6)M(cid:6)2 F +(cid:6)E(cid:6) 2,1
+Z,E,M
+{G(n)}5 v=1
+n=1
+1ThetensorreshapeinMATLABcanbeachievedbyusingthecommand
+“reshape.” s.t.Xv =XvSv+Ev , v =1,2,...,V
+Authorized licensed use limited to: SOUTHWEST JIAOTONG UNIVERSITY. Downloaded on October 13,2026 at 11:07:46 UTC from IEEE Xplore. Restrictions apply.
+========== PAGE 6 ==========
+1212 IEEETRANSACTIONSONARTIFICIALINTELLIGENCE,VOL.5,NO.3,MARCH2024
+M T 1=1,0≤M≤1 Let Ht
+v
+=Xv −XvSt
+v
++1+ W
+τt
+v t , then Ht is constructed by
+Z =Φ(TC({G(n)}5 ),[I,I,V])
+verticallyconcatenatingthematrices{Hv },v =1,...,V.Asit
+n=1 issuggestedin[48],(18)hasaclosed-formsolution:
+Z =S ⎧
+Z =Ω(Z1 ,Z2 ,...,ZV),E=[E1;E2;··· ;EV]. (12) E t i +1 = ⎨ ⎩ (cid:6) H (cid:6) t i H (cid:6) t i 2 (cid:6) − 2 τ 1 tHt i , if τ 1 t <(cid:6)Ht i (cid:6) 2 (19)
+0, otherwise
+The augmented Lagrangian function of the optimization
+model(12)is where Ht and E t+1 denote the ith column of Ht and Et+1,
+i i
+(cid:2)V respectively.
+L(Z,S,E,M;W,Y)=λ(cid:6)M(cid:6)2 F +(cid:6)E(cid:6) 2,1+ (μtr(S T v LSv) Solving M-subproblem: The optimization subproblem with
+v=1 respecttoMis
+τ
++(cid:4)Wv ,Xv −XvSv −Ev (cid:5)+ (cid:6)Xv −XvSv −Ev (cid:6)2
+F
+) (cid:2)V
+2 min μtr(S t+1T LS t+1 )+λ(cid:6)M(cid:6)2
+τ v v F
++(cid:4)Y,Z −S(cid:5)+ (cid:6)Z −S(cid:6)2 (13) M v=1
+F
+2
+s.t. M T 1=1,0≤M≤1. (20)
+whereMT1=1,0≤M≤1,WandYareLagrangianmulti-
+pliers corresponding to two equations, (cid:4)·,·(cid:5) denotes the inner Accordingto(3)and(4),(20)canbedividedintoisubprob-
+product, and τ is the penalty parameter. ADMM alternately lems
+updateseachvariableasfollows. (cid:2)I (cid:2)V μ (cid:2)I
+SolvingZ-subproblem:Withtheothervariablesfixedbutlet min (cid:6)(S t i +1 )v −(S t j +1 )v (cid:6)2 2 m i,j +λ m2 i,j
+Z betheoptimizationvariable,(12)becomes Mi j=1v=1 2 j=1
+(cid:14) (cid:15)
+min (cid:6)Z − St−
+Yt
+(cid:6)2 s.t.M T i 1=1,0≤Mi ≤1 (21)
+τt F
+Z,{G(n)}5
+n=1 where Mi is the ith column of matrix M and (Si)v is the ith
+s.t.Z =Φ(TC({G(n)}5 n=1 ),[I,I,V]) (14) columnofmatrixSv.Following[31],[49]thatapplytheadaptive
+wheretisthenumberofiterations.Thisproblemcanbesolved neighborschemetokeepK largestvaluesconstantinMi and
+byOMD-ALStoobtainthefactorsG˜(n)(n=1,...,5)oftensor therestbecomezero,eachsubproblemhasthesolution:
+(cid:20)
+b (S y t e − mp Y τ l t t o ) y . i I n n g d t e h t e ai t l e , n th s e or fa ( c S to t r − sG˜ Y τ ( t n t ) )( i n nt = oA 1, lg . o . r . i , th 5 m )ar 1 e . o A b c ta c i o n r e d d - m ml i l + + j 1 1 = =0 K , p j i, > K p i + ,K K 1 − +1(cid:2) − K k p = ij 1 p i,k ,j ≤K (22)
+ingly,theZ-subproblemhasthefollowingsolution: ij
+(cid:10)
+Zt+1 =Φ(TC({G˜(n)}5 n=1 ),[I,I,V]). (15) wherep i,j = V v=1 (cid:6)(s l i +1 )v −(s l j +1 )v (cid:6)2 2 andpi ∈RI×1.
+Updating W, Y and τ: By keeping other variables, i.e., Z,
+SolvingS-subproblem:Similarly,lettingS betheonlyvari- S, and E are fixed, the Lagrangian multipliers W,Y and the
+able,(12)becomes penaltyparameterτ areupdatedasfollows:
+St+1 =arg
+S
+min (cid:2)
+v
+V
+=1
+(cid:14) τ
+2
+t (cid:6)
+(cid:15)
+Xv −XvSv −E t
+v
++ W
+τt
+v t (cid:6)2
+F
+W
+Y
+v t
+t
++
++
+1
+1
+=
+=
+W
+Yt
+v t
++
++
+τt
+τ
+(cid:11)
+t
+Z
+(cid:11) X
+t+
+v
+1
+−
+−
+X
+S
+v
+t+
+S
+1
+t v +
+(cid:12)
+1−E t v +1 (cid:12)
+(cid:11) (cid:12) τt Yt (cid:21) (cid:22)
++μtr S T
+v
+LSv +
+2
+(cid:6)Zt+1−S+
+τt
+(cid:6)2
+F
+. (16) τt+1 =min βτt,τ
+max
+(23)
+By separating the above problem into V subproblems, each
+whereβ >1isutilizedtoacceleratetheconvergence,andτ
+max
+is the predefined maximum value of τ. The affinity matrix M
+ofwhichcanbesolvedby
+(cid:14) willbeputintothespectralclusteringalgorithmtoyieldthefinal
+(cid:11) (cid:11) (cid:12) (cid:12)
+S t
+v
++1 = τt t+X T
+v
+Xv +2μL −1 τt Z t
+v
++1 clusteringresults.Theoverallproceduretosolvethemultiview
+clusteringoptimizationproblemissummarizedinAlgorithm2.
+(cid:14) (cid:15)(cid:15)
+Wt
++Y
+v
+t +τt X T
+v
+Xv −E t
+v
++
+τt
+v . (17)
+C. ComputationalComplexity
+Solving E-subproblem: The optimization subproblem with To analyze the computation complexity of OMD-MVC, we
+respecttoEis assume that R=D 1 =···=D 6 for convenience of analysis.
+At each iteration, it takes O(T 1 I2V(R3+R2)) to update the
+1
+E t+1 =argmin τt (cid:6)E(cid:6) 2,1 self-representationtensorZ,whereT 1 denotesnumberofiter-
+E ations of OMD-ALS. For S-subproblem, we need O(VI3) to
++ 2 1 (cid:2)V (cid:19) (cid:19) (cid:19) (cid:19)Ev − (cid:14) Xv −XvS t v +1 + W τt v t (cid:15)(cid:19) (cid:19) (cid:19) (cid:19) 2 . (18) O co ( m I p 2) u , t r e e i s t p s e c c l t o iv se e d ly. fo T r h m er . e U fo p r d e a , t t i h n e g c E om a p n u d ta M tio c n o i s n t e O ac ( h V it I e 2 r ) at a io n n d
+v=1 F isO(VI2(T 1(R3+R2)+I +1)+I2).
+Authorized licensed use limited to: SOUTHWEST JIAOTONG UNIVERSITY. Downloaded on October 13,2026 at 11:07:46 UTC from IEEE Xplore. Restrictions apply.
+========== PAGE 7 ==========
+LUetal.:O-MINUSDECOMPOSITIONFORMULTIVIEWTENSORSUBSPACECLUSTERING 1213
+Fig.2. IllustrationofclusteringresultsonYale,MSRCV1,andExtendYaleBdatasetsobtainedby3TR-MVC,4TR-MVC,andOMD-MVC.(a)Performanceon
+Yale,(b)PerformanceonMSRCV1,(c)PerformanceonExtendYaleB.
+1) Yale2 face dataset contains 165 grayscale images of 15
+Algorithm2:OMDforMultiviewClustering.
+individuals. There are 11 images per subject, one per
+Input:Multiviewdata{Xv }V
+v=1
+,μandK,iter
+max
+=150.
+differentfacialexpressionorconfiguration.
+Initialization:S,Z,E,M,W,Y initializedto0,τ =1,
+2) MSRCV13consistsof210imagesamplescollectedfrom
+β =1.5,tol=10−7,iterationt=1.
+seven clusters with six views, including CENT, CMT,
+whilet≤iter do
+max GIST,HOG,LBP,andSIFT.
+UpdateZt+1by(15);
+3) ExtendYaleB[50]contains640faceimagesoftenindivid-
+forv =1:V do
+uals,eachofwhichhasapproximately64frontalimages
+UpdateSt+1;
+v underdifferentlightingconditions.
+endfor
+4) ORL4 contains 400 face images of 40 distinct subjects.
+UpdateEt+1andMt+1by(19)and(22),respectively;
+Eachsubjecthastendifferentfaceimagestakenatdiffer-
+UpdateWt+1,Yt+1andτt+1by (23);
+enttimes,changingwiththelighting,facialexpressions,
+Checkconvergenceconditions:
+andfacialdetails.
+max((cid:6)Xv −XvSt
+v
++1−Et
+v
++1(cid:6)
+∞
+,(cid:6)Zt+1−St+1(cid:6) ∞)≤
+5) Reuters5 contains 1200 documents, each of which is
+tol;
+described in five languages, including English, French,
+t=t+1;
+German,Italian,andSpanish.
+endwhile
+6) Handwritten [51] contains 2000 images of digits 0 to 9
+Output:AffinitymatrixMt+1.
+with pixel averages, Fourier coefficient, profile correla-
+tions, Zernike moments, Karhunen coefficient, and mor-
+phologicalsixfeatures.
+In addition, after we get the affinity matrix, we adopt the 2) Competitors: In addition, we compare our OMD-MVC
+spectralclusteringmethodtoobtainthefinaldatamemberships. model with six matrix-based methods and six tensor-based
+Consideringthespectralclustering’scomputationalcomplexity multiviewclusteringmethodstoverifyitssuperiority.Thebrief
+is O(N3) [10], the overall complexity is O(T 2 VI2(T 1(R3+ introductionofcomparedmethodsisasfollows.
+R2)+I +1)+T 2 I2+I3), where T 2 is the iteration number 1) GMC[41]fusesthedatagraphmatricesofallviewsto
+ofOMD-MVC. generate a unified graph matrix and produces the final
+clustersdirectlyafterfusion.
+2) GFSC[52]isanovelmultiviewspectralclusteringmodel
+V. EXPERIMENTS
+that performs graph learning, fusion, and spectral clus-
+In this section, the clustering performance of our proposed teringintoaunifiedframework.
+methodhasbeendemonstratedoversixmultiviewdatasets.Due 3) LMSC[53]simultaneouslylearnstheunderlyinglatent
+to the space limitation, the complete experimental results will representationandcommonsubspacerepresentation.
+bedetailedinoursupplementarymaterials. 4) SFMC [54] proposes a parameter-free multiview graph
+clusteringframework.
+5) EOMSC-CA[55]isaunifiedclusteringframeworkthat
+A. ExperimentalSettingsforMultiviewClustering
+integratesanchorlearningandfusedgraphconstruction.
+1) Datasets: The performance of OMD-MVC has been in-
+vestigatedoversixmultiviewdatasets,whichcoverfourdiffer-
+entapplications,includingtextclustering,genericobjectcluster-
+2http://cvc.cs.yale.edu/cvc/projects/yalefaces/yalefaces.html
+ing,facialclustering,anddigitclustering.Wehavesummarized
+3http://research.microsoft.com/en-us/projects/objectclassrecognition/
+theirstatisticinformationinTableIIandbrieflyintroducethese 4http://www.uk.research.att.com/facedatabase.html
+datasetsasfollows. 5http://lig-membres.imag.fr/grimal/data.html
+Authorized licensed use limited to: SOUTHWEST JIAOTONG UNIVERSITY. Downloaded on October 13,2026 at 11:07:46 UTC from IEEE Xplore. Restrictions apply.
+========== PAGE 8 ==========
+1214 IEEETRANSACTIONSONARTIFICIALINTELLIGENCE,VOL.5,NO.3,MARCH2024
+TABLEII
+STATISTICSOFDIFFERENTDATASETS
+TABLEIII
+CLUSTERINGRESULTSONYALEDATASET.FOROMD-MVC,WESETK=10ANDµ=1
+TABLEIV
+CLUSTERINGRESULTSONMSRCV1DATASET.FOROMD-MVC,WESETK=13ANDµ=10
+TABLEV
+CLUSTERINGRESULTSONEXTENDYALEBDATASET.FOROMD-MVC,WESETK=6ANDµ=5
+Authorized licensed use limited to: SOUTHWEST JIAOTONG UNIVERSITY. Downloaded on October 13,2026 at 11:07:46 UTC from IEEE Xplore. Restrictions apply.
+========== PAGE 9 ==========
+LUetal.:O-MINUSDECOMPOSITIONFORMULTIVIEWTENSORSUBSPACECLUSTERING 1215
+TABLEVI
+CLUSTERINGRESULTSONORLDATASET.FOROMD-MVC,WESETK=10ANDµ=30
+TABLEVII
+CLUSTERINGRESULTSONREUTERSDATASET.FOROMD-MVC,WESETK=11ANDµ=30
+TABLEVIII
+CLUSTERINGRESULTSONHANDWRITTENDATASET.FOROMD-MVC,WESETK=10ANDµ=15
+6) LTMSC[8]regardsthesubspacerepresentationmatrices 9) UGLTL [11] is a novel unified framework to learn the
+of different views as a tensor and utilizes the low-rank optimal affinity matrices and their intrinsic low-rank
+tensorconstraintformultiviewsubspaceclustering. tensorsimultaneouslyinLRMVC.
+7) t-SVD-MSC [9] uses a new type of low-rank tensor 10) HLR-M2VC [56] is a hyper-Laplacian regularized
+constraint,thet-SVD-basedtensornuclearnorm,onthe multilinear multiview self-representation clustering
+rotatedtensortolearnoptimalsubspace. method.
+8) ETLMSC[10]isaMarkovchain-basedtensorclustering 11) COMSC[57]showsanelegantmultiviewsubspaceclus-
+method to explore the high-order correlations of multi- teringmethod,whichgroupssamplesandremovesdata
+viewrepresentation. redundancysimultaneously.
+Authorized licensed use limited to: SOUTHWEST JIAOTONG UNIVERSITY. Downloaded on October 13,2026 at 11:07:46 UTC from IEEE Xplore. Restrictions apply.
+========== PAGE 10 ==========
+1216 IEEETRANSACTIONSONARTIFICIALINTELLIGENCE,VOL.5,NO.3,MARCH2024
+Fig.3. IllustrationofaffinitymatricesonORLdatasetbyLMSC,t-SVD-MSC,andOMD-MVC.(a)LMSC,(b)t-SVD-MSC,(c)OMD-MVC.
+TABLEIX
+CLUSTERINGRESULTSOFOMD-MVCWITHDIFFERENTRANKSONYALEANDEXTENDYALEBDATASETS
+metricsindicatebetterclusteringperformance.Furtherdetailed
+informationpleasereferto[59],[60],[61],[62],[63].
+B. ClusteringPerformanceComparison
+1) Compared With State-of-the-Art Methods: All detailed
+clusteringresultsonsixdatasetsarepresentedinTablesIII–VIII.
+Since the different initializations may lead to different results,
+weruntentrialsforeachexperimentandpresenttheiraverage
+Fig.4. IllustrationofconfusionmatricesonYaleandMSRCV1datasetsby performancewithstandarddeviations,i.e.,mean(standardde-
+OMD-MVC.(a)Yale,(b)MSRCV1.
+viation). The best results are highlighted in boldface, and the
+second-bestresultsareunderlined.Fromtheexperimentresults,
+wecanobtainthefollowingconclusions.
+Graph-basedmethods,i.e.,GMC,GFSC,andJSMC,present
+12) TBGL[18]jointlyconsiderstheinterviewandintraview comparableperformanceonsomemetrics,buttheirperformance
+similarities with tensor Schatten p-norm and (cid:2) 1,2-norm isgenerallylowerthanmatrix-basedmultiviewsubspacecluster-
+penalty. ingmethods(i.e.,LMSC,SFMC,COMSC,andEOMSC-CA).
+13) JMSC [58] models the cross-view commonness and Thereasonisprobablythatgraphclusteringcannoteasilyhandle
+inconsistencies for the multiview subspace clustering outlierpointsandnoise.
+simultaneously. LTMSC, t-SVD-MSC, ETLMSC, UGLTL, HLR-M 2 VC,
+3) Evaluation Metrics: In our experiments, six commonly andTBGLarealltensor-basedmethods,whoseclusteringper-
+usedmetricsareappliedtoquantitativelyevaluatetheclustering formance is almost higher than matrix-based methods. There-
+performance, namely F-score, precision (P), recall (R), nor- fore, employing the tensor-based low-rank constraints on the
+malizedmutualinformation(NMI),adjustedrandindex(AR), self-representation tensor is a better way to capture the higher
+and accuracy (ACC). In addition, the higher values of these ordercorrelations.Nevertheless,ourproposedOMD-MVCcan
+Authorized licensed use limited to: SOUTHWEST JIAOTONG UNIVERSITY. Downloaded on October 13,2026 at 11:07:46 UTC from IEEE Xplore. Restrictions apply.
+========== PAGE 11 ==========
+LUetal.:O-MINUSDECOMPOSITIONFORMULTIVIEWTENSORSUBSPACECLUSTERING 1217
+Fig.5. ConvergencecurvesonMSRCV1,Reuters,andORLdatasets.(a)MSRCV1,(b)Reuters,(c)ORL.
+Fig.6. Parameterstuning(µandK)intermsofF-score,ACC,andNMIonMSRCV1datasets.(a)F-scorev.s.λandK,(b)Accv.s.λandK,(c)NMIv.s.λ
+andK.
+stillachievethebestresultsamongthesetensor-basedmethods hasafurther6.80%,0.96%developmentover4TR-MVConthe
+underallsixevaluationmetrics.Specifically,theresultsofour same datasets, demonstrating the superiority of our proposed
+proposedmodelonYale,ORL,andReutersdatasets,are3.59%, tensornetworkOMDaboutthecapacityofgloballow-rankin-
+1.13%,and8.72%higherthanthesecond-bestmethod,respec- formationinMTSC.EspeciallyontheExtendYaleBdataset,the
+tively.EspeciallyontheExtendYaleBdataset,theimprovement performanceresultsofthe4TR-MVCand3TR-MVCmethods
+of OMD-MVC is at least 30% higher than the second-best areverysimilar,butouralgorithmstillachievestheperformance
+performanceoft-SVD-MSC.Basedonthis,wecandemonstrate improvementof8.61%comparedwith4TR-MVC.
+the superiority of our proposed tensor network in low-rank Furthermore, we also represent the running time of
+multiviewclustering. 3TR-MVC, 4TR-MVC, and OMD-MVC methods on Yale,
+2) Compared With TR Decomposition-Based Methods: In MSRCV1,andExtendYaleBdatasetsinFig.2.Wecanseethat
+this section, we implement a number of experiments to eval- therunningtimeofouralgorithmisnotmuchdifferentfromthat
+uate the influence of applying higher order form and O-minus of3TR-MVContheYaledataset.However,onbothMSCRV1
+structureonself-representationtensorZinmultiviewclustering. andExtendYaleBdatasets,whenthenumberofsamplesislarger,
+Simultaneously, to demonstrate the significance of employing ourruntimeismuchlowerthantheTR-basedones.
+(cid:3)-likearchitecture,thecomparisonbetweenTRdecomposition
+andOMDisalsopresented.
+C. ModelDiscussion
+The primary procedure of the clustering algorithm is the
+sameexceptforupdatingtensorZ.Specifically,witha4-DTR 1) RepresentationVisualization: Fig.3visualizestheaffinity
+decomposition ALS-based multiview clustering model (4TR- matriceslearnedbydifferentclusteringmethods.Duetospace
+MVC), we reshape Z into a fourth-order tensor and employ limitations,weonlypresenttheresultsofLMSC,t-SVD-MSC,
+TR decomposition to capture its low-rank information while and OMD-MVC on ORL dataset. Compared with the other
+solving the problem with respect to Z. As for the 3-D TR two methods, our proposed OMD-MVC is much better as its
+decomposition-basedMVCmethod(3TR-MVC),therepresen- visualizationmatrixgivesacleanerblock-diagonalstructureon
+tationtensormaintainedthirdorder.Theresultsofeachexper- ORL dataset. Moreover, the illustration of confusion matrices
+iment with six metrics are all presented in Fig 2. Specifically, on Yale and MSRCV1 dataset by OMD-MVC have shown in
+the improvements of 4TR-MVC are around 53.10%, 48.37% Fig.4.
+about the average of six metrics over 3TR-MVC on Yale and 2) Convergence: In each iteration, we need to obtain the
+MSRCV1 datasets, respectively. In addition, our OMD-MVC closed-form of Z, S, E, and M. As suggested in [64] and
+Authorized licensed use limited to: SOUTHWEST JIAOTONG UNIVERSITY. Downloaded on October 13,2026 at 11:07:46 UTC from IEEE Xplore. Restrictions apply.
+========== PAGE 12 ==========
+1218 IEEETRANSACTIONSONARTIFICIALINTELLIGENCE,VOL.5,NO.3,MARCH2024
+[65], though the convergence of ADMM with two blocks [2] Z. Chen, G. Zhou, and Q. Zhao, “Hierarchical factorization strategy
+of variables has already been proved, its convergence prop- forhigh-ordertensorandapplicationfordatacompletion,”IEEESignal
+Process.Lett.,vol.28,pp.1255–1259,2021.
+erties with three or more blocks of variables have re-
+[3] Z.Long,Y.Liu,L.Chen,andC.Zhu,“Lowranktensorcompletionfor
+mained unclear. Accordingly, we present the empirical con- multiwayvisualdata,”SignalProcess.,vol.155,pp.301–316,2019.
+vergence of our proposed method in this section instead. [4] Y.Ji,Q.Wang,X.Li,andJ.Liu,“Asurveyontensortechniquesandap-
+plicationsinmachinelearning,”IEEEAccess,vol.7,pp.162950–162990,
+In Fig. 5, we respectively plot the convergence curves of
+2019.
+MSRV1,Reuters,andORLdatasetsbytheOMD-MVC,where [5] R.K.Kaliyar,A.Goswami,andP.Narang,“DeepFakE:Improvingfake
+the X-axis is the number of iteration(cid:10)s, and Y-axis is the newsdetectionusingtensordecomposition-baseddeepneuralnetwork,”
+valueofReconstructionError=(
+(cid:10)
+1/V) V
+v=1
+(cid:6)Xv −XvSv −
+[6] H
+J.
+.
+S
+C
+u
+h
+p
+e
+e
+n
+rc
+,
+o
+F
+m
+.A
+pu
+h
+t
+m
+.,
+a
+v
+d
+o
+,
+l.
+S
+7
+.
+7
+V
+,
+o
+n
+r
+o
+o
+.
+b
+2
+y
+,
+o
+p
+v
+p
+,
+.
+an
+1
+d
+01
+F
+5
+.
+–
+P
+1
+o
+0
+r
+3
+ik
+7
+l
+,
+i,
+2
+“
+0
+T
+2
+e
+1
+n
+.
+sordecompositions
+Ev (cid:6) ∞ and MatchError=(1/V) V v=1 (cid:6)Zv −Sv (cid:6) ∞. Empiri- inwirelesscommunicationsandMIMOradar,”IEEEJ.Sel.TopicsSignal
+cally, the number of optimization iterations is usually located Process.,vol.15,no.3,pp.438–453,Apr.2021.
+[7] T.Adali,F.Kantar,M.A.B.S.Akhonda,S.Strother,V.D.Calhoun,
+withintherangeof(100,150).
+andE.Acar,“Reproducibilityinmatrixandtensordecompositions:Focus
+3) ParameterSensitivityAnalysis: Assuggestedin[31],the onmodelmatch,interpretability,anduniqueness,”IEEESignalProcess.
+parameterλcanbedeterminedbythenumberofadaptiveneigh- Mag.,vol.39,no.4,pp.8–24,Jul.2022.
+[8] C.Zhang,H.Fu,S.Liu,G.Liu,andX.Cao,“Low-ranktensorconstrained
+borsK.Therefore,therearethreefreeparametersinourmodel:
+multiviewsubspaceclustering,”inProc.IEEEInt.Conf.Comput.Vis.,
+balancedparameterμ,thenumberofadaptiveneighborsK,and 2015,pp.1582–1590.
+tensorranks(D 1 ,...,D 6).Duetothelimitationsofthearticle, [9] Y.Xie,D.Tao,W.Zhang,Y.Liu,L.Zhang,andY.Qu,“Onunifying
+multi-viewself-representationsforclusteringbytensormulti-rankmini-
+weonlyshowtheresultsofF-score,ACC,andNMIonMSRCV1
+mization,”Int.J.Comput.Vis.,vol.126,no.11,pp.1157–1179,2018.
+datasetbythecombinationofdifferentμandKinFig.6.Wecan [10] J.Wu,Z.Lin,andH.Zha,“Essentialtensorlearningformulti-viewspectral
+seethattheperformanceofOMD-MVCisrelativelystablewhen clustering,”IEEETrans.ImageProcess.,vol.28,no.12,pp.5910–5922,
+Dec.2019.
+μ=[0.1,10]andK =[5,20].Besides,theevaluationresultson
+[11] J.Wu,X.Xie,L.Nie,Z.Lin,andH.Zha,“Unifiedgraphandlow-rank
+YaleandExtendYaleBdatasetshavebeenpresentedinTableIX tensorlearningformulti-viewclustering,”inProc.AAAIConf.Artif.Intell.,
+with different rank tuning. The results show that OMD-MVC 2020,vol.34,no.04,pp.6388–6395.
+[12] Q.ZhengandJ.Zhu,“Multi-viewsubspaceclusteringwithviewcorrela-
+canachievepromisingperformancewhilethepredefinedranks
+tionsvialow-ranktensorlearning,”Comput.Elect.Eng.,vol.100,2022,
+aresetas(5,5,5,5,3,3)fortheYaledatasetand(5,5,5,5,5,5)for Art.no.107939.
+theMSRCV1dataset. [13] J.A.Bengua,H.N.Phien,H.D.Tuan,andM.N.Do,“Efficienttensor
+completionforcolorimageandvideorecovery:Low-ranktensortrain,”
+IEEETrans.ImageProcess.,vol.26,no.5,pp.2466–2479,May2017.
+VI. CONCLUSIONANDFUTUREWORKS [14] M.E.Kilmer,C.D.Martin,andL.Perrone,“Athird-ordergeneralization
+ofthematrixSVDasaproductofthird-ordertensors,”Dept.Comput.Sci.,
+Inthisarticle,weproposeanoveltensornetworkcalledOMD TuftsUniversity,Medford,MA,USA,Tech.Rep.TR-2008-4,2008.
+toconsiderablycapturethelow-rankpropertyofrepresentation [15] M.E.KilmerandC.D.Martin,“Factorizationstrategiesforthird-order
+tensors,”LinearAlgebraAppl.,vol.435,no.3,pp.641–658,2011.
+tensorandfullyexplorethelatentcorrelationsacrossdifferent
+[16] L.Feng,C.Zhu,andY.Liu,“Multi-modetensorsingularvaluedecom-
+views in clustering. In addition, we drive a detailed algorithm positionforlow-rankimagerecovery,”inProc.Int.Conf.ImageGraph.,
+to solve the optimization problem. Accordingly, OMD-MVC 2021,pp.238–249.
+[17] Y. Jia, H. Liu, J. Hou, S. Kwong, and Q. Zhang, “Multi-view spectral
+has been developed, and its superior performance has been
+clusteringtailoredtensorlow-rankrepresentation,”IEEETrans.Circuits
+demonstrated by extensive experimental results on six real- Syst.VideoTechnol.,vol.31,no.12,pp.4784–4797,Dec.2021.
+worlddatasets.Inaddition,thisideacanbefurtherextendedto [18] W. Xia, Q. Gao, Q. Wang, X. Gao, C. Ding, and D. Tao, “Tensorized
+bipartitegraphlearningformulti-viewclustering,”IEEETrans.Pattern
+otherapplications.Bycomprehensivelyconsideringtherequire-
+Anal.Mach.Intell.,vol.45,no.4,pp.5187–5202,Apr.2023.
+mentsofcomputationalcomplexityandperformance,choosing [19] Y.Liu,J.Liu,Z.Long,andZ.Ce,TensorComputationforDataAnalysis.
+differentsetsofbridgestoformvarioustensornetworkscanbe NewYorkCity,NY,USA:Springer,2021.
+[20] Y.Liu,Q.Yao,andY.Li,“GeneralizingtensordecompositionforN-ary
+regardedasapromisingmethodtobetterdealwithspecifictasks
+relationalknowledgebases,”inProc.WebConf.,2020,pp.1104–1114.
+otherthanclustering. [21] Z.Long,C.Zhu,J.Liu,andY.Liu,“Bayesianlowranktensorringfor
+In the future, we are focused on exploring multiview clus- imagerecovery,”IEEETrans.ImageProcess.,vol.30,pp.3568–3580,
+2021.
+teringmethodstohandlelargerdatasetsbetter.Deepclustering
+[22] J.Liu,C.Zhu,andY.Liu,“Smoothcompacttensorringregression,”IEEE
+models have some advantages with the clustering algorithm’s Trans.Knowl.DataEng.,vol.34,no.9,pp.4439–4452,Sep.2020.
+effectivenessinaddressingrealisticlarge-scalescenarios.How- [23] A.Cichocki,N.Lee,I.V.Oseledets,A.-H.Phan,Q.Zhao,andD.Mandic,
+“Low-ranktensornetworksfordimensionalityreductionandlarge-scale
+ever, some of the current deep clustering methods have not
+optimizationproblems:PerspectivesandchallengesPart1,”Found.Trends
+showntheircompetitivenessintheclusteringperformance,with Mach.Learn.,vol.9,no.4/5,pp.249–429,2016.
+the deficiency of capturing the global low-rank information. [24] Q. Zhao, G. Zhou, S. Xie, L. Zhang, and A. Cichocki, “Tensor ring
+decomposition,”2016,arXiv:1606.05535.
+Therefore,itismeaningfulinfutureworktocombinethedeep
+[25] Y.Yu,G.Zhou,N.Zheng,Y.Qiu,S.Xie,andQ.Zhao,“Graph-regularized
+learning-basedsubspaceclusteringmodelstohandlethelarger non-negativetensor-ringdecompositionformultiwayrepresentationlearn-
+datasetsandmaketheclusteringalgorithmmorepractical. ing,”IEEETrans.Cybern.,vol.53,no.5,pp.3114–3127,May2022.
+[26] M.Billó,F.Fucito,G.Korchemsky,A.Lerda,andJ.Morales,“Two-point
+correlatorsinnon-conformalN=2gaugetheories,”J.HighEnergyPhys.,
+REFERENCES vol.2019,no.5,pp.1–56,2019.
+[27] H.Huang,Y.Liu,andC.Zhu,“Low-ranktensorgridforimagecomple-
+[1] C.Zhang,H.Fu,J.Wang,W.Li,X.Cao,andQ.Hu,“Tensorizedmulti- tion,”2019,arXiv:1903.04735.
+viewsubspacerepresentationlearning,”Int.J.Comput.Vis.,vol.128,no.8, [28] T.G.KoldaandB.W.Bader,“Tensordecompositionsandapplications,”
+pp.2344–2361,2020. SIAMRev.,vol.51,no.3,pp.455–500,2009.
+Authorized licensed use limited to: SOUTHWEST JIAOTONG UNIVERSITY. Downloaded on October 13,2026 at 11:07:46 UTC from IEEE Xplore. Restrictions apply.
+========== PAGE 13 ==========
+LUetal.:O-MINUSDECOMPOSITIONFORMULTIVIEWTENSORSUBSPACECLUSTERING 1219
+[29] S.-J.Ranetal.,TensorNetworkContractions:MethodsandApplications [56] Y.Xie,W.Zhang,Y.Qu,L.Dai,andD.Tao,“Hyper-Laplacianregular-
+toQuantumMany-BodySystems.Berlin,Germany:Springer,2020. izedmultilinearmultiviewself-representationsforclusteringandsemisu-
+[30] Y.Sui,G.Wang,andL.Zhang,“Sparsesubspaceclusteringvialow-rank pervised learning,” IEEE Trans. Cybern., vol. 50, no. 2, pp.572–586,
+structurepropagation,”PatternRecognit.,vol.95,pp.261–271,2019. Feb.2020.
+[31] Y.Chen,X.Xiao,C.Peng,G.Lu,andY.Zhou,“Low-ranktensorgraph [57] J.Liu,X.Liu,Y.Yang,X.Guo,M.Kloft,andL.He,“Multiviewsubspace
+learningformulti-viewsubspaceclustering,”IEEETrans.CircuitsSyst. clusteringviaco-trainingrobustdatarepresentation,”IEEETrans.Neural
+VideoTechnol.,vol.32,no.1,pp.92–104,Jan.2021. Netw.Learn.Syst.,vol.33,no.10,pp.5177–5189,Oct.2021.
+[32] L.Heetal.,“Aself-organizingtensorarchitectureformulti-viewcluster- [58] X.Cai,D.Huang,G.-Y.Zhang,andC.-D.Wang,“Seekingcommonness
+ing,”inProc.IEEEInt.Conf.DataMining,2018,pp.1007–1012. andinconsistencies:Ajointlysmoothedapproachtomulti-viewsubspace
+[33] H.A.Kiers,“Towardsastandardizednotationandterminologyinmulti- clustering,”Inf.Fusion,vol.91,pp.364–375,2023.
+wayanalysis,”J.Chemometrics,AJ.ChemometricsSoc.,vol.14,no.3, [59] K.-Y.Lin,L.Huang,C.-D.Wang,andH.-Y.Chao,“Multi-viewproximity
+pp.105–122,2000. learning for clustering,” in Proc. Int. Conf. Database Syst. Adv. Appl.,
+[34] Q.Zheng,J.Zhu,Z.Tian,Z.Li,S.Pang,andX.Jia,“Constrainedbi- 2018,pp.407–423.
+linearfactorizationmulti-viewsubspaceclustering,”Knowl.-BasedSyst., [60] G.-Y.Zhang,Y.-R.Zhou,C.-D.Wang,D.Huang,andX.-Y.He,“Joint
+vol.194,2020,Art.no.105514. representationlearningformulti-viewsubspaceclustering,”ExpertSyst.
+[35] Y.YangandH.Wang,“Multi-viewclustering:Asurvey,”BigDataMining Appl.,vol.166,2021,Art.no.113913.
+Analytics,vol.1,no.2,pp.83–107,2018. [61] D. Huang, C.-D. Wang, J.-S. Wu, J.-H. Lai, and C.-K. Kwoh, “Ultra-
+[36] F. Nie, J. Li, and X. Li, “Parameter-free auto-weighted multiple graph scalablespectralclusteringandensembleclustering,”IEEETrans.Knowl.
+learning:Aframeworkformultiviewclusteringandsemi-supervisedclas- DataEng.,vol.32,no.6,pp.1212–1226,Jun.2020.
+sification,”inProc.Int.JointConf.Artif.Intell.,2016,pp.1881–1887. [62] H.Schütze,C.D.Manning,andP.Raghavan,IntroductiontoInformation
+[37] C. Hou, F. Nie, H. Tao, and D. Yi, “Multi-view unsupervised feature Retrieval,vol.39.Cambridge,U.K.:CambridgeUniv.Press,2008.
+selectionwithadaptivesimilarityandviewweight,”IEEETrans.Knowl. [63] S.ZhongandJ.Ghosh,“Aunifiedframeworkformodel-basedclustering,”
+DataEng.,vol.29,no.9,pp.1998–2011,Sep.2017. J.Mach.Learn.Res.,vol.4,pp.1001–1037,2003.
+[38] F.Nie,J.Li,andX.Li,“Self-weightedmultiviewclusteringwithmultiple [64] S.Boydetal.,“Distributedoptimizationandstatisticallearningviathe
+graphs,”inProc.IEEEInt.JointConf.Artif.Intell.,2017,pp.2564–2570. alternatingdirectionmethodofmultipliers,”Found.TrendsMach.Learn.,
+[39] W.Zhuge,F.Nie,C.Hou,andD.Yi,“Unsupervisedsingleandmultiple vol.3,no.1,pp.1–122,2011.
+viewsfeatureextractionwithstructuredgraph,”IEEETrans.Knowl.Data [65] Z.Lin,R.Liu,andZ.Su,“Linearizedalternatingdirectionmethodwith
+Eng.,vol.29,no.10,pp.2347–2359,Oct.2017. adaptivepenaltyforlow-rankrepresentation,”inProc.Adv.NeuralInf.
+[40] F. Nie, G. Cai, and X. Li, “Multi-view clustering and semi-supervised Process.Syst.,2011,pp.612–620.
+classificationwithadaptiveneighbours,”inProc.31stAAAIConf.Artif.
+Intell.,2017,pp.2408–2414.
+[41] H. Wang, Y. Yang, and B. Liu, “GMC: Graph-based multi-view clus-
+tering,”IEEETrans.Knowl.DataEng.,vol.32,no.6,pp.1116–1129,
+Jun.2020.
+[42] Y. Liang, D. Huang, C.-D. Wang, and S. Y. Philip, “Multi-view
+graph learning by joint modeling of consistency and inconsistency,”
+IEEE Trans. neural Netw. Learn. Syst., early access, Jul. 27, 2022,
+doi:10.1109/TNNLS.2022.3192445. YingcongLureceivedtheB.S.degreeinelectronic
+[43] Y.-B. Zheng, T.-Z. Huang, X.-L. Zhao, Q. Zhao, and T.-X. Jiang,
+and information engineering from the Harbin Uni-
+“Fully-connected tensor network decomposition and its application to
+versityofTechnology,Weihai,China,in2017.She
+higher-ordertensorcompletion,”inProc.AAAIConf.Artif.Intell.,2021,
+iscurrentlyworkingtowardtheM.S.degreeinin-
+pp.11071–11078.
+formationandcommunicationengineeringwiththe
+[44] J. D. Carroll and J.-J. Chang, “Analysis of individual differences in
+UniversityofElectronicScienceandTechnologyof
+multidimensionalscalingviaann-waygeneralizationof“Eckart-Young”
+China,Chengdu,China.
+decomposition,”Psychometrika,vol.35,no.3,pp.283–319,1970.
+Herresearchinterestsincludetensorsfordataen-
+[45] P. M. Kroonenberg and J. De Leeuw, “Principal component analysis
+gineering.
+of three-mode data by means of alternating least squares algorithms,”
+Psychometrika,vol.45,no.1,pp.69–97,1980.
+[46] J.A.HartiganandM.A.Wong,“Algorithmas136:Ak-meanscluster-
+ingalgorithm,”J.Roy.Stat.Soc.Ser.C(Appl.Statist.),vol.28,no.1,
+pp.100–108,1979.
+[47] A.Y.Ng,M.I.Jordan,andY.Weiss,“Onspectralclustering:Analysisand
+analgorithm,”inProc.Adv.NeuralInf.Process.Syst.,2002,pp.849–856.
+[48] G. Liu, Z. Lin, S. Yan, J. Sun, Y. Yu, and Y. Ma, “Robust recovery
+ofsubspacestructuresbylow-rankrepresentation,”IEEETrans.Pattern
+Anal.Mach.Intell.,vol.35,no.1,pp.171–184,Jan.2013. YipengLiu(SeniorMember,IEEE)receivedtheB.S.
+[49] Z. Kang, H. Pan, S. C. Hoi, and Z. Xu, “Robust graph learning degreeinbiomedicalengineeringandthePh.D.de-
+fromnoisydata,”IEEETrans.Cybern.,vol.50,no.5,pp.1833–1843, greeininformationandcommunicationengineering
+May2020. fromUniversityofElectronicScienceandTechnol-
+[50] X.Wang,X.Guo,Z.Lei,C.Zhang,andS.Z.Li,“Exclusivity-consistency ogyofChina(UESTC),Chengdu,China,in2006and
+regularizedmulti-viewsubspaceclustering,”inProc.IEEEConf.Comput. 2011,respectively.
+Vis.PatternRecognit.,2017,pp.923–931. In2011,hewasaResearchEngineerwithHuawei
+[51] P. Chen, L. Liu, Z. Ma, and Z. Kang, “Smoothed multi-view sub- Technologies.From2011to2014,hewasaResearch
+spaceclustering,”inProc.Int.Conf.NeuralComput.Adv.Appl..2021, FellowwiththeUniversityofLeuven,Leuven,Bel-
+pp.128–140. gium.Since2014,hehasbeenanAssociateProfessor
+[52] Z.Kangetal.,“Multi-graphfusionformulti-viewspectralclustering,” withUESTC,Chengdu,China.Hehaspublishedover
+Knowl.-BasedSyst.,vol.189,2020,Art.no.105102. 100papers,coauthoredtwobooks,“TensorComputationforDataAnalysis”
+[53] C.Zhang,Q.Hu,H.Fu,P.Zhu,andX.Cao,“Latentmulti-viewsubspace bySpringerand“TensorRegression”inFoundationsandTrendsinMachine
+clustering,”inProc.IEEEConf.Comput.Vis.PatternRecognit.,2017, LearningbyNOWPublishers,andeditedonebook“TensorsforDataProcess-
+pp.4333–4341. ing”byElsevier.HehasbeenanAssociateEditorforIEEESIGNALPROCESSING
+[54] X.Li,H.Zhang,R.Wang,andF.Nie,“Multiviewclustering:Ascalable LETTERSandtheleadguesteditorforSignalProcessing:ImageCommunication.
+andparameter-freebipartitegraphfusionmethod,”IEEETrans.Pattern Hehasgiventutorialsforseveralinternationalconferences,suchasIJCAI2022,
+Anal.Mach.Intell.,vol.44,no.1,pp.330–344,Jan.2020. ICME2022,VCIP2021,ICIP2020,SSCI2020,ISCAS2019,SiPS2019,and
+[55] S.Liuetal.,“Efficientone-passmulti-viewsubspaceclusteringwithcon- APSIPAASC2019.HeistheAPSIPADistinguishedLecturer2022-2023.His
+sensusanchors,”inProc.AAAIConf.Artif.Intell.,2022,pp.7576–7584. researchinterestistensorfordataprocessing.
+Authorized licensed use limited to: SOUTHWEST JIAOTONG UNIVERSITY. Downloaded on October 13,2026 at 11:07:46 UTC from IEEE Xplore. Restrictions apply.
+========== PAGE 14 ==========
+1220 IEEETRANSACTIONSONARTIFICIALINTELLIGENCE,VOL.5,NO.3,MARCH2024
+Zhen Long (Student Member, IEEE) received the CeZhu(Fellow,IEEE)receivedtheB.S.degreein
+B.S. degree in electronic information engineering communication engineering from Sichuan Univer-
+fromtheSouthwestUniversityofScienceandTech- sity,Chengdu,China,in1989,andtheM.Engand
+nology,Mianyang,China,in2016.Sheiscurrently Ph.D. degrees from Southeast University, Nanjing,
+workingtowardsthePh.D.degreeininformationand China,in1992and1994,respectively,allinelectronic
+communication engineering with the University of andinformationengineering.
+ElectronicScienceandTechnologyofChina,China. HeheldaPostdoctoralresearchpositionwiththe
+From2021to2022,shewasavisitingPh.D.student ChineseUniversityofHongKongin1995,theCity
+atGipsa-Lab,Grenoble,France. UniversityofHongKong,andtheUniversityofMel-
+Her research interests include tensor-based ma- bourne,Australia,from1996to1998.Hewaswith
+chinelearning. NanyangTechnologicalUniversity,Singapore,for14
+yearsfrom1998to2012,wherehewasaResearchFellow,aProgramManager,
+anAssistantProfessor,andthenpromotedtoAssociateProfessorin2005.He
+hasbeenwiththeUniversityofElectronicScienceandTechnologyofChina,
+Chengdu,China,asaProfessorsince2012.Hisresearchinterestsincludevideo
+codingandcommunications,videoanalysisandprocessing,3Dvideo,visual
+perception,andapplications.Hehasservedontheeditorialboardsofafew
+journals,includingasanAssociateEditorofIEEETRANSACTIONSONIMAGE
+Zhangxin Chen received the B.S. degree in elec- PROCESSING,IEEETRANSACTIONSONBROADCASTING,IEEETRANSACTIONS
+tronic engineering from the Chengdu Institute of ONCIRCUITSANDSYSTEMSFORVIDEOTECHNOLOGY,IEEESIGNALPROCESS-
+Meteorology,Chengdu,China,in2000andtheM.S. INGLETTERS,anEditorofIEEECOMMUNICATIONSSURVEYSANDTUTORIALS,
+andPh.D.degreesincommunicationandinformation andanAreaEditorofSignalProcessing:ImageCommunication.
+systemsfromtheUniversityofElectronicScienceand
+Technology of China (UESTC), Chengdu, in 2003
+and2009,respectively.
+SinceJuly2009,hehasbeenfirstaLecturerand
+thenanAssociateProfessorwiththeDepartmentof
+ElectronicEngineering,UESTC.Hisresearchinter-
+estismultidimensionalsignalprocessing.
+Authorized licensed use limited to: SOUTHWEST JIAOTONG UNIVERSITY. Downloaded on October 13,2026 at 11:07:46 UTC from IEEE Xplore. Restrictions apply.

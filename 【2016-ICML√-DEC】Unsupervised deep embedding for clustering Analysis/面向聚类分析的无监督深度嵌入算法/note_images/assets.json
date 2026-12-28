@@ -1,0 +1,53 @@
+{
+  "source_pdf": "Unsupervised deep embedding for clustering Analysis.pdf",
+  "source_sha256": "d0d6b668038fd8d365c89bebe6bfdfbe31e611a71a803e95a0acfdd8b18f6e3f",
+  "coordinate_system": "displayed-page PDF points, one-based page numbers",
+  "scale": 3,
+  "assets": [
+    {
+      "file": "table1.png",
+      "page": 4,
+      "bbox": [
+        115,
+        72,
+        480,
+        150
+      ],
+      "label": "Table 1",
+      "description": "数据集统计信息（样本数、类别数、维度、最大类别占比）",
+      "width": 1095,
+      "height": 234,
+      "sha256": "8f93e296778336f5b0df66cf5858bf9cba6bc9147439e5f987d6a8b2ae74ef66"
+    },
+    {
+      "file": "table2.png",
+      "page": 5,
+      "bbox": [
+        138,
+        250,
+        456,
+        342
+      ],
+      "label": "Table 2",
+      "description": "四个数据集上各算法聚类精度对比主结果",
+      "width": 954,
+      "height": 276,
+      "sha256": "96f6ed10f7b1285828c625f4a7704d42649fa341f06af8d4e8da0d55aae3027a"
+    },
+    {
+      "file": "table3.png",
+      "page": 7,
+      "bbox": [
+        145,
+        350,
+        452,
+        430
+      ],
+      "label": "Table 3",
+      "description": "自编码器（AE）特征上各算法聚类精度",
+      "width": 921,
+      "height": 240,
+      "sha256": "fd630567c9d5784cabe7f6c55a77f96e623cf2a3a0a2531acfc5e579b5548559"
+    }
+  ]
+}

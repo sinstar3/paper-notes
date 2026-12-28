@@ -1,0 +1,420 @@
+% !TEX program = xelatex
+% 译文生成日期：2026-12-03  版本：v1
+% 原文：Deep Embedded Multi-view Clustering with Collaborative Training (preprint, July 28 2020;
+%       正式发表 Information Sciences 573 (2021) 279-290, DOI 10.1016/j.ins.2020.12.073)
+% 本译文依据根目录下英文 PDF 全文翻译，公式编号沿用原文 (1)-(13)。
+\documentclass[UTF8,twocolumn]{ctexart}
+\usepackage[a4paper,margin=2.5cm]{geometry}
+\usepackage{amsmath,amssymb,amsfonts,amsthm,mathtools}
+\usepackage{graphicx}
+\usepackage{booktabs,array,multirow,tabularx}
+\usepackage{algorithm}
+\usepackage{algorithmicx}
+\usepackage{algpseudocode}
+\usepackage[normalem]{ulem}
+\usepackage{float}
+\usepackage{rotating}
+\usepackage[hidelinks]{hyperref}
+
+\graphicspath{{images/}}
+
+\newtheorem{definition}{定义}
+\newtheorem{theorem}{定理}
+\newtheorem{proposition}{命题}
+\newtheorem{corollary}{推论}
+\newtheorem{lemma}{引理}
+\newtheorem{assumption}{假设}
+\theoremstyle{remark}
+\newtheorem*{remark}{注}
+
+\title{基于协同训练的深度嵌入式多视图聚类}
+\author{Jie Xu$^{a}$, Yazhou Ren$^{a,*}$, Guofeng Li$^{a}$, Lili Pan$^{a}$, Ce Zhu$^{a}$ and Zenglin Xu$^{b,c}$}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+多视图聚类近来因利用来自多个视图的信息而受到越来越多的关注。然而，现有的多视图聚类方法要么计算复杂度与空间复杂度高，要么表示能力不足。为解决这些问题，本文提出一种基于协同训练的深度嵌入式多视图聚类方法（deep embedded multi-view clustering with collaborative training, DEMVC）。首先，通过深度自编码器分别学习多个视图的嵌入式表示。然后，同时考虑多视图的共识性与互补性，提出一种新的协同训练方案。具体而言，所有视图的特征表示与聚类指派被协同地学习。为在协同训练中提升多视图聚类性能，进一步提出了一种新的聚类中心初始化一致性策略。在若干常用多视图数据集上的实验结果表明，DEMVC 相较当前最先进的方法取得了显著改进。代码与数据集见 https://github.com/JieXuUESTC/DEMVC。
+\end{abstract}
+
+\noindent\textbf{关键词（Index Terms）：}深度嵌入式聚类；多视图聚类；无监督学习；协同训练。
+
+\section{引言}
+\label{sec:intro}
+
+聚类分析是机器学习中一项基本的无监督学习任务，它依据数据样本彼此之间的关联，在没有标签的情况下对其进行分类\cite{Key3,Key4,Key20,Key21}。近年来，基于深度神经网络（DNN）的聚类方法取得了令人瞩目的聚类性能\cite{Key32,Key35,Key38,Key23,Key19,Key22}。然而，这些方法通常解决的是单视图聚类问题。
+
+在许多真实的聚类任务中，一个数据样本往往具有若干不同的可观测视图。例如，一个网页可以同时由页面内容与链接关系描述，一个物体可以以不同姿态被拍摄，一个手写数字可以由不同的人书写。为充分利用多视图的互补信息以提升聚类性能，多视图聚类（multi-view clustering, MVC）被提出。共识原则（consensus principle）与互补原则（complementary principle）是多视图聚类的两个基本概念\cite{Key9}。一方面，由于多个视图正是同一对象的多重映射，共识原则力求使同一对象在多个视图上的多个预测保持一致；另一方面，由于不同视图具有差异性，互补原则旨在综合利用所有视图的互补信息以做出更好的预测。多视图聚类的关键在于有效挖掘多个视图中所包含的信息以取得更好的聚类性能。多视图信息包括多个视图之间的共有信息与互补信息。共有信息指多个视图中包含的相似信息。例如，关于猫的两幅图像都含有轮廓与面部特征。多视图的共有信息有助于增进对研究对象共性的理解。互补信息意味着多个视图关于同一对象各自具有特定信息。一个视图往往只包含不完整的信息，而互补信息可以彼此补充。例如，一个视图展示猫的侧面，另一个视图展示猫的正面，这两个视图使得对猫的刻画更为完整。为了完整地刻画猫，分散在不同视图中的所有这些互补信息都是有用的。在我们的研究中，提取共有信息与提取互补信息分别对应于共识原则与互补原则。
+
+一般而言，多视图聚类方法可分为如下四类：（1）基于典型相关分析的 MVC，如文献\cite{Key12,Key10}，它把两个相关视图关联起来以挖掘有利于聚类的信息；（2）基于子空间聚类的 MVC，如文献\cite{Key14,Key13}，它探索多个视图的共享表示以获得用于谱聚类的相似度矩阵；（3）基于矩阵分解的 MVC，如文献\cite{Key18,Key17}，它把每个视图分解为带特定约束的低秩矩阵，然后施加特定的聚类算法；（4）基于图的 MVC，如文献\cite{Key15,Key11}，它利用多个视图的信息构图以进行聚类。
+
+尽管已有的多视图聚类方法已被成功应用于诸多领域，它们仍有两个主要缺点。（1）传统的浅层多视图方法表示能力有限，不适用于许多应用，例如图像聚类。（2）现有方法通常求解谱聚类或矩阵分解问题，导致很高的计算与空间复杂度。因此，这些方法无法处理大规模数据聚类任务。
+
+为解决上述问题，本文提出一种新的多视图聚类模型，即基于协同训练的深度嵌入式多视图聚类（DEMVC）。考虑两个视图的简单聚类情形，我们设定一个视图为参考视图（referred view），并用它的目标来引导自身与另一个视图的训练。我们期望聚类性能更好的视图能够充当另一个视图的引导，从而确定两个视图中有利于聚类的共有信息与互补信息，并提升聚类性能。这一思想可推广到多视图聚类。
+
+为此，DEMVC 首先通过采用深度自编码器（具有良好的表示能力）对每个视图分别进行特征学习，获得嵌入式特征表示。其次，DEMVC 在一个视图（称为参考视图）上应用 $k$-means 以获得嵌入空间中初始的聚类中心，然后计算该视图的辅助目标分布。该参考视图的辅助分布被用于精修所有视图的深度自编码器与聚类软指派。每个视图依次成为参考视图，以确保多视图聚类充分利用所有视图。通过执行这样的协同训练，所有视图在每一轮中共享相同的辅助目标分布，并且每个视图都能从自身视图与其他视图中学习。最后，汇总所有视图的聚类指派以生成最终的聚类结果。所提出的框架保证了多视图聚类的共识原则与互补原则。
+
+综上，本文的贡献有三方面：
+\begin{itemize}
+  \item 我们提出了一种新的深度嵌入式多视图聚类方法，它通过协同地训练多个深度神经网络，能够很好地利用多视图的共有信息与互补信息。
+  \item 提出了一个辅助分布共享方案与一种新的聚类中心初始化一致性策略，以提升多视图聚类性能。
+  \item 所提出的模型具有良好的表示能力。此外，它可以被高效求解并应用于大规模数据集。在若干常用数据集上的实验表明，DEMVC 达到了当前最先进的性能。
+\end{itemize}
+
+\section{相关工作}
+\label{sec:related}
+
+\textbf{深度聚类。}近年来，已有若干基于深度神经网络的聚类方法被提出。在深度嵌入式聚类（deep embedded clustering, DEC）\cite{Key32}中，聚类指派与深度自编码器被联合学习。为避免嵌入空间畸变，文献\cite{Key34}提出了 DEC 的改进版本（IDEC）。文献\cite{Key33}提出了一种深度卷积嵌入式聚类算法，以提升 DEC 在图像数据上的性能，具体而言，它使用卷积自编码器以端到端方式学习嵌入特征空间。文献\cite{Key35}通过在多层卷积自编码器顶部堆叠多项逻辑回归函数，进一步提升了 DEC 的性能。文献\cite{Key27}引入了一种带有新型自表达层的深度神经网络，以改进传统的子空间聚类。文献\cite{Key37}引入了一种利用深度神经网络更新多个子空间并同时结合重构误差以获得嵌入空间的方法，实现了端到端的子空间聚类。文献\cite{Key26}将 DEC 应用于半监督聚类。文献\cite{Key39}提出了一种协同子空间聚类方法，可以在一个联合低维子空间中找到数据点的簇。
+
+在本文中，我们遵循深度嵌入式聚类的思想，并使用与文献\cite{Key34,Key36,Key19}相同的深度自编码器，为每个视图在低维嵌入空间中学习样本的表示与聚类指派。此外，我们提出一种多视图协同训练策略，把深度嵌入式聚类应用于多视图学习。
+
+\textbf{多视图聚类。}典型相关分析（CCA）\cite{Key7}被用于寻找两个最大相关随机向量的线性投影。文献\cite{Key12}通过用深度典型相关分析（DCCA）学习两个视图的非线性变换，探索线性相关表示。文献\cite{Key10}提出了深度典型相关自编码器（DCCAE），它是 DCCA 的改进版本。子空间多视图聚类方法假设数据的多个视图来自同一潜在空间。文献\cite{Key14}通过扩展传统子空间聚类，提出了一种多样性诱导的多视图聚类方法。文献\cite{Key16}通过学习样本的潜在子空间表示，提出了一种多视图聚类方法。文献\cite{Key13}把深度学习应用于多模态子空间聚类。文献\cite{Key28}提出了一种多视图稀疏子空间聚类方法。结合卷积自编码器与基于 CCA 的自表达模块，文献\cite{Key29}提出了一种深度多视图稀疏子空间聚类。文献\cite{Key17}提出把多视图图像的描述子协同编码到一个二值码空间。文献\cite{Key8}使用不同种类的自编码器，通过多视图融合机制学习多个深度嵌入特征与聚类指派。文献\cite{Key11}提出了一种多视图聚类方法，先为每个视图学习一个连接图，再最小化成对连接图之间的差异。文献\cite{Key15}探索了拉普拉斯秩约束图，提出了一种自加权多视图聚类方法。文献\cite{Key25}提出了一种新的多视图共聚类方法，可自动学习二部图的最优权重。文献\cite{Key24}通过低秩矩阵提出一种三向多视图数据聚类（不确定、属于与不属于）。文献\cite{Key31,Key30}把自步学习应用于多视图聚类以解决非凸性问题。
+
+基于多视图聚类的共识原则与互补原则，本文提出了一种新的深度嵌入式多视图聚类方法。与上述多视图聚类方法不同，我们的方法通过一种交替共享辅助分布的新协同训练策略，实现多视图预测的一致性。实验表明，该方法能够挖掘多视图数据中的共有信息与互补信息，并能显著提升多视图聚类性能。
+
+\section{提出的方法}
+\label{sec:method}
+本节详细介绍我们提出的基于协同训练的深度嵌入式多视图聚类（DEMVC）。
+
+\subsection{多视图协同训练}
+
+考虑把数据集 $\{\mathbf{x}_i^v \in \mathbb{R}^D\}_{i=1}^{N}$ 聚为 $K$ 个簇，其中 $N$ 为样本数，$D$ 为维度。令 $V$ 为视图数，表示每个待聚类对象有 $V$ 个子样本。对第 $v$ 个视图（$v=1,2,\ldots,V$），令 $f_{\Theta}^{v}$ 与 $g_{\Omega}^{v}$ 分别为编码器与解码器，$\Theta$ 与 $\Omega$ 为相应的可学习参数。基于神经网络的非线性映射能力，$f_{\Theta}^{v}$ 与 $g_{\Omega}^{v}$ 实现：
+\begin{equation}
+\label{eq:c1}
+\mathbf{z}_i^v = f_{\Theta}^{v}(\mathbf{x}_i^v)
+\end{equation}
+以及
+\begin{equation}
+\label{eq:c2}
+\hat{\mathbf{x}}_i^v = g_{\Omega}^{v}(\mathbf{z}_i^v) = g_{\Omega}^{v}\big(f_{\Theta}^{v}(\mathbf{x}_i^v)\big)
+\end{equation}
+其中 $\mathbf{z}_i^v \in \mathbb{R}^{d}$ 是由 $f_{\Theta}^{v}$ 编码的、$\mathbf{x}_i^v$ 在低维 $d$ 维特征空间中的嵌入点。$g_{\Omega}^{v}$ 对 $\mathbf{z}_i^v$ 解码并把样本重构为 $\hat{\mathbf{x}}_i^v \in \mathbb{R}^{D}$。对于多视图聚类，我们定义损失函数为：
+\begin{equation}
+\label{eq:c3}
+\mathcal{L} = \sum_{v=1}^{V}\mathcal{L}_r^{v} + \gamma \sum_{v=1}^{V}\mathcal{L}_c^{v}
+\end{equation}
+其中 $\mathcal{L}_r^{v}$ 与 $\mathcal{L}_c^{v}$ 分别是第 $v$ 个视图的重构损失与聚类损失，$\gamma$ 为权衡系数。事实上，式\eqref{eq:c3}可视为 IDEC\cite{Key34} 的多视图推广版本。沿用 IDEC，权衡参数 $\gamma$ 设为 $0.1$。结合式\eqref{eq:c2}，重构损失定义为：
+\begin{equation}
+\label{eq:c4}
+\mathcal{L}_r^{v} = \frac{1}{N}\sum_{i=1}^{N}\big\|\mathbf{x}_i^v - g_{\Omega}^{v}\big(f_{\Theta}^{v}(\mathbf{x}_i^v)\big)\big\|_2^{2}
+\end{equation}
+
+定义 $\boldsymbol{\mu}_j^v \in \mathbb{R}^{d}$ 为第 $v$ 个视图的第 $j$ 个聚类中心。用 Kullback--Leibler（KL）散度定义聚类损失：
+\begin{equation}
+\label{eq:c5}
+\mathcal{L}_c^{v} = \mathrm{KL}(P^{v}\|Q^{v}) = \sum_{i=1}^{N}\sum_{j=1}^{K} p_{ij}^{v}\log\frac{p_{ij}^{v}}{q_{ij}^{v}}
+\end{equation}
+其中 $q_{ij}^{v} \in \mathbb{R}^{K}$ 是嵌入点 $\mathbf{z}_i^v$ 与聚类中心 $\boldsymbol{\mu}_j^v$ 之间的相似度，由 Student's $t$ 分布\cite{Key1}计算：
+\begin{equation}
+\label{eq:c6}
+q_{ij}^{v} = \frac{\big(1+\|\mathbf{z}_i^v-\boldsymbol{\mu}_j^v\|^{2}\big)^{-1}}{\sum_{j}\big(1+\|\mathbf{z}_i^v-\boldsymbol{\mu}_j^v\|^{2}\big)^{-1}}
+\end{equation}
+在聚类任务中，$q_{ij}^{v}$ 被视为软标签，表示把第 $v$ 个视图的第 $i$ 个样本分配到第 $j$ 类的概率。通过对聚类软标签 $q_{ij}$ 进行平方与归一化操作，DEC\cite{Key32} 构造了辅助目标 $p \in \mathbb{R}^{K}$ 以实现深度单视图聚类。类似地，在我们的深度多视图聚类中，$p_{ij}^{v}$ 计算为：
+\begin{equation}
+\label{eq:c7}
+p_{ij}^{v} = \frac{(q_{ij}^{v})^{2}/\sum_{i}q_{ij}^{v}}{\sum_{j}\big((q_{ij}^{v})^{2}/\sum_{i}q_{ij}^{v}\big)}
+\end{equation}
+
+自编码器具有良好的表示能力，但学到的表示可能并不适合聚类。我们把软标签 $q$ 视为 $K$ 维空间中的一个点。通过最小化 $Q$ 与 $P$ 的 KL 散度，DEC 与 IDEC 精修自编码器，使软标签 $q$ 更具区分性。以二分类聚类为例，如图 1(a) 和 (b) 所示，在最小化 KL 散度之后，两个簇分离得更好。因此，精修后的编码器能获得更具判别力的聚类能力，这正是 DEC 与 IDEC 能取得出色聚类性能的原因。然而，它们仅依据单一视图来优化 KL 散度。这样一来，那些困难样本（靠近其他类别的样本，模糊且难以区分）容易误分类。如图 1(c) 和 (d) 所示，一些接近分类边界的样本可能被误分类。
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\linewidth]{fig1.png}
+\caption{深度嵌入式聚类最小化 KL 散度的机制。三角形与菱形代表不同类别。一个点的两个坐标 $(q_{\bullet1}, q_{\bullet2})$ 表示该样本属于两个类的概率，显然有 $q_{\bullet1}+q_{\bullet2}=1$ 成立。}
+\label{fig:f1}
+\end{figure}
+
+如果直接优化式\eqref{eq:c3}，则每个视图的嵌入特征与聚类指派将被独立学习，从而忽略了多视图的互补信息。但如前所述，应当利用更多互补信息，且多个视图的聚类预测应尽可能一致。因此，为了利用多视图的共有信息与互补信息，我们让每个视图轮流成为参考视图，以引导整个网络学习有利于聚类的特征。这一训练思想称为多视图协同训练。具体而言，我们定义 $P^{r}$ 为参考视图的辅助目标分布。在式\eqref{eq:c5}中，令 $P^{r}$ 为所有视图共享的辅助目标分布，则第 $v$ 个视图的聚类损失为：
+\begin{equation}
+\label{eq:c8}
+\mathcal{L}_c^{v} = \mathrm{KL}(P^{r}\|Q^{v})
+\end{equation}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\linewidth]{fig2.png}
+\caption{DEMVC 发挥作用的机制。}
+\label{fig:f2}
+\end{figure}
+
+当一个视图成为参考视图时，所有视图被协同训练一定的迭代次数。令 $(q_{\bullet1}^{r}, q_{\bullet2}^{r})$ 表示参考视图的坐标，如图 2(a) 和 (b) 所示。由于所提出的协同训练在所有视图间共享相同的辅助目标分布 $P^{r}$，它能够依据参考视图的坐标系对其他视图的坐标进行对齐。当在多个视图中设定参考视图时，参考视图中预测准确的样本能够纠正其他视图中预测错误的样本，如图 2(c) 和 (d) 所示。然而，参考视图本身也可能存在一些误预测样本，可能误导其他视图。因此，在协同训练中有必要轮换参考视图，使多个视图能够相互监督以获得更准确的 $Q^{v}$。这样，每个视图都能轮流成为参考视图，以挖掘多视图有用的互补信息，获得更好的聚类性能。这对应于多视图聚类的互补原则。
+
+在纳入式\eqref{eq:c8}之后，协同训练的新的聚类损失函数，即式\eqref{eq:c3}变为：
+\begin{equation}
+\label{eq:c9}
+\mathcal{L} = \frac{1}{N}\sum_{v=1}^{V}\sum_{i=1}^{N}\big\|\mathbf{x}_i^v - g_{\Omega}^{v}\big(f_{\Theta}^{v}(\mathbf{x}_i^v)\big)\big\|_2^{2} + \gamma\sum_{v=1}^{V}\mathrm{KL}(P^{r}\|Q^{v})
+\end{equation}
+对于协同训练——其中多个视图轮流成为参考视图——有必要优化重构损失（即式\eqref{eq:c9}的第一项），以维持所有视图自编码器的表示能力。否则，由于视图之间的差异，参考视图会倾向于破坏其他自编码器从其视图中提取信息的能力。这样一来，自编码器便无法准确提取多视图的共有信息与互补信息，导致聚类性能变差。因此，在 DEMVC 中同时保留聚类损失与重构损失。
+
+\begin{figure*}[!htbp]
+\centering
+\includegraphics[width=0.9\textwidth]{fig3.png}
+\caption{DEMVC 的框架。它由 $V$ 个编码器、$V$ 个解码器和 $V$ 个聚类层组成。图中以实线表示第一个视图成为参考视图，虚线表示相应的 $P_i$ 在本轮中不参与计算。参考视图将依次改变。}
+\label{fig:f3}
+\end{figure*}
+
+自编码器在初始时具有随机的网络参数，并不具备对输入数据的表示能力。为了避免参考视图盲目地引导所有视图的训练，我们首先通过最小化式\eqref{eq:c4}对所有视图的深度自编码器进行预训练。然后，通过最小化式\eqref{eq:c9}协同精修所有自编码器、所有视图的聚类指派与聚类中心。实现细节请参见第 4.3 节。我们模型的训练框架如图 3 所示。
+
+当精修阶段结束后，基于软标签 $q_{ij}^{v}$，第 $v$ 个视图的第 $i$ 个样本的聚类预测计算为：
+\begin{equation}
+\label{eq:c10}
+s_i^{v} = \arg\max_{j}(q_{ij}^{v})
+\end{equation}
+事实上，在共享辅助目标分布 $P^{r}$ 的影响下，协同训练的最终状态是多个视图的聚类软标签 $Q^{v}$ 的分布彼此相似。对大多数样本而言，其多个视图的预测软标签 $q_{ij}^{v}$ 是一致的、对齐的，这对应于多视图聚类的共识原则。最终的预测通过对多视图聚类软标签取平均得到：
+\begin{equation}
+\label{eq:c11}
+s_i = \arg\max_{j}\Big(\frac{1}{V}\sum_{v=1}^{V}q_{ij}^{v}\Big)
+\end{equation}
+根据式\eqref{eq:c11}，对于那些在多个视图上预测一致的样本，最终预测结果相同。对于那些预测不一致的样本，最终预测有机会通过整合多个视图的软标签来纠正不对齐的预测。
+
+\subsection{聚类中心初始化的一致性策略}
+
+根据式\eqref{eq:c6}，$q_{ij}^{v}$ 由 $\mathbf{z}_i^v$ 与 $\boldsymbol{\mu}_j^v$ 计算得到。在精修阶段之前，考虑把多个视图的聚类中心 $\boldsymbol{\mu}_j^v$ 设为相同，以更好地遵循共识原则。这样，多个视图便不受限于各自的聚类中心，更容易接受参考视图的引导。我们用 $k$-means\cite{Key3} 在第一个参考视图（记为 $V_s$）中初始化聚类中心，相应的损失函数为：
+\begin{equation}
+\label{eq:c12}
+\mathcal{L}_{k\text{-means}}^{V_s} = \sum_{i=1}^{N}\sum_{j=1}^{K}\big\|\mathbf{z}_i^{V_s}-\mathbf{c}_j^{V_s}\big\|_2^{2}
+\end{equation}
+其中 $\mathbf{c}_j^{V_s} \in \mathbb{R}^{d}$（$j=1,2,\ldots,K$）是参考视图在低维 $d$ 维空间中的第 $j$ 个聚类中心。然后，我们令：
+\begin{equation}
+\label{eq:c13}
+\boldsymbol{\mu}_j^{v} = \mathbf{c}_j^{V_s},\quad \forall v\in\{1,2,\ldots,V\}
+\end{equation}
+在式\eqref{eq:c6}中，所有视图的 $\boldsymbol{\mu}_j^v$ 都用相同的聚类中心初始化。注意，参考视图的聚类中心仅在初始化阶段被其他视图共享。在精修阶段，每个视图的聚类中心由多视图协同训练学习得到，只有参考视图的辅助目标分布被共享。
+
+DEMVC 的时间复杂度与空间复杂度与 IDEC 处于同一水平，均与 $N$ 成线性关系。这使得我们的算法能够处理大规模数据聚类问题。所提出的 DEMVC 模型总结于算法 1。
+
+\begin{algorithm}[!htbp]
+\caption{基于协同训练的深度嵌入式多视图聚类（DEMVC）}
+\label{alg:a1}
+\begin{algorithmic}[1]
+\State \textbf{输入：}多视图数据集，簇数 $K$
+\State \textbf{输出：}多视图聚类指派 $\mathbf{s}$；重构样本 $\hat{\mathbf{x}}^{v}$
+\State // 初始化阶段
+\State 用式\eqref{eq:c4}预训练深度自编码器
+\State 用式\eqref{eq:c13}初始化聚类中心
+\State // 精修阶段
+\While{未达到最大迭代次数}
+  \For{$V_r \in \{1,2,\ldots,V\}$}
+    \State 用式\eqref{eq:c6}计算多视图预测 $Q^v$
+    \State 用式\eqref{eq:c7}计算参考视图 $V_r$ 的 $P^r$
+    \State 用式\eqref{eq:c9}精修所有深度自编码器
+  \EndFor
+\EndWhile
+\State 输出由式\eqref{eq:c11}与式\eqref{eq:c2}计算得到的 $\mathbf{s}$ 与 $\hat{\mathbf{x}}^{v}$
+\end{algorithmic}
+\end{algorithm}
+
+\section{实验设置}
+\label{sec:setup}
+
+\subsection{数据集}
+
+\textbf{NoisyMnist--RotatingMnist（Noisy-Rotating）。}Mnist 数据集\cite{Key5}收集了来自 10 个类（即数字 0--9）的 70,000 个 $28\times28$ 像素样本。按照文献\cite{Key10}，我们通过把图像按从 $[-\pi/4,\pi/4]$ 均匀采样的角度随机旋转来构造 RotatingMnist。为构造 NoisyMnist，对 RotatingMnist 中的每个样本，我们从 Mnist 数据集中随机选取一幅同标签的图像，然后把每个像素用从 $[0,255]$ 均匀采样的独立随机噪声加以掩蔽，最后把所有像素值截断到 $[0,255]$。在多视图聚类中，NoisyMnist 与 RotatingMnist 是两个彼此对应的不同视图。
+
+\textbf{Mnist--USPS。}USPS 同样是一个手写数字数据集，其每个样本是一幅 $16\times16$ 图像。Mnist 与 USPS 被视为数字的两个不同视图。我们使用与文献\cite{Key11}相同的数据集，其中每个视图包含 5000 个数字，每类提供 500 个样本。
+
+\textbf{Fashion-10K。}我们使用 Fashion 数据集\cite{Key6}的测试集，它由 10,000 幅 $28\times28$ 灰度图像组成，包含 10 个类别，如 T 恤、连衣裙、外套，是一个更具挑战性的数据集。我们把该测试集作为第一个视图，然后对每个样本，从该集合中随机选取一个同标签的样本以构造第二/第三个视图。每个样本的不同视图是来自同一类别的不同个体。
+
+\textbf{Mnist-10K。}使用 Mnist 数据集的测试集作为第一个视图。第二/第三个视图的构造方式与 Fashion-10K 相同。
+
+每个数据集的输入特征被缩放到 $[0,1]$。
+
+\subsection{对比方法}
+
+我们在 NoisyMnist--RotatingMnist 与 Mnist--USPS 上把 DEMVC 与如下多视图聚类方法进行对比：
+（1）深度典型相关分析（DCCA）\cite{Key12}；
+（2）深度典型相关自编码器（DCCAE）\cite{Key10}；
+（3）多样性诱导的多视图子空间聚类（DiMSC）\cite{Key14}；
+（4）潜在多视图子空间聚类（LMSC）\cite{Key16}；
+（5）二值多视图聚类（BMVC）\cite{Key17}；
+（6）无需参数选择的多视图聚类（COMIC）\cite{Key11}。
+
+为说明 DEMVC 相较单视图深度聚类方法的显著改进，我们在 Fashion-10K 与 Mnist-10K 上测试了若干当前最先进的深度聚类方法：
+（1）深度嵌入式聚类（DEC）\cite{Key32}；
+（2）改进的深度嵌入式聚类（IDEC）\cite{Key34}；
+（3）带数据增强的深度嵌入式聚类（DEC-DA）\cite{Key36}；
+（4）深度聚类网络（DCN）\cite{Key38}；
+（5）$k$-子空间聚类网络（$k$-SCN）\cite{Key37}；
+（6）神经协同子空间聚类（NCSC）\cite{Key39}。
+
+\subsection{实现细节}
+
+\textbf{网络设置。}所有使用的自编码器都是相同的卷积自编码器。按照深度单视图聚类方法\cite{Key36,Key19}，编码器的结构为：输入 $\to$ Conv32$_5$ $\to$ Conv64$_5$ $\to$ Conv128$_3$ $\to$ Fc$_{10}$。也就是说，卷积核大小为 5-5-3，默认步长为 2，通道数为 32-64-128。由于嵌入层 Fc$_{10}$ 是一个由 10 个神经元组成的全连接网络，维度被降到 10。多个视图的编码器与解码器对称对应。除输入层、嵌入层、输出层与聚类层外，始终选择 ReLU 作为激活函数。
+
+我们使用 Keras\cite{Key2} 中的 Adam 及默认参数优化整个网络。DEMVC 的自编码器对每个视图预训练 500 个 epoch。在精修阶段，当一个视图成为参考视图时，它以端到端方式引导每个视图（包括其自身）训练 200 个 batch。batch 大小为 256，精修迭代次数为 20,000。所有 DEMVC 实验在一台 Windows PC 上完成，配置为 Intel(R) Core(TM) i5-9400F CPU @ 2.90GHz、16.0GB RAM 与 GeForce RTX 2060 GPU（6GB 缓存）。
+
+\subsection{评价指标}
+
+定量指标为调整兰德指数（ARI）、无监督聚类准确率（ACC）与归一化互信息（NMI）。ARI/ACC/NMI 值越大表示聚类结果越好。所有报告的结果（除从已有论文中摘取的值外）均为 5 次独立运行的平均值。
+
+\section{结果与分析}
+\label{sec:results}
+
+\subsection{真实数据上的结果}
+
+表 1 给出了对比方法在 NoisyMnist--RotatingMnist 与 Mnist--USPS 上的结果。其中，标有 $*$ 与 $\dagger$ 的结果分别摘自文献\cite{Key11}与文献\cite{Key10}；“--”表示相应方法（基于子空间聚类或谱聚类）复杂度高，无法处理 70,000 个数据样本的聚类任务。每列最好的三个结果以粗体标出。可以看到，DEMVC 总能取得最佳性能。经过充分精修后，软聚类指派 $\mathbf{q}_i^1$ 与 $\mathbf{q}_i^2$ 几乎相同。在这种情况下，一些误预测的指派可以通过取平均在一定程度上得到纠正。因此，DEMVC 最终的聚类性能略优于两个单视图（DEMVC-V1 与 DEMVC-V2）的结果。值得注意的是，多视图聚类软指派的对齐程度能够反映协同训练的进展。当多个视图的软聚类指派几乎一致时，表明 DEMVC 达到了共识原则并满足停止准则。
+
+\begin{table}[!htbp]
+\centering
+\caption{多视图聚类算法对比。后缀“-V1”与“-V2”分别表示第一视图（NoisyMnist 或 Mnist）与第二视图（RotatingMnist 或 USPS）的聚类结果。}
+\label{tab:t1}
+\small
+\begin{tabularx}{\linewidth}{l cc cc}
+\toprule
+\multirow{2}{*}{方法} & \multicolumn{2}{c}{Noisy-Rotating} & \multicolumn{2}{c}{Mnist-USPS} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+ & ACC & NMI & ACC & NMI \\
+\midrule
+DCCA (ICML2013)      & 97.00$^{\dagger}$ & 92.00$^{\dagger}$ & 97.42$^{*}$ & 93.60$^{*}$ \\
+DCCAE (ICML2015)     & 97.50$^{\dagger}$ & 93.40$^{\dagger}$ & 98.00$^{*}$ & 94.70$^{*}$ \\
+DiMSC (CVPR2015)     & -- & -- & 48.34$^{*}$ & 36.02$^{*}$ \\
+LMSC (CVPR2017)      & -- & -- & 78.60$^{*}$ & 78.49$^{*}$ \\
+BMVC (TPAMI2018)     & 85.61 & 81.48 & 88.68 & 89.93 \\
+COMIC+SC (ICML2019)  & -- & -- & 97.44$^{*}$ & 94.83$^{*}$ \\
+DEMVC-V1             & 99.51 & 98.37 & 99.71 & 99.24 \\
+DEMVC-V2             & 99.08 & 97.16 & 99.81 & 99.35 \\
+\textbf{DEMVC}       & \textbf{99.87} & \textbf{99.53} & \textbf{99.83} & \textbf{99.49} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+当与单视图深度聚类方法对比时，我们直接把它们应用于 Mnist 与 Fashion 的测试集，因为它们只能处理单视图聚类任务。结果如表 2 所示，其中带 $\ddagger$ 的值取自文献\cite{Key39}。在两视图的情形下，DEMVC 的性能优于所有单视图方法。DEMVC 在三视图下的性能总体上优于两视图。这表明我们的方法能够有效从多个视图中提取有用特征，也验证了本方法应用于多视图聚类的有效性。
+
+\begin{table}[!htbp]
+\centering
+\caption{单视图深度聚类算法对比。后缀“-2views”与“-3views”表示用相应数据集（Fashion-10K 与 Mnist-10K）构造了 2 个与 3 个视图。}
+\label{tab:t2}
+\small
+\begin{tabularx}{\linewidth}{l cc cc}
+\toprule
+\multirow{2}{*}{方法} & \multicolumn{2}{c}{Mnist-10K} & \multicolumn{2}{c}{Fashion-10K} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+ & ACC & NMI & ACC & NMI \\
+\midrule
+DEC (ICML2016)       & 83.41 & 79.22 & 56.70 & 61.29 \\
+IDEC (IJCAI2017)     & 84.25 & 82.77 & 57.43 & 61.55 \\
+DCN (ICML2017)       & 83.31$^{\ddagger}$ & 80.86$^{\ddagger}$ & 58.67$^{\ddagger}$ & 59.40$^{\ddagger}$ \\
+DEC-DA (ACML2018)    & 97.93 & 95.81 & 53.55 & 59.91 \\
+$k$-SCN (ACCV2018)   & 87.14$^{\ddagger}$ & 78.15$^{\ddagger}$ & 63.78$^{\ddagger}$ & 62.04$^{\ddagger}$ \\
+NCSC (arXiv2019)     & 94.09$^{\ddagger}$ & 86.12$^{\ddagger}$ & 72.14$^{\ddagger}$ & 68.60$^{\ddagger}$ \\
+DEMVC-2views         & 99.87 & 99.60 & 84.75 & 87.14 \\
+DEMVC-3views         & \textbf{99.99} & \textbf{99.96} & 78.99 & \textbf{90.88} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\linewidth]{fig4.png}
+\caption{多视图解码器的重构结果。在 NoisyMnist--RotatingMnist 上，第一行与第三行分别是视图 1 与视图 2 对应的输入图像，第二行与第四行是对应解码器重构的图像。第五行与第六行是 Fashion-10K 上对应的输入与输出图像。DEMVC 的解码器去除了输入图像中不必要的噪声，使样本看起来更标准，表明其良好的重构能力。}
+\label{fig:f4}
+\end{figure}
+
+\subsection{结果可视化}
+
+DEMVC 的重构结果如图 4 所示。具体而言，第一行 NoisyMnist 数据集中的数字“6”填补了空心位置。当样本经解码器重构后，图像“6”空心位置的多余部分被丢弃。手写数字“6”具有一个空心部分，这是训练数据集中图像“6”的共有特征。DEMVC 获得的自编码器准确捕捉到了这一共有信息。此外，自编码器对 Fashion-10K 的处理聚焦于所提取物体的轮廓。原因在于 Fashion-10K 中服饰产品之间的相似性主要体现在外观与形状上，而服饰产品上的标志或图案并不那么重要。
+
+结果表明，在噪声数字、旋转数字与时尚产品上，DEMVC 的多视图解码器能够基于输入样本的低维嵌入特征有效地重构图像。模型甚至能够修补缺失的部分，同时忽略样本的噪声、旋转与冗余部分等不必要信息，最终使样本看起来更标准。这表明其良好的样本特征表示能力与重构能力，而这是提升聚类性能的前提。
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\linewidth]{fig5.png}
+\caption{四个数据集上通过 t-SNE 对嵌入特征的可视化。}
+\label{fig:f5}
+\end{figure}
+
+我们通过 t-SNE\cite{Key1}进一步把四个数据集的嵌入特征可视化到二维空间，如图 5 所示。同一类的点用相同颜色绘制。为便于展示，还绘制了每个点的真实标签。可以看到，来自同一簇的点高度集中，不同簇被很好地分离，再次验证了 DEMVC 令人印象深刻的表示能力与聚类性能。
+
+在 Fashion-10K 上，一些时尚产品（如套头衫、外套与衬衫）在 $28\times28$ 像素图像中看起来很相似，因此这些类中的一些点彼此接近，如图 5(d) 所示。尽管如此，DEMVC 的聚类性能仍显著优于其他单视图算法。我们认为需要更多信息（例如半监督信息）来进一步分离这些样本。
+
+\subsection{模块分析}
+
+本节探讨 DEMVC 各模块的作用。在图 6 与表 3 中，“IDEC-V1”表示把 IDEC 应用于相应数据集的第一个视图；“Coo”表示在开篇不采用聚类中心共享策略的协同训练；“Coo+SetC”表示采用聚类中心初始化一致性策略的协同训练方法。
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\linewidth]{fig6.png}
+\caption{训练过程与不同模块的对比。}
+\label{fig:f6}
+\end{figure}
+
+图 6(a) 与图 6(b) 给出了 IDEC 与 Coo 在 NoisyMnist--RotatingMnist 与 Fashion-10K（三视图）上的结果。所提出的协同训练不断切换参考视图，使多个视图能够相互教学，从而使其聚类性能交替提升。总体而言，对所有视图而言，协同训练显著优于一般训练，即分别在每个视图上独立应用 IDEC。
+
+图 6(c) 与图 6(d) 给出了 Coo 与 Coo+SetC 的结果。可以观察到，Coo+SetC 的最终聚类性能远优于 Coo，验证了所提出的聚类中心初始化一致性策略的有效性。对于 Coo+SetC，除参考视图外，其他视图的 NMI 较低，因为参考视图的聚类中心起初可能无法很好地代表这些视图的聚类中心。然而，在后续训练中，得益于协同训练与一致性策略，所有视图的性能协同提升并获得更好的结果。
+
+\begin{table*}[!htbp]
+\centering
+\caption{DEMVC 不同模块的影响。“2views”表示为相应数据集构造了两个视图。}
+\label{tab:t3}
+\small
+\begin{tabularx}{\textwidth}{l ccc ccc ccc ccc}
+\toprule
+\multirow{2}{*}{模块} & \multicolumn{3}{c}{NoisyMnist-RotatingMnist} & \multicolumn{3}{c}{Mnist-USPS} & \multicolumn{3}{c}{Mnist-10K (2views)} & \multicolumn{3}{c}{Fashion-10K (2views)} \\
+\cmidrule(lr){2-4}\cmidrule(lr){5-7}\cmidrule(lr){8-10}\cmidrule(lr){11-13}
+ & ACC & NMI & ARI & ACC & NMI & ARI & ACC & NMI & ARI & ACC & NMI & ARI \\
+\midrule
+IDEC-V1       & 88.91 & 83.54 & 79.67 & 81.24 & 78.17 & 71.36 & 84.25 & 82.77 & 77.56 & 57.43 & 61.55 & 45.31 \\
+IDEC-V2       & 59.22 & 60.81 & 44.05 & 66.20 & 68.75 & 55.72 & 83.58 & 81.52 & 76.52 & 48.84 & 60.57 & 40.82 \\
+Coo-V1        & 88.53 & 93.46 & 86.51 & 99.64 & 98.98 & 99.20 & 90.09 & 96.64 & 89.69 & 70.21 & 81.37 & 64.10 \\
+Coo-V2        & 87.53 & 91.76 & 84.59 & 99.72 & 99.23 & 99.38 & 90.05 & 96.54 & 89.63 & 70.18 & 81.25 & 64.10 \\
+Coo+SetC-V1   & 99.51 & 98.37 & 98.92 & 99.71 & 99.24 & 99.25 & 99.83 & 99.49 & 99.62 & 84.61 & 86.83 & 78.49 \\
+Coo+SetC-V2   & 99.08 & 97.16 & 97.95 & 99.81 & 99.35 & 99.47 & 99.74 & 99.28 & 99.41 & 84.73 & 87.09 & 78.73 \\
+\textbf{DEMVC} & \textbf{99.87} & \textbf{99.53} & \textbf{99.71} & \textbf{99.83} & \textbf{99.49} & \textbf{99.63} & \textbf{99.87} & \textbf{99.60} & \textbf{99.70} & \textbf{84.75} & \textbf{87.14} & \textbf{78.80} \\
+\bottomrule
+\end{tabularx}
+\end{table*}
+
+DEMVC 在四个数据集上不同模块的结果如表 3 所示。该消融研究再次表明，协同训练与初始中心一致性策略是必要且有效的。最终，DEMVC 通过对多个视图的软标签取平均，获得更准确的预测。
+
+\section{结论}
+\label{sec:conclusion}
+
+在本文中，我们提出了一种新的深度嵌入式多视图聚类算法（DEMVC）。通过多视图协同训练，每个视图能够依次引导所有视图学习嵌入特征。DEMVC 还采用了一种新的聚类中心初始化一致性策略，并遵循多视图聚类的共识原则与互补原则。所提出的框架能够利用多视图的共有信息与互补信息来提升聚类性能。大量实验证明了所提出模型的有效性。此外，DEMVC 具有 $O(N)$ 复杂度，可用于大规模数据聚类。
+
+\section*{致谢}
+本工作部分受国家重点研发计划（No. 2018AAA0100204）、国家自然科学基金（No. 61806043）与中国博士后科学基金（No. 2016M602674）资助。
+
+\begin{thebibliography}{99}
+\bibitem{Key1} Laurens van der Maaten and Geoffrey Hinton. Visualizing data using t-sne. JMLR, 9:2579--2605, 2008.
+\bibitem{Key2} Fran\c{c}ois Chollet. keras, github. GitHub repository, https://github.com/fchollet/keras, 2015.
+\bibitem{Key3} James MacQueen. Some methods for classification and analysis of multivariate observations. In Proceedings of the 5th Berkeley Symposium on Mathematical Statistics and Probability, pages 281--297, 1967.
+\bibitem{Key4} Andrew Y Ng, Michael I Jordan, and Yair Weiss. On spectral clustering: Analysis and an algorithm. In NIPS, pages 849--856, 2002.
+\bibitem{Key5} Yann LeCun, L\'{e}on Bottou, Yoshua Bengio, and Patrick Haffner. Gradient-based learning applied to document recognition. Proceedings of the IEEE, 86(11):2278--2324, 1998.
+\bibitem{Key6} Han Xiao, Kashif Rasul, and Roland Vollgraf. Fashion-mnist: a novel image dataset for benchmarking machine learning algorithms. arXiv preprint arXiv:1708.07747, 2017.
+\bibitem{Key7} Theodore W Anderson. An introduction to multivariate statistical analysis. Technical report, 1958.
+\bibitem{Key8} Bingqian Lin, Yuan Xie, Yanyun Qu, Cuihua Li, and Xiaodan Liang. Jointly deep multi-view learning for clustering analysis. arXiv preprint arXiv:1808.06220, 2018.
+\bibitem{Key9} Chang Xu, Dacheng Tao, and Chao Xu. A survey on multi-view learning. arXiv preprint arXiv:1304.5634, 2013.
+\bibitem{Key10} Weiran Wang, Raman Arora, Karen Livescu, and Jeff Bilmes. On deep multi-view representation learning. In ICML, pages 1083--1092, 2015.
+\bibitem{Key11} Xi Peng, Zhenyu Huang, Jiancheng Lv, Hongyuan Zhu, and Joey Tianyi Zhou. COMIC: Multi-view clustering without parameter selection. In ICML, pages 5092--5101, 2019.
+\bibitem{Key12} Galen Andrew, Raman Arora, Jeff Bilmes, and Karen Livescu. Deep canonical correlation analysis. In ICML, pages 1247--1255, 2013.
+\bibitem{Key13} Mahdi Abavisani and Vishal M Patel. Deep multimodal subspace clustering networks. IEEE Journal of Selected Topics in Signal Processing, 12(6):1601--1614, 2018.
+\bibitem{Key14} Xiaochun Cao, Changqing Zhang, Huazhu Fu, Si Liu, and Hua Zhang. Diversity-induced multi-view subspace clustering. In CVPR, pages 586--594, 2015.
+\bibitem{Key15} Feiping Nie, Jing Li, and Xuelong Li. Self-weighted multiview clustering with multiple graphs. In IJCAI, pages 2564--2570, 2017.
+\bibitem{Key16} Changqing Zhang, Qinghua Hu, Huazhu Fu, Pengfei Zhu, and Xiaochun Cao. Latent multi-view subspace clustering. In CVPR, pages 4279--4287, 2017.
+\bibitem{Key17} Zheng Zhang, Li Liu, Fumin Shen, Heng Tao Shen, and Ling Shao. Binary multi-view clustering. TPAMI, 41(7):1774--1782, 2018.
+\bibitem{Key18} Handong Zhao, Zhengming Ding, and Yun Fu. Multi-view clustering via deep matrix factorization. In AAAI, 2017.
+\bibitem{Key19} Yazhou Ren, Ni Wang, Mingxia Li, and Zenglin Xu. Deep density-based image clustering. Knowledge-Based Systems, 197:105841, 2020.
+\bibitem{Key20} Guo Zhong and Chi-Man Pun. Nonnegative self-representation with a fixed rank constraint for subspace clustering. Information Sciences, 2020.
+\bibitem{Key21} Maryam Abdolali and Mohammad Rahmati. Neither global nor local: A hierarchical robust subspace clustering for image data. Information Sciences, 514:333--353, 2020.
+\bibitem{Key22} Nairouz Mrabah, Mohamed Bouguessa, and Riadh Ksantini. Adversarial deep embedded clustering: on a better trade-off between feature randomness and feature drift. arXiv preprint arXiv:1909.11832, 2019.
+\bibitem{Key23} Jianlong Chang, Lingfeng Wang, Gaofeng Meng, Shiming Xiang, and Chunhong Pan. Deep adaptive image clustering. In Proceedings of the IEEE international conference on computer vision, pages 5879--5887, 2017.
+\bibitem{Key24} Hong Yu, Xincheng Wang, Guoyin Wang, and Xianhua Zeng. An active three-way clustering method via low-rank matrices for multi-view data. Information Sciences, 507:823--839, 2020.
+\bibitem{Key25} Shudong Huang, Zenglin Xu, Ivor W Tsang, and Zhao Kang. Auto-weighted multi-view co-clustering with bipartite graphs. Information Sciences, 512:18--30, 2020.
+\bibitem{Key26} Yazhou Ren, Kangrong Hu, Xinyi Dai, Lili Pan, Steven C H Hoi, and Zenglin Xu. Semi-supervised deep embedded clustering. Neurocomputing, 325:121--130, 2019.
+\bibitem{Key27} Pan Ji, Tong Zhang, Hongdong Li, Mathieu Salzmann, and Ian Reid. Deep subspace clustering networks. In Advances in Neural Information Processing Systems, pages 24--33, 2017.
+\bibitem{Key28} Maria Brbi\'{c} and Ivica Kopriva. Multi-view low-rank sparse subspace clustering. Pattern Recognition, 73:247--258, 2018.
+\bibitem{Key29} Xiaoliang Tang, Xuan Tang, Wanli Wang, Li Fang, and Xian Wei. Deep multi-view sparse subspace clustering. In Proceedings of the 2018 VII International Conference on Network, Communication and Computing, pages 115--119, 2018.
+\bibitem{Key30} Yazhou Ren, Shudong Huang, Peng Zhao, Minghao Han, and Zenglin Xu. Self-paced and auto-weighted multi-view clustering. Neurocomputing, 2019.
+\bibitem{Key31} Chang Xu, Dacheng Tao, and Chao Xu. Multi-view self-paced learning for clustering. In IJCAI, pages 3974--3980, 2015.
+\bibitem{Key32} Junyuan Xie, Ross Girshick, and Ali Farhadi. Unsupervised deep embedding for clustering analysis. In ICML, pages 478--487, 2016.
+\bibitem{Key33} Xifeng Guo, Xinwang Liu, En Zhu, and Jianping Yin. Deep clustering with convolutional autoencoders. In ICONIP, pages 373--382. Springer, 2017.
+\bibitem{Key34} Xifeng Guo, Long Gao, Xinwang Liu, and Jianping Yin. Improved deep embedded clustering with local structure preservation. In IJCAI, pages 1753--1759, 2017.
+\bibitem{Key35} Kamran Ghasedi Dizaji, Amirhossein Herandi, Cheng Deng, Weidong Cai, and Heng Huang. Deep clustering via joint convolutional autoencoder embedding and relative entropy minimization. In ICCV, pages 5736--5745, 2017.
+\bibitem{Key36} Xifeng Guo, En Zhu, Xinwang Liu, and Jianping Yin. Deep embedded clustering with data augmentation. In ACML, pages 550--565, 2018.
+\bibitem{Key37} Tong Zhang, Pan Ji, Mehrtash Harandi, Richard Hartley, and Ian Reid. Scalable deep k-subspace clustering. In ACCV, pages 466--481. Springer, 2018.
+\bibitem{Key38} Bo Yang, Xiao Fu, Nicholas D Sidiropoulos, and Mingyi Hong. Towards k-means-friendly spaces: Simultaneous deep learning and clustering. In ICML, pages 3861--3870, 2017.
+\bibitem{Key39} Tong Zhang, Pan Ji, Mehrtash Harandi, Wenbing Huang, and Hongdong Li. Neural collaborative subspace clustering. arXiv preprint arXiv:1904.10596, 2019.
+\end{thebibliography}
+
+\end{document}

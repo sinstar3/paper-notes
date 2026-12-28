@@ -1,0 +1,42 @@
+[
+  {
+    "missing_ratio": 0,
+    "ACC": 0.8809523809523809,
+    "NMI": 0.7898095256785833,
+    "ARI": 0.7486226063351524,
+    "observed_only_ACC": 0.8809523809523809,
+    "ACC_std_across_mask_means": 0,
+    "converged_count": 1,
+    "runs": 1
+  },
+  {
+    "missing_ratio": 0.1,
+    "ACC": 0.8634920634920635,
+    "NMI": 0.763773164606738,
+    "ARI": 0.7178761826997065,
+    "observed_only_ACC": 0.8804232804232804,
+    "ACC_std_across_mask_means": 0.014547859349066168,
+    "converged_count": 0,
+    "runs": 3
+  },
+  {
+    "missing_ratio": 0.3,
+    "ACC": 0.792063492063492,
+    "NMI": 0.6483514413815533,
+    "ARI": 0.5873040124778863,
+    "observed_only_ACC": 0.7195767195767194,
+    "ACC_std_across_mask_means": 0.02147261787058525,
+    "converged_count": 0,
+    "runs": 3
+  },
+  {
+    "missing_ratio": 0.5,
+    "ACC": 0.6857142857142856,
+    "NMI": 0.5219727750915828,
+    "ARI": 0.4376022428244415,
+    "observed_only_ACC": 0.4793650793650794,
+    "ACC_std_across_mask_means": 0.025197631533948474,
+    "converged_count": 0,
+    "runs": 3
+  }
+]

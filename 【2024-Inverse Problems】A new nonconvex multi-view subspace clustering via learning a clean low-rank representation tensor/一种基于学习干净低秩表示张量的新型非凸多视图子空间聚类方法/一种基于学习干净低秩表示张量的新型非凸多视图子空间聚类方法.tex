@@ -1,0 +1,985 @@
+% !TEX program = xelatex
+% 中文阅读版，依据原文逐段翻译，保留公式/表格/图/编号/参考文献映射。
+% 原文：X. Zhang, X. Guo, J. Pan, "A new nonconvex multi-view subspace clustering
+%       via learning a clean low-rank representation tensor",
+%       Inverse Problems 40 (2024) 125007 (38pp), DOI 10.1088/1361-6420/ad847a.
+\documentclass[UTF8,twocolumn]{ctexart}
+\usepackage[a4paper,margin=2.5cm]{geometry}
+\usepackage{amsmath,amssymb,amsfonts,amsthm,mathtools}
+\usepackage{graphicx}
+\usepackage{adjustbox}
+\usepackage{booktabs,array,multirow,tabularx}
+\usepackage{algorithm}
+\usepackage{algorithmicx}
+\usepackage{algpseudocode}
+\usepackage[normalem]{ulem}
+\usepackage{float}
+\usepackage{rotating}
+\usepackage[hidelinks]{hyperref}
+\usepackage{url}
+
+\graphicspath{{images/}}
+
+\setlength\emergencystretch{6em}
+
+\newcommand{\fitmath}[1]{\adjustbox{max width=\linewidth,center}{$\displaystyle #1$}}
+\newcommand{\fitrow}[1]{\fitmath{\begin{aligned}#1\end{aligned}}}
+
+\newtheorem{definition}{定义}
+\newtheorem{theorem}{定理}
+\newtheorem{proposition}{命题}
+\newtheorem{corollary}{推论}
+\newtheorem{lemma}{引理}
+\newtheorem{assumption}{假设}
+\theoremstyle{remark}
+\newtheorem*{remark}{注}
+
+% 论文专用记号
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\bX}{\mathcal{X}}
+\newcommand{\bZ}{\mathcal{Z}}
+\newcommand{\bS}{\mathcal{S}}
+\newcommand{\bE}{\mathcal{E}}
+\newcommand{\bG}{\mathcal{G}}
+\newcommand{\bA}{\mathcal{A}}
+\newcommand{\bB}{\mathcal{B}}
+\newcommand{\bD}{\mathcal{D}}
+\newcommand{\bU}{\mathcal{U}}
+\newcommand{\bV}{\mathcal{V}}
+\newcommand{\bI}{\mathcal{I}}
+\newcommand{\bL}{\mathcal{L}}
+\newcommand{\bH}{\mathcal{H}}
+\newcommand{\bP}{\mathcal{P}}
+\newcommand{\bY}{\mathcal{Y}}
+\newcommand{\bQ}{\mathcal{Q}}
+\newcommand{\bC}{\mathcal{C}}
+\newcommand{\bF}{\mathcal{F}}
+\newcommand{\bT}{\mathcal{T}}
+\newcommand{\norm}[1]{\|#1\|}
+\newcommand{\tr}{\mathrm{tr}}
+
+\title{一种基于学习干净低秩表示张量的新型非凸多视图子空间聚类方法}
+\author{Xiaoqing Zhang$^{1,*}$, Xiaofeng Guo$^{2}$, Jianyu Pan$^{3}$}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+近年来，低秩张量表示在多视图子空间聚类（MSC）中取得了令人瞩目的成果。典型的 MSC 方法采用张量核范数作为张量多秩的凸替代来获得低秩表示，在处理含噪声的复杂数据场景时鲁棒性有限。本文提出一种创新的干净低秩张量表示方法，将张量鲁棒主成分分析（TRPCA）的思想与一种新的非凸张量多秩近似正则化相结合。这种融合增强了低秩表示的鲁棒性，从而提升了性能。此外，为更好地刻画局部几何特征，我们引入了一个高阶流形正则化项。为有效求解该新模型，我们设计了一种迭代算法，并可证明其收敛到期望的 Karush--Kuhn--Tucker（KKT）临界点。在常用数据集上的数值实验验证了新方法的有效性与高效性。
+\end{abstract}
+
+\noindent\textbf{关键词（Index Terms）：}低秩张量表示，多视图子空间聚类，高阶流形正则化，张量多秩。
+
+\section{引言}
+\label{sec:intro}
+
+多媒体数据渗透到日常生活的方方面面，可表示为声音、图像、网页等形式。子空间聚类旨在通过去除隐含冗余将数据划分到其对应的子空间中，在多媒体数据分析与处理中发挥着重要作用。通过挖掘高维数据固有的低维结构，子空间聚类揭示出数据中潜在的模式与关系，从而简化复杂数据的分析。因此，它已被广泛应用于图像处理、计算机视觉、社交网络分析、模式识别、机器学习等领域 \cite{ref1,ref2,ref3,ref4}。
+
+许多现有的子空间聚类方法基于线性子空间的自表示性质 \cite{ref5}。这些方法以样本作为子空间的基础（称为字典），将每个样本表示为其他样本的线性组合，从而得到数据集的自表示矩阵。对给定数据集 $X=\{x_1,x_2,\ldots,x_N\}\in\R^{d\times N}$，其中每列代表一个样本，子空间聚类的一般模型可表述为
+\begin{equation*}
+\fitmath{\min_{Z,E}\ f_1(Z)+\lambda f_2(E),\quad \mathrm{s.t.}\ X=XZ+E,\ \mathrm{diag}(Z)=0,}
+\end{equation*}
+其中 $Z\in\R^{N\times N}$ 表示子空间表示矩阵，$E$ 表示重构误差，$f_1(\cdot)$ 与 $f_2(\cdot)$ 分别表示自表示正则化项与拟合误差正则化项，$\lambda$ 是控制二者影响的平衡参数。通过对表示矩阵 $Z$ 施加稀疏结构与低秩结构，分别提出了稀疏子空间聚类（SSC）方法 \cite{ref2} 与基于低秩表示的子空间聚类（LRR）方法 \cite{ref6}。在此基础上，涌现出众多变体与扩展 \cite{ref7,ref8,ref9,ref10}。
+
+然而，现实世界的数据集往往来自不同来源或从视角观测得到，包含多种特征特性 \cite{ref11}。例如，同一张人脸可在不同光照条件下被拍摄，同一物体可被多个相机记录。这些同源数据在不同条件下表现出的潜在模式可视为多视图。多视图数据为挖掘数据隐藏结构提供了丰富而通用的信息，同时也为数据分析带来新的挑战。多视图子空间聚类（MSC）的一个关键点是设计有效的策略来融合多特征，以学习具有判别性的表示并完成聚类任务 \cite{ref12,ref13}。近年来，已有大量工作致力于提出高效的 MSC 方法 \cite{ref11,ref12,ref13,ref14,ref15,ref16,ref17,ref18,ref19}。对多视图数据集 $\{X^{(v)}\}_{v=1}^{V}$，其中 $X^{(v)}\in\R^{d_v\times N}$，现有大多数 MSC 方法可表述为
+\begin{equation}\tag{1}\label{eq:c1}
+\fitrow{\min_{Z^{(v)},E^{(v)}}\ \sum_{v=1}^{V}\Big(f_1\big(Z^{(v)}\big)+\lambda f_2\big(E^{(v)}\big)\Big)\\
+\mathrm{s.t.}\ X^{(v)}=X^{(v)}Z^{(v)}+E^{(v)},\ \mathrm{diag}\big(Z^{(v)}\big)=0,\ v=1,\ldots,V,}
+\end{equation}
+其中 $Z^{(v)}\in\R^{N\times N}$ 与 $E^{(v)}\in\R^{d_v\times N}$ 分别表示第 $v$ 个视图的子空间表示矩阵与重构误差。
+
+众所周知，张量可提供一个强大的框架，能够在精确保留各元素间空间相关性的同时表示与操作多维数据 \cite{ref17}。为保留多视图特征间的空间关系，通过将表示矩阵 $\{Z^{(v)}\}_{v=1}^{V}$ 沿第三维堆叠为一个表示张量，许多 MSC 方法已从矩阵空间扩展到张量空间。Zhang 等人 \cite{ref17} 将不同视图的子空间表示矩阵整合为一个张量，并施加低秩约束以捕获多视图数据集中的高阶关联与交叉信息。Xie 等人 \cite{ref18} 提出一种基于张量奇异值分解（t-SVD）的 MSC 方法，采用张量核范数（TNN）\cite{ref20} 正则化作为表示张量的低秩约束。在此基础上，Du 等人 \cite{ref21} 提出一种新的张量化 MSC 方法，对表示张量同时施加低秩与稀疏约束。然而，这些方法忽略了多维数据往往倾向于位于多个非线性子空间中这一事实 \cite{ref22}。在所有数据点位于非线性流形上而局部邻居线性相关的假设下，Xie 等人 \cite{ref22} 提出一种新的 MSC 方法，将高阶流形（或超拉普拉斯）正则化与 TNN 正则化相结合，以处理非线性子空间并保留多视图数据的固有局部几何结构。随后，Chen 等人 \cite{ref13} 提出一种高阶流形正则化的 MSC 框架，实现低秩表示张量与亲和矩阵的联合学习。此外，考虑到基于 t-SVD 的 TNN 对所有正面切片的核范数求和，可能导致某些奇异值受到过度惩罚 \cite{ref23,ref24,ref25,ref26,ref27}，Guo 等人 \cite{ref28} 对表示张量采用加权 TNN 正则化。Yang 等人 \cite{ref4} 通过张量对数行列式正则化提出一种非凸多视图聚类方法。最近，Cai 等人 \cite{ref12} 提出带加权 TNN 正则化的超拉普拉斯正则化 MSC。Li 等人 \cite{ref19} 提出一种非凸 MSC 方法，将超拉普拉斯正则化与利用极大极小凹罚（MCP）近似的非凸张量低秩正则化相结合。这些方法大致可归为三步：(i) 通过子空间学习技术学习表示张量；(ii) 基于所得表示张量构造亲和矩阵；(iii) 在亲和矩阵上执行谱聚类得到最终聚类结果。
+
+尽管上述基于张量表示的 MSC 方法取得了令人瞩目的性能，但仍存在一定局限。由于原始多视图数据通常含有噪声，这些方法得到的表示张量与亲和矩阵不够干净、鲁棒 \cite{ref29,ref30}。由于子空间聚类的性能高度依赖于亲和矩阵，这导致聚类性能下降。本文提出一种新的非凸多视图子空间聚类方法——通过学习干净低秩表示张量（NMSC-CLRT），将张量鲁棒主成分分析（TRPCA）技术与一种新的非凸张量多秩近似正则化相结合，获得干净的低秩表示张量以构造干净的亲和矩阵。更确切地说，对多视图特征，其自表示张量被拆分为两部分：干净表示张量与噪声。随后，采用一种新的非凸低秩正则化来捕获干净表示张量的全局结构。特别地，干净表示张量的构造还通过高阶流形正则化保留了局部几何结构。这种融合方式增强了模型的鲁棒性，能有效捕获数据中的线性与非线性信息。最后，利用干净表示张量构造亲和矩阵并执行谱聚类。
+
+本文的主要贡献总结如下：
+\begin{itemize}
+  \item[(i)] 提出一种新的非凸正则化来近似张量的多秩。与同等对待每个奇异值不同，我们采用凹罚函数来调控奇异值，从而缓解过度惩罚问题。
+  \item[(ii)] 提出一种新的 NMSC-CLRT 方法，将 TRPCA 技术与新引入的正则化相结合，学习干净的低秩张量表示以构造干净的亲和矩阵。此外，还采用高阶流形正则化来保留局部几何结构。与典型 MSC 方法相比，新方法对来自线性与非线性子空间的数据均具有鲁棒的聚类能力。
+  \item[(iii)] 提出一种迭代算法来高效求解所提模型。尽管非凸优化本身具有挑战，我们仍建立了所提迭代算法收敛到 Karush--Kuhn--Tucker（KKT）临界点的性质。数值实验结果表明，与若干先进方法相比，所提模型可达到更优的性能。
+\end{itemize}
+
+本文其余部分组织如下。第 2 节介绍张量的基础概念及全文所用记号。第 3 节提出新模型并建立相应的优化算法，同时分析计算复杂度。为验证算法的收敛性，第 4 节给出详细证明。第 5 节进行大量实验以验证方法的有效性，第 6 节给出结论。
+
+\section{符号与预备知识}
+\label{sec:prelim}
+
+我们用小写字母表示向量（如 $x$），大写字母表示矩阵（如 $X$），用书法体字母表示张量（如 $\bX$）。对三阶张量 $\bX$，记其第 $k$ 个正面切片为 $X_k$，并用 $\hat{\bX}=\mathrm{fft}(\bX,[],3)$ 表示沿第三维的快速傅里叶变换（FFT）。将三阶张量 $\bX$ 的第 $(i,j,k)$ 个元素记为 $X_{i,j,k}$，其 Frobenius 范数定义为 $\|\bX\|_F^2=\sum_{i,j,k}|X_{i,j,k}|^2$。对矩阵 $X\in\R^{N_1\times N_2}$，以 $X_{:,j}$ 表示 $X$ 的第 $j$ 列，其 $\ell_{2,1}$ 范数定义为 $\|X\|_{2,1}=\sum_{j=1}^{N_2}\|X_{:,j}\|_2=\sum_{j=1}^{N_2}\big(\sum_{i=1}^{N_1}X_{i,j}^2\big)^{1/2}$。对张量 $\bX\in\R^{N_1\times N_2\times N_3}$，块循环算子 $\mathrm{bcirc}(\cdot)$、块对角算子 $\mathrm{bdiag}(\cdot)$ 与块向量化算子 $\mathrm{bvec}(\cdot)$ 定义如下
+\begin{equation*}
+\fitmath{\mathrm{bcirc}(\bX)=
+\begin{bmatrix}
+X_1 & X_{N_3} & \cdots & X_2\\
+X_2 & X_1 & \cdots & X_3\\
+\vdots & \vdots & \ddots & \vdots\\
+X_{N_3} & X_{N_3-1} & \cdots & X_1
+\end{bmatrix}\in\R^{N_1N_3\times N_2N_3},}
+\end{equation*}
+\begin{equation*}
+\fitmath{\mathrm{bdiag}(\bX)=
+\begin{bmatrix}
+X_1 & & &\\
+& X_2 & &\\
+& & \ddots &\\
+& & & X_{N_3}
+\end{bmatrix}\in\R^{N_1N_3\times N_2N_3},\quad
+\mathrm{bvec}(\bX)=
+\begin{bmatrix}
+X_1\\ X_2\\ \vdots\\ X_{N_3}
+\end{bmatrix}\in\R^{N_1N_3\times N_2}.}
+\end{equation*}
+
+$\mathrm{bvec}(\cdot)$、$\mathrm{bdiag}(\cdot)$ 的逆运算定义为 $\mathrm{bvfold}(\mathrm{bvec}(\bX))=\bX$、$\mathrm{bdfold}(\mathrm{bdiag}(\bX))=\bX$。设 $\bA\in\R^{N_1\times N_2\times N_3}$，$\bB\in\R^{N_2\times K\times N_3}$。根据 \cite{ref20}，t-积定义为
+\begin{equation}\tag{2}\label{eq:c3}
+\fitmath{\bC=\bA*\bB=\mathrm{bvfold}\big(\mathrm{bcirc}(\bA)\,\mathrm{bvec}(\bB)\big)\in\R^{N_1\times K\times N_3}.}
+\end{equation}
+
+块循环矩阵 $\mathrm{bcirc}(\bA)$ 可利用离散傅里叶变换（DFT）进行块对角化如下
+\begin{equation*}
+\fitmath{\mathrm{bdiag}(\hat{\bA})=(\tilde{F}_{N_3}\otimes I_{N_1})\,\mathrm{bcirc}(\bA)\,(\tilde{F}_{N_3}^{*}\otimes I_{N_2}),}
+\end{equation*}
+其中 $F_{N_3}\in\R^{N_3\times N_3}$ 表示 DFT 矩阵，$\tilde{F}_{N_3}$ 表示归一化的 DFT 矩阵，$\tilde{F}_{N_3}^{*}$ 表示其共轭转置，$I_{N}\in\R^{N\times N}$ 为单位矩阵。
+
+因此，(2) 中的 t-积意味着
+\begin{equation*}
+\fitmath{\mathrm{bvec}(\bC)=\mathrm{bcirc}(\bA)\mathrm{bvec}(\bB)=(\tilde{F}_{N_3}^{*}\otimes I_{N_1})\,\mathrm{bdiag}(\hat{\bA})\,\mathrm{bvec}(\hat{\bB}),}
+\end{equation*}
+即
+\begin{equation}\tag{3}\label{eq:c3d}
+\fitmath{\mathrm{bvec}(\hat{\bC})=\mathrm{bdiag}(\hat{\bA})\,\mathrm{bvec}(\hat{\bB}).}
+\end{equation}
+于是，t-积 (2) 可通过在傅里叶域对正面切片执行矩阵乘法来高效计算，即 $\hat{C}_{n_3}=\hat{A}_{n_3}\hat{B}_{n_3},\ n_3=1,\ldots,N_3$。
+
+\begin{definition}[见 \cite{ref20}]
+单位张量 $\bI\in\R^{N_1\times N_1\times N_3}$ 是其第一个正面切片为单位矩阵、其余正面切片全为零的张量。若张量的每个正面切片均为对角矩阵，则称为 f-对角张量。
+\end{definition}
+
+\begin{definition}[见 \cite{ref20}]
+设 $\bX\in\R^{N_1\times N_2\times N_3}$，其转置 $\bX^T\in\R^{N_2\times N_1\times N_3}$ 通过对 $\bX$ 的每个正面切片转置、再将转置后的第 2 到第 $N_3$ 个切片逆序排列而得到。
+\end{definition}
+
+张量 $\bP\in\R^{N_1\times N_1\times N_3}$ 若满足 $\bP*\bP^T=\bP^T*\bP=\bI$，则称为正交张量。
+
+\begin{definition}[见 \cite{ref20}]
+设 $\bX\in\R^{N_1\times N_2\times N_3}$，其 t-SVD 为 $\bX=\bU*\bD*\bV^T$，其中 $\bU\in\R^{N_1\times N_1\times N_3}$、$\bV\in\R^{N_2\times N_2\times N_3}$ 为正交张量，$\bD\in\R^{N_1\times N_2\times N_3}$ 为 f-对角张量。
+\end{definition}
+
+\begin{definition}[见 \cite{ref31}]
+设 $\bX\in\R^{N_1\times N_2\times N_3}$，其多秩是一个向量 $r\in\R^{N_3}$，其中第 $i$ 个元素为 $\hat{\bX}$ 第 $i$ 个正面切片的秩。
+\end{definition}
+
+\begin{definition}[见 \cite{ref32}]
+设 $\bX\in\R^{N_1\times N_2\times N_3}$，其基于 t-SVD 的 TNN 定义为 $\hat{\bX}$ 所有正面切片的奇异值之和，即
+\begin{equation*}
+\fitmath{\|\bX\|_*=\frac{1}{N_3}\sum_{n_3=1}^{N_3}\sum_{i=1}^{\tilde{n}}\sigma_i\big(\hat{X}_{n_3}\big),}
+\end{equation*}
+其中 $\tilde{n}=\min\{N_1,N_2\}$，$\sigma_i(\hat{X}_{n_3})$ 为第 $n_3$ 个正面切片 $\hat{X}_{n_3}$ 的第 $i$ 个奇异值。
+
+\end{definition}
+
+接下来介绍将用于高阶流形（或超拉普拉斯）正则化的超图。与边仅连接两个特定点的普通图不同，超图允许一条边连接多个顶点。
+
+对超图 $G=(V_G,E,W)$，$V_G$ 表示顶点集合，$E$ 是 $V_G$ 上超边 $e$ 的集合且满足 $\cup_{e\in E}=V_G$，$W$ 表示权重矩阵，其中元素 $w(e)$ 为正数。超图 $G$ 的关联矩阵可用大小为 $|V_G|\times|E|$ 的矩阵 $H$ 表示，其元素定义为
+\begin{equation}\tag{4}\label{eq:c5}
+\fitmath{h(v_i,e_j)=
+\begin{cases}
+1, & \mathrm{若}\ v_i\in e_j,\\
+0, & \mathrm{否则}.
+\end{cases}}
+\end{equation}
+$H$ 的每个元素表明某顶点属于哪条超边。于是顶点 $v_i\in V_G$ 的顶点度可计算为
+\begin{equation}\tag{5}\label{eq:c6}
+\fitmath{d(v_i)=\sum_{e_j\in E} w(e_j)\,h(v_i,e_j),}
+\end{equation}
+超边 $e_j\in E$ 的超边度可计算为
+\begin{equation}\tag{6}\label{eq:c7}
+\fitmath{d(e_j)=\sum_{v_i\in V_G} h(v_i,e_j).}
+\end{equation}
+以 $D_V$、$D_E$ 分别表示包含顶点度 $d(v_i)$ 与超边度 $d(e_j)$ 的对角矩阵，则非归一化超图拉普拉斯矩阵定义为
+\begin{equation}\tag{7}\label{eq:c8}
+\fitmath{L_h=D_V-HWD_E^{-1}H^T.}
+\end{equation}
+关于超图的更多细节可参见 \cite{ref33}。
+
+\section{NMSC-CLRT 方法}
+\label{sec:method}
+
+本节介绍新 NMSC-CLRT 方法的构造过程，以及相应的求解算法与计算复杂度分析。
+
+\subsection{动机}
+\label{sec:motivation}
+
+\textbf{干净低秩表示的动机。} 对包含 $V$ 个不同视图、$N$ 个数据点的多视图数据集，记第 $v$ 个视图的特征矩阵为 $X^{(v)}\in\R^{d_v\times N}\ (v=1,\ldots,V)$，第 $v$ 个视图的子空间表示系数矩阵为 $Z^{(v)}\in\R^{N\times N}$。典型的基于 t-SVD 的 MSC 方法 \cite{ref18} 可表述为
+\begin{equation}\tag{8}\label{eq:c9}
+\fitrow{\min_{Z^{(v)},E_x^{(v)}}\ \frac{\lambda_1}{2}\|E_x\|_{2,1}+\|\bZ\|_*\\
+\mathrm{s.t.}\ X^{(v)}=X^{(v)}Z^{(v)}+E_x^{(v)},\ v=1,\ldots,V,}\\
+\fitrow{\bZ=\Phi\big(Z^{(1)},Z^{(2)},\ldots,Z^{(V)}\big),\quad \bE_x=\big[E_x^{(1)};E_x^{(2)};\ldots;E_x^{(V)}\big].}
+\end{equation}
+这里，$\bE_x$ 由将噪声矩阵 $E_x^{(v)}\in\R^{d_v\times N}$ 垂直拼接而构造。函数 $\Phi(\cdot)$ 将表示矩阵 $Z^{(v)}$ 沿第三维堆叠为 $\R^{N\times N\times V}$ 中的张量，然后通过旋转将其变换为 $N\times V\times N$ 维。通过对表示张量 $\bZ$ 施加不同的正则化，产生了许多 MSC 方法 \cite{ref4,ref19,ref21}。
+
+然而，由于现实场景中的多视图数据通常含噪，模型 (8) 中的表示张量 $\bZ$ 可能含有噪声或额外的类间表示 \cite{ref12,ref29}。与现有 MSC 方法不同，我们结合 TRPCA 的思想，即 $\bZ=\bS+\bE$，来"清理"表示张量。为便于迭代，我们将表示误差堆叠为一个矩阵，模型可表述为
+\begin{equation}\tag{9}\label{eq:c10}
+\fitrow{\min_{Z^{(v)},\bS,\bE_x,\bE_z}\ \frac{\lambda_1}{2}\|\bE_x\|_{2,1}+\|\bS\|_*+\frac{\lambda_2}{2}\|\bE_z\|_{2,1}\\
+\mathrm{s.t.}\ X^{(v)}=X^{(v)}Z^{(v)}+E_x^{(v)},\ v=1,\ldots,V,}\\
+\fitrow{Z^{(v)}=S^{(v)}+E_z^{(v)},\ \bS=\Phi\big(S^{(1)},S^{(2)},\ldots,S^{(V)}\big),}\\
+\fitrow{\bE_x=\big[E_x^{(1)};\ldots;E_x^{(V)}\big],\quad \bE_z=\big[E_z^{(1)};\ldots;E_z^{(V)}\big],}
+\end{equation}
+其中 $\bS$ 为干净低秩表示张量，$\bE_x$ 表示数据点特有的样本损坏，$\bE_z$ 表示表示张量 $\bZ$ 中的噪声，它通过垂直拼接噪声矩阵 $E_z^{(v)}\in\R^{N\times N}$ 而构造。鉴于 $\bE_z$ 各列具有稀疏性假设，乘积 $X^{(v)}E_z^{(v)}$ 可近似类特有的损坏 \cite{ref34}。在该模型中，我们采用 $\ell_{2,1}$ 范数来促使 $\bE_x$ 与 $\bE_z$ 的列稀疏。
+
+考虑到模型 (9) 采用的张量核范数聚合了所有正面切片的核范数，不同大小的奇异值代表不同程度的重要性，这可能无意中导致某些奇异值被过度惩罚。为解决这一局限并提升秩逼近能力，我们引入一种新的非凸函数用于张量多秩近似，定义为
+\begin{equation}\tag{10}\label{eq:c11}
+\fitmath{\Psi_{\theta}(x)=\frac{x}{x+\theta e^{-x/\theta}},\quad \text{其中}\ \theta>0.}
+\end{equation}
+在图 1 中，我们绘制了不同 $\theta$ 下 $\Psi_{\theta}$ 关于奇异值的函数曲线。可见，$\Psi_{\theta}$ 在 $[0,+\infty)$ 上具有连续性、凹性和单调不减的特性。参数 $\theta$ 作为控制凹程度的调节参数。此外，图 1 表明，与张量核范数相比，我们新提出的非凸函数产生更紧凑的秩近似。
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.65\linewidth]{fig1.png}
+\caption{不同 $\theta$ 取值下的 $\Psi_{\theta}$ 函数曲线。}
+\label{fig:f1}
+\end{figure}
+
+因此，我们提出一种新的非凸正则化来近似张量 $\bX\in\R^{N_1\times N_2\times N_3}$ 的多秩，表示为
+\begin{equation}\tag{11}\label{eq:c12}
+\fitmath{\|\bX\|_{\theta}=\frac{1}{N_3}\sum_{n_3=1}^{N_3}\sum_{i=1}^{\tilde{n}}\Psi_{\theta}\Big(\sigma_i\big(\hat{X}_{n_3}\big)\Big)
+=\frac{1}{N_3}\sum_{n_3=1}^{N_3}\sum_{i=1}^{\tilde{n}}\frac{\sigma_i(\hat{X}_{n_3})}{\sigma_i(\hat{X}_{n_3})+\theta e^{-\sigma_i(\hat{X}_{n_3})/\theta}},}
+\end{equation}
+其中 $\tilde{n}=\min\{N_1,N_2\}$，$\sigma_i(\hat{X}_{n_3})$ 为矩阵 $\hat{X}_{n_3}$ 的第 $i$ 个奇异值。显然，所引入的 $\|\cdot\|_{\theta}$ 是一个伪范数，具有以下性质：
+\begin{itemize}
+  \item[(i)] $\lim_{\theta\to 0}\|\bX\|_{\theta}=\frac{1}{N_3}\sum_{n_3=1}^{N_3}\sum_{i=1}^{\tilde{n}}\Psi_{\theta}(\sigma_i(\hat{X}_{n_3}))=\frac{1}{N_3}\sum_{n_3=1}^{N_3}\mathrm{rank}(\hat{X}_{n_3})$，其中 $\mathrm{rank}(\hat{X}_{n_3})$ 表示矩阵 $\hat{X}_{n_3}$ 的秩。
+  \item[(ii)] $\|\cdot\|_{\theta}$ 是正交不变的。即，给定张量 $\bX\in\R^{N_1\times N_2\times N_3}$，有 $\|\bX\|_{\theta}=\|\bQ*\bX\|_{\theta}$，其中 $\bQ\in\R^{N_1\times N_1\times N_3}$ 为正交张量。
+  \item[(iii)] $\|\bX\|_{\theta}$ 非负，且 $\|\bX\|_{\theta}=0$ 当且仅当 $\bX=0$。
+\end{itemize}
+
+通过采用新引入的正则化，模型 (12) 可改写为
+\begin{equation}\tag{12}\label{eq:c13}
+\fitrow{\min_{Z^{(v)},\bS,\bE_x,\bE_z}\ \frac{\lambda_1}{2}\|\bE_x\|_{2,1}+\|\bS\|_{\theta}+\frac{\lambda_2}{2}\|\bE_z\|_{2,1}\\
++\tau\sum_{v=1}^{V}\tr\big(S^{(v)}L_h^{(v)}\,{S^{(v)}}^{T}\big),}\\
+\fitrow{\mathrm{s.t.}\ X^{(v)}=X^{(v)}Z^{(v)}+E_x^{(v)},\ v=1,\ldots,V,}\\
+\fitrow{Z^{(v)}=S^{(v)}+E_z^{(v)},\ \bS=\Phi\big(S^{(1)},\ldots,S^{(V)}\big),}\\
+\fitrow{\bE_x=\big[E_x^{(1)};\ldots;E_x^{(V)}\big],\quad \bE_z=\big[E_z^{(1)};\ldots;E_z^{(V)}\big].}
+\end{equation}
+
+\textbf{高阶流形正则化的动机。} 在实际场景中，多维数据往往呈现分布于多个非线性子空间中的趋势 \cite{ref22}。例如，人们普遍认为人脸图像通常来自一个非线性低维流形，该流形复杂地嵌入于更高维的环境空间中 \cite{ref35}。
+
+处理非线性子空间的一种常用技术是利用流形正则化来保留嵌入高维空间中的局部几何结构 \cite{ref9,ref22}。这一思想基于两个自然假设：其一，所有数据点位于一个非线性流形上，而局部邻居线性相关；其二，若若干数据点在潜在的数据分布几何上相近，则其在自表示特征空间中的视图特定映射也彼此接近 \cite{ref22}。遵循 \cite{ref22,ref33} 的方法，我们从干净表示张量构造多个视图特定的超图，然后采用基于多重超图的高阶流形正则化来保留数据的局部几何结构。该正则化项记为
+\begin{equation*}
+\fitmath{\tau\sum_{v=1}^{V}\tr\big(S^{(v)}L_h^{(v)}\,{S^{(v)}}^{T}\big),}
+\end{equation*}
+其中 $L_h^{(v)}$ 表示 (7) 中定义的视图特定超拉普拉斯矩阵。关于该高阶流形正则化（也称超拉普拉斯正则化项）的更多细节，可参见 \cite{ref12,ref19,ref22,ref33}。基于上述分析，我们提出新的 NMSC-CLRT 方法为
+\begin{equation}\tag{13}\label{eq:c15}
+\fitrow{\min_{Z^{(v)},\bS,\bE_x,\bE_z}\ \frac{\lambda_1}{2}\|\bE_x\|_{2,1}+\|\bS\|_{\theta}+\frac{\lambda_2}{2}\|\bE_z\|_{2,1}\\
++\tau\sum_{v=1}^{V}\tr\big(S^{(v)}L_h^{(v)}\,{S^{(v)}}^{T}\big),}\\
+\fitrow{\mathrm{s.t.}\ X^{(v)}=X^{(v)}Z^{(v)}+E_x^{(v)},\ v=1,\ldots,V,}\\
+\fitrow{Z^{(v)}=S^{(v)}+E_z^{(v)},\ \bS=\Phi\big(S^{(1)},\ldots,S^{(V)}\big),}\\
+\fitrow{\bE_x=\big[E_x^{(1)};\ldots;E_x^{(V)}\big],\quad \bE_z=\big[E_z^{(1)};\ldots;E_z^{(V)}\big],}
+\end{equation}
+其中 $\lambda_1$、$\lambda_2$ 与 $\tau$ 为平衡参数。与以往工作相比，该新模型能同时捕获多视图数据中的全局结构信息（通过张量低秩性）与局部几何结构信息（通过高阶流形正则化），使其对来自线性与非线性子空间的数据均具有鲁棒的聚类能力。
+
+\subsection{优化}
+\label{sec:opt}
+
+所提 NMSC-CLRT 模型可通过交替方向乘子法（ADMM）求解。通过引入辅助变量 $\bG$，NMSC-CLRT 模型 (13) 可重写为
+\begin{equation*}
+\fitrow{\min_{Z^{(v)},\bS,\bE_x,\bE_z}\ \frac{\lambda_1}{2}\|\bE_x\|_{2,1}+\|\bG\|_{\theta}+\frac{\lambda_2}{2}\|\bE_z\|_{2,1}
++\tau\sum_{v=1}^{V}\tr\big(S^{(v)}L_h^{(v)}\,{S^{(v)}}^{T}\big),}\\
+\fitrow{\mathrm{s.t.}\ X^{(v)}=X^{(v)}Z^{(v)}+E_x^{(v)},\ v=1,\ldots,V,}\\
+\fitrow{Z^{(v)}=S^{(v)}+E_z^{(v)},\ \bS=\Phi\big(S^{(1)},\ldots,S^{(V)}\big),\ \bS=\bG,}\\
+\fitrow{\bE_x=\big[E_x^{(1)};\ldots;E_x^{(V)}\big],\quad \bE_z=\big[E_z^{(1)};\ldots;E_z^{(V)}\big],}
+\end{equation*}
+由此得到增广拉格朗日函数
+\begin{equation}\tag{14}\label{eq:c17}
+\fitrow{\mathcal{L}_{\rho}\big(\bG,\bS,Z^{(1,\ldots,V)},\bE_x,\bE_z;\bY,\bQ,\bH\big)=\|\bG\|_{\theta}+\frac{\lambda_1}{2}\|\bE_x\|_{2,1}
++\tau\sum_{v=1}^{V}\tr\big(S^{(v)}L_h^{(v)}\,{S^{(v)}}^{T}\big)}\\
+\fitrow{+\frac{\lambda_2}{2}\|\bE_z\|_{2,1}+\frac{\rho}{2}\Big\|\bS-\bG+\frac{\bH}{\rho}\Big\|_F^2}\\
+\fitrow{+\frac{\rho}{2}\sum_{v=1}^{V}\Big\|X^{(v)}-X^{(v)}Z^{(v)}-E_x^{(v)}+\frac{Y^{(v)}}{\rho}\Big\|_F^2
++\frac{\rho}{2}\sum_{v=1}^{V}\Big\|Z^{(v)}-S^{(v)}-E_z^{(v)}+\frac{Q^{(v)}}{\rho}\Big\|_F^2,}
+\end{equation}
+其中矩阵 $\bY$、$\bQ$ 与张量 $\bH$ 为拉格朗日乘子，$\rho$ 为惩罚参数，$\bY=[Y^{(1)};Y^{(2)};\ldots;Y^{(V)}]$、$\bQ=[Q^{(1)};Q^{(2)};\ldots;Q^{(V)}]$ 分别与 $\bE_x$、$\bE_z$ 具有相同的分块方式。于是，方程 (14) 可分解为如下五个子问题。
+
+\textbf{$Z^{(v)}$-子问题。} 固定除 $Z^{(v)}$ 外的所有变量，有
+\begin{equation}\tag{15}\label{eq:c18}
+\fitrow{Z_{k+1}^{(v)}=\arg\min_{Z^{(v)}}\ \Big\|X^{(v)}-X^{(v)}Z^{(v)}-E_{x,k}^{(v)}+\frac{Y_k^{(v)}}{\rho_k}\Big\|_F^2\\
++\Big\|Z^{(v)}-S_k^{(v)}-E_{z,k}^{(v)}+\frac{Q_k^{(v)}}{\rho_k}\Big\|_F^2.}
+\end{equation}
+由于目标函数光滑且凸，可通过令 (15) 的导数为零求解 $Z_{k+1}^{(v)}$，易得
+\begin{equation}\tag{16}\label{eq:c19}
+\fitmath{Z_{k+1}^{(v)}=\big(A_k^{(v)}\big)^{-1}B_k^{(v)},}
+\end{equation}
+其中 $A^{(v)}={X^{(v)}}^{T}X^{(v)}+I$，$B_k^{(v)}={X^{(v)}}^{T}\big(X^{(v)}-E_{x,k}^{(v)}+Y_k^{(v)}/\rho_k\big)+S_k^{(v)}+E_{z,k}^{(v)}-Q_k^{(v)}/\rho_k$。
+
+\textbf{$\bS$-子问题。} 固定除 $\bS$ 外的所有变量，$\bS$ 的更新可通过下式获得
+\begin{equation}\tag{17}\label{eq:c20}
+\fitrow{\bS_{k+1}=\arg\min_{\bS}\ \tau\sum_{v=1}^{V}\tr\big(S^{(v)}L_{h,k+1}^{(v)}\,{S^{(v)}}^{T}\big)+\frac{\rho_k}{2}\Big\|\bS-\bG_k+\frac{\bH_k}{\rho_k}\Big\|_F^2\\
++\frac{\rho_k}{2}\sum_{v=1}^{V}\Big\|Z_{k+1}^{(v)}-S^{(v)}-E_{z,k}^{(v)}+\frac{Q_k^{(v)}}{\rho_k}\Big\|_F^2.}
+\end{equation}
+它可转化为 $V$ 个相互独立的问题。其中 (17) 的第 $v$ 个最小化问题为
+\begin{equation}\tag{18}\label{eq:c21}
+\fitrow{\min_{S^{(v)}}\ \tau\tr\big(S^{(v)}L_{h,k+1}^{(v)}\,{S^{(v)}}^{T}\big)+\frac{\rho_k}{2}\Big\|S^{(v)}-G_k^{(v)}+\frac{H_k^{(v)}}{\rho_k}\Big\|_F^2\\
++\frac{\rho_k}{2}\Big\|Z_{k+1}^{(v)}-S^{(v)}-E_{z,k}^{(v)}+\frac{Q_k^{(v)}}{\rho_k}\Big\|_F^2,}
+\end{equation}
+其中 $S^{(v)}=\Phi^{-1}(\bS)$、$G_k^{(v)}=\Phi^{-1}(\bG_k)$，$\Phi^{-1}(\cdot)$ 为 $\Phi(\cdot)$ 的逆算子。对 (18) 求导并令其为零，可得
+\begin{equation}\tag{19}\label{eq:c22}
+\fitmath{S_{k+1}^{(v)}=C_k^{(v)}\big(D_k^{(v)}\big)^{-1},}
+\end{equation}
+其中 $D^{(v)}=2\tau L_h^{(v)}+2\rho I$，$C_k^{(v)}=\rho_k\big(Z_{k+1}^{(v)}-E_{z,k}^{(v)}+G_k^{(v)}\big)+Q_k^{(v)}-H_k^{(v)}$。
+
+\textbf{$\bE_z$-子问题。} 为更新 $\bE_z$，考虑如下优化问题
+\begin{equation}\tag{20}\label{eq:c23}
+\fitmath{\bE_{z,k+1}=\arg\min_{\bE_z}\ \frac{\lambda_2}{2}\|\bE_z\|_{2,1}+\frac{\rho_k}{2}\sum_{v=1}^{V}\Big\|E_z^{(v)}-Z_{k+1}^{(v)}+S_{k+1}^{(v)}+\frac{Q_k^{(v)}}{\rho_k}\Big\|_F^2.}
+\end{equation}
+记 $P_k^{(v)}=Z_{k+1}^{(v)}-S_{k+1}^{(v)}+Q_k^{(v)}/\rho_k$，$\bP_k=[P_k^{(1)};P_k^{(2)};\ldots;P_k^{(V)}]$，参照 \cite{ref6} 中引理 4.1，可得该子问题的解为
+\begin{equation}\tag{21}\label{eq:c24}
+\fitrow{\bE_{z,k+1}(:,i)=
+\begin{cases}
+\displaystyle\Big(\|\bP_k(:,i)\|_2-\frac{\lambda_2}{\rho_k}\Big)_+\dfrac{\bP_k(:,i)}{\|\bP_k(:,i)\|_2}, & \mathrm{若}\ \|\bP_k(:,i)\|_2>\frac{\lambda_2}{\rho_k},\\[6pt]
+0, & \mathrm{否则},
+\end{cases}}
+\end{equation}
+其中 $\bE_{z,k+1}(:,i)$ 与 $\bP_k(:,i)$ 分别表示矩阵 $\bE_{z,k+1}$ 与 $\bP_k$ 的第 $i$ 列。
+
+\textbf{$\bG$-子问题。} 在更新 $\bG$ 的过程中，考虑如下问题
+\begin{equation}\tag{22}\label{eq:c25}
+\fitmath{\bG_{k+1}=\arg\min_{\bG}\ \|\bG\|_{\theta}+\frac{\rho_k}{2}\Big\|\bS_{k+1}-\bG+\frac{\bH_k}{\rho_k}\Big\|_F^2.}
+\end{equation}
+记 $\bT_k=\bS_{k+1}+\bH_k/\rho_k$，基于 (12)，问题 (23) 可重写为
+\begin{equation*}
+\fitmath{\bG_{k+1}=\arg\min_{\bG}\ \sum_{n_3=1}^{N_3}\sum_{i=1}^{\tilde{n}}\Psi_{\theta}\Big(\sigma_i\big(\hat{G}_{n_3}\big)\Big)+\frac{\rho_k}{2}\sum_{n_3=1}^{N_3}\big\|\hat{G}_{n_3}-\hat{T}_{n_3,k}\big\|_F^2,}
+\end{equation*}
+其中 $\tilde{n}=\min\{N,V\}$。现可将该问题拆分为 $N$ 个矩阵优化问题如下
+\begin{equation}\tag{23}\label{eq:c27}
+\fitmath{\hat{G}_{n_3,k+1}=\arg\min_{\hat{G}_{n_3}}\ \sum_{i=1}^{\tilde{n}}\Psi_{\theta}\Big(\sigma_i\big(\hat{G}_{n_3}\big)\Big)+\frac{\rho_k}{2}\big\|\hat{G}_{n_3}-\hat{T}_{n_3,k}\big\|_F^2,\quad n_3=1,2,\ldots,N.}
+\end{equation}
+设 $\hat{T}_{n_3,k}=\hat{U}_{n_3,k}\hat{\Lambda}_{n_3,k}\hat{V}_{n_3,k}^{T}$ 为 $\hat{T}_{n_3,k}$ 的 SVD。根据 \cite{ref36}，问题 (23) 的最优解为
+\begin{equation*}
+\fitmath{\hat{G}_{n_3,k+1}=\hat{U}_{n_3,k}\,\mathrm{diag}\Big(\mathrm{Prox}_{\Psi_{\theta},\rho_k}\big(\hat{\Lambda}_{n_3,k}(1,1)\big),\ldots,\mathrm{Prox}_{\Psi_{\theta},\rho_k}\big(\hat{\Lambda}_{n_3,k}(\tilde{n},\tilde{n})\big)\Big)\hat{V}_{n_3,k}^{T},}
+\end{equation*}
+其中 $\mathrm{Prox}_{\Psi_{\theta},\rho_k}(\cdot)$ 为 Moreau--Yosida 算子，定义为
+\begin{equation}\tag{24}\label{eq:c29}
+\fitmath{\mathrm{Prox}_{\Psi_{\theta},\rho_k}\Big(\hat{\Lambda}_{n_3,k}(i,i)\Big)=\arg\min_{\sigma\geqslant 0}\ \Psi_{\theta}(\sigma)+\frac{\rho_k}{2}\Big(\sigma-\hat{\Lambda}_{n_3,k}(i,i)\Big)^2.}
+\end{equation}
+问题 (24) 中的目标函数关于 $\sigma$ 是凹函数与凸函数的组合。因此，我们可以利用差凸（DC）优化方法 \cite{ref37}。该方法将一个非凸函数分解为两个凸函数之差，使我们通过在每次迭代处对凹项 $\Psi_{\theta}(\sigma)$ 线性化来迭代优化 (24)。具体而言，在第 $(l+1)$ 次内层迭代，考虑如下问题
+\begin{equation}\tag{25}\label{eq:c30}
+\fitmath{\sigma_{k,l+1}=\arg\min_{\sigma\geqslant 0}\ \nabla\Psi_{\theta}(\sigma_{k,l})\,\sigma+\frac{\rho_k}{2}\Big(\sigma-\hat{\Lambda}_{n_3,k}(i,i)\Big)^2,}
+\end{equation}
+其具有闭式解
+\begin{equation*}
+\fitmath{\sigma_{k,l+1}=\Big(\hat{\Lambda}_{n_3,k}(i,i)-\frac{\nabla\Psi_{\theta}(\sigma_{k,l})}{\rho_k}\Big)_+,}
+\end{equation*}
+其中 $\nabla\Psi_{\theta}(\sigma_{k,l})$ 为 $\Psi_{\theta}$ 在 $\sigma_{k,l}$ 处的导数，$(x)_+=\max\{x,0\}$。遵循 \cite{ref38}，该迭代收敛到问题 (24) 的局部极小解。$\bG$-子问题的解可通过沿第三维对 $\hat{\bG}_{k+1}$ 作 ifft 变换得到，即
+\begin{equation}\tag{26}\label{eq:c32}
+\fitmath{\bG_{k+1}=\mathrm{ifft}\big(\hat{\bG}_{k+1},[],3\big).}
+\end{equation}
+
+\textbf{$\bE_x$-子问题。} 在更新 $\bE_x$ 时，考虑如下问题
+\begin{equation}\tag{27}\label{eq:c33}
+\fitmath{\min_{\bE_x}\ \frac{\lambda_1}{2}\|\bE_x\|_{2,1}+\frac{\rho_k}{2}\sum_{v=1}^{V}\Big\|X^{(v)}-X^{(v)}Z_{k+1}^{(v)}-E_x^{(v)}+\frac{Y_k^{(v)}}{\rho_k}\Big\|_F^2.}
+\end{equation}
+记 $F_k^{(v)}=X^{(v)}-X^{(v)}Z_{k+1}^{(v)}+Y_k^{(v)}/\rho_k$，$\bF_k=[F_k^{(1)};F_k^{(2)};\ldots;F_k^{(V)}]$，类似于 $\bE_z$-子问题，该子问题具有如下解
+\begin{equation}\tag{28}\label{eq:c34}
+\fitrow{\bE_{x,k+1}(:,i)=
+\begin{cases}
+\displaystyle\Big(\|\bF_k(:,i)\|_2-\frac{\lambda_1}{\rho_k}\Big)_+\dfrac{\bF_k(:,i)}{\|\bF_k(:,i)\|_2}, & \mathrm{若}\ \|\bF_k(:,i)\|_2>\frac{\lambda_1}{\rho_k},\\[6pt]
+0, & \mathrm{否则},
+\end{cases}}
+\end{equation}
+其中 $\bE_{x,k+1}(:,i)$ 与 $\bF_k(:,i)$ 分别表示矩阵 $\bE_{x,k+1}$ 与 $\bF_k$ 的第 $i$ 列。
+
+\textbf{乘子与惩罚参数更新。} 拉格朗日乘子 $\{Y_k^{(v)}\}_{v=1}^{V}$、$\{Q_k^{(v)}\}_{v=1}^{V}$、$\bH_k$ 与惩罚参数 $\rho_k$ 按下式更新
+\begin{equation}\tag{29}\label{eq:c35}
+\fitrow{Y_{k+1}^{(v)}=Y_k^{(v)}+\rho_k\big(X^{(v)}-X^{(v)}Z_{k+1}^{(v)}-E_{x,k+1}^{(v)}\big),\\
+Q_{k+1}^{(v)}=Q_k^{(v)}+\rho_k\big(Z_{k+1}^{(v)}-S_{k+1}^{(v)}-E_{z,k+1}^{(v)}\big),}\\
+\fitrow{\bH_{k+1}=\bH_k+\rho_k(\bS_{k+1}-\bG_{k+1}),\qquad \rho_{k+1}=\beta\rho_k.}
+\end{equation}
+最后，我们在算法 1 中给出新方法的完整优化流程。
+
+\begin{algorithm}[!htbp]
+\caption{NMSC-CLRT 方法}
+\label{alg:a1}
+\begin{algorithmic}[1]
+\State \textbf{输入：}多视图特征矩阵 $\{X^{(v)}\}_{v=1}^{V}$，参数 $\lambda_1,\lambda_2,\tau$，簇数 $K$；
+\State \textbf{初始化：}$\bG,\bS,Z^{(v)},\bE_x,\bE_z,\bY,\bQ,\bH$ 初始化为 $0$，$\rho=10^{-3}$，$\beta=1.7$，$\epsilon=10^{-7}$；
+\State \textbf{输出：}聚类结果 $M$；
+\While{未收敛}
+  \For{$v=1:V$}
+    \State 在 $|S^{(v)}|+|S^{(v)}|^T$ 上利用八近邻构造 $L_h^{(v)}$，超边权重基于高斯核度量 \cite{ref39}；
+    \State 由 (16) 更新 $Z^{(v)}$；
+    \State 由 (19) 更新 $S^{(v)}$；
+  \EndFor
+  \State 由 (21) 更新 $\bE_z$；
+  \State 由 (22) 更新 $\bG$；
+  \State 由 (28) 更新 $\bE_x$；
+  \State 由 (29) 更新 $Y^{(v)},Q^{(v)},\bH$ 与 $\rho$；
+  \State 检查收敛条件：$\max\Big\{\big\|X^{(v)}-X^{(v)}Z^{(v)}-E_x^{(v)}\big\|_{\infty},\ \big\|Z^{(v)}-S^{(v)}-E_z^{(v)}\big\|_{\infty},\ \|\bS-\bG\|_{\infty}\Big\}\leqslant\epsilon$；
+\EndWhile
+\State 获得亲和矩阵 $\hat{S}=\frac{1}{V}\sum_{v=1}^{V}\big(|S^{(v)^T}|+|S^{(v)}|\big)$；
+\State 在 $\hat{S}$ 上利用谱聚类算法得到聚类结果 $M$。
+\end{algorithmic}
+\end{algorithm}
+
+\subsection{复杂度分析}
+\label{sec:complexity}
+
+在算法 1 中，计算开销主要在于更新 $\{L_h^{(v)}\}_{v=1}^{V}$、$\bG$、$\bE_x$、$\bE_z$。构造超图拉普拉斯矩阵 $\{L_h^{(v)}\}_{v=1}^{V}$ 的开销为 $O(VN^2\log(N))$ \cite{ref19}。更新 $\bG$ 时，计算 FFT 与逆 FFT 的复杂度为 $O(2VN^2\log(N))$，对 $N$ 个 $N\times V$ 矩阵计算 SVD 的复杂度为 $O(N^2V^2)$。更新 $\bE_x$ 与 $\bE_z$ 的复杂度分别为 $O(VdN)$ 与 $O(VN^2)$。因此，$k$ 次迭代的总开销为
+\begin{equation*}
+\fitmath{O\Big(3kVN^2\log(N)+kN^2V^2+kVN(d+N)\Big).}
+\end{equation*}
+
+\section{收敛性分析}
+\label{sec:convergence}
+
+现在给出算法 1 的收敛性质。首先给出后续将用到的若干引理。
+
+\begin{lemma}
+算法 1 生成的序列 $\{\bY_k\}$、$\{\bQ_k\}$ 是有界的。
+\end{lemma}
+
+\textbf{证明.} 基于 $\bE_z$-子问题的一阶最优性条件，有
+\begin{equation*}
+\fitmath{0\in\frac{\lambda_2}{2}\partial\|\bE_{z,k+1}\|_{2,1}+\rho_k(\bE_{z,k+1}-\bP_k),}
+\end{equation*}
+其中 $\bP_k=[P_k^{(1)};P_k^{(2)};\ldots;P_k^{(V)}]$，$P_k^{(v)}=Z_{k+1}^{(v)}-S_{k+1}^{(v)}+Q_k^{(v)}/\rho_k$。由于
+\begin{equation*}
+\fitmath{Q_{k+1}^{(v)}=Q_k^{(v)}+\rho_k\big(Z_{k+1}^{(v)}-S_{k+1}^{(v)}-E_{z,k+1}^{(v)}\big),}
+\end{equation*}
+可推出
+\begin{equation}\tag{30}\label{eq:c39}
+\fitmath{0\in\frac{\lambda_2}{2}\partial\|\bE_{z,k+1}\|_{2,1}-\bQ_{k+1},}
+\end{equation}
+这意味着 $\bQ_{k+1}(:,i)\in\frac{\lambda_2}{2}\partial\|\bE_{z,k+1}(:,i)\|_2$。根据 \cite{ref40}，有
+\[
+\|\bQ_{k+1}(:,i)\|_2=
+\begin{cases}
+\frac{\lambda_2}{2}, & \mathrm{若}\ \bE_{z,k+1}(:,i)\neq 0,\\
+\leqslant\frac{\lambda_2}{2}, & \mathrm{若}\ \bE_{z,k+1}(:,i)=0.
+\end{cases}
+\]
+因此 $\|\bQ_{k+1}(:,i)\|_2\leqslant\frac{\lambda_2}{2}$ 有界，从而序列 $\{\bQ_k\}$ 有界。类似地，对 $\bE_x$-子问题，有
+\begin{equation*}
+\fitmath{0\in\frac{\lambda_1}{2}\partial\|\bE_{x,k+1}\|_{2,1}-\rho_k(\bF_k-\bE_{x,k+1}),}
+\end{equation*}
+其中 $\bF_k=[F_k^{(1)};\ldots;F_k^{(V)}]$，$F_k^{(v)}=X^{(v)}-X^{(v)}Z_{k+1}^{(v)}+Y_k^{(v)}/\rho_k$。基于 $Y_{k+1}^{(v)}=Y_k^{(v)}+\rho_k(X^{(v)}-X^{(v)}Z_{k+1}^{(v)}-E_{x,k+1}^{(v)})$，可得
+\begin{equation}\tag{32}\label{eq:c41}
+\fitmath{0\in\frac{\lambda_1}{2}\partial\|\bE_{x,k+1}\|_{2,1}-\bY_{k+1}.}
+\end{equation}
+易证 $\|\bY_{k+1}(:,i)\|_2\leqslant\frac{\lambda_1}{2}$，从而 $\{\bY_k\}$ 有界。$\hfill\blacksquare$
+
+\begin{lemma}
+算法 1 生成的序列 $\{\bH_k\}$ 是有界的。
+\end{lemma}
+
+\textbf{证明.} 对 $\bG$-子问题，有
+\begin{equation*}
+\fitmath{\bG_{k+1}=\arg\min_{\bG}\ \|\bG\|_{\theta}+\frac{\rho_k}{2}\|\bT_k-\bG\|_F^2,}
+\end{equation*}
+其中 $\bT_k=\bS_{k+1}+\bH_k/\rho_k$。由一阶最优性条件可得
+\begin{equation*}
+\fitmath{0\in\partial\|\bG_{k+1}\|_{\theta}-\rho_k\Big(\bS_{k+1}+\frac{\bH_k}{\rho_k}-\bG_{k+1}\Big).}
+\end{equation*}
+考虑到 $\bH_{k+1}=\bH_k+\rho_k(\bS_{k+1}-\bG_{k+1})$，可推出 $0\in\partial\|\bG_{k+1}\|_{\theta}-\bH_{k+1}$。由 $\|\cdot\|_{\theta}$ 的定义及 \cite{ref19} 中引理 2，有
+\[
+\partial\|\bG_{k+1}\|_{\theta}=\hat{U}_{n_3,k+1}\,\mathrm{diag}\Big(\frac{\partial\Psi_{\theta}(\sigma_1(\hat{G}_{n_3,k+1}))}{\partial\sigma_1(\hat{G}_{n_3,k+1})},\ldots,\frac{\partial\Psi_{\theta}(\sigma_{\tilde{n}}(\hat{G}_{n_3,k+1}))}{\partial\sigma_{\tilde{n}}(\hat{G}_{n_3,k+1})}\Big)\hat{V}_{n_3,k+1}^T .
+\]
+由于 $\frac{\partial\Psi_{\theta}(\sigma_i)}{\partial\sigma_i}\leqslant\frac{1}{\sigma_i(\hat{G}_{n_3,k+1})+\theta e^{-\sigma_i(\hat{G}_{n_3,k+1})/\theta}}\leqslant 1$，因此 $\Big\|\frac{\partial\|\hat{G}_{n_3,k+1}\|_{\theta}}{\partial\hat{G}_{n_3,k+1}}\Big\|_F^2\leqslant\tilde{n}$。再由 $\hat{\bG}_{k+1}=\bG_{k+1}\times_3 \tilde{F}_N$，可得 $\partial\|\bG_{k+1}\|_{\theta}$ 有界，从而序列 $\{\bH_k\}$ 有界。$\hfill\blacksquare$
+
+\begin{lemma}
+设序列 $\{\Pi_k\}$，其中 $\Pi_k=\big(\bG_k,\bS_k,Z_k^{(1,\ldots,V)},\bE_{x,k},\bE_{z,k};\bY_k,\bQ_k,\bH_k\big)$，$1\leqslant k<+\infty$，由算法 1 生成，则其是有界的。
+\end{lemma}
+
+\textbf{证明(概述).} 由 (14) 的单调性与乘子、惩罚参数的更新规则，可建立
+\begin{equation}\tag{33}\label{eq:c44}
+\fitrow{\mathcal{L}_{\rho_k}\big(\bG_{k+1},\bS_{k+1},Z_{k+1}^{(1,\ldots,V)},\bE_{x,k+1},\bE_{z,k+1};\bY_k,\bQ_k,\bH_k\big)\\
+\leqslant\mathcal{L}_{\rho_{k-1}}\big(\bG_k,\bS_k,Z_k^{(1,\ldots,V)},\bE_{x,k},\bE_{z,k};\bY_{k-1},\bQ_{k-1},\bH_{k-1}\big)\\
++\sum_{v=1}^{V}\Big(\frac{\rho_k^2+\rho_k^2/\rho_{k-1}}{2\rho_k^2}\big\|Q_k^{(v)}-Q_{k-1}^{(v)}\big\|_F^2+\cdots\Big).}
+\end{equation}
+对 (33) 两边从 $k=1$ 到 $n$ 求和。由于 $\{\bY_k\}$、$\{\bQ_k\}$、$\{\bH_k\}$ 有界，且 $\sum_{k=1}^{+\infty}\frac{\rho_k+\rho_{k-1}}{2\rho_{k-1}^2}=\frac{\beta(\beta+1)}{2\rho_0(\beta-1)}<+\infty$（因 $\beta>1$），可得 $\mathcal{L}_{\rho_n}$ 有界。又因该函数各项均非负，故 $\|\bG_{n+1}\|_{\theta}$、$\|\bE_{x,n+1}\|_{2,1}$、$\|\bE_{z,n+1}\|_{2,1}$ 等均有界，进而 $\{\bG_k\}$、$\{\bE_{x,k}\}$、$\{\bE_{z,k}\}$、$\{\bS_k\}$、$\{Z_k^{(v)}\}$ 有界。结合引理 1、2，可知 $\{\Pi_k\}$ 有界。$\hfill\blacksquare$
+
+\begin{theorem}
+设 $\{\Pi_k\}$，$1\leqslant k<+\infty$，为算法 1 生成的序列，则 $\{\Pi_k\}$ 的任意聚点都是 (14) 的平稳 KKT 点。
+\end{theorem}
+
+\textbf{证明.} 由引理 3，序列 $\Pi_k$ 有界。由 Bolzano--Weierstrass 定理，$\{\Pi_k\}_{k=1}^{+\infty}$ 至少拥有一个聚点。不失一般性，设 $\bar{\Pi}=\big(\bar{\bG},\bar{\bS},\bar{Z}^{(v)},\bar{\bE}_x,\bar{\bE}_z;\bar{\bY},\bar{\bQ},\bar{\bH}\big)$ 为其一个聚点，且 $\{\Pi_k\}$ 的某子序列收敛到 $\bar{\Pi}$。由更新规则 (29) 可得 $X^{(v)}=X^{(v)}\bar{Z}^{(v)}+\bar{E}_x^{(v)}$、$\bar{Z}^{(v)}=\bar{S}^{(v)}+\bar{E}_z^{(v)}$、$\bar{\bS}=\bar{\bG}$。由第 $k+1$ 步 $Z$-子问题的一阶最优性条件得 $-{X^{(v)}}^T\big(\bar{Y}^{(v)}+\bar{Q}^{(v)}\big)=0$；由 $S$-子问题得 $2\tau\bar{S}^{(v)}\bar{L}_h+\bar{H}^{(v)}-\bar{Q}^{(v)}=0$；类似地，对 $\bG$、$\bE_x$、$\bE_z$-子问题分别有 $0\in\partial\|\bar{\bG}\|_{\theta}-\bar{\bH}$、$0\in\frac{\lambda_1}{2}\partial\|\bar{\bE}_x\|_{2,1}-\bar{\bY}$、$0\in\frac{\lambda_2}{2}\partial\|\bar{\bE}_z\|_{2,1}-\bar{\bQ}$。因此，聚点满足 (14) 的 KKT 条件。$\hfill\blacksquare$
+
+\begin{theorem}
+在算法 1 中，序列 $\{\bG_k\}$、$\{\bS_k\}$、$\{Z_k^{(1,\ldots,V)}\}$、$\{\bE_{x,k}\}$、$\{\bE_{z,k}\}$（$1\leqslant k<+\infty$）均为 Cauchy 序列，因而收敛到 (14) 的临界点。
+\end{theorem}
+
+\textbf{证明(概述).} 由乘子更新规则可等价推出
+\begin{equation}\tag{34}\label{eq:c45}
+\fitmath{E_{x,k}^{(v)}=\frac{Y_{k-1}^{(v)}-Y_k^{(v)}}{\rho_{k-1}}+X^{(v)}-X^{(v)}Z_k^{(v)},}
+\end{equation}
+\begin{equation}\tag{35}\label{eq:c45b}
+\fitmath{E_{z,k}^{(v)}=\frac{Q_{k-1}^{(v)}-Q_k^{(v)}}{\rho_{k-1}}+Z_k^{(v)}-S_k^{(v)},}
+\end{equation}
+\begin{equation}\tag{36}\label{eq:c45c}
+\fitmath{G_k^{(v)}=\frac{H_{k-1}^{(v)}-H_k^{(v)}}{\rho_{k-1}}+S_k^{(v)},\quad v=1,\ldots,V.}
+\end{equation}
+首先证明 $\{Z_k^{(v)}\}$ 为 Cauchy 序列。由 $Z^{(v)}$-子问题的一阶最优性条件
+\begin{equation}\tag{37}\label{eq:c46}
+\fitrow{\big({X^{(v)}}^TX^{(v)}+I\big)Z_{k+1}^{(v)}={X^{(v)}}^T\big(X^{(v)}-E_{x,k}^{(v)}+Y_k^{(v)}/\rho_k\big)+S_k^{(v)}+E_{z,k}^{(v)}-Q_k^{(v)}/\rho_k.}
+\end{equation}
+将 (34)、(35)、(36) 代入 (37) 并整理得
+\begin{equation}\tag{38}\label{eq:c47}
+\fitrow{Z_{k+1}^{(v)}-Z_k^{(v)}=\frac{1}{\rho_k}\big({X^{(v)}}^TX^{(v)}+I\big)^{-1}\Big[{X^{(v)}}^T\big(Y_k^{(v)}-\beta(Y_{k-1}^{(v)}-Y_k^{(v)})\big)\\
++\beta\big(Q_{k-1}^{(v)}-Q_k^{(v)}\big)-Q_k^{(v)}\Big],}
+\end{equation}
+从而
+\begin{equation}\tag{39}\label{eq:c48}
+\fitrow{\big\|Z_{k+1}^{(v)}-Z_k^{(v)}\big\|_F^2\leqslant\frac{1}{\rho_0^2\beta^{2k}}\Big(\big\|Y_k^{(v)}\big\|_F^2+\beta^2\big\|Y_{k-1}^{(v)}-Y_k^{(v)}\big\|_F^2\\
++\beta^2\big\|Q_{k-1}^{(v)}-Q_k^{(v)}\big\|_F^2+\big\|Q_k^{(v)}\big\|_F^2\Big).}
+\end{equation}
+注意到 $\{Y_k\}$、$\{Q_k\}$ 有界，且 $\frac{1}{\rho_0^2\beta^{2k}}$（$\beta=1.7>1$）为收敛的 Cauchy 序列，易证对任意 $n<m$，$\lim_{m,n\to\infty}\big\|\sum_{k=n}^{m-1}(Z_{k+1}^{(v)}-Z_k^{(v)})\big\|_F=\lim_{m,n\to\infty}\|Z_m^{(v)}-Z_n^{(v)}\|_F=0$，故 $\{Z_k^{(v)}\}$ 为 Cauchy 序列。
+
+类似地，利用 (40) 可证 $\{\bE_{x,k}\}$ 为 Cauchy 序列
+\begin{equation}\tag{40}\label{eq:c49}
+\fitmath{\Big\|\sum_{v=1}^{V}\Big(E_{x,k+1}^{(v)}-X^{(v)}+X^{(v)}Z_{k+1}^{(v)}-\frac{Y_k^{(v)}}{\rho_k}\Big)\Big\|_F^2\leqslant\frac{\lambda_1^2 N}{\rho_k^2}.}
+\end{equation}
+对 $S^{(v)}$-子问题的一阶最优性条件
+\begin{equation}\tag{42}\label{eq:c50}
+\fitmath{S_{k+1}^{(v)}\big(2\tau L_h^{(v)}+2\rho I\big)=\rho_k\Big(Z_{k+1}^{(v)}-E_{z,k}^{(v)}+G_k^{(v)}\Big)+Q_k^{(v)}-H_k^{(v)},}
+\end{equation}
+代入 (35)、(36) 可得
+\begin{equation}\tag{43}\label{eq:c51}
+\fitrow{2\rho_k\big(S_{k+1}^{(v)}-S_k^{(v)}\big)=\rho_k\big(Z_{k+1}^{(v)}-Z_k^{(v)}\big)-\beta\big(Q_{k-1}^{(v)}-Q_k^{(v)}\big)+Q_k^{(v)}\\
++\beta\big(H_{k-1}^{(v)}-H_k^{(v)}\big)-H_k^{(v)}-2\tau S_{k+1}^{(v)}L_{h,k+1}^{(v)},}
+\end{equation}
+进而
+\begin{equation}\tag{44}\label{eq:c52}
+\fitrow{\big\|S_{k+1}^{(v)}-S_k^{(v)}\big\|_F^2\leqslant\frac{1}{4\rho_k^2}\Big(\beta^2\big\|Q_{k-1}^{(v)}-Q_k^{(v)}\big\|_F^2+\big\|Q_k^{(v)}\big\|_F^2
++\beta^2\big\|H_{k-1}^{(v)}-H_k^{(v)}\big\|_F^2\\
++\big\|H_k^{(v)}\big\|_F^2+4\tau^2\big\|L_{h,k+1}^{(v)}\big\|_F^2\big\|S_{k+1}^{(v)}\big\|_F^2\Big)+\frac{1}{4}\big\|Z_{k+1}^{(v)}-Z_k^{(v)}\big\|_F^2.}
+\end{equation}
+由于 $\{Q_k\}$、$\{\bH_k\}$、$\{S_k\}$ 及 $\{L_h^{(v)}\}$ 有界，右侧有界项乘以收敛因子 $\frac{1}{\rho_k^2}$ 并叠加已证为 Cauchy 的 $\{Z_k\}$，可知 $\{\bS_k\}$ 为 Cauchy 序列；同理 $\{\bE_{z,k}\}$、$\{\bG_k\}$ 亦为 Cauchy 序列。因此各序列均收敛到 (14) 的临界点。$\hfill\blacksquare$
+
+\section{实验}
+\label{sec:experiments}
+
+本节将所提 NMSC-CLRT 方法与八种先进方法在一系列广泛采用的多视图数据集上进行全面对比分析。所有实验均在配备 Xeon Gold 6250 处理器、128 GB 内存的计算机上用 Matlab（R2021a）完成。
+
+\textbf{数据集。} 选取八个多视图数据集进行性能评估，涵盖图像、数字、网页等多种数据类型。这些数据集的详细描述如下：
+\begin{itemize}
+  \item Extended YaleB \footnote[1]{\url{http://cvc.cs.yale.edu/cvc/projects/yalefacesB/yalefacesB.html}.} 是一个包含 38 个不同个体、近 64 张在不同光照条件下拍摄的正面照片的人脸数据集 \cite{ref41}。按照文献 \cite{ref18} 的设置，选取前 10 类，共 640 张人脸图像。采用三种人脸通用特征：强度（intensity）、局部二值模式（LBP）\cite{ref42} 与基于 Gabor 的小波（Gabor）\cite{ref43} 进行聚类。
+  \item ORL \footnote[2]{\url{www.cl.cam.ac.uk/research/dtg/attarchive/facedatabase.html}.} 包含 400 张人脸图像，来自 40 个不同个体，每个个体有 10 张在不同时间、不同光照与面部动作下拍摄的照片。构造三种人脸特征：强度、LBP、Gabor 用于聚类。
+  \item WebKB \footnote[3]{www-2.cs.cmu.edu/$\sim$webkb/.} 由从 Cornell 大学、Washington 大学、Wisconsin 大学与 Texas 大学四个大学计算机科学系网站采集的 1051 个网页组成，包含 230 个课程网页与 821 个非课程网页。构造两种特征：Anchor、Content 用于聚类。
+  \item Hdigit \footnote[4]{\url{https://cs.nyu.edu/roweis/data.html}.} 包含 10000 张手写数字图像，分为 10 类，来自 MNIST 与 USPS 两个不同来源。
+  \item 100leaves \footnote[5]{\url{https://archive.ics.uci.edu/dataset/241/one+hundred+plant+species+leaves+data+set}.} 是一个植物学数据集，共 1600 个样本，来自 100 个不同植物物种。生成三种特征：SD、FSM、TH 用于聚类。
+  \item ALOI \footnote[6]{\url{http://elki.dbs.ifi.lmu.de/wiki/DataSets/MultiView}.} 是用于目标检测聚类问题的多视图数据集。按照文献 \cite{ref44} 的设置，选取前 100 类，共 10800 幅目标图像。采用四种特征：CS、Haralick、HSV、RGB 用于聚类。
+  \item MITIndoor-67 \footnote[7]{\url{http://web.mit.edu/torralba/www/indoor.html}.} 来自场景识别中一个具有挑战性的开放问题 \cite{ref45}，包含训练集中 67 个室内类别、5360 幅图像。构造四种特征：PHOW、PRI-CoLBP、CENTRIST 与在 ILSVRC12 上预训练的 VGG-VD 用于聚类。
+  \item Caltech-101 \footnote[8]{\url{www.vision.caltech.edu/Image_Datasets/Caltech101/}.} 包含 101 个类别、共 8677 幅图像 \cite{ref46}。每幅图像分辨率约为 $300\times200$，每类约含 40 至 800 幅图像。生成四种场景特征：PHOW、PRI-CoLBP、CENTRIST 与在 ILSVRC12 上预训练的 Inception V3 用于聚类。
+\end{itemize}
+
+我们在表 1 中汇总了所有数据集的信息。
+
+\begin{table}[!htbp]
+\centering
+\caption{聚类数据集描述（$d$ 表示维度）。}
+\label{tab:t1}
+\small\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{\linewidth}{lccXXXXX}
+\toprule
+数据集 & 样本数 & 簇数 & 视图1 & 视图2 & 视图3 & 视图4\\
+\midrule
+WebKB & 1051 & 2 & 1840d & 3000d & --- & ---\\
+Hdigit & 10000 & 10 & 784d & 256d & --- & ---\\
+ORL & 400 & 40 & 4096d & 3304d & 6750d & ---\\
+Extended YaleB & 640 & 10 & 2500d & 3304d & 6750d & ---\\
+100leaves & 1600 & 100 & 64d & 64d & 64d & ---\\
+MITIndoor-67 & 5360 & 67 & 1770d & 3600d & 1240d & 4096d\\
+Caltech-101 & 8677 & 101 & 3540d & 4800d & 1240d & 2048d\\
+ALOI & 10800 & 100 & 77d & 13d & 64d & 125d\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\textbf{对比方法。} 我们通过将所提 NMSC-CLRT 方法与八种先进方法进行对比来评估其有效性。
+\begin{itemize}
+  \item LRR（\cite{ref6}，2012）是单视图聚类方法，通过低秩矩阵表示独立处理多视图特征。LRR 中的参数 $\lambda$ 从 $\{0.0001,0.001,0.01,0.1,1,2,3\}$ 中选取。
+  \item LMSC（\cite{ref47}，2017）是潜在 MSC 方法，通过假设各视图源自一个潜在表示来揭示底层潜在表示。根据原文，潜在表示的维度固定为 100，参数 $\lambda$ 从 $\{0.001,0.01,0.1,1,10,100,1000\}$ 中选取。
+  \item CAMR（\cite{ref29}，2023）是一种 MSC 方法，将鲁棒主成分分析（RPCA）思想与一组低秩矩阵不等式约束相结合，学习干净的亲和矩阵。参数 $\lambda_1$ 与 $\lambda_2$ 从 $\{0.01,0.1,1,10,100,1000,10000\}$ 中选取。
+  \item t-SVD（\cite{ref18}，2018）是基于 t-SVD 的 MSC 方法，对旋转张量施加低秩张量约束以确保多视图间的一致性。t-SVD 中的参数 $\lambda$ 从 0.1 到 2 以 0.1 为步长变化。
+  \item WTNNM（\cite{ref28}，2020）研究基于 t-SVD 的加权 TNN 正则化，以挖掘不同视图中嵌入的高阶关联。WTNNM 中参数 $\lambda$ 从 $\{0.0001,0.0005,0.001,0.005,0.01,0.05,0.1,0.5,1,5,10,100\}$ 中选取。
+  \item LogDet（\cite{ref4}，2020）是通过张量对数行列式正则化实现的非凸 MSC 方法。参数 $\lambda$ 从 $\{0.001,0.01,0.05,0.1,0.2,0.5,0.93,1,1.5,2\}$ 中选取，或设为 $\big(\frac{2VK}{N}\big)^2$，其中 $N$、$V$、$K$ 分别为样本数、特征数与簇数。
+  \item HLR-M2VS（\cite{ref22}，2018）是一种 MSC 方法，将高阶流形正则化与 TNN 正则化相结合，以处理非线性子空间并保留多视图数据的局部几何结构。该方法中，参数 $\lambda_1$、$\lambda_2$ 分别在 0.01 到 0.2、0.1 到 0.9 范围内变化，步长分别为 0.01 与 0.1。
+  \item NMSC-MCP（\cite{ref19}，2022）是一种非凸 MSC 方法，将超拉普拉斯与非凸正则化结合，采用 MCP 函数最小化。参数 $\lambda_1,\lambda_2,\lambda_3,\zeta,c$ 分别从 $\{0.001,0.005,0.01,0.05,0.1,0.2,0.4,0.5\}$、$\{0.001,0.005,0.01,0.05,0.1,0.2,0.4,0.5,1,2,5,10\}$、$\{0.01,0.1,0.5,1\}$、$\{2:1:10\}$ 与 $\{0.5:0.5:5\}$ 中选取。
+\end{itemize}
+
+\begin{itemize}
+  \item NMSC-CLRT 是本文新方法，将 TRPCA 思想与一种新的非凸张量低秩正则化相结合，以捕获干净的低秩表示。此外，采用高阶流形正则化来保留数据的局部几何结构。实验中，$\theta$ 从 $\{1,5,20\}$ 中选取，$\lambda_1$ 与 $\lambda_2$ 从 $\{0.001,0.003,0.005,0.01,0.03,0.05,0.1,0.3,0.5,1\}$ 中选取，$\tau$ 从 $\{0.01,0.1,0.15,\ldots,0.95,1,10,100\}$ 中选取。
+\end{itemize}
+
+\textbf{评价指标。} 采用六种广泛使用的指标评估聚类结果 \cite{ref17,ref18}：归一化互信息（NMI）、准确率（ACC）、调整兰德指数（AR，原文记作 Adjusted Rank Index）、F-score、精确率（Precision）与召回率（Recall）。一般而言，数值越高表示算法质量越好。为得到最终结果，采用基于 K-means 的谱聚类方法处理亲和矩阵 \cite{ref48}。为提供可靠稳健的评估，每种方法独立运行 10 次，报告平均值及相应的标准差（即 均值$\pm$标准差）。聚类结果列于表 2--9，最优结果以粗体标出。由实验结果可得出以下结论。
+
+所提 NMSC-CLRT 方法在所有数据集上均优于对比方法。这一结论得到六个评估指标综合分析的支撑，一致表明 NMSC-CLRT 方法的优越性能。值得注意的是，NMSC-CLRT 方法在 Extended YaleB 与 ORL 数据集上取得完美结果。对 100leaves、Hdigit、WebKB 与 MITIndoor-67 数据集，新方法 NMSC-CLRT 表现出高准确率，多数指标超过 95\%。与单视图聚类方法 LRR 相比，MSC 方法（即 LMSC、t-SVD、HLR-M2VS、WTNNM、LogDet、NMSC-MCP、CAMR 与 NMSC-CLRT）产生更优的聚类结果。对多数数据集，基于张量自表示的 MSC 方法（即 t-SVD、HLR-M2VS、WTNNM、LogDet、NMSC-MCP 与 NMSC-CLRT）优于 LMSC 方法。此外，非凸 MSC 方法（包括 LogDet、NMSC-MCP 与 NMSC-CLRT）优于 t-SVD 方法。
+
+与非凸 MSC 方法 LogDet 与 NMSC-MCP 相比，所提 NMSC-CLRT 取得更好的聚类结果。NMSC-CLRT 的优越性可归因于其融合了 TRPCA 技术，能有效分离表示张量中的误差。此外，NMSC-CLRT 采用新的非凸张量多秩近似正则化，诱导出紧凑的干净低秩张量表示。这种融合使得能基于干净表示张量构造干净的亲和矩阵，从而获得增强的聚类结果。
+
+与 CAMR 方法相比，所提 NMSC-CLRT 取得显著改进。CAMR 方法利用干净低秩表示矩阵学习干净亲和矩阵，而 NMSC-CLRT 方法利用干净低秩表示张量学习干净亲和矩阵。此外，NMSC-CLRT 方法融入高阶流形正则化以增强非线性空间的聚类能力。通过同时捕获多视图数据集中固有的全局与局部几何结构，NMSC-CLRT 方法实现了更好的聚类结果。
+
+在图 2 中，我们展示了基于张量自表示的 MSC 方法（即 t-SVD、WTNNM、LogDet、HLR-M2VS、NMSC-MCP 与我们的 NMSC-CLRT 方法）的 CPU 时间（秒）对比。t-SVD、WTNNM、LogDet、HLR-M2VS 与 NMSC-CLRT 每次迭代的计算开销约为 $O(VN^2\log(N))$，而 NMSC-MCP 的计算开销约为 $O(VN^3)$。因此，尽管 NMSC-MCP 在多数数据集上产生次优聚类结果，但其计算成本显著更高。
+
+\begin{table*}[!t]
+\centering
+\caption{在 Extended YaleB 数据集上的聚类结果。在 NMSC-CLRT 方法中设置 $\lambda_1=0.01,\ \tau=0.5,\ \lambda_2=0.001$。}
+\label{tab:t2}
+\small\setlength{\tabcolsep}{5pt}
+\begin{tabularx}{\textwidth}{lXXXXXX}
+\toprule
+方法 & ACC & AR & NMI & F-score & Precision & Recall\\
+\midrule
+LRR & 0.6396$\pm$0.0022 & 0.4637$\pm$0.0020 & 0.6459$\pm$0.0014 & 0.5201$\pm$0.0013 & 0.4865$\pm$0.0014 & 0.5622$\pm$0.0014\\
+LMSC & 0.5389$\pm$0.0087 & 0.2874$\pm$0.0112 & 0.5362$\pm$0.0098 & 0.3681$\pm$0.0105 & 0.3228$\pm$0.0122 & 0.4262$\pm$0.0106\\
+CAMR & 0.4045$\pm$0.0037 & 0.7477$\pm$0.0039 & 0.6819$\pm$0.0031 & 0.6250$\pm$0.0233 & 0.3858$\pm$0.0296 & 0.4771$\pm$0.0165\\
+t-SVD & 0.6969$\pm$0.0028 & 0.6031$\pm$0.0053 & 0.6751$\pm$0.0052 & 0.6862$\pm$0.0044 & 0.6709$\pm$0.0059 & 0.6037$\pm$0.0044\\
+WTNNM & 0.6534$\pm$0.0061 & 0.5716$\pm$0.0064 & 0.6473$\pm$0.0066 & 0.6966$\pm$0.0062 & 0.6918$\pm$0.0054 & 0.6127$\pm$0.0066\\
+LogDet & 0.9115$\pm$0.0424 & 0.8528$\pm$0.0415 & 0.9112$\pm$0.0217 & 0.8675$\pm$0.0318 & 0.8557$\pm$0.0418 & 0.8801$\pm$0.0317\\
+HLR-M2VS & 0.6723$\pm$0.0007 & 0.5380$\pm$0.0011 & 0.7014$\pm$0.0008 & 0.5850$\pm$0.0010 & 0.5679$\pm$0.0012 & 0.6030$\pm$0.0007\\
+NMSC-MCP & \textbf{1.0000}$\pm$0.0000 & \textbf{1.0000}$\pm$0.0000 & \textbf{1.0000}$\pm$0.0000 & \textbf{1.0000}$\pm$0.0000 & \textbf{1.0000}$\pm$0.0000 & \textbf{1.0000}$\pm$0.0000\\
+NMSC-CLRT & \textbf{1.0000}$\pm$0.0000 & \textbf{1.0000}$\pm$0.0000 & \textbf{1.0000}$\pm$0.0000 & \textbf{1.0000}$\pm$0.0000 & \textbf{1.0000}$\pm$0.0000 & \textbf{1.0000}$\pm$0.0000\\
+\bottomrule
+\end{tabularx}
+\end{table*}
+
+\begin{table*}[!t]
+\centering
+\caption{在 ORL 数据集上的聚类结果。在 NMSC-CLRT 方法中设置 $\lambda_1=0.01,\ \tau=0.2,\ \lambda_2=0.005$。}
+\label{tab:t3}
+\small\setlength{\tabcolsep}{5pt}
+\begin{tabularx}{\textwidth}{lXXXXXX}
+\toprule
+方法 & ACC & AR & NMI & F-score & Precision & Recall\\
+\midrule
+LRR & 0.7988$\pm$0.0180 & 0.7498$\pm$0.0255 & 0.9251$\pm$0.0067 & 0.7542$\pm$0.0238 & 0.6981$\pm$0.0268 & 0.8227$\pm$0.0126\\
+LMSC & 0.8072$\pm$0.0262 & 0.7492$\pm$0.0311 & 0.9205$\pm$0.0141 & 0.7561$\pm$0.0306 & 0.7048$\pm$0.0396 & 0.8155$\pm$0.0344\\
+CAMR & 0.8125$\pm$0.0282 & 0.7400$\pm$0.0239 & 0.9040$\pm$0.0076 & 0.7462$\pm$0.0233 & 0.7141$\pm$0.0296 & 0.7814$\pm$0.0165\\
+t-SVD & 0.9496$\pm$0.0216 & 0.9497$\pm$0.0209 & 0.9893$\pm$0.0053 & 0.9507$\pm$0.0175 & 0.9227$\pm$0.0275 & 0.9806$\pm$0.0084\\
+WTNNM & 0.9833$\pm$0.0162 & 0.9843$\pm$0.0161 & 0.9973$\pm$0.0035 & 0.9850$\pm$0.0166 & 0.9742$\pm$0.0272 & 0.9952$\pm$0.0061\\
+LogDet & 0.9769$\pm$0.0151 & 0.9768$\pm$0.0152 & 0.9952$\pm$0.0042 & 0.9775$\pm$0.0178 & 0.9622$\pm$0.0227 & 0.9925$\pm$0.0069\\
+HLR-M2VS & 0.9849$\pm$0.0171 & 0.9833$\pm$0.0165 & 0.9955$\pm$0.0042 & 0.9834$\pm$0.0167 & 0.9766$\pm$0.0230 & 0.9903$\pm$0.0093\\
+NMSC-MCP & 0.9888$\pm$0.0174 & 0.9894$\pm$0.0170 & 0.9978$\pm$0.0031 & 0.9895$\pm$0.0172 & 0.9844$\pm$0.0261 & 0.9952$\pm$0.0071\\
+NMSC-CLRT & \textbf{1.0000}$\pm$0.0000 & \textbf{1.0000}$\pm$0.0000 & \textbf{1.0000}$\pm$0.0000 & \textbf{1.0000}$\pm$0.0000 & \textbf{1.0000}$\pm$0.0000 & \textbf{1.0000}$\pm$0.0000\\
+\bottomrule
+\end{tabularx}
+\end{table*}
+
+\begin{table*}[!t]
+\centering
+\caption{在 ALOI 数据集上的聚类结果。在 NMSC-CLRT 方法中设置 $\lambda_1=0.001,\ \tau=100,\ \lambda_2=0.001$。}
+\label{tab:t4}
+\small\setlength{\tabcolsep}{5pt}
+\begin{tabularx}{\textwidth}{lXXXXXX}
+\toprule
+方法 & ACC & AR & NMI & F-score & Precision & Recall\\
+\midrule
+LRR & 0.6727$\pm$0.0216 & 0.4199$\pm$0.0141 & 0.6934$\pm$0.0312 & 0.4603$\pm$0.0372 & 0.4043$\pm$0.0458 & 0.5366$\pm$0.0343\\
+LMSC & 0.6346$\pm$0.0275 & 0.5099$\pm$0.0157 & 0.7715$\pm$0.0241 & 0.5151$\pm$0.0247 & 0.4799$\pm$0.0254 & 0.5559$\pm$0.0249\\
+CAMR & 0.6937$\pm$0.0155 & 0.5777$\pm$0.0135 & 0.7660$\pm$0.0059 & 0.5870$\pm$0.0136 & 0.5860$\pm$0.0156 & 0.5880$\pm$0.0106\\
+t-SVD & 0.7020$\pm$0.0104 & 0.5952$\pm$0.0072 & 0.8236$\pm$0.0032 & 0.5995$\pm$0.0071 & 0.5602$\pm$0.0120 & 0.6450$\pm$0.0065\\
+WTNNM & 0.5944$\pm$0.0079 & 0.5148$\pm$0.0281 & 0.8224$\pm$0.0058 & 0.5203$\pm$0.0275 & 0.4295$\pm$0.0382 & 0.6597$\pm$0.0072\\
+LogDet & 0.7404$\pm$0.0192 & 0.6269$\pm$0.0122 & 0.8355$\pm$0.0058 & 0.6308$\pm$0.0124 & 0.5920$\pm$0.0136 & 0.6751$\pm$0.0132\\
+HLR-M2VS & 0.7688$\pm$0.0175 & 0.6843$\pm$0.0115 & 0.8681$\pm$0.0054 & 0.6872$\pm$0.0113 & 0.6537$\pm$0.0110 & 0.7251$\pm$0.0131\\
+NMSC-MCP & 0.7766$\pm$0.0096 & 0.7227$\pm$0.0203 & 0.8944$\pm$0.0149 & 0.7258$\pm$0.0191 & 0.6915$\pm$0.0180 & 0.7632$\pm$0.0205\\
+NMSC-CLRT & \textbf{0.8063}$\pm$0.0147 & \textbf{0.8327}$\pm$0.0142 & \textbf{0.9401}$\pm$0.0040 & \textbf{0.8721}$\pm$0.0136 & \textbf{0.7533}$\pm$0.0174 & \textbf{0.8084}$\pm$0.0114\\
+\bottomrule
+\end{tabularx}
+\end{table*}
+
+\begin{table*}[!t]
+\centering
+\caption{在 100leaves 数据集上的聚类结果。在 NMSC-CLRT 方法中设置 $\lambda_1=0.05,\ \tau=0.45,\ \lambda_2=0.01$。}
+\label{tab:t5}
+\small\setlength{\tabcolsep}{5pt}
+\begin{tabularx}{\textwidth}{lXXXXXX}
+\toprule
+方法 & ACC & AR & NMI & F-score & Precision & Recall\\
+\midrule
+LRR & 0.6727$\pm$0.0165 & 0.4199$\pm$0.0157 & 0.6934$\pm$0.0070 & 0.4603$\pm$0.0156 & 0.4043$\pm$0.0131 & 0.5367$\pm$0.0193\\
+LMSC & 0.7455$\pm$0.0064 & 0.6637$\pm$0.0037 & 0.8793$\pm$0.0031 & 0.6667$\pm$0.0036 & 0.6349$\pm$0.0039 & 0.7021$\pm$0.0045\\
+CAMR & 0.8185$\pm$0.0235 & 0.7575$\pm$0.0137 & 0.9203$\pm$0.0036 & 0.7598$\pm$0.0136 & 0.7257$\pm$0.0196 & 0.7975$\pm$0.0106\\
+t-SVD & 0.8835$\pm$0.0121 & 0.8658$\pm$0.0128 & 0.9655$\pm$0.0039 & 0.8698$\pm$0.0128 & 0.8269$\pm$0.0161 & 0.9173$\pm$0.0092\\
+WTNNM & 0.9050$\pm$0.0160 & 0.9012$\pm$0.0132 & 0.9765$\pm$0.0030 & 0.9022$\pm$0.0131 & 0.8627$\pm$0.0172 & 0.9454$\pm$0.0092\\
+LogDet & 0.9245$\pm$0.0082 & 0.9217$\pm$0.0101 & 0.9838$\pm$0.0029 & 0.9224$\pm$0.0090 & 0.8831$\pm$0.0111 & 0.9655$\pm$0.0076\\
+HLR-M2VS & 0.9162$\pm$0.0080 & 0.9082$\pm$0.0129 & 0.9773$\pm$0.0029 & 0.9091$\pm$0.0104 & 0.8590$\pm$0.0170 & 0.9654$\pm$0.0057\\
+NMSC-MCP & 0.9275$\pm$0.0133 & 0.9317$\pm$0.0127 & 0.9869$\pm$0.0026 & 0.9324$\pm$0.0125 & 0.8984$\pm$0.0186 & 0.9692$\pm$0.0061\\
+NMSC-CLRT & \textbf{0.9491}$\pm$0.0113 & \textbf{0.9500}$\pm$0.0177 & \textbf{0.9910}$\pm$0.0020 & \textbf{0.9496}$\pm$0.0054 & \textbf{0.9189}$\pm$0.0234 & \textbf{0.9823}$\pm$0.0156\\
+\bottomrule
+\end{tabularx}
+\end{table*}
+
+\begin{table*}[!t]
+\centering
+\caption{在 Hdigit 数据集上的聚类结果。在 NMSC-CLRT 方法中设置 $\lambda_1=0.001,\ \tau=0.01,\ \lambda_2=0.001$。}
+\label{tab:t6}
+\small\setlength{\tabcolsep}{5pt}
+\begin{tabularx}{\textwidth}{lXXXXXX}
+\toprule
+方法 & ACC & AR & NMI & F-score & Precision & Recall\\
+\midrule
+LRR & 0.6109$\pm$0.0260 & 0.4208$\pm$0.0081 & 0.5069$\pm$0.0212 & 0.4803$\pm$0.0272 & 0.4676$\pm$0.0158 & 0.4936$\pm$0.0143\\
+LMSC & 0.7923$\pm$0.0144 & 0.7459$\pm$0.0118 & 0.8128$\pm$0.0144 & 0.7726$\pm$0.0215 & 0.7320$\pm$0.0115 & 0.8180$\pm$0.0114\\
+CAMR & 0.9717$\pm$0.0002 & 0.9384$\pm$0.0003 & 0.9277$\pm$0.0003 & 0.9445$\pm$0.0003 & 0.9444$\pm$0.0003 & 0.9446$\pm$0.0003\\
+t-SVD & 0.8172$\pm$0.0001 & 0.6609$\pm$0.0002 & 0.7021$\pm$0.0002 & 0.6949$\pm$0.0002 & 0.6916$\pm$0.0002 & 0.6983$\pm$0.0002\\
+WTNNM & 0.8501$\pm$0.0014 & 0.6917$\pm$0.0011 & 0.7624$\pm$0.0007 & 0.7423$\pm$0.0009 & 0.7301$\pm$0.0010 & 0.7558$\pm$0.0008\\
+LogDet & 0.9794$\pm$0.0000 & 0.9555$\pm$0.0000 & 0.9516$\pm$0.0000 & 0.9600$\pm$0.0000 & 0.9599$\pm$0.0000 & 0.9600$\pm$0.0000\\
+HLR-M2VS & 0.9576$\pm$0.0001 & 0.9098$\pm$0.0002 & 0.9083$\pm$0.0002 & 0.9188$\pm$0.0002 & 0.9186$\pm$0.0002 & 0.9190$\pm$0.0002\\
+NMSC-MCP & 0.9892$\pm$0.0096 & 0.9991$\pm$0.0203 & 0.9896$\pm$0.0149 & 0.9992$\pm$0.0191 & 0.9991$\pm$0.0180 & 0.9987$\pm$0.0205\\
+NMSC-CLRT & \textbf{0.9998}$\pm$0.0000 & \textbf{0.9999}$\pm$0.0000 & \textbf{0.9997}$\pm$0.0000 & \textbf{0.9998}$\pm$0.0000 & \textbf{0.9998}$\pm$0.0000 & \textbf{0.9998}$\pm$0.0000\\
+\bottomrule
+\end{tabularx}
+\end{table*}
+
+\begin{table*}[!t]
+\centering
+\caption{在 MITIndoor-67 数据集上的聚类结果。在 NMSC-CLRT 方法中设置 $\lambda_1=0.005,\ \tau=0.01,\ \lambda_2=0.001$。}
+\label{tab:t7}
+\small\setlength{\tabcolsep}{5pt}
+\begin{tabularx}{\textwidth}{lXXXXXX}
+\toprule
+方法 & ACC & AR & NMI & F-score & Precision & Recall\\
+\midrule
+LRR & 0.1213$\pm$0.0041 & 0.0416$\pm$0.0081 & 0.2272$\pm$0.0071 & 0.0462$\pm$0.0042 & 0.0453$\pm$0.0067 & 0.0475$\pm$0.0042\\
+LMSC & 0.3758$\pm$0.0096 & 0.2357$\pm$0.0122 & 0.5011$\pm$0.0117 & 0.2471$\pm$0.0119 & 0.2366$\pm$0.0152 & 0.2597$\pm$0.0108\\
+CAMR & 0.6210$\pm$0.0105 & 0.4677$\pm$0.0057 & 0.7401$\pm$0.0036 & 0.4790$\pm$0.0057 & 0.4655$\pm$0.0069 & 0.4940$\pm$0.0045\\
+t-SVD & 0.6851$\pm$0.0051 & 0.5564$\pm$0.0052 & 0.7506$\pm$0.0075 & 0.5631$\pm$0.0082 & 0.5435$\pm$0.0051 & 0.5830$\pm$0.0042\\
+WTNNM & 0.7044$\pm$0.0025 & 0.6148$\pm$0.0012 & 0.8224$\pm$0.0029 & 0.6503$\pm$0.0011 & 0.6295$\pm$0.0010 & 0.6597$\pm$0.0016\\
+LogDet & 0.9553$\pm$0.0091 & 0.9538$\pm$0.0084 & 0.9877$\pm$0.0021 & 0.9549$\pm$0.0081 & 0.9351$\pm$0.0142 & 0.9753$\pm$0.0044\\
+HLR-M2VS & 0.8497$\pm$0.0230 & 0.8122$\pm$0.0194 & 0.9167$\pm$0.0073 & 0.8149$\pm$0.0171 & 0.7844$\pm$0.0252 & 0.8484$\pm$0.0130\\
+NMSC-MCP & 0.9401$\pm$0.0162 & 0.9392$\pm$0.0138 & 0.9844$\pm$0.0035 & 0.9401$\pm$0.0136 & 0.9082$\pm$0.0197 & 0.9743$\pm$0.0074\\
+NMSC-CLRT & \textbf{0.9726}$\pm$0.0089 & \textbf{0.9782}$\pm$0.0097 & \textbf{0.9900}$\pm$0.0080 & \textbf{0.9730}$\pm$0.0084 & \textbf{0.9624}$\pm$0.0134 & \textbf{0.9839}$\pm$0.0056\\
+\bottomrule
+\end{tabularx}
+\end{table*}
+
+\begin{table*}[!t]
+\centering
+\caption{在 WebKB 数据集上的聚类结果。在 NMSC-CLRT 方法中设置 $\lambda_1=0.003,\ \tau=0.75,\ \lambda_2=0.01$。}
+\label{tab:t8}
+\small\setlength{\tabcolsep}{5pt}
+\begin{tabularx}{\textwidth}{lXXXXXX}
+\toprule
+方法 & ACC & AR & NMI & F-score & Precision & Recall\\
+\midrule
+LRR & 0.9515$\pm$0.0000 & 0.8007$\pm$0.0000 & 0.6962$\pm$0.0000 & 0.9274$\pm$0.0000 & 0.9596$\pm$0.0000 & 0.8973$\pm$0.0000\\
+LMSC & 0.9545$\pm$0.0018 & 0.8120$\pm$0.0070 & 0.7044$\pm$0.0068 & 0.9320$\pm$0.0027 & 0.9606$\pm$0.0012 & 0.9050$\pm$0.0042\\
+CAMR & 0.9657$\pm$0.0000 & 0.8554$\pm$0.0000 & 0.7494$\pm$0.0000 & 0.9487$\pm$0.0000 & 0.9672$\pm$0.0000 & 0.9309$\pm$0.0000\\
+t-SVD & 0.9686$\pm$0.0000 & 0.8679$\pm$0.0000 & 0.7921$\pm$0.0000 & 0.9525$\pm$0.0000 & 0.9780$\pm$0.0000 & 0.9284$\pm$0.0000\\
+WTNNM & 0.9734$\pm$0.0000 & 0.8870$\pm$0.0000 & 0.8148$\pm$0.0000 & 0.9597$\pm$0.0000 & 0.9815$\pm$0.0000 & 0.9388$\pm$0.0000\\
+LogDet & 0.9753$\pm$0.0000 & 0.8947$\pm$0.0000 & 0.8244$\pm$0.0000 & 0.9625$\pm$0.0000 & 0.9828$\pm$0.0000 & 0.9430$\pm$0.0000\\
+HLR-M2VS & 0.9867$\pm$0.0000 & 0.9422$\pm$0.0000 & 0.8890$\pm$0.0000 & 0.9798$\pm$0.0000 & 0.9909$\pm$0.0000 & 0.9689$\pm$0.0000\\
+NMSC-MCP & 0.9962$\pm$0.0000 & 0.9832$\pm$0.0000 & 0.9590$\pm$0.0000 & 0.9942$\pm$0.0000 & 0.9974$\pm$0.0000 & 0.9910$\pm$0.0000\\
+NMSC-CLRT & \textbf{0.9981}$\pm$0.0000 & \textbf{0.9916}$\pm$0.0000 & \textbf{0.9769}$\pm$0.0000 & \textbf{0.9971}$\pm$0.0000 & \textbf{0.9987}$\pm$0.0000 & \textbf{0.9955}$\pm$0.0000\\
+\bottomrule
+\end{tabularx}
+\end{table*}
+
+\begin{table*}[!t]
+\centering
+\caption{在 Caltech-101 数据集上的聚类结果。在 NMSC-CLRT 方法中设置 $\lambda_1=0.001,\ \tau=0.01,\ \lambda_2=0.001$。}
+\label{tab:t9}
+\small\setlength{\tabcolsep}{5pt}
+\begin{tabularx}{\textwidth}{lXXXXXX}
+\toprule
+方法 & ACC & AR & NMI & F-score & Precision & Recall\\
+\midrule
+LRR & 0.5114$\pm$0.0112 & 0.3051$\pm$0.0171 & 0.7278$\pm$0.0142 & 0.3403$\pm$0.0120 & 0.6281$\pm$0.0182 & 0.2322$\pm$0.0176\\
+LMSC & 0.5816$\pm$0.0095 & 0.3892$\pm$0.0086 & 0.8233$\pm$0.0047 & 0.3985$\pm$0.0083 & 0.7167$\pm$0.0099 & 0.2765$\pm$0.0073\\
+CAMR & 0.5789$\pm$0.0140 & 0.4131$\pm$0.0143 & 0.8293$\pm$0.0055 & 0.4232$\pm$0.0146 & 0.6982$\pm$0.0172 & 0.3036$\pm$0.0116\\
+t-SVD & 0.6102$\pm$0.0079 & 0.4301$\pm$0.0061 & 0.8577$\pm$0.0042 & 0.4402$\pm$0.0201 & 0.7418$\pm$0.0119 & 0.3235$\pm$0.0101\\
+WTNNM & 0.6877$\pm$0.0154 & 0.4868$\pm$0.0182 & 0.9043$\pm$0.0056 & 0.4955$\pm$0.0185 & 0.8094$\pm$0.0242 & 0.3577$\pm$0.0151\\
+LogDet & 0.6436$\pm$0.0131 & 0.4544$\pm$0.0139 & 0.8947$\pm$0.0041 & 0.4632$\pm$0.0131 & 0.7972$\pm$0.0149 & 0.3249$\pm$0.0129\\
+HLR-M2VS & 0.6162$\pm$0.0154 & 0.4540$\pm$0.0168 & 0.8675$\pm$0.0044 & 0.4636$\pm$0.0170 & 0.7466$\pm$0.0131 & 0.3364$\pm$0.0156\\
+NMSC-MCP & 0.6931$\pm$0.0096 & 0.4962$\pm$0.0203 & 0.9062$\pm$0.0149 & 0.5049$\pm$0.0191 & 0.8348$\pm$0.0180 & 0.3619$\pm$0.0205\\
+NMSC-CLRT & \textbf{0.7234}$\pm$0.0147 & \textbf{0.5546}$\pm$0.0123 & \textbf{0.9162}$\pm$0.0042 & \textbf{0.5628}$\pm$0.0144 & \textbf{0.8742}$\pm$0.0134 & \textbf{0.4149}$\pm$0.0139\\
+\bottomrule
+\end{tabularx}
+\end{table*}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.65\linewidth]{fig2.png}
+\caption{基于张量自表示的 MSC 方法在八个数据集上的 CPU 时间（秒）对比。}
+\label{fig:f2}
+\end{figure}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.65\linewidth]{fig3.png}
+\caption{Hdigit 数据集上各方法得到的亲和矩阵可视化对比。}
+\label{fig:f3}
+\end{figure}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.65\linewidth]{fig4.png}
+\caption{WebKB 数据集上各方法得到的亲和矩阵可视化对比。}
+\label{fig:f4}
+\end{figure}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.65\linewidth]{fig5.png}
+\caption{参数 $\lambda_1$、$\lambda_2$ 与 $\tau$ 在八个数据集上对 NMSC-CLRT 的 ACC 敏感性分析。}
+\label{fig:f5}
+\end{figure}
+
+接下来展示消融实验结果。表 10 比较了不同正则化组合的性能：MSC-TNN（仅张量核范数）、NMSC（非凸张量多秩近似）、MSC-TNN$_{\mathrm{clear}}$（TRPCA + 核范数）、NMSC$_{\mathrm{clear}}$（TRPCA + 非凸正则化）与完整的 NMSC-CLRT（再加高阶流形正则化）。可以看到，加入干净表示（clear）与非凸正则化均逐步提升性能，而完整的 NMSC-CLRT 在几乎所有数据集与指标上取得最优。
+
+\begin{table*}[!t]
+\centering
+\caption{不同正则化的性能比较。}
+\label{tab:t10}
+\small\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{\textwidth}{llXXXXXXXX}
+\toprule
+方法 & 指标 & YaleB & ORL & WebKB & 100leaves & Hdigit & ALOI & MIT-67 & Caltech\\
+\midrule
+\multirow{4}{*}{MSC-TNN} & NMI & 0.6748 & 0.9894 & 0.7921 & 0.9655 & 0.7021 & 0.8236 & 0.7506 & 0.8577\\
+ & ACC & 0.6966 & 0.9495 & 0.9686 & 0.8835 & 0.8172 & 0.7020 & 0.6851 & 0.6102\\
+ & AR & 0.6030 & 0.9494 & 0.8679 & 0.8658 & 0.6609 & 0.5952 & 0.5564 & 0.4301\\
+ & F-score & 0.6861 & 0.9506 & 0.9525 & 0.8698 & 0.6949 & 0.5995 & 0.5631 & 0.4402\\
+\midrule
+\multirow{4}{*}{NMSC} & NMI & 0.8916 & 1 & 0.8303 & 0.9843 & 0.9792 & 0.8999 & 0.9207 & 0.8994\\
+ & ACC & 0.9154 & 1 & 0.9814 & 0.9275 & 0.9890 & 0.7949 & 0.9370 & 0.6498\\
+ & AR & 0.8327 & 1 & 0.9111 & 0.9241 & 0.9821 & 0.7456 & 0.9382 & 0.4633\\
+ & F-score & 0.8493 & 1 & 0.9787 & 0.9242 & 0.9777 & 0.7482 & 0.9219 & 0.4723\\
+\midrule
+\multirow{4}{*}{MSC-TNN$_{\mathrm{clear}}$} & NMI & 0.9803 & 0.9929 & 0.8250 & 0.9826 & 0.9796 & 0.8793 & 0.9769 & 0.8975\\
+ & ACC & 0.9892 & 0.9929 & 0.9801 & 0.9826 & 0.9931 & 0.7849 & 0.9103 & 0.6464\\
+ & AR & 0.9765 & 0.9652 & 0.8977 & 0.9180 & 0.9847 & 0.6423 & 0.9149 & 0.4492\\
+ & F-score & 0.9788 & 0.9660 & 0.9701 & 0.9188 & 0.9862 & 0.6463 & 0.9162 & 0.4581\\
+\midrule
+\multirow{4}{*}{NMSC$_{\mathrm{clear}}$} & NMI & 0.9864 & 1 & 0.9014 & 0.9875 & 0.9993 & 0.9055 & 0.9872 & 0.9013\\
+ & ACC & 0.9923 & 1 & 0.9886 & 0.9294 & 0.9998 & 0.8037 & 0.9532 & 0.6736\\
+ & AR & 0.9831 & 1 & 0.9502 & 0.9334 & 0.9996 & 0.7935 & 0.9538 & 0.4858\\
+ & F-score & 0.9848 & 1 & 0.9827 & 0.9340 & 0.9996 & 0.7976 & 0.9545 & 0.4945\\
+\midrule
+\multirow{4}{*}{NMSC-CLRT} & NMI & \textbf{1} & \textbf{1} & \textbf{0.9769} & \textbf{0.9910} & 0.9997 & \textbf{0.9401} & \textbf{0.9900} & \textbf{0.9162}\\
+ & ACC & \textbf{1} & \textbf{1} & \textbf{0.9981} & \textbf{0.9491} & 0.9998 & \textbf{0.8063} & \textbf{0.9726} & \textbf{0.7234}\\
+ & AR & \textbf{1} & \textbf{1} & \textbf{0.9916} & \textbf{0.9500} & \textbf{0.9999} & \textbf{0.8327} & \textbf{0.9782} & \textbf{0.5546}\\
+ & F-score & \textbf{1} & \textbf{1} & \textbf{0.9971} & \textbf{0.9496} & 0.9998 & \textbf{0.8721} & \textbf{0.9730} & \textbf{0.5628}\\
+\bottomrule
+\end{tabularx}
+\end{table*}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.75\linewidth]{fig6.png}
+\caption{NMSC-CLRT 在八个数据集上的收敛曲线。}
+\label{fig:f6}
+\end{figure}
+
+在图 6 中，z 轴表示所有 $V$ 个视图上的最大误差值。结果表明，对所选数据集，误差在约 10 次迭代时趋于稳定，并在约 20 次迭代时收敛。这些收敛曲线清楚地展示了 NMSC-CLRT 方法的收敛性。
+
+\section{结论}
+\label{sec:conclusion}
+
+本文提出一种新的 NMSC-CLRT 方法，将 TRPCA 思想与新的非凸张量多秩近似正则化相结合，以获得更干净、更鲁棒的低秩表示。此外，为捕获局部几何特征，采用高阶流形正则化项。为有效求解新模型，设计了一种迭代算法，并证明其收敛到期望的 KKT 临界点。数值实验结果表明了新方法的有效性与高效性。然而，NMSC-CLRT 方法的计算成本相对较高，约为 $O(VN^2\log(N))$；此外，在某些现实场景的不完整多视图数据上，NMSC-CLRT 方法无法保证优越的聚类性能。在未来工作中，我们拟将 NMSC-CLRT 方法扩展到不完整多视图聚类挑战，并借助张量随机分解等方法设计更快速的算法。
+
+\textbf{数据可用性声明.} 支持本研究结论的所有数据均包含在文章（及任何补充文件）中。
+
+\textbf{致谢.} 本研究工作部分得到国家重点研发计划（Grant 2022YFA1004403）、国家自然科学基金（Grant 11771148）与上海市科学技术委员会（Grant 22DZ2229014）的资助。
+
+\textbf{ORCID iD.} Xiaoqing Zhang \url{https://orcid.org/0009-0001-6773-8945}；Jianyu Pan \url{https://orcid.org/0000-0003-2546-8171}。
+
+\clearpage
+\bibliographystyle{plain}
+\begin{thebibliography}{99}
+
+\bibitem{ref1} Brbi\'{c} M and Kopriva I 2018 Multi-view low-rank sparse subspace clustering Pattern Recognit. 73 247--58
+
+\bibitem{ref2} Elhamifar E and Vidal R 2013 Sparse subspace clustering: algorithm, theory and applications IEEE Trans. Pattern Anal. Mach. Intell. 35 2765--81
+
+\bibitem{ref3} Chen Y, Cheng L, Hua Z and Yi S 2023 Laplacian regularized deep low-rank subspace clustering network Appl. Intell. 53 22282--96
+
+\bibitem{ref4} Yang M, Luo Q, Li W and Xiao M 2020 Multi-view clustering of images with tensor rank minimization via nonconvex approach SIAM J. Imaging Sci. 13 2361--92
+
+\bibitem{ref5} Tao H, Hou C, Qian Y, Zhu J and Yi D 2020 Latent complete row space recovery for multi-view subspace clustering IEEE Trans. Image Process. 29 8083--96
+
+\bibitem{ref6} Liu G, Lin Z, Yan S, Sun J, Yong Y and Ma Y 2012 Robust recovery of subspace structures by low-rank representation IEEE Trans. Pattern Anal. Mach. Intell. 35 171--84
+
+\bibitem{ref7} Guo X 2015 Robust subspace segmentation by simultaneously learning data representations and their affinity matrix Proc. 24th Int. Conf. on Artificial Intelligence pp 3547--53
+
+\bibitem{ref8} Vidal R and Favaro P 2014 Low rank subspace clustering (LRSC) Pattern Recognit. Lett. 43 47--61
+
+\bibitem{ref9} Yin M, Gao J and Lin Z 2015 Laplacian regularized low-rank representation and its applications IEEE Trans. Pattern Anal. Mach. Intell. 38 504--17
+
+\bibitem{ref10} Zhu W, Lu J and Zhou J 2018 Nonlinear subspace clustering for image clustering Pattern Recognit. Lett. 107 131--6
+
+\bibitem{ref11} Liu J, Liu X, Yang Y, Guo X, Kloft M and He L 2021 Multi-view subspace clustering via co-training robust data representation IEEE Trans. Neural Netw. Learn. Syst. 33 5177--89
+
+\bibitem{ref12} Cai B, Lu G, Yao L and Li H 2023 High-order manifold regularized multi-view subspace clustering with robust affinity matrices and weighted TNN Pattern Recognit. 134 109067
+
+\bibitem{ref13} Chen Y, Xiao X and Zhou Y 2020 Multi-view subspace clustering via simultaneously learning the representation tensor and affinity matrix Pattern Recognit. 106 107441
+
+\bibitem{ref14} Fu L, Yang J, Chen C and Zhang C 2022 Low-rank tensor approximation with local structure for multi-view intrinsic subspace clustering Inf. Sci. 606 877--91
+
+\bibitem{ref15} Chen C, Wang Y, Hu W and Zheng Z 2020 Robust multi-view k-means clustering with outlier removal Knowl.-Based Syst. 210 106518
+
+\bibitem{ref16} Luo Q, Yang M, Li W and Xiao M 2023 Hyper-Laplacian regularized multi-view clustering with exclusive $\ell_{2,1}$ regularization and tensor log-determinant minimization approach ACM Trans. Intell. Syst. Technol. 14 1--29
+
+\bibitem{ref17} Zhang C, Fu H, Liu S, Liu G and Cao X 2015 Low-rank tensor constrained multi-view subspace clustering Proc. IEEE Int. Conf. on Computer Vision pp 1582--90
+
+\bibitem{ref18} Xie Y, Tao D, Zhang W, Liu Y, Zhang L and Qu Y 2018 On unifying multi-view self-representations for clustering by tensor multi-rank minimization Int. J. Comput. Vis. 126 1157--79
+
+\bibitem{ref19} Li M, Li W and Xiao M 2022 Nonconvex multi-view subspace clustering via simultaneously learning the representation tensor and affinity matrix Inverse Problems 38 105008
+
+\bibitem{ref20} Kilmer M E and Martin C D 2011 Factorization strategies for third-order tensors Linear Algebra Appl. 435 641--58
+
+\bibitem{ref21} Du S, Shi Y, Shan G, Wang W and Ma Y 2021 Tensor low-rank sparse representation for tensor subspace learning Neurocomputing 440 351--64
+
+\bibitem{ref22} Xie Y, Zhang W, Qu Y, Dai L and Tao D 2018 Hyper-Laplacian regularized multi-linear multi-view self-representations for clustering and semisupervised learning IEEE Trans. Cybern. 50 572--86
+
+\bibitem{ref23} Zhang F, Wang H, Qin W, Zhao X and Wang J 2023 Generalized nonconvex regularization for tensor RPCA and its applications in visual inpainting Appl. Intell. 53 23124--46
+
+\bibitem{ref24} Li M, Li W, Chen Y and Xiao M 2021 The nonconvex tensor robust principal component analysis approximation model via the weighted lp-norm regularization J. Sci. Comput. 89 67
+
+\bibitem{ref25} Duan S, Duan X and Zhao X 2022 A new tensor multi-rank approximation with total variation regularization for tensor completion J. Sci. Comput. 93 61
+
+\bibitem{ref26} Qiu D, Bai M, Ng M K and Zhang X 2021 Nonlocal robust tensor recovery with nonconvex regularization Inverse Problems 37 035001
+
+\bibitem{ref27} Zhao X, Bai M, Sun D and Zheng L 2022 Robust tensor completion: equivalent surrogates, error bounds and algorithms SIAM J. Imaging Sci. 15 625--69
+
+\bibitem{ref28} Gao Q, Xia W, Wan Z, Xie D and Zhang P 2020 Tensor-svd based graph learning for multi-view subspace clustering Proc. AAAI Conf. on Artificial Intelligence 34 3930--7
+
+\bibitem{ref29} Zhao J and Lu G 2023 Clean affinity matrix learning with rank equality constraint for multi-view subspace clustering Pattern Recognit. 134 109118
+
+\bibitem{ref30} Cai X, Huang D, Zhang G and Wang C 2023 Seeking commonness and inconsistencies: a jointly smoothed approach to multi-view subspace clustering Inf. Fusion 91 364--75
+
+\bibitem{ref31} Kilmer M E, Braman K, Hao N and Hoover R C 2013 Third-order tensors as operators on matrices: a theoretical and computational framework with applications in imaging SIAM J. Matrix Anal. Appl. 34 148--72
+
+\bibitem{ref32} Semerci O, Hao N, Kilmer M E and Miller E L 2014 Tensor-based formulation and nuclear norm regularization for multienergy computed tomography IEEE Trans. Image Process. 23 1678--93
+
+\bibitem{ref33} Zhou D, Huang J and Sch\"{o}lkopf B 2006 Learning with hypergraphs: clustering, classification and embedding Advances in Neural Information Processing Systems 19 1601--8
+
+\bibitem{ref34} Zheng Q, Zhu J, Li Z, Pang S, Wang J and Li Y 2020 Feature concatenation multi-view subspace clustering Neurocomputing 379 89--102
+
+\bibitem{ref35} He X, Yan S, Hu Y, Niyogi P and Zhang H 2005 Face recognition using laplacianfaces IEEE Trans. Pattern Anal. Mach. Intell. 27 328--40
+
+\bibitem{ref36} Kang Z, Peng C, Cheng J and Cheng Q 2015 Logdet rank minimization with application to subspace clustering Comput. Intell. Neurosci. 2015 824289
+
+\bibitem{ref37} Pham Dinh T and Le Thi H A 1997 Convex analysis approach to DC programming: theory, algorithms and applications Acta Math. Vietnamica 22 289--355
+
+\bibitem{ref38} Luenberger D G and Ye Y 1984 Linear and Nonlinear Programming vol 2 (Springer)
+
+\bibitem{ref39} Dai Q and Gao Y 2023 Hypergraph Computation (Springer)
+
+\bibitem{ref40} Beck A 2017 First-Order Methods in Optimization (SIAM)
+
+\bibitem{ref41} Georghiades A S, Belhumeur P N and Kriegman D J 2001 From few to many: illumination cone models for face recognition under variable lighting and pose IEEE Trans. Pattern Anal. Mach. Intell. 23 643--60
+
+\bibitem{ref42} Ojala T, Pietik\"{a}inen M and M\"{a}enp\"{a}\"{a} T 2002 Multiresolution gray-scale and rotation invariant texture classification with local binary patterns IEEE Trans. Pattern Anal. Mach. Intell. 24 971--87
+
+\bibitem{ref43} Lades M, Vorbruggen J C, Buhmann J, Lange J, Von Der Malsburg C, Wurtz R P and Konen W 1993 Distortion invariant object recognition in the dynamic link architecture IEEE Trans. Comput. 42 300--11
+
+\bibitem{ref44} Zhang G, Huang D and Wang C 2023 Facilitated low-rank multi-view subspace clustering Knowl.-Based Syst. 260 110141
+
+\bibitem{ref45} Quattoni A and Torralba A 2009 Recognizing indoor scenes 2009 IEEE Conf. on Computer Vision and Pattern Recognition (IEEE) pp 413--20
+
+\bibitem{ref46} Li F, Fergus R and Perona P 2004 Learning generative visual models from few training examples: an incremental Bayesian approach tested on 101 object categories 2004 Conf. on Computer Vision and Pattern Recognition Workshop (IEEE) pp 178
+
+\bibitem{ref47} Zhang C, Hu Q, Fu H, Zhu P and Cao X 2017 Latent multi-view subspace clustering Proc. IEEE Conf. on Computer Vision and Pattern Recognition pp 4333--41
+
+\bibitem{ref48} Ng A, Jordan M and Weiss Y 2001 On spectral clustering: analysis and an algorithm Advances in Neural Information Processing Systems 14 849--56
+
+\end{thebibliography}
+
+\end{document}

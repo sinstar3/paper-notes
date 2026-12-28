@@ -1,0 +1,674 @@
+\documentclass[UTF8]{ctexart}
+\usepackage{amsmath, amssymb, amsfonts}
+\usepackage{graphicx}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{geometry}
+\usepackage{amsthm}
+\usepackage{algorithm}
+\usepackage{algorithmicx}
+\usepackage{algpseudocode}
+\usepackage{ulem}
+\newtheorem{definition}{定义}[section]  	% 定义环境 “定义”
+\newtheorem{theorem}{定理}[section]   	% 声明定理环境
+\geometry{a4paper, margin=2.5cm}
+\DeclareMathOperator{\fold}{fold}
+\DeclareMathOperator{\bcirc}{bcirc}
+\DeclareMathOperator{\unfold}{unfold}
+\title{多视图聚类的分层表示：从样本内到视图内再到视图间}
+\author{}
+\date{}
+
+\begin{document}
+	
+	\maketitle
+	
+	\begin{abstract}
+		多视图聚类（MVC）旨在利用不同视图中的一致特征将样本划分为不同的簇。现有的基于子空间的MVC算法通常假设线性子空间结构和两阶段相似矩阵构建策略，因此在低维子空间表示不准确和一致性探索不足方面存在挑战。本文提出了一种用于MVC方法的新型分层表示，通过整合样本内、视图内和视图间表示学习模型实现。特别是，我们首先采用深度自编码器，将原始高维数据自适应地映射为每个样本的潜在低维表示。其次，我们利用潜在表示的自表达来探索每个视图样本之间的全局相似性，并获得子空间表示系数。第三，我们通过排列多个子空间表示矩阵来构建三阶张量，并施加张量低秩约束，以充分挖掘视图之间的一致性。被纳入一个统一的框架后，这三种模型相互促进，以实现令人满意的聚类结果。此外，提出了一种交替方向乘子法算法来解决这一具有挑战性的优化问题。在模拟和真实多视图数据集上的大量实验表明，该方法优于八种最先进的基线方法。
+		
+	\end{abstract}
+	
+	\textbf{关键词：} 多视图聚类；分层表示；张量低秩约束；深度自编码器；交替方向乘子法
+	
+	\section{引言}
+	
+	随着信息采集技术的快速发展，所收集到的大规模数据通常表现出多视图特性[6, 15, 32, 39, 46]，即来自不同视角或来源的数据描述同一对象。例如，发布的新闻可以通过视频或文本来报道和描述，而文本描述可以用中文、英文或其他语言来表达。在多视角学习方法中，多视角聚类（MVC）方法学习不同视角下的一致特征，并在没有真实标签的情况下将数据样本划分为相应的不相交簇[11, 23, 33, 34, 48]。
+	
+	通常，由于观测数据的高维性和冗余性，潜在的聚类可能会被掩盖。为了去除无关或冗余的维度，子空间聚类在数据挖掘和机器学习领域受到了广泛关注[10, 26, 50, 56]子空间聚类的目标是为每组数据样本找到一个紧凑的低维子空间，并将它们划分为多个簇。这类方法通常分为三个步骤获得聚类结果：首先，通过求解不同子空间表示的优化问题来获得表示系数，例如稀疏表示[10]和低秩表示[18, 26]。然后，根据表示系数构建亲和矩阵。最后，通过在相似度矩阵上使用谱聚类工具[36]得到了聚类结果。根据这一思路，已经有许多子空间聚类的研究，例如[2, 25, 27, 37]。
+	
+	尽管这些方法在单视图数据上取得了良好效果，但它们并不适用于多视图数据的处理。为了探索多视图间的高阶相关性，提出了许多基于张量的多视图子空间聚类方法。例如，Xie 等人[42]基于张量奇异值分解（t-SVD）引入了张量核范数，Gao 等人[12]进一步在多视角聚类中使用了加权张量核范数。此外，Chen 等人[3]在潜在嵌入空间而不是原始特征空间上进行了多视图聚类。此外，Xiao 等人[40]使用先验知识和张量低秩约束来学习自表示张量。
+	
+	虽然上述方法取得了有竞争力的性能，但它们仍然存在以下局限性。
+	
+	(1)有人认为多视图数据可以接受线性子空间结构，尽管子空间结构通常是非线性甚至复杂的——这可能导致无法找到紧凑的潜在低维子空间。
+	
+	(2)它们通常分别构建MVC中的两个关键组成部分：相似度矩阵和低秩表示张量，但忽略了它们之间的闭环依赖，从而导致无法充分探索一致性。
+	
+	为了应对这两个限制，一些研究如[5,47,54]采用基于核的映射函数来探索非线性子空间结构，而其他研究如[4,5,40]则提出联合优化表示张量和相似度矩阵。然而，核函数的选择是一项困难的任务，不合适的核函数可能导致聚类性能不佳[16,29]。此外，所有这些方法都无法充分提取多视图数据中的层次和非线性结构，因为它们受限于浅层架构。
+	
+	最近，得益于深度学习的强大能力，已经提出了深度多视图聚类方法来学习多视图数据中嵌入的层次结构[13,17,19,24,41,55]。利用深层表示的优势， Wang 等人 [38] 提出了一种深度模型，该模型整合了自编码器和典型相关分析（CCA）以捕捉结构信息。然而，CCA仅适用于处理双视图情况，无法处理更多视图，尽管实际数据集中视图的数量通常超过两个[28]。此外，Zhao 等人[52]使用深度矩阵分解来学习 MVC 的共识潜在表示。Zhang 等人 [49] 提出了一种使用自编码器混合的深度聚类方法。Du 等人[9]采用多个自编码器来学习每个视图的非线性结构，并共同探索任意两个视图之间的一致性。尽管这些方法在捕捉每个视图中的独特信息方面表现良好，但它们无法充分挖掘不同视图之间一致且互补的信息。
+	
+	\begin{figure}[htbp]
+		\centering
+		\includegraphics[width=0.7\linewidth]{1}
+		\caption{HRMC方法概述。对于多视图数据（a），我们首先使用深度自编码器探索每个样本的潜在非线性低维表示（b）。其次，基于自表达机制，我们构建特征矩阵（d）的表示系数（e），以保证每个视图中样本之间的全局相似结构。第三，我们将所有视图的表示融合为一个三阶张量（f），并对旋转后的张量（g）引入张量低秩约束，以捕捉多视图之间的高阶关联。第四，表示（f）与统一相似矩阵（h）被同时优化，以相互增强。最后，在相似矩阵上应用谱聚类后，得到最终聚类结果（i）。}
+		\label{fig:1}
+	\end{figure}
+
+	为此，本文提出了一种基于分层表示的多视图聚类方法（Hierarchical Representation-based Multi-view Clustering, HRMC）。特别地，所提出的 HRMC 框架包括样本内自适应潜在表示学习、视图内全局相似性结构学习以及视图间结构保持一致性学习，如图 1 所示。HRMC 简要描述如下：
+	
+	
+	(1) \textbf{样本内自适应潜在表示学习：} 我们采用深度自编码器将原始高维数据自适应地映射到潜在的低维表示。这种方法不仅能够捕捉每个样本内的非线性结构，还尽可能保留原始数据的局部细节。
+	
+	(2) \textbf{视图内全局相似性结构学习：} 受自表达子空间聚类的启发，我们使用自表达策略来学习潜在低维表示的表示系数，从而探索每个视图中样本之间的全局相关性。
+	
+	(3) \textbf{视图间结构保持一致性学习：} 我们对由所有表示系数构建的三阶张量施加张量核范数约束，以学习统一的相似性矩阵。构建三阶张量可以保留表示系数的整体结构，从而更好地挖掘多视图之间的一致性信息。
+	
+	所提出的层次化表示学习不仅探索了视图特定的局部和全局结构，还充分捕捉了多视图之间的高阶相关性和一致性。本文的主要贡献如下：
+	
+	• 我们提出了一种基于层次表示学习的方法，以获取不同视图之间的一致性信息，从而同时探索每个样本中隐藏的复杂非线性结构、每个视图中潜在表示的全局相关性以及所有表示系数之间的高阶相关性，以对多视图数据进行聚类（第3节）。
+	
+	• 我们将这三种表示学习模型整合到一个统一的框架中。因此，潜在嵌入表示、自表达系数以及统一相似矩阵会被联合优化，以得到令人满意的聚类结果。
+	
+	•开发了一种高效算法，通过乘子交替方向法（第4节）来解决所提出的优化问题。在模拟和真实世界的数据集上进行的大量实验表明所提出方法的有效性和优越性（第5节）。消融实验还验证了三种分层表示对所提出方法的益处（第6节）。
+	
+	\section{符号与预备知识}
+	
+	\subsection{符号}
+	
+	我们使用书法体字母 $\mathcal{Z}$、大写字母$Z$、粗体小写字母$\mathbf{z}$、小写字母$z$分别表示张量、矩阵、向量和标量。
+
+	矩阵$Z \in \mathbb{R}^{n_1 \times n_2}$ 的第 $(i,j)$ 个元素和张量 $\mathcal{Z} \in \mathbb{R}^{n_1 \times n_2 \times n_3}$的第$(i,j,k)$个元素分别记作$Z_{i,j}$和$\mathcal{Z}_{i,j,k}$。
+	对于三阶张量$\mathcal{Z}$,我们使用$\mathcal{Z}(i,:,:),\quad \mathcal{Z}(:,j,:),\quad \mathcal{Z}(:,:,k) \quad (\text{或简记为 } \mathcal{Z}^{(k)})$分别表示第 $i$ 个横向、第 $j$ 个侧向切片和第 $k$ 个前向切片。
+	张量 $\mathcal{Z}$ 的无穷范数定义为
+	$\lVert\mathcal{Z}\rVert_{\infty}
+	=\max_{i,j,k}\lvert\mathcal{Z}_{i,j,k}\rvert$。
+	矩阵 $Z$ 和张量 $\mathcal{Z}$ 的Frobenius范数分别表示为$\lVert Z\rVert_{F}
+	=\sqrt{\sum_{i,j}Z_{i,j}^{2}\,}
+	$、$
+	\lVert\mathcal{Z}\rVert_{F}
+	=\sqrt{\sum_{i,j,k}\mathcal{Z}_{i,j,k}^{2}\,}$。
+	
+	\subsection{预备知识}
+	
+	对于$\mathcal{Z} \in \mathbb{R}^{n_1 \times n_2 \times n_3}$，我们沿第三维将 Z 的离散傅里叶变换（DFT）记为$\bar{\mathcal{Z}}$,即
+	$
+	\bar{\mathcal{Z}} = \texttt{fft}(\mathcal{Z}, [\ ], 3)
+	$
+	我们可以通过逆 DFT 得到 Z，即
+	$
+	\mathcal{Z} = \texttt{ifft}(\bar{\mathcal{Z}}, [\ ], 3)
+	$。
+	
+	$\mathcal{Z}$的块对角矩阵是：
+	
+	\begin{equation}
+		\mathrm{bdiag}(\mathcal{Z}) =
+		\begin{bmatrix}
+			\mathcal{Z}^{(1)} &        &        &        \\
+			& \mathcal{Z}^{(2)} &        &        \\
+			&        & \ddots &        \\
+			&        &        & \mathcal{Z}^{(n_3)}
+		\end{bmatrix}
+	\end{equation}
+		
+	 $\mathcal{Z}$的块循环矩阵是：
+	\begin{equation}
+		\mathrm{bcirc}(\mathcal{Z}) =
+		\begin{bmatrix}
+			\mathcal{Z}^{(1)}   & \mathcal{Z}^{(n_3)} & \cdots & \mathcal{Z}^{(2)} \\
+			\mathcal{Z}^{(2)}   & \mathcal{Z}^{(1)}   & \cdots & \mathcal{Z}^{(3)} \\
+			\vdots              & \vdots              & \ddots & \vdots            \\
+			\mathcal{Z}^{(n_3)} & \mathcal{Z}^{(n_3-1)} & \cdots & \mathcal{Z}^{(1)}
+		\end{bmatrix}
+	\end{equation}
+		
+	此外，$\mathcal{Z}$ 的展开操作和折叠操作被重新定义为
+	\begin{equation}
+		\mathrm{unfold}(\mathcal{Z}) =
+		\begin{bmatrix}
+			\mathcal{Z}^{(1)} \\[2mm]
+			\mathcal{Z}^{(2)} \\[2mm]
+			\vdots            \\[2mm]
+			\mathcal{Z}^{(n_3)}
+		\end{bmatrix},
+		\qquad
+		\mathrm{fold}\bigl(\mathrm{unfold}(\mathcal{Z})\bigr) = \mathcal{Z}.
+	\end{equation}
+
+	为了更好地理解我们工作中使用的张量核范数的定义，我们首先给出一些相关定义。
+	
+	\begin{definition}[张量-张量积]
+		设 $\mathcal{A}\in\mathbb{R}^{n_1\times n_2\times n_3}$，$\mathcal{B}\in\mathbb{R}^{n_2\times n_4\times n_3}$，则其张量-张量积定义为
+		\[
+			\mathcal{C}=\mathcal{A}*\mathcal{B}
+			=\fold\!\bigl(\bcirc(\mathcal{A}) \times \unfold(\mathcal{B})\bigr),
+		\]
+		其中 $\mathcal{C}\in\mathbb{R}^{n_1\times n_4\times n_3}$，$\times$ 表示矩阵乘法。
+	\end{definition}
+	
+	\begin{definition}[张量转置]
+		对张量 $\mathcal{Z}\in\mathbb{R}^{n_1\times n_2\times n_3}$，转置张量 $\mathcal{Z}^\top\in\mathbb{R}^{n_2\times n_1\times n_3}$ 可以通过首先转置每一个前向切片，然后反转第 $2$ 至第 $n_3$ 个转置前向切片的顺序来获得。
+	\end{definition}
+	
+	\begin{definition}[单位张量]
+		前向单位张量 $\mathcal{I}\in\mathbb{R}^{n_1\times n_1\times n_3}$ ，其第一前向切片是一个 $n_1\!\times\!n_1$ 单位矩阵，其余前向切片均为零矩阵。
+	\end{definition}
+	
+	\begin{definition}[正交张量]
+		如果一个张量$\mathcal{Z}$满足$\mathcal{Z}^\top*\mathcal{Z}=\mathcal{Z}*\mathcal{Z}^\top=\mathcal{I}$,则称 $\mathcal{Z}$ 为正交张量。
+	\end{definition}
+	
+	\begin{definition}[张量奇异值分解（TSVD）]
+		设 $\mathcal{Z}\in\mathbb{R}^{n_1\times n_2\times n_3}$，则 $\mathcal{Z}$ 其 TSVD 为
+		\begin{equation}
+			\mathcal{Z}=\mathcal{U}*\mathcal{S}*\mathcal{V}^\top,
+		\end{equation}
+		其中 $\mathcal{U}\in\mathbb{R}^{n_1\times n_1\times n_3}$ 与 $\mathcal{V}\in\mathbb{R}^{n_2\times n_2\times n_3}$ 为正交张量，$\mathcal{S}\in\mathbb{R}^{n_1\times n_2\times n_3}$ 为对角张量。
+	\end{definition}
+	
+	\begin{definition}[张量核范数（TNN）]
+		给定一个三阶张量 $\mathcal{Z}\in\mathbb{R}^{n_1\times n_2\times n_3}$，TNN定义为
+		\begin{equation}
+			\|\mathcal{Z}\|_*=\sum_{k=1}^{n_3}\|\bar{\mathcal{Z}}^{(k)}\|_*,
+		\end{equation}
+		其中 $\|\bar{\mathcal{Z}}^{(k)}\|_*$ 表示 $\bar{\mathcal{Z}}^{(k)}$ 的核范数。
+	\end{definition}
+	
+	\section{提出的模型}
+	
+	本节详细介绍了所提出的模型。我们首先引入一些符号。给定一个多视图数据集$\widetilde{X}=\bigl\{X^{(v)}\in\mathbb{R}^{d^{(v)}\times N}\bigr\}_{v=1}^{V},$
+	其中 $X^{(v)}$ 表示第 $v$ 个视图的特征矩阵，$d^{(v)}$表示第 $v$ 个特征空间的维度，$N$ 为样本数，$V$ 为视图总数。  然后我们详细说明三种层次化表示学习模型：样本内自适应潜在表示学习（第 3.1 节）、视图内全局相似结构学习（第 3.2 节）及视图间结构保持一致性学习（第 3.3 节）。
+	
+	\subsection{样本内自适应潜在表示学习}
+
+	
+	实际的多视图数据通常具有高维度和复杂的线性或非线性结构信息。因此，一个有效的方法是找到一种映射，将输入数据转换为低维潜在表示，同时保持输入数据的局部信息。
+	
+	我们在深度自编码器[31,45]框架下自适应地生成低维潜在表示，以捕捉每个样本的复杂结构信息。深度自动编码器包含两个部分：i）一个将输入数据映射到低维特征空间的编码器，ii）一个将低维表示映射回重建空间的解码器。编码器和解码器都由多个线性和非线性函数组成。
+	设 $\mathbf{h}_{n,0}^{(v)}=\mathbf{x}_n^{(v)}\in\mathbb{R}^{d^{(v)}}$，则为第 $v$ 视图的第 $n$ 个输入数据。然后，第 $l$ 层的输出表示为
+	\begin{equation}
+		h_{n,l}^{(v)} = f(W_{(l)} h_{n,l-1}^{(v)} + b_{(l)}) \in \mathbb{R}^{d_{(l)}},
+	\end{equation}
+	其中 $f$ 是非线性激活函数，$W_{(l)}$、$b_{(l)}$ 和 $d_{(l)}$ 分别表示编码器的权重矩阵、偏置向量和第 $l$ 层的神经元数量。此外，对于第 $v$ 个视图的输入数据 $X^{(v)} = \{x_1^{(v)}, x_2^{(v)}, \ldots, x_N^{(v)}\} \in \mathbb{R}^{d^{(v)} \times N}$，相应的重构数据为
+	\[
+		\hat{X}^{(v)} = \{h_{1,L}^{(v)}, h_{2,L}^{(v)}, \ldots, h_{N,L}^{(v)}\}.
+	\]
+	然后，问题转化为最小化数据重构损失：
+	\begin{equation}
+		\min_{W_{(l)}, b_{(l)}} \sum_{v=1}^{V} \left\{ \frac{1}{2} \|X^{(v)} - \hat{X}^{(v)}\|_F^2 + \frac{1}{2} \sum_{l=1}^{L} (\|W_{(l)}\|_F^2 + \|b_{(l)}\|_2^2) \right\}.
+	\end{equation}
+	第一项是尽量减少每个视图数据点之间的重构误差，第二项正则化项是为了避免过拟合。通过 (7)，我们可以探索输入数据的复杂非线性结构，并通过
+	\begin{equation}
+		H_{L/2}^{(v)} = \{h_{1,L/2}^{(v)}, h_{2,L/2}^{(v)}, \ldots, h_{N,L/2}^{(v)}\},
+	\end{equation}
+	获得低维潜在表示，这可以保持每个视图的局部细节信息。
+	
+	\subsection{视图内全局相似结构学习}
+	
+	低秩表示方法可以通过自表达学习寻求样本之间的相似性。事实上，潜在表示 $H_{L/2}^{(v)}$ 也是输入样本的紧凑表示，因此, $H_{L/2}^{(v)}$ 也具有与输入样本相同的聚类结构，也可以探索样本之间的相关性。因此，我们在低维潜在表示上构建每个视图的相似度矩阵。此外，我们引入低秩约束作为结构先验，以反映每个视图中样本的全局相似性。问题 (7) 被重新表述为
+	\begin{equation}
+		\begin{split}
+			\min_{W_{(l)}, b_{(l)}} \sum_{v=1}^{V} \Bigl\{
+			&\frac{1}{2}\|X^{(v)} - \hat{X}^{(v)}\|_F^2
+			+ \frac{1}{2}\sum_{l=1}^{L}(\|W_{(l)}\|_F^2 + \|b_{(l)}\|_2^2) \\
+			&\quad
+			+ \frac{\lambda_1}{2}\|H_{L/2}^{(v)} - H_{L/2}^{(v)}C_{L/2}^{(v)}\|_F^2
+			+ \frac{\lambda_3}{2}\mathrm{rank}(C_{L/2}^{(v)}) \Bigr\}.
+		\end{split}
+	\end{equation}
+	其中 $\lambda_1$ 和 $\lambda_3$ 是两个正权衡参数，$C_{L/2}^{(v)}$ 是表示系数矩阵。这里，$\|H_{L/2}^{(v)} - H_{L/2}^{(v)}C_{L/2}^{(v)}\|_F^2$ 与低秩项 $\mathrm{rank}(C_{L/2}^{(v)})$ 保留了每个视图的全局结构。
+	
+	由于自编码器由多层非线性模型组成，模型 (9) 可以探索输入 $X^{(v)}$ 与潜在表示 $H_{L/2}^{(v)}$ 之间的局部非线性相关性。因此，可以通过每个视图的局部和全局相似结构来学习每个视图的紧凑低维子空间表示。
+	
+	\subsection{视图间结构保持一致性学习}
+	
+	通过对每个视图的潜在表示施加自表达学习，我们获得了对应的表示矩阵，该矩阵表达了每个视图中样本之间的全局相似性。来自不同视图的样本（即数据集 $X^{(v)}$）产生不同的表示矩阵（即 $C_{L/2}^{(v)}$）。为了对多视图数据进行聚类，我们需要探索视图之间的一致性，即不同表示矩阵之间的相关性。
+	
+	将所有视图的表示系数堆叠成三阶张量，我们探索视图的高阶相关性，以获得多视图之间的一致性信息。因此，我们对堆叠后的张量应用 TNN：
+	
+	\begin{equation}
+		\begin{aligned}
+			\min_{C,S}\ & \|\mathcal{C}\|_{*} + \frac{\lambda_{2}}{2}\sum_{v=1}^{V} \|C_{L/2}^{(v)} - S\|_{F}^{2},\\
+			\text{s.t.}\ & \mathcal{C}=\Phi\bigl(C_{L/2}^{(1)},C_{L/2}^{(2)},\dots,C_{L/2}^{(V)}\bigr).
+		\end{aligned}
+	\end{equation}
+
+	其中 $\Phi$ 表示将每个表示矩阵堆叠为三阶张量横向切片的操作，$\|\mathcal{C}\|_{*}$ 是 TNN（见定义 6），用于表征视图之间的高阶相关性，$S$ 是从每个矩阵 $C_{L/2}^{(v)}$ 中学习得到的统一亲和矩阵，$\lambda_{2}$ 是一个权衡参数。通过 (10)，我们可以同时保留每个系数矩阵 $C_{L/2}^{(v)}$ 的结构以及视图之间的一致性信息。
+	
+	\subsection{提出的模型}
+
+	我们把上述分层表示学习模型整合到一个统一框架中，并构建如下优化问题：
+	\begin{equation}
+		\begin{split}
+			\min_{C,S,W_{(l)},b_{(l)}}\ &
+			\sum_{v=1}^{V}\biggl\{
+			\frac{1}{2}\|X^{(v)}-\hat{X}^{(v)}\|_{F}^{2}
+			+\frac{\lambda_{1}}{2}\|H_{L/2}^{(v)}-H_{L/2}^{(v)}C_{L/2}^{(v)}\|_{F}^{2}\\
+			&\quad
+			+\frac{1}{2} \sum_{l=1}^{L} (\|W_{(l)}\|_F^2 + \|b_{(l)}\|_2^2)
+			+\frac{\lambda_{2}}{2}\|C_{L/2}^{(v)}-S\|_{F}^{2}\biggr\}
+			+\frac{\lambda_{3}}{2}\|\mathcal{C}\|_{*}\\
+			\text{s.t.}\ &
+			\mathcal{C}=\Phi\bigl(C_{L/2}^{(1)},C_{L/2}^{(2)},\dots,C_{L/2}^{(V)}\bigr).
+		\end{split}
+	\end{equation}
+	通过优化 (11)，我们可以得到亲和矩阵，进而应用谱聚类工具 [36] 获得多视图聚类结果。本模型的优势如下：
+	\begin{itemize}
+		\item 所提出模型能够探索每个样本的复杂非线性结构，同时考虑每个视图特定信息的局部和全局结构先验，以及所有视图之间的高阶相关性和一致性。
+		\item 学习到的低维潜在子空间表示、自表达矩阵和亲和矩阵可以通过相互作用相互促进，从而获得令人满意的聚类效果。
+		\item 所提出的框架具有灵活性。深度自编码器模块可以灵活地替换为其他深度神经网络框架。此外，张量的高阶相关性也可以通过其他张量低秩约束来表征。
+	\end{itemize}
+	接下来，我们将证明最小化器 $\mathcal{C}$ 具有张量块对角结构，这意味着一个清晰的聚类结构。
+	
+	\begin{theorem}[张量块对角性质]
+		假设张量子空间 $\{\mathcal{K}_i, \dots, \mathcal{K}_k\}$ 是独立的，那么问题 $(11)$ 的最小化器 $C$ 是块对角的。
+	\end{theorem}
+	
+	\begin{proof}
+		设 $\mathcal{C}$ 是优化问题 (11) 的最优解。我们将 $\mathcal{C} = \Phi(C_{L/2}^{(1)}, C_{L/2}^{(2)}, \dots, C_{L/2}^{(V)})$ 分解为两部分，即 $\mathcal{C} = \mathcal{B} + \mathcal{Q}$，其中 $\mathcal{B}$ 是一个块对角张量，定义为
+		
+		\[
+		\mathcal{B}(i,j,:) = 
+		\begin{cases}
+			\mathcal{C}(i,j,:) & \text{如果第 $i$ 个和第 $j$ 个样本来自同一个子空间}; \\
+			0 & \text{其他情况}.
+		\end{cases}
+		\]
+		
+		假设 $\mathbf{x}_i^{(v)}$ 属于 $k$ 阶张量子空间 $\mathcal{K}_k$，即 $\mathbf{x}_i^{(v)} \in \mathcal{K}_k$ 和 $\mathbf{h}_i^{(v)} \in \mathcal{K}_k$。
+		根据 $\mathcal{B}$ 和 $\mathcal{Q}$ 的定义, 我们有 $H^{(v)}\mathbf{b}_i^{(v)}\in \mathcal{K}_k$，以及 $H^{(v)}\mathbf{q}_i^{(v)}\in\bigoplus_{i\neq k}\mathcal{K}_i$，其中 $\mathbf{b}_i^{(v)}$ 和 $\mathbf{q}_i^{(v)}$ 分别是 $\mathcal{B}^{(v)}$ 和 $\mathcal{Q}^{(v)}$ 的第 $i$ 列。
+		另一方面，我们有$H^{(v)}\mathbf{q}_i^{(v)}=H^{(v)}\mathbf{c}_i^{(v)}-H^{(v)}\mathbf{b}_i^{(v)}=\mathbf{h}_i^{(v)}-H^{(v)}\mathbf{b}_i^{(v)}\in \mathcal{K}_k$。
+		由于子空间 $\mathcal{K}_i,\ i=1,2,\dots,K$ 是独立的，$\mathcal{K}_k\cap\bigoplus_{i\neq k}\mathcal{K}_i=0$。因此 $H^{(v)}\mathbf{q}_i^{(v)}=0$。
+		于是，我们得到 $H^{(v)}\mathbf{b}_i^{(v)}=\mathbf{h}_i^{(v)}$和 $H^{(v)}B^{(v)}=H^{(v)}$。
+		因此， $\mathcal{B}$ 也是问题 (11) 的解。
+		
+		此外，由于$\mathcal{C} = \mathcal{B} + \mathcal{Q}$，$\|\mathcal{C}\|_* = \|\mathcal{B} + \mathcal{Q}\|_* \geq \|\mathcal{B}\|_* + \|\mathcal{Q}\|_* $。
+		我们得到 $\|\mathcal{C}\|_{*}\geq\|\mathcal{B}\|_{*}$。
+		由于 $C$ 是问题 (11) 的最优解，因此 $\|C\|_{*}\leq\|B\|_{*}$。
+		于是我们有 $\|\mathcal{C}\|_{*}=\|\mathcal{B}\|_{*}$，并且唯一的最优解 $\mathcal{C}=\mathcal{B}$ 具有块对角性质。证明完成。$\Box$
+	\end{proof}
+	
+	定理 1 表明 $\mathcal{C}$ 具有块对角结构，这意味着潜在的聚类结构，块的数量即为聚类的数量。
+	
+	\section{优化算法}
+	
+	我们提出了一种基于交替方向乘子法框架（ADMM）[1,44,53]的高效替代最小化算法来解决问题(11)。
+	
+	通过引入辅助变量 $\mathcal{W} = \mathcal{C}$，问题 (11) 可被重新表述为
+	\begin{equation}
+		\begin{split}
+			&\min_{\mathcal{C},\mathcal{W},S,W_{(l)},\mathbf{b}_{(l)}}
+			\sum_{v=1}^{V}\biggl\{
+			\frac{1}{2}\|X^{(v)}-\hat{X}^{(v)}\|_{F}^{2}
+			+\frac{\lambda_{1}}{2}\|H_{L/2}^{(v)}-H_{L/2}^{(v)}C_{L/2}^{(v)}\|_{F}^{2}\\
+			&\qquad
+			+\frac{1}{2}\sum_{l=1}^{L}\bigl(\|W_{(l)}\|_{F}^{2}+\|\mathbf{b}_{(l)}\|_{2}^{2}\bigr)
+			+\frac{\lambda_{2}}{2}\|C_{L/2}^{(v)}-S\|_{F}^{2}\biggr\}
+			+\frac{\lambda_{3}}{2}\|\mathcal{W}\|_{*}\\[2mm]
+			&\text{s.t.}
+			\mathcal{C}=\Phi\bigl(C_{L/2}^{(1)},C_{L/2}^{(2)},\dots,C_{L/2}^{(V)}\bigr),\;
+			\mathcal{W}=\mathcal{C}.
+		\end{split}
+	\end{equation}
+	那么，式(12) 的增广拉格朗日函数为
+	\begin{equation}
+		\begin{split}
+			&\mathcal{L}(\mathcal{C},\mathcal{W},S,W_{(l)},\mathbf{b}_{(l)},\mathcal{P})\\
+			&\quad=\sum_{v=1}^{V}\biggl\{
+			\frac{1}{2}\|X^{(v)}-\hat{X}^{(v)}\|_{F}^{2}
+			+\frac{\lambda_{1}}{2}\|H_{L/2}^{(v)}-H_{L/2}^{(v)}C_{L/2}^{(v)}\|_{F}^{2}\\
+			&\qquad
+			+\frac{1}{2}\sum_{l=1}^{L}\bigl(\|W_{(l)}\|_{F}^{2}+\|\mathbf{b}_{(l)}\|_{2}^{2}\bigr)
+			+\frac{\lambda_{2}}{2}\|C_{L/2}^{(v)}-S\|_{F}^{2}\biggr\}\\
+			&\quad+\frac{\lambda_{3}}{2}\|\mathcal{W}\|_{*}
+			+\frac{\beta}{2}\Bigl\|\mathcal{W}-\mathcal{C}+\frac{\mathcal{P}}{\beta}\Bigr\|_{F}^{2}.
+		\end{split}
+	\end{equation}
+	其中 $\mathcal{P}$ 为拉格朗日变量，$\beta$ 为惩罚参数。通过 ADMM 算法，原本难以处理的优化问题被转化为若干个易于求解的子问题。接下来，我们将分别求解以下每个子问题。
+	
+	1. \textbf{$(W_{(l)}, \mathbf{b}_{(l)})$-子问题。} 我们使用随机梯度下降算法 (SGD) [7, 35] 优化深度自编码器中的参数：
+	\begin{equation}
+		\begin{split}
+			&\arg\min_{(W_{(l)}, \mathbf{b}_{(l)})}\;
+			\frac{1}{2}\|X^{(v)} - \hat{X}^{(v)}\|_F^2
+			+\frac{\lambda_{1}}{2}\|H_{L/2}^{(v)}-H_{L/2}^{(v)}C_{L/2}^{(v)}\|_{F}^{2}\\[1mm]
+			&\quad
+			+\frac{1}{2}\sum_{l=1}^{L}\bigl(\|W_{(l)}\|_{F}^{2}+\|\mathbf{b}_{(l)}\|_{2}^{2}\bigr).
+		\end{split}
+	\end{equation}
+	这个问题可以重写为按样本的形式
+	\begin{equation}
+		\begin{split}
+			&\arg\min_{(W_{(l)}, \mathbf{b}_{(l)})}\;
+			\frac{1}{2}\sum_{n=1}^{N}\|\mathbf{x}_n^{(v)} - \hat{\mathbf{x}}_n^{(v)}\|_{2}^{2}
+			+\frac{\lambda_{1}}{2}\|\mathbf{h}_{n,L/2}^{(v)}-H_{L/2}^{(v)}\mathbf{c}_{n,L/2}^{(v)}\|_{2}^{2}\\[1mm]
+			&\quad
+			+\frac{1}{2}\sum_{l=1}^{L}\bigl(\|W_{(l)}\|_{F}^{2}+\|\mathbf{b}_{(l)}\|_{2}^{2}\bigr).
+		\end{split}
+	\end{equation}
+	其中 $\mathbf{x}_n^{(v)}$、$\mathbf{h}_{n,L/2}^{(v)}$ 和 $\mathbf{c}_{n,L/2}^{(v)}$ 分别表示 $X^{(v)}$、$H_{L/2}^{(v)}$ 和 $C_{L/2}^{(v)}$ 的第 $n$ 列向量。
+	
+	通过计算 $W_{(l)}$ 和 $\mathbf{b}_{(l)}$ 的次梯度，$\{W_{(l)}, \mathbf{b}_{(l)}\}_{l=1}^{L}$ 可按
+	\begin{equation}
+		W_{(l)} = W_{(l)} - \mu\frac{\partial f}{\partial W_{(l)}}, \quad \mathbf{b}_{(l)} = \mathbf{b}_{(l)} - \mu\frac{\partial f}{\partial \mathbf{b}_{(l)}}
+	\end{equation}
+	更新，其中 $f$ 为目标函数 (15)，$\frac{\partial f}{\partial W_{(l)}}$ 和 $\frac{\partial f}{\partial \mathbf{b}_{(l)}}$ 分别为 $W_{(l)}$ 和 $\mathbf{b}_{(l)}$ 的次梯度，$\mu$ 为学习率。
+	
+	2. \textbf{$C_{L/2}^{(v)}$-子问题。} 优化 $C_{L/2}^{(v)}$ 是一个二次问题：
+	\begin{equation}
+		\begin{split}
+			C_{L/2}^{(v)}=&\arg\min_{C_{L/2}^{(v)}}\;
+			\frac{\lambda_1}{2}\|H_{L/2}^{(v)}-H_{L/2}^{(v)}C_{L/2}^{(v)}\|_{F}^{2}
+			+\frac{\lambda_2}{2}\|C_{L/2}^{(v)}-S\|_{F}^{2}\\[1mm]
+			&+\frac{\beta}{2}\|W^{(v)}-C_{L/2}^{(v)}+\tfrac{P^{(v)}}{\beta}\|_{F}^{2}.
+		\end{split}
+	\end{equation}
+
+	其中 $W^{(v)} = \mathcal{W}(:,v,:)$，$P^{(v)} = \mathcal{P}(:,v,:)$。最优解满足下列方程：
+	
+	\begin{equation}
+		\begin{split}
+			\bigl(\lambda_1 A^{(v)}+(\lambda_2+\beta)I\bigr)C_{L/2}^{(v)}
+			&=\lambda_2 S+\lambda_1 A^{(v)}+\beta\mathcal{W}^{(v)}+\mathcal{P}^{(v)},\\[1mm]
+			\text{其中}\ A^{(v)}=(H^{(v)})^\top H^{(v)}.
+		\end{split}
+	\end{equation}
+	
+	3. \textbf{$S$-子问题。} 在固定其他变量的情况下，$S$ 子问题是
+	\begin{equation}
+		S = \arg\min_{S} \frac{\lambda_2}{2}\sum_{v=1}^{V}\|C_{L/2}^{(v)} - S\|_F^2,
+	\end{equation}
+	其解为
+	\begin{equation}
+		S = \frac{1}{V}\sum_{v=1}^{V}C_{L/2}^{(v)}.
+	\end{equation}
+	
+	4. \textbf{$\mathcal{W}$-子问题。} 在固定其他变量的情况下，$\mathcal{W}$-子问题可写为
+	\begin{equation}
+		\mathcal{W} = \arg\min_{\mathcal{W}} \frac{\lambda_3}{2}\|\mathcal{W}\|_{*} + \frac{\beta}{2}\|\mathcal{W} - \mathcal{C} + \frac{\mathcal{P}}{\beta}\|_F^2.
+	\end{equation}
+	该问题可通过张量奇异值阈值算子 [51] 求解：
+	\begin{equation}
+		\mathcal{W} = \mathcal{U}  \Gamma_{\frac{\lambda_3}{\beta}}(\mathcal{S})  \mathcal{V}^\top,
+	\end{equation}
+	其中 $(\mathcal{U}, \mathcal{S}, \mathcal{V})$ 来自 $(\mathcal{C} - \frac{\mathcal{P}}{\beta})$ 的 TSVD，$\Gamma_{\frac{\lambda_3}{\beta}}(\mathcal{S}) = \mathrm{diag}(\max(\mathcal{S} - \frac{\lambda_3}{\beta}, 0))$。
+	
+	5. \textbf{$\mathcal{P}$-子问题。} 变量 $\mathcal{P}$ 可按
+	\begin{equation}
+		\mathcal{P} = \mathcal{P} + \beta(\mathcal{W} - \mathcal{C})
+	\end{equation}
+	更新。
+	
+	最终，我们将所提算法总结在算法 1 中。
+	
+	\begin{algorithm}[H]
+		\caption{求解问题 (11) 的优化算法}
+		\textbf{输入:} 多视图数据 $\{X^{(v)}\}_{v=1}^{V}$，聚类数 $c$，潜在表示嵌入维度 $d$，参数 $\lambda_1, \lambda_2, \lambda_3, \beta=10^{-4}, \beta_{\max}=10^{10}$。\\
+		\begin{algorithmic}[1]
+			\While{未收敛且 $t\leq 100$}
+			\State 通过 (16) 更新 $W_{(l)}$ 和 $b_{(l)}$；
+			\State 通过 (18) 更新 $C^{(v)}$；
+			\State 通过 (20) 更新 $S$；
+			\State 通过 (22) 更新 $\mathcal{W}$；
+			\State 通过 (23) 更新 $\mathcal{P}$；
+			\State 更新惩罚参数 $\beta\leftarrow\min(1.1\times\beta,\beta_{\max})$；
+			\State 检查收敛条件：$\|\mathcal{W}-\mathcal{C}\|_{\infty}\leq 10^{-7}$；
+			\EndWhile
+			\State 在统一亲和矩阵 $S$ 上执行谱聚类。
+			\State \textbf{输出:} 聚类结果。
+		\end{algorithmic}
+	\end{algorithm}
+	
+	\textbf{复杂度分析。} 主要计算开销取决于神经网络训练代价以及 $\mathcal{C}$ 和 $\mathcal{W}$ 子问题的计算代价。
+	对于参数网络，计算复杂度为 $O(aN^3)$，其中 $a$ 为训练轮数。由于 $\mathcal{C}$-子问题涉及 $N\times N$ 矩阵求逆，计算复杂度为 $O(N^3)$。
+	$\mathcal{W}$-子问题包含大小为 $N\times V\times N$ 的张量的TSVD，其中 FFT 与逆 FFT 复杂度均为 $O(2NVN\log N)$，而 $N\times V$ 矩阵的 SVD 计算复杂度为 $O(NV^2)$。因此，$\mathcal{W}$-子问题复杂度为 $O(2N^2V\log N + N^2V^2)$。设 $t$ 为迭代次数，因此，算法 1 的总计算复杂度为
+	\[
+		O\bigl(t(aN^3 + 2N^2V\log N + N^2V^2)\bigr).
+	\]
+	
+	\textbf{收敛性分析。} 一般 ADMM 算法求解具有两个块变量的最优问题 [1, 8]。
+	由于所提出的模型包含多个块变量，因此证明其理论收敛性并非易事。
+	幸运的是，在不失一般性的前提下，算法 1 中 $W_{(l)}$ 和 $\mathbf{b}_{(l)}$ 的计算是收敛的。
+	此外，算法 1 中其他变量都有封闭形式的解。。因此，根据以往研究 [42, 43] 的分析，所提算法在经验上是收敛的。我们也在第 6 节展示了所提算法的数值收敛性。
+	
+	\section{数值实验}
+	
+	在本节中，我们通过对模拟和真实多视角数据集进行大量实验来评估所提出的 HRMC 方法。
+	
+	\subsection{实验设置}
+	
+	\subsubsection{基线方法}
+	
+	我们将所提出的方法与八种最新基线方法进行比较：
+	
+	TSVD based Multi-view Subspace Clustering(基于TSVD的多视图子空间聚类) (tSVD-MSC) [42] 在旋转张量上施加低秩张量约束以获得多视图数据之间的一致性；
+	
+	Reciprocal Multi-layer Subspace Learning(互惠多层子空间学习) (RMSL) [22] 通过分层自表示层降低原始数据维度，并使用反向编码网络来强化数据样本之间的一致性；
+	
+	Weighted Tensor-Nuclear Norm Minimization(加权张量核范数最小化) (WTNNM) [12] 引入加权TNN，以探索视图之间的高阶相关性；
+	
+	Multi-view Clustering in Latent Embedding Space (MCLES)(潜在嵌入空间中的多视图聚类) [3] 潜在嵌入空间中的多视图聚类；
+	
+	Multi-view Dimensionality co-Reduction (多视角维度协同降维)(MDcR) [47] 使用核函数获得每个视图的低维特征，并采用Hilbert-Schmidt独立性准则捕获视图之间的相关性；
+	
+	Projective Low-Rank Subspace Clustering (PLrSC) (投影低秩子空间聚类)[21] 通过深度编码器学习所有数据的低秩表示，该编码器在大型原始数据集的一小部分上进行训练；
+	
+	Deep Matrix Factorization for MVC (DMF-MVC)(深度矩阵分解用于多视图聚类)[52] 引入深度半非负矩阵分解来学习隐藏特征，并使用图正则器学习共享表示；
+	
+	Learnable Subspace Clustering (LeaSC) (深度矩阵分解用于多视图聚类)[20] 根据训练得到的参数函数获得数据的低维表示，其中该函数是由一个鲁棒的预测编码机建立的。
+	
+	\subsubsection{评价指标}
+	为评估所提出的方法，我们使用六个指标衡量聚类性能，包括准确率 (ACC)、归一化互信息 (NMI)、调整兰德指数 (AR)、F-score、Precision 和 Recall [30]。它们的值越高，表示聚类性能越好。为避免随机性，我们在数据集上运行 10 次独立试验，以均值和方差形式获得最终聚类结果。我们在配备 Intel(R) Core(TM) i7-8700M CPU（3.70 GHz）和 32 GB RAM 的平台上测试了所有算法。
+	
+	\subsubsection{参数设置}
+	我们的模型中有三个正则化参数，即 $\lambda_1, \lambda_2, \lambda_3$。$\lambda_1$ 和 $\lambda_3$ 的值从 $\{0.001, 0.005, 0.01, 0.05, 0.1, 0.5, 1\}$ 中选取，$\lambda_2=1$。此外，我们固定学习率 $\mu=2\times10^{-10}$。对于基线方法，我们根据相关文章的建议仔细调整参数以获得优异的聚类性能。
+	
+	\subsubsection{实现细节}
+	在所提出的算法中，我们选择 tanh 作为深度自编码器的非线性激活函数。
+	对于真实世界数据集，我们构建一个五层神经网络，其神经元数量为 $d^{(v)}$ - 200 - 100 - 200 - $d^{(v)}$，其中 $d^{(v)}$ 为输入数据的特征维度。由于深度自编码器涉及多个非线性隐藏层，因此很难优化其权重。
+	根据 [14]，对于网络初始化，我们采用了两步法：预训练和微调。
+	使用逐层学习策略，每次仅预训练一层特征，然后用预训练权重初始化深度网络。对于结构先验 $C^{(v)}$ 的初始化，我们在算法中采用稀疏子空间聚类方法 [10]。
+	
+	\subsection{模拟数据实验}
+	我们首先在模拟数据集上进行实验,以评估所提出方法的有效性。
+	
+	\subsubsection{模拟数据生成}
+	模拟数据的生成细节如下：1) 我们生成四种类型的数据集，每种数据集在 2D 空间中包含 200 个样本，作为低维潜在表示；2) 我们在四个数据集上使用不同的非线性激活函数来生成原始多视图数据集。数学形式为
+	\[
+	x_n^{(v)} = (\tanh(\phi^{(v)}(A h_n)))^2,
+	\]
+	其中 $h_n\in\mathbb{R}^2$ 为低维数据，$A\in\mathbb{R}^{100\times 2}$ 为服从高斯分布的随机矩阵，$x_n^{(v)}\in\mathbb{R}^{100}$ 为具有复杂结构的高维数据。集合 $\{\phi^{(v)}\}_{v=1}^{V}$ 表示不同视图的不同非线性函数。在下文中，我们设 $\phi^{(1)}=\text{sigmoid},\phi^{(2)}=\tanh,\phi^{(3)}=\text{ReLU}$，并生成具有三个视图的模拟多视图数据。
+	\begin{table}[H]
+		\centering
+		\caption{模拟数据集上的聚类性能。}
+		\setlength\tabcolsep{2pt}     % ← 列间距收紧
+		\resizebox{\textwidth}{!}{%
+			\renewcommand\arraystretch{0.8}
+			\setlength\tabcolsep{4pt}
+			\begin{tabular}{lcccccc}
+				\toprule
+				方法 & ACC & NMI & AR & F-score & Precision & Recall \\
+				\midrule
+				tSVD-MSC & 0.9150±0.0000 & 0.8515±0.0000 & 0.8121±0.0000 &0.8599±0.0000 & 0.8427±0.0000 & 0.8778±0.0000 \\
+				RMSL & 0.4050±0.0028 & 0.1530±0.0036 & 0.0804±0.0025 & 0.3518±0.0011 & 0.3002±0.0012 & 0.4497±0.0189 \\
+				WTNNM & \underline{0.9963±0.0000} & \underline{0.9842±0.0000} & \underline{0.9900±0.0000} & \underline{0.9925±0.0000} & \underline{0.9925±0.0000} & \underline{0.9926±0.0000} \\
+				MCLES & 0.7080±0.0000 & 0.6305±0.0000 & 0.5495±0.0000 & 0.6685±0.0000 & 0.6306±0.0000 & 0.7112±0.0000 \\
+				MDcR & 0.9200±0.0000 & 0.7988±0.0000 & 0.8085±0.0000 & 0.8568±0.0000 & 0.8471±0.0000 & 0.8667±0.0000 \\
+				PLrSC & 0.7851±0.0086 & 0.6803±0.0072 & 0.6177±0.0146 & 0.7188±0.0075 & 0.6855±0.0109 & 0.7578±0.0048 \\
+				DMF-MVC & 0.8925±0.0000 & 0.7662±0.0000 & 0.7483±0.0000 & 0.8122±0.0000 & 0.7972±0.0000 & 0.8276±0.0000 \\
+				LeaSC & 0.9504±0.0001 & 0.8546±0.0004 & 0.8754±0.0005 & 0.9064±0.0003 & 0.9060±0.0003 & 0.9069±0.0003 \\
+				\textbf{HRMC} & \textbf{1.0000±0.0000} & \textbf{1.0000±0.0000} & \textbf{1.0000±0.0000} & \textbf{1.0000±0.0000} & \textbf{1.0000±0.0000} & \textbf{1.0000±0.0000} \\
+				\bottomrule
+			\end{tabular}
+		}
+	\end{table}
+	\subsubsection{结果}
+	表 1 给出了不同方法在模拟多视图数据上的聚类性能。我们观察到，所提出 HRMC 与其他基线相比取得了最佳聚类结果。通过考虑原始特征空间上奇异值的权重，WTNNM 获得了第二好的聚类结果。由于训练了参数函数，LeaSC 也取得了第三好的性能。t-SVD-MSC、RMSL 和 MCLES 的性能不令人满意。一个可能的原因是它们只考虑不同视图之间的一致性信息，而忽略了视图特有的局部非线性结构。此外，由于忽略了视图之间的高阶相关性，MDcR 的性能表现不佳。
+	
+	图 2 展示了不同方法的可视化结果。我们发现，所提出的 HRMC 获得了同类样本非常接近、不同类样本远离的分布。
+	此外，图 3 展示了不同方法统一相似矩阵的块对角结构。
+	与其他基线方法相比，我们的 HRMC 获得了更清晰的块对角结构，这与上述结果一致，也证实了定理 1。
+	
+	\begin{figure}[htbp]
+		\centering
+		% 左图
+		\begin{minipage}[t]{0.48\textwidth}
+			\centering
+			\includegraphics[width=\linewidth]{2}
+			\caption{在模拟数据集上不同聚类方法的可视化。}
+			\label{fig:2}
+		\end{minipage}\hfill
+		% 右图
+		\begin{minipage}[t]{0.48\textwidth}
+			\centering
+			\includegraphics[width=\linewidth]{3}
+			\caption{不同聚类方法在模拟数据集上的相似矩阵的块对角结构。}
+			\label{fig:3}
+		\end{minipage}
+	\end{figure}
+
+
+	\subsection{真实数据实验}
+	
+	我们随后在四个由多种特征描述的常见多视图数据集上评估所提出 HRMC 的有效性。
+	\begin{table}[htbp]
+		\centering
+		\caption{所有算法在100Leaves、BBCnews、MSRC和Wekbk数据集上的聚类性能。}
+		\scriptsize
+		\setlength\tabcolsep{2pt}
+		\resizebox{\textwidth}{!}{%
+		\renewcommand\arraystretch{0.8}
+		\setlength\tabcolsep{3.2pt}
+			\begin{tabular}{lcccccc}
+				\toprule
+				\multicolumn{7}{c}{\textbf{100Leaves}} \\
+				方法 & ACC & NMI & AR & F-score & Precision & Recall \\
+				\midrule
+				tSVD-MSC & 0.8991±0.0001 & \underline{0.9648±0.0000} & 0.8908±0.0001 & 0.8916±0.0001 & 0.8490±0.0002 & \underline{0.9385±0.0000} \\
+				RMSL & 0.6287±0.0003 & 0.7835±0.0001 & 0.4695±0.0005 & 0.4749±0.0004 & 0.4384±0.0005 & 0.5182±0.0004 \\
+				WTNNM & \underline{0.9078±0.0001} & 0.9638±0.0000 & \underline{0.8939±0.0001} & \underline{0.8947±0.0001} & \underline{0.8584±0.0002} & 0.9341±0.0000 \\
+				MCLES & 0.7819±0.0023 & 0.7622±0.0004 & 0.7402±0.0018 & 0.7098±0.0003 & 0.7071±0.0014 & 0.6798±0.0032 \\
+				MDcR & 0.7244±0.0002 & 0.8705±0.0001 & 0.6323±0.0004 & 0.6359±0.0003 & 0.6042±0.0003 & 0.6712±0.0004 \\
+				PLrSC & 0.7511±0.0007 & 0.8884±0.0001 & 0.6761±0.0009 & 0.6793±0.0008 & 0.6454±0.0012 & 0.7173±0.0005 \\
+				DMF-MVC & 0.2546±0.0000 & 0.5606±0.0000 & 0.1065±0.0000 & 0.1156±0.0000 & 0.1069±0.0000 & 0.1258±0.0000 \\
+				LeaSC & 0.7262±0.0003 & 0.8675±0.0001 & 0.6318±0.0004 & 0.6354±0.0004 & 0.6047±0.0004 & 0.6695±0.0004 \\
+				HRMC & \textbf{0.9144±0.0000} & \textbf{0.9783±0.0000} & \textbf{0.9046±0.0000} & \textbf{0.9055±0.0000} & \textbf{0.8680±0.0000} & \textbf{0.9465±0.0000} \\
+				\midrule
+				\multicolumn{7}{c}{\textbf{BBCnews}} \\
+				tSVD-MSC & 0.7169±0.0000 & \underline{0.8709±0.0000} & 0.7423±0.0000 & 0.7986±0.0000 & 0.8727±0.0000 & 0.7360±0.0000 \\
+				RMSL & 0.3322±0.0006 & 0.0318±0.0000 & 0.0056±0.0000 & 0.3410±0.0007 & 0.2410±0.0000 & 0.6074±0.0283 \\
+				WTNNM & 0.7188±0.0000 & \underline{0.8709±0.0000} & 0.7425±0.0000 & 0.7987±0.0000 & 0.8727±0.0000 & 0.7363±0.0000 \\
+				MCLES & 0.7191±0.0171 & 0.6562±0.0177 & 0.5569±0.0458 & 0.6901±0.0185 & 0.5889±0.0283 & 0.8654±0.0029 \\
+				MDcR & \underline{0.9007±0.0000} & 0.8351±0.0000 & \underline{0.8595±0.0000} & \underline{0.8934±0.0000} & \underline{0.8832±0.0000} & \underline{0.9039±0.0000} \\
+				PLrSC & 0.3360±0.0024 & 0.0837±0.0017 & 0.0472±0.0007 & 0.2576±0.0004 & 0.2782±0.0004 & 0.2399±0.0005 \\
+				DMF-MVC & 0.3220±0.0000 & 0.0573±0.0000 & 0.0317±0.0000 & 0.2690±0.0000 & 0.2618±0.0000 & 0.2766±0.0000 \\
+				LeaSC & 0.3757±0.0000 & 0.0592±0.0000 & 0.0112±0.0000 & 0.3861±0.0000 & 0.2429±0.0000 & \textbf{0.9409±0.0000} \\
+				HRMC & \textbf{0.9688±0.0000} & \textbf{0.9064±0.0000} & \textbf{0.9231±0.0000} & \textbf{0.9412±0.0000} & \textbf{0.9505±0.0000} & \underline{0.9322±0.0000} \\
+				\midrule
+				\multicolumn{7}{c}{\textbf{MSRC}} \\
+				tSVD-MSC & 0.9619±0.0000 & 0.9381±0.0000 & 0.9195±0.0000 & 0.9307±0.0000 & 0.9287±0.0000 & 0.9327±0.0000 \\
+				RMSL & 0.5514±0.0029 & 0.4077±0.0021 & 0.2998±0.0019 & 0.3978±0.0014 & 0.3944±0.0014 & 0.4013±0.0014 \\
+				WTNNM & \underline{0.9810±0.0000} & \textbf{0.9650±0.0000} & \textbf{0.9562±0.0000} & \textbf{0.9623±0.0000} & \underline{0.9607±0.0000} & \textbf{0.9639±0.0000} \\
+				MCLES & 0.7133±0.0009 & 0.6828±0.0010 & 0.5508±0.0017 & 0.6181±0.0012 & 0.5733±0.0013 & 0.6708±0.0012 \\
+				MDcR & 0.7790±0.0000 & 0.6853±0.0001 & 0.6013±0.0001 & 0.6569±0.0001 & 0.6537±0.0001 & 0.6601±0.0001 \\
+				PLrSC & 0.5924±0.0037 & 0.4877±0.0025 & 0.3732±0.0032 & 0.4616±0.0024 & 0.4543±0.0024 & 0.4693±0.0024 \\
+				DMF-MVC & 0.5093±0.0000 & 0.3543±0.0000 & 0.2188±0.0000 & 0.3329±0.0000 & 0.3164±0.0000 & 0.3512±0.0000 \\
+				LeaSC & 0.7752±0.0000 & 0.6442±0.0000 & 0.5643±0.0000 & 0.6254±0.0000 & 0.6188±0.0000 & 0.6322±0.0000 \\
+				HRMC & \textbf{0.9810±0.0000} & \underline{0.9604±0.0000} & \underline{0.9558±0.0000} & \underline{0.9619±0.0000} & \textbf{0.9613±0.0000} & \underline{0.9626±0.0000} \\
+				\midrule
+				\multicolumn{7}{c}{\textbf{Webkb}} \\
+				tSVD-MSC & 0.7143±0.0000 & 0.4132±0.0000 & 0.4503±0.0000 & 0.6650±0.0000 & 0.6695±0.0000 & 0.6605±0.0000 \\
+				RMSL & 0.4655±0.0020 & 0.0373±0.0002 & 0.0151±0.0006 & 0.4936±0.0028 & 0.3922±0.0001 & \underline{0.6891±0.0267} \\
+				WTNNM & \underline{0.7192±0.0000} & \underline{0.4190±0.0000} & \underline{0.4564±0.0000} & \underline{0.6693±0.0000} & \underline{0.6720±0.0000} & 0.6667±0.0000 \\
+				MCLES & \multicolumn{6}{c}{—} \\
+				MDcR & 0.6695±0.0001 & 0.3289±0.0000 & 0.3746±0.0000 & 0.6026±0.0000 &  0.6499±0.0000 & 0.5617±0.0000 \\
+				PLrSC & 0.4567±0.0005 & 0.2078±0.0055 & 0.1444±0.0039 & 0.4284±0.0007 & 0.5133±0.0030 & 0.3709±0.0012 \\
+				DMF-MVC & \multicolumn{6}{c}{—} \\
+				LeaSC & 0.6744±0.0000 & 0.2595±0.0000 & 0.2891±0.0000 & 0.5979±0.0000 & 0.5412±0.0000 & 0.6679±0.0000 \\
+				\textbf{HRMC} & \textbf{0.7635±0.0001} & \textbf{0.4160±0.0000} & \textbf{0.4841±0.0000} & \textbf{0.6926±0.0000} & \textbf{0.6738±0.0000} & \textbf{0.7125±0.0000} \\
+				\bottomrule
+			\end{tabular}
+		}
+	\end{table}
+	\subsubsection{数据集}
+	$100Leaves_{1}$ 包含100个类别的1,600张图片。提取了三种特征，包括形状描述符、细尺度边缘和纹理直方图。
+	$MSRC_{2}$ 具有 210 个对象，共七个类别，包括汽车、树木、飞机、建筑物、自行车、奶牛和人脸。每个对象由三个视图描述。
+	$BBCnews_{2}$ 由 685 篇报道组成，包含商业、政治、体育、技术和娱乐。每篇报道有四个视图。
+	$Webkb{2}$ 由四个类别的 203 个网页组成，这些网页分为四类。每个网页由页面内容、超链接的锚文本和标题文本描述。
+	
+	\subsubsection{结果}
+	表 2 列出了所有算法的聚类性能。我们观察到，所提出的 HRMC 在所有情况下在 ACC、NMI、AR、F-score、精确率和召回率取得了最佳性能。详细分析如下：
+	
+	(1) 方法 tSVD-MSC、MCLES 和 WTNNM 仅考虑视图之间的一致性和每个视图的全局结构，而忽略了每个样本的局部非线性结构。虽然 DMF-MVC 和 LeaSC 可以学习丰富的层次化信息，但它们过分强调输入数据的局部信息和重构信息，从而忽略了每个视图的全局结构和多视图数据的高阶相关性。相比之下，所提出的 HRMC 充分探索了视图之间的一致性以及每个视图的局部非线性结构和全局相似性结构，从而获得了更高的聚类评估性能。
+	
+	(2) 尽管基于核的多视图聚类方法，如MDcR可以学习非线性子空间结构并获得原始数据的低维特征，但 MDcR 在 100Leaves、MSRC 和 Webkb 数据集上的聚类性能不令人满意。这是因为基于核函数的方法对核函数的选择过于严格，不合适的核可能导致聚类效果不佳。然而，所提出的 HRMC 使用深度自编码器自适应地学习输入数据内的非线性结构和潜在表示，从而表现优于基于核的方法。
+	
+	图 4 显示了在 MSRC 数据集上不同方法的可视化结果，其中不同颜色代表样本不同簇。我们观察到，图 4(c) (WTNNM) 和图 4(i) (我们的 HRMC) 的样本分布比其他基线具有更清晰的边界。进一步将我们的 HRMC 与图 4(c) 中的 WTNNM 进行比较，可以发现 图 4(i) 中 我们的 HRMC 在中获得的簇间距离更大。此外， 图 4(i) 中所提出的 HRMC 的聚类结果最接近图 4(j) 中的原始结果。视觉对比显示了所提出方法的优越性。
+	
+	
+	\section{结论}
+	
+	本节讨论了不同正则项的影响、参数的影响以及我们 HRMC 的数值收敛性。
+	\begin{figure}
+		\centering
+		\includegraphics[width=0.7\linewidth]{4}
+		\caption{MSRC 数据集上不同聚类方法的可视化}
+		\label{fig:4}
+	\end{figure}
+	\begin{table}[htbp]
+		\centering
+		\caption{HRMC 及其变体的聚类性能。}
+		\small
+		\setlength\tabcolsep{2pt}
+		\renewcommand\arraystretch{0.8}
+		\setlength\tabcolsep{3.2pt}
+		\begin{tabular}{lcccccc}
+			\toprule
+			方法 & ACC & NMI & AR & F-score & Precision & Recall \\
+			\midrule
+			HRMC w/o nonlinear term & 0.2813 & 0.0075 & 0.0026 & 0.2769 & 0.2508 & 0.3092 \\
+			HRMC w/o global structure & 0.2512 & 0.0074 & 0.0020 & 0.3982 & 0.2491 & \underline{0.9925} \\
+			HRMC w/o high-order correlation & 0.9587 & 0.8895 & 0.8965 & 0.9224 & 0.9185 & 0.9264 \\
+			\textbf{HRMC} & \textbf{1.0000} & \textbf{1.0000} & \textbf{1.0000} & \textbf{1.0000} & \textbf{1.0000} & \textbf{1.0000} \\
+			\bottomrule
+		\end{tabular}
+	\end{table}
+
+	\subsection{消融实验}
+	
+	在所提出的方法中，自编码器用于重构视图特有的局部信息，自表达项用于保持视图特有的全局结构，而低秩张量约束专注于探索视图之间的高阶相关性。我们通过我们 HRMC 不同变体评估每个项的效果：HRMC without (w/o) nonlinear term、HRMC w/o global structure 以及 HRMC w/o high-order correlation term。
+	
+	表3列出了不同方法在模拟多视图数据（第5.2.1节）上的聚类性能。
+	我们从表3观察到，尽管其变体 w/o high-order correlation term 具有第二好的性能，其他两个变体性能较差，但所提出的HRMC仍实现了最佳聚类性能。这些结果表明，视图特有的局部非线性结构和全局结构先验在提升聚类性能方面都起着重要作用。
+	
+	图5展示了聚类性能的可视化。结果显示，所提出的 HRMC 在没有非线性变化或全局结构的情况下几乎无法对模拟多视图数据进行聚类。在加入低秩张量约束（即高阶相关性）的情况下，性能进一步提升。这表明这三个项是相辅相成并相互增强的。
+	\begin{figure}
+		\centering
+		\includegraphics[width=0.7\linewidth]{5}
+		\caption{每个术语对HRMC数据聚类的影响。}
+		\label{fig:5}
+	\end{figure}
+	
+	\subsection{参数分析}
+	
+	所提出的方法包含四个参数 $\lambda_1, \lambda_2, \lambda_3$ 和 $\beta$。在本部分中，我们研究不同参数对所提出方法的影响。以 Webkb 数据集为例，图6 绘制了关于 $\lambda_1, \lambda_2, \lambda_3$ 和 $\beta$ 的 ACC 和 NMI 曲线。我们观察到，我们的 HRMC 在参数 $\lambda_2$ 和 $\beta$ 变化时保持稳定。当 $\lambda_2$ 和 $\beta$ 分别在 $[1, 10]$ 和 $[0.0001, 2]$ 范围内变化时，所提出的 HRMC 可以取得理想的性能。此外，我们观察到所提出的方法对参数 $\lambda_1$ 和 $\lambda_3$ 敏感。因此，我们根据经验设置 $\lambda_2 = 1, \beta = 0.0001$，并在 $[0.001, 0.1]$ 范围内以 $0.004$ 为间隔调节 $\lambda_1$ 和 $\lambda_3$。
+	\begin{figure}[htbp]
+		\centering
+		% 图6 再压 20%
+		\includegraphics[width=0.55\linewidth]{6}
+		\caption{$\lambda_1, \lambda_2, \lambda_3$ 和 $\beta$ 对 Wekbkd 数据集的影响。}
+		\label{fig:6}
+		\vspace{-1.5ex}          % 图间垂直间距压缩
+		% 图7 同样宽度
+		\includegraphics[width=0.55\linewidth]{7}
+		\caption{相对于迭代次数的相对误差曲线。}
+		\label{fig:7}
+	\end{figure}
+	
+	\subsection{收敛性分析}
+	
+	我们以 BBCnews 和 Webkb 数据集为例，并绘制相对误差曲线，如图7所示。我们观察到相对误差曲线（相对于迭代次数相比）迅速降至零，这表明所提出的算法在数值上实现了收敛。
+
+	
+\end{document}

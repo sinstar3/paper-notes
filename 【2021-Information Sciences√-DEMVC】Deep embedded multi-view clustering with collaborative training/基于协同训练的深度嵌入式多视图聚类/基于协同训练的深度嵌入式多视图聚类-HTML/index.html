@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>基于协同训练的深度嵌入式多视图聚类</title>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="katex/katex.min.css">
+<style>
+.content{min-width:0;overflow-wrap:anywhere}
+.content img{max-width:100%;height:auto}
+.content .table-scroll{max-width:100%;overflow-x:auto}
+.content .katex-display{max-width:100%;overflow-x:auto;overflow-y:hidden;padding-bottom:.25em}
+.content h2{scroll-margin-top:54px}
+</style>
+<script defer src="katex/katex.min.js"></script>
+<script defer src="katex/contrib/auto-render.min.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  renderMathInElement(document.querySelector('main'), {
+    delimiters: [{left:'$$',right:'$$',display:true},{left:'\\(',right:'\\)',display:false}],
+    throwOnError: false
+  });
+  const button = document.getElementById('navtoggle');
+  const sidebar = document.getElementById('sidebar');
+  function setOpen(open) {
+    sidebar.classList.toggle('open',open);
+    button.setAttribute('aria-expanded',String(open));
+  }
+  button.addEventListener('click',()=>setOpen(!sidebar.classList.contains('open')));
+  sidebar.querySelectorAll('a').forEach(link=>link.addEventListener('click',()=>setOpen(false)));
+  document.addEventListener('keydown',event=>{if(event.key==='Escape')setOpen(false)});
+});
+</script>
+</head>
+<body>
+<button id="navtoggle" aria-controls="sidebar" aria-expanded="false">☰ 目录</button>
+<nav id="sidebar" aria-label="文章目录"><div class="brand">论文阅读笔记</div><ul><li><a href="#一-主要研究内容">一、主要研究内容</a></li><li><a href="#二-主要贡献">二、主要贡献</a></li><li><a href="#三-主要动机">三、主要动机</a></li><li><a href="#四-具体算法">四、具体算法</a></li><li><a href="#五-实验与结果分析">五、实验与结果分析</a></li><li><a href="#六-总结">六、总结</a></li><li><a href="#来源">来源</a></li></ul></nav>
+<main class="content"><h1>基于协同训练的深度嵌入式多视图聚类</h1>
+<h2 id="一-主要研究内容">一、主要研究内容</h2>
+<p>多视图聚类的核心是同时利用多个视图之间的<strong>共识信息</strong>（一致的类结构）与<strong>互补信息</strong>（各视图独有的线索）。已有方法大致分两类：基于子空间/谱聚类的多视图方法（如 DiMSC、LMSC）计算与空间复杂度高，难以处理大规模样本；深度单视图聚类方法（如 DEC、IDEC）表示能力强但只处理单视图，无法利用跨视图信息。本文提出 <strong>DEMVC（Deep Embedded Multi-view Clustering with Collaborative Training）</strong>：为每个视图配一个深度自编码器学习低维嵌入，再设计一个<strong>协同训练</strong>（collaborative training）机制——各视图轮流充当&quot;参照视图&quot;（referred view），把自己推断出的辅助目标分布共享给所有视图，引导它们协同学习，从而同时遵循多视图聚类的共识原则与互补原则。此外，作者提出一种<strong>簇中心初始化的一致性策略</strong>，在训练开始时用同一个参照视图的 k-means 中心统一初始化所有视图的簇中心。</p>
+<p>数据流是：每个视图 \(x^v\) → 编码器 \(f_{\Theta^v}\) 得到嵌入 \(z^v\) → 一方面经解码器 \(g_{\Omega^v}\) 重建 \(\hat x^v\)（重建损失），另一方面按 Student-t 核计算软分配 \(Q^v\)；当前参照视图由 \(Q^r\) 计算辅助目标 \(P^r\) 并共享给所有视图，各视图的聚类损失统一为 \({\rm KL}(P^r\|Q^v)\)；预训练后轮流切换参照视图进行端到端微调。输出是各视图软分配的平均值 \(s_i=\arg\max_j\frac1V\sum_v q_{ij}^v\)。作者在四个数据集上与 6 个多视图方法、6 个单视图深度聚类方法对比，并做模块消融，验证协同训练与一致性策略的有效性；复杂度为 \(O(N)\)，可扩展到大规模。</p>
+<h2 id="二-主要贡献">二、主要贡献</h2>
+<ol>
+<li>
+<p><strong>提出深度嵌入式多视图聚类框架 DEMVC</strong>（§3.1、算法 1）。用一组共享结构的卷积自编码器为每个视图学习嵌入，重建损失 \(L_r\) 保留表示能力，聚类损失 \(L_c\) 驱动类结构形成，总损失 \(L=\sum_v L_r^v+\gamma\sum_v L_c^v\)（式(3)，\(\gamma=0.1\)）。作用是兼顾表示学习与聚类；依据是式(1)–(4)、图 3 的框架。</p>
+</li>
+<li>
+<p><strong>设计协同训练机制</strong>（§3.2，式(8)(9)）。关键创新是把参考视图的辅助目标分布 \(P^r\) 共享给全部视图：\(L_c^v={\rm KL}(P^r\|Q^v)\)，并让各视图轮流充当参照视图，使&quot;每个视图都能引导其它视图，反过来也被引导&quot;。作用是把共识原则（共享目标）与互补原则（各视图独立嵌入与中心）结合起来；依据是式(8)(9)、图 2、图 6(a)(b) 消融（协同训练持续优于各视图独立跑 IDEC）。</p>
+</li>
+<li>
+<p><strong>提出簇中心初始化的一致性策略</strong>（§3.3，式(12)(13)）。第一参照视图 \(V_s\) 的 k-means 中心 \(c_j^{V_s}\) 统一初始化所有视图的簇中心 \(\mu_j^v\)。作用是让各视图一开始就在同一坐标系里接受参照视图的指导，避免各自为政；依据是式(12)(13)、表 3（Coo+SetC 明显优于 Coo）。注意中心仅在初始化阶段共享，微调阶段各视图独立学习中心、仅辅助目标共享。</p>
+</li>
+<li>
+<p><strong>给出软分配平均的最终聚类判据</strong>（式(10)(11)）。单视图判据 \(s_i^v=\arg\max_j q_{ij}^v\)，最终 \(s_i=\arg\max_j\frac1V\sum_v q_{ij}^v\)。作用是对多个视图的软分配取平均，纠正部分误判，使 DEMVC 略优于单视图版本（DEMVC-V1/V2）；依据是 §5.1 对表 1 的分析。</p>
+</li>
+<li>
+<p><strong>系统实验与机制验证</strong>（§4–5）。表 1、表 2 给出与 12 个基线的对比，表 3 给出模块消融，图 2、图 4、图 5、图 6 给出机制与训练过程可视化，构成&quot;方法—机制—性能&quot;证据链；\(O(N)\) 复杂度支持大规模数据。</p>
+</li>
+</ol>
+<h2 id="三-主要动机">三、主要动机</h2>
+<p><strong>已有机制</strong>：多视图子空间聚类（DiMSC、LMSC 等）与多视图谱聚类通过图/子空间结构挖掘共识，但计算与空间复杂度高，难以处理 70,000 量级样本；深度嵌入式聚类（DEC、IDEC 等）用自编码器学习表示并取得强性能，但仅面向单视图，忽视跨视图的共识与互补信息。</p>
+<p><strong>具体局限</strong>：（1）多视图方法复杂度高，无法扩展到大规模数据（表 1 中 DiMSC、LMSC、COMIC 在 NoisyMnist-RotatingMnist 上因复杂度过高未给出结果）；（2）单视图深度聚类不能利用多视图信息；（3）即便做多视图深度聚类，若各视图独立训练、缺乏统一的指导信号，也会各自收敛到不一致的簇结构，违背共识原则。</p>
+<p><strong>由此产生的设计选择</strong>：在深度嵌入式框架内，用<strong>协同训练</strong>把参照视图的辅助目标分布作为统一信号共享给所有视图（共识），同时保留各视图独立的嵌入与簇中心（互补），并用<strong>中心初始化一致性</strong>让各视图从同一坐标系起步。这就是 DEMVC 的核心（§3、图 2、图 3）。</p>
+<h2 id="四-具体算法">四、具体算法</h2>
+<p><strong>输入</strong>：多视图数据集 \(\{x_i^v\}\)（\(v=1..V\)，\(i=1..N\)），簇数 \(K\)，权衡系数 \(\gamma=0.1\)。
+<strong>输出</strong>：多视图聚类结果 \(s_i\) 与重建样本 \(\hat x^v\)。</p>
+<h3 id="1-模型">1 模型</h3>
+<h4 id="1-1-核心符号">1.1 核心符号</h4>
+<div class="table-scroll"><table>
+<thead>
+<tr>
+<th>符号</th>
+<th>含义</th>
+<th>维度/说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>\(x_i^v\)</td>
+<td>第 \(v\) 视图第 \(i\) 个样本</td>
+<td>\(d_v\) 维</td>
+</tr>
+<tr>
+<td>\(z_i^v=f_{\Theta^v}(x_i^v)\)</td>
+<td>第 \(v\) 视图编码器输出的嵌入</td>
+<td>10 维（嵌入式全连接层 \(Fc_{10}\)）</td>
+</tr>
+<tr>
+<td>\(\hat x_i^v=g_{\Omega^v}(z_i^v)\)</td>
+<td>第 \(v\) 视图解码器重建</td>
+<td>与 \(x_i^v\) 同维</td>
+</tr>
+<tr>
+<td>\(Q^v=(q_{ij}^v)\)</td>
+<td>第 \(v\) 视图软分配分布</td>
+<td>Student-t 核，式(6)</td>
+</tr>
+<tr>
+<td>\(P^v=(p_{ij}^v)\)</td>
+<td>第 \(v\) 视图辅助目标分布</td>
+<td>由 \(Q^v\) 锐化，式(7)</td>
+</tr>
+<tr>
+<td>\(P^r\)</td>
+<td>当前参照视图的辅助目标分布</td>
+<td>共享给所有视图，式(8)(9)</td>
+</tr>
+<tr>
+<td>\(\mu_j^v\)</td>
+<td>第 \(v\) 视图第 \(j\) 个簇中心</td>
+<td>10 维</td>
+</tr>
+<tr>
+<td>\(\gamma\)</td>
+<td>聚类损失权重</td>
+<td>0.1</td>
+</tr>
+</tbody>
+</table></div>
+<h4 id="1-2-损失与推断">1.2 损失与推断</h4>
+<p><strong>重建损失</strong>（式(4)）：\(L_r^v=\frac1N\sum_{i=1}^{N}\|x_i^v-g_{\Omega^v}(f_{\Theta^v}(x_i^v))\|^2\)。</p>
+<p><strong>软分配 \(Q^v\)</strong>（式(6)）：用 Student-t 分布度量嵌入 \(z_i^v\) 与簇中心 \(\mu_j^v\) 的相似度并归一化，
+$$q_{ij}^v=\frac{\big(1+\|z_i^v-\mu_j^v\|^2\big)^{-1}}{\sum_{j&#x27;}\big(1+\|z_i^v-\mu_{j&#x27;}^v\|^2\big)^{-1}}.$$</p>
+<p><strong>辅助目标 \(P^v\)</strong>（式(7)）：先按样本归一化的 \(q_{ij}^v\) 平方再按簇归一，
+$$p_{ij}^v=\frac{(q_{ij}^v)^2/\sum_i q_{ij}^v}{\sum_{j&#x27;}(q_{ij&#x27;}^v)^2/\sum_i q_{ij&#x27;}^v}.$$</p>
+<p><strong>协同训练损失</strong>（式(8)(9)）：设当前参照视图为 \(V_r\)，其辅助目标 \(P^r\) 被所有视图共享，
+$$L_c^v={\rm KL}(P^r\|Q^v)=\sum_i\sum_j p_{ij}^r\log\frac{p_{ij}^r}{q_{ij}^v},$$
+$$L=\sum_{v=1}^{V}\frac1N\sum_i\|x_i^v-\hat x_i^v\|^2+\gamma\sum_{v=1}^{V}{\rm KL}(P^r\|Q^v).$$
+各视图轮流作为 \(V_r\)，使每个视图既引导别人又被别人引导；重建项始终保留以防止表示坍缩。</p>
+<p><strong>中心初始化一致性</strong>（式(12)(13)）：第一参照视图 \(V_s\) 上跑 k-means，\(\min\sum_i\sum_j\|z_i^{V_s}-c_j^{V_s}\|^2\)，然后令 \(\mu_j^v=c_j^{V_s},\ \forall v\)。仅初始化阶段共享，微调阶段各视图中心独立学习、仅 \(P^r\) 共享。</p>
+<p><strong>最终聚类</strong>（式(10)(11)）：\(s_i^v=\arg\max_j q_{ij}^v\)，\(s_i=\arg\max_j\frac1V\sum_v q_{ij}^v\)。</p>
+<h3 id="2-求解步骤-算法-1">2 求解步骤（算法 1）</h3>
+<ol>
+<li><strong>初始化阶段</strong>：对每个视图用式(4) 预训练深度自编码器；用式(13) 以第一参照视图的 k-means 中心初始化所有视图簇中心。</li>
+<li><strong>微调阶段</strong>：循环直至最大迭代：对每个视图 \(V_r\in\{1,\ldots,V\}\) 轮流作参照视图——按式(6) 计算各视图 \(Q^v\)，按式(7) 计算参照视图 \(P^r\)，按式(9) 端到端微调<strong>所有</strong>自编码器。</li>
+<li><strong>输出</strong>：由式(11) 得聚类结果 \(s\)，由式(2) 得重建样本 \(\hat x^v\)。</li>
+</ol>
+<p><strong>复杂度</strong>：时间与空间复杂度与 IDEC 同阶，均为 \(O(N)\) 线性，可处理大规模聚类。</p>
+<h2 id="五-实验与结果分析">五、实验与结果分析</h2>
+<h3 id="5-1-实验设置">5.1 实验设置</h3>
+<p><strong>数据集</strong>（§4.1）：NoisyMnist-RotatingMnist（70,000 样本，2 视图：MNIST 原图加噪 + 随机旋转 ±π/4）；Mnist-USPS（2 视图，各 5,000，每类 500）；Fashion-10K（10,000，28×28，2/3 视图，同类别不同个体）；Mnist-10K（10,000，2/3 视图）。输入特征缩放到 [0,1]。</p>
+<p><strong>对比方法</strong>：多视图 DCCA、DCCAE、DiMSC、LMSC、BMVC、COMIC；单视图深度聚类 DEC、IDEC、DEC-DA、DCN、\(k\)-SCN、NCSC。<strong>实现</strong>（§4.3）：统一卷积自编码器，编码器 Input→Conv32⁵→Conv64⁵→Conv128³→\(Fc_{10}\)，卷积核 5-5-3、stride 2、通道 32-64-128，嵌入维 10，对称解码器，除输入/嵌入/输出/聚类层外均用 ReLU，Adam（Keras），每视图预训练 500 epoch，微调时每个参照视图引导 200 batches，batch 256，微调迭代 20,000。<strong>指标</strong>：ARI、ACC、NMI，5 次独立运行取均值（引自文献的值除外）。</p>
+<p><img src="note_images/table1.png" alt="表 1 · 多视图聚类算法对比（完整表头 ACC/NMI，Noisy-Rotating 与 Mnist-USPS）" /></p>
+<p><em>表 1（原文 Table 1）：多视图聚类算法对比。<code>*</code> 取自 [11]，<code>†</code> 取自 [10]，<code>--</code> 表示复杂度过高未报告。</em></p>
+<p><img src="note_images/table2.png" alt="表 2 · 单视图深度聚类算法对比（完整表头 ACC/NMI，Mnist-10K 与 Fashion-10K）" /></p>
+<p><em>表 2（原文 Table 2）：单视图深度聚类算法对比。<code>‡</code> 取自 [39]。</em></p>
+<h3 id="5-2-与现有方法的对比">5.2 与现有方法的对比</h3>
+<p>表 1 显示，在多视图方法对比中 DEMVC 全面最优：Noisy-Rotating 上 ACC 99.87 / NMI 99.53（DEMVC-V1 为 99.51/98.37，V2 为 99.08/97.16），Mnist-USPS 上 99.83/99.49（V1 99.71/99.24，V2 99.81/99.35）。相比之下 DCCA 为 97.00/92.00（Noisy）、DCCAE 97.50/93.40、BMVC 85.61/81.48，COMIC+SC 在 Mnist-USPS 上 97.44/94.83。DEMVC 略优于单视图版本，说明多视图软分配取平均能纠正部分误判；而 DiMSC、LMSC、COMIC 因复杂度过高无法处理 70,000 样本，凸显 \(O(N)\) 框架的可扩展性。</p>
+<p>表 2 显示，与单视图深度聚类相比，两视图 DEMVC 全面占优：Mnist-10K 上 99.87/99.60，Fashion-10K 上 84.75/87.14，远高于 DEC（83.41/79.22、56.70/61.29）、IDEC（84.25/82.77、57.43/61.55）与 NCSC（94.09/86.12、72.14/68.60）。三视图 DEMVC 在 Mnist-10K 上进一步提升到 99.99/99.96；但在 Fashion-10K 上 ACC 由 84.75 降到 78.99、NMI 升到 90.88——三视图在 ACC 上不如两视图的这一现象作者归因于视图构造的随机性，此处如实记录原文数值。</p>
+<h3 id="5-3-可视化分析-图-2-图-4-图-5">5.3 可视化分析（图 2、图 4、图 5）</h3>
+<p>图 2 说明协同训练使各视图的簇结构在坐标空间中逐步对齐。图 4（重建结果）显示解码器能去除噪声、旋转与冗余，甚至补全数字&quot;6&quot;的空心缺失部分；在 Fashion-10K 上重建聚焦物体轮廓而非 logo/图案，与&quot;服饰相似性主要体现在外观与形状&quot;一致。图 5 的 t-SNE 显示同类点高度聚集、不同类分离良好；Fashion-10K 的 pullover/coat/shirt 因 28×28 下外观相似而部分重叠，作者指出这类细粒度类别可能需要半监督信息进一步区分。这些可视化说明重建与嵌入表示的有效性。</p>
+<h3 id="5-4-模块分析-图-6-表-3">5.4 模块分析（图 6、表 3）</h3>
+<p><img src="note_images/table3.png" alt="表 3 · DEMVC 不同模块的影响（ACC/NMI/ARI，四个数据集）" /></p>
+<p><em>表 3（原文 Table 3）：DEMVC 各模块影响，“2views”表示为相应数据集构造两个视图。</em></p>
+<p>作者定义三个变体：IDEC-V1/V2（在第一/第二视图上独立跑 IDEC）、Coo（协同训练但不含中心初始化一致性）、Coo+SetC（含一致性策略）。图 6(a)(b) 显示协同训练使各视图聚类性能交替提升，整体显著优于独立 IDEC；图 6(c)(d) 显示 Coo+SetC 明显优于 Coo，验证一致性策略的作用。</p>
+<p>表 3 给出定量证据：在 Noisy-Rotating 上，IDEC-V1 为 88.91/83.54/79.67、IDEC-V2 为 59.22/60.81/44.05，Coo-V1 为 88.53/93.46/86.51，Coo+SetC-V1 为 99.51/98.37/98.92，完整 DEMVC 达 99.87/99.53/99.71；在 Mnist-USPS、Mnist-10K、Fashion-10K 上 DEMVC 同样最优（分别 99.83/99.49/99.63、99.87/99.60/99.70、84.75/87.14/78.80）。结论：<strong>协同训练与中心初始化一致性策略都是必要且有效的</strong>。表 3 还显示 Coo（无一致性）下非参照视图的 NMI 偏低，因为参照视图中心起初未必能代表其它视图，但随训练所有视图协同提升。</p>
+<h2 id="六-总结">六、总结</h2>
+<ol>
+<li><strong>问题—方法—输出链条</strong>：多视图聚类需要兼顾共识与互补，而现有方法要么复杂度高、要么只用单视图 → DEMVC 用深度自编码器学嵌入、协同训练共享参照视图辅助目标、中心初始化一致性策略对齐起点 → 输出多视图软分配平均的聚类结果。</li>
+<li><strong>主要性能结论</strong>：表 1 显示 DEMVC 在多视图对比中全面最优（Noisy-Rotating 99.87/99.53、Mnist-USPS 99.83/99.49）；表 2 显示两视图 DEMVC 优于所有单视图深度方法（Mnist-10K 99.87/99.60、Fashion-10K 84.75/87.14）。</li>
+<li><strong>组件结论</strong>：消融（表 3、图 6）表明协同训练显著优于独立 IDEC（Noisy 上 IDEC-V1 88.91 → Coo+SetC-V1 99.51 → DEMVC 99.87 ACC），一致性策略进一步带来提升；最终软分配平均略优于单视图版本。</li>
+<li><strong>成本结论</strong>：时间与空间复杂度为 \(O(N)\)，与 IDEC 同阶，可扩展到大规模数据（结论 §6）。</li>
+<li><strong>范围与保留</strong>：Fashion-10K 三视图 ACC（78.99）低于两视图（84.75），且 pullover/coat/shirt 存在重叠，作者认为细粒度类别可能需要半监督信息；图 2、图 4–6 因当前模型无视觉输入未逐张肉眼核对，依据正文、图注与自动抽取坐标确认。</li>
+</ol>
+<h2 id="来源">来源</h2>
+<p>Jie Xu, Yazhou Ren, Guofeng Li, Lili Pan, Ce Zhu, and Zenglin Xu. Deep embedded multi-view clustering with collaborative training. <em>Information Sciences</em>, 573:279–290, 2021. DOI: 10.1016/j.ins.2020.12.073.</p>
+
+</main>
+</body>
+</html>

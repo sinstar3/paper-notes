@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>锚点简化计算：一种极简的部分多视图聚类方法</title>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="katex/katex.min.css">
+<style>
+.content{min-width:0;overflow-wrap:anywhere}
+.content img{max-width:100%;height:auto}
+.content .table-scroll{max-width:100%;overflow-x:auto}
+.content .katex-display{max-width:100%;overflow-x:auto;overflow-y:hidden;padding-bottom:.25em}
+.content h2{scroll-margin-top:54px}
+</style>
+<script defer src="katex/katex.min.js"></script>
+<script defer src="katex/contrib/auto-render.min.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  renderMathInElement(document.querySelector('main'), {
+    delimiters: [{left:'$$',right:'$$',display:true},{left:'\\(',right:'\\)',display:false}],
+    throwOnError: false
+  });
+  const button = document.getElementById('navtoggle');
+  const sidebar = document.getElementById('sidebar');
+  function setOpen(open) {
+    sidebar.classList.toggle('open',open);
+    button.setAttribute('aria-expanded',String(open));
+  }
+  button.addEventListener('click',()=>setOpen(!sidebar.classList.contains('open')));
+  sidebar.querySelectorAll('a').forEach(link=>link.addEventListener('click',()=>setOpen(false)));
+  document.addEventListener('keydown',event=>{if(event.key==='Escape')setOpen(false)});
+});
+</script>
+</head>
+<body>
+<button id="navtoggle" aria-controls="sidebar" aria-expanded="false">☰ 目录</button>
+<nav id="sidebar" aria-label="文章目录"><div class="brand">论文阅读笔记</div><ul><li><a href="#一-主要研究内容">一、主要研究内容</a></li><li><a href="#二-主要贡献">二、主要贡献</a></li><li><a href="#三-主要动机">三、主要动机</a></li><li><a href="#四-具体算法">四、具体算法</a></li><li><a href="#五-实验与结果分析">五、实验与结果分析</a></li><li><a href="#六-总结">六、总结</a></li><li><a href="#来源">来源</a></li></ul></nav>
+<main class="content"><h1>锚点简化计算：一种极简的部分多视图聚类方法</h1>
+<h2 id="一-主要研究内容">一、主要研究内容</h2>
+<p>这篇论文解决<strong>部分多视图聚类中的样本—样本相似度难以直接估计</strong>问题：当样本只在某些视图可观测时，两个没有共同视图的样本之间无法直接计算距离，传统的先补全缺失视图再聚类会把补全误差带入相似度，而直接构造 \(N\times N\) 稠密图又会带来规模开销。算法需要从残缺观测中构造一个覆盖全部样本的相似度矩阵，并据此给出统一划分。论文指出已有矩阵分解类方法的三处局限。其一，<strong>多数方法依赖非负矩阵分解学习公共隐空间</strong>，要求特征非负，合成数据、USPS-MNIST、Digit 等含负值特征的数据必须先缩放到 \([0,1]\) 才能运行。其二，<strong>补全与迭代求解带来额外误差与计算开销</strong>，缺失值填充的偏差会传播到后续聚类。其三，<strong>多数方法只支持双视图</strong>，难以推广到两个以上视图的部分多视图场景。</p>
+<p>论文提出<strong>基于锚点的极简部分多视图聚类（APMC）</strong>。首先选取所有视图共享的公共样本作为锚点，用高斯核构造样本—锚点的截断相似度 \(\boldsymbol{Z}\)，把只出现在互不重叠视图中的样本通过共享锚点连接起来。其次，把各视图的样本—锚相似度与跨视图相似度一次性融合，得到全局统一相似度 \(\boldsymbol{S}=\boldsymbol{Z}\boldsymbol{\Lambda}^{-1}\boldsymbol{Z}^T\)；该矩阵非负、稀疏、低秩且为双随机矩阵。最后利用 \(\boldsymbol{S}\) 的双随机性质把拉普拉斯矩阵化简为 \(\boldsymbol{L}=\boldsymbol{I}-\boldsymbol{S}\)，并在 \(l\times l\) 的小矩阵 \(\boldsymbol{R}=\boldsymbol{\Lambda}^{-1/2}\boldsymbol{Z}^T\boldsymbol{Z}\boldsymbol{\Lambda}^{-1/2}\) 上做特征分解得到低维嵌入，再执行 \(k\) 均值聚类。<strong>整个过程没有迭代</strong>，论文报告在五个基准数据集上优于多种主流方法，并通过图 3、表 1 与图 4 给出结果。</p>
+<p><a href="1.png"><img src="1.png" alt="图 1 · 基于锚点的相似度重构流程" /></a></p>
+<p><em>图 1（原文 Fig. 1）：APMC 中基于锚点的相似度重构流程——由两视图样本选出公共锚点，构造样本—锚相似度并用权重矩阵 \(\boldsymbol{W}^{(1)}\)、\(\boldsymbol{W}^{(2)}\) 融合视图内与跨视图相似度。</em></p>
+<h2 id="二-主要贡献">二、主要贡献</h2>
+<ol>
+<li><strong>高斯核样本—锚截断相似度。</strong> 选取两视图公共样本作为锚点，锚点数 \(l=n_c\)，样本只连接距离最近的 \(m\ll l\) 个锚点，相似度由高斯核 \(K_\sigma(\boldsymbol{x},\boldsymbol{u})=\exp(-\mathcal{D}^2(\boldsymbol{x},\boldsymbol{u})/\sigma^2)\) 构造并逐行归一化（第 3.3 节、式 (1) 前的定义）。这一步把非线性关系引入相似度，使含负值特征的数据无需缩放即可处理，同时稀疏的 \(\boldsymbol{Z}\in\mathbb{R}^{N\times l}\) 每行只有 \(m\) 个非零元素。</li>
+<li><strong>一步融合视图内与跨视图相似度。</strong> 利用权重矩阵 \(\boldsymbol{W}^{(1)}\)、\(\boldsymbol{W}^{(2)}\) 把公共样本与单视图样本的相似度按不同权重拼接，一次性得到统一相似度矩阵，无需迭代更新（第 3.3 节）。论文强调 \(\boldsymbol{S}\) 同时满足非负、稀疏低秩、双随机三条性质，使图拉普拉斯矩阵变为 \(\boldsymbol{L}=\boldsymbol{I}-\boldsymbol{S}\)。</li>
+<li><strong>避免大矩阵特征分解的求解路径。</strong> 由 \(\boldsymbol{S}\) 的双随机性推导 \(\operatorname{diag}(\boldsymbol{S}\boldsymbol{1})=\boldsymbol{I}\)，把谱聚类目标式 (2) 化为式 (4) 的最大化问题；再对 \(l\times l\) 小矩阵 \(\boldsymbol{R}=\boldsymbol{A}^T\boldsymbol{A}\) 做特征分解得到 \(\boldsymbol{F}=\boldsymbol{Z}\boldsymbol{\Lambda}^{-1/2}\boldsymbol{B}\boldsymbol{\Theta}^{-1/2}\)（第 3.4 节）。论文将复杂度从直接分解 \(\boldsymbol{L}\) 的 \(O(N^3)\) 降至 \(O(l^3)\)，且算法整体无迭代。</li>
+<li><strong>多视图扩展与实验验证。</strong> 通过分治策略把三视图任务拆成三组双视图子任务，对齐后加权融合（第 4 节、图 2）。在五个数据集上对比多种方法，表 1 中 3Sources 三视图场景下 APMC 的 ACC/NMI 达到 \(80.31\pm1.47/68.12\pm0.65\)，优于所有对比算法；图 4 显示算法对唯一超参数 \(m\) 不敏感。</li>
+</ol>
+<h2 id="三-主要动机">三、主要动机</h2>
+<ol>
+<li><strong>公共样本是连接非重叠视图的天然桥梁。</strong> 样本在某些视图缺失时，它与仅属于其他视图的样本之间没有直接距离。论文指出部分多视图数据的两条关键特性：共享样本可桥接仅拥有互不重叠视图的样本，且缺失样本本身仍携带对聚类有用的信息、不应直接丢弃（第 3.2 节）。作者据此选择公共样本作为锚点，在锚点上构造跨视图连接。</li>
+<li><strong>矩阵分解类方法的非负约束与迭代负担。</strong> 已有 PVC、MIC、DAIMC 等方法基于非负矩阵分解学习隐空间，需要特征非负，对负值数据必须预处理；且多采用迭代优化，引入填充误差与额外开销（第 1 节、第 5.3 节）。作者转而用核相似度直接刻画非线性关系，并以一次性的锚点相似度重构与谱聚类替代迭代。</li>
+<li><strong>直接对大拉普拉斯矩阵特征分解不可扩展。</strong> 谱聚类若直接分解 \(N\) 阶拉普拉斯矩阵，复杂度为 \(O(N^3)\)。论文发现 \(\boldsymbol{S}\) 双随机使度矩阵退化为单位阵，从而可把问题转为对 \(l\times l\) 小矩阵 \(\boldsymbol{R}\) 的特征分解，在保留谱聚类框架的同时大幅降低开销（第 3.4 节注 1、注 2）。</li>
+</ol>
+<h2 id="四-具体算法">四、具体算法</h2>
+<p><strong>输入</strong>：部分双视图数据 \(\{\boldsymbol{X}^{(1,2)},\boldsymbol{X}^{(1)},\boldsymbol{X}^{(2)}\}\)，其中 \(\boldsymbol{X}^{(1,2)}\in\mathbb{R}^{n_c\times(d_1+d_2)}\) 为两视图共有样本，\(\boldsymbol{X}^{(1)}\in\mathbb{R}^{n_1\times d_1}\)、\(\boldsymbol{X}^{(2)}\in\mathbb{R}^{n_2\times d_2}\) 为单视图样本；聚类簇数 \(K\)；近邻锚点数量 \(m\)。总样本数 \(N=n_c+n_1+n_2\)。</p>
+<p><strong>输出</strong>：全部 \(N\) 个样本的聚类标签。</p>
+<h3 id="1-模型">1 模型</h3>
+<h4 id="1-1-核心符号">1.1 核心符号</h4>
+<div class="table-scroll"><table>
+<thead>
+<tr>
+<th>符号</th>
+<th>含义与维度</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>\(N,K\)</td>
+<td>总样本数、聚类簇数</td>
+</tr>
+<tr>
+<td>\(n_c,n_v\)</td>
+<td>共有样本数、仅属于视图 \(v\) 的样本数</td>
+</tr>
+<tr>
+<td>\(d_v\)</td>
+<td>第 \(v\) 个视图的特征维度</td>
+</tr>
+<tr>
+<td>\(\boldsymbol{X}^{(1,2)},\boldsymbol{X}^{(1)},\boldsymbol{X}^{(2)}\)</td>
+<td>两视图共有、仅视图 1、仅视图 2 的样本特征矩阵</td>
+</tr>
+<tr>
+<td>\(\boldsymbol{Z}^{(v)}\)</td>
+<td>视图 \(v\) 的样本—锚截断相似度，\(\boldsymbol{Z}^{(v)}\in\mathbb{R}^{(n_c+n_v)\times l}\)</td>
+</tr>
+<tr>
+<td>\(\boldsymbol{Z}\)</td>
+<td>全部样本—锚相似度，\(\boldsymbol{Z}\in\mathbb{R}^{N\times l}\)</td>
+</tr>
+<tr>
+<td>\(l\)</td>
+<td>锚点数，取共有样本数 \(l=n_c\)</td>
+</tr>
+<tr>
+<td>\(m\)</td>
+<td>每个样本保留的最近锚点数</td>
+</tr>
+<tr>
+<td>\(\boldsymbol{W}^{(v)}\)</td>
+<td>跨视图融合权重矩阵</td>
+</tr>
+<tr>
+<td>\(\boldsymbol{\Lambda}\)</td>
+<td>对角锚度矩阵，\(\boldsymbol{\Lambda}=\operatorname{diag}(\boldsymbol{Z}^T\boldsymbol{1})\in\mathbb{R}^{l\times l}\)</td>
+</tr>
+<tr>
+<td>\(\boldsymbol{S},\boldsymbol{L}\)</td>
+<td>融合相似度与图拉普拉斯矩阵，\(\boldsymbol{S},\boldsymbol{L}\in\mathbb{R}^{N\times N}\)</td>
+</tr>
+<tr>
+<td>\(\boldsymbol{A}\)</td>
+<td>\(\boldsymbol{A}=\boldsymbol{Z}\boldsymbol{\Lambda}^{-1/2}\in\mathbb{R}^{N\times l}\)</td>
+</tr>
+<tr>
+<td>\(\boldsymbol{R}\)</td>
+<td>\(\boldsymbol{R}=\boldsymbol{\Lambda}^{-1/2}\boldsymbol{Z}^T\boldsymbol{Z}\boldsymbol{\Lambda}^{-1/2}=\boldsymbol{A}^T\boldsymbol{A}\in\mathbb{R}^{l\times l}\)</td>
+</tr>
+<tr>
+<td>\(\boldsymbol{F}\)</td>
+<td>低维嵌入矩阵，\(\boldsymbol{F}\in\mathbb{R}^{N\times K}\)</td>
+</tr>
+</tbody>
+</table></div>
+<h4 id="1-2-锚点相似度重构">1.2 锚点相似度重构</h4>
+<p><strong>锚点集构建。</strong> 取两个视图共有的 \(n_c\) 个样本作为锚点，锚点数 \(l=n_c\)（第 3.3 节）。</p>
+<p><strong>视图内相似度。</strong> 设 \(&lt;i&gt;^v\) 为样本 \(\boldsymbol{x}_i^{(v)}\) 按距离函数 \(\mathcal{D}\)（如 \(L_2\) 距离）选出的 \(m(\ll l)\) 个最近锚点索引。样本与锚点的相似度定义为</p>
+<p>$$
+Z_{ij}^{(v)}=
+\begin{cases}
+\dfrac{\exp\!\left(-\mathcal{D}^2(\boldsymbol{x}_i^{(v)},\boldsymbol{u}_j^{(v)})/\sigma^2\right)}
+{\displaystyle\sum_{j\in &lt;i&gt;^v}\exp\!\left(-\mathcal{D}^2(\boldsymbol{x}_i^{(v)},\boldsymbol{u}_j^{(v)})/\sigma^2\right)}, &amp; j\in &lt;i&gt;^v\\[6pt]
+0, &amp; \text{其他}.
+\end{cases}
+\tag{1}
+$$</p>
+<p>高斯核 \(K_\sigma(\boldsymbol{x},\boldsymbol{u})=\exp(-\mathcal{D}^2(\boldsymbol{x},\boldsymbol{u})/\sigma^2)\) 中 \(\sigma\) 固定为 1。\(\boldsymbol{Z}^{(v)}\) 每行只有 \(m\) 个非零元素且行和为 1。</p>
+<p><strong>跨视图相似度。</strong> 记 \(\tilde{\boldsymbol{Z}}^{(v)}\) 为 \(\boldsymbol{Z}^{(v)}\) 的后 \(n_v\) 行，公共样本与锚点的相似度取两视图均值 \(\tilde{Z}_{ij}=\tfrac12(Z_{ij}^{(1)}+Z_{ij}^{(2)})\)，拼接为</p>
+<p>$$
+\boldsymbol{Z}=[\tilde{\boldsymbol{Z}};\tilde{\boldsymbol{Z}}^{(1)};\tilde{\boldsymbol{Z}}^{(2)}]\in\mathbb{R}^{N\times l}.
+$$</p>
+<p>图 1 中权重矩阵 \(\boldsymbol{W}^{(1)}\)、\(\boldsymbol{W}^{(2)}\) 实现融合：样本同时存在于两视图时对应行权重为 \(1/2\)，仅存在于视图 1 时为 1，仅存在于视图 2 时为 0（\(\boldsymbol{W}^{(2)}\) 同理）。</p>
+<p><strong>统一相似度。</strong> 用低秩锚点图近似构造</p>
+<p>$$
+\boldsymbol{S}=\boldsymbol{Z}\boldsymbol{\Lambda}^{-1}\boldsymbol{Z}^T\in\mathbb{R}^{N\times N},\qquad
+\boldsymbol{\Lambda}=\operatorname{diag}(\boldsymbol{Z}^T\boldsymbol{1})\in\mathbb{R}^{l\times l}.
+$$</p>
+<p>论文指出 \(\boldsymbol{S}\) 满足三条性质：(1) \(S_{ij}\ge 0\)，保证图拉普拉斯半正定；(2) \(\boldsymbol{S}\) 稀疏低秩，减少不相似样本间的虚假连接；(3) \(\boldsymbol{S}\) 为双随机矩阵，行和列和均为 1，故 \(\boldsymbol{L}=\boldsymbol{I}-\boldsymbol{S}\)。</p>
+<h4 id="1-3-基于融合相似度的谱聚类">1.3 基于融合相似度的谱聚类</h4>
+<p>标准谱聚类目标为</p>
+<p>$$
+\min_{\boldsymbol{F}^T\boldsymbol{F}=\boldsymbol{I}}\ \mathrm{tr}\left(\boldsymbol{F}^T\boldsymbol{L}\boldsymbol{F}\right).
+\tag{2}
+$$</p>
+<p>式中 \(\boldsymbol{F}\in\mathbb{R}^{N\times K}\)，\(\boldsymbol{L}=\boldsymbol{D}-\boldsymbol{S}\)，\(\boldsymbol{D}=\operatorname{diag}(\boldsymbol{S}\boldsymbol{1})\)。由 \(\boldsymbol{S}\) 的双随机性可推导</p>
+<p>$$
+\operatorname{diag}(\boldsymbol{S}\boldsymbol{1})
+=\operatorname{diag}(\boldsymbol{Z}\boldsymbol{\Lambda}^{-1}\boldsymbol{Z}^T\boldsymbol{1})
+=\operatorname{diag}(\boldsymbol{Z}\boldsymbol{\Lambda}^{-1}\boldsymbol{\Lambda}\boldsymbol{1})
+=\operatorname{diag}(\boldsymbol{Z}\boldsymbol{1})
+=\operatorname{diag}(\boldsymbol{1})
+=\boldsymbol{I}.
+$$</p>
+<p>因此 \(\boldsymbol{D}=\boldsymbol{I}\)、\(\boldsymbol{L}=\boldsymbol{I}-\boldsymbol{S}\)，式 (2) 等价于</p>
+<p>$$
+\max_{\boldsymbol{F}^T\boldsymbol{F}=\boldsymbol{I}}\ \mathrm{tr}\left(\boldsymbol{F}^T\boldsymbol{S}\boldsymbol{F}\right).
+\tag{4}
+$$</p>
+<p>令 \(\boldsymbol{A}=\boldsymbol{Z}\boldsymbol{\Lambda}^{-1/2}\)，则 \(\boldsymbol{S}=\boldsymbol{A}\boldsymbol{A}^T\)。对 \(\boldsymbol{A}\) 做 SVD 得 \(\boldsymbol{S}=\boldsymbol{P}(\boldsymbol{\Sigma}\boldsymbol{\Sigma}^T)\boldsymbol{P}^T\)，可避免分解大矩阵 \(\boldsymbol{S}\)。论文采用文献 [35] 的方案，对 \(l\times l\) 小矩阵</p>
+<p>$$
+\boldsymbol{R}=\boldsymbol{\Lambda}^{-1/2}\boldsymbol{Z}^T\boldsymbol{Z}\boldsymbol{\Lambda}^{-1/2}=\boldsymbol{A}^T\boldsymbol{A}
+$$</p>
+<p>特征分解，取前 \(K\) 组 \((\boldsymbol{b}_i,\theta_i)\)，满足 \(1&gt;\theta_1\ge\dots\ge\theta_K&gt;0\)。记 \(\boldsymbol{\Theta}\in\mathbb{R}^{K\times K}\)、\(\boldsymbol{B}=[\boldsymbol{b}_1,\dots,\boldsymbol{b}_K]\in\mathbb{R}^{l\times K}\)，则低维嵌入为</p>
+<p>$$
+\boldsymbol{F}=\boldsymbol{Z}\boldsymbol{\Lambda}^{-1/2}\boldsymbol{B}\boldsymbol{\Theta}^{-1/2}.
+$$</p>
+<h3 id="2-求解步骤">2 求解步骤</h3>
+<p>算法 1（APMC）的输入、输出如上；步骤如下（第 3.4 节，算法 1）：</p>
+<ol>
+<li>初始化锚点集合，构建锚点图并计算样本—锚相似度矩阵 \(\boldsymbol{Z}\)；</li>
+<li>依据 \(\boldsymbol{S}=\boldsymbol{Z}\boldsymbol{\Lambda}^{-1}\boldsymbol{Z}^T\) 求解全局融合相似度矩阵；</li>
+<li>对低维矩阵 \(\boldsymbol{R}=\boldsymbol{\Lambda}^{-1/2}\boldsymbol{Z}^T\boldsymbol{Z}\boldsymbol{\Lambda}^{-1/2}\) 特征分解，取前 \(K\) 个特征向量与特征值；</li>
+<li>计算低维嵌入 \(\boldsymbol{F}=\boldsymbol{Z}\boldsymbol{\Lambda}^{-1/2}\boldsymbol{B}\boldsymbol{\Theta}^{-1/2}\)；</li>
+<li>在 \(\boldsymbol{F}\) 上执行 \(k\) 均值聚类；</li>
+<li>输出所有样本的聚类划分标签。</li>
+</ol>
+<p><strong>多视图扩展。</strong> 以三视图为例（第 4 节、图 2）：把任务拆成三组双视图子任务，例如第一组的共有样本为 \(n_c+n_{12}\)、仅视图 2 样本为 \(n_{23}+n_2\)、仅视图 1 样本为 \(n_{13}+n_1\)，剩余 \(n_3\) 在该子任务中缺失；各组分别按上述流程构造相似度，对齐到原始样本顺序后加权融合：浅紫色区域取三组均值、深紫色区域取两组均值、深黑色区域取单组值，最后沿用谱聚类输出统一结果。</p>
+<p><a href="2.png"><img src="2.png" alt="图 2 · 三视图分治融合框架" /></a></p>
+<p><em>图 2（原文 Fig. 2）：三视图部分多视图数据的分治融合锚点相似度重构框架——拆分为三组双视图子任务，对齐后按可用视图数加权融合。</em></p>
+<p><strong>计算复杂度。</strong> 算法无迭代。第一阶段生成截断相似度 \(\boldsymbol{Z}\) 的开销为 \(O(Nl\sum_v d_v)\)；第二阶段若直接分解 \(\boldsymbol{L}\) 为 \(O(N^3)\)，对 \(\boldsymbol{A}\) 做 SVD 降至 \(O(\min\{Nl^2,N^2l\})\)，仅取前 \(K\) 个奇异值为 \(O(NK^2)\)，对 \(\boldsymbol{R}\) 特征分解为 \(O(l^3)\)；\(k\) 均值迭代 \(t\) 次为 \(O(tNK^2)\)（第 3.5 节）。</p>
+<h2 id="五-实验与结果分析">五、实验与结果分析</h2>
+<p><strong>数据集与设置。</strong> 实验在一个合成数据集与四个真实数据集上进行。合成数据集来自文献 [40]，两个视图各由二元高斯混合模型生成 200 个样本、2 个簇；USPS-MNIST 每类每视图各取 50 张、10 类，每视图 500 样本；Oxford Flowers 含 17 类各 80 张，取颜色与形状特征的 \(\chi^2\) 距离矩阵作为两个视图；Digit 含 10 类各 200 样本，取 76 维傅里叶系数与 216 维轮廓相关特征；3Sources 含 416 条新闻事件、6 个主题，169 条三视图共有、194 条双视图、53 条单视图，天然为部分多视图数据（第 5.1 节）。</p>
+<p>除 3Sources 外，其余数据集按 10%–90%（步长 20%）的缺失比例 PDR 删除等量样本，PDR=0% 为完整数据，缺失均匀分配且每样本至少保留一个视图。对比算法包括 MultiNMF、PVC、MIC、IMG、DAIMC 及两组谱聚类基线 SC[C]（特征拼接）、SC[A]（相似度等权平均）。MultiNMF 用均值填充缺失，MultiNMF 与 MIC 因无法处理负值而先将数据缩放到 \([0,1]\)。指标为 ACC 与 NMI，重复 20 次取均值±标准差（第 5.2–5.3 节）。</p>
+<p><a href="3.png"><img src="3.png" alt="图 3 · 各方法在不同 PDR 下的 ACC/NMI 曲线" /></a></p>
+<p><em>图 3（原文 Fig. 3）：合成数据集、USPS-MNIST、Flowers、Digit 在不同缺失比例 PDR 下各方法的 ACC 与 NMI 曲线。</em></p>
+<p>论文由图 3 与表 1 报告四点结论（第 5.4 节）：(1) 算法性能变化呈分组相似性，\(\{\)MultiNMF, MIC, DAIMC\(\}\)、\(\{\)PVC, IMG\(\}\)、\(\{\)SC[C], SC[A]\(\}\) 各自规律相近，源于模型框架的继承关系；(2) 随 PDR 升高所有方法性能下降，APMC 相对 SC[C]、SC[A]、PVC、IMG 的优势持续扩大，且 PDR=0% 时各方法效果都较好，说明部分多视图更具挑战性；(3) APMC 大幅优于两组谱聚类基线，说明提升来自锚点相似度重构而非基础谱聚类；(4) 在 3Sources 上 APMC 在三组双视图与完整三视图场景均最优，视图数从二增至三时性能进一步提升。</p>
+<p><a href="table1.svg"><img src="table1.svg" alt="表 1 · 3Sources 数据集聚类结果" /></a></p>
+<p><em>表 1（原文 Table 1）：3Sources 数据集上各算法聚类结果（ACC%±标准差 / NMI%±标准差），“-”表示该方法无法处理三视图场景。原文数值：APMC 在 BBC-Guardian、BBC-Reuters、Guardian-Reuters、3Sources（全部视图）四个场景分别为 78.28±1.57 / 63.86±0.61、75.27±1.42 / 65.93±0.68、74.37±1.49 / 66.20±0.59、80.31±1.47 / 68.12±0.65。</em></p>
+<p>论文把 APMC 的优势归因于：近邻锚点作为一组基向量表征全部样本，样本—锚核相似度等价于数据隐表示，思路类似矩阵分解类方法学习隐空间，但高斯核能捕获非线性关系，而对比方法只能建模线性关系（第 5.4 节）。（对应表 1 的设计：融合视图内与跨视图相似度在多视图场景下的有效性；观察窗口为四个视图组合的 ACC/NMI。）</p>
+<p><a href="4.png"><img src="4.png" alt="图 4 · 近邻锚点数量 m 的敏感性" /></a></p>
+<p><em>图 4（原文 Fig. 4）：Digit 数据集上不同缺失比例 PDR 下，近邻锚点数量 \(m\in\{2,4,\dots,14\}\) 对 APMC 聚类 ACC、NMI 的影响；在较宽取值区间内指标波动很小，算法对 \(m\) 不敏感。</em></p>
+<h2 id="六-总结">六、总结</h2>
+<ol>
+<li>论文提出 APMC：用公共样本作锚点，以高斯核构造样本—锚截断相似度，一次融合视图内与跨视图相似度得到全局统一相似度，再借其双随机性质化简拉普拉斯矩阵并做谱聚类，全程无迭代。</li>
+<li>方法天然支持负值特征与两个以上视图，通过分治策略把多视图任务拆成双视图子任务再加权融合。</li>
+<li>在五个数据集上与多种方法对比，表 1 显示 3Sources 三视图场景 APMC 达到 80.31/68.12（ACC/NMI），图 4 显示对唯一超参数 \(m\) 不敏感。</li>
+<li>论文给出的未来方向是引入自适应图学习实现多视图截断相似度自适应融合，并用相关熵诱导度量与自步学习提升对异常值和噪声的鲁棒性（第 6 节）。</li>
+</ol>
+<h2 id="来源">来源</h2>
+<ul>
+<li>Guo, J., Ye, J. (2019). Anchors Bring Ease: An Embarrassingly Simple Approach to Partial Multi-View Clustering. <em>Proceedings of the AAAI Conference on Artificial Intelligence</em>, 33(01), 118–125. https://doi.org/10.1609/aaai.v33i01.3301118 （官方论文页：https://ojs.aaai.org/index.php/AAAI/article/view/3776 ）</li>
+</ul>
+
+</main>
+</body>
+</html>

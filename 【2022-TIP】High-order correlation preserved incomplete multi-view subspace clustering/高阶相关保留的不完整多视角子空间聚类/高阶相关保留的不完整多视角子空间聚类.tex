@@ -1,0 +1,607 @@
+\documentclass[UTF8]{ctexart}
+\usepackage{amsmath, amssymb, amsfonts}
+\usepackage{graphicx}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{geometry}
+\usepackage{amsthm}
+\usepackage{algorithm}
+\usepackage{algorithmicx}
+\usepackage{algpseudocode}
+\usepackage{ulem}
+\usepackage{multirow}
+\newtheorem{definition}{定义}[section]  	% 定义环境 “定义”
+\newtheorem{theorem}{定理}[section]   	% 声明定理环境
+\geometry{a4paper, margin=2.5cm}
+\DeclareMathOperator{\fold}{fold}
+\DeclareMathOperator{\bcirc}{bcirc}
+\DeclareMathOperator{\unfold}{unfold}
+\DeclareMathOperator{\rank}{rank}
+\DeclareMathOperator{\Tr}{Tr}
+\DeclareMathOperator{\diag}{diag}
+
+\title{高阶相关保留的不完整多视角子空间聚类}
+\author{}
+\date{}
+
+\begin{document}
+	
+	\maketitle
+	
+	\begin{abstract}
+		不完整多视图聚类旨在利用多个不完整视图中的信息将数据划分到其簇中。现有的方法仅利用成对样本相关性和成对视图相关性来提高聚类性能，但忽略了样本间和视图间的高阶相关性。为了解决这个问题，我们提出了一种保留高阶相关性的不完整多视图子空间聚类（HCP-IMSC）方法，该方法能有效地恢复样本的缺失视图和不完整多视图数据的子空间结构。具体来说，从不完整多视图数据构建的多个亲和矩阵被视为一个三阶低秩张量，并采用张量分解正则化，该正则化保留了高阶视图相关性和样本相关性。然后，通过以自加权方式融合视图特定的亲和矩阵，可以获得一个统一的亲和矩阵。进一步从该统一的亲和矩阵构建超图，以保留具有不完整视图的数据的高阶几何结构。然后，在超图诱导的超拉普拉斯正则化下，限制具有缺失视图的样本由其邻居样本重建。此外，视图特定的亲和矩阵以及统一亲和矩阵的学习、张量分解和超拉普拉斯正则化被整合到一个统一的优化框架中。设计了一种迭代算法来求解所得模型。在各种基准数据集上的实验结果表明了所提方法的优越性。代码使用 MATLAB R2018a 和 MindSpore 库实现：\url{https://github.com/ChangTang/HCP-IMSC}
+	\end{abstract}
+	
+	\textbf{关键词：} 不完整多视图聚类；子空间聚类；高阶相关性保留；缺失视图填补；
+	
+	\section{引言}
+	
+	近年来，由多个特征描述符描述的数据或来自不同领域的数据在许多领域中很常见，例如多媒体智能、计算机视觉、社区检测等。
+	例如，在视觉与语言理解任务中，图像和语言是共同探索的对象。多媒体数据可以通过多种特征描述符表示，包括图像/视频处理中的 SIFT [1]、HOG [2]、LBP [3] 和 GIST[4],[5]。
+	与单视图特征相比，多视图特征通常为探索数据的底层结构提供更全面的信息，因此多视图学习得到了广泛研究 [6]-[9]。
+	在多视图学习问题中，多视图聚类（Multi-view Clustering, MVC）旨在无监督地将数据划分为不同的簇，近年来已被广泛研究 [10]-[16]。
+	在 [17] 中，提出了一种基于子空间分割的方法，用于在秩约束和多样性正则化下，从多视图中学习联合亲和图用于聚类。
+	Zhang 等人 [18] 联合学习潜在特征矩阵和子空间表示，并进一步将潜在特征学习过程与神经网络结合，以提高其泛化能力。
+	文献[19] 中的工作融合了多个图结构，以探索潜在的共识数据的几何属性，并学习一个用于聚类的拉普拉斯秩约束的共同图。
+	
+	在某些应用中，数据可能会遇到某些视图缺失某些数据实例的情况。
+	例如，在在处理跨语言文档聚类任务时，通常并不是所有文档都会被翻译成不同的语言。在疾病诊断中，每种类型的检测都可以视为一个视图，但由于一些不可控因素，某些个体可能未进行所有检测 [20],[21]。
+	由于视图的不完整性，从不完整的多视图数据中探索互补信息变得更加困难。
+	此外，由于不同的视图可能会缺失不同数量的样本，导致其在聚类任务中提供的信息不平衡。
+	因此，直接利用传统的多视图聚类方法很难捕捉不完整多视图数据的聚类结构。
+	
+	为分析不完整多视图数据，过去几年中提出了不完整多视图聚类（Incomplete Multi-view Clustering, IMC）方法 [22]-[26],[26]-[29]。
+	在 [30] 中，提出了一种基于核典型相关分析的方法，用于恢复核矩阵中的缺失项，然后获得用于聚类的嵌入特征。在 [22]、[31] 中，提出了两种基于非负矩阵分解（NMF）的方法，用于跨多个视图建立用于聚类的潜在子空间表示。这些方法要么要求至少需要一个完整视图，要么倾向于处理具有两个不完整视图的聚类任务。因此，这些方法在应对现实世界数据的复杂不完整性时会显得不够灵活。
+	为了划分具有两个以上不完整视图的数据，已经提出了一系列基于加权非负矩阵分解（NMF）的方法 [26],[28],[29],[32]。这些方法通过首先用零值或均值填充缺失的数据，然后给它们分配较低的权重，从而将数据分解为一个共同的聚类表示。然而，对于缺失比例较大的情况，这种缺失视图填充方案是无效的。与此同时，由于缺失的实例无法被有效恢复，这些方法无法充分挖掘缺失实例中的隐藏信息。最近，一些联合完成缺失视图和学习共同聚类表示的方法被提出，并取得了良好的聚类性能 [16],[33],[34]。
+	
+	\begin{figure}[htbp]
+		\centering
+		\includegraphics[width=1\textwidth]{1}
+		\caption{所提出的 HCP-IMSC 方法框架。从多视图数据 $(\mathbf{X}_o^{(v)} \mathbf{P}_o^{(v)} + \mathbf{X}_u^{(v)} \mathbf{P}_u^{(v)})_{v=1}^{V}$ 中生成多视图亲和矩阵 $\mathbf{Z}^{(v)}$。为了有效捕获子空间结构，采用张量分解从 $\mathcal{Z}$ 中学习低秩张量表示 $\mathcal{C}$，其中 $\mathcal{Z}$ 由多视图亲和矩阵堆叠成三阶张量构建而成。通过以自加权方式融合具有不同视图权重 $\{ \omega_1, \ldots, \omega_V \}$ 的视图特定亲和矩阵，获得统一的亲和矩阵 $\mathbf{A}$。为了有效恢复视图缺失的样本，引入超图 $\mathbf{G}$ 诱导的超拉普拉斯正则化，约束视图缺失样本由其邻居样本重构。此外，亲和矩阵学习、张量分解和缺失视图推断被整合到一个统一的优化框架中。}
+		\label{fig:1}
+	\end{figure}
+
+	尽管这些方法从各个方面提高了 IMC 的聚类性能，但我们观察到现有的 IMC 方法仅利用样本的成对相关性和视图的成对相关性来提高聚类性能，而忽略了样本间和视图间的高阶相关性。在这种策略中，信息损失是不可避免的，因此这些方法的聚类性能受到限制。我们在本文中主要关注的高阶相关性通常可以分为两部分。首先，一方面，高阶样本相关性被用来描绘跨多个视图的全局聚类结构（见图1中张量表示 $\mathcal{C}$ 的块对角结构），另一方面，它揭示了类似簇的样本关系（参见图1中的超图 $\mathbf{G}$）。其次，高阶视图相关性描述了多个视图之间的全局语义一致性（图1中张量表示 $\mathcal{C}$ 的每个切片都由相似的块对角结构组成）。捕捉高阶相关性有以下两个好处。
+	首先，它能够共同更好地利用多个视图之间的信息，以获得数据的底层潜在聚类结构；
+	其次，它可以更有效地通过利用属于同一超边的邻居样本信息来恢复缺失样本，而不是依赖它们的一阶连接样本。
+	因此，对于不完整的多视图聚类任务，捕捉高阶相关性是必要且有效的。
+	在本文中，我们提出了一种保留高阶相关性的不完整多视图子空间聚类（HCP-IMSC）方法，该方法通过利用高阶相关性，有效地恢复不完整多视图数据中缺失的视图样本和子空间结构。图 1 给出了所提出的HCP-IMSC方法的流程图。我们将多个亲和矩阵视为三阶低秩张量，并使用张量分解来捕捉高阶视图相关性和样本相关性。然后，我们通过以自加权的方式融合各视图特定的亲和矩阵，获得一个统一的亲和矩阵。接下来，我们从统一的亲和矩阵构建一个超图，以保留不完整视图数据的高阶几何结构。然后，我们通过超图诱导的超拉普拉斯正则化，限制缺失视图的样本由其邻居样本重构。此外，将亲和矩阵学习、张量分解和不完整视图推断整合到一个统一的优化框架中。本文的主要贡献可以总结如下：
+	\begin{itemize}
+		\item 据我们所知，所提出的方法是首个探索利用高阶信息以提升IMC聚类性能的研究。
+		\item 引入超图诱导的超拉普拉斯正则化和张量分解，分别用于捕捉高阶相关性、恢复缺失视图和学习全局子空间结构；
+		\item 我们设计了一种迭代优化算法来求解所得到的模型。在各种基准数据集上进行了大量实验，以证明所提出方法的有效性。
+	\end{itemize}
+
+	本文其余部分的组织结构如下。第2节简要回顾了最相关的工作。第3节介绍了一些符号和预备知识，包括超图、张量和子空间聚类。第4节介绍了所提出的方法的细节、设计的优化算法及算法分析。第5节提供了一系列实验结果和讨论。第6节对本文进行了总结。
+	\section{相关工作}
+	
+	在本节中，我们简要回顾现有的不完整多视图聚类（IMC）方法。这些方法大致可以分为三类，即基于NMF的方法 [22],[26],[28],[29],[31],[32],[35]–[37]，基于核的方法 [30],[34],[38]–[40]，以及基于图的方法 [36],[41]–[43]。
+	
+	NMF 是一种广泛应用于数据降维的技术。
+	对于基于 NMF 的 IMC方法，它们将不完整的多视图数据分解为一个共同的表示，然后从该共同的表示中获得聚类结果。具体来说，在 [22] 中，通过成对样本和不同视角的部分样本同时学习潜在表示，而不是简单地将不完整的多视角数据投射到潜在空间中。在 [31] 中，不仅仅是将不完整的多视图数据投影到潜在空间，还通过图拉普拉斯项在潜在表示中保留紧凑的全局结构，以提高潜在表示的判别性。为了处理具有两个以上不完整视图的数据在 [26], [28], [29], [32] 中，将对角权重矩阵（其元素表示每个视图中样本的存在或缺失状态）整合到 NMF 模型中。为了提高基于NMF的IMC方法的泛化能力，在 [28] 中，引入了一种双重对齐方案来学习通用潜在表示和共识基矩阵。在 [35] 中，提出了一种图正则化矩阵分解模型，以充分利用不同视图的局部几何结构和不平衡聚类能力。
+	
+	基于核的方法将数据点投影到希尔伯特空间，以捕捉非线性样本之间的相关性。
+	对于不完整多视图数据，每个视图都可以构建一系列基础的不完整核矩阵。
+	对于基于核的方法，它们旨在从基础核矩阵中获得一个用于聚类的共同嵌入表示。
+	例如，文献 [30] 的工作专注于两个视图角的 IMC，并基于另一个完整视图为缺失视图构建核矩阵。
+	在 [39] 中，提出了一种核补全方法，通过利用样本之间的视内和视间关系来填补核矩阵中缺失行。
+	文献 [34] 的工作联合执行核 K-means 聚类与互核补全，然后，可以从补全后的核矩阵中获得一个共同的嵌入表示。
+	为了降低计算复杂度，在 [40] 中提出了一种后期融合方案，该方案首先从不完整的核矩阵中获取多个嵌入表示，然后将它们整合为一个共同表示。
+	
+	相似图上的顶点和边描绘了数据样本的对应关系。对于不完整的多视图数据，每个视图对应一个特定的图结构，而所有视图共享相同的潜在聚类结构。对于基于图的方法，它们倾向于恢复一个共享的相似图或从数据中寻求用于聚类的潜在嵌入。例如，在 [36] 中，基于低秩表示在不同的不完整视图中构建多个图。然后，引入一个共同正则化项以从多个谱嵌入矩阵中寻求一个共享表示。文献 [43] 中的工作提出了一种图补全方法，其中同时进行了视图间推断、视图内保留和共识表示学习。
+	
+	\section{符号与背景知识}
+	
+	在本文中，大写字母、粗体小写字母、粗体大写字母和粗体书法字母分别用于表示标量、向量、矩阵和张量，例如 $X_{ij}$、$\mathbf{X}$ 和 $\mathcal{X}$。对于一个三阶张量 $\mathcal{X} \in \mathbb{R}^{n_1 \times n_2 \times n_3}$，$\mathcal{X}(i, \cdot , \cdot)$、$\mathcal{X}(i, j, \cdot)$ 和 $\mathcal{X}(i, \cdot , k)$ 分别表示 $\mathcal{X}$ 的第 $i$ 个水平切片、第 $j$ 个侧面切片和第 $k$ 个正面切片。$conj(\mathcal{X})$ 和 $\mathcal{X}^*$ 分别表示 $\mathcal{X}$ 的复共轭和共轭转置。我们用 $[t]$ 表示大于或等于 $t$ 的最小整数。$\operatorname {Tr}(\mathbf{X}) = \sum_{i} X_{ii}$ 表示方阵 $\mathbf{X}$ 的迹。$\| \mathbf{X}\|_{2,1} = \sum_{i} \sqrt{\sum_{j} x_{ij}^2}$ 表示行稀疏范数。$\mathbf{I}_k$ 用于表示大小为 $k \times k$ 的单位矩阵。我们用 $\| \mathbf{X}\|_F = \sqrt{\sum_{ij} X_{ij}^2}$ 和 $\| \mathcal{X}\|_F = \sqrt{\sum_{ijk} \mathcal{X}(i, j, k)^2}$ 分别表示矩阵 $\mathbf{X}$ 和张量 $\mathcal{X}$ 的 Frobenius 范数。我们使用 $\Phi ()$ 和 $\Phi^{- 1}()$ 分别将多视图表示堆叠成三阶张量，以及将张量转换为多视图表示。
+	
+	\subsection{超图预备知识}
+	
+	令 $\mathbf{V}$ 表示一组顶点，$\mathbf{E}$ 表示顶点 $\mathbf{V}$ 的一组超边 $\mathbf{e}$，使得 $\cup_{\mathbf{e} \in \mathbf{E}} = \mathbf{V}$，$\mathbf{W}$ 为权重矩阵，包含与超边 $\mathbf{e}$ 相关的一系列正数 $\mathbf{w}(\mathbf{e})$ 。然后，可以得到一个超图 $\mathbf{G} = (\mathbf{V}, \mathbf{E}, \mathbf{W})$。顶点和超边之间的关系由一个关联矩阵 $\mathbf{H} \in \mathbb{R}^{|\mathbf{V}| \times |\mathbf{E}|}$ 表示。$\mathbf{H}$ 的条目定义为：
+	
+	\begin{equation}
+		h(v_i,e_j) = \left\{ \begin{array}{ll}1, & \mathrm{if} v_i \in e_j \\ 0, & \mathrm{otherwise} \end{array} \right.
+	\end{equation}
+	
+	给定一个亲和矩阵 $\mathbf{S} \in \mathbb{R}^{|\mathbf{V}| \times |\mathbf{V}|}$，我们将每个顶点视为一个中心顶点，并将该顶点及其 k-最近邻顶点构成一个超边。关联矩阵 $\mathbf{H}$ 可以计算为：
+	
+	\begin{equation}
+		h(v_{i},e_{j}) = \left\{ \begin{array}{ll}S_{ji}, & \mathrm{if} v_{i} \in e_{j} \\ 0, & \mathrm{otherwise.} \end{array} \right.
+	\end{equation}
+	
+	然后，超边权重 $\mathbf{w}(\mathbf{e})$ 可以进一步计算为：
+	
+	\begin{equation}
+		\mathbf{w}(\mathbf{e}) = \sum_{v_i \in e_j} S_{ij}
+	\end{equation}
+	
+	此外，每个顶点 $v_{i} \in \mathbf{V}$ 和每个超边 $e_{j} \in \mathbf{E}$ 的度数可以获得为：
+	
+	\begin{equation}
+		d(v_i) = \sum_{e_j\in \mathbf{E}}\mathbf{w}(e_j)h(v_i,e_j)
+	\end{equation}
+
+	\begin{equation}
+		{d(e_j) = 	\sum_{v_j\in \mathbf{V}}h(v_i,e_j)} 
+	\end{equation}
+
+	其中 $d(v_{i})$ 和 $d(e_{j})$ 分别是顶点度数和边度数，对应于两个对角矩阵 $\mathbf{D}_{V}$ 和 $\mathbf{D}_{E}$ 的元素。最后，非归一化超拉普拉斯矩阵 [44] 给出为：
+	
+	\begin{equation}
+		\mathbf{L}_h = \mathbf{D}_V - \mathbf{H}\mathbf{W}\mathbf{D}_E^{-1}\mathbf{H}^\top
+	\end{equation}
+	
+	\subsection{张量预备知识}
+	
+	张量 $\mathcal{X} \in \mathbb{R}^{n_1 \times n_2 \times n_3}$ 的张量奇异值分解（t-SVD）表示为：
+	\begin{equation}
+		\mathcal{X} = \mathcal{U} * \mathcal{S} * \mathcal{V}
+	\end{equation}
+	其中 $\mathcal{U} \in \mathbb{R}^{n_1 \times n_1 \times n_3}$，$\mathcal{V} \in \mathbb{R}^{n_2 \times n_2 \times n_3}$ 是两个正交张量，$\mathcal{S} \in \mathbb{R}^{n_1 \times n_2 \times n_3}$ 是一个 f-对角张量，而 $\ast$ 表示张量-张量积算子。
+	
+	基于 t-SVD，$\mathcal{X}$ 的张量平均秩定义为：
+	\begin{equation}
+		\rank_a(\mathcal{X}) = \frac{1}{n_3}\sum_{i = 1}^{n_3}r_i = \frac{1}{n_3} \rank(\tilde{\mathcal{X}})
+	\end{equation}
+	并且，$\mathcal{X}$ 的张量管秩定义为：
+	\begin{equation}
+		\rank_t(\mathcal{X}) = \# \{i:\mathcal{S}(i,i,\cdot)\neq 0\} = \max(r_1,\ldots ,r_{n_3})
+	\end{equation}
+	那么，张量 $\mathcal{X}$ 的张量核范数（TNN）给出为：
+	\begin{equation}
+		\| \mathcal{X}\| _* = \sum_{i = 1}^{r}\mathcal{S}(i,i,1) = \sum_{i = 1}^{r}\sum_{j = 1}^{n_3}\tilde{\mathcal{S}} (i,i,j)
+	\end{equation}
+	其中 $r$ 是 $\mathcal{X}$ 的张量管秩，$\tilde{\mathcal{S}} \in \mathbb{C}^{n_1 \times n_2 \times n_3}$ 表示对 $\mathcal{X}$ 沿第三维进行离散傅里叶变换（DFT）的结果，即 $\tilde{\mathcal{S}} = \mathrm{fft}(\mathcal{X},[ ] , 3)$。
+	
+	这些张量和算子的详细定义见 [45], [46]。
+	
+	\subsection{子空间聚类预备知识}
+	
+	子空间聚类通过用其他数据点的线性组合来重构每个数据点，从而获得数据的子空间结构。这可以表述如下：
+	
+	\begin{equation}
+		\min_{\mathbf{Z}}\mathcal{L}(\mathbf{X},\mathbf{X}\mathbf{Z}) + \lambda \mathcal{R}(\mathbf{Z})
+	\end{equation}
+
+	其中 $\mathbf{X} \in \mathbb{R}^{d \times n}$ 和 $\mathbf{Z} \in \mathbb{R}^{n \times n}$ 分别表示数据矩阵和亲和矩阵，$n$ 和 $d$ 表示样本数和特征数。$\mathcal{L}(\mathbf{X}, \mathbf{X}\mathbf{Z})$ 和 $\mathcal{R}(\mathbf{Z})$ 以多种范数和正则化实例化，包括 $l_1$ 范数[47]、深度自编码器[48]-[53]、低秩约束[54]和块对角正则化[55]等。
+	
+	令 $[\mathbf{X}^{(1)}, \ldots , \mathbf{X}^{(V)}]$ 表示多视图数据，$V$ 为视图数。式 (11) 可以扩展到多视图设置[17], [18], [56]：
+	
+	\begin{equation}
+		\min_{\mathbf{Z}^{(v)}}\sum_{v = 1}^{V}\left(\mathcal{L}(\mathbf{X}^{(v)},\mathbf{X}^{(v)}\mathbf{Z}^{(v)}) + \lambda \mathcal{R}(\mathbf{Z}^{(v)})\right)
+	\end{equation}
+
+	式 (12) 使用不同的范数和约束来探索多视图信息以恢复子空间结构。然而，式 (12) 在完整多视图假设下工作，这使得它不适用于对不完全多视图数据进行聚类。
+	
+	\section{提出的方法}
+	
+	在本节中，我们首先给出所提方法的细节，然后介绍设计的优化算法，最后进行算法分析。
+	
+	\subsection{模型构建}
+	
+	令 $\mathbf{X}_o^{(v)} \in \mathbb{R}^{d_v \times n_v}$ 表示第 $v$ 个视图的观测特征矩阵，其中 $d_v$ 和 $n_v$ 分别是对应于第 $v$ 个视图的特征数和样本数。由于视图的不完整性，很难捕捉不同视图间的互补信息。通过引入第 $v$ 个视图的缺失特征矩阵 $\mathbf{X}_u^{(v)} \in \mathbb{R}^{d \times (n - n_v)}$，我们有：
+	\begin{equation}
+		\mathbf{X}^{(v)} = [\mathbf{X}_o^{(v)},\mathbf{X}_u^{(v)}]
+	\end{equation}
+	基于矩阵排列，式 (13) 可以进一步重写为：
+	\begin{equation}
+		\mathbf{X}^{(v)} = \mathbf{X}_o^{(v)}\mathbf{P}_o^{(v)} + \mathbf{X}_u^{(v)}\mathbf{P}_u^{(v)}
+	\end{equation}
+	其中 $\mathbf{P}_o^{(v)} \in \mathbb{R}^{n_v \times n}$ 和 $\mathbf{P}_u^{(v)} \in \mathbb{R}^{(n - n_v) \times n}$ 是两个置换矩阵，分别将观测和缺失特征矩阵投影到一个完整的矩阵中。它们的条目定义为：
+	
+	\begin{equation}
+		p_{o,ij}^{(v)} = \left\{ \begin{array}{ll}1, & \mathrm{if} \ \mathbf{x}_{o,i}^{(v)} \text{ 对应 } \mathbf{x}_{j}^{(v)}\\ 0, & \mathrm{otherwise} \end{array} \right.
+	\end{equation}
+	
+	\begin{equation}
+		p_{u,ij}^{(v)} = \left\{ \begin{array}{ll}1, & \mathrm{if} \ \mathbf{x}_{u,i}^{(v)} \text{ 对应 } \mathbf{x}_{j}^{(v)}\\ 0, & \mathrm{otherwise.} \end{array} \right.
+	\end{equation}
+
+	然后，基于张量管秩，我们将不完全多视图子空间聚类的目标函数表述为：
+	
+	\begin{equation}
+		\begin{aligned}
+			\min_{\mathbf{X}_u^{(v)},\mathbf{Z}^{(v)}} \sum_{v=1}^{V} \|\mathbf{X}^{(v)} - \mathbf{X}^{(v)}\mathbf{Z}^{(v)}\|_F^2 + \beta \operatorname{rank}_t(\mathcal{Z}) & \\
+			\text{s.t.}\quad \operatorname{diag}(\mathbf{Z}^{(v)}) = \mathbf{0}, \quad Z_{ij}^{(v)} \geq 0, \quad \mathbf{Z}^{(v)} = \mathbf{Z}^{(v)\top}, & \\
+			\mathcal{Z} = \Phi (\mathbf{Z}^{(1)},\mathbf{Z}^{(2)},\ldots ,\mathbf{Z}^{(V)}). &
+		\end{aligned}
+	\end{equation}
+
+	其中 $\mathbf{Z}^{(v)}$ 是第 $v$ 个视图的亲和矩阵，$\beta$ 是一个用于控制 $\mathcal{Z}$ 的张量管秩的正平衡参数。根据 [57]，非负约束 $Z_{ij}^{(v)}\geq 0$ 有利于 $\mathbf{Z}^{(v)}$ 中对应于同一子空间数据点的值为正，同时抑制对应于不同子空间数据点的条目，从而使亲和矩阵 $\mathbf{Z}^{(v)}$ 具有判别性。对称约束 $\mathbf{Z}^{(v)} = \mathbf{Z}^{(v)\top}$ 避免了对称化操作，即 $(\mathbf{Z}^{(v)} + \mathbf{Z}^{(v)\top}) / 2$，这会损害数据点之间的内在相关性。因此，我们在亲和矩阵上引入这两个约束。由于每个视图的亲和矩阵描述了子空间结构，在理想情况下它应该是一个块对角矩阵[55]。由于多视图数据的语义一致性，$\mathcal{Z}$ 的每个切片具有相似的块对角结构。$\mathcal{Z}$ 是一个块对角张量，同时也是一个低秩张量。因此，我们在式 (17) 中约束 $\mathcal{Z}$ 为低秩以捕捉 $\mathcal{Z}$ 的块对角结构。下一节将给出关于 $\mathcal{Z}$ 的块对角性质的理论分析。
+	
+	张量核范数是替代张量管秩以追求张量低秩结构的计算代理。然而，计算大小为 $n\times n\times V$ 的张量的 t-SVD 需要 $\mathcal{O}(n^2 V\log(V) + n^3 V)$ 的计算复杂度，计算代价高昂。假设 $\mathcal{Z}$ 的张量管秩为 $\hat{c}$，$\mathcal{Z}$ 可以分解为张量积形式，即 $\mathcal{Z} = \mathcal{U}*\mathcal{V}$，其中 $\mathcal{U}\in \mathbb{R}^{n\times \hat{c}\times V}$ 和 $\mathcal{V} \in \mathbb{R}^{\hat{c}\times n\times V}$ 是两个较小尺寸的张量，且 $\rank_t(\mathcal{U}) = \rank_t(\mathcal{V}) = \hat{c}$。根据张量-张量积，有 $\rank_t(\mathcal{U}*\mathcal{V})\leq \min(\rank_t(\mathcal{U}),\rank_t(\mathcal{V}))$。因此，我们可以通过调整 $\mathcal{U}$ 和 $\mathcal{V}$ 的尺寸来控制 $\mathcal{Z}$ 的张量管秩 [46]。我们将式 (17) 进一步改写为：
+	
+	\begin{equation}
+		\begin{aligned}
+			\min_{\mathbf{X}_u^{(v)},\mathbf{Z}^{(v)},\mathcal{U},\mathcal{V}} \; \sum_{v=1}^{V} \|\mathbf{X}^{(v)} - \mathbf{X}^{(v)}\mathbf{Z}^{(v)}\|_{F}^{2} + \beta \| \mathcal{Z} - \mathcal{U}*\mathcal{V}\|_{F}^{2} & \\
+			\text{s.t.}\quad \mathcal{Z} = \Phi (\mathbf{Z}^{(1)},\mathbf{Z}^{(2)},\ldots ,\mathbf{Z}^{(V)}),\quad \operatorname{diag}(\mathbf{Z}^{(v)}) = \mathbf{0}, & \\
+			\quad Z_{ij}^{(v)}\geq 0,\ \mathbf{Z}^{(v)} = \mathbf{Z}^{(v)\top}. &
+		\end{aligned}
+	\end{equation}
+	
+	由于不同视图可能缺失不同数量的实例，它们将为聚类任务贡献不平衡的信息。为了恢复不完全多视图数据的底层聚类结构，我们通过求解以下优化问题，以自加权方式从 $\{\mathbf{Z}^{(v)}\}$ 中学习一个统一的亲和矩阵 $\mathbf{A}$：
+	\begin{equation}
+		\begin{array}{rl} 
+			& {\underset {\mathbf{A}}{\min}\ \omega_{v}\| \mathbf{Z}^{(v)} - \mathbf{A}\|_{F}^{2}}\\
+			& {s.t.\quad \omega_{v} = \frac{1}{2\| \mathbf{Z}^{(v)} - \mathbf{A}\|_{F}}.} \end{array}
+	\end{equation}
+	其中 $\omega_{v}$ 是第 $v$ 个视图的权重。
+	
+	在式 (18) 中，每个视图的缺失样本通过视图特定的亲和矩阵由其他样本的线性组合重构。然而，由于视图缺失和不同的聚类能力，视图特定的亲和矩阵不足以描述底层聚类结构。基于统一的亲和矩阵 $\mathbf{A}$，我们使用 GSPBOX[58] 工具构建一个 k-最近邻超图。最近邻数量设置为 15。然后，我们约束缺失样本在其邻居的邻域内通过超拉普拉斯正则化进行重建。该正则化可以表述如下：
+	\begin{equation}
+		\min_{\mathbf{X}_u^{(v)}}\frac{1}{2}\sum_{e\in \mathbf{E}}\sum_{(i,j)\in e}\frac{w(e)}{d(e)}\| \mathbf{x}_{u,i}^{(v)} - \mathbf{x}_j^{(v)}\| ^2
+	\end{equation}
+	其中 $w(e)$ 和 $d(e)$ 是超边 $e$ 的边权重和度数。$\mathbf{x}_{u,i}^{(v)}$ 和 $\mathbf{x}_j^{(v)}$ 分别是缺失特征矩阵和完整特征矩阵的第 $i$ 个和第 $j$ 个向量。然后，式 (20) 可以进一步重写为矩阵形式：
+	\begin{equation}
+		\min_{\mathbf{X}_u^{(v)}}\Tr(\mathbf{X}^{(v)}\mathbf{L}_h\mathbf{X}^{(v)\top})
+	\end{equation}
+	其中 $\mathbf{L}_h$ 是基于统一亲和矩阵 $\mathbf{A}$ 构建的超拉普拉斯矩阵。与基于成对相似度的拉普拉斯矩阵相比，超拉普拉斯矩阵能很好地保留三个或更多顶点之间的高阶相关性，从而增强了推断缺失样本的能力。
+	
+	然后，通过将式 (18)、(19) 和 (21) 中的问题结合起来，所提方法的目标函数可以表述为：
+	
+	\begin{equation}
+		\begin{aligned}
+			\min_{\mathbf{X}_u^{(v)},\mathbf{A},\mathbf{Z}^{(v)},\mathcal{U},\mathcal{V}} \quad & \sum_{v=1}^{V} \Big( \|\mathbf{X}^{(v)} - \mathbf{X}^{(v)}\mathbf{Z}^{(v)}\|_{F}^2 + \omega_v \|\mathbf{Z}^{(v)} - \mathbf{A}\|_F^2 \\
+			& \qquad + \alpha \operatorname{Tr}(\mathbf{X}^{(v)}\mathbf{L}_h\mathbf{X}^{(v)\top}) \Big) + \beta \|\mathcal{Z} - \mathcal{U} * \mathcal{V}\|_F^2 \\[4pt]
+			\text{s.t.} \quad & \mathcal{Z} = \Phi(\mathbf{Z}^{(1)},\mathbf{Z}^{(2)},\ldots,\mathbf{Z}^{(V)}),\quad \operatorname{diag}(\mathbf{Z}^{(v)}) = \mathbf{0}, \\
+			& Z_{ij}^{(v)} \geq 0,\quad \mathbf{Z}^{(v)} = \mathbf{Z}^{(v)\top},\quad \omega_v = \frac{1}{2\|\mathbf{Z}^{(v)} - \mathbf{A}\|_F}.
+		\end{aligned}
+	\end{equation}
+
+	其中 $\alpha$ 是一个正平衡参数。
+	
+	从式 (22) 可以看出，特定视图的亲和矩阵通过第一项学习，然后通过第二项整合到一个统一的亲和矩阵中。所提方法通过利用超拉普拉斯正则化和张量分解项来保持高阶相关性。此外，所提方法自然地将亲和矩阵学习、张量分解和缺失视图推断整合到一个统一框架中，使得这三个学习过程在优化过程中能够相互协作、相互促进。
+	
+	\subsection{优化}
+	
+	在本节中，采用交替最小化法分别更新变量 $\{\mathbf{Z}^{(v)}\}_{v = 1}^{V}$、$\mathbf{A}$、$\{\mathbf{X}_u^{(v)}\}_{v = 1}^{V}$、$\mathcal{U}$ 和 $\mathcal{V}$。因此，式 (22) 中的优化问题可以划分为以下五个子问题：
+	
+	\textbf{1)$\mathbf{Z}^{(v)}$ 子问题}：
+	当 $\mathbf{A}$、$\{\mathbf{X}_u^{(v)}\}_{v = 1}^V$、$\mathcal{U}$ 和 $\mathcal{V}$ 固定时，式 (22) 可重写为：
+	
+	\begin{equation}
+		\begin{array}{rl} 
+			& {\underset {\mathbf{Z}^{(v)}}{\min}\| \mathbf{X}^{(v)} - \mathbf{X}^{(v)}\mathbf{Z}^{(v)}\|_{F}^{2} + \| \mathbf{Z}^{(v)} - \mathbf{B}^{(v)}\|_{F}^{2}}\\
+			& {s.t.\quad \diag(\mathbf{Z}^{(v)}) = \mathbf{0},\ Z_{ij}^{(v)}\geq 0,\ \mathbf{Z}^{(v)} = \mathbf{Z}^{(v)\top}.} \end{array}
+	\end{equation}
+
+	其中 $\mathbf{B}^{(v)}$ 是张量 $\mathcal{B}$ 的第 $v$ 个正面切片，且 $\mathcal{B} = \mathcal{U}*\mathcal{V}$。这里，我们以两步逼近的方式优化变量 $\mathbf{Z}^{(v)}$。为了逼近最优解，我们首先寻求无约束条件下式 (23) 的闭式解，然后将其投影到由约束条件张成的空间中。
+	
+	通过对式 (23) 求导并设为零，$\mathbf{Z}^{(v)}$ 的闭式解可得：
+	
+	\begin{equation}
+		\mathbf{Z}^{(v)} = (\mathbf{I} + \mathbf{Q}^{(v)})^{-1}(\mathbf{Q}^{(v)} + \mathbf{B}^{(v)});
+	\end{equation}
+
+	其中 $\mathbf{Q}^{(v)} = \mathbf{X}^{(v)\top}\mathbf{X}^{(v)}$。
+	
+	然后，我们通过求解以下优化问题来逼近 $\mathbf{Z}^{(v)}$ 的最优解：
+	
+	\begin{equation}
+		\begin{array}{rl} 
+			& {\underset {\mathbf{Z}^{(v)}}{\min}\| \mathbf{Z}^{(v)} - \hat{\mathbf{Z}}^{(v)}\|_{F}^{2}}\\
+			& {s.t.\quad Z_{ij}^{(v)}\geq 0,\ \mathbf{Z}^{(v)} = \mathbf{Z}^{(v)\top}.} \end{array}
+	\end{equation}
+
+	其中 $\hat{\mathbf{Z}}^{(v)} = \mathbf{Z}^{(v)} - \diag(\diag(\mathbf{Z}^{(v)}))$。式 (25) 的最优解给出为：
+	
+	\begin{equation}
+		\mathbf{Z}^{(v)} = [(\hat{\mathbf{Z}}^{(v)} + \hat{\mathbf{Z}}^{(v)\top}) / 2]_{+}
+	\end{equation}
+	
+	\textbf{2)$\mathbf{A}$ 子问题}：
+	当 $\{\mathbf{Z}^{(v)}\}_{v = 1}^{V}$、$\{\mathbf{X}_u^{(v)}\}_{v = 1}^V$、$\mathcal{U}$ 和 $\mathcal{V}$ 固定时，式 (22) 可重写为：
+	
+	\begin{equation}
+		\min_{\mathbf{A}}\sum_{v = 1}^{V}\omega_{v}\| \mathbf{Z}^{(v)} - \mathbf{A}\|_{F}^{2}
+	\end{equation}
+
+	通过对式 (27) 求导并设为零，$\mathbf{A}$ 可得为：
+	
+	\begin{equation}
+		\mathbf{A} = \frac{\sum_{v = 1}^{V}\omega_{v}\mathbf{Z}^{(v)}}{\sum_{v = 1}^{V}\omega_{v}}
+	\end{equation}
+	
+	\textbf{3)$\mathbf{X}_u^{(v)}$ 子问题}：
+	当 $\{\mathbf{Z}^{(v)}\}_{v = 1}^{V}$、$\mathbf{A}$、$\mathcal{U}$ 和 $\mathcal{V}$ 固定时，利用 $\mathbf{X}^{(v)} = \mathbf{X}_o^{(v)}\mathbf{P}_o^{(v)} + \mathbf{X}_u^{(v)}\mathbf{P}_u^{(v)}$，式 (22) 可重写为：
+	
+	\begin{equation}
+		\begin{array}{rl} 
+			& \min_{\mathbf{X}_u^{(v)}}\alpha \Tr\Big((\mathbf{X}_o^{(v)}\mathbf{P}_o^{(v)} + \mathbf{X}_u^{(v)}\mathbf{P}_u^{(v)})\mathbf{L}_h(\mathbf{X}_o^{(v)}\mathbf{P}_o^{(v)} + \mathbf{X}_u^{(v)}\mathbf{P}_u^{(v)})^{\top}\Big)\\
+			& {\qquad +\| (\mathbf{X}_o^{(v)}\mathbf{P}_o^{(v)} + \mathbf{X}_u^{(v)}\mathbf{P}_u^{(v)})(\mathbf{Z}^{(v)} - \mathbf{I}_n)\|_{F}^{2}} \end{array}
+	\end{equation}
+
+	通过对式 (29) 求导并设为零，$\mathbf{X}_u^{(v)}$ 可得为：
+	
+	\begin{equation}
+		\mathbf{X}_u^{(v)} = -(\mathbf{X}_o^{(v)}\mathbf{P}_o^{(v)}\mathbf{M}^{(v)}\mathbf{P}_u^{(v)\top})(\mathbf{P}_u^{(v)}\mathbf{M}^{(v)}\mathbf{P}_u^{(v)\top})^{-1}
+	\end{equation}
+
+	其中 $\mathbf{M}^{(v)} = (\mathbf{Z}^{(v)} - \mathbf{I})(\mathbf{Z}^{(v)\top} - \mathbf{I}) + \alpha \mathbf{L}_h$。
+	
+	\textbf{4)$\mathcal{U}$ 子问题}：
+	当 $\{\mathbf{Z}^{(v)}\}_{v = 1}^{V}$、$\mathbf{A}$、$\{\mathbf{X}_u^{(v)}\}_{v = 1}^V$ 和 $\mathcal{V}$ 固定时，式 (22) 可以重写为：
+	
+	\begin{equation}
+		\min_{\mathcal{U}}\| \mathcal{Z} - \mathcal{U}*\mathcal{V}\| _F^2
+	\end{equation}
+
+	令 $\tilde{\mathcal{Z}}$、$\tilde{\mathcal{U}}$ 和 $\tilde{\mathcal{V}}$ 分别表示沿第三维对 $\mathcal{Z}$、$\mathcal{U}$ 和 $\mathcal{V}$ 进行离散傅里叶变换（DFT）的结果。利用等式 $\mathcal{U}*\mathcal{V} = \sum_{v=1}^{V} \bar{\mathbf{U}}^{(v)} \bar{\mathbf{V}}^{(v)}$，式 (31) 中的问题可以重新表述为：
+	
+	\begin{equation}
+		\min_{\bar{\mathbf{U}}^{(v)}}\| \bar{\mathbf{Z}}^{(v)} - \bar{\mathbf{U}}^{(v)}\bar{\mathbf{V}}^{(v)}\| _F^2
+	\end{equation}
+
+	通过对式 (32) 求导并设为零，$\bar{\mathbf{U}}^{(v)}$ 可得为：
+	
+	\begin{equation}
+		\bar{\mathbf{U}}^{(v)} = \bar{\mathbf{Z}}^{(v)}\bar{\mathbf{V}}^{(v)*}(\bar{\mathbf{V}}^{(v)}\bar{\mathbf{V}}^{(v)*})^{-1}
+	\end{equation}
+	
+	\textbf{5)$\mathcal{V}$ 子问题}：
+	当 $\{\mathbf{Z}^{(v)}\}_{v = 1}^{V}$、$\mathbf{A}$、$\{\mathbf{X}_u^{(v)}\}_{v = 1}^V$ 和 $\mathcal{U}$ 固定时，式 (22) 可以类似地重新表述为：
+	
+	\begin{equation}
+		\min_{\bar{\mathbf{V}}^{(v)}}\| \bar{\mathbf{Z}}^{(v)} - \bar{\mathbf{U}}^{(v)}\bar{\mathbf{V}}^{(v)}\| _F^2
+	\end{equation}
+
+	通过对式 (34) 求导并设为零，$\bar{\mathbf{V}}^{(v)}$ 可得为：
+	
+	\begin{equation}
+		\bar{\mathbf{V}}^{(v)} = (\bar{\mathbf{U}}^{(v)*}\bar{\mathbf{U}}^{(v)})^{-1}\bar{\mathbf{U}}^{(v)*}\bar{\mathbf{Z}}^{(v)}
+	\end{equation}
+	
+	总之，求解式 (22) 的完整优化过程在算法 1 中概述。我们使用 MATLAB R2018a 和 MindSpore 框架[59]实现了所提方法。
+	
+	\begin{algorithm}[H]
+		\caption{高阶相关性保持的不完全多视图子空间聚类 (HCP-IMSC)}
+		\textbf{输入:} 不完全多视图数据 $\{\mathbf{X}_o^{(v)}\}_{v=1}^V$，变换矩阵 $\{\mathbf{P}_o^{(v)}\}_{v=1}^V$ 和 $\{\mathbf{P}_u^{(v)}\}_{v=1}^V$，平衡参数 $\alpha$ 和 $\beta$，聚类数 $c$。\\
+		\textbf{输出:} 聚类结果 $\mathcal{Y}$。\\
+		\begin{algorithmic}[1]
+			\State 初始化 $t = 1$，$\{\mathbf{X}_u^{(v)} = \mathbf{0}\}_{v=1}^V$，$\{\mathbf{Z}^{(v)} = \mathbf{0}\}_{v=1}^V$，$\mathbf{A} = \mathbf{0}$，$\mathcal{B} = \mathbf{0}$，$\mathcal{V} = \mathbf{0}$，$\{\omega_v = 1 / V\}_{v=1}^V$，$\epsilon = 10^{-6}$。
+			\While{未收敛}
+			\State 通过式 (26) 更新变量 $\{\mathbf{Z}^{(v)}\}_{v=1}^V$；
+			\State 通过式 (28) 更新变量 $\mathbf{A}$；
+			\State 更新 $\omega$ 和 $\mathbf{L}_h$
+			\State 通过式 (30) 更新变量 $\{\mathbf{X}_u^{(v)}\}_{v=1}^V$；
+			\State 计算 $\bar{\mathcal{Z}} = \mathrm{fft}(\mathcal{Z},[\,],3)$；
+			\For{$v = 1,\dots,\left\lceil \dfrac{V + 1}{2}\right\rceil$}
+			\State 通过式 (33) 获得 $\bar{\mathbf{U}}^{(v)}$；
+			\State 通过式 (35) 获得 $\bar{\mathbf{V}}^{(v)}$；
+			\EndFor
+			\For{$v = \left\lceil \dfrac{V + 1}{2}\right\rceil + 1,\dots,V$}
+			\State $\bar{\mathbf{U}}^{(v)} = conj(\bar{\mathbf{U}}^{(V - v + 2)})$；
+			\State $\bar{\mathbf{V}}^{(v)} = conj(\bar{\mathbf{V}}^{(V - v + 2)})$；
+			\EndFor
+			\State 计算 $\mathcal{U} = \mathrm{ifft}(\bar{\mathcal{U}},[\,],3)$；
+			\State 计算 $\mathcal{V} = \mathrm{ifft}(\bar{\mathcal{V}},[\,],3)$；
+			\State 更新张量 $\mathcal{B}$；
+			\State 检查收敛条件：$\dfrac{obj(t) - obj(t - 1)}{obj(t - 1)} < \epsilon$；
+			\State $t = t + 1$；
+			\EndWhile
+			\State 对获得的亲和矩阵 $\mathbf{A}$ 进行谱聚类；
+			\State \textbf{输出:} 聚类结果 $\mathcal{Y}$。
+		\end{algorithmic}
+	\end{algorithm}
+	
+	\subsection{算法分析}
+	
+	\textbf{1.计算复杂度}：
+	所提方法的复杂度主要在于求解 $\{\mathbf{Z}^{(v)}\}_{v = 1}^{V}$、$\{\mathbf{X}_{u}^{(v)}\}_{v = 1}^{V}$、$\mathcal{U}$ 和 $\mathcal{V}$。对于更新 $\{\mathbf{Z}^{(v)}\}_{v = 1}^{V}$，每次迭代求解逆矩阵需要 $\mathcal{O}(Vn^3)$。对于更新 $\{\mathbf{X}_{u}^{(v)}\}_{v = 1}^{V}$，每次迭代求解逆矩阵需要 $\mathcal{O}(V(n - n_v)^3)$。至于更新 $\mathcal{U}$ 和 $\mathcal{V}$，每次迭代需要 $\mathcal{O}(cnV\log(V) + cn^2V)$ 用于 FFT、逆 FFT 和矩阵乘积。因此，算法 1 每次迭代的总复杂度为 $\mathcal{O}(Vn^3 + V\sum_v (n - n_v)^3 + cnV\log(V) + cn^2V)$。在实际中，$\sum_v (n - n_v)^3$ 通常小于 $Vn^3$。
+	
+	\textbf{2.收敛性}：
+	理论上证明该方法的整体收敛性并不容易。幸运的是，每个子问题在每次迭代中都能获得局部最优解并良好收敛。此外，所提方法在实际中收敛速度快，这将在下一节中得到验证。
+	
+	\textbf{3.块对角性质}：
+	在本节中，我们研究学习到的亲和矩阵的块对角性质。假设 $\{\mathbf{Z}^{(v)}\}_{v = 1}^{V}$ 和 $\mathbf{A}$ 是所提方法在式 (22) 中的任意两个最优解。我们通过 $\mathcal{Z} = \Phi (\mathbf{Z}^{(1)},\mathbf{Z}^{(2)},\ldots ,\mathbf{Z}^{(V)})$ 获得张量 $\mathcal{Z}$，然后将其分解为 $\mathcal{Z} = \mathcal{C} + \mathcal{H}$。$\mathcal{C}$ 是一个块对角张量，其分量定义为：
+	
+	\begin{equation}
+		\mathcal{C}(i,j,:) = \begin{cases} \mathcal{Z}(i,j,:), & \text{if } \mathbf{x}_i \text{ 和 } \mathbf{x}_j \text{ 属于同一簇} \\ \mathbf{0}, & \text{otherwise} \end{cases}
+	\end{equation}
+
+	假设 $\{\mathbf{x}_i^{(v)}\}_{v = 1}^V$ 属于第 $p$ 个子空间 $\mathcal{K}_p$。通过使用 $(\mathbf{C}^{(1)},\ldots ,\mathbf{C}^{(V)}) = \Phi^{- 1}(\mathcal{C})$，$(\mathbf{H}^{(1)},\ldots ,\mathbf{H}^{(V)}) = \Phi^{- 1}(\mathcal{H})$ 以及 $\mathcal{C}$ 和 $\mathcal{H}$ 的定义，我们有 $\mathbf{X}^{(v)}\mathbf{c}_i^{(v)}\in \mathcal{K}_p$，$\mathbf{X}^{(v)}\mathbf{h}_i^{(v)}\in \bigoplus_{q\neq p}\mathcal{K}_q,\ \mathbf{X}^{(v)}\mathbf{h}_i^{(v)}\notin \mathcal{K}_p$，其中 $\mathbf{c}_i^{(v)}$ 和 $\mathbf{h}_i^{(v)}$ 分别是 $\mathbf{C}^{(v)}$ 和 $\mathbf{H}^{(v)}$ 的第 $i$ 列。然而，我们有 $\mathbf{X}^{(v)}\mathbf{h}_i^{(v)} = \mathbf{X}^{(v)}\mathbf{z}_i^{(v)} - \mathbf{X}^{(v)}\mathbf{c}_i^{(v)} = \mathbf{x}_i^{(v)} - \mathbf{X}^{(v)}\mathbf{c}_i^{(v)}\in \mathcal{K}_p$。考虑到 $\mathcal{K}_1,\ldots ,\mathcal{K}_c$ 是独立子空间，我们有 $\mathcal{K}_p\cap \bigoplus_{q\neq p}\mathcal{K}_q = \mathbf{0}$。因此，$\mathbf{X}^{(v)}\mathbf{h}_i^{(v)} = \mathbf{0}$ 成立。此外，我们有 $\mathbf{X}^{(v)}\mathbf{C}^{(v)} = \mathbf{X}^{(v)}$。所以 $\{\mathbf{C}^{(v)}\}_{v = 1}^{V}$ 是所提方法在式 (22) 中的一个可行解。由于 $\mathcal{C}$ 是一个块对角张量，我们可以将其分解为两个小尺寸张量 $\mathcal{U}$ 和 $\mathcal{V}$ 的张量-张量积形式。因此，我们有 $\| \mathcal{Z} - \mathcal{U}*\mathcal{V} \|_{F}^{2} = \| \mathcal{H} + \mathcal{C} - \mathcal{U}*\mathcal{V} \|_{F}^{2} \geq \| \mathcal{C} - \mathcal{U}*\mathcal{V} \|_{F}^{2}$。因此，式 (22) 中所提方法的最优解具有块对角结构。
+	
+	\section{实验}
+	
+	在本节中，我们在八个基准数据集上验证所提方法的有效性，并将聚类性能与七种最先进的不完整全多视图聚类方法进行比较。
+	
+	\subsection{数据集}
+	我们在三个自然不完整多视图数据集和五个广泛使用的多视图数据集上评估所提方法。
+	
+	三个自然不完整多视图数据集的详细信息如下：
+	\begin{itemize}
+		\item \textbf{3sources}：它包含属于六个类别的416篇新闻故事。每篇新闻来自三个新闻源，即 BBC、路透社和卫报。三个视图分别包含352、302和294个观测样本。
+		\item \textbf{bbcsport}：它包含属于五个类别（即田径、板球、足球、橄榄球和网球）的737篇新闻文档。三个视图分别包含519、531和513个观测样本。
+		\item \textbf{bbc}：它是一个新闻文档数据集，包含五个类别，共2225篇文档。三个视图分别包含1828、1832和1845个观测样本。
+	\end{itemize}
+	
+	五个完整多视图数据集的详细信息如下：
+	\begin{itemize}
+		\item \textbf{ORL}：它包含40个个体的400幅人脸图像，在不同光照、时间和面部细节下拍摄。使用了三种特征集，包括4096维强度、3304维LBP和6750维Gabor。
+		\item \textbf{Yale}：它是一个灰度图像数据集，包含15个类别，共165幅图像。生成了三种不同的特征集，即4096维强度、3304维LBP和4096维Gabor。
+		\item \textbf{COIL20}：它包含20个类别的1400幅图像。对于每幅图像，提取了1024维强度、3304维LBP和6750维Gabor特征。
+		\item \textbf{handwritten}：它包含2000个0到9的手写数字图像。每个样本用三种不同的特征集表示，即76维FOU、216维FAC和240维Pix。
+		\item \textbf{Hdigit}：它包含从两个来源（即MNIST手写数字和USPS手写数字）捕获的5000个手写数字图像（0-9）。
+	\end{itemize}
+	
+	\subsection{对比方法}
+	为了验证我们方法的优越性，我们将其与十种方法进行比较。这些方法列举如下：
+	\begin{enumerate}
+		\item \textbf{BSV}：它首先用均值填充缺失视图，然后在每个视图上进行谱聚类，并报告最佳的单视图结果。
+		\item \textbf{MIC}：它基于加权NMF从所有不完全视图中学习潜在特征矩阵，并寻求一个潜在的聚类表示。
+		\item \textbf{MKKM-IK}：它联合执行核 $k$-均值聚类和核补全，以学习一个共同的嵌入表示用于聚类。
+		\item \textbf{MKKM-IK-MKC}：它联合执行核 $k$-均值聚类和互惠核补全，以学习一个共同的嵌入表示用于聚类。
+		\item \textbf{UEAF}：它通过嵌入对齐和局部性保持联合学习潜在表示并推断缺失视图样本。引入自适应加权策略以探索多个视图的多样性。
+		\item \textbf{FLSD}：它使用一种新颖的图约束矩阵分解模型和语义一致性约束，分别联合学习特定视图的潜在表示和一个共享的聚类表示。
+		\item \textbf{EE-R-MVC}：它联合填补从每个不完全视图生成的每个低维基特征矩阵，并寻求一个用于聚类的共识特征矩阵。
+		\item \textbf{AWP}：它通过自加权方案从特定视图的谱嵌入矩阵中学习一个共同的聚类指示矩阵。
+		\item \textbf{APMC}：它首先构建特定视图的锚点相似图，然后合并它们。通过对融合的相似图进行谱聚类来获得聚类结果。
+		\item \textbf{PIC}：它使用 $k$-最近邻图来捕捉数据的局部结构，并在统一的框架中学习一个鲁棒的共识表示。
+	\end{enumerate}
+	
+	\subsection{实验设置}
+	对于五个完整的多视图数据集，我们遵循相关文献中的设置来模拟不完全多视图数据。具体来说，我们随机移除每个视图的部分样本作为缺失样本。为了保证样本在不同视图间的对应关系，我们引入了一个“配对率”，它表示在所有视图中都存在的样本比例。在实验中，我们将配对率从0.1变化到0.9，步长为0.2，并随机生成20个不完全矩阵。对于三个自然不完全数据集，我们直接使用原始数据。对于所有方法，我们运行谱聚类并在 $k$-均值步骤后报告平均结果。对于涉及 $k$-最近邻图的方法，最近邻数设置为15。所提方法中有两个参数，即 $\alpha$ 和 $\beta$。我们在 [0.001, 0.01, 0.5, 0.1, 1, 2, 3, 5, 10, 50] 中使用网格搜索方案进行调整。对于每种对比方法，我们重复每个实验20次以抑制 $k$-均值中随机初始化的影响，并报告平均结果和标准差。在我们的实验中，所有方法都在一台配备3.6 GHz CPU和32 GB RAM的工作站上实现。软件环境为Ubuntu 18.04系统，运行MATLAB R2018a。此外，采用七种评估指标，包括准确率（ACC）、归一化互信息（NMI）、调整兰德指数（ARI）、F分数、精确率、召回率和纯度来评估性能。注意，这些指标的值越高表示聚类结果越好。
+	
+	\subsection{自然不完全多视图数据的聚类结果}
+	表 I 给出了不同方法在三个自然不完全多视图数据集上的聚类性能。从该表中，我们得到以下观察：
+	\begin{enumerate}
+		\item 所提方法的聚类性能大大优于所有对比方法。例如，在 3sources 数据集上，所提方法在 ACC、NMI 和 Purity 方面比第二名（FLSD）分别高出约2.65、4.99和2.65个百分点。因此，它证明了在不完全多视图聚类任务中保持高阶相关性的有效性。
+		\item 最近的 FLSD 方法在 3source 数据集上表现优于其他方法。这表明保持不完全多视图数据的局部性有助于提高聚类性能。所提方法比 FLSD 方法取得更好的聚类性能，验证了使用超拉普拉斯算子保持高阶样本相关性比捕捉成对样本相关性来恢复缺失实例的隐藏信息更有效。
+		\item BSV 和 MIC 方法的聚类性能比其他方法差。这表明用均值或零值填充缺失视图实例以及给缺失视图实例分配较低的权重对不完全多视图聚类任务是有害的。
+		\item AWP、APMC 和 PIC 方法在三个数据集上的表现优于 MKKM-IK、MKKM-IK-MKC、EE-R-IMVC 方法，因为与全连接高斯核相比，k-最近邻图可以过滤掉不准确的样本相似性。
+	\end{enumerate}
+	
+	\begin{table}[htbp]
+		\caption{三个自然不完全多视图数据集上的聚类性能。每个指标下的最高值和次高值分别用粗体和下划线标出。}
+		\label{tab:natural}
+		\centering
+		\setlength{\tabcolsep}{2pt}
+		\begin{tabular}{l l c c c c c c c}
+			\toprule
+			\textbf{数据集} & \textbf{方法} & \textbf{F-score} & \textbf{Precision} & \textbf{Recall} & \textbf{NMI} & \textbf{ARI} & \textbf{ACC} & \textbf{Purity} \\
+			\midrule
+			\multirow{10}{*}{3sources} & BSV & 0.2117±0.0082 & 0.1809±0.0024 & 0.2654±0.0256 & 0.0302±0.0036 & 0.0032±0.0034 & 0.2261±0.0086 & 0.2779±0.0042 \\
+			& MIC & 0.3072±0.0112 & 0.2213±0.0074 & 0.5020±0.0219 & 0.3408±0.0201 & 0.0788±0.0140 & 0.4159±0.0238 & 0.4471±0.0034 \\
+			& MKKM-IK & 0.7012±0.0000 & 0.7198±0.0000 & 0.6836±0.0000 & 0.6859±0.0000 & 0.6383±0.0000 & 0.8197±0.0000 & 0.8197±0.0000 \\
+			& MKKM-IK-MKC & 0.5978±0.0031 & 0.6105±0.0038 & 0.5857±0.0026 & 0.6153±0.0041 & 0.5125±0.0038 & 0.7528±0.0038 & 0.7528±0.0038 \\
+			& UEAF & 0.7185±0.0091 & 0.7257±0.0075 & 0.9039±0.0000 & 0.6880±0.0066 & 0.6580±0.0108 & 0.8351±0.0065 & 0.8351±0.0065 \\
+			& FLSD & 0.7991±0.0000 & 0.7985±0.0028 & 0.9788±0.0000 & 0.7432±0.0026 & 0.7552±0.0000 & 0.8870±0.0000 & 0.8870±0.0000 \\
+			& EE-R-MVC & 0.5863±0.0037 & 0.6053±0.0038 & 0.5685±0.0037 & 0.5727±0.0039 & 0.4998±0.0045 & 0.7185±0.0056 & 0.7185±0.0056 \\
+			& AWP & 0.7272±0.0000 & 0.6694±0.0000 & 0.7960±0.0000 & 0.6706±0.0000 & 0.6616±0.0000 & 0.7644±0.0000 & 0.7644±0.0000 \\
+			& APMC & 0.7010±0.0020 & 0.7067±0.0016 & 0.6954±0.0024 & 0.6744±0.0014 & 0.6366±0.0024 & 0.8191±0.0011 & 0.8191±0.0011 \\
+			& PIC & 0.7748±0.0000 & 0.7774±0.0000 & 0.7722±0.0000 & 0.7261±0.0000 & 0.7260±0.0000 & 0.8750±0.0000 & 0.8750±0.0000 \\
+			& \textbf{Ours} & \textbf{0.8399±0.0000} & \textbf{0.8452±0.0000} & 0.8347±0.0000 & \textbf{0.7931±0.0000} & \textbf{0.8054±0.0000} & \textbf{0.9135±0.0000} & \textbf{0.9135±0.0000} \\
+			\midrule
+			\multirow{10}{*}{bbc} & BSV & 0.3116±0.0054 & 0.2931±0.0079 & 0.3326±0.0032 & 0.1282±0.0075 & 0.1225±0.0091 & 0.4066±0.0067 & 0.4199±0.0060 \\
+			& MIC & 0.3686±0.0015 & 0.2568±0.0007 & 0.6530±0.0049 & 0.3024±0.0010 & 0.1096±0.0016 & 0.4443±0.0092 & 0.4456±0.0092 \\
+			& MKKM-IK & 0.8649±0.0003 & 0.8608±0.0003 & 0.8690±0.0003 & 0.7916±0.0003 & 0.8304±0.0004 & 0.9258±0.0002 & 0.9258±0.0002 \\
+			& MKKM-IK-MKC & 0.8456±0.0000 & 0.8407±0.0000 & 0.8505±0.0000 & 0.7647±0.0000 & 0.8060±0.0000 & 0.9160±0.0000 & 0.9160±0.0000 \\
+			& UEAF & 0.8599±0.0000 & 0.8528±0.0000 & \underline{0.9811±0.0000} & 0.7881±0.0000 & 0.8239±0.0000 & 0.9240±0.0000 & 0.9240±0.0000 \\
+			& FLSD & 0.8201±0.0000 & 0.8117±0.0000 & \textbf{0.9960±0.0000} & 0.7414±0.0000 & 0.7737±0.0000 & 0.8984±0.0000 & 0.8984±0.0000 \\
+			& EE-R-MVC & 0.7968±0.0000 & 0.7922±0.0000 & 0.8014±0.0000 & 0.7081±0.0000 & 0.7447±0.0000 & 0.8876±0.0000 & 0.8876±0.0000 \\
+			& APMC & 0.6309±0.0000 & 0.5308±0.0000 & 0.7774±0.0000 & 0.6157±0.0000 & 0.5138±0.0000 & 0.7263±0.0000 & 0.7263±0.0000 \\
+			& PIC & 0.7034±0.0000 & 0.6504±0.0000 & 0.7657±0.0000 & 0.6064±0.0000 & 0.6201±0.0000 & 0.7357±0.0000 & 0.7793±0.0000 \\
+			& \textbf{Ours} & \textbf{0.8929±0.0002} & \textbf{0.8946±0.0002} & 0.9935±0.0000 & \textbf{0.8306±0.0000} & \textbf{0.8658±0.0003} & \textbf{0.9425±0.0001} & \textbf{0.9425±0.0001} \\
+			\midrule
+			\multirow{10}{*}{bbcsport} & BSV & 0.3171±0.0120 & 0.3061±0.0258 & 0.3303±0.0044 & 0.2456±0.0201 & 0.0978±0.0281 & 0.3976±0.0036 & 0.4413±0.0180 \\
+			& MIC & 0.5454±0.1350 & 0.4625±0.1187 & 0.6647±0.1557 & 0.4796±0.1179 & 0.3720±0.1886 & 0.5482±0.0940 & 0.5984±0.0230 \\
+			& MKKM-IK & 0.7387±0.0000 & 0.7757±0.0000 & 0.7050±0.0000 & 0.6777±0.0000 & 0.6639±0.0000 & 0.8521±0.0000 & 0.8521±0.0000 \\
+			& MKKM-IK-MKC & 0.7188±0.0008 & 0.7567±0.0008 & 0.6846±0.0007 & 0.6576±0.0011 & 0.6387±0.0010 & 0.8377±0.0007 & 0.8377±0.0007 \\
+			& UEAF & 0.7677±0.0000 & 0.7731±0.0000 & 0.9596±0.0000 & 0.7040±0.0000 & 0.6976±0.0000 & 0.8752±0.0000 & 0.8752±0.0000 \\
+			& FLSD & 0.8551±0.0000 & 0.8490±0.0000 & \underline{0.9938±0.0000} & 0.8008±0.0000 & 0.8106±0.0000 & 0.9267±0.0000 & 0.9267±0.0000 \\
+			& EE-R-MVC & 0.6894±0.0011 & 0.7243±0.0012 & 0.6577±0.0010 & 0.5916±0.0018 & 0.6006±0.0014 & 0.8233±0.0011 & 0.8233±0.0011 \\
+			& APMC & 0.8831±0.0000 & 0.8773±0.0000 & 0.8889±0.0000 & 0.8281±0.0000 & 0.8471±0.0000 & 0.9403±0.0000 & 0.9403±0.0000 \\
+			& PIC & 0.6856±0.0000 & 0.5431±0.0000 & 0.9293±0.0000 & 0.7262±0.0000 & 0.5542±0.0000 & 0.7286±0.0000 & 0.7639±0.0000 \\
+			& \textbf{Ours} & \textbf{0.9202±0.0000} & \textbf{0.9189±0.0000} & \textbf{0.9809±0.0000} & \textbf{0.8761±0.0000} & \textbf{0.8958±0.0000} & \textbf{0.9607±0.0000} & \textbf{0.9607±0.0000} \\
+			\bottomrule
+		\end{tabular}
+	\end{table}
+	
+	\subsection{合成不完全多视图数据的聚类结果}
+	图2、3和4分别给出了不同方法在四个合成不完全多视图数据集上、不同配对率下的 ACC、F-score 和 Precision 聚类结果。从这些结果中，我们得到以下观察：
+	\begin{enumerate}
+		\item 所提方法在 ORL、Yale 和 handwritten 数据集的所有配对率设置下，其性能均显著优于所有其他对比方法。一个原因是所提方法在学习过程中通过超拉普拉斯正则化自适应地推断缺失实例，而不是用默认值补全缺失实例。第二个原因是所提方法采用张量分解来恢复子空间结构。超拉普拉斯正则化和张量分解分别将数据的高阶信息保留到缺失实例和学习到的亲和矩阵中。
+		\item EE-R-IMVC、MKKM-IK-MKC、AWP、PIC、APMC 和 UEFA 方法在不同配对率下的四个合成不完全多视图数据集上能够取得有希望的聚类性能。这表明在学习过程中有效地填补缺失实例可以捕捉更多不同视图间的互补信息，从而提高聚类性能。此外，所提方法在 ORL、Yale 和 handwritten 数据集上优于上述方法，这表明高阶相关性比成对相关性更有效地恢复聚类结构。
+		\item 对于 ORL 数据集，所提方法在 0.5 配对率设置下的聚类性能优于 0.9 配对率下的性能。原因可能是不完全多视图数据中混合的噪声和异常值会随着配对率的升高而增加。在这种情况下，所提方法可能会恢复一个带噪声的子空间结构，从而导致聚类性能下降。
+		\item 对比方法在配对率为 0.9 的六个数据集上的聚类性能通常优于配对率为 0.1 的性能。这表明多个视图间的互补信息和聚类性能都会随着配对样本比例的降低而降低。
+	\end{enumerate}
+	
+	不同方法在 Hdigit 数据集上的聚类性能见表 II。从结果可以看出，与 Hdigit 数据集上的其他方法相比，所提方法能够取得可行的聚类性能。这表明所提方法在较大规模的数据集上也能获得有希望的聚类性能。
+	
+	\begin{table}[htbp]
+		\caption{HDigit 数据集上的聚类性能。每个指标下的最高值和次高值分别用粗体和下划线标出。}
+		\label{tab:hdigit}
+		\centering
+		\begin{tabular}{lccccccc}
+			\toprule
+			\textbf{方法} & \textbf{F-score} & \textbf{Precision} & \textbf{Recall} & \textbf{NMI} & \textbf{ARI} & \textbf{ACC} & \textbf{Purity} \\
+			\midrule
+			BSV & 0.1950±0.0008 & 0.1212±0.0006 & 0.6117±0.0005 & 0.1962±0.0032 & 0.0410±0.0011 & 0.1551±0.0004 & 0.2096±0.0021 \\
+			MIC & 0.2781±0.0044 & 0.2336±0.0171 & 0.3486±0.0515 & 0.3693±0.0482 & 0.1804±0.0048 & 0.4476±0.0113 & 0.4735±0.0256 \\
+			MKKM-IK & 0.4200±0.0038 & 0.4166±0.0035 & 0.4234±0.0041 & 0.4533±0.0026 & 0.3551±0.0042 & 0.5448±0.0029 & 0.5810±0.0026 \\
+			MKKM-IK-MKC & 0.3933±0.0031 & 0.3921±0.0031 & 0.3945±0.0032 & 0.4358±0.0033 & 0.3258±0.0035 & 0.5176±0.0024 & 0.5333±0.0024 \\
+			UEAF & --- & --- & --- & --- & --- & --- & --- \\
+			FLSD & 0.5894±0.0009 & 0.5768±0.0010 & \textbf{0.9964±0.0000} & 0.6219±0.0012 & 0.5428±0.0010 & 0.7345±0.0011 & 0.7345±0.0011 \\
+			EE-R-IMVC & 0.4559±0.0024 & 0.4543±0.0023 & 0.4576±0.0026 & 0.4853±0.0024 & 0.3954±0.0027 & 0.6091±0.0023 & 0.6176±0.0021 \\
+			APMC & 0.7635±0.0000 & 0.7037±0.0000 & 0.8343±0.0000 & 0.7994±0.0000 & 0.7348±0.0000 & 0.8154±0.0000 & 0.8310±0.0000 \\
+			PIC & 0.8719±0.0000 & 0.8695±0.0000 & 0.8743±0.0000 & 0.8548±0.0000 & 0.8576±0.0000 & 0.9332±0.0000 & 0.9332±0.0000 \\
+			\textbf{Ours} & \textbf{0.9152±0.0000} & \textbf{0.9144±0.0000} & 0.9159±0.0000 & \textbf{0.8984±0.0000} & \textbf{0.9057±0.0000} & \textbf{0.9562±0.0000} & \textbf{0.9562±0.0000} \\
+			\bottomrule
+		\end{tabular}
+	\end{table}
+	
+	\subsection{填充特征的质量}
+	除了比较上述方法的聚类性能外，我们还想更深入地了解填充特征的质量。为此，我们将每个视图的填充特征拼接成一个矩阵，并对该矩阵进行谱聚类。我们将所提方法填充特征得到的聚类性能与零填充（ZF）、均值填充（MF）和 UEFA 方法进行比较。不同缺失率下的结果如图5所示。观察到，所提方法填补的特征在六个基准数据集上取得的聚类性能优于其他三种填补算法。这表明所提方法的缺失视图填充方案是有效的，该方案通过高阶相关性在缺失视图样本的邻近样本邻域中重构它们。
+	
+	\subsection{所提方法的消融研究}
+	在所提方法中，超拉普拉斯正则化（HR）和张量分解（TF）是保持不完全多视图数据高阶相关性的两个项。为了进一步探索所提方法中高阶相关性保持的有效性，我们进行了消融研究，并将结果报告在表 III 中。可以看出，没有 HR 或 TF 项时，所提方法的聚类性能显著下降。这表明保持不完全多视图数据的高阶相关性可以提高聚类性能。
+	
+	为了研究自加权项、对称约束和非负约束的有效性，我们进行了另一项消融研究，并将结果报告在表 IV 中。可以看出，没有自加权项、对称约束或非负约束时，所提方法的聚类性能显著下降。这表明这些约束可以提高聚类性能。
+	
+	\begin{table}[htbp]
+		\caption{所提方法在三个自然不完全多视图数据集上的消融研究。HR: 超拉普拉斯正则化, TF: 张量分解。每个指标下的最高值和次高值分别用粗体和下划线标出。}
+		\label{tab:ablation_hr_tf}
+		\centering
+		\begin{tabular}{cccccccccc}
+			\toprule
+			\textbf{数据集} & \textbf{HR} & \textbf{TF} & \textbf{F-score} & \textbf{Precision} & \textbf{Recall} & \textbf{NMI} & \textbf{ARI} & \textbf{ACC} & \textbf{Purity} \\
+			\midrule
+			\multirow{4}{*}{3sources} & & & 0.2347±0.0013 & 0.2027±0.0005 & 0.2788±0.0039 & 0.0875±0.0018 & 0.0351±0.0006 & 0.2954±0.0042 & 0.3381±0.0021 \\
+			& \checkmark & & 0.7468±0.0000 & 0.7422±0.0000 & 0.7515±0.0000 & 0.6921±0.0000 & 0.6913±0.0000 & 0.8534±0.0000 & 0.8534±0.0000 \\
+			& & \checkmark & 0.5940±0.0079 & 0.5298±0.0069 & 0.7150±0.0018 & 0.5243±0.0062 & 0.4923±0.0098 & 0.6587±0.0052 & 0.6995±0.0052 \\
+			& \checkmark & \checkmark & \textbf{0.8399±0.0000} & \textbf{0.8452±0.0000} & \textbf{0.8347±0.0000} & \textbf{0.7931±0.0000} & \textbf{0.8054±0.0000} & \textbf{0.9135±0.0000} & \textbf{0.9135±0.0000} \\
+			\midrule
+			\multirow{4}{*}{bbc} & & & 0.3368±0.0000 & 0.2028±0.0000 & \textbf{0.9935±0.0000} & 0.0075±0.0000 & 0.0004±0.0000 & 0.2315±0.0000 & 0.2333±0.0000 \\
+			& \checkmark & & 0.8812±0.0000 & 0.8806±0.0000 & \textbf{0.9935±0.0000} & 0.8185±0.0000 & 0.8510±0.0000 & 0.9348±0.0000 & 0.9348±0.0000 \\
+			& & \checkmark & 0.3368±0.0000 & 0.2042±0.0064 & \textbf{0.9935±0.0000} & 0.0108±0.0147 & 0.0033±0.0131 & 0.2358±0.0196 & 0.2376±0.0196 \\
+			& \checkmark & \checkmark & \textbf{0.8929±0.0002} & \textbf{0.8946±0.0002} & \textbf{0.9935±0.0000} & \textbf{0.8306±0.0000} & \textbf{0.8658±0.0003} & \textbf{0.9425±0.0001} & \textbf{0.9425±0.0001} \\
+			\midrule
+			\multirow{4}{*}{bbcsport} & & & 0.3777±0.0000 & 0.2339±0.0000 & 0.9801±0.0000 & 0.0216±0.0000 & 0.0011±0.0000 & 0.3650±0.0000 & 0.3677±0.0000 \\
+			& \checkmark & & 0.7961±0.0000 & 0.8079±0.0000 & 0.9801±0.0000 & 0.7200±0.0000 & 0.7333±0.0000 & 0.8792±0.0000 & 0.8792±0.0000 \\
+			& & \checkmark & 0.3786±0.0000 & 0.2352±0.0000 & 0.9809±0.0000 & 0.0242±0.0000 & 0.0044±0.0000 & 0.3674±0.0008 & 0.3677±0.0000 \\
+			& \checkmark & \checkmark & \textbf{0.9202±0.0000} & \textbf{0.9189±0.0000} & \textbf{0.9809±0.0000} & \textbf{0.8761±0.0000} & \textbf{0.8958±0.0000} & \textbf{0.9607±0.0000} & \textbf{0.9607±0.0000} \\
+			\bottomrule
+		\end{tabular}
+	\end{table}
+	
+	\begin{table}[htbp]
+		\caption{所提方法在三个自然不完全多视图数据集上关于约束的消融研究。每个指标下的最高值和次高值分别用粗体和下划线标出。}
+		\label{tab:ablation_constraints}
+		\centering
+		\small
+		\setlength{\tabcolsep}{2pt}
+		\begin{tabular}{l c c c c c c c c c c}
+			\toprule
+			\textbf{数据集} & \textbf{非负性} & \textbf{对称性} & \textbf{自加权} & \textbf{F-score} & \textbf{Precision} & \textbf{Recall} & \textbf{NMI} & \textbf{ARI} & \textbf{ACC} & \textbf{Purity} \\
+			\midrule
+			\multirow{5}{*}{3sources} & \checkmark & & & 0.7551±0.0000 & 0.7697±0.0000 & 0.7642±0.0000 & 0.7341±0.0000 & 0.7073±0.0000 & 0.8550±0.0000 & 0.8550±0.0000 \\
+			& & \checkmark & & 0.7905±0.0000 & 0.8073±0.0000 & 0.7743±0.0000 & 0.7721±0.0000 & 0.7503±0.0000 & 0.8766±0.0000 & 0.8766±0.0000 \\
+			& & & \checkmark & 0.8457±0.0000 & 0.8478±0.0000 & 0.8448±0.0000 & 0.8012±0.0000 & 0.8165±0.0000 & 0.9055±0.0000 & 0.9055±0.0000 \\
+			& \checkmark & \checkmark & & 0.8193±0.0000 & 0.8237±0.0000 & 0.8177±0.0000 & 0.7779±0.0000 & 0.7846±0.0000 & 0.8935±0.0000 & 0.8935±0.0000 \\
+			& \checkmark & \checkmark & \checkmark & \textbf{0.8399±0.0000} & \textbf{0.8452±0.0000} & \textbf{0.8347±0.0000} & \textbf{0.7931±0.0000} & \textbf{0.8054±0.0000} & \textbf{0.9135±0.0000} & \textbf{0.9135±0.0000} \\
+			\midrule
+			\multirow{5}{*}{bbc} & \checkmark & & & 0.8815±0.0000 & 0.8811±0.0000 & 0.8819±0.0000 & 0.8203±0.0000 & 0.8564±0.0000 & 0.9265±0.0000 & 0.9265±0.0000 \\
+			& & \checkmark & & 0.8765±0.0000 & 0.8754±0.0000 & 0.9735±0.0000 & 0.8168±0.0000 & 0.8501±0.0000 & 0.9243±0.0000 & 0.9243±0.0000 \\
+			& & & \checkmark & 0.8680±0.0000 & 0.8693±0.0000 & 0.9735±0.0000 & 0.8066±0.0000 & 0.8396±0.0000 & 0.9198±0.0000 & 0.9198±0.0000 \\
+			& \checkmark & \checkmark & & 0.8759±0.0003 & 0.8777±0.0003 & 0.9768±0.0000 & 0.8167±0.0004 & 0.8495±0.0004 & 0.9242±0.0002 & 0.9242±0.0002 \\
+			& \checkmark & \checkmark & \checkmark & \textbf{0.8929±0.0002} & \textbf{0.8946±0.0002} & \textbf{0.9935±0.0000} & \textbf{0.8306±0.0000} & \textbf{0.8658±0.0003} & \textbf{0.9425±0.0001} & \textbf{0.9425±0.0001} \\
+			\midrule
+			\multirow{5}{*}{bbcsport} & \checkmark & & & 0.8936±0.0000 & 0.8920±0.0000 & 0.9609±0.0000 & 0.8493±0.0000 & 0.8673±0.0000 & 0.9366±0.0000 & 0.9366±0.0000 \\
+			& & \checkmark & & 0.9008±0.0000 & 0.8978±0.0000 & 0.9609±0.0000 & 0.8625±0.0000 & 0.8765±0.0000 & 0.9407±0.0000 & 0.9407±0.0000 \\
+			& & & \checkmark & 0.8983±0.0000 & 0.8988±0.0000 & 0.9609±0.0000 & 0.8587±0.0000 & 0.8734±0.0000 & 0.9379±0.0000 & 0.9379±0.0000 \\
+			& \checkmark & \checkmark & & 0.8970±0.0000 & 0.9011±0.0000 & 0.9738±0.0000 & 0.8486±0.0000 & 0.8718±0.0000 & 0.9366±0.0000 & 0.9366±0.0000 \\
+			& \checkmark & \checkmark & \checkmark & \textbf{0.9202±0.0000} & \textbf{0.9189±0.0000} & \textbf{0.9809±0.0000} & \textbf{0.8761±0.0000} & \textbf{0.8958±0.0000} & \textbf{0.9607±0.0000} & \textbf{0.9607±0.0000} \\
+			\bottomrule
+		\end{tabular}
+	\end{table}
+	
+	\subsection{参数敏感性与收敛性分析}
+	所提方法在式 (22) 中包含两个平衡参数，即 $\alpha$ 和 $\beta$。为了研究参数敏感性，我们在三个自然不完全多视图数据集上进行了实验。我们在图6、7(a)、7(b) 和 7(c) 中报告了不同参数组合下的 ACC、NMI 和 Purity 聚类性能。可以看出，我们的方法对参数 $\alpha$ 运行稳定，但对 $\beta$ 敏感。当 $\alpha$ 和 $\beta$ 分别变化于 [0.001, 0.01] 和 [5, 10, 50] 时，所提方法能够取得有希望的聚类性能。我们根据经验建议在实际数据中将 $\alpha$ 设置在 [0.001, 0.01] 范围内，$\beta$ 设置在 [5, 10, 50] 范围内。
+	
+	图7(d)、7(e) 和 7(f) 给出了所提方法的目标函数值在三个自然不完全多视图数据集上随不同迭代次数的变化情况。从曲线中我们观察到，所提方法的目标函数值下降非常快，并在20次迭代内收敛。因此，所提方法具有很强的收敛性。
+	
+	\section{结论}
+	
+	在本文中，我们提出了一种新颖的不完全多视图聚类方法，通过保持高阶相关性来联合执行缺失视图推断和子空间结构学习。引入超图诱导的超拉普拉斯正则化项和张量分解项来捕捉高阶样本相关性和视图相关性。设计了一种高效的优化算法来求解所得模型。在各种基准数据集上进行了广泛的实验，以验证我们方法的有效性。
+	
+	考虑到所提方法的计算复杂度为 $\mathcal{O}(Vn^3 + V\sum_v (n - n_v)^3 + cnV\log(V) + cn^2V)$，直接应用于聚类更大规模的数据集是困难的。此外，深度神经网络（DNN）具有很强的特征表示能力。近年来，基于DNN的多视图子空间聚类方法显示出有希望的聚类性能。所提方法的浅层自表示项可以进一步扩展到基于DNN的模块中，并增强其表示能力。未来，我们有兴趣研究将所提方法扩展到可扩展的情况和基于DNN的设置中。
+\end{document}

@@ -1,0 +1,896 @@
+
+========== PAGE 1 ==========
+TheFortiethAAAIConferenceonArtificialIntelligence(AAAI-26)
+Cross-view Anchor Graph Learning and Factorization for Incomplete Multi-view
+Clustering
+XinxinWang1,3,YongshanZhang2*,XiaochenYuan4,YicongZhou5
+1SchoolofArtificialIntelligence,ShenzhenUniversity
+2SchoolofComputerScience,ChinaUniversityofGeosciences
+3GuangdongProvincialKeyLaboratoryofIntelligentInformationProcessing
+4FacultyofAppliedSciences,MacauPolytechnicUniversity
+5DepartmentofComputerandInformationScience,UniversityofMacau
+xinxinwang1024@gmail.com,yszhang.cug@gmail.com,xcyuan@mpu.edu.mo,yicongzhou@um.edu.mo
+Abstract or even complete failure. Consequently, Incomplete Multi-
+viewClustering(IMVC)hasbecomeasignificantchallenge.
+Graph-based incomplete multi-view clustering algorithms
+havegatheredmuchattentionduetotheirimpressivecluster- To solve this problem, various solutions have been
+ingperformance.However,existingmethodsprimarilylever- proposed in literature (Li et al. 2025; Qin and Qian
+ageintra-viewcorrelationfromobservedviews,whileignor- 2024; Qin, Feng, and Zhang 2025). These existing incom-
+ingtheexplorationofexplicitcompensationrelationshipsbe- plete clustering methods can be divided into three cate-
+tween different views. Moreover, these methods need post- gories:representation-based,kernel-based,andgraph-based.
+processing to get labels, and the separate steps lack negoti- Representation-based IMVC methods typically transform
+ation, which may lead to sub-optimal solutions. To address
+the incomplete multi-view features into a unified represen-
+theseissues,weproposeaCross-viewAnchorGraphLearn-
+tation. The work in (Wen et al. 2020b) utilized enhanced
+ing and Factorization (AGLF) method. AGLF develops an
+matrix factorization to obtain a unified latent embedding,
+AnchorGraphCompletion(AGC)frameworkthatexplicitly
+onwhichK-meanisappliedtoyieldfinalclusteringresults.
+learns the missing subgraph structures. Instead of requiring
+post-processing, AGC directly produces soft labels. By es- The work in (Lin et al. 2021) applied contrastive learning
+tablishing a third-order tensor of soft labels, it employs the to obtain discriminative presentation and clustering predic-
+tensor Schatten p-norm to enhance anchor graph learning tion.Withthedevelopmentofkerneltechnologies,manyre-
+andfactorization.Tosignificantlyimprovethequalityofsub- searchersdevelopedIMVCmethodsbasedonkernellearn-
+graphlearning,AGLFincorporatescompensationsubgraphs ing (Liu et al. 2019; Li et al. 2022a; Zhang et al. 2025a).
+fromsupplementaryviewsintotheAGCframework,enabling Thesemethodsmapallviewsintokernelspaceandthenim-
+the construction of a better anchor graph for label learning.
+puteincompletekernelsforclustering.Thethirdcategoryof
+An optimization algorithm is devised to solve the objective
+IMVCmethodinvolvestheapplicationofgraph-basedinfor-
+function.Experimentalresultsacrossvariousdatasetsdemon-
+mationtoobtainclusteringresults(Cuietal.2022;Lietal.
+stratetheeffectivenessofourmethod.
+2022b,2024c;Xiaetal.2022).Thesemethodsfusemultiple
+graphstocreateaconsensusgraph,onwhichspectralclus-
+Introduction
+teringtechnologiesareappliedtoobtainfinalclusteringre-
+Multi-view clustering exploits the consistent and comple- sults.Forexample,Wenetal.proposedasubspacelearning
+mentary information among views to enhance clustering framework that uses tensor technologies to constrain graph
+performance and have been extensively deployed in appli- learning(Wenetal.2021).Theworksin(Wang,Zhang,and
+cations that have no label information (Hu, Shi, and Ye Zhou2025a;Wenetal.2023a)exploredhigh-confidencein-
+2022;Qinetal.2025).Forexample,theyusehyperspectral formation from the graph of each viewpoint to guide the
+and multispectral images to recognize land cover in earth learningoftheconsensusgraph.
+observation (Wang, Zhang, and Zhou 2025c; Zhang et al.
+These aforementioned methods have achieved extensive
+2025b),aswellasutilizetextualinformation,clickrecords,
+success in IMVC. However, we observe that the comple-
+and user behavior logs to recommend news articles (Wang
+mentary information in incomplete data is not adequately
+etal.2021).However,existingmulti-viewclusteringmeth-
+exploited.Furthermore,graph-basedmethodsleverageonly
+odsassumethatallviewsofsamplesarecomplete.Thisas-
+observedviewsforintra-viewcorrelationsofsamples,ignor-
+sumptioncanbeeasilyviolatedinrealscenariosduetodata
+ing the potential structural information for missing views.
+corruption and equipment malfunction (Wen et al. 2023b;
+Additionally,mostmethodsrequireseparatepost-processing
+Liuetal.2023).Therefore,whenmulti-viewclusteringap-
+to yield final clustering results, which may lead to sub-
+proachesaredirectlyappliedtoincompletemulti-viewdata,
+optimal outcomes. To address these problems, this paper
+they often experience significant performance degradation
+proposesaCross-viewAnchorGraphLearningandFactor-
+ization (AGLF) method, which unifies cross-view imputa-
+*Correspondingauthor.
+Copyright©2026,AssociationfortheAdvancementofArtificial tion and clustering partition into a single optimization pro-
+Intelligence(www.aaai.org).Allrightsreserved. cess and incorporates a low rank tensor constraint to cap-
+26570
+========== PAGE 2 ==========
+ture complementary information for improved partitioning. ofrotationalmismatchinthespectralembeddingprocessof
+Specifically, since anchor graph can reduce the computa- incompleteanchorgraphs.Drawingontheoutstandingrep-
+tional and storage burdens compared to full graph, we first resentationlearningcapabilityofneuralnetworks,CPSCAN
+constructananchorgraphforeachview,fillinginzeroval- leveraged the distribution calibration capability of anchors
+uesfortheelementsmissingfromincompleteviews.Then, toenhancelatentembeddingalignmentandimputation(Jin
+inspiredbytheclusteringefficiencyofnon-negativematrix etal.2023).ThePMIMCworkappliedcontrastivelearning
+factorization (Wang et al. 2025), we introduce an explicit tostrengthenanchorsusedforimputingmissingdata(Yuan
+subgraphmatrixtofillthemissingelementsinanchorgraph etal.2025).Thesemethodshaveshownsignificantsuccess,
+anddecomposeittoderivetheclusteringindicators.Mean- highlighting the substantial potential of anchors. However,
+while,atensorSchattenp-normisimposedonathird-order they primarily focus on leveraging intra-view correlations
+tensor constructed with indicator matrices to explore the ofsamplesfromobservedviews,neglectingtheexploration
+complementaryinformation.Finally,inspiredbythepoten- ofcompensationrelationshipsbetweendifferentviews.
+tial information compensation from supplementary views,
+weconstructsupplementaryviewdataforeachviewanduse Methodology
+ittofurtherenhancesubgraphlearning.Themaincontribu-
+Notations
+tionsaresummarizedasfollows:
+This section introduces the notations used throughout pa-
+• WeproposeanAnchorGraphCompletion(AGC)frame- per. We use bold calligraphy letters for third-order tensors,
+work,whichunifiesmissingsubgraphlearningandgraph F ∈ Rn1×n2×n3, bold upper case letters for matrices, F,
+decomposition in a unified model, incorporating a ten- bold lower case letters for vectors, f, and lower case let-
+sorSchattenp-normonindicatortensortoenhancethese ters such as f for the element in F. We use F(i) to rep-
+i,j
+processes.
+resent the i-th frontal slice of F. F = fft(F,[],3) and
+• Weconstructsupplementaryviewdatamatricesanduti- F = ifft(F,[],3)arethediscreteFouriertransform(DFT)
+lize dynamic anchors to learn missing subgraphs, effec- of F along the third dimension and its reverse operation.
+tivelyexploringthecompensationrelationshipsbetween Moreover,tr(F)andFTstandforthetraceandtransposeof
+missingviewsandcross-viewobserveddata. matrix F. The F-norm of F is denoted by ∥F∥ . To save
+F
+• Weproposeaneffectiveoptimizationalgorithmtosolve space, we present only the definition of tensor Schatten p-
+theobjectivefunction,whichscaleswellwithdatasize. norm;moredefinitionscanbefoundin(KilmerandMartin
+2011).
+Comprehensiveexperimentalresultsclearlydemonstrate
+Definition 1. (Gao et al. 2021) Given a third-order tensor
+theefficacyoftheproposedAGLFmethod.
+F ∈Rn1×n2×n3,thetensorSchattenp-thnormofF isde-
+finedas
+RelatedWork
+G tu r r a e p c h o -b rr a e s l e a d tio IM ns V a C mo m n e g th s o a d m s p u l t e i s li , z a e p g p r l a y p in h g st c ru lu c s t t u e r r e i s ng to te c c a h p - - ∥F∥p ⃝sp = X n3 (cid:13) (cid:13) (cid:13) F (i) (cid:13) (cid:13) (cid:13) p ! p 1 =   X n3 min( X n1,n2) σ j (cid:16) F (i) (cid:17)p   p 1
+⃝sp
+niques to the fused consensus graph to derive final cluster- i=1 i=1 j=1
+(1)
+ingresults(Wenetal.2020a).However,constructingafull (cid:16) (cid:17)
+(i) (i)
+graphfromtheentireoriginaldatasetcanleadtoredundant whereσ j F isthej-thsingularvalueofmatrixF ,
+information and waste resources (Zhang et al. 2024). The 0 < p ≤ 1. Recent researches show that when p is appro-
+anchorapproachhasemergedasanalternativeandisgain- priately chosen, the Schatten p-norm provides an effective
+ingincreasingattention(Liuetal.2024).Itfirstgeneratesm improvement for seeking tighter approximation of the rank
+representative data points P(v) ∈ Rdv×m from entire data function(Lietal.2024a).
+X(v) ∈ Rdv×n to serve as anchors. Then, it constructs the
+anchorgraphE(v) ∈ Rm×n thatcharacterizestherelation- ProposedFormula
+ships between m anchors and n original data points. This We first construct a local anchor graph from the observed
+significantly reduces computational and storage costs com- features for each view, reducing computational and storage
+paredtoafullgraph,asm ≪ n.Inspiredbythis,Wanget costs.Next,weaimtoexplicitlyfillinthemissingelements
+al.proposedananchorgraph-basedIMVCmethod,IMVC- correspondingtotheabsentviewsanddecomposethecom-
+CBG (Wang et al. 2022). To adequately explore view in- bined anchor graph to achieve the final clustering results.
+formation diversity, Liu et al. proposed FIMVC-VIA that WeformulatethisprocessasanAnchorGraphCompletion
+utilizes view-independent anchors to learn a consensus an- (AGC)framework:
+chorgraph(Liuetal.2022).Lietal.developedaparameter-
+V
+f ( c r L i e a i e te e d P t S a w l I . M it 2 h V 0 h 2 C e 4 - u b P r ) i G . st T i m c o e a m t n h c i o t h i d g o a r t s t o e ,( e t C h n e h h e a r n n an c e e d t o m a m l. o n 2 d e 0 e s l 2 s 3 p i ) m ra i p c n t a t i r c c o t a d b a u i s c l s i e o ty d - a G m v v ,M , i F n v v X v=1 a2 v (cid:13) (cid:13)E v +M v P v −G v FT v (cid:13) (cid:13) 2 F +λ 1 ∥F∥p ⃝sp (2)
+dynamicanchorlearningtoimprovemodelstability.Toad- s.t.MT v 1=1,M v ≥0,GT v G v =I,F v ≥0,
+dressthecross-viewanchormisalignmentproblem,(Lietal. aT1=1,a ≥0,
+v
+2023)introducedapredefinedanchor-levelguidinggraphto
+align dynamic anchors during learning process. The work where E ∈ Rm×n is an anchor graph constructed on in-
+v
+RISE (Wang, Zhang, and Zhou 2025b) addressed the issue complete data, with missing elements filled with zero val-
+26571
+========== PAGE 3 ==========
+ues.M
+v
+∈Rm×nv representsmissinginformationasasub- where Ω = {a
+v
+,M
+v
+,G
+v
+,F
+v
+,J,W
+v
+,A
+v
+} are variables
+graph,withcolumnnormalizationappliedtoavoidtrivialso- to be solved. Y is the Lagrange multiplier and ρ > 0 is
+lutions. P
+v
+∈ {0,1}nv×n is an index matrix used to place the penalty parameter. Then, we can solve each variable
+the similarity elements of M into the missing positions. individuallywhilefixingtheothers.
+v
+G ∈ Rm×k is a basis matrix, with an orthogonal con-
+v
+straintimposedtoenhancethediscriminabilityofthebases. Update G with fixed {a ,M ,F ,J,W ,A }, Eq.
+v v v v v v
+F ∈ Rn×k is an indicator matrix. a is the view weight (4)becomes:
+v v
+used to balance contributions from different views, and λ
+i i s nt t o he a t t r h a i d rd e- - o o f r f de p r ar t a e m ns e o t r er a . s M la o t r e e r o a v l e s r l , ic w es e a s n ta d ck im m p a o t s r e ice a s te F n v 1 - GT v m G i v n =I (cid:13) (cid:13)E v +M v P v −G v FT v (cid:13) (cid:13) 2 F (5)
+sorSchattenp-normminimizationconstraintonF.Thisop- whichcanbeobviouslywrittenas:
+eration ensures a cross-view spatial low-rank structure for
+indicators of each sample, which effectively captures com- max tr (cid:0) GT(E +M P )F (cid:1)
+v v v v v (6)
+plementaryinformationfromdifferentviews. GT v Gv=I
+In model (2), cross-view complementary information is TosolveEq.(6),weintroducethefollowingTheorem1.
+explored solely on indicators using tensor learning, while Theorem 1. For the following optimization problem, the
+subgraphinformationisinferredwithinviewbyminimizing optimalsolutionof
+data reconstruction loss. However, when the missing ratio
+islarge,thelimitedobservedinformationintheincomplete maxtr (cid:0) GTB (cid:1)
+G (7)
+anchor graphs E may fail to effectively recover the miss-
+v s.t.GTG=I,
+ingdata,leadingtosignificantperformancedegradation.To
+address this problem, we propose to explicitly exploit the is G = U[I,0]VT, where U and V are the left-singular
+complementaryinformationfromdataasfollows:
+vectors and right-singular vectors, produced by singular
+V valuedecomposition(SVD)onB.
+m Ω in X a2 v (cid:13) (cid:13)E v +M v P v −G v FT v (cid:13) (cid:13) 2 F +λ 1 ∥F∥p ⃝sp Proof.FromSVDsolutionB=UΣVTandtogetherwith
+v=1 Eq.(7),itisevidentthat
++λ 2 ∥W v X v −A v M v ∥2 F (3) tr (cid:0) GTB (cid:1) =tr (cid:0) GTUΣVT(cid:1) =tr (cid:0) ΣVTGTU (cid:1)
+s.t.MT1=1,M ≥0,GTG =I,F ≥0, (8)
+v v v v v =tr(ΣH)
+aT1=1,a ≥0,WTW =I,ATA =I,
+v v v v v where H = VTGTU, Σ and H are the i-th row and
+i,i i,i
+where Ω = {a ,M ,G ,F ,W ,A } is a set of vari-
+v v v v v v columnelementsfromΣandH,respectively.Wecansim-
+ables. v indicates the supplementary views of v-th view. plyverifyHHT = I,whereIisanidentitymatrix.Conse-
+X
+v
+∈ Rdv×nv represents the supplementary matrix for
+quently,Σ ≥0and−1≤H ≤1.Thus,wehave:
+i,i i,i
+thev-thview,whichconcatenatesthesupplementaryviews
+along the column dimension. W v ∈ Rh×dv is a projection tr (cid:0) GTB (cid:1) = X Σ H ≤ X H .
+matrix that enhances feature discriminability. A ∈ Rh×m i,i i,i i,i (9)
+v i i
+consistsofdynamicanchorslearnedtodisclosethecluster-
+ingstructurefromcomplementarydata.λ isatrade-offpa- TheequalityholdswhenHisanidentitymatrix.Therefore,
+rameter. The proposed third term leverag 2 es supplementary when H = [I,0], tr (cid:0) GTB (cid:1) reaches its maximum. Thus,
+data across views to identify alternatives for missing infor- wegetthesolutionofEq.(6)is:G=U[I,0]VT.
+mationthroughdynamicanchor-basedgraphlearning.Itef-
+fectivelyexpandstheutilizationofobserveddatabyempha- Update F with fixed {a ,M ,G ,J,W ,A }, Eq.
+v v v v v v
+sizinginter-viewinformationinteraction. (4)becomes:
+O Ins p p t i i r m ed iz b a y ti A o u n gmentedLagrangeMultiplier(ALM),wein- m F i v na2 v (cid:13) (cid:13)E v +M v P v −G v FT v (cid:13) (cid:13) 2 F + ρ 2 (cid:13) (cid:13) (cid:13) (cid:13) F v −J v + Y ρ v (cid:13) (cid:13) (cid:13) (cid:13) 2 F
+troduce an auxiliary variable J, and let J = F. Then s.t.F ≥0.
+v
+werewritetheobjectivefunctionasthefollowingseparable
+(10)
+augmentedLagrangefunction:
+AndminimizingEq.(10)isequivalentto
+V
+m Ω in X a2 v (cid:13) (cid:13)E v +M v P v −G v FT v (cid:13) (cid:13) 2 F +λ 1 ∥J∥p ⃝sp min (cid:13) (cid:13) (cid:13)F − a2 v (E v +M v P v )TG v + ρ 2 (J v − Y ρ v) (cid:13) (cid:13) (cid:13) 2 .
+v + =1 λ 2 ∥W v X v −A v M v ∥2 F + ρ 2 ∥F −J∥2 F (4) Fv≥0 (cid:13) (cid:13) v a v + ρ 2 (cid:13) (cid:13) F (11)
+ThesolutionofEq.(11)is:
++⟨Y,F −J⟩
+s.t.MT v 1=1,M v ≥0,GT v G v =I,F v ≥0, F = a2 v (E v +M v P v )TG v + ρ 2 (J v − Y ρ v) ! . (12)
+aT1=1,a v ≥0,W v TW v =I,AT v A v =I, v a v + ρ 2 +
+26572
+========== PAGE 4 ==========
+Similarly,Eq.(21)hasaclosed-formsolutionasEq.(19).
+Update M with fixed {a ,G ,F ,J,W ,A }, Eq. Update a with fixed {M ,G ,F ,J,W ,A }, Eq.
+v v v v v v v v v v v v
+(4)becomes: (4)becomes:
+mina2∥Q +M P ∥2 +λ ∥W X −A M ∥2 . V
+Mv v v v v F 2 v v v v F min X a2
+v
+r
+v
+2 s.t.a
+v
+≥0,a⊤1=1, (22)
+s.t.MT v 1=1,M v ≥0,W v TW v =I,AT v A v =I, av v=1
+(13) (cid:13) (cid:13)
+whereQ v =E v −G v FT v .AndEq.(13)canbetransformed w Ca h u e c re hy r -S v chw = arz (cid:13) ’s E i v ne + qu M al v it P y, v w − e G ca v n F g T v e (cid:13) t F th . e A o c p c ti o m rd a i l n s g olu to -
+intofollowingequivalenceproblem:
+tionofa by
+v
+MT v 1= m 1 i ,M n v≥0 (cid:13) (cid:13) (cid:13) (cid:13) M v − −a2 v Q v P a T v v + + λ λ 2 A 2 T v W v X v (cid:13) (cid:13) (cid:13) (cid:13) 2 F ( . 14) a v = PV v r = 1 v 1 r 1 v . (23)
+Finally, the entire optimization procedure for Eq. (4)
+Eq.(14)isaneuclideanprojectionproblemonthesimplex
+is listed in Algorithm 1. The code is available at
+space,whichhasaclosed-formsolution(Wang,Zhang,and
+https://github.com/W-Xinxin/AGLF
+Zhou2025d).
+Update J with fixed {a ,M ,G ,F ,W ,A }, Eq. Algorithm1:AGLF
+v v v v v v
+(4)becomes: Input: Datamatrices{Xv}V ∈Rdv×(n−nv),thenumber
+v=1
+m J inλ 1 ∥J∥p ⃝sp + ρ 2 (cid:13) (cid:13) (cid:13) (cid:13) F −J + Y ρ (cid:13) (cid:13) (cid:13) (cid:13) 2 , (15) Outp of ut a : nc C h l o u r s s te m ri , n t g he la n b u e m ls b o e f r d o a f ta cl p u o s i t n er ts s . k.
+F 1: Initialize M v = 0, G v = 0, F v = J v = 0, Y = 0,
+whichhasaclosed-formasLemma1(Gaoetal.2021): W =0,A =0,a = 1,ρ=10−4
+v v v V
+2: ComputegraphE v andconstructX v foreachview.
+Lemma 1. Given a third-order tensor C ∈ Rn1×n2×n3 3: whilenotconvergedo
+anditstensorsingularvaluedecompositionC =U∗Σ∗VT. 4: UpdateG v bysolvingEq.(6);
+Theoptimalsolutionof 5: UpdateF v bysolvingEq.(12);
+6: UpdateJ bysolvingEq.(17);
+1
+m J inβ∥J∥p ⃝sp + 2 ∥J −C∥2 F , (16) 7 8 : : U U p p d d a a t t e e M A v v b b y y s s o o l l v v i i n n g g E E q q . . ( ( 1 1 9 4 ) ) ; ;
+is J∗ = S (C) = U ∗ifft(Γ (Σ))∗VT, where Γ (Σ) 9: UpdateW v bysolvingEq.(21);
+τ τ τ
+is a f-diagonal tensor in Fourier domain, whose diagonal 10: Updatea v byEq.(23);
+elementscanbeobtainedbyusingtheGSTalgorithmintro- 11: Update Y and ρ: Y = Y + ρ(F − J), ρ =
+min(µρ,1012);
+ducedin(Gaoetal.2021).
+ByutilizingLemma1,thesolutionofJ inEq.(15)is: 12: endwhile
+13: Calculatetheclusteringresultsbyusing
+S λ ρ 1 (F + Y ρ ). (17) 14: F ret = ur P n V v C = l 1 us a t 2 v e F rin v g / P res V v u = lt 1 . a2 v .
+Update A with fixed {a ,M ,G ,F ,J,W }, Eq.
+v v v v v v
+(4)becomes:
+ConvergenceAnalysis
+AT v m A i v n =I ∥W v X v −A v M v ∥2 F , (18) Ourobjectivefunction(4)isboundedsinceitisasumofvar-
+ioustermswithpositivenorms.Theoptimizationalgorithm
+whichisequivalentto:
+divides the optimization problem into six sub-procedures,
+max tr (cid:0) ATW X MT(cid:1) . eachsolvingforonevariablewhilekeepingtheothersfixed.
+v v v v (19)
+AT
+v
+Av=I Each sub-problem is monotonically decreasing, allowing
+ouralgorithmtoconvergetoalocaloptimum,assupported
+AccordingtoTheorem1,wegettheclosed-formsolution.
+bytheconvergencetheoremin(Rudin1976).Theempirical
+resultspresentedintheexperimentsectiondemonstratethis
+Update W with fixed {a ,M ,G ,F ,J,A }, Eq.
+v v v v v v
+pointinpractice.
+(4)becomes:
+min ∥W X −A M ∥2 , ComplexityAnalysis
+v v v v F (20)
+W
+v
+TWv=I
+Our method consists of two stages: 1) Construction of E ;
+v
+whichcanbewrittenas: 2) using Algorithm 1 to solve Eq. (4). The first stage costs
+max tr (cid:0) WTA M XT(cid:1) . O(Vnmd+Vnmlog(m)), where d is the sum of the fea-
+v v v v (21) ture dimensions on each view. The second stage focuses
+W
+v
+TWv=I
+26573
+========== PAGE 5 ==========
+on solving {M ,F ,G ,J,W ,A }. The complexity thesemetrics,thebettertheclusteringperformance.Tomit-
+v v v v v
+for updating these variables iteratively are O(Vnmk + igatetheinitializationsensitivityofK-meansusedinseveral
+PV hmn d + PV mn ),O(Vnmk), O(Vnmk + methods,werepeattheexperiments10timesandreportthe
+v=1 v v v=1 v
+Vmk2), O(2Vnklog(Vk)+V2kn), O( PV hmn d + averageresults.
+v=1 v v
+d v h2),andO( PV v=1 hmn v d v +mh2).Duetom≪n,and AnchorSelectionandGraphConstruction
+k,V aresmallconstants,themaincomputationalcomplex-
+ity of solving (4) is O(Vnmk +
+PV
+hmn d ). There-
+Our method employs K-means to select anchors from each
+fore, the total computational compl v e = xi 1 ty is O v ( v Vnmd + view and construct anchor graphs E v using a parameter-
+freeandeffectivebipartitegraphconstructstrategy(Lietal.
+PV
+v=1 hmn v d v ), highlighting that our method scales well 2020).Moredetailsareprovidedintheappendix.
+withdatasize.
+PerformanceComparison
+Experiments
+Wesummarizetheresultsacrossallmissingratiosandreport
+DatasetsandBaselines theaverages,withthebestandsecondbestresultsmarkedin
+We evaluate the performance of our algorithm on six Table2.Wecandrawthefollowingobservations:
+extensively used multi-view datasets: MSRCv1, BDGP, 1. Ourproposedmethodconsistentlyoutperformsallcom-
+Caltech101-7,CCV,Animal,andFMNIST.Thedetailsof pared methods across three metrics in most circum-
+thesedatasetsaredemonstratedinTable1. stances. For example, regarding the ACC metric, it
+achieves an average improvements of 11.65%, 18.04%,
+Datasets Samples Cluster View 35.61%, 14.37%, 25.16%, 8.42% over the state-of-the-
+MSRCv1 210 7 5 art across six datasets with missing ratios varying from
+Caltech101-7 1474 7 6 0.1 to 0.9. The superiority observed in the other criteria
+BDGP 2500 5 3 aresimilar,furtherdemonstratingitsoutstandingperfor-
+CCV 6773 20 3 manceacrossalldatasets.
+Animal 11673 20 4
+2. Data diversity may exhibit varying clustering patterns,
+FMNIST 60000 10 3
+leading to different algorithms performing differently
+across various datasets. For example, PIMVC achieves
+Table1:Descriptionofusedmulti-viewdatasets
+thepromisingresultsontheMSRCv1,CCV,andAnimal
+datasets, while PMIMC excels on the Caltech101-7 and
+Following the common approach in (Wang, Zhang, and BDGPdatasets.Additionally,RISEshowsstrongperfor-
+Zhou2025b;Wangetal.2022),weset9missingratiosω = manceontheFMNISTdataset.Incontrast,ourproposed
+[0.1 : 0.1 : 0.9]torepresentthepercentageofsampleswith method consistently demonstrates the best performance
+incompleteviews.Whenω = 0.1,werandomlyselect10% acrossalldatasets,indicatingtheeffectivenessofanchor
+of the samples to drop partial views, ensuring that at least graphlearning.
+oneviewisretained.
+3. By comparing our method with various approaches that
+Ouralgorithmiscomparedwiththefollowingincomplete
+do not rely on anchors, such as UEAF and PIMVC, we
+multi-view clustering methods: UEAF (Wen et al. 2019),
+observe that ourproposed method not only achieves su-
+IMVC-CBG (Wang et al. 2022), FIMVC-VIA (Liu et al.
+perior performance but also effectively handles large-
+2022), PIMVC (Deng et al. 2023), CPSCAN (Jin et al.
+scale dataset, such as FMNIST. In addition, our method
+2023), PSIMVC-PG (Li et al. 2024b), DIVIDE (Lu et al.
+outperforms deep learning methods, highlighting its po-
+2024),PMIMC(Yuanetal.2025),RISE(Wang,Zhang,and
+tentialforpracticalapplications.
+Zhou2025b).Theyareintroducedinrelatedwork.
+To further evaluate the stability of our model regarding
+ImplementationDetails varying missing ratios, we plot the result curves across the
+varying missing ratios of [0.1 : 0.1 : 0.9]. As shown in
+Forexperimentalfairness,thehyperparametersfortheafore-
+Figure 1, this visualization allows us to observe how per-
+mentionedmethodsaresettotherecommendedvaluesspec-
+formance changes as the missing ratio increases. When the
+ified in their original papers. For our model, the parameter
+λ issearchedin[10−2,10−1,...,102]andtheparameterλ percentage of incomplete samples increases, most methods
+1 2
+isadjustedin[10−5,10−4,...,105].Thetraditionalmodels: experienceadeclineinperformance,whileourmethodex-
+hibitsamorestableresponse.Moreover,ourmethodshows
+UEAF, IMVC-CBG, FIMVC-VIA, PIMVC, PSIMVC-PG,
+upward trends in performance on the Caltech101-7 and
+and RISE were performed on a computer with a 3.5GHz
+BGDP datasets during certain phases as the missing ratio
+AMD Ryzen 9 3950x CPU and 64GB of RAM, utilizing
+increases.Thisindicatestheadvantagesofcombiningcom-
+MATLAB 2022b (64-bit), while the deep learning models:
+pensationsubgraphsfromsupplementaryviews.
+CPSCAN, DIVIDE, and PMIMC were run on an Ubuntu
+systemwithanNVIDIATITANRTXGPU.
+ParameterStudy
+To evaluate the performance, three widely used cluster-
+ing metrics: accuracy (ACC), normalized mutual informa- Our method involves four parameters that need to be ad-
+tion (NMI), and Purity are used. The higher the values of justedappropriately,i.e.,thetrade-offparametersλ andλ ,
+1 2
+26574
+========== PAGE 6 ==========
+UEAF IMVC-CBGFIMVC-VIA PIMVC CPSCANPSIMVC-PG DIVIDE PMIMC RISE
+Datasets Metrics Ours
+AAAI’19 CVPR’22 TNNLS’22 TNNLS’23CVPR’23 TNNLS’24 AAAI’24 TIP’25 AAAI’25
+ACC 56.23 60.93 74.28 79.56 74.13 60.27 53.50 70.42 71.66 91.21
+MSRCv1 NMI 45.22 51.20 62.43 69.54 65.60 50.53 42.35 61.26 58.85 86.96
+Purity 57.21 61.80 74.33 80.49 75.50 61.34 55.84 72.91 75.47 91.21
+ACC 37.27 59.88 48.60 66.89 54.92 48.52 35.92 47.70 70.72 88.76
+Caltech101-7 NMI 27.89 43.13 44.94 54.09 56.04 42.80 37.59 59.65 53.35 82.41
+Purity 77.57 81.03 80.61 86.94 86.76 80.61 76.16 87.36 80.15 92.58
+ACC 44.37 36.06 41.25 30.83 39.96 40.97 33.87 50.85 44.85 86.46
+BDGP NMI 21.80 14.44 16.87 8.46 15.70 18.33 11.01 28.90 19.22 83.25
+Purity 45.41 37.22 41.67 31.97 40.75 43.64 35.68 51.88 61.41 86.64
+ACC 14.75 16.77 12.97 20.81 17.23 16.66 18.77 16.06 17.61 35.18
+CCV NMI 10.55 13.40 14.90 18.25 14.28 11.76 15.02 13.03 12.30 49.65
+Purity 18.75 20.15 22.84 25.27 21.11 19.97 22.01 20.10 29.36 36.14
+ACC 17.40 15.51 16.07 19.73 13.04 14.90 15.91 16.01 15.95 44.89
+Animal NMI 13.94 11.25 11.31 15.62 8.68 10.65 11.56 15.16 9.77 59.05
+Purity 20.83 18.90 19.47 22.21 15.52 18.34 19.24 20.08 32.14 45.80
+ACC OM 22.74 20.60 OM 14.77 22.20 10.52 25.13 51.24 59.66
+FMNIST NMI OM 6.01 4.04 OM 3.42 3.11 3.11 22.70 38.08 49.12
+Purity OM 22.80 21.05 OM 15.78 22.20 10.58 25.23 59.51 60.62
+Table2:Averageclusteringperformanceofourproposedmethodandothercomparedmethodsonsixdatasets.‘OM’represents
+outofmemory.The1st/2ndbestresultsaremarkedinboldandunderline.
+100
+80
+60
+40
+20
+0.10.20.30.40.50.60.70.80.9
+Missing Ratio
+)%(
+CCA
+100
+80
+60
+40
+20
+0.10.20.30.40.50.60.70.80.9
+Missing Ratio
+)%(
+CCA
+100
+80
+60
+40
+20
+0.10.20.30.40.50.60.70.80.9
+Missing Ratio
+)%(
+CCA
+90
+70
+50
+30
+10
+0.10.20.30.40.50.60.70.80.9
+Missing Ratio
+)%(
+CCA
+90
+70
+50
+30
+10 0.1 0.2 0.3 0.4 0.5 0.6 0.7 0.8 0.9 Missing Ratio
+)%(
+CCA
+UEAF
+IMVC-CBG
+FIMVC-VIA
+PIMVC
+CPSPAN
+PSIMVC-PG DIVIDE
+PMIMC
+RISE
+Ours
+100
+80
+60 40
+20
+0
+0.10.20.30.40.50.60.70.80.9
+Missing Ratio
+)%( IMN
+100
+70 40
+10
+0.10.20.30.40.50.60.70.80.9
+Missing Ratio
+)%( IMN
+100
+80
+60 40
+20
+0
+0.10.20.30.40.50.60.70.80.9
+Missing Ratio
+)%( IMN
+60
+40 20
+0
+0.10.20.30.40.50.60.70.80.9
+Missing Ratio
+)%( IMN
+90
+70
+50
+30
+10 0.1 0.2 0.3 0.4 0.5 0.6 0.7 0.8 0.9 Missing Ratio
+)%(
+CCA
+UEAF
+IMVC-CBG
+FIMVC-VIA PIMVC CPSPAN PSIMVC-PG
+DIVIDE
+PMIMC
+RISE
+Ours
+100
+80
+60
+40
+0.10.20.30.40.50.60.70.80.9
+Missing Ratio
+)%(
+ytiruP
+100
+80
+60
+0.10.20.30.40.50.60.70.80.9
+Missing Ratio
+(a) MSRCv1
+)%(
+ytiruP
+100
+80
+60 40
+20
+0
+0.10.20.30.40.50.60.70.80.9
+Missing Ratio
+(b) Caltech101-7
+)%(
+ytiruP
+50
+30
+10
+0.10.20.30.40.50.60.70.80.9
+Missing Ratio
+(c) BDGP
+)%(
+ytiruP
+90
+70
+50
+(d) CCV
+30
+10
+0.1 0.2 0.3 0.4 0.5 0.6 0.7 0.8 0.9
+Missing Ratio
+)%(
+CCA
+UEAF
+IMVC-CBG
+FIMVC-VIA
+PIMVC CPSPAN PSIMVC-PG
+DIVIDE
+PMIMC
+RISE
+Ours
+Figure1:TheACC,NMI,andPuritycurvesundervaryingmissingratios.Thecurvesonotherdatasetsaresimilarandweomit
+themduetospacelimitations.
+26575
+========== PAGE 7 ==========
+0.6
+0.4 0.2
+0
+1e-2
+CCA
+1
+0.8
+0.6
+0.4 0.2
+0
+6 1 e-1 1 1 e 1 1 e2 1e- 1 5 e- 1 3 e- 1 1 1e1 1e3 1e5 1e-2
+1 6
+2
+(a) MSRCv1(ω=0.1)
+CCA
+1
+0.8
+6 1 e-1 1 1 e 1 1 e2 1e- 1 5 e- 1 3 e- 1 1 1e1 1e3 1e5
+1 6
+2
+(b) MSRCv1(ω=0.5)
+Figure2:VariationofACCvalueswithrespecttoλ andλ 1 2
+ontheMSRCv1datasetfordifferentmissingratios.
+1
+0.5
+0
+00.10.20.30.40.50.60.70.80.91
+p (! = 0.1)
+CCA
+1
+0.5
+Caltech101-7
+MSRCv1
+0
+00.10.20.30.40.50.60.70.80.91
+p (! = 0.5)
+CCA
+Caltech101-7
+MSRCv1
+Figure3:VariationofACCvalueswithrespecttocoefficient
+pacrosstwodatasetsfordifferentmissingratios.
+1
+0.9
+0.8
+0.7
+0.6
+0.5
+0.4
+0.3
+0.2
+0.1
+0
+k 3k 5k 7k 10k 20k
+Anchor Num (! = 0.1)
+CCA
+1
+0.9
+0.8
+0.7
+0.6
+0.5
+Caltech101-7 0.4
+0.3 MSRCv1
+0.2
+0.1
+0
+k 3k 5k 7k 10k 20k
+Anchor Num (! = 0.5)
+CCA
+ACC MissRatios
+Models 0.3 0.5 0.7
+AGLFw/oCSL 61.43(↓ )53.33(↓ )50.00(↓ ) 33.33 39.53 37.62
+AGLFw/oTS 90.47(↓ ) 84.28(↓ ) 80.95(↓ )
+4.29 8.58 6.67
+AGLF 94.76 92.86 87.62 Table3:AblationstudyontheMSRCv1dataset.
+0.8
+0.6
+0.4
+0.2
+0 10 20
+Iterations
+Caltech101-7
+MSRCv1
+Figure4:VariationofACCvalueswithrespecttodifferent
+anchornumberontwodatasetsfordifferentmissingratios.
+tensor low rank coefficient p, and the number of anchors
+used to construct the anchor graphs E . We first conduct
+v
+anexperimentontheMSRCv1datasetwithamissingratio
+of 0.1 to analyze the sensitivity of λ and λ . As shown in
+1 2
+Figure 2, we observe that our method achieves satisfactory
+performanceacrossawiderangeofλ andλ .Toillustrate
+1 2
+theeffectofmissingratioonthemodel’ssensitivity,were-
+peattheexperimentwithamissingratioof0.5.Theresults
+demonstratethatourmodelremainsrelativelystableagainst
+changesinthemissingratio.
+Figure3presentstheeffectsoftheparameterp,whichis
+tuned within p ∈ {0.1 : 0.1 : 1}. Different values of p af-
+fectmodelperformance,withappropriatesettingsleadingto
+betterresults.Theperformancefluctuationsareslightacross
+varyingmissingratios,demonstratingthemodel’sstability.
+Figure 4 demonstrates the impact of the number of an-
+chors.Weobservethatitisfeasibletouseasmallamountof
+anchors to achieve promising performance with only slight
+adjustments,regardlessofthemissingratio.
+cirteM
+2
+1
+0
+laudiseR
+0.8
+0.6
+ACC 0.4
+NMI
+Purity 0.2
+Residual
+0 10 20
+Iterations
+(a) Caltech01-7
+cirteM 1
+0
+laudiseR ACC
+NMI
+Purity
+Residual
+(b) MSRCv1
+Figure5:ConvergencecurvesofAGLFontwodatasets.
+AblationStudy
+Thecompensationsubgraphlearningisaprimarycontribu-
+tionofourmodel,andthetensorSchattenp-normisalsoa
+keyconstraint.Toassesstheeffectofthesetwotechniques,
+we devise two degraded models: “AGLF w/o CSL”, which
+indicates the removal of compensation subgraph learning,
+and“AGLFw/oTS”,whichrepresentssubstitutingtheten-
+sor Schatten p-norm with F-norm. The performance com-
+parison is shown in Table 3. We observe that AGLF con-
+sistently outperforms the degraded models across varying
+missing ratios. This indicates these components are essen-
+tialandeffectiveforourmodel.
+ConvergenceStudy
+Theproposedalgorithmoptimizestheobjectivefunctionit-
+eratively by introducing an auxiliary variable J. Conver-
+genceofouralgorithmisdeterminedbycheckingthediffer-
+encebetweenJ =F.AsshowninFigure5,Thedifference
+decreases to nearly zero in fewer than 20 iterations, while
+threemetricsstabilizeathighvalues,demonstratingtheef-
+fectivenessandpracticabilityofouroptimizationalgorithm.
+Conclusion
+This paper focuses on exploring cross-view information
+compensationforincompletemulti-viewdata,furtherinves-
+tigating the complementary information among views. The
+proposed Cross-view Anchor Graph Learning and Factor-
+ization (AGLF) method achieves cross-view structural im-
+putationbasedonsupplementaryviewdataanddirectlyde-
+rives soft clustering indicators without the need for post-
+processing.Tosolvetheproposedobjectivefunction,wede-
+viseanoptimizationalgorithmbasedontheAugmentedLa-
+grangeMultiplier.Extensiveexperimentsacrosssixdatasets
+demonstratetheeffectivenessofourmethod.
+26576
+========== PAGE 8 ==========
+Acknowledgments Li, X.; Sun, Y.; Sun, Q.; Ren, Z.; and Sun, Y. 2023.
+This work was supported in part by the Scientific Foun- Cross-viewgraphmatchingguidedanchoralignmentforin-
+dation for Youth Scholars of Shenzhen University (File complete multi-view clustering. Information Fusion, 100:
+no.868-000001033519),bytheGuangdong-MacaoScience 101941.
+and Technology Innovation Joint Fundation under Grant Li, X.; Zhang, H.; Wang, R.; and Nie, F. 2020. Multiview
+2024A0505090003,bytheGuangdongProvincialKeyLab- clustering:Ascalableandparameter-freebipartitegraphfu-
+oratoryunderGrant2023B1212060076,andbytheScience sionmethod.IEEEtransactionsonpatternanalysisandma-
+and Technology Development Fund, Macau SAR (File no. chineintelligence,44(1):330–344.
+0050/2024/AGJ,0049/2022/A1).
+Li,X.-L.;Chen,M.-S.;Wang,C.-D.;andLai,J.-H.2022b.
+Refininggraphstructureforincompletemulti-viewcluster-
+References
+ing. IEEE transactions on neural networks and learning
+Chen,Y.;Zhao,X.;Zhang,Z.;Liu,Y.;Su,J.;andZhou,Y. systems,35(2):2300–2313.
+2023.Tensorlearningmeetsdynamicanchorlearning:From
+Lin,Y.;Gou,Y.;Liu,Z.;Li,B.;Lv,J.;andPeng,X.2021.
+complete to incomplete multiview clustering. IEEE Trans-
+Completer:Incompletemulti-viewclusteringviacontrastive
+actionsonNeuralNetworksandLearningSystems,35(11):
+prediction. InProceedingsoftheIEEE/CVFconferenceon
+15332–15345.
+computervisionandpatternrecognition,11174–11183.
+Cui,J.;Fu,Y.;Huang,C.;andWen,J.2022.Low-rankgraph
+Liu, C.; Wen, J.; Wu, Z.; Luo, X.; Huang, C.; and Xu, Y.
+completion-based incomplete multiview clustering. IEEE
+2023. Information recovery-driven deep incomplete multi-
+Transactions on Neural Networks and Learning Systems,
+viewclusteringnetwork. IEEETransactionsonNeuralNet-
+35(6):8064–8074.
+worksandLearningSystems,35(11):15442–15452.
+Deng,S.;Wen,J.;Liu,C.;Yan,K.;Xu,G.;andXu,Y.2023.
+Projective incomplete multi-view clustering. IEEE Trans- Liu,S.;Liang,K.;Dong,Z.;Wang,S.;Yang,X.;Zhou,S.;
+actions on Neural Networks and Learning Systems, 35(8): Zhu, E.; and Liu, X. 2024. Learn from view correlation:
+10539–10551. An anchor enhancement strategy for multi-view clustering.
+In Proceedings of the IEEE/CVF conference on computer
+Gao, Q.; Zhang, P.; Xia, W.; Xie, D.; Gao, X.; and Tao, D.
+visionandpatternrecognition,26151–26161.
+2021. Enhanced tensor RPCA and its application. IEEE
+transactions on pattern analysis and machine intelligence, Liu,S.;Liu,X.;Wang,S.;Niu,X.;andZhu,E.2022. Fast
+43(6):2133–2140. incompletemulti-viewclusteringwithview-independentan-
+Hu, S.; Shi, Z.; and Ye, Y. 2022. DMIB: Dual-Correlated chors.IEEETransactionsonNeuralNetworksandLearning
+MultivariateInformationBottleneckforMultiviewCluster- Systems,35(6):7740–7751.
+ing. IEEETrans.Cybern.,52(6):4260–4274. Liu,X.;Zhu,X.;Li,M.;Tang,C.;Zhu,E.;Yin,J.;andGao,
+Jin, J.; Wang, S.; Dong, Z.; Liu, X.; and Zhu, E. 2023. W.2019.Efficientandeffectiveincompletemulti-viewclus-
+Deepincompletemulti-viewclusteringwithcross-viewpar- tering. InProceedingsoftheAAAIconferenceonartificial
+tial sample and prototype alignment. In Proceedings of intelligence,volume33,4392–4399.
+the IEEE/CVF conference on computer vision and pattern
+Lu, Y.; Lin, Y.; Yang, M.; Peng, D.; Hu, P.; and Peng, X.
+recognition,11600–11609.
+2024. Decoupled contrastive multi-view clustering with
+Kilmer,M.E.;andMartin,C.D.2011. Factorizationstrate- high-orderrandomwalks. InProceedingsoftheAAAIcon-
+giesforthird-ordertensors. LinearAlgebraanditsApplica- ferenceonartificialintelligence,volume38,14193–14201.
+tions,435(3):641–658.
+Qin, Y.; Feng, G.; and Zhang, X. 2025. Scalable One-
+Li,J.;Gao,Q.;Wang,Q.;andXia,W.2024a. Tensorizedla-
+Pass Incomplete Multi-View Clustering by Aligning An-
+bel learning on anchor graph. In Proceedings of the AAAI
+chors. Proceedings of the AAAI Conference on Artificial
+conference on artificial intelligence, volume 38, 13537–
+Intelligence,39(19):20042–20050.
+13544.
+Qin, Y.; and Qian, L. 2024. Fast Elastic-Net Multi-view
+Li,M.;Wang,S.;Liu,X.;andLiu,S.2024b. Parameter-free
+Clustering:AGeometricInterpretationPerspective. InPro-
+andscalableincompletemultiviewclusteringwithprototype
+ceedingsofthe32ndACMInternationalConferenceonMul-
+graph.IEEETransactionsonNeuralNetworksandLearning
+timedia,10164–10172.
+Systems,35(1):300–310.
+Qin, Y.; Zhang, X.; Yu, S.; and Feng, G. 2025. A survey
+Li,X.;Pan,Y.P.;Sun,Y.;Sun,Q.;Sun,Y.;W.Tsang,I.;and
+onrepresentationlearningformulti-viewdata. NeuralNet-
+Ren,Z.2025.IncompleteMulti-viewClusteringwithPaired
+works,181:106842.
+and Balanced Dynamic Anchor Learning. IEEE Transac-
+tionsonMultimedia,27:1486–1497. Rudin, W. 1976. Principles of mathematical analysis. 3rd
+Li,X.;Pan,Y.P.;Sun,Y.;Sun,Q.S.;Tsang,I.W.;andRen, ed.
+Z.2024c.FastUnpairedMulti-viewClustering.4488–4496. Wang, J.; Chen, Y.; Wang, Z.; and Zhao, W. 2021.
+Li, X.; Sun, Y.; Sun, Q.; and Ren, Z. 2022a. Consensus Popularity-enhancednewsrecommendationwithmulti-view
+cluster center guided latent multi-kernel clustering. IEEE interestrepresentation. InProceedingsofthe30thACMin-
+TransactionsonCircuitsandSystemsforVideoTechnology, ternational conference on information & knowledge man-
+33(6):2864–2876. agement,1949–1958.
+26577
+========== PAGE 9 ==========
+Wang, S.; Liu, X.; Liu, L.; Tu, W.; Zhu, X.; Liu, J.; Zhou, Xia, W.; Gao, Q.; Wang, Q.; and Gao, X. 2022. Tensor
+S.; and Zhu, E. 2022. Highly-efficient incomplete large- completion-based incomplete multiview clustering. IEEE
+scale multi-view clustering with consensus bipartite graph. TransactionsonCybernetics,52(12):13635–13644.
+In Proceedings of the IEEE/CVF conference on computer Yuan,H.;Sun,Y.;Zhou,F.;Wen,J.;Yuan,S.;You,X.;and
+visionandpatternrecognition,9776–9785. Ren, Z. 2025. Prototype matching learning for incomplete
+Wang,X.;Zhang,Y.;Zhang,J.;andZhou,Y.2025. Incom- multi-view clustering. IEEE Transactions on Image Pro-
+pleteMultiviewClusteringusingDiscriminativeFeatureRe- cessing,34:828–841.
+covery and Tensorized Matrix Factorization. IEEE Trans- Zhang,Y.;Wang,S.;Liu,J.;Yu,S.;Dong,Z.;Liu,S.;Liu,
+actions on Circuits and Systems for Video Technology, 35: X.; and Zhu, E. 2025a. DLEFT-MKC: Dynamic Late Fu-
+10716–10727. sionMultipleKernelClusteringwithRobustTensorLearn-
+ingviaMin-MaxOptimization. InTheThirteenthInterna-
+Wang, X.; Zhang, Y.; and Zhou, Y. 2025a. Bidirectional
+tionalConferenceonLearningRepresentations.
+Probabilistic Multi-graph Learning and Decomposition for
+Multi-view Clustering. IEEE Transactions on Image Pro- Zhang, Y.; Wang, X.; Jiang, X.; Zhang, L.; and Du, B.
+cessing,34:3609–3621. 2025b. ElasticGraphFusionSubspaceClusteringforLarge
+Hyperspectral Image. IEEE Transactions on Circuits and
+Wang, X.; Zhang, Y.; and Zhou, Y. 2025b. Highly effi-
+SystemsforVideoTechnology,35:6300–6312.
+cient rotation-invariant spectral embedding for scalable in-
+completemulti-viewclustering. InProceedingsoftheAAAI Zhang, Y.; Yan, S.; Zhang, L.; and Du, B. 2024. Fast pro-
+Conference on Artificial Intelligence, volume 39, 21312– jectedfuzzyclusteringwithanchorguidanceformultimodal
+21320. remotesensingimagery. IEEETransactionsonImagePro-
+cessing,33:4640–4653.
+Wang,X.;Zhang,Y.;andZhou,Y.2025c. MultimodalRe-
+mote Sensing Image Clustering with Multi-scale Spectral-
+Spatial Anchor Graphs. IEEE Transactions on Geoscience
+andRemoteSensing,63:1–12.
+Wang, X.; Zhang, Y.; and Zhou, Y. 2025d. Pseudo-
+SupervisionAffinityPropagationforEfficientandScalable
+Multiview Clustering. IEEE Transactions on Neural Net-
+worksandLearningSystems,36:15282–15293.
+Wen, J.; Liu, C.; Xu, G.; Wu, Z.; Huang, C.; Fei, L.; and
+Xu, Y. 2023a. Highly confident local structure based con-
+sensusgraphlearningforincompletemulti-viewclustering.
+In Proceedings of the IEEE/CVF conference on computer
+visionandpatternrecognition,15712–15721.
+Wen, J.; Xu, G.; Tang, Z.; Wang, W.; Fei, L.; and Xu, Y.
+2023b. Graph regularized and feature aware matrix factor-
+ization for robust incomplete multi-view clustering. IEEE
+TransactionsonCircuitsandSystemsforVideoTechnology,
+34(5):3728–3741.
+Wen, J.; Yan, K.; Zhang, Z.; Xu, Y.; Wang, J.; Fei, L.; and
+Zhang,B.2020a. Adaptivegraphcompletionbasedincom-
+pletemulti-viewclustering. IEEETransactionsonMultime-
+dia,23:2493–2504.
+Wen, J.; Zhang, Z.; Xu, Y.; Zhang, B.; Fei, L.; and Liu, H.
+2019. Unifiedembeddingalignmentwithmissingviewsin-
+ferringforincompletemulti-viewclustering.InProceedings
+oftheAAAIconferenceonartificialintelligence,volume33,
+5393–5400.
+Wen,J.;Zhang,Z.;Zhang,Z.;Fei,L.;andWang,M.2020b.
+Generalized incomplete multiview clustering with flexible
+localitystructurediffusion. IEEEtransactionsoncybernet-
+ics,51(1):101–114.
+Wen, J.; Zhang, Z.; Zhang, Z.; Zhu, L.; Fei, L.; Zhang, B.;
+andXu,Y.2021. Unifiedtensorframeworkforincomplete
+multi-view clustering and missing-view inferring. In Pro-
+ceedings of the AAAI conference on artificial intelligence,
+10273–10281.
+26578

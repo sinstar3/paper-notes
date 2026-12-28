@@ -1,0 +1,709 @@
+
+========== PAGE 1 ==========
+Multi-VAE: Learning Disentangled View-common and View-peculiar
+Visual Representations for Multi-view Clustering
+JieXu1,YazhouRen1∗,HuayiTang1,XiaorongPu1,XiaofengZhu1,MingZeng2,LifangHe3
+1SchoolofComputerScienceandEngineering,
+UniversityofElectronicScienceandTechnologyofChina,Chengdu611731,China
+2DepartmentofElectricalComputerEngineering,CarnegieMellonUniversity,PA15213,USA
+3DepartmentofComputerScienceandEngineering,LehighUniverisity,PA18015,USA
+jiexuwork@outlook.com,{yazhou.ren,puxiaor}@uestc.edu.cn
+{tangh4681,seanzhuxf,mingzcmu}@gmail.com,lih319@lehigh.edu
+Abstract the unprecedented growth of deep learning, deep cluster-
+ing methods [9, 37, 44, 47] overcome the shortcomings of
+Multi-viewclustering,along-standingandimportantre- shallowmodelsandmakeconsiderableprogressincluster-
+search problem, focuses on mining complementary infor- ing performance. In real-world applications, however, vi-
+mation from diverse views. However, existing works often sual data is often collected from multiple views or diverse
+fusemultipleviews’representationsorhandleclusteringin sources, e.g., 1) various writing styles of one digit written
+a common feature space, which may result in their entan- bydifferentpeople,2)multipleviewsofanobjectcaptured
+glement especially for visual representations. To address fromcamerasinmultipledirections.Comparedwithsingle-
+this issue, we present a novel VAE-based multi-view clus- viewclustering,accordingly,multi-viewclustering(MVC)
+teringframework(Multi-VAE)bylearningdisentangledvi- canaccesstomorecomprehensivecharacteristicscontained
+sualrepresentations. Concretely,wedefineaview-common inmulti-viewdataandthusattractsincreasingattention.
+variable and multiple view-peculiar variables in the gen- ExistingMVCmethodscanberoughlydividedintothree
+erative model. The prior of view-common variable obeys categories: 1)Thefirstcategoryismulti-viewspectralclus-
+approximatelydiscreteGumbelSoftmaxdistribution,which tering[18,23,32,33],wheremultiplegraphstructuresare
+isintroducedtoextractthecommonclusterfactorofmulti- constructedforclustering. 2)Thesecondcategory[25,52]
+ple views. Meanwhile, the prior of view-peculiar variable uses non-negative matrix factorization to decompose the
+followscontinuousGaussiandistribution, whichisusedto featurematrixandobtainclusterassignments. 3)Thethird
+representeachview’speculiarvisualfactors.Bycontrolling category is based on subspace clustering [21, 53], which
+the mutual information capacity to disentangle the view- conductsself-representationonasubspacesharedbymulti-
+commonandview-peculiarrepresentations, continuousvi- pleviews. MoreresearchesonMVCcanbefoundin[49].
+sualinformationofmultipleviewscanbeseparatedsothat
+FormanyMVCmethods, thecentralbottleneckistheir
+theircommondiscreteclusterinformationcanbeeffectively
+high complexity that makes it unrealistic for handling
+mined. Experimental results demonstrate that Multi-VAE
+large-scale data clustering tasks. Recent approaches have
+enjoys the disentangled and explainable visual represen-
+achieved inspirational progress by applying deep models
+tations, while obtaining superior clustering performance
+[3,7,34,45,50,55]. However,mostofthemlearntheclus-
+comparedwithstate-of-the-artmethods.
+terstructuresbyexploringcommonrepresentationsorfus-
+ing features of all views. Although complementary infor-
+mation can be fetched in this way, the interference caused
+1.Introduction
+bytheentanglementamongmultipleviewsisalsoignored.
+We are inspired by two observations: 1) Cluster infor-
+Clustering analysis is a fundamental research topic in
+mationisdiscrete,whichisanabstractionofthemaximum
+manyfields,suchascomputervision,machinelearning,and
+common visual information of all views. 2) Each view’s
+datamining,etc. Itsgoalistopartitiondataitemswithsim-
+peculiar visual information is often continuous, which has
+ilar patterns or characteristics into the same group. With
+different effects on clustering. For example, the observa-
+∗Correspondingauthor tionsfrommultiplesidesofanobjectareconducivetobet-
+9234
+========== PAGE 2 ==========
+𝜖1~𝒩(0,1)
+𝜎1
+𝑧1
+𝑥1 Encoder
+𝜇1
+𝑐,𝑧1 Decoder 𝑥ො1
+(conv) (deconv)
+𝑔1,𝑔2,…,𝑔𝐾~𝐺𝑢𝑚𝑏𝑒𝑙(0,1)
+𝑠1 𝑐1
+…
+…
+Embedding
+𝑠2 𝑐2
+Latent variable …
+…
+… …
+𝑠𝐾 𝑐𝐾
+𝑥𝑉 Encoder
+𝜇𝑉
+𝑐,𝑧𝑉 Decoder 𝑥ො𝑉
+(conv) (deconv)
+𝑧𝑉
+𝜎𝑉
+𝜖𝑉~𝒩(0,1)
+View-common variable
+Concatenating features Reparametrization View-peculiar variable
+Figure 1.The framework of Multi-VAE.Inference process: zv extracts thev-th view’speculiar visual information thatis contained in
+theembeddingtransformedbythecorrespondingencoder. crepresentstheclusterinformationamongallviews’embeddings. Generative
+process:thev-thview’slatentvariableiscomposedofzvandc,whichisfedintothecorrespondingdecodertogeneratesamples.
+terdescribeitself. Nevertheless,thetwowritingstylesofa tribution, respectively. By controlling the mutual informa-
+digithavenocomplementaryeffectforclustering, instead, tioncapacityofKLdivergencebetweentheposteriorofthe
+which may even cause interference. How to disentangle latentvariablesandtheirpriorduringtraining,thecommon
+them and learn explainable multi-view visual representa- andpeculiarvisualrepresentationsofmultipleviewscanbe
+tions? Thisisaninterestingbutchallengingproblem. For- disentangled,whicharefurtherusedforclustering.
+tunately, some advancements about disentangled represen- Specifically,thecontributionsofthisworkinclude:
+tationlearning[1]havebeenmade. Somegenerativemod-
+• We propose a novel multi-view VAE framework,
+els, such as variational autoencoders (VAE) [2] and gener-
+namely Multi-VAE, where the view-common and
+ativeadversarialnetworks(GAN)[4],areusedtolearnthe
+view-peculiarvariablesareintroducedtominethedis-
+explainablerepresentations,eachunitofwhichcorresponds
+creteclustersandcontinuousvisualfactors.
+toasinglefactorofvariationofthedata.However,learning
+disentangledvisualrepresentationshasbeenrarelystudied • Ourmodelcandisentangleallviews’commoncluster
+formulti-viewclustering. representation and each view’s peculiar visual repre-
+Inthispaper,weproposeanovelVAE-basedframework sentations. In this way, the interference of multiple
+for multi-view clustering (dubbed Multi-VAE), which can views’ superfluous information is reduced when min-
+learn disentangled and explainable visual representations ingtheircomplementaryinformationforclustering.
+and tackle large-scale data clustering problems. Different
+• Multi-VAE shows clearly superior clustering perfor-
+fromtheexistingmulti-viewclusteringmethods,asshown
+mance compared with other methods. Moreover, its
+in Figure 1, we introduce a view-common variable c and
+complexity is linear to data size. To our knowledge,
+multipleview-peculiarvariables{z1,z2,...,zV}inamul-
+thisisthefirstattempttoimplementMVCbylearning
+tipleVAEsarchitecture.Inordertolearnthecommonvisual
+disentangleandexplainablerepresentations.
+representation across views (i.e., cluster information), the
+view-commonvariablecisinferredfromallviews’embed-
+2.RelatedWork
+dings. Meanwhile, each view-peculiar variable zv is only
+inferredfromthecorrespondingview’sembeddingsoasto Autoencoder-based Clustering. In recent years, au-
+learnpeculiarvisualrepresentations(likeangle,styles,and toencoder (AE) has shown impressive performance in rep-
+size, etc). For each view, its latent variable is made up of resentationofhigh-dimensionaldata. DEC[44]isthewell-
+candzv andisusedtogenerateexamples. Sincetheclus- known method that utilizes AE to perform clustering. Its
+ter information is discrete and peculiar visual information improved version (IDEC) [11] introduced a reconstruction
+is continuous, the prior distributions of c and zv we se- termtoaddressthedistortionofembeddedspace. Thecon-
+lected are Gumbel Softmax distribution and Gaussian dis- volutional autoencoder was applied in [9] to deal with im-
+9235
+========== PAGE 3 ==========
+ageclustering. MoreclusteringworksbasedonAEcanbe thereconstructionqualityanddisentanglement,thoseworks
+foundin[12,35]. Thecombinationofvariationalinference [2,6]proposedtograduallyincreasetheupperboundofthe
+and autoencoder leads to the birth of variational autoen- KLdivergencetermduringtraining.
+coder (VAE) [17]. The VAE-based deep clustering frame-
+3.TheProposedMethod
+work is first proposed in [16], where the generative proce-
+dureofdataismodeledwithaGaussianmixturemodel[29].
+ProblemStatement. Givenamulti-viewimagedataset
+The Gaussian prior is also used in subsequent VAE-based
+{x1,x2,...,xV}N , each sample has V views that con-
+clusteringmodels[5,22]. Yangetal. [48]proposedgraph i i i i=1
+tain different visual information and N is the data size.
+embedding in a Gaussian mixture variational autoencoder.
+Multi-viewclusteringaimstogroupthemintoK clusters.
+AlthoughtherearealreadysomeVAE-basedmulti-viewor
+multi-modallearningmethods, suchas[8,20,42,50], our 3.1.Architecture
+work is the first attempt to give a disentangled multi-view
+Sinceourmotivationistolearndisentangledrepresenta-
+VAEframeworkinview-commonandview-peculiarrepre-
+tionsofmultipleviewsviaVAE,weintroduceindependent
+sentationlearningperspectives.
+view-commonvariablec∈RK andview-peculiarvariables
+Multi-view Clustering. Spectral clustering [31] is a
+{zv ∈RZv}V tomodelthemulti-viewdata. Weconsider
+populartraditionalmethod. In[18],spectralclusteringwas v=1
+thefollowinggenerativemodel(i.e.,jointprobability):
+extended to perform multi-view clustering. A parameter-
+free method was proposed in [33], which was an auto-
+p(xv,zv,c)=p(xv|zv,c)p(zv,c)
+(2)
+weightedmultiplegraphlearningframework.Non-negative =p(xv|zv,c)p(zv)p(c),
+matrixfactorization, whichisequivalenttotherelaxedK-
+where the view-common variable c is shared by all views
+means,isalsoappliedinsomemulti-viewclusteringmeth-
+andrepresentstheirclusterinformation. Forthev-thview,
+ods. Forexample,Liuetal. [25]exploredmulti-viewcom-
+the view-peculiar variable zv represents its peculiar visual
+monlatentfactorsviamatrixfactorization. Zhaoetal. [52]
+information such as angle, size, style, etc. Without loss of
+presented a deep matrix factorization structure for multi-
+generality, cluster information should be obtained from all
+viewclustering. Muchattentionispaidtomulti-viewsub-
+viewsandthepeculiarinformationshouldonlybeextracted
+spaceclustering,whichassumesthedataofmultipleviews
+from the v-th view. Let {xv} denote all views’ data, i.e.,
+share a common subspace. In [21], the authors took self-
+{x1,x2,...,xV}. So,theposteriorofcandzv arewritten
+representation layers to obtain subspace hierarchically and
+asp(c|{xv})andp(zv|xv),respectively. Consideringitis
+utilizedencodinglayerstoachievemulti-viewconsistency.
+intractabletocalculatetheintegralofposteriorinVAE,we
+The work [3] simultaneously learned cluster assignments
+useq (c|{xv})andq (zv|xv)parameterizedbyϕandϕv
+and multi-view embeddings. Recently, multi-view cluster- ϕ ϕv
+toapproximatethetrueposterior.
+ingwerediscussedwithmoretechniques,e.g.,binarycod-
+InferenceProcess.AsshowninFigure1,allviews’em-
+ing [51] and self-paced learning [36]. Deep model based
+beddingsareconcatenatedforthepurposeoflearningtheir
+multi-viewclustering[24,40,45,46,54]alsoattractedin-
+common information in the inference process. Then, K
+creasingattentioninrecentyears.
+neurons(denotedass={s ,s ,...,s })aresettoobtain
+DisentangledRepresentationLearning. Incontrastto 1 2 K
+theview-commonvariablec. Concretely,inordertoeasily
+ordinary representation learning, disentangled representa-
+representtheclusterassignmentofadatum,weexpectcis
+tion learning aims to obtain explainable factors hidden in
+a one-hot representation. However, discrete random vari-
+data[1].InfoGAN[4]andβ-VAE[13]aretwomostpromi-
+ables are non-differentiable for neural networks’ parame-
+nentmethodsfordisentanglementinunsupervisedmanner.
+ters. Its differentiable relaxation is discussed in [15, 28].
+InfoGANcanlearnbothdiscreteandcontinuousrepresen-
+Based on this, the prior of the view-common variable we
+tations,butitsuffersfromunstabletrainingandreduceddi-
+selectedisaproductofindependentuniformGumbelSoft-
+versityofgeneratedsamples.Inβ-VAE,theELBOcontains
+maxdistributions,i.e.,p(c) = p(c )p(c )...p(c ),where
+likelihoodtermandKLdivergence(D )term: 1 2 K
+KL
+p(c ) ∼ Gumbel(0,1). Consequently, the approximate
+k
+L (x)=E [logp(x|z)]−βD (q(z|x)||p(z)), posteriorq (c|{xv})iswrittenas
+ELBO q(z|x) KL ϕ
+(1)
+K
+where the observed sample x is generated from the latent q (c|{xv})= (cid:89) q (c |{xv}). (3)
+ϕ ϕ k
+variable z. People give a higher weight on the KL diver-
+k=1
+gence term (i.e., β > 1) to increase the pressure of the
+According to the Gumbel-Max reparameterization trick
+posterior q(z|x) to match the prior p(z), which is con-
+[10],wecanfurthergetthefollowingexpression:
+ducive to learn disentangled representations. VAE-based
+f ti r o a n m s e w w e o r r e ks gi t v o e s n e i p n ar [ a 6 t , e 3 d 9 i ] s . c T re o te ac a h n i d ev c e on th ti e n b u a o l u a s nc re e p b r e e t s w en e t e a n - q ϕ (c k |{xv})=G(s)= (cid:80)K exp e ( x (l p o ( g (l s o k g + s g + k ) g /τ ) ) /τ) , (4)
+i=1 i i
+9236
+========== PAGE 4 ==========
+whereg ∼Gumbel(0,1)andτ isthetemperatureparame- q(zv|xv)q(c|{xv}) and the prior p(zv,c) = p(zv)p(c).
+k
+tertocontroltherelaxation. Exceptfortheclusterinforma- TheKLdivergence(D )canbefactoredintotwoparts:
+KL
+tion,weassumeothervisualinformationiscontinuous,and
+the prior of the view-peculiar variable is standard normal D KL (q(zv,c|{xv})||p(zv,c))
+distribution,i.e.,p(zv) ∼ N(0,I). q
+ϕv
+(zv|xv)isparame-
+=E
+(cid:20)
+log
+q(zv,c|{xv}) (cid:21)
+terizedbyafactorizedGaussian: q(zv,c|{xv}) p(zv,c)
+q ϕv (zv|xv)= (cid:89) Zv q ϕv (z i v|xv). (5) =E q(zv|xv) E q(c|{xv}) (cid:20) log q(zv p |x (z v) v q ) ( p c ( | c { ) xv}) (cid:21)
+i=1 (cid:20) q(zv|xv) (cid:21)
+=E E log
+Accordingtothereparameterizationtrick[17,38],wehave q(zv|xv) q(c|{xv}) p(zv)
+thefollowingelementwiseequality: (cid:20) q(c|{xv}) (cid:21)
++E E log
+q(zv|xv) q(c|{xv})
+p(c)
+q (zv|xv)=N(µv,(σv)2)=µv+σvϵv, (6)
+ϕv i i i i i i =D (q(zv|xv)||p(zv))+D (q(c|{xv})||p(c)).
+KL KL
+where ϵv ∼ N(0,1). µv and σv are parameterized with (10)
+i i i
+neuralnetworks,whoseinputisthev-thview’sembedding. In this way, the KL divergence terms of c and zv are
+Generative Process. Each view’s latent variable con- separated, which is designed for disentangling the view-
+tains the view-common variable c and the view-peculiar common and view-peculiar representations. For the v-th
+variable zv. In the generative process, they are concate- view,theobjectivetobemaximizedbecomes
+nated to generate examples. Further, the likelihood or de-
+coderofthev-thviewcanbeexpressedas L ELBO (xv)=E q(zv,c|{xv}) [logp(xv|zv,c)]
+−D (q(zv|xv)||p(zv))−D (q(c|{xv})||p(c)).
+KL KL
+xˆv =p θv (xv|zv,c). (7) (11)
+Inthearchitecture,theparametersϕ,{ϕ1,ϕ2,...,ϕV},
+3.3.LearningDisentangledRepresentation
+and{θ1,θ2,...,θV}arepartiallyshared,whichareomitted
+Asanalyzedin[6,14],theKLdivergencetermisanup-
+inthesubsequentderivationforconvenience.
+per bound of the mutual information between latent vari-
+3.2.VariationalLowerBound ablesanddata. Forthepurposeofdisentanglingtheview-
+common and view-peculiar representations of our model,
+Theobjectiveofvariationalinferenceistomaximizethe
+each latent variable should encode more information of
+likelihoodfunctionoftheobservedmulti-viewdata. Byus-
+variation.Therefore,thechannelcapacityofKLdivergence
+ing Jensen’s inequality, the log-likelihood of our proposed
+terms in Eq. (11) should gradually increase. We define
+modelisformulatedas
+thecontrolledcapacitiesC andC fortheKLdivergence
+c z
+V V (cid:90) termsoftheview-commonandview-peculiarvariables,re-
+(cid:88) (cid:88) (cid:88)
+logp(xv)= log p(xv,zv,c)dzv spectively. TheELBOofthev-thviewisformulatedas
+v=1 v=1 zv c
+(cid:88) V (cid:20) p(xv,zv,c) (cid:21) L ELBO (xv)=E q(zv,c|{xv}) [logp(xv|zv,c)]
+≥ E log
+q(zv,c|{xv}) q(zv,c|{xv}) −β|D KL (q(c|{xv})||p(c))−C c | (12)
+v=1
+−β|D (q(zv|xv)||p(zv))−C |,
+V KL z
+(cid:88)
+= L (xv),
+ELBO
+whereβisatrade-offcoefficient.Inparticular,whenp(c)is
+v=1
+(8) auniformcategoricaldistribution,theKLdivergenceabout
+where L (xv) is the evidence lower bound (ELBO) theview-commonvariableisbounded:
+ELBO
+of the v-th view. In variational inference, maximizing
+K K
+the likelihood is equal to maximizing the ELBO. Given D (q(c|{xv})||p(c))= (cid:88) q log q i = (cid:88) q log q i
+p(xv,zv,c)=p(xv|zv,c)p(zv,c),eachview’sELBOcan KL i p i 1/K
+i
+i=1 i=1
+bewrittenas
+=−H(q)+logK ≤logK,
+L (xv)=E [logp(xv|zv,c)] (13)
+ELBO q(zv,c|{xv})
+(9)
+−D (q(zv,c|{xv})||p(zv,c)). whereH istheentropy. Basedonthis,weletC c = logK,
+KL
+whichcontrolsthemaximumcapacityofthevariationalin-
+We assume the view-common and view-peculiar vari- formation encoded in c. Considering that different views
+ables are conditionally independent, i.e., q(zv,c|{xv}) = have different scale of data reconstruction loss, we further
+9237
+========== PAGE 5 ==========
+introduce weights on β to balance the disentanglement of Algorithm1: TheoptimizationofMulti-VAE
+allviews. Forthev-thview,theweightiscalculatedby Input: Multi-viewdataset{x1,x2,...,xV}N ;
+i i i i=1
+NumberofclustersK;Trade-offcoefficientβ;
+E [logp(xv|zv,c)]
+βv =β max v q( E zv q , ( c z | v { , x c v |{ } x ) v}) [logp(xv|zv,c)] . (14) 1: M Ra a n x d im om um ly c in o i n ti t a ro li l z l e ed pa c r a a p m ac e i t t e y rs C ϕ z ; a C nd c { = ϕv lo , g θv K }V . .
+v=1
+2: whilenotreachingthemaximalepochsdo
+Eventually,ourtotallossfunctioncontainsthreeparts:
+3: Calculate{sk}K and{µv,δv}V byencoders.
+k=1 v=1
+(cid:88) V 4: Infer q ϕ (c|{xv}) and {q ϕv (zv|xv)}V v=1 by Eqs. (3)
+L =− L (xv) and(5)withreparameterizationtricks.
+loss ELBO
+v=1 5: Generate{p θv (xv|zv,c)}V v=1 bydecoders.
+V 6: Updateϕand{ϕv,θv}V byminimizingEq.(15).
+(cid:88) v=1
+= βv|D KL (q(c|{xv})||p(c))−C c | 7: endwhile
+v=1 (15) Output: Disentangledrepresentationscand{zv}V v=1 .
+V
+(cid:88)
++ βv|D (q(zv|xv)||p(zv))−C |
+KL z
+v=1 4.ExperimentalSetup
+V
+(cid:88)
+− E [logp(xv|zv,c)], 4.1.Datasets
+q(zv,c|{xv})
+v=1 MNIST [19] is a popular handwritten digital image
+wherethefirstandsecondtermsareoptimizedtolearndis- dataset(0-9). Fashion[43]contains10kindsoffashionable
+entangledview-commonandview-peculiarrepresentations. products(suchasT-shirt,dress,andcoat,etc).COIL[30]is
+Thethirdtermisthelikelihoodterm,whichisoptimizedto anotherimagedatasetaboutdifferentposesofobjects(like
+maintainthereconstructionqualityofVAEs. cup, duck and block, etc). In order to evaluate multi-view
+Multi-VAE-C: Review the framework in Figure 1, clusteringperformanceanddisentangledvisualrepresenta-
+all views’ features are separated into {c,z1,z2,...,zV}. tions,weconstructMulti-MNIST,Multi-Fashion,Multi-
+Theneachcoupleof{c,zv}iscombinedtoreconstructthe COIL-10andMulti-COIL-20.Forthosedatasets,multiple
+features. In this way, each view’s peculiar visual infor- viewsofeachexamplearerandomlysampledfromasame
+mation is extracted by its view-peculiar representation (or category. Specifically, in Multi-MNIST, an example with
+variable)zv. Conversely,allviews’commonclusterinfor- different views implies a same digit written by different
+mation is extracted by the view-common representation c. people. InMulti-Fashion,thedifferentfashionabledesigns
+Sincecistheapproximationofone-hotrepresentation,the ofonecategoryofproductdenotedifferentviews.InMulti-
+clusteringpredictionofthei-thsamplecanbecalculatedby COIL-10 (K = 10) and Multi-COIL-20 (K = 20), the
+different viewsof oneobject arevarious in posesbut have
+the same cluster information. In some scenarios, different
+y =argmax(c )=argmax(q (c |{xv})). (16) views of data may obey different distributions. To make
+i j ϕ j i
+j j
+the gap of different views’ visual information larger, we
+Multi-VAE-CZ:Givenmultipleviews’visualinforma- construct Digit-Product and Object-Digit-Product. Con-
+tionmaybecomplementaryforclustering,wescalethesep- cretely, in Digit-Product, view-1 is MNIST and view-2 is
+aratedrepresentationsto[0,1]andconcatenatethemtoform Fashion. InObject-Digit-Product, view-1isCOIL,view-2
+agloballatentrepresentation(denotedas[c;{zv}]),which isMNIST,andview-3isFashion. Sothemulti-viewvisual
+isfedintoK-meanstoobtainanotherclusteringprediction. informationisacrossdatasetsbuttheirclustersareone-to-
+ComplexityAnalysis.WedefineK,V,N asthenumber onecorrespondence.Forexample,cupcorrespondstodigit-
+ofclusters,views,anddatapoints,respectively. LetM de- 0andT-shirt;duckcorrespondstodigit-1andtrouser,etc.
+notethemaximumnumberofneuronsinautoencodersand
+4.2.ComparingMethods
+Z denote the maximum dimensionality of view-peculiar
+variables. Generally, V,K,Z ≪ M holds. The optimiza- We compare Multi-VAE against the following popular
+tion of Multi-VAE is just to minimize Eq. (15), which is and state-of-the-art methods. Single-view methods: K-
+summarizedinAlgorithm1. Ineachiteration,thecomplex- means [27] is a popular traditional method. DEC [44]
+itytogeneratethepriordistributionsfortheview-common and IDEC [11] are AE-based methods. β-VAE [2] and
+variable is O(NK) and for the view-peculiar variables is JointVAE [6] are VAE-based methods, the learned repre-
+O(VNZ). Thecomplexityofautoencodersofallviewsis sentations of which are used to perform clustering. Multi-
+O(VNM2). Therefore,thetotalcomplexityofourmethod view methods: BMVC [51] is binary multi-view cluster-
+islineartothedatasizeN. ing. RMSL [21] presents a reciprocal multi-layer sub-
+9238
+========== PAGE 6 ==========
+Datasets Multi-COIL-10 Multi-COIL-20 Object-Digit-Product
+Size 720samples,3views 1,440samples,3views 720samples,3views
+Metrics ACC NMI ARI Purity ACC NMI ARI Purity ACC NMI ARI Purity
+weiv-elgniS K-means(1967) 0.733 0.769 0.648 0.757 0.415 0.645 0.384 0.415 0.326 0.297 0.143 0.337
+DEC(2016) 0.740 0.774 0.656 0.765 0.651 0.784 0.587 0.677 0.317 0.344 0.168 0.334
+IDEC(2017) 0.736 0.772 0.651 0.763 0.657 0.784 0.591 0.679 0.327 0.343 0.167 0.337
+β-VAE(2018) 0.598 0.685 0.514 0.632 0.531 0.667 0.450 0.573 0.297 0.278 0.111 0.321
+JointVAE(2018) 0.649 0.724 0.553 0.681 0.537 0.678 0.456 0.548 0.320 0.254 0.126 0.331
+weiv-itluM
+BMVC(2018) 0.678 0.681 0.530 0.678 0.834 0.900 0.813 0.881 0.810 0.661 0.634 0.810
+RMSL(2019) 0.964 0.925 0.921 0.964 0.665 0.763 0.587 0.691 0.950 0.917 0.906 0.953
+MVC-LFA(2019) 0.860 0.868 0.799 0.871 0.801 0.852 0.738 0.802 0.926 0.880 0.849 0.926
+COMIC(2019) 0.796 0.916 0.729 0.799 0.496 0.770 0.309 0.500 0.201 0.419 0.146 0.203
+SAMVC(2020) 0.667 0.826 0.621 0.729 0.570 0.791 0.554 0.610 0.770 0.826 0.702 0.801
+DEMVC(2021) 0.891 0.948 0.897 0.900 0.850 0.965 0.860 0.850 0.801 0.901 0.784 0.801
+Multi-VAE-C(ours) 0.900 0.967 0.897 0.900 0.845 0.943 0.842 0.876 0.897 0.942 0.873 0.897
+Multi-VAE-CZ(ours) 0.993 0.989 0.985 0.993 0.980 0.976 0.961 0.980 0.977 0.971 0.954 0.977
+Table1.Comparisonresultsonsmall-scaledatasets.Thebestandthesecondbestvaluesarehighlightedinredandblue,respectively.
+Datasets Multi-MNIST Mult-Fashion Digit-Product
+Size 70,000samples,2views 10,000samples,3views 30,000samples,2views
+Metrics ACC NMI ARI Purity ACC NMI ARI Purity ACC NMI ARI Purity
+weiv-elgniS K-means(1967) 0.539 0.482 0.360 0.577 0.476 0.513 0.348 0.551 0.349 0.346 0.187 0.390
+DEC(2016) 0.875 0.849 0.803 0.875 0.563 0.617 0.451 0.609 0.396 0.408 0.226 0.422
+IDEC(2017) 0.884 0.868 0.826 0.884 0.569 0.625 0.461 0.615 0.402 0.442 0.233 0.433
+β-VAE(2018) 0.493 0.436 0.291 0.519 0.513 0.510 0.337 0.513 0.343 0.317 0.174 0.385
+JointVAE(2018) 0.641 0.614 0.490 0.651 0.393 0.368 0.246 0.415 0.471 0.435 0.289 0.479
+weiv-itluM
+BMVC(2018) 0.893 0.902 0.856 0.897 0.779 0.756 0.682 0.782 0.548 0.442 0.379 0.570
+RMSL(2019) – – – – 0.376 0.342 0.204 0.391 – – – –
+MVC-LFA(2019) – – – – 0.782 0.748 0.685 0.784 – – – –
+COMIC(2019) – – – – 0.578 0.642 0.436 0.608 – – – –
+SAMVC(2020) – – – – 0.622 0.688 0.557 0.661 0.649 0.619 0.499 0.674
+DEMVC(2021) 0.982 0.989 0.986 0.982 0.786 0.903 0.772 0.791 0.798 0.896 0.833 0.798
+Multi-VAE-C(ours) 0.989 0.996 0.989 0.989 0.816 0.856 0.762 0.818 0.853 0.832 0.810 0.853
+Multi-VAE-CZ(ours) 0.999 0.998 0.999 0.999 0.907 0.883 0.839 0.907 0.925 0.934 0.907 0.923
+Table2.Comparisonresultsonlarge-scaledatasets.“–”denotestheunknownresultduetohighcomplexityofthecorrespondingmethod.
+space learning method. MVC-LFA [41] proposes late ReLU. On Multi-MNIST, Multi-Fashion, Multi-COIL-10,
+fusion alignment maximization for multi-view clustering. and Multi-COIL-20, an encoder and a decoder are shared
+COMIC[34]performsclusteringbymatchingcross-views. forallviews.WeuseAdamwiththelearningrateof0.0005
+SAMVC [36] is an auto-weighted multi-view clustering totrainthemodelfor500epochs. β issetto30. Themaxi-
+methodwithself-pacedlearning. DEMVC[45]introduces mumcontrolledcapacityofview-peculiarvariablesissetto
+acollaborativetrainingtrickindeepmulti-viewclustering. 5. For the comparing methods, we use open-source codes
+withthesettingsrecommendedbytheauthors.
+4.3.ImplementationDetails
+Theconvolutional(Conv)andfullyconnected(Fc)neu- 5.ExperimentalResultsandAnalysis
+ral networks are adopted in our Multi-VAE1. The encoder
+is:Input−Conv4 −Conv4 −Conv4 −Fc .Itmeansthat 5.1.ComparisonwithState-of-the-Arts
+32 64 64 256
+convolution kernel sizes are 4-4-4, channels are 32-64-64,
+Weusefourquantitativemetrics,includingclusteringac-
+and the dimensionality of embedding is 256. The stride is
+curacy (ACC), normalized mutual information (NMI), ad-
+setto2. s,µv andσv areparameterizedwithlinearlayers.
+justedrandindex(ARI),andPurity. Thehighervalueindi-
+The decoders are symmetric with the encoders. All view-
+cates better clustering performance. The results on small-
+peculiarvariablesare10-dimensional. Thetemperaturepa-
+scale and large-scale datasets are reported in Tables 1 and
+rameterτ weadoptedis0.67andtheactivationfunctionis
+2,respectively,fromwhichweobtainthefollowingconclu-
+1https://github.com/SubmissionsIn/Multi-VAE sions:1)Ingeneral,theperformanceofmulti-viewmethods
+9239
+========== PAGE 7 ==========
+(a) {c,0} (b) {c,z1} (c) {c,z2}
+Figure2.View-commonandview-peculiarvariablesrepresentdif-
+ferentvisualinformation.
+Figure4.Learningprocess. Theclusteringperformanceofview-
+common representation gradually enhances, and that of view-
+peculiarrepresentationsistheopposite.
+(a) Thickness (b) Angle (c) Width (d) Height
+(a) Epoch10 (b) Epoch100 (c) Epoch200 (d) Epoch300
+Figure5.Visualizationofthegloballatentrepresentation[c;{zv}]
+witht-SNE[26].
+(e) Size (f) Grayscale (g) Angle (h) Orientation
+cisely represent their cluster information. Then, for the v-
+Figure3.Disentangledview-peculiarvisualrepresentationsofdif-
+th view, c is fixed and the continuous view-peculiar vari-
+ferentdatasets.
+able zv is randomly sampled. As shown in Figure 2(b)
+and (c), the samples belonging to the same class contain
+isbetterthanthatofsingle-viewmethodsespeciallyforthe different visual characteristics in different views. Further,
+datasets with large visual gaps (e.g., Object-Digit-Product wefixeachclusterrepresentationincandshowtheresults
+and Digit-Product). The reason is that, intuitively, multi- generated with traversals of certain components of view-
+view clustering methods are designed for handling multi- peculiar variable zv. In Figure 3, it is discovered that the
+view data which can exploit richer properties to improve view-peculiar visual representations are also disentangled,
+theclusteringperformance. 2)Onalldatasets,ourmethod suchasthickness,angle,width,andheightforMNIST;size
+consistentlyachievesthebestperformanceintermsofmost andgrayscaleforFashion;angleandorientationforCOIL.
+metrics. The intrinsic reason is that, by learning disentan- Thosevisualfactorsarecontinuous.
+gled visual representations, Multi-VAE reduces the inter- Intuitively,thenegativeeffectsarelikelytooccurifpeo-
+ference between each view’s peculiar information and all ple do not disentangle each view’s continuous visual fac-
+views’ common cluster information. Further, it becomes tors from its cluster factor. Different from other methods
+more effective to discover the complementary information (e.g., fusion of features or learning common subspace), in
+and common cluster structures of multiple views. 3) The Multi-VAE, all views’ common cluster information is en-
+clustering performance on the global latent representation codedintheview-commonrepresentation,andeachview’s
+(Multi-VAE-CZ) is better than that on the view-common peculiar or superfluous information is encoded in the re-
+representation(Multi-VAE-C).Theprincipalreasonisthat spective view-peculiar representation. Hence, our method
+somevisualinformationhiddeninview-peculiarrepresen- canlearnthedisentangledandexplainablerepresentations,
+tationsiscomplementaryformulti-viewclustering. which isthe mostfundamental reason forits improvement
+comparedtootherapproaches.
+5.2.DisentangledVisualRepresentationAnalysis
+5.3.Multi-viewClusteringProcessAnalysis
+Multi-VAE can generate images by decoding the latent
+variable{c,zv}. Weshowthesamplesgeneratedbyvary- The learning process on Object-Digit-Product is shown
+ingtheview-commonvariablec(informofone-hot)while in Figure 4. In the beginning, the view-common variable
+setting zv to 0. In Figure 2(a), each unit of the view- c has no representation capability for cluster information
+common variable generates the standard samples of one of multiple views. The view-common and view-peculiar
+class,whichareallviews’commoncharacteristicsandpre- representations are mixed in latent variables, which corre-
+9240
+========== PAGE 8 ==========
+Variants ACC NMI ARI
+Multi-VAE(vanillaVAE) 0.872 0.907 0.862
+Multi-VAE(β-VAE) 0.683 0.780 0.632
+Multi-VAE(C ) 0.704 0.726 0.592
+z
+Multi-VAE(C ) 0.902 0.959 0.880
+c
+Multi-VAE(C +C ) 0.993 0.989 0.985
+c z
+Table3.AblationstudyonthevariantsofMulti-VAE.
+(a) (b)
+spondstolowclusteringperformanceandentanglementof
+Figure6.(a)ParametersensitivityanalysisofβandC .(b)Train-
+representations, as shown in Figure 5(a). Gradually, the z
+inglossonObject-Digit-Product.
+clustering performance of view-common representation is
+improved and that of view-peculiar representations is re-
+duced. Thegloballatentrepresentationsarealsoseparated areinaccordancewithourmotivation.
+correspondinglyasshowninFigure5(b)–(d).
+5.5.ParameterandConvergenceAnalysis
+Accordingly,wecanconcludethemechanismofMulti-
+VAE to improve clustering performance: 1) The view- The hyper-parameters of Multi-VAE include the trade-
+common variable captures the common cluster informa- off coefficient β and the maximum controlled capacity C
+z
+tion of multiple views, which plays a major role in clus- for view-peculiar variables. As shown in Figure 6(a), we
+tering. Disentangling the view-common variable from all employ the grid search strategy and test the mean cluster-
+latentvariablesfacilitatestheview-commonrepresentation ing performance on them. Even though most frameworks
+to learn better cluster structures. 2) Except for the clus- for disentanglement are sensitive to the choice of hyper-
+ter information, each view’s peculiar visual information is parameters [6], β and C are insensitive to the clustering
+z
+learned by its view-peculiar variable. Although the view- performance of our method. The possible reason is, in
+peculiarvisualrepresentationhasnoclearclusterstructures, theproposedmultipleVAEsarchitecture,theinferencethat
+itmaybecomplementaryforotherviews. Thisisinaccord comesfromallviewsincreasestherobustnesscomparedto
+withtheconclusion3obtainedinSection5.1. single-viewarchitectures.ThetraininglossisshowninFig-
+ure6(b),fromwhichweknowthatalthoughdifferentviews
+5.4.AblationStudy
+havelargegapsinvisualinformation,Multi-VAEhasgood
+In this subsection, four variants are tested to exam- convergenceproperty.
+ine the effect of our proposed framework: 1) Multi-VAE
+6.Conclusion
+(vanilla VAE) consists of multiple vanilla VAEs with the
+proposedarchitecture. 2)Multi-VAE(β-VAE)denotesthe
+In this paper, we have presented a novel generative
+variant applying β-VAE without setting any controlled ca-
+model (Multi-VAE) that can learn disentangled visual rep-
+pacity. 3)Multi-VAE(C )isthemodelwiththecontrolled
+z resentations for multi-view clustering. In Multi-VAE,
+capacity only for view-peculiar variables. Similarly, 4)
+all views’ cluster representation and each view’s specific
+Multi-VAE(C )denotesthecontrolledcapacityisonlyset
+c visual representations are disentangled by the proposed
+for view-common variable. Multi-VAE (C + C ) repre-
+c z view-commonvariableandview-peculiarvariables,respec-
+sents the complete framework. Table 3 shows the results
+tively. ExtensiveexperimentsdemonstratethatMulti-VAE
+on Multi-COIL-10 and interesting validations are made as
+achieves state-of-the-art clustering performance. In addi-
+follows. Compared with using vanilla VAE, directly im-
+tion, Multi-VAE has linear complexity to data size. Its
+proving the weight of KL divergence terms (i.e., using β-
+frameworktolearndisentangledandexplainablevisualrep-
+VAE) is not helpful to learn the multi-view clustering in-
+resentationsisinstructiveformulti-viewlearning.
+formation. The worst performance comes from applying
+controlled capacity only to view-peculiar variables, which
+Acknowledgment
+makesthemodel’slearningfocusonthepeculiarinforma-
+tion among multiple views. The application of controlled ThisworkwassupportedinpartbyNationalNaturalSci-
+capacity to view-common variable results in considerable ence Foundation of China (No. 61806043), Sichuan Sci-
+improvement, because the view-common variable empha- ence and Technology Program (Nos. 2021YFS0172 and
+sizeslearningcommonclusterinformationofallviews.The 2020YFS0119),FundamentalResearchFundsfortheCen-
+optimal setting is both controlled capacities are adopted tral Universities of China (No. ZYGX2021YGLH022),
+during learning the disentangled representations. Hence, NSF ONR (No. N00014-18-1-2009), and Lehigh’s Accel-
+the model’s different parts have distinct contributions that eratorGrant(No. S00010293).
+9241
+========== PAGE 9 ==========
+References [17] DiederikPKingmaandMaxWelling. Auto-encodingvaria-
+tionalbayes. ICLR,2014. 3,4
+[1] YoshuaBengio,AaronCourville,andPascalVincent.Repre-
+[18] Abhishek Kumar, Piyush Rai, and Hal Daume. Co-
+sentationlearning: Areviewandnewperspectives. TPAMI,
+regularizedmulti-viewspectralclustering. NIPS,24:1413–
+35(8):1798–1828,2013. 2,3
+1421,2011. 1,3
+[2] Christopher P Burgess, Irina Higgins, Arka Pal, Loic
+[19] Yann LeCun, Le´on Bottou, Yoshua Bengio, and Patrick
+Matthey, NickWatters, GuillaumeDesjardins, andAlexan-
+Haffner.Gradient-basedlearningappliedtodocumentrecog-
+der Lerchner. Understanding disentangling in beta-vae.
+nition. ProceedingsoftheIEEE,86(11):2278–2324, 1998.
+NeurIPS,2018. 2,3,5
+5
+[3] ManshengChen,LingHuang,Chang-DongWang,andDong
+[20] MiheeLeeandVladimirPavlovic. Private-shareddisentan-
+Huang. Multi-viewclusteringinlatentembeddingspace. In
+gledmultimodalvaeforlearningofhybridlatentrepresenta-
+AAAI,pages3513–3520,2020. 1,3
+tions. arXivpreprintarXiv:2012.13024,2020. 3
+[4] Xi Chen, Yan Duan, Rein Houthooft, John Schulman, Ilya
+Sutskever, and Pieter Abbeel. Infogan: Interpretable rep- [21] RuihuangLi,ChangqingZhang,HuazhuFu,XiPeng,Tianyi
+resentation learning by information maximizing generative Zhou, and Qinghua Hu. Reciprocal multi-layer subspace
+adversarialnets. InNIPS,pages2180–2188,2016. 2,3 learning for multi-view clustering. In ICCV, pages 8172–
+8180,2019. 1,3,5
+[5] Nat Dilokthanakul, Pedro AM Mediano, Marta Garnelo,
+Matthew CH Lee, Hugh Salimbeni, Kai Arulkumaran, and [22] Xiaopeng Li, Zhourong Chen, Leonard KM Poon, and
+Murray Shanahan. Deep unsupervised clustering with NevinLZhang.Learninglatentsuperstructuresinvariational
+gaussian mixture variational autoencoders. arXiv preprint autoencoders for deep multidimensional clustering. ICLR,
+arXiv:1611.02648,2016. 3 2019. 3
+[6] EmilienDupont.Learningdisentangledjointcontinuousand [23] YeqingLi, FeipingNie, HengHuang, andJunzhouHuang.
+discreterepresentations. NeurIPS,2018. 3,4,5,8 Large-scale multi-view spectral clustering via bipartite
+[7] ShaohuaFan, XiaoWang, ChuanShi, EmiaoLu, KenLin, graph. InAAAI,pages2750–2756,2015. 1
+andBaiWang. One2multigraphautoencoderformulti-view [24] YijieLin,YuanbiaoGou,ZitaoLiu,BoyunLi,JianchengLv,
+graph clustering. In Proceedings of The Web Conference andXiPeng.COMPLETER:Incompletemulti-viewcluster-
+2020,pages3070–3076,2020. 1 ingviacontrastiveprediction. InCVPR,2021. 3
+[8] Marco Federici, Anjan Dutta, Patrick Forre´, Nate Kush- [25] Jialu Liu, Chi Wang, Jing Gao, and Jiawei Han. Multi-
+man,andZeynepAkata.Learningrobustrepresentationsvia viewclusteringviajointnonnegativematrixfactorization.In
+multi-viewinformationbottleneck. ICLR,2020. 3 SDM,pages252–260.SIAM,2013. 1,3
+[9] KamranGhasediDizaji,AmirhosseinHerandi,ChengDeng, [26] LaurensvanderMaatenandGeoffreyHinton. Visualizing
+Weidong Cai, and Heng Huang. Deep clustering via joint datausingt-sne. JMLR,9:2579–2605,2008. 7
+convolutional autoencoder embedding and relative entropy
+[27] JamesMacQueen.Somemethodsforclassificationandanal-
+minimization. InICCV,pages5736–5745,2017. 1,2
+ysisofmultivariateobservations. InProceedingsofthe5th
+[10] EmilJuliusGumbel.Statisticaltheoryofextremevaluesand
+BerkeleySymposiumonMathematicalStatisticsandProba-
+somepracticalapplications. NBSAppliedMathematicsSe-
+bility,pages281–297,1967. 5
+ries,33,1954. 3
+[28] Chris J Maddison, Andriy Mnih, and Yee Whye Teh. The
+[11] XifengGuo,LongGao,XinwangLiu,andJianpingYin.Im-
+concrete distribution: A continuous relaxation of discrete
+proveddeepembeddedclusteringwithlocalstructurepreser-
+randomvariables. ICLR,2017. 3
+vation. InIJCAI,pages1753–1759,2017. 2,5
+[29] Geoffrey J McLachlan, Sharon X Lee, and Suren I Rath-
+[12] XifengGuo,EnZhu,XinwangLiu,andJianpingYin. Deep
+nayake. Finitemixturemodels. AnnualReviewofStatistics
+embedded clustering with data augmentation. In ACML,
+andItsApplication,2000. 3
+pages550–565,2018. 3
+[30] Sameer A Nene, Shree K Nayar, Hiroshi Murase, et al.
+[13] IrinaHiggins,LoicMatthey,ArkaPal,ChristopherBurgess,
+Columbiaobjectimagelibrary(coil-100). 1996. 5
+Xavier Glorot, Matthew Botvinick, Shakir Mohamed, and
+AlexanderLerchner. beta-VAE:Learningbasicvisualcon- [31] AndrewYNg,MichaelIJordan,andYairWeiss.Onspectral
+ceptswithaconstrainedvariationalframework.ICLR,2016. clustering: Analysisandanalgorithm. InNIPS,pages849–
+3 856,2002. 3
+[14] MatthewDHoffmanandMatthewJJohnson. Elbosurgery: [32] Feiping Nie, Guohao Cai, and Xuelong Li. Multi-view
+yet another way to carve up the variational evidence lower clustering and semi-supervised classification with adaptive
+bound. InWorkshopinAdvancesinApproximateBayesian neighbours. InAAAI,pages2408–2414,2017. 1
+Inference,NIPS,2016. 4 [33] FeipingNie,JingLi,XuelongLi,etal. Parameter-freeauto-
+[15] Eric Jang, Shixiang Gu, and Ben Poole. Categorical repa- weighted multiple graph learning: a framework for multi-
+rameterizationwithgumbel-softmax. ICLR,2017. 3 viewclusteringandsemi-supervisedclassification.InIJCAI,
+[16] ZhuxiJiang,YinZheng,HuachunTan,BangshengTang,and pages1881–1887,2016. 1,3
+Hanning Zhou. Variational deep embedding: An unsuper- [34] XiPeng,ZhenyuHuang,JianchengLv,HongyuanZhu,and
+vised and generative approach to clustering. IJCAI, pages Joey Tianyi Zhou. COMIC: Multi-view clustering without
+1965–1972,2017. 3 parameterselection. InICML,pages5092–5101,2019. 1,6
+9242
+========== PAGE 10 ==========
+[35] YazhouRen,KangrongHu,XinyiDai,LiliPan,StevenCH collaborativetraining. InformationSciences, 573:279–290,
+Hoi,andZenglinXu.Semi-superviseddeepembeddedclus- 2021. 1,3,6
+tering. Neurocomputing,325:121–130,2019. 3
+[46] JieXu,YazhouRen,HuayiTang,ZhimengYang,LiliPan,
+[36] Yazhou Ren, Shudong Huang, Peng Zhao, Minghao Han, Yang Yang, and Xiaorong Pu. Self-supervised discrimina-
+andZenglinXu. Self-pacedandauto-weightedmulti-view tive feature learning for deep multi-view clustering. arXiv
+clustering. Neurocomputing,383:248–256,2020. 3,6 preprintarXiv:2103.15069,2021. 3
+[37] YazhouRen,NiWang,MingxiaLi,andZenglinXu. Deep
+[47] Bo Yang, Xiao Fu, Nicholas D Sidiropoulos, and Mingyi
+density-basedimageclustering. Knowledge-BasedSystems,
+Hong.Towardsk-means-friendlyspaces:Simultaneousdeep
+197:105841,2020. 1
+learningandclustering.InICML,pages3861–3870,2017.1
+[38] DaniloJimenezRezende,ShakirMohamed,andDaanWier-
+stra. Stochasticbackpropagationandapproximateinference [48] LinxiaoYang,Ngai-ManCheung,JiayingLi,andJunFang.
+in deep generative models. In ICML, pages 1278–1286. Deep clustering by gaussian mixture variational autoen-
+PMLR,2014. 4 coderswithgraphembedding. InICCV,pages6440–6449,
+2019. 3
+[39] Andriy Serdega and Dae-Shik Kim. VMI-VAE: Vari-
+ational mutual information maximization framework for [49] YanYangandHaoWang. Multi-viewclustering: Asurvey.
+vae with discrete and continuous priors. arXiv preprint BigDataMiningandAnalytics,1(2):83–107,2018. 1
+arXiv:2005.13953,2020. 3
+[50] MingYin,WeitianHuang,andJunbinGao. Sharedgenera-
+[40] XiukunSun,MiaomiaoCheng,ChenMin,andLipingJing.
+tivelatentrepresentationlearningformulti-viewclustering.
+Self-supervised deep multi-view subspace clustering. In
+InAAAI,pages6688–6695,2020. 1,3
+ACML,pages1001–1016,2019. 3
+[51] ZhengZhang,LiLiu,FuminShen,HengTaoShen,andLing
+[41] SiweiWang,XinwangLiu,EnZhu,ChangTang,JiyuanLiu,
+Shao. Binary multi-view clustering. TPAMI, 41(7):1774–
+Jingtao Hu, Jingyuan Xia, and Jianping Yin. Multi-view
+1782,2018. 3,5
+clusteringvialatefusionalignmentmaximization. InIJCAI,
+[52] HandongZhao,ZhengmingDing,andYunFu. Multi-view
+pages3778–3784,2019. 6
+clustering via deep matrix factorization. In AAAI, pages
+[42] MikeWuandNoahGoodman. Multimodalgenerativemod-
+2921–2927,2017. 1,3
+elsforscalableweakly-supervisedlearning. NeurIPS,2018.
+3 [53] QinghaiZheng,JihuaZhu,ZhongyuLi,ShanminPang,Jun
+Wang, and Yaochen Li. Feature concatenation multi-view
+[43] Han Xiao, Kashif Rasul, and Roland Vollgraf. Fashion-
+subspaceclustering. Neurocomputing,379:89–102,2020. 1
+mnist: a novel image dataset for benchmarking machine
+learningalgorithms.arXivpreprintarXiv:1708.07747,2017. [54] Runwu Zhou and Yi-Dong Shen. End-to-end adversarial-
+5 attention network for multi-modal clustering. In CVPR,
+[44] JunyuanXie,RossGirshick,andAliFarhadi. Unsupervised pages14619–14628,2020. 3
+deep embedding for clustering analysis. In ICML, pages [55] Pengfei Zhu, Binyuan Hui, Changqing Zhang, Dawei Du,
+478–487,2016. 1,2,5 LongyinWen,andQinghuaHu. Multi-viewdeepsubspace
+[45] Jie Xu, Yazhou Ren, Guofeng Li, Lili Pan, Ce Zhu, and clusteringnetworks.arXivpreprintarXiv:1908.01978,2019.
+Zenglin Xu. Deep embedded multi-view clustering with 1
+9243

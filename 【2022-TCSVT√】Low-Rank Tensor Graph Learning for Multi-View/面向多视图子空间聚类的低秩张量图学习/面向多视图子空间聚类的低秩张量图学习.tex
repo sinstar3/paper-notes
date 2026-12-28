@@ -1,0 +1,385 @@
+\documentclass[UTF8,twocolumn]{ctexart}
+\usepackage{amsmath,amssymb,amsfonts,amsthm,mathtools}
+\usepackage{graphicx,hyperref,booktabs,geometry,array,multirow,float}
+\usepackage{algorithm,algpseudocode,adjustbox}
+\usepackage[section]{placeins}
+\geometry{a4paper,margin=2.5cm}
+\hypersetup{unicode=true,hidelinks}
+\setlength{\columnsep}{0.7cm}
+\setlength{\emergencystretch}{2em}
+\raggedbottom
+\makeatletter
+\setlength{\@fptop}{0pt}
+\setlength{\@fpsep}{12pt}
+\setlength{\@fpbot}{0pt plus 1fil}
+\setlength{\@dblfptop}{0pt}
+\setlength{\@dblfpsep}{12pt}
+\setlength{\@dblfpbot}{0pt plus 1fil}
+\makeatother
+
+\newtheorem{definition}{定义}
+\floatname{algorithm}{算法}
+\algrenewcommand\algorithmicrequire{\textbf{输入：}}
+\algrenewcommand\algorithmicensure{\textbf{输出：}}
+\newcommand{\Eq}[2]{\begin{equation}\begin{adjustbox}{max width=0.92\columnwidth}$\displaystyle #2$\end{adjustbox}\tag{#1}\end{equation}}
+\newcommand{\Fig}[3]{\begin{figure}[H]\centering\includegraphics[width=\linewidth]{assets/#1.png}\caption{#2}\label{#3}\end{figure}}
+\newcommand{\Tab}[3]{\begin{table*}[t]\centering\caption{#2}\includegraphics[width=\textwidth,height=0.72\textheight,keepaspectratio]{assets/#1.png}\label{#3}\end{table*}}
+\title{面向多视图子空间聚类的低秩张量图学习}
+\author{Yongyong Chen \quad Xiaolin Xiao \quad Chong Peng\\Guangming Lu \quad Yicong Zhou}
+\date{}
+\begin{document}
+\maketitle
+\begin{abstract}
+图聚类和子空间聚类方法凭借出色的性能，已成为多视图聚类的主流。然而，存在以下问题：（1）图聚类方法直接从原始数据中学习图，当原始数据受到噪声和离群点污染时，其性能可能显著下降；（2）子空间聚类方法采用“两步”策略，独立学习表示矩阵和亲和矩阵，因此可能无法挖掘两者之间的高度相关性。为解决这些问题，本文提出一种通过学习低秩张量图（Low-Rank Tensor Graph，LRTG）实现多视图聚类的新方法。与子空间聚类方法不同，LRTG 在同一步骤中同时学习表示矩阵和亲和矩阵，以保留它们的相关性。我们在 LRTG 模型中采用 Tucker 分解和 $\ell_{2,1}$ 范数，以减轻噪声和离群点的影响，学习“干净”的表示，然后从这一“干净”表示中学习亲和矩阵。此外，我们提出一种自适应邻居方案，选取亲和矩阵中的 $K$ 个最大条目，构建用于聚类的灵活图。基于交替方向乘子法，我们设计了一种有效的优化算法求解 LRTG 模型。不同聚类任务上的大量实验表明，与 17 种先进聚类方法相比，LRTG 具有有效性和优越性。
+\end{abstract}
+\noindent\textbf{关键词：}多视图聚类，低秩，张量近似，图学习。
+
+\section{引言}
+子空间聚类已成为发现高维数据潜在结构的重要工具 [1]。它旨在同时将数据点划分到其本质簇中，并寻找低维子空间表示 [1]--[4]。在假设高维数据可建模为从多个低维子空间的并集中抽取的样本的前提下，为得到具有块对角性质的表示矩阵，许多研究考虑了不同的正则项，例如稀疏性 [5]、低秩性 [6]、平滑表示 [7] 和块对角表示 [8]。
+
+随着技术的发展，获取多视图数据用于降维 [9]、离群点检测 [10]、子空间学习 [11]、[12]、三维位置估计 [13] 和车辆重识别 [14] 已日益普遍。例如，人脸图像的颜色、纹理和边缘等不同视图特征有助于提高识别率；动作序列可以通过 RGB、深度、热成像和骨架传感器刻画。因此，如何设计有效的多视图聚类方法，近年来引起了研究者的关注 [15]--[18]。
+
+已有大量多视图聚类方法，大致可分为四类：协同训练类算法、多核学习、多视图图聚类和多视图子空间聚类（MVSC）。由于性能出色且易于理解，多视图图聚类 [19]--[21] 和 MVSC 方法 [16]、[17]、[22]、[23] 已得到广泛使用。将每个数据点表示为顶点、成对相似性表示为边，便可把聚类任务转换为图划分问题 [19]、[24]、[25]，而所构建图的质量决定聚类性能。文献 [25]、[26] 分别为每个视图独立构建图，再学习所有图共享的统一亲和矩阵。Nie 等 [27] 提出同时学习相似度矩阵和聚类结构，但该方法在处理噪声或离群点方面不够灵活。然而，这些图聚类方法直接从原始数据构图，容易受到噪声和离群点的干扰。Kang 等 [28] 利用自适应邻居思想，通过低秩与稀疏分解构建低秩图。当某个样本的部分视图缺失时 [29]，研究者提出了许多基于图学习的不完整多视图聚类方法 [30]、[31]。这些方法采用类似思想，即学习一个包含更多一致性与互补信息的图，以提高聚类性能。文献 [32] 利用基本采样模式补全多视图数据；文献 [29] 则采用组稀疏性和交替优化，对缺失数据进行子空间聚类。
+
+将现有单视图子空间聚类扩展到多视图场景，通常有两种方案：（1）学习所有视图共享的公共潜在空间，以挖掘一致性；（2）引入低秩张量约束，以捕获多个视图之间的高阶相关性。沿着第一条路线，Xia 等 [20] 提出将预定义图分解为共享的低秩转移概率矩阵和稀疏误差矩阵。这类方法的不足在于丢失视图特有信息 [16]、[17]。与之不同，文献 [15]--[18] 研究了适用于多视图聚类的低秩张量表示。为充分捕获视图间的高阶相关性，Zhang 等 [16] 将每个表示矩阵存储为三阶张量的一个切片，称为表示张量，再对其施加低秩张量约束。沿用 [16] 的思路，文献 [17] 采用张量多秩，得到具有明确物理意义的表示张量。Wu 等 [18] 通过学习用于多视图聚类的本质张量，提出了 [20] 的改进版本。
+
+总之，在自表达假设下，大多数现有 MVSC 方法采用“两步”策略：首先探索不同正则项，对表示矩阵施加特定结构约束，然后根据学习到的表示矩阵构图。因此，所得亲和矩阵可能是次优的，难以捕获所有数据点之间的真实关系。近期文献 [24]、[33] 已解决这一局限，但这些方法着重于单视图聚类，忽略了信息丰富的多视图特征。
+
+为克服上述局限，我们提出用于多视图子空间聚类的低秩张量图（LRTG）。LRTG 的核心思想是从“干净”的表示张量而非受污染的原始数据中学习自适应亲和矩阵，并通过 Tucker 分解对表示张量施加低秩性质。本文的主要贡献如下：
+\begin{itemize}
+\item 提出统一的 LRTG 模型，用于学习多视图子空间聚类的低秩张量图。LRTG 能在同一步骤中同时学习表示矩阵和亲和矩阵，并对噪声和离群点具有鲁棒性。
+\item 在 LRTG 中分别采用 Tucker 分解和 $\ell_{2,1}$ 范数，挖掘低秩性质并去除噪声与离群点，获得用于学习亲和矩阵的“干净”表示。
+\item 提出自适应邻居方案，选取亲和矩阵中的 $K$ 个最大条目，进而得到用于聚类的灵活图。
+\item 引入基于交替方向乘子法的有效优化算法求解 LRTG。在多个基准数据库上的大量实验表明，相较于 17 种先进方法，所提 LRTG 具有有效性和优越性。
+\end{itemize}
+本文其余部分安排如下：第 2 节简要讨论相关工作；第 3 节介绍 LRTG 模型，并采用交替方向乘子法求解；第 4 节给出实验结果和模型分析；第 5 节总结全文。
+
+\section{相关工作与预备知识}
+本节简要回顾密切相关的多视图图聚类和 MVSC 工作。符号说明见表 1。最后回顾用于描述表示张量低秩性质的 Tucker 分解。
+\begin{table}[htbp]\centering\caption{本文符号说明}\small
+\begin{tabular}{ll}\toprule
+符号 & 含义\\\midrule
+$n,K,c$ & 样本数、近邻数、簇数\\
+$V,d_v$ & 视图数、第 $v$ 个视图的维度\\
+$X^v\in\mathbb R^{d_v\times n}$ & 第 $v$ 个视图的特征矩阵\\
+$\mathcal Z\in\mathbb R^{n\times n\times V}$ & 表示张量\\
+$A\in\mathbb R^{n\times n}$ & 亲和矩阵\\
+$E^v\in\mathbb R^{d_v\times n}$ & 污染误差\\
+$\|\cdot\|_{2,1}$ & $\ell_{2,1}$ 范数\\
+$\|\cdot\|_F$ & Frobenius 范数\\
+$\|\cdot\|_\infty$ & 无穷范数\\
+$\mathbf1,\mathbf0$ & 全 1、全 0 列向量\\
+$Z_{(m)}$ & 模 $m$ 展开\\
+$\times_m$ & 模 $m$ 乘积\\\bottomrule
+\end{tabular}\end{table}
+\subsection{多视图图聚类}
+多视图图聚类方法直接利用原始数据构建亲和矩阵。例如，$k$ 近邻方法 [34] 利用余弦距离或热核距离衡量相似性。其他构图方法包括局部线性相似图 [35] 和局部判别图 [36]。Nie 等 [19] 和 Zhan 等 [26] 首先为每个视图生成初始图，再学习用于聚类的统一表示。文献 [19] 将上述两步合为一步，提出自动加权多视图学习方法。受谱聚类与马尔可夫链本质联系的启发，Xia 等 [20] 和 Wu 等 [18] 分别从矩阵和张量角度，利用鲁棒主成分分析实现多视图聚类。
+\subsection{多视图子空间聚类}
+高维数据通常位于若干低维子空间的并集中。基于这一事实，子空间聚类旨在同时将数据点划分到多个子空间，并为每组数据寻找适配的低维子空间 [6]、[37]。表示矩阵 $Z$ 通常通过下式学习：
+\Eq{1}{\begin{aligned}\min_{Z,E}\;&\mathcal R(Z)+\alpha\|E\|_\ell\\\text{s.t. }&X=XZ+E,\quad\operatorname{diag}(Z)=0.\end{aligned}}
+其中，$X$ 是特征矩阵，$E$ 表示噪声。$\ell$ 范数根据噪声类型选取。不同方法的主要区别在于正则项 $\mathcal R$。SSC [5] 采用 $\ell_1$ 范数，即 $\mathcal R(Z)=\|Z\|_1$，LRR 采用核范数，即 $\mathcal R(Z)=\|Z\|_*$。Zhang 等分别提出块对角自适应局部约束表示 [4] 和自适应结构约束的鲁棒潜在低秩编码 [38]。为提高表示能力，研究者又提出互流形正则化的鲁棒快速潜在 LRR [39]。Jia 等 [40] 提出同时学习图和聚类结果，并提出由不相似性传播引导的图拉普拉斯主成分分析 [41]；他们还基于结构稀疏正则化提出半监督谱聚类方法 [42]。
+
+鉴于子空间聚类的优越能力 [30]，Zhang 等 [16] 和 Xie 等 [17] 将式（1）的单视图子空间聚类扩展到多视图场景：
+\Eq{2}{\begin{aligned}\min_{\mathcal Z,E}\;&\mathcal R(\mathcal Z)+\alpha\sum_{v=1}^V\|E^v\|_{2,1}\\\text{s.t. }&X^v=X^vZ^v+E^v,\quad v=1,\ldots,V,\\&\mathcal Z=\Phi(Z^1,Z^2,\ldots,Z^V).\end{aligned}}
+其中，$V$ 为视图数。式（2）最后一行将每个表示矩阵 $Z^v$ 存储为正面切片，以构造 $\mathcal Z$。式（2）的正则项 $\mathcal R$ 通常不同于式（1），因为与式（1）的变量 $Z$ 相比，变量 $\mathcal Z$ 增加了视图维度 [43]。从式（2）学得表示张量后，亲和矩阵构造为
+\[A=\frac1V\sum_{v=1}^V\bigl(|Z^v|+|Z^{vT}|\bigr).\]
+许多 MVSC 方法 [16]、[17]、[23]、[44] 采用“两步”策略构造亲和矩阵。例如，文献 [45] 提出张量 $t$ 积表示，在三阶张量空间中求解 MVSC。文献 [46]、[47] 分别通过低秩矩阵分解和定制的张量低秩表示求解 MVSC。近期还发展了多种深度多视图子空间聚类方法。文献 [48] 使用卷积神经网络进行多模态子空间聚类；文献 [49] 将潜在表示 [50] 与自编码器框架集成用于 MVSC。Zhang 等 [51] 提出深度部分多视图网络，以处理缺失的多视图特征。Yin 等 [52] 提出学习用于 MVSC 的共享生成式潜在表示。Xie 等提出深度多视图联合聚类框架 [53]。
+\subsection{Tucker 分解}
+\begin{definition}[模 $m$ 展开，文献 [54]]
+张量 $\mathcal X$ 的模 $m$ 展开（也称矩阵化）记为 $X_{(m)}$，其条目通过把模 $m$ 纤维按除第 $m$ 个索引之外的索引的字典序排列为矩阵列得到。对于 $\mathcal X\in\mathbb R^{I_1\times\cdots\times I_M}$，有 $X_{(m)}\in\mathbb R^{I_m\times\prod_{m^*\ne m}I_{m^*}}$。
+\end{definition}
+\begin{definition}[模 $m$ 乘积，文献 [54]]
+张量 $\mathcal Z\in\mathbb R^{I_1\times\cdots\times I_M}$ 与矩阵 $U\in\mathbb R^{J_m\times I_m}$ 的模 $m$ 乘积记为 $\mathcal Y=\mathcal Z\times_mU\in\mathbb R^{I_1\times\cdots\times I_{m-1}\times J_m\times I_{m+1}\times\cdots\times I_M}$，其条目为
+\Eq{3}{\begin{aligned}&\mathcal Y_{i_1,\ldots,i_{m-1},j_m,i_{m+1},\ldots,i_M}\\&=\sum_{i_m}\mathcal Z_{i_1,\ldots,i_{m-1},i_m,i_{m+1},\ldots,i_M}U_{i_m,j_m}.\end{aligned}}
+且 $Y_{(m)}=U*Z_{(m)}$，这里 $*$ 表示乘法。
+\end{definition}
+\begin{definition}[Tucker 分解]
+给定张量 $\mathcal Z\in\mathbb R^{I_1\times\cdots\times I_M}$，其 Tucker 分解定义为一个核心张量与 $M$ 个因子矩阵的乘积：
+\Eq{4}{\mathcal Z=\mathcal C\times_1U_1\times_2U_2\cdots\times_MU_M.}
+其中，$\mathcal C\in\mathbb R^{R_1\times\cdots\times R_M}$ 是维度较低的核心张量，$\{U_m\in\mathbb R^{R_m\times I_m},\ m=1,\ldots,M,\ R_m\le I_m\}$ 为具有正交归一列的因子矩阵。
+\end{definition}
+
+\section{所提 LRTG 算法}
+本节介绍 LRTG 方法。LRTG 从 Tucker 分解编码的“干净”表示张量 $\mathcal Z$ 中学习亲和矩阵 $A$，并采用自适应邻居策略寻找 $K$ 个最大邻居，以构造亲和矩阵。第 3.2 节基于交替方向乘子法，设计有效算法求解 LRTG。
+\subsection{LRTG 模型}
+假设存在 $V$ 个视图 $\{X^v\in\mathbb R^{d_v\times n}\}$，其中 $d_v$ 是第 $v$ 个视图的特征维度，$n$ 为数据点数。多视图图聚类方法通常采用以下模型计算亲和矩阵 $A$：
+\Eq{5}{\begin{aligned}\min_A\;&\sum_{v=1}^V\sum_{i,j=1}^n\|X_i^v-X_j^v\|_2^2a_{ij}+\beta\|A\|_F^2\\\text{s.t. }&A^T\mathbf1=\mathbf1,\quad0\le A\le1.\end{aligned}}
+其中，$a_{ij}$ 为 $A$ 的第 $(i,j)$ 个条目，$\mathbf1$ 和 $\mathbf0$ 分别表示全 1 和全 0 列向量。上述方法直接用原始数据寻找亲和矩阵。然而，原始数据不可避免地受到噪声和离群点的污染 [6]、[55]、[56]，因而导致性能受损。受子空间聚类方法噪声鲁棒性的启发，我们从表示张量而非原始数据中学习亲和矩阵，即通过表示系数之间的关系衡量原始数据点的接近程度 [33]、[57]。所提 LRTG 可写为
+\Eq{6}{\begin{aligned}\min_{\mathcal Z,E,A}\;&\|E\|_{2,1}+\alpha\sum_{v=1}^V\mathrm{tr}(Z^{vT}L_AZ^v)+\beta\|A\|_F^2\\\text{s.t. }&X^v=X^vZ^v+E^v,\quad v=1,\ldots,V,\\&\mathcal Z=\Phi(Z^1,Z^2,\ldots,Z^V),\\&\mathcal Z=\mathcal C\times_1U_1\times_2U_2\times_3U_3,\\&U_i^T*U_i=I,\quad i=1,2,3,\\&E=[E^1;E^2;\cdots;E^V],\\&A^T\mathbf1=\mathbf1,\quad0\le A\le1.\end{aligned}}
+其中，$L_A=D-(A+A^T)/2$ 为 $A$ 的图拉普拉斯矩阵；$D$ 是对角矩阵，第 $i$ 个对角条目为 $\sum_j(a_{ij}+a_{ji})/2$。$\Phi(\cdot)$ 将全部表示矩阵 $\{Z^v\}$ 合并为三阶张量 $\mathcal Z$，即表示张量。
+\begin{itemize}
+\item 出于简洁性，我们采用 Tucker 分解描述 $\mathcal Z$ 的低秩性质，即 $\mathcal Z=\mathcal C\times_1U_1\times_2U_2\times_3U_3$。$\mathcal C\in\mathbb R^{R_1\times R_2\times R_3}$ 为核心张量，$U_i$（$i=1,2,3$）为正交因子矩阵。$R_1,R_2\ll n$ 且 $R_3\le V$，以保证 $\mathcal Z$ 的低秩性质。
+\item 式（6）采用 Tucker 分解和 $\ell_{2,1}$ 范数，生成“干净”的 $\mathcal Z$，再从 $\mathcal Z$ 学习亲和矩阵 $A$。原文将相应图正则项写为 $\sum_v\mathrm{tr}(Z^{vT}L_AZ^v)=\sum_v\sum_{i,j}\|Z_i^v-Z_j^v\|_2^2a_{ij}$。
+\item “良好”的亲和矩阵应具有较高的簇内相似性和较低的簇间相似性。因此，我们采用自适应邻居方案，使类内数据点的系数大于类间数据点的系数。
+\item 不同于先前子空间聚类方法，LRTG 在同一步骤中同时学习 $\mathcal Z$ 和 $A$，而非两个独立步骤。
+\item 所提 LRTG 与文献 [58] 不同。LRTG 的图拉普拉斯矩阵 $L_A$ 从 $\mathcal Z$ 中学习，而 [58] 的图拉普拉斯矩阵按 $k$ 近邻方式构建 [57]。因此，LRTG 的 $L_A$ 是自适应的，而 [58] 的对应矩阵是固定的。另一方面，[58] 无法保证概率性质，即 $A^T\mathbf1=\mathbf1$、$0\le A\le1$。
+\end{itemize}
+结合上述方面，式（6）的 LRTG 可以为多视图聚类生成灵活的图。
+\subsection{LRTG 的优化}
+我们采用交替方向乘子法（ADMM）求解式（6）。由于变量 $\mathcal Z$ 与目标函数及三个约束耦合，引入辅助变量 $\mathcal Y$ 使 $\mathcal Z$ 可分离，将模型（6）转化为
+\Eq{7}{\begin{aligned}\min_{\mathcal Z,\mathcal Y,E,A}\;&\|E\|_{2,1}+\alpha\sum_{v=1}^V\mathrm{tr}(Y^{vT}L_AY^v)+\beta\|A\|_F^2\\\text{s.t. }&X^v=X^vY^v+E^v,\quad v=1,\ldots,V,\\&\mathcal Z=\Phi(Z^1,Z^2,\ldots,Z^V),\\&\mathcal Z=\mathcal C\times_1U_1\times_2U_2\times_3U_3,\\&U_i^T*U_i=I,\quad i=1,2,3,\\&E=[E^1;E^2;\cdots;E^V],\\&A^T\mathbf1=\mathbf1,\quad0\le A\le1,\quad\mathcal Z=\mathcal Y.\end{aligned}}
+为配合 ADMM，我们首先通过引入辅助变量 $\mathcal Y$ 的变量分裂技术，使 $\mathcal Z$ 解耦 [59]。借助 ADMM 思想，约束问题（7）可通过最小化以下增广拉格朗日函数求解：
+\Eq{8}{\begin{aligned}&\mathcal L(\mathcal Z,\mathcal Y,E,A;\Lambda,\Delta)=\|E\|_{2,1}+\beta\|A\|_F^2\\&+\sum_{v=1}^V\Bigl[\alpha\mathrm{tr}(Y^{vT}L_AY^v)\\&\qquad+\langle\Lambda^v,X^v-X^vY^v-E^v\rangle\\&\qquad+\frac\rho2\|X^v-X^vY^v-E^v\|_F^2\Bigr]\\&+\langle\Delta,\mathcal Z-\mathcal Y\rangle+\frac\rho2\|\mathcal Z-\mathcal Y\|_F^2.\end{aligned}}
+其中，$\Lambda$ 和 $\Delta$ 是对应两个等式约束的拉格朗日乘子，$\langle\cdot,\cdot\rangle$ 表示内积，$\rho$ 为惩罚参数。
+
+为求解式（8），我们固定其余变量，交替更新每个变量。首先基于高效的 Tucker 分解学习低秩表示张量 $\mathcal Z$；然后通过求解凸二次问题更新辅助变量 $\mathcal Y$；接着并行更新噪声矩阵和亲和矩阵；最后更新两个拉格朗日乘子和惩罚参数。各子问题如下。
+
+\paragraph{步骤 1：更新 $\mathcal Z$。}去掉式（8）中无关项，第 $t+1$ 次迭代的最优 $\mathcal Z$ 由下式得到：
+\Eq{9}{\begin{aligned}\mathcal Z_{t+1}=\arg\min_{\mathcal Z}\;&\left\|\mathcal Z-\left(\mathcal Y_t-\frac{\Delta_t}{\rho_t}\right)\right\|_F^2\\\text{s.t. }&\mathcal Z=\mathcal C\times_1U_1\times_2U_2\times_3U_3,\quad U_i*U_i=I.\end{aligned}}
+该问题可用经典的高阶正交迭代算法 [60] 求解，获得张量 $\mathcal Y_t-\Delta_t/\rho_t$ 的核心张量 $\mathcal C$ 和正交因子矩阵 $U_i$（$i=1,2,3$）。于是
+\Eq{10}{\mathcal Z_{t+1}=\mathcal C\times_1U_1\times_2U_2\times_3U_3.}
+\paragraph{步骤 2：更新 $\mathcal Y$。}固定其余变量：
+\Eq{11}{\begin{aligned}\mathcal Y_{t+1}=\arg\min_{\mathcal Y}\;&\sum_{v=1}^V\left[\frac{\rho_t}2\left\|X^v-X^vY^v-E_t^v+\frac{\Lambda_t^v}{\rho_t}\right\|_F^2\right.\\&\left.+\alpha\mathrm{tr}(Y^{vT}L_AY^v)\right]\\&+\frac{\rho_t}2\left\|\mathcal Z_{t+1}-\mathcal Y+\frac{\Delta_t}{\rho_t}\right\|_F^2.\end{aligned}}
+显然，式（11）对各 $Y^v$ 是独立的，因而可拆成 $V$ 个子问题。第 $v$ 个子问题为
+\Eq{12}{\begin{aligned}Y^v_{t+1}=\arg\min_{Y^v}\;&\frac{\rho_t}2\left\|X^v-X^vY^v-E_t^v+\frac{\Lambda_t^v}{\rho_t}\right\|_F^2\\&+\alpha\mathrm{tr}(Y^{vT}L_AY^v)\\&+\frac{\rho_t}2\left\|Z^v_{t+1}-Y^v+\frac{\Delta_t^v}{\rho_t}\right\|_F^2.\end{aligned}}
+该子问题关于 $Y^v$ 为凸问题。令其导数为零，可得闭式解：
+\Eq{13}{\begin{aligned}Y^v_{t+1}={}&\bigl[\rho_t(I+X^{vT}X^v)+2\alpha L_A\bigr]^{-1}\\&\cdot\left[\rho_tZ^v_{t+1}+\Delta_t^v\right.\\&\left.\qquad+\rho_tX^{vT}\left(X^v-E_t^v+\frac{\Lambda_t^v}{\rho_t}\right)\right].\end{aligned}}
+\paragraph{步骤 3：更新 $E$。}优化 $E$ 的子问题为
+\Eq{14}{\begin{aligned}E_{t+1}&=\arg\min_E\frac1{\rho_t}\|E\|_{2,1}+\frac12\sum_{v=1}^V\|E^v-F_t^v\|_F^2\\&=\arg\min_E\frac1{\rho_t}\|E\|_{2,1}+\frac12\|E-F_t\|_F^2.\end{aligned}}
+其中，$F_t^v=X^v-X^vY^v_{t+1}+\Lambda_t^v/\rho_t$，$F_t$ 由 $\{F_t^v\}$ 垂直拼接构造。$E_{t+1}$ 的第 $j$ 列为
+\Eq{15}{E_{t+1}(:,j)=\begin{cases}\displaystyle\frac{\|F_t(:,j)\|_2-1/\rho_t}{\|F_t(:,j)\|_2}F_t(:,j),&1/\rho_t<\|F_t(:,j)\|_2,\\0,&\text{其他情况}.\end{cases}}
+\paragraph{步骤 4：更新 $A$。}忽略与 $A$ 无关的项，式（8）可写为
+\Eq{16}{\begin{aligned}A_{t+1}=\arg\min_A\;&\sum_{v=1}^V\alpha\mathrm{tr}(Y_{t+1}^{vT}L_AY_{t+1}^v)+\beta\|A\|_F^2\\\text{s.t. }&A^T\mathbf1=\mathbf1,\quad0\le A\le1.\end{aligned}}
+注意 $L_A=D-(A+A^T)/2$。式（16）重写为\footnote{为简洁起见，在 $A$ 的更新中省略迭代编号 $t$。}
+\Eq{17}{\begin{aligned}A_{t+1}=\arg\min_A\;&\sum_{j=1}^n\sum_{v=1}^V\frac\alpha2\|Y_i^v-Y_j^v\|_2^2a_{ij}+\beta a_{ij}^2\\\text{s.t. }&a_i^T\mathbf1=1,\quad0\le a_i\le1.\end{aligned}}
+记 $g_{ij}=\sum_{v=1}^V\|Y_i^v-Y_j^v\|_2^2$、$g_i\in\mathbb R^{n\times1}$，式（17）可通过一组独立的小规模子问题求解，第 $i$ 个问题为
+\Eq{18}{\begin{aligned}a_i=\arg\min_{a_i}\;&\left\|a_i+\frac\alpha{4\beta}g_i\right\|_2^2\\\text{s.t. }&a_i^T\mathbf1=1,\quad0\le a_i\le1.\end{aligned}}
+采用拉格朗日方法，式（18）的拉格朗日函数为
+\Eq{19}{\left\|a_i+\frac\alpha{4\beta_i}g_i\right\|_2^2-\eta(a_i^T\mathbf1-1)-\gamma^Ta_i.}
+其中，$\eta$、$\gamma$ 为拉格朗日乘子。根据 Karush--Kuhn--Tucker 条件 [61]，有 $a_i=\max\{\eta/2-\alpha g_i/(4\beta_i),0\}$。
+
+如 [62] 所述，“良好”的亲和矩阵应具有高簇内相似性和低簇间相似性，即类内数据点的系数大于类间数据点的系数。沿用 [28]、[33]，我们采用自适应邻居方案，保留 $a_i$ 中最大的 $K$ 个条目，并将其余条目置零。也就是说，$a_i$ 含有 $K$ 个正条目，且 $j>K$ 时 $a_{ij}=0$。于是有
+\Eq{20a}{a_{i,j}=\frac\eta2-\frac{\alpha g_{ij}}{4\beta_i}>0,\quad j\le K,}
+\Eq{20b}{a_{i,j}=\frac\eta2-\frac{\alpha g_{ij}}{4\beta_i}\le0,\quad j>K,}
+\Eq{20c}{a_i^T\mathbf1=\sum_{j=1}^K\left(\frac\eta2-\frac{\alpha g_{ij}}{4\beta_i}\right)=1,}
+以及
+\Eq{21a}{\eta=\frac2K-\frac\alpha{2K\beta_i}\sum_{j=1}^Kg_{ij},}
+\Eq{21b}{\beta_i=\frac\alpha4\left(Kg_{i,K+1}-\sum_{j=1}^Kg_{ij}\right),}
+\Eq{21c}{a_{ij}=\frac{g_{i,K+1}-g_{ij}}{Kg_{i,K+1}-\sum_{r=1}^Kg_{ir}}.}
+在式（21a）、（21b）、（21c）中，将 $\beta_i$ 取为其最大值。式（21a）由式（20c）得到；利用式（20b）和式（21a）得到式（21b）；将 $\eta$ 和 $\beta_i$ 代入式（20a），可得到式（21a）\footnote{此处保留原文的式号引用；由上下文，最后一次引用可能应为式（21c）。原文式（21a）的符号也与式（20c）的直接移项结果存在差异，译文未擅自修改原式。}。值得注意的是，式（6）的参数 $\beta$ 由自适应邻居数决定，因此仅需预先设定参数 $\alpha$ 和邻居数 $K$。
+\paragraph{步骤 5：更新 $\Lambda$、$\Delta$ 和 $\rho$。}固定第 $t+1$ 次迭代中的变量 $\mathcal Z$、$\mathcal Y$ 和 $E$，更新乘子和惩罚参数：
+\Eq{22}{\begin{aligned}\Lambda_{t+1}^v&=\Lambda_t^v+\rho_t(X^v-X^vY^v_{t+1}-E^v_{t+1}),\\\Delta_{t+1}&=\Delta_t+\rho_t(\mathcal Z_{t+1}-\mathcal Y_{t+1}),\\\rho_{t+1}&=\min\{\lambda*\rho_t,\rho_{\max}\}.\end{aligned}}
+其中，$\lambda>1$ 用于加快收敛 [63]，$\rho_{\max}$ 是 $\rho$ 的最大值。为清晰起见，式（7）的完整优化过程汇总于算法 1。一旦算法 1 得到亲和矩阵 $A$，便将其输入谱聚类算法，获得最终聚类结果。
+\begin{algorithm}[htbp]\caption{用于多视图子空间聚类的 LRTG}\small
+\begin{algorithmic}[1]
+\Require 多视图特征 $\{X^v\}$；参数 $\alpha$；近邻数 $K$
+\State 初始化 $\mathcal Y,\mathcal Z,E,A,\Lambda,\Delta$ 为 0；$\rho=1$，$\lambda=1.5$，$\epsilon=10^{-7}$，$t=0$
+\While{未收敛}
+\State 按式（10）更新 $\mathcal Z_{t+1}$
+\For{$v=1,\ldots,V$}
+\State 按式（13）更新 $Y_{t+1}^v$
+\EndFor
+\State 分别按式（15）、（21c）、（22）更新 $E_{t+1},A_{t+1},\Lambda_{t+1},\Delta_{t+1},\rho_{t+1}$
+\State 检查收敛条件：
+\Statex $\displaystyle\max\left\{\begin{array}{l}\|X^{(v)}-X^{(v)}Y_{t+1}^{(v)}-E_{t+1}^{(v)}\|_\infty,\\\|\mathcal Z_{t+1}-\mathcal Y_{t+1}\|_\infty\end{array}\right\}\le\mathrm{tol}$
+\EndWhile
+\Ensure 亲和矩阵 $A_t$
+\end{algorithmic}\end{algorithm}
+\subsection{复杂度分析}
+对于具有三个或更多变量块的优化问题，分析其全局收敛性十分困难 [6]、[59]。所提 LRTG 包含四个变量块，因此我们无法给出理论保证；但如第 4.4.3 节所述，它具有快速的经验收敛性。各子问题的复杂度如下：步骤 1 的 Tucker 分解需要 $O(RVn^2)$，其中 $R$ 是 $\mathcal Z$ 的秩；步骤 2 包含矩阵求逆和乘法，成本为 $O(Vn^3)$；步骤 3 需要 $O(Vn^2)$ 次运算；步骤 4 的成本为 $O(n^2)$。因此，LRTG 的总复杂度为 $O\bigl(TVn^2(R+n+1)\bigr)$，其中 $T$ 为迭代次数。
+
+\section{实验结果}
+本节在八个常用真实数据库上评估 LRTG 的多视图聚类性能。代码将发布于 \url{https://cyyhit.github.io/}。
+\subsection{实验设置}
+\paragraph{1）数据库。}选取八个常用真实数据库，涵盖人脸图像、新闻报道、通用物体、手写数字和原核生物五类，以检验 LRTG 的有效性。部分样本见图 1。
+\Fig{fig1}{数据库样本。（a）Extended YaleB；（b）ORL；（c）UCI-Digits；（d）COIL-20。}{fig:1}
+\textbf{Extended YaleB 和 ORL：}Extended YaleB\footnote{\url{http://cvc.yale.edu/projects/yalefacesB/yalefacesB.html}} 包含 38 人的 2414 张人脸图像，每人有在不同光照条件下拍摄的 64 张近正面图像。依照 [16]，从前 10 类提取三种特征：2500 维灰度（Intensity）、3304 维 LBP 和 6750 维 Gabor。ORL\footnote{\url{http://www.uk.research.att.com/facedatabase.html}} 包含 40 类、400 张人脸图像，具有不同拍摄时间、光照、面部表情和面部细节；采用 4096 维灰度、3304 维 LBP 和 6750 维 Gabor 特征。
+
+\textbf{BBC4view、BBCSport 和 3Sources：}这些均为新闻报道数据库。BBC4view 包含 BBC Sport 网站中涉及五个主题的 685 篇体育新闻，提取四种特征。BBCSport\footnote{\url{http://mlg.ucd.ie/datasets/segment.html}} 包含 544 篇文档，提取两种特征。3Sources\footnote{\url{http://mlg.ucd.ie/datasets/3sources.html}} 包含六类、416 篇不同新闻报道，共三个视图。
+
+\textbf{COIL\_20：}采用 1024 维灰度、3304 维 LBP 和 6750 维 Gabor 三种视图特征\footnote{\url{http://www.cs.columbia.edu/CAVE/software/softlib/}}。
+
+\textbf{UCI-Digits：}包含 UCI 仓库中的十类手写数字，每类 200 个样本，共 2000 个样本。依照 [21]，提取 240 维傅里叶系数、76 维像素均值和 6 维形态特征\footnote{\url{http://archive.ics.uci.edu/ml/datasets/Multiple+Features}}。
+
+\textbf{Prokaryotic：}包含 551 个原核生物物种，以及文本数据和基因组表示两种特征。
+
+\paragraph{2）对比方法。}为全面比较，将 LRTG 与以下 17 种先进方法比较。
+\begin{itemize}
+\item 单视图方法：采用四种代表性的单视图聚类（SVC）方法，即稀疏子空间聚类（SSC）[5]、低秩表示（LRR）[6]、鲁棒子空间分割（RSS）[33] 和块对角自适应局部约束表示（rBDLR）[4]。构造亲和矩阵时，SSC 采用 $\ell_1$ 范数，LRR 采用核范数，RSS 利用 $\ell_2$ 范数，rBDLR 利用块对角表示。实验中，分别在每种视图特征上独立运行这四种方法，并报告最佳聚类结果。
+\item 多视图方法：比较 13 种多视图聚类（MVC）方法，包括多任务低秩亲和追踪（MLAP）[64]、低秩与稀疏分解（RMSC）[20]、多样性诱导多视图子空间聚类（DiMSC）[23]、低秩张量约束多视图子空间聚类（LT-MSC）[16]、局部流形正则化概念分解多视图聚类（MVCC）[65]、自动加权多视图学习（MLAN）[19]、排他性与一致性正则化多视图子空间聚类（ECMSC）[22]、张量多秩最小化多视图聚类（t-SVD）[17]、基于图的多视图聚类（GMC）[21]、潜在多视图子空间聚类（LMSC）[49]、图正则化低秩张量近似（GLTA）[58]、张量 $t$ 积表示（SCMV-3DT）[45] 和统一图与低秩张量学习（UGLTL）[66]。
+\end{itemize}
+我们运行了 GLTA 的两个版本：GLTA\_Tucker 和 GLTA\_TSVD。所有对比方法的参数设置遵循原论文。MLAP、RMSC、LT-MSC、ECMSC、t-SVD、LMSC、SCMV-3DT、GLTA 和 UGLTL 是近期提出的多视图子空间聚类方法，而 MLAN 和 GMC 属于多视图图聚类。
+
+\paragraph{3）评价指标。}为全面、定量地考察性能，采用准确率（ACC）、归一化互信息（NMI）、调整兰德指数（AR）、F 分数（F-score）、精确率（Precision）和召回率（Recall）六种常用指标。通常，指标越高，聚类质量越好。详细定义见 [17]。除 MLAN 外，包括 LRTG 在内的所有方法都执行 $K$-means，获得最终聚类指示。所有方法重复运行 10 次，并报告均值和标准差。
+
+\subsection{聚类性能比较}
+详细结果见表 2--5，最优结果以粗体标出，次优结果加下划线。具体观察如下。
+\Tab{table2}{Extended YaleB 和 ORL 上的聚类结果（均值 $\pm$ 标准差）。表头：Data 为数据集，Type 为方法类型，Method 为方法；ACC 为准确率，NMI 为归一化互信息，AR 为调整兰德指数，F-score 为 F 分数，Precision 为精确率，Recall 为召回率。}{tab:2}
+\Tab{table3}{3Sources 和 UCI-Digits 上的聚类结果（均值 $\pm$ 标准差）；表头含义同表 2。}{tab:3}
+\Tab{table4}{BBC4view 和 BBCSport 上的聚类结果（均值 $\pm$ 标准差）；表头含义同表 2。}{tab:4}
+\Tab{table5}{COIL\_20 和 Prokaryotic 上的聚类结果（均值 $\pm$ 标准差）；表头含义同表 2。}{tab:5}
+\begin{itemize}
+\item 在 Extended YaleB、3Sources 和 Prokaryotic 上，LRTG 优于全部对比方法；在其他数据库上，它位居第二或第三。相较于次优方法，在 Extended YaleB 上六项指标分别提高约 17.1\%、11.8\%、21.4\%、19.2\%、20.4\% 和 18.1\%；在 3Sources 上分别提高约 3.5\%、3.9\%、3.9\%、2.2\%、3.8\% 和 2.9\%。这些结果表明 LRTG 相对于其他方法的优越性。
+\item 三种单视图方法 SSC、LRR 和 rBDLR 的结果无法与多数多视图方法竞争；另一种单视图方法 RSS 则优于 MLAP、RMSC 和 MVCC 等若干多视图方法，尤其在 Extended YaleB 上。在四种单视图方法中，RSS 优于 SSC、rBDLR 和 LRR。原因可能是 RSS 通过联合学习表示矩阵和亲和矩阵，充分捕获了数据潜在的低维结构。
+\item RMSC、LT-MSC、LMSC 和 t-SVD 采用两步策略学习表示张量和亲和矩阵，但在不同数据库上表现不稳定。t-SVD 在 ORL 上最佳，却难以在其他数据库，特别是 Extended YaleB 和 3Sources 上取得可比性能。MLAN 也有类似现象，甚至比单视图方法更差。例如，在 ORL 上，RSS 的 ACC、NMI 和 AR 比 MLAN 分别提高约 14.1\%、8.4\% 和 41.4\%。
+\end{itemize}
+亲和矩阵中的每个条目表示成对数据点的相似性，因此良好亲和矩阵应具有较高簇内相似性和较低簇间相似性，即块对角结构。图 2 比较了八种常用聚类方法在 Extended YaleB 上得到的亲和矩阵。所有对比方法，特别是 RMSC，构造的亲和矩阵仅呈现粗略块对角结构，而 LRTG 学到的亲和矩阵更好。这进一步证明所提方法的优越性，其原因在于 LRTG 从干净表示张量而非原始数据中学习自适应亲和矩阵。
+\Fig{fig2}{Extended YaleB 上的亲和矩阵比较：（a）RMSC；（b）DiMSC；（c）LT-MSC；（d）t-SVD；（e）GMC；（f）LMSC；（g）GLTA\_TSVD；（h）LRTG。}{fig:2}
+\subsection{含噪数据库上的聚类性能比较}
+原始图像可能受到高斯噪声等干扰，因此我们在含噪 COIL\_20 和 Extended YaleB 上开展新实验，以检验鲁棒性。在两数据库原始图像中加入均值为零、方差为 0.5 的高斯噪声，然后提取灰度、LBP 和 Gabor 特征，生成含噪多视图数据集。表 6 给出了各方法结果。可以看出，在两个含噪数据集上，LRTG 仍优于其他方法。
+\Tab{table6}{加入高斯噪声后的特征上的聚类结果（均值 $\pm$ 标准差）；表头含义同表 2。}{tab:6}
+\subsection{模型讨论}
+\paragraph{1）“两步”策略消融研究。}与多数通过两个独立步骤构建亲和矩阵的现有 MVSC 方法不同，LRTG 直接学习统一、自适应的亲和矩阵。为进一步检验“两步”策略的影响，表 7 报告 LRTG 的 ACC 和 NMI。LRTG$_{\mathcal Z}$ 和 LRTG$_A$ 分别表示使用表示张量 $\mathcal Z$ 和统一亲和矩阵 $A$ 的 LRTG。在所有数据库上，LRTG$_A$ 均优于 LRTG$_{\mathcal Z}$，说明直接学习灵活亲和矩阵优于分两步构建。
+\Tab{table7}{LRTG 的性能比较：由表示张量构图的 LRTG$_{\mathcal Z}$ 与直接学习亲和矩阵的 LRTG$_A$。}{tab:7}
+\paragraph{2）参数选择。}由式（21b），$\beta$ 由自适应邻居数 $K$ 决定。因此只有 $\alpha$ 和 $K$ 两个自由参数，分别从 $[0.001,0.01,0.1,0.5,1,2,5,10,50,100]$ 和 $[5:15]$ 中经验选取。受篇幅限制，图 3 只报告不同 $\alpha$ 和 $K$ 组合的 ACC 和 NMI。$\alpha$ 较大（$\alpha\ge1$）时，LRTG 可取得良好性能。表 9 还考察了不同估计秩的敏感性。当 $R_1,R_2,R_3$ 设为 $(50,100,V)$，其中 $V$ 为视图数时，可取得良好性能。
+\Fig{fig3}{Extended YaleB 上以 ACC 和 NMI 为指标的参数调节（$\alpha$ 和 $K$）。}{fig:3}
+\paragraph{3）经验收敛性。}如第 3.3 节所述，模型含四个变量块，理论收敛性难以证明。本节考察经验收敛性。图 4 绘制算法 1 第 8 行定义的停止准则和每次迭代的 ACC。LRTG 具有快速收敛性质。
+\Fig{fig4}{（a）BBCSport 和（b）COIL\_20 上，收敛曲线及 ACC 随迭代次数的变化。}{fig:4}
+\paragraph{4）运行时间。}表 8 给出了若干代表性多视图方法的运行时间，用于检验效率，每个时间为 10 次实验的平均值。ECMSC 和 SCMV-3DT 的时间显著更高，其他方法大体处于相同数量级。SCMV-3DT 的原因可能在于其构造了大尺寸张量，复杂度与多视图特征的尺寸高度相关。如第 3.3 节所述，LRTG 的复杂度关于样本数呈三次增长。
+\Tab{table8}{所有数据库上的平均运行时间（秒）；Database 为数据库，其他列为方法名。}{tab:8}
+\Tab{table9}{ORL/Extended YaleB 数据库上 LRTG 在不同秩设置下的聚类结果；表头含义同表 2。}{tab:9}
+
+\section{结论}
+本文提出通过学习鲁棒低秩张量图（LRTG）实现多视图聚类的新方法。LRTG 将 Tucker 分解、$\ell_{2,1}$ 范数和自适应邻居方案集成到联合优化框架中，以学习灵活的图。具体而言，Tucker 分解用于建模全局结构，$\ell_{2,1}$ 范数用于去除原始数据中的噪声和离群点，两者共同产生“干净”的表示。进一步利用“干净”表示张量，学习具有自适应邻居的可靠亲和矩阵。八个真实数据库的实验表明，LRTG 可稳定取得优于若干先进方法的性能。未来，我们考虑基于核理论扩展该方法，以处理非线性问题。另一方面，CP 分解和张量列车分解等其他张量分解技术也已得到发展，因此探索最适合多视图聚类的张量分解是一个有趣的研究方向。
+
+\section*{论文信息与作者简介}
+\textbf{出版信息：}IEEE Transactions on Circuits and Systems for Video Technology，第 32 卷第 1 期，2022 年 1 月，第 92--104 页。DOI：\url{https://doi.org/10.1109/TCSVT.2021.3055625}。投稿日期为 2020 年 10 月 28 日；修回日期为 2020 年 12 月 31 日和 2021 年 1 月 26 日；录用日期为 2021 年 1 月 27 日；在线发表日期为 2021 年 2 月 3 日；当前版本日期为 2022 年 1 月 11 日。本研究由澳门特别行政区科学技术发展基金（189/2017/A3）及澳门大学（MYRG2018-00136-FST）资助。本文由副编辑 J. Hou 推荐，通信作者为 Yicong Zhou。原文中的一幅或多幅彩图可通过 DOI 页面获取。
+
+\textbf{作者单位：}Yongyong Chen 隶属哈尔滨工业大学（深圳）生物计算研究中心及视觉目标检测与识别深圳市重点实验室，深圳 518055（\texttt{yongyongchen.cn@gmail.com}）；Xiaolin Xiao 隶属华南理工大学计算机科学与工程学院，广州 510006（\texttt{shellyxiaolin@gmail.com}）；Chong Peng 隶属青岛大学计算机科学与技术学院，青岛 266071（\texttt{pchong1991@163.com}）；Guangming Lu 隶属哈尔滨工业大学（深圳）生物计算研究中心，深圳 518055（\texttt{luguangm@hit.edu.cn}）；Yicong Zhou 隶属澳门大学计算机与信息科学系，澳门 999078（\texttt{yicongzhou@um.edu.mo}）。
+
+\textbf{Yongyong Chen：}2014 年和 2017 年分别获山东科技大学学士、硕士学位，2020 年获澳门大学博士学位。现任哈尔滨工业大学（深圳）计算机科学与技术学院助理教授。研究兴趣包括图像处理、数据挖掘和计算机视觉。
+
+\textbf{Xiaolin Xiao：}2013 年获武汉大学工学学士学位，2019 年获澳门大学博士学位。现为华南理工大学计算机科学与工程学院博士后。研究兴趣包括超像素分割、显著性检测，以及彩色图像处理与理解。
+
+\textbf{Chong Peng：}2017 年获美国伊利诺伊州卡本代尔的南伊利诺伊大学计算机科学博士学位。现任青岛大学计算机科学与技术学院副教授。在 AAAI、ICDE、CVPR、SIGKDD、ICDM、CIKM、ACM TIST、TKDD、TOMM，以及 IEEE Transactions on Neural Networks and Learning Systems、Image Processing、Multimedia、Geoscience and Remote Sensing、Pattern Recognition、Neural Networks 和 Information Sciences 等顶级会议及期刊发表 40 余篇论文。研究兴趣包括模式识别、数据挖掘和机器学习。
+
+\textbf{Guangming Lu（IEEE 会员）：}1998 年、2000 年和 2005 年分别获哈尔滨工业大学电气工程学士、控制理论与控制工程硕士以及计算机科学博士学位。2005--2007 年在清华大学从事博士后研究，现任哈尔滨工业大学（深圳）教授。在 IEEE Transactions on Image Processing、Neural Networks and Learning Systems、Cybernetics、Circuits and Systems for Video Technology，以及 NeurIPS、CVPR、AAAI、IJCAI 等国际期刊及会议发表 100 余篇技术论文。研究兴趣包括计算机视觉、模式识别和机器学习。
+
+\textbf{Yicong Zhou（IEEE 高级会员）：}获湖南大学电气工程学士学位及美国塔夫茨大学电气工程硕士、博士学位。2011 年以助理教授身份加入澳门大学计算机与信息科学系，现任副教授和视觉与图像处理实验室主任。研究兴趣包括图像处理、计算机视觉、机器学习和多媒体安全。他是国际光学工程学会（SPIE）会士，2020 年独立获得澳门自然科学奖三等奖，并于 2014 年共同获奖。自 2015 年起担任 IEEE 系统、人与控制论学会认知计算技术委员会首席共同主席，担任 IEEE Transactions on Neural Networks and Learning Systems、Circuits and Systems for Video Technology、Geoscience and Remote Sensing 及另外四种期刊的副编辑。2020 年获 Journal of Visual Communication and Image Representation 最佳编辑奖，并入选 Web of Science 2020 年高被引研究者名单。
+\clearpage
+\small
+\begin{thebibliography}{99}
+\bibitem{ref1} R. Vidal, “Subspace clustering,” IEEE Signal Process. Mag., vol. 28, no. 2, pp. 52–68, Mar. 2011.
+
+\bibitem{ref2} L. Xing, B. Chen, J. Wang, S. Du, and J. Cao, “Robust high-order manifold constrained low rank representation for subspace clustering,” IEEE Trans. Circuits Syst. Video Technol., early access, Apr. 22, 2020, doi: 10.1109/TCSVT.2020.2989659.
+
+\bibitem{ref3} Y.-P. Zhao, L. Chen, and C. L. P. Chen, “Laplacian regularized nonnegative representation for clustering and dimensionality reduction,” IEEE Trans. Circuits Syst. Video Technol., vol. 31, no. 1, pp. 1–14, Jan. 2020.
+
+\bibitem{ref4} Z. Zhang, J. Ren, S. Li, R. Hong, Z. Zha, and M. Wang, “Robust subspace discovery by block-diagonal adaptive locality-constrained representation,” in Proc. 27th ACM Int. Conf. Multimedia, Oct. 2019, pp. 1569–1577.
+
+\bibitem{ref5} E. Elhamifar and R. Vidal, “Sparse subspace clustering: Algorithm, theory, and applications,” IEEE Trans. Pattern Anal. Mach. Intell., vol. 35, no. 11, pp. 2765–2781, Nov. 2013.
+
+\bibitem{ref6} G. Liu, Z. Lin, S. Yan, J. Sun, Y. Yu, and Y. Ma, “Robust recovery of subspace structures by low-rank representation,” IEEE Trans. Pattern Anal. Mach. Intell., vol. 35, no. 1, pp. 171–184, Jan. 2013.
+
+\bibitem{ref7} H. Hu, Z. Lin, J. Feng, and J. Zhou, “Smooth representation clustering,” in Proc. Conf. Comput. Vis. Pattern Recognit., 2014, pp. 3834–3841.
+
+\bibitem{ref8} C. Lu, J. Feng, Z. Lin, T. Mei, and S. Yan, “Subspace clustering by block diagonal representation,” IEEE Trans. Pattern Anal. Mach. Intell., vol. 41, no. 2, pp. 487–501, Feb. 2019.
+
+\bibitem{ref9} C. Zhang, H. Fu, Q. Hu, P. Zhu, and X. Cao, “Flexible multi-view dimensionality co-reduction,” IEEE Trans. Image Process., vol. 26, no. 2, pp. 648–659, Feb. 2017.
+
+\bibitem{ref10} H. Zhao, H. Liu, Z. Ding, and Y. Fu, “Consensus regularized multiview outlier detection,” IEEE Trans. Image Process., vol. 27, no. 1, pp. 236–248, Jan. 2018.
+
+\bibitem{ref11} Y. Xie, W. Zhang, Y. Qu, L. Dai, and D. Tao, “Hyper-Laplacian regularized multilinear multiview self-representations for clustering and semi supervised learning,” IEEE Trans. Cybern., vol. 50, no. 2, pp. 572–586, Feb. 2020.
+
+\bibitem{ref12} J. Lei, X. Li, B. Peng, L. Fang, N. Ling, and Q. Huang, “Deep spatial-spectral subspace clustering for hyperspectral image,” IEEE Trans. Circuits Syst. Video Technol., early access, Sep. 29, 2020, doi: 10.1109/TCSVT.2020.3027616.
+
+\bibitem{ref13} J. Dong, W. Jiang, Q. Huang, H. Bao, and X. Zhou, “Fast and robust multi-person 3D pose estimation from multiple views,” in Proc. Conf. Comput. Vis. Pattern Recognit., 2019, pp. 7792–7801.
+
+\bibitem{ref14} S. Teng, S. Zhang, Q. Huang, and N. Sebe, “Multi-view spatial attention embedding for vehicle re-identification,” IEEE Trans. Circuits Syst. Video Technol., early access, Mar. 12, 2020, doi: 10.1109/TCSVT.2020.2980283.
+
+\bibitem{ref15} Y. Chen, X. Xiao, and Y. Zhou, “Multi-view clustering via simultaneously learning graph regularized low-rank tensor representation and affinity matrix,” in Proc. IEEE Int. Conf. Multimedia Expo. (ICME), Jul. 2019, pp. 1348–1353.
+
+\bibitem{ref16} C. Zhang, H. Fu, S. Liu, G. Liu, and X. Cao, “Low-rank tensor constrained multiview subspace clustering,” in Proc. IEEE Int. Conf. Comput. Vis., Feb. 2015, pp. 1582–1590.
+
+\bibitem{ref17} Y. Xie, D. Tao, W. Zhang, Y. Liu, L. Zhang, and Y. Qu, “On unifying multi-view self-representations for clustering by tensor multi-rank minimization,” Int. J. Comput. Vis., vol. 126, no. 11, pp. 1157–1179, Nov. 2018.
+
+\bibitem{ref18} J. Wu, Z. Lin, and H. Zha, “Essential tensor learning for multi-view spectral clustering,” IEEE Trans. Image Process., vol. 28, no. 12, pp. 5910–5922, Dec. 2019.
+
+\bibitem{ref19} F. Nie, G. Cai, J. Li, and X. Li, “Auto-weighted multi-view learning for image clustering and semi-supervised classification,” IEEE Trans. Image Process., vol. 27, no. 3, pp. 1501–1511, Mar. 2018.
+
+\bibitem{ref20} R. Xia, Y. Pan, L. Du, and J. Yin, “Robust multi-view spectral clustering via low-rank and sparse decomposition,” in Proc. AAAI, 2014, pp. 2149–2155.
+
+\bibitem{ref21} H. Wang, Y. Yang, and B. Liu, “GMC: Graph-based multi-view clustering,” IEEE Trans. Knowl. Data Eng., vol. 32, no. 6, pp. 1116–1129, May 2019.
+
+\bibitem{ref22} X. Wang, X. Guo, Z. Lei, C. Zhang, and S. Z. Li, “Exclusivityconsistency regularized multi-view subspace clustering,” in Proc. Conf. Comput. Vis. Pattern Recognit., 2017, pp. 923–931.
+
+\bibitem{ref23} X. Cao, C. Zhang, H. Fu, S. Liu, and H. Zhang, “Diversity-induced multi-view subspace clustering,” in Proc. Conf. Comput. Vis. Pattern Recognit., 2015, pp. 586–594.
+
+\bibitem{ref24} M. Yin, S. Xie, Z. Wu, Y. Zhang, and J. Gao, “Subspace clustering via learning an adaptive low-rank graph,” IEEE Trans. Image Process., vol. 27, no. 8, pp. 3716–3728, Aug. 2018.
+
+\bibitem{ref25} F. Nie, J. Li, and X. Li, “Self-weighted multiview clustering with multiple graphs,” in Proc. IJCAI , 2017, pp. 2564–2570.
+
+\bibitem{ref26} K. Zhan, C. Zhang, J. Guan, and J. Wang, “Graph learning for multiview clustering,” IEEE Trans. Cybern., vol. 48, no. 10, pp. 2887–2895, Oct. 2018.
+
+\bibitem{ref27} F. Nie, X. Wang, and H. Huang, “Clustering and projected clustering with adaptive neighbors,” in Proc. 20th ACM SIGKDD Int. Conf. Knowl. Discovery Data Mining, Aug. 2014, pp. 977–986.
+
+\bibitem{ref28} Z. Kang, H. Pan, S. C. H. Hoi, and Z. Xu, “Robust graph learning from noisy data,” IEEE Trans. Cybern., vol. 50, no. 5, pp. 1833–1843, May 2020.
+
+\bibitem{ref29} D. Pimentel-Alarcón, L. Balzano, R. Marcia, R. Nowak, and R. Willett, “Group-sparse subspace clustering with missing data,” in Proc. Statist. Signal Process. Workshop, 2016, pp. 1–5.
+
+\bibitem{ref30} Z. Zhang, L. Liu, F. Shen, H. T. Shen, and L. Shao, “Binary multiview clustering,” IEEE Trans. Pattern Anal. Mach. Intell., vol. 41, no. 7, pp. 1774–1782, Jul. 2019.
+
+\bibitem{ref31} J. Wen, Z. Zhang, Z. Zhang, L. Fei, and M. Wang, “Generalized incomplete multiview clustering with flexible locality structure diffusion,” IEEE Trans. Cybern., vol. 51, no. 1, pp. 101–114, Jan. 2021.
+
+\bibitem{ref32} M. Ashraphijuo, X. Wang, and V. Aggarwal, “Fundamental sampling patterns for low-rank multi-view data completion,” Pattern Recognit., vol. 103, Jul. 2020, Art. no. 107307.
+
+\bibitem{ref33} X. Guo, “Robust subspace segmentation by simultaneously learning data representations and their affinity matrix,” in Proc. Int. Joint Conf. Artif. Intell., 2015, pp. 3547–3553.
+
+\bibitem{ref34} M. Belkin and P. Niyogi, “Laplacian eigenmaps for dimensionality reduction and data representation,” Neural Comput., vol. 15, no. 6, pp. 1373–1396, Jun. 2003.
+
+\bibitem{ref35} S. T. Roweis, “Nonlinear dimensionality reduction by locally linear embedding,” Science, vol. 290, no. 5500, pp. 2323–2326, Dec. 2000.
+
+\bibitem{ref36} Y. Yang, D. Xu, F. Nie, S. Yan, and Y. Zhuang, “Image clustering using local discriminant models and global integration,” IEEE Trans. Image Process., vol. 19, no. 10, pp. 2761–2773, Oct. 2010.
+
+\bibitem{ref37} Y. Chen, S. Wang, F. Zheng, and Y. Cen, “Graph-regularized least squares regression for multi-view subspace clustering,” Knowl.-Based Syst., vol. 194, Apr. 2020, Art. no. 105482.
+
+\bibitem{ref38} Z. Zhang et al., “Adaptive structure-constrained robust latent low-rank coding for image recovery,” in Proc. IEEE Int. Conf. Data Mining (ICDM), Nov. 2019, pp. 846–855.
+
+\bibitem{ref39} X. Li, Z. Zhang, L. Zhang, and M. Wang, “Mutual-manifold regularized robust fast latent lrr for subspace recovery and learning,” Neural Comput. Appl., vol. 32, pp. 13363–13376, Dec. 2019.
+
+\bibitem{ref40} Y. Jia, H. Liu, J. Hou, and S. Kwong, “Clustering-aware graph construction: A joint learning perspective,” IEEE Trans. Signal Inf. Process. Over Netw., vol. 6, pp. 357–370, Apr. 2020.
+
+\bibitem{ref41} Y. Jia, J. Hou, and S. Kwong, “Constrained clustering with dissimilarity propagation-guided graph-Laplacian PCA,” IEEE Trans. Neural Netw. Learn. Syst., early access, Aug. 27, 2020, doi: 10.1109/TNNLS.2020.3016397.
+
+\bibitem{ref42} Y. Jia, S. Kwong, and J. Hou, “Semi-supervised spectral clustering with structured sparsity regularization,” IEEE Signal Process. Lett., vol. 25, no. 3, pp. 403–407, Mar. 2018.
+
+\bibitem{ref43} Y. Chen, X. Xiao, and Y. Zhou, “Jointly learning kernel representation tensor and affinity matrix for multi-view clustering,” IEEE Trans. Multimedia, vol. 22, no. 8, pp. 1985–1997, Aug. 2020.
+
+\bibitem{ref44} Y. Xie et al., “Robust kernelized multiview self-representation for subspace clustering,” IEEE Trans. Neural Netw. Learn. Syst., early access, Apr. 13, 2020, doi: 10.1109/TNNLS.2020.2979685.
+
+\bibitem{ref45} M. Yin, J. Gao, S. Xie, and Y. Guo, “Multiview subspace clustering via tensorial t-Product representation,” IEEE Trans. Neural Netw. Learn. Syst., vol. 30, no. 3, pp. 851–864, Mar. 2019.
+
+\bibitem{ref46} S. Gao, Z. Yu, T. Jin, and M. Yin, “Multi-view low-rank matrix factorization using multiple manifold regularization,” Neurocomputing, vol. 335, pp. 143–152, Mar. 2019.
+
+\bibitem{ref47} Y. Jia, H. Liu, J. Hou, S. Kwong, and Q. Zhang, “Multiview spectral clustering tailored tensor low-rank representation,” 2020, arXiv:2004.14705. [Online]. Available: http://arxiv.org/ abs/2004.14705
+
+\bibitem{ref48} M. Abavisani and V. M. Patel, “Deep multimodal subspace clustering networks,” IEEE J. Sel. Topics Signal Process., vol. 12, no. 6, pp. 1601–1614, Dec. 2018.
+
+\bibitem{ref49} C. Zhang et al., “Generalized latent multi-view subspace clustering,” IEEE Trans. Pattern Anal. Mach. Intell., vol. 42, no. 1, pp. 86–99, Jan. 2020.
+
+\bibitem{ref50} R. Li, C. Zhang, H. Fu, X. Peng, T. Zhou, and Q. Hu, “Reciprocal multilayer subspace learning for multi-view clustering,” in Proc. IEEE/CVF Int. Conf. Comput. Vis., Oct. 2019, pp. 8172–8180.
+
+\bibitem{ref51} C. Zhang, Y. Cui, Z. Han, J. T. Zhou, H. Fu, and Q. Hu, “Deep partial multi-view learning,” IEEE Trans. Pattern Anal. Mach. Intell., early access, Nov. 16, 2020, doi: 10.1109/TPAMI.2020.3037734.
+
+\bibitem{ref52} M. Yin, W. Huang, and J. Gao, “Shared generative latent representation learning for multi-view clustering,” in Proc. 34th AAAI Conf. Artif. Intell., 2020, pp. 6688–6695.
+
+\bibitem{ref53} Y. Xie et al., “Joint deep multi-view learning for image clustering,” IEEE Trans. Knowl. Data Eng., early access, Feb. 14, 2020, doi: 10.1109/TKDE.2020.2973981.
+
+\bibitem{ref54} D. Goldfarb and Z. Qin, “Robust low-rank tensor recovery: Models and algorithms,” SIAM J. Matrix Anal. Appl., vol. 35, no. 1, pp. 225–253, Jan. 2014.
+
+\bibitem{ref55} Y. Chen, Y. Guo, Y. Wang, D. Wang, C. Peng, and G. He, “Denoising of hyperspectral images using nonconvex low rank matrix approximation,” IEEE Trans. Geosci. Remote Sens., vol. 55, no. 9, pp. 5366–5380, Sep. 2017.
+
+\bibitem{ref56} Y. Chen, S. Wang, and Y. Zhou, “Tensor nuclear norm-based low-rank approximation with total variation regularization,” IEEE J. Sel. Topics Signal Process., vol. 12, no. 6, pp. 1364–1377, Dec. 2018.
+
+\bibitem{ref57} M. Yin, J. Gao, and Z. Lin, “Laplacian regularized low-rank representation and its applications,” IEEE Trans. Pattern Anal. Mach. Intell., vol. 38, no. 3, pp. 504–517, Mar. 2016.
+
+\bibitem{ref58} Y. Chen, X. Xiao, and Y. Zhou, “Multi-view subspace clustering via simultaneously learning the representation tensor and affinity matrix,” Pattern Recognit., vol. 106, Oct. 2020, Art. no. 107441.
+
+\bibitem{ref59} S. Boyd, “Distributed optimization and statistical learning via the alternating direction method of multipliers,” Found. Trends Mach. Learn., vol. 3, no. 1, pp. 1–122, 2010.
+
+\bibitem{ref60} T. G. Kolda and B. W. Bader, “Tensor decompositions and applications,” SIAM Rev., vol. 51, no. 3, pp. 455–500, Aug. 2009.
+
+\bibitem{ref61} S. Boyd and L. Vandenberghe, Convex Optimization. Cambridge, U.K.: Cambridge Univ. Press, 2004.
+
+\bibitem{ref62} X. Peng, Z. Yu, Z. Yi, and H. Tang, “Constructing the L2-graph for robust subspace learning and subspace clustering,” IEEE Trans. Cybern., vol. 47, no. 4, pp. 1053–1066, Apr. 2017.
+
+\bibitem{ref63} Y. Chen, X. Xiao, and Y. Zhou, “Low-rank quaternion approximation for color image processing,” IEEE Trans. Image Process., vol. 29, pp. 1426–1439, Sep. 2019.
+
+\bibitem{ref64} B. Cheng, G. Liu, J. Wang, Z. Huang, and S. Yan, “Multi-task low-rank affinity pursuit for image segmentation,” in Proc. Int. Conf. Comput. Vis., 2011, pp. 2439–2446.
+
+\bibitem{ref65} H. Wang, Y. Yang, and T. Li, “Multi-view clustering via concept factorization with local manifold regularization,” in Proc. IEEE 16th Int. Conf. Data Mining, Dec. 2016, pp. 1245–1250.
+
+\bibitem{ref66} J. Wu, X. Xie, L. Nie, Z. Lin, and H. Zha, “Unified graph and low-rank tensor learning for multi-view clustering,” in Proc. AAAI Conf. Artif. Intell., Apr. 2020, vol. 34, no. 4, pp. 6388–6395.
+\end{thebibliography}
+
+\end{document}

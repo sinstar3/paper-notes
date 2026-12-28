@@ -1,0 +1,128 @@
+{
+  "source_pdf": "Self-Supervised Graph Completion for Incomplete Multi-View Clustering.pdf",
+  "source_sha256": "fc67b4f716541d11a512fd0d18fa19447533ab867c7ef38fb061126868490c6e",
+  "coordinate_system": "displayed-page PDF points, one-based page numbers",
+  "scale": 3.0,
+  "assets": [
+    {
+      "file": "original-table-i.png",
+      "page": 6,
+      "bbox": [
+        37,
+        62,
+        290,
+        206
+      ],
+      "label": "Table I",
+      "description": "竞争 IMVC 方法的时间复杂度分析",
+      "width": 759,
+      "height": 432,
+      "sha256": "54eb92917fd55dbddb025beb83864a6c16515005439a75cc9edf7b2b629251d7"
+    },
+    {
+      "file": "original-table-ii.png",
+      "page": 6,
+      "bbox": [
+        300,
+        62,
+        558,
+        224
+      ],
+      "label": "Table II",
+      "description": "八个多视图数据集的视图数、簇数与观测样本数",
+      "width": 774,
+      "height": 486,
+      "sha256": "75ba5686b99c40289e5135bc58604304d7d48b4439fa18739ffd8c3bf8d5b602"
+    },
+    {
+      "file": "original-table-iii.png",
+      "page": 7,
+      "bbox": [
+        37,
+        62,
+        558,
+        260
+      ],
+      "label": "Table III",
+      "description": "三个天然不完整多视图数据集上各方法的 ACC、NMI 与 ARI",
+      "width": 1563,
+      "height": 594,
+      "sha256": "10b9c6940c491ed42723bfc6b6e017ba91c7063cd71ca1b6d4b012658c96c701"
+    },
+    {
+      "file": "original-table-iv.png",
+      "page": 8,
+      "bbox": [
+        37,
+        240,
+        558,
+        398
+      ],
+      "label": "Table IV",
+      "description": "SUNRGBD 与 Caltech101 上各方法的 ACC、NMI 与 ARI",
+      "width": 1563,
+      "height": 474,
+      "sha256": "ad33a9c64bb972cebedb18aa6529b206a471e72906e4ffb046ba43de42ca601c"
+    },
+    {
+      "file": "original-table-v.png",
+      "page": 8,
+      "bbox": [
+        300,
+        400,
+        558,
+        632
+      ],
+      "label": "Table V",
+      "description": "所提出方法与深度 IMVC 方法的 ACC 与 NMI 比较",
+      "width": 774,
+      "height": 696,
+      "sha256": "7621ea60875c9b0c6e1293cdb1e9489d2c5a1b714a2c59157133890202f2edda"
+    },
+    {
+      "file": "original-table-vi.png",
+      "page": 9,
+      "bbox": [
+        300,
+        62,
+        558,
+        210
+      ],
+      "label": "Table VI",
+      "description": "所提出方法各变体在三个数据集上的聚类结果",
+      "width": 774,
+      "height": 444,
+      "sha256": "8db155bc3461506c89014b07165607be2d56f88cfb3f88ded06f07addb3f1928"
+    },
+    {
+      "file": "original-table-vii.png",
+      "page": 11,
+      "bbox": [
+        300,
+        62,
+        558,
+        190
+      ],
+      "label": "Table VII",
+      "description": "五个 TCGA 多组学癌症数据集的样本数与特征数",
+      "width": 774,
+      "height": 384,
+      "sha256": "3a35c2cdd5410ea2429105069acec8326f2ad1330848f37da9eacc5e41f427c7"
+    },
+    {
+      "file": "original-table-viii.png",
+      "page": 12,
+      "bbox": [
+        37,
+        62,
+        558,
+        225
+      ],
+      "label": "Table VIII",
+      "description": "各方法在五个 TCGA 癌症数据集上的 log-rank 检验 P 值负对数均值",
+      "width": 1563,
+      "height": 489,
+      "sha256": "cd7b65339a98eada285abdae0ebb0afa318c6023dd08555e5c5f64d9d9bf4f9f"
+    }
+  ]
+}

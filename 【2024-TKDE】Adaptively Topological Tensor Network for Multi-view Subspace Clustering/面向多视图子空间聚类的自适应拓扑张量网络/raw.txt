@@ -1,0 +1,1420 @@
+
+========== PAGE 1 ==========
+Adaptively Topological Tensor Network for
+Multi-view Subspace Clustering
+Yipeng Liu, Yingcong Lu, Weiting Ou, Zhen Long, Ce Zhu ∗
+May 2, 2023
+Abstract
+Multi-view subspace clustering methods have employed learned self-
+representationtensorsfromdifferenttensordecompositionstoexploitlow
+rank information. However, the data structures embedded with self-
+representation tensors may vary in different multi-view datasets. There-
+fore, a pre-defined tensor decomposition may not fully exploit low rank
+informationforacertaindataset,resultinginsub-optimalmulti-viewclus-
+tering performance. To alleviate the aforementioned limitations, we pro-
+pose the adaptively topological tensor network (ATTN) by determining
+the edge ranks from the structural information of the self-representation
+tensor,anditcangiveabettertensorrepresentationwiththedata-driven
+strategy. Specifically, in multi-view tensor clustering, we analyze the
+higher-order correlations among different modes of a self-representation
+tensor, and prune the links of the weakly correlated ones from a fully
+connected tensor network. Therefore, the newly obtained tensor net-
+workscanefficientlyexploretheessentialclusteringinformationwithself-
+representation with different tensor structures for various datasets. A
+greedyadaptiverank-increasingstrategyisfurtherappliedtoimprovethe
+capture capacity of low rank structure. We apply ATTN on multi-view
+subspace clustering and utilize the alternating direction method of mul-
+tipliers to solve it. Experimental results show that multi-view subspace
+clusteringbasedonATTNoutperformsthecounterpartsonsixmulti-view
+datasets.
+1 Introduction
+Clustering is an important machine learning technique with applications in
+multiple fields, such as computer vision, data mining, biomedical engineer-
+ing[29,32,45]. Itaimstodividedatasamplesintodifferentgroupsaccordingto
+theirsimilarities. Owingtoincreasinglyaffordablefeaturecollectors, theobject
+∗All the authors are with the School of Information and Communication Engineering,
+UniversityofElectronicScienceandTechnologyofChina(UESTC),Chengdu,611731,China.
+E-mail: yipengliu@uestc.edu.cn
+1
+3202
+yaM
+1
+]VC.sc[
+1v61700.5032:viXra
+========== PAGE 2 ==========
+can be described from different views. For instance, a certain event is reported
+bydiversemediaorganizationswithdifferentpiecesofnews;multiplevideosare
+acquired from different kinds of cameras for the same scenario; an image can
+be described by various types of features [52]. These multi-view data provide
+complementary and consistent information simultaneously to boost the cluster-
+ing performance [16,18]. A number of multi-view subspace clustering (MSC)
+models have been proposed to fully exploit essential information [7,28,39].
+Most MSC methods are conducted by generating a latent subspace repre-
+sentation and feeding it into the spectral clustering algorithm [45]. Matrix or
+tensor decomposition serves as one of the key techniques for subspace represen-
+tation [32]. Works in [4,12,27] have employed the non-negative matrix factor-
+ization (NMF) to leverage the multi-view data. A novel bilinear factorization
+proposed by Zheng et al. [59] aims to obtain the underlying consensus infor-
+mation across different views effectively. Since the matrix representation based
+MSCmethodsalwaystreattheview-specificdatamatricesseparatelyandlackof
+capacitytocaptureinter-viewinformation,wemainlyfocusonthetensorbased
+multi-view subspace clustering (TMSC) approaches which stack the multiple
+self-representation matrices into a 3rd-order tensor. By employing different low
+ranktensorconstraintsontheobtainedrepresentationtensor,TMSChasadvan-
+tages over capturing the high-order information across different views, leading
+topromisingperformance[8,17]. Asforthetensordecomposition,theCANDE-
+COMP/PARAFAC(CP)decompositionandTuckerdecompositionaretwoclas-
+sicalmethods,whichhavebeenappliedinTMSCmodelstodiscoverthelowrank
+information embedded in a self-representation tensor [9,33,51]. However, CP
+rank is NP-hard to compute generally, which leads to ill-posedness and compu-
+tationalissues. Furthermore,amountsofpreviousworkshowthatinhigh-order
+tensor decomposition, CP and Tucker decompositions tend to degrade rapidly,
+failing to fully exploit the high-order information of self-representation ten-
+sor[53]. Becauseofconvexityandthegoodcapabilityofexploitingthelowrank
+information of 3rd-order tensor, the tensor singular value decomposition based
+tensor nuclear norm (t-SVD-TNN) has been introduced for TMSC [23,40,44].
+Although t-SVD based MSC method rotates the self-representation tensor to
+explore the inter-view correlations, the high-dimensional correlation informa-
+tionhasyettobefullyminedinhighordertensorbecausethet-SVDoperation
+can’tcapturetheinter-viewsandintra-viewinformationsimultaneously. Owing
+to the incremental data volume, the development of tensor network models has
+been spurred [32]. To capture the local feature and geometric information of
+tensor data, a graph regularized non-negative tensor ring (GNTR) decompo-
+sition is used for MSC [54]. Compared with the state-of-the-art tensor based
+methodsinclusteringtasks,itachievesbetterclusteringresults. Inaddition,He
+et al. [44] employ the TR decomposition and generate the multi-mode tensor
+subspace clustering algorithm (MMTSC) for the tensor space clustering with
+or without missing entries. However, compared to a general tensor network,
+the tensor ring only establishes a connection between two factors, leading to a
+limited characterization for correlations of high-order tensors.
+Generally, the aforementioned TMSC methods can obtain competitive clus-
+2
+========== PAGE 3 ==========
+tering performance in some applications, but there are still some challenges.
+Firstly,thetopologicalarchitectureandthefactorscalculationofthetensorde-
+composition involved in the existing models will cause problems. For example,
+Tucker decomposition based tensor nuclear norm is simply a rank-sum norm,
+whoseconcerningmatricesisobtainedbymatricizingthetensoralongonesingle
+mode and thus is highly unbalanced [3]. Moreover, it describes the low rank
+information in the matrix-SVD based space, leading to the sub-optimal repre-
+sentation [49]. As for the t-SVD, it suffers from rotation sensitivity and has
+defects in mining the information along the 3rd mode of the self-representation
+tensor [31], which makes the t-SVD based TMSC methods can not capture the
+intra-viewandinter-viewsinformationsimultaneously. SincetheTRdecomposi-
+tiononlyconsidersthecorrelationsofadjacentmodesandhasahighsensitivity
+to the permutation of tensor modes [60], the resultant self-representation ten-
+sor may be inflexible and inadequate in high-order cases. Secondly, the tensor
+decomposition based MSC methods need the ranks to be pre-determined. As
+in[9], multiplerank-fittingexperimentshavebeenadditionallyemployedtoob-
+taintheoptimalranksofdifferentrepresentationtensors,whichisinefficientand
+troublesomefordealingwiththemulti-viewclusteringtask. Thirdly,multi-view
+datasets come from various application fields, whose self-representation tensors
+mayhavedifferentlowrankstructuresforoptimalclustering. Thisimpliesthat
+capturingtheessentialclusteringinformationbycertaintensorconstraintsmay
+lead to sub-optimal subspace representation and clustering performance.
+To remedy the above problems, we propose an adaptively topological tensor
+network(ATTN)frameworktosearchforanearlyoptimaltensortopologyfrom
+a self-representation tensor, and apply it to solve TMSC tasks. The proposed
+model can adaptively find out the topological network architecture that almost
+best fits its own structure from the corresponding self-representation tensors
+based on original multi-view data. Instead of simply increasing the rank of the
+network from 1 to search for a suitable network structure, our algorithm uses
+correlation information to search for a suitable network structure by removing
+redundant connections from the fully connected tensor network (FCTN) [60].
+After that, we propose the rank increment algorithm based on the greedy algo-
+rithm to automatically learn the optimal rank of the network, which improves
+itsrepresentationabilityandcapturestherelevantintra-viewandinter-viewsin-
+formation better. Experimental results on six multi-view datasets demonstrate
+that the proposed data-driven tensor network outperforms existing methods on
+six clustering metrics in clustering tasks.
+TheoverallpipelineisshowninFig. 1. Themaincontributionsaresumma-
+rized as follows:
+• Weproposetheadaptivelytopologicaltensornetwork(ATTN)framework.
+It can adaptively search for a suitable topology for a specific instance
+tensorbypruningredundantconnectionsfromanexistingtensornetwork.
+If there is no or little correlation between two adjacent factors, the edges
+connecting them will be clipped.
+• We formulate the optimization model and develop a resultant algorithm
+3
+========== PAGE 4 ==========
+to solve it, which is called the adaptively topological tensor network algo-
+rithm (ATTNA). It selects the redundant connections according to their
+correlations based on the relative standard error appropriately, and the
+greedy algorithmbased rank increment strategy is additionally employed.
+The image reconstruction experiments demonstrate the effectiveness of
+our proposed model.
+• We apply the ATTN to multi-view subspace clustering and develop the
+adaptively topological tensor network based multi-view subspace cluster-
+ing (ATTN-MSC). Numerical experiments on six benchmark multi-view
+datasets demonstrate the superiority of our proposed method in terms of
+six commonly used metrics in comparison with the state-of-the-art meth-
+ods.
+Figure 1: The pipeline of our proposed ATTN-MSC. Given multi-view dataset
+{X },v = 1,··· ,V, we obtain their relevant self-representation matrices
+v
+{X },v = 1,··· ,V and stack them as a 3rd-order representation tensor
+v
+Z ∈ RI×I×V. The number of samples I can be further departed by I and
+1
+I , where I =I ×I , I is the number of samples in each cluster and I is the
+2 1 2 1 2
+number of groups. To better exploit the low rank information, we reshape Z
+into a 5th-order tensor with size (I ×I ×I ×I ×I ), where I ×I = I,
+1 2 3 4 5 1 2
+I ×I = I, I = V, and two of I ,d = 1,··· ,4 are the number of clusters.
+3 4 5 d
+Furthermore, the tensor network architecture learning framework is applied to
+exploitthelowrankpropertiesandhigh-ordercorrelationsinZ. Thefinalclus-
+tering results are obtained by the spectral clustering with the affinity matrix
+M=
+V
+1 (cid:80)V
+v=1
+|Z
+v
+|+ (cid:12) (cid:12)ZT
+v
+(cid:12) (cid:12).
+The remainder of this paper is organized as follows. The notations and
+the related work are briefly introduced in Section 2. The optimally topological
+4
+========== PAGE 5 ==========
+tensornetworkframeworkanditscorrespondinglearningalgorithmaredetailed
+inSection3. Section4introducestheATTN-MVCmodelwithacorresponding
+optimization algorithm to solve it. The storage complexity and computational
+complexity of this algorithm are also discussed in Section 4. In addition, the
+experiment results and comprehensive analysis are demonstrated in Section 5.
+Finally, the conclusions are drawn in Section 6.
+2 Notations and Preliminaries
+In this section, we first briefly introduce some notations and preliminaries of
+tensor operations used in this paper. Then the related work about the tensor
+based multi-view subspace clustering will be discussed.
+2.1 Notations
+Throughout this paper, we use lower case letters, bold lower case letters, bold
+upper case letters, and calligraphy letters to denote scalars, vectors, matrices,
+and tensors, respectively, e.g., g, g, G and G. Frequently used notations are
+listed in Table 1, where G is a 3rd-order tensor.
+Table 1: Summary of notations in this paper.
+Denotation Definition
+G G =G(:,:,i)
+i i
+g The (i ,i ,i )-th entry of tensor G
+i1,i2,i3 1 2 3
+G(i ,i ,i ) The (i ,i ,i )-th entry of tensor G
+1 2 3 1 2 3
+tr(G) tr(G)=
+(cid:80)I
+g
+i=1 i,i
+(cid:80)
+(cid:107)G(cid:107) (cid:107)G(cid:107) = |g |
+1 1
+(cid:113)
+i1,i2 i1,i2
+(cid:107)G(cid:107) (cid:107)G(cid:107) = (cid:80) g2
+F F i1,i2 i1,i2
+(cid:107)G(cid:107) Sum of singular values of G
+∗
+(cid:107)G(cid:107) (cid:107)G(cid:107) =max |G |
+∞ ∞
+(cid:80)
+i1,i2 i1,i2
+(cid:107)G(cid:107) (cid:107)G(cid:107) = (cid:107)G(:,j)(cid:107)
+2,1 2,1 j 2
+(cid:113)
+(cid:107)G(cid:107) (cid:107)G(cid:107) = (cid:80) |g |2
+F F i1,i2,i3 i1,i2,i3
+2.2 Preliminaries
+Definition 1 (Mode-n unfolding). [20] For tensor G ∈ RI1×···×IN, its ma-
+tricization along the n-th mode is denoted as G
+(n)
+∈RIn×I1I2···In−1In+1···IN.
+Definition2(TensorContraction). [30]FortensorA∈RI1×···×IN×J1×···×JL
+and B ∈ RJ1×···×JL×K1×···×KM, tensor contraction indicates contracting their
+common indices J
+1
+,··· ,J
+L
+as C = TC(A,B) ∈ RI1×···×IN×K1×···×KM, whose
+5
+========== PAGE 6 ==========
+entries are calculated by
+(cid:88)
+c = a b .
+i1,...,iN,k1,...,kM i1,···,iN,j1,···,jL j1,···,jL,k1,···,kM (1)
+j1,···,jL
+2.3 Tensor based multi-view subspace clustering
+Most of the tensor based multi-view subspace clustering models are based on
+self-representation assumptions, and each sample can be represented as a lin-
+ear combination of all the samples [32]. Given a mutli-view dataset X ∈
+v
+RCv×I (v = 1,··· ,V), where C
+v
+is the feature dimensions, I is the number of
+samples and V is the number of views. Therefore, the general formulation of
+TMSC models can be written as follows:
+min λL(E)+R(Z)
+Zv,Ev
+s. t. X =X Z +E ,v =1,··· ,V
+v v v v (2)
+Z =Ω(Z ,Z ,··· ,Z ),
+1 2 V
+E=[E ;E ;··· ;E ],
+1 2 V
+where λ denote the trade-off parameter, L(·) here indicates the loss function
+and R(·) is the regularization term, the function Ω(Z ,Z ,··· ,Z ) constructs
+1 2 V
+the 3rd-order tensor Z by merging the all self-representation matrices Z ,v =
+v
+1,··· ,V. Various regularization terms are employed in different methods to
+better exploit the low rank properties of representation tensor Z. The Tucker
+decomposition has been widely employed in TMSC for constraining the self-
+representation tensor [9,10]. In [33], a Kronecker-basis-representation-based
+tensor sparsity measure based on Tucker decomposition and CP decomposition
+overZ isusedinTMSC.Thehyper-LaplacianregularizedNonconvexLow-rank
+representation (HNLR) method [44] based on t-SVD-TNN has been proposed
+to exploit the complementary information among different views. In order to
+jointly consider the global consensus constraint and local view-specific geomet-
+ricalregularizationfornonlinearsubspaceclustering,thehyper-Laplacianregu-
+larizedmulti-linearmulti-viewself-representation(HLR-M2VS)[50]isproposed
+forTMSC.In[40], atensorlog-regularizerbasedont-SVD-TNNcanbetterap-
+proximate the tensor rank for boosting the clustering performance. In [44], a
+non-convex Laplace function replaces the t-SVD-TNN in (2) to improve the
+approximating performance of the global low-rank structure. By additionally
+applyingthehyper-Laplacianregularizer,thehyper-LaplacianregularizedNon-
+convex Low-rank Representation (HNLR) is proposed in [44]. Since the tensor
+network has a more compact and flexible structure to capture the low rank
+information [32], the non-negative tensor ring (NTR) decomposition and the
+graphregularizationnon-negativetensorring(GNTR)decompositionareintro-
+duced for TMSC with promising clustering performance. However, the tensor
+ring only connects the adjacent modes and lacks the capacity of exploring the
+relationships between non-adjacent modes.
+6
+========== PAGE 7 ==========
+2.4 Tensor Decomposition
+Tensor decomposition aims to effectively express the high-dimensional data as
+sparselyinterconnectedsmallfactormatricesandcoretensors. Itcanberoughly
+divided into two categories, manual design-based and data dependent model.
+CP decomposition [14] is one of the classical manual design-based tensor
+decomposition models, whose idea is to express a high-order tensor as the sum
+of a finite number of rank-one factors. Tucker decomposition [42] represents a
+tensor as a core tensor multiplied by a matrix along each mode. Furthermore,
+the t-SVD framework [19] can be seen as a different generalization of matrix
+singular value decomposition. Tensor Train (TT) decomposition, which is also
+calledMatrixproductstate(MPS)inquantumphysics[36], isthesimplestand
+best-known tensor network state. Beyond that, the main idea of TT is to de-
+compose an Nth-order tensor into N factors, where the head and tail factors
+are matrices and others are 3rd-order tensors. TR model [58] replaces the two
+matrices in the TT factor with third-order tensors and establishes additional
+operations between them, which is an extended TT form. Since TT and TR
+decomposition only establishes the operation between two adjacent factors, a
+new Tensor decomposition, Fully Connected Tensor Network (FCTN) decom-
+position [60], is proposed. It decomposes a tensor of Nth-order into a series of
+low-dimensional (N −1)th-order factors and establishes an operation between
+any two factors.
+Asforthedata-dependenttensordecompositionmodel,therearesomeworks
+have begun to explore the optimal tensor network topology in tensor comple-
+tion, image denoising, and neural network compression [1,13,22,35]. Ballani
+et al. propose an agglomerative strategy combined with rank adaptive cross
+approximation techniques to achieve the tree adaptive approximation in the hi-
+erarchical tensor format [1]. A simple greedy approach that gradually increases
+the tensor rank has been applied in [13] to enhance the performance of tensor
+decomposition model. Through reforging the graphical representation of tensor
+network,Lietal.[22]employthegeneticalgorithmtoobtaintheoptimaltensor
+networkstructures. Thegeneralizedtensorrankisdefinedin[35]tocharacterize
+the correlations between the two adjacent factors in the tensor network. Based
+on that, an adaptive tensor network decomposition (ATN) has been proposed.
+3 Adaptively Topological Tensor Network
+In this section, we introduce the generalized tensor network and its relevant
+concepts. Further, we present the details of our proposed tensor network as
+well as its corresponding algorithms.
+3.1 Representation
+To accommodate various representation tensors from multi-view data in clus-
+tering, we propose the adaptively topological tensor network (ATTN) frame-
+work. In this paper, to better determine which edge ranks are important for a
+7
+========== PAGE 8 ==========
+tensor network with different possible self-representation tensors, we apply the
+FCTN architecture. Therefore, before introducing our model, we first present
+the mathematical model of FCTN and several relevant concepts in this section.
+Definition 3 (Fully Connected Tensor Network (FCTN)). [60] The
+FCTN represents an Nth-order tensor by a multi-linear operation on N tensor
+factors. Given an N-th order tensor X ∈RI1×I2×···×IN, the FCTN decomposi-
+tion can be written as
+X (i ,i ,··· ,i )=TC({G(n)}N )(i ,··· ,i ,··· ,i )=
+1 2 N n=1 1 n N
+R1,2 R1,3 R1,N R2,3 R2,N RN−1,N
+(cid:88) (cid:88) (cid:88) (cid:88) (cid:88) (cid:88)
+··· ··· ···
+r1,2=1r1,3=1 r1,N=1r2,3=1 r2,N=1 rN−1,N=1
+(cid:110) (3)
+G(1)(i ,r ,r ,··· ,r )···
+1 1,2 1,3 1,N
+G(n)(i ,r ,r ,··· ,r ,r ,··· ,r )···
+n 1,n 2,n n−1,n n,n+1 n,N
+(cid:111)
+G(N)(i ,r ,r ,··· ,r ) ,
+N 1,N 2,N N−1,N
+Note that there is only one independent dimension in each core tensor so the
+index in of n-th tensor can be abbreviated to i , 1 ≤ n ≤ N. Then the edge
+1 n
+ranksofFCTNR canbedenotedbyan(N−1)×(N−1)matrixasfollows:
+FCTN
+ 
+R R ··· R
+1,2 1,3 1,N
+ R 2,1 R 2,3 ··· R 2,N 
+R FCTN = 
+
+. .
+.
+. .
+.
+... . .
+.
+ 
+
+, (4)
+R R ··· R
+N−1,1 N−1,2 N−1,N
+where R denotes the dimension of the common modes between G(i) and G(j)
+i,j
+and satisfies R =R (1≤i<j ≤N,i,j ∈N ).
+i,j j,i +
+Definition 4 (Redundant Connections). Given an Nth-order tensor rep-
+resented by a tensor network X = Ψ(G(1),G(2),··· ,G(N)), the number of con-
+nections in this tensor network is B, and N is the number of tensor factors.
+Redundant connections in Ψ are determined by the correlations between the in-
+volved mode pairs, which can be reflected by the relative standard error (RSE)
+defined as follows:
+(cid:107)X −X(cid:107)
+RSE= new F, (5)
+(cid:107)X(cid:107)
+F
+where X is the reconstructed tensor, and X is the original tensor. The
+new
+RSEΨ denotes the RSE of the reconstructed tensor by tensor network Ψ, and
+RSEΨ−Ri,j(R = R ,1 ≤ i < j ≤ N,i,j ∈ N ) means the RSE of the recon-
+i,j j,i +
+structed tensor by tensor network Ψ without connection for R . The change
+i,j
+of these values is calculated by δ(b) =RSEΨ−Ri,j−RSEΨ, b=1,··· ,B and B
+is the number of the edge connection. Unlike the ”valuable” connections, whose
+disappearance will make the RSEΨ−Ri,j rise rapidly, the loss of meaningless
+connections always leads to small δ(b). In this way, the redundant connections
+8
+========== PAGE 9 ==========
+are denoted as {R } ∈ RC, where C is the number of redundant connections,
+i,j
+whose δ(b) values are much smaller than others.
+Given an Nth-order tensor X, our proposed ATTN will obtain its optimal
+topology Ψ(G(1),··· ,G(N)) with following three features. Firstly, under the
+premiseofthattheessentialinformationalongeachmodecanbefullyexploited,
+theΨensuresthatthenumberofthetensorfactorsisminimized. Thatis,there
+is no inner tensor factor. In addition, the redundant connections in Ψ are all
+pruned and the remaining edge rank R are all the most promising ones.
+OA
+3.2 Optimization Model And Algorithm
+Mostexistingtensornetworksaremodel-driven. However, somerecentapplica-
+tions have a huge size of data from different sources. Using the tensor network
+with pre-defined architecture to approximate these different high-order data
+tensors may lead to sub-optimal performances and waste data structure infor-
+mation. Therefore, we want to obtain the tensor network architecture of the
+self-representation tensor that can well fit different data by a data-driven ap-
+proach, whose requirement can be met by FCTN. Therefore, the optimization
+problemforATTNdecompositioncanbeformulatedintoFCTNdecomposition
+as
+(cid:13) (cid:13)
+min (cid:13)X −TC({G(n)}N )(cid:13) . (6)
+(cid:13) n=1 (cid:13)
+G(1),···,G(N) F
+In order to distinguish it from the acquired adaptive network extension Ψ, we
+denote the initial tensor network structure FCTN as Ψ˜, whose number of the
+edge connection is B =N(N −1)/2. The detailed algorithm flow about ATTN
+(ATTNA) is as follows.
+3.2.1 Initialize the Ψ˜ and update the Ψ˜ with ALS algorithm
+WerandomlyinitializetheΨ˜ withsmallranks(butnotlessthan2toguarantee
+full connection), e.g. R (i,j) = r = 2, 1 ≤ i < j ≤ N,i,j ∈ N . Since the
+Ψ˜ +
+resultant problem in (6) contains N variables {G(n)}N , thus the alternating
+n=1
+leastsquares(ALS)algorithmcanbeemployedtodealwithit. Theprincipleof
+theALSalgorithmistoupdateeachvariableinturnwhilefixingothervariables
+until all variables meet the convergence criterion [20]. Therefore, the closed
+solution of each sub-problem is
+(cid:13) (cid:13)
+G(n) =argmin(cid:13)X −(G(n))(A(cid:54)=n)(cid:13) , (7)
+(1) (cid:13) (n) (1) (n) (cid:13)
+G(n) F
+(1)
+where A(cid:54)=n = TC(G(1),··· ,G(n−1),G(n+1),··· ,G(N)), and A(cid:54)=n is the mode-n
+(n)
+unfolding of A(cid:54)=n.
+9
+========== PAGE 10 ==========
+3.2.2 Cut redundant connections
+Theprocessofcuttingredundantconnectionscanbefurtherputintotwoparts.
+Firstly,selecttheredundantconnectionsbyreferringtoDefinition4.
+TheRSEΨ˜
+and RSEΨ˜−Ri,j (1≤i<j ≤N,i,j ∈N ) represent the relative standard error
++
+ofreconstructedtensorfromNth-ordernetworkΨ˜, andtheΨ˜ withouttheedge
+of R ∈ R (i.e., set R = 1), respectively. Secondly, the set of redundant
+i,j Ψ˜ i,j
+connections {R } (1 ≤ i < j ≤ N,i,j ∈ N ) with size C, can be acquired by
+i,j +
+calculating the δ(b) =RSEΨ˜−Ri,j−RSEΨ˜ , b=1,··· ,B in turn, where B is the
+number of the edge connection. Apart from that, the values of those chosen
+ranks {R } will be set to one.
+i,j
+3.2.3 Rank increment strategy with greedy algorithm
+Acriticalproblemofequation(6)istodeterminetheedgeranksautomatically.
+Inthiswork,weadoptalogicalheuristicalgorithm,namelygreedysearch[2,38],
+to choose the most promising ranks. The main idea of greedy algorithms is to
+solve the optimization problem by making the locally optimal choice at each
+stagewiththehopeofleadingtoagloballyoptimumsolution[11]. ForanNth-
+order tensor network with C redundant connections, there are B −C choices
+for each iteration to increase the rank gradually.
+The edge ranks without the redundant ones are put into a matrix denoted
+as R ∈ R(N−1)×(N−1). At each iteration, the R ∈ R (1 ≤ i < j ≤
+OA i,j OA
+N,i,j ∈ N ) increases by step size a in turn. Thus, R = R +a, and the
++ i,j i,j
+involved cores G(i) and G(j) will add a new slices correspondingly, represented
+as G˜(i) and G˜(j). Additionally taking few iterations to optimize the RSE(b1) for
+each possible edge rank R by
+i,j
+(cid:13) (cid:13)
+(cid:13)TC({G(1),··· ,G˜(j),··· ,G(N)})−TC({G(n)}N )(cid:13)
+(cid:13) n=1 (cid:13)
+(cid:13) (cid:13) F, (8)
+(cid:13)TC({G(n)}N )(cid:13)
+n=1 F
+where b = 1,··· ,(B −C). Based on that, the edge rank R which leads to
+1 i,j
+the steepest decrease referring to RSE(b1) is selected to increase finally.
+The ALS estimation and the rank incremental steps are repeated until the
+error, i.e., (cid:107)X −X(cid:107) /(cid:107)X(cid:107) , becomes smaller than a pre-defined threshold
+new F F
+ε, or the number of iterations reaches its maximum.
+Note that, the rank-1 connection means that it has been removed before
+the tensor network contraction since such an edge is unnecessary and will not
+affect the computation consistency. Hence, two connected factors indicate the
+corresponding edge rank is larger than one, and vice versa.
+Due to the limitations of the space, the details about the optimization pro-
+cedure of these strategies has illustrated in our supplementary material. Since
+our proposed method prunes the redundant connections and enhances the new
+tensor network representation capacity simultaneously, the ATTNA can auto-
+matically search the optimal architecture for different input tensors.
+10
+========== PAGE 11 ==========
+3.3 Complexity Analysis
+Because the ATTNA heavily relies on the ALS algorithm, the computational
+complexity mainly comes from two parts, i.e., the tensor contractions of A(cid:54)=n
+and the matrix inversion for calculating G(n). The former one includes (N−2)
+(1)
+matrixmultiplicationandconductthecomplexityisO(NrBIN−1). Apartfrom
+that, the computational cost of the matrix inversion is O(NrBIN). While the
+number of edge ranks in ATTNA is B and their values are all pre-defined as
+the same and small value r, the number of edge ranks in the greedy algorithm
+based rank-incremental strategy equals (B − C) and its rank is denoted as
+R . Therefore, according to the aforementioned discussion, its complexity is
+OA
+O(NRB−CIN). Regardless of the iteration number, the whole computational
+OA
+complexity of ATTNA is O(NIN(RB−C +rB)).
+OA
+On the other hand, the storage cost of ATTNA is composed of the size of
+{G(n)}N . DenotethattheaveragenumberofconnectionsthateachfactorG(n)
+n=1
+contains is c, thus the whole storage cost is O(NIRc ).
+OA
+4 The Adaptively Topological Tensor Network
+For Multi-view Subspace Clustering
+4.1 Problem Formulation
+Given the multi-view dataset X
+v
+∈ RCv×I, v = 1,··· ,V, where C
+v
+is the
+feature dimension, V and I are the numbers of views and samples, respec-
+tively. Applying the optimally topological tensor network based constraints,
+the self-representation based multi-view subspace clustering model (MSC) can
+be reformulated as
+min λ(cid:107)E(cid:107) +(cid:107)Z −Φ(Ψ({G(n)}N ),[I,I,V])(cid:107)2
+2,1 n=1 F
+Zv,Ev,{G(n)}N
+n=1
+s. t. X =X Z +E ,v =1,··· ,V,
+v v v v (9)
+Z =Ω(Z ,Z ,··· ,Z ),
+1 2 V
+E=[E ;E ;··· ;E ],
+1 2 V
+wherefunctionΩ(Z ,Z ,··· ,Z )constructsthe3rd-ordertensorZ bymerging
+1 2 V
+allself-representationmatricesZ ,v =1,··· ,V. Furthermore,functionΦ(T,s)
+v
+reconstructs the tensor T with the size vector s, and N is the number of tensor
+factors. Ψ({G(n)}N ) is denoted as our proposed optimal tensor network.
+n=1
+SincethetotalnumberofsamplesinMSCisI =I ×I ,whereI istheclus-
+1 2 1
+ters amount and I equals the number of samples in each cluster. Considering
+2
+thattheperformanceofexploitingthelowrankinformationinhigher-orderten-
+sor is more attractive, we reorganize the self-representation tensor Z ∈RI×I×V
+asa5th-ordertensorwithsizeI ×I ×I ×I ×V,whereI ×I =I,I ×I =I,
+1 2 3 4 1 2 3 4
+and two of I (d=1,··· ,4) are the numbers of clusters. Meanwhile, N =5.
+d
+11
+========== PAGE 12 ==========
+4.2 Solution
+The above optimization problem can be solved by leveraging the augmented
+Lagrange multiplier (ALM) [25]. Additionally employing an extra variable S,
+the optimization problem in (9) can be rewritten as the minimization of the
+following term:
+L(Z ,··· ,Z ;E ,··· ,E ;S)
+1 V 1 V
+(cid:16) (cid:17)
+=λ(cid:107)E(cid:107) +(cid:107)S−Φ Ψ({G(n)}N ),[I,I,V] (cid:107)2
+2,1 n=1 F
+V
+(cid:88) µ
++ ((cid:104)Y ,X −X Z −E (cid:105)+ (cid:107)X −X Z −E (cid:107)2) (10)
+v v v v v 2 v v v v F
+v=1
+ρ
++(cid:104)W,Z −S(cid:105)+ (cid:107)Z −S(cid:107)2
+2 F
+s. t. Z =Ω(Z ,Z ,··· ,Z ).
+1 2 V
+Here µ and ρ are penalty parameters. Y and W are Lagrange multipliers.
+v
+We alternately update each variable while fixing the other variables to opti-
+mize the above term. Hence, the problem in (10) can be turned into solving
+the following four sub-problems alternately, and their corresponding solution is
+discussed in detail as follows.
+4.2.1 Sub-problem with respect to Z
+We keep the values of the other parameters E, S, Y and W, the sub-problem
+v
+for Z is
+µ
+min(cid:104)Y ,X −X Z −E (cid:105)+ (cid:107)X −X Z −E (cid:107)2
+Zv v v v v v 2 v v v v F
+(11)
+ρ
++(cid:104)W ,Z −S (cid:105)+ (cid:107)Z −S (cid:107)2.
+v v v 2 v v F
+By setting the derivative of the objective function in (11) with respect to Z to
+v
+zero, we can obtain
+µ
+Zt+1 =(I+ XTX )−1((XTY +µXTX −
+v ρ v v v v v v
+µXTE −W )/ρ+S ). (12)
+v v v v
+12
+========== PAGE 13 ==========
+4.2.2 Sub-problem with respect to E
+v
+With fixed other variables, we solve the following problem for the purpose of
+updating E ,v =1,··· ,V:
+v
+V (cid:18)
+Et+1 =argminλ(cid:107)E(cid:107) + (cid:88) (cid:10) Yt,X −X Zt+1−E (cid:11)
+2,1 v v v v v
+E
+v=1
+(cid:19)
++ µ 2 (cid:13) (cid:13)X v −X v Zt v +1−E v (cid:13) (cid:13) 2 F (13)
+λ 1
+=argmin (cid:107)E(cid:107) + (cid:107)E−D(cid:107)2,
+µ 2,1 2 F
+E
+whereDisconstructedbyverticallyconcatenatingthematricesX −X Zt+1+
+v v v
+(1/µ)Yt(v =1,··· ,V)alongcolumn. Accordingto[41],theaboveproblemhas
+v
+the following closed solution:
+(cid:40) (cid:107)D:,i(cid:107) 2 − µ λ D , (cid:107)D (cid:107) > λ
+Et
+:,
++
+i
+1 = (cid:107)D:,i(cid:107)
+2
+:,i :,i 2 µ (14)
+0 otherwise.
+4.2.3 Sub-problem with respect to S
+WhenE,Z,Y andW arefixed,St+1 canbeobtainedbysolvingthefollowing
+v
+minimization problem:
+(cid:13) (cid:16) (cid:17)(cid:13)2
+St+1 =argmin(cid:13)S−Φ Ψ({G(n)}N ),[I,I,V] (cid:13)
+(cid:13) n=1 (cid:13)
+S F
+(15)
++ ρ (cid:13) (cid:13) (cid:13)S− (cid:18) Zt+1+ 1 Wt (cid:19)(cid:13) (cid:13) (cid:13) 2 .
+2(cid:13) ρ (cid:13)
+F
+It can be clearly seen that the minimum of the above problem can approach 0
+infinitely when S = Φ (cid:0) Ψ({G(n)}N ),[I,I,V] (cid:1) ≈ Zt+1+ 1Wt. Based on that,
+n=1 ρ
+we transfer it into the following formulation:
+min ρ (cid:13) (cid:13) (cid:13)S− (cid:18) Zt+1+ 1 Wt (cid:19)(cid:13) (cid:13) (cid:13) 2
+S 2(cid:13) ρ (cid:13) F (16)
+(cid:16) (cid:17)
+s. t. S =Φ Ψ({G(n)}5 ),[I,I,V] .
+n=1
+On this basis, the problem in (16) can be easily solved by additionally uti-
+lizing ATTNA. Through reconstructing the tensor (Z + 1W) into a 5th-order
+ρ
+tensor F with size I ×I ×I ×I ×V, the core tensors G˜(1),··· ,G˜(5) can be
+1 2 3 4
+obtained by employing the F into ATTNA. Afterwards, the low rank represen-
+tation tensor St+1 is updated by
+St+1 =Φ(TC({G˜(n)}5 ),[I,I,V]). (17)
+n=1
+Note that the ATTN Ψ of F will be learned at intervals of t at the t-th
+iteration, e.g., interval t=5. In subsequent iterations, we apply the learned Ψ
+to approximate the tensor F by the 4th-17th steps in ATTNA.
+13
+========== PAGE 14 ==========
+4.2.4 Update Lagrangian multipliers
+Afterrenewingtheotherparameters,theLagrangianmultiplierscanbeupdated
+by
+Yt+1 =Yt +µ (cid:0) X −X Zt+1−Et+1(cid:1) .
+v v v v v v
+(18)
+Wt+1 =Wt+ρ(Zt+1−St+1).
+Repeatedly updating the aforementioned variables, the representation ma-
+trices Z (v = 1,··· ,V) can be obtained accordingly. Furthermore, we utilize
+v
+M = V 1 (cid:80)V v=1 |Z v | + (cid:12) (cid:12)ZT v (cid:12) (cid:12) as the affinity matrix, which will be fed into the
+spectral clustering algorithms for the final clustering results.
+The whole optimization procedure of the adaptively topological tensor net-
+work for the multi-view subspace clustering (ATTN-MSC) method is briefly
+summarized in Algorithm 1. In addition, the graphical illustration of the
+pipeline about the ATTN-MSC has been shown in Fig. 1 for better under-
+standing.
+Algorithm 1 ATTN for Multi-view Subspace Clustering
+1: Input: Multi-view data {X v },v =1,··· ,V, tensor size [I 1 ,I 2 ,I 3 ,I 4 ,V], ε,
+B =10;
+2: Initialize: S = W = 0,Z v = 0,E v = 0; ρ = 10−4, µ = 10−5, tol = 10−7,
+η =2, t=0, µ =ρ =1010;
+max max
+3: while t≤iter max do
+4: for v =1 to V do
+5: Update Zt+1 via equation (12);
+v
+6: end for
+7: Update Et+1 by equation (14);
+8: for v =1 to V do
+9: Update Yt+1 via equation (18);
+v
+10: end for
+11: Obtain Zt+1 =Φ(Ω (cid:0) Zt 1 +1,··· ,Zt V +1(cid:1) ,[I 1 ,I 2 ,I 3 ,I 4 ,V]);
+12: Update St+1 through ATTNA;
+13: Obtain Zt+1 =Φ(Zt+1,[I,I,V]);
+14: Update Wt+1 by equation (18);
+15: µ=min(ηµ,µ max ), ρ=min(ηρ,ρ max );
+(cid:13) (cid:13)
+16: if max((cid:13)X v −X v Zt v +1−Et v +1(cid:13) ∞ ,(cid:107)Zt+1−St+1(cid:107) ∞ )≤tol
+17: break;
+18: end if
+19: t=t+1;
+20: end while
+21: Calculate affinity matrix: M= V 1 (cid:80)V v=1 |Z v |+ (cid:12) (cid:12)ZT v (cid:12) (cid:12);
+22: Apply the spectral clustering method with the affinity matrix M;
+23: Output: Clustering result.
+14
+========== PAGE 15 ==========
+4.3 Computational Complexity Analysis
+The whole complexity of the ATTN-MSC algorithm mainly comes from three
+parts. The cost of calculating the self-representation tensor Z is O
+(cid:0) VI3(cid:1)
+. As
+forsolvingthesub-problemconcerningtheE,itcontainsthematrixinverseand
+the matrix multiplication with cost O
+(cid:0) VI2(cid:1)
+. The computational complexity of
+updating the S is O (cid:0) VI2(r10+R10−C) (cid:1) for ATTN algorithm.
+Therefore,thetotalcomplexityofTNAL-MSCisO (cid:0) TVI3+VI2r10+TVI2R10−C +TVI2(cid:1) ,
+where T is the number of iterations for ATTN-MSC, r is the pre-defined edge
+rank, and R is the rank of S.
+5 Experiments and Analysis
+In this section, we process the image reconstruction experiments to indicate
+the ATTNA’s advantages over exploring the low-rank properties. Furthermore,
+in order to demonstrate the superiority of our proposed model ATTN-MSC,
+we compare it with two single-view methods, seven matrix-based multi-view
+models, andfourtensor-basedmulti-viewmethodsonsixdifferentapplications.
+5.1 Low-Rank Analysis
+Five real-world images1 have been utilized to demonstrate the superiority of
+ATTNA by conducting image reconstruction experiments. They are renamed
+as”Lena”,”Peppers”,”House”,”Sailboat”,and”Baboon”inthispaper,whose
+sizes are all equal to 256×256×3. And the graphical illustration is shown in
+Fig. 1 in the supplementary material. Since it will be utilized for 5th-order
+tensors in multi-view subspace clustering further, the original forms of them
+have been transformed into 16×16×16×16×3 tensors in this section.
+Inthissection,theeffectivenessandlow-rankpropertiesofthealgorithmsfor
+image reconstruction have been compared with each other. The corresponding
+algorithms about Tucker decomposition, TT-ALS, TR-ALS, FCTN-ALS, ATN
+and ATTNA will be all applied to present the image tensors, under almost the
+sameRSE.Furthermore,thestoragecostsofthedifferenttensordecompositions
+have been calculated and presented in Table 2. In addition to the time needed
+for pre-processing the images, and calculating the storage costs, the running
+time concluded in Table 2 only contains the main body in decomposition and
+reconstruction. Considering that the speed of the iterative algorithm primarily
+affects the running time of those methods, we set the maximum number of
+iterations for all methods except ATN to 300 in our experiment. Besides, the
+real iteration number of those methods has been concluded in Table 3.
+Asthe resultsinTable 2show, underthe sameconditions, therunningtime
+ofATTNAisalmostatthesecond-best,buttheperformanceaboutstoragecost
+hasachievedthebestone. Itcanbeseenfromthisthatourproposedmodelwill
+better exploit the low rank information compared to the other decomposition.
+1http://sipi.usc.edu/database/database.php?volume=misc
+15
+========== PAGE 16 ==========
+Table 2: Comparison results about Tucker, TT, TR, FCTN, ATN, and ATTN
+algorithms based image reconstruction experiments on five real word images.
+Dataset Method RSE Time(s) Storage Cost
+Tucker 0.137 35.37 30649
+TT 0.137 2.89 4047
+Lena TR 0.136 119.20 1668
+FCTN 0.137 14.43 2064
+ATN 0.137 23.17 2438
+ATTN 0.135 9.91 1356
+Tucker 0.148 74.33 21785
+TT 0.150 10.84 7439
+Peppers TR 0.150 310.31 3352
+FCTN 0.149 28.40 3852
+ATN 0.147 49.49 3116
+ATTN 0.150 14.91 2610
+Tucker 0.103 28.83 16739
+TT 0.098 6.86 6095
+House TR 0.098 223.72 2591
+FCTN 0.097 25.44 3228
+ATN 0.100 51.31 3116
+ATTN 0.098 20.66 2130
+Tucker 0.138 56.16 32741
+TT 0.138 20.03 9295
+Sailboat TR 0.138 10.23 8766
+FCTN 0.138 31.23 4428
+ATN 0.137 54.97 5190
+ATTN 0.138 24.06 3708
+Tucker 0.161 47.49 21721
+TT 0.161 14.66 7439
+Baboon TR 0.160 302.93 3528
+FCTN 0.160 33.42 4194
+ATN 0.161 38.95 7302
+ATTN 0.161 20.17 3058
+16
+========== PAGE 17 ==========
+Table 3: The real iteration number of TT, TR, FCTN, ATN and ATTN algo-
+rithms in image reconstruction experiments, respectively.
+Methods TT TR FCTN ATN ATTN
+Iterations 2 2/300 300 5000 300
+5.2 Multi-view datasets And Compared Clustering Algo-
+rithms
+We evaluate the effectiveness of ATTN-MSC on six multi-view datasets, which
+coversixdifferentapplications, includingtextclustering, genericobjectcluster-
+ing, facial clustering, tree image clustering and scene clustering. The statistics
+information is summarized in Table 4, for details please refer to supplemen-
+tary materials. Note that the number of the seven categories in Caltech101-7
+is seriously unbalanced, which ranges from 34 to 798, and the sample size is
+1474, which is not divisible by the number of categories, bringing the challenge
+to reshape the 3rd-order self-representation tensor into a 5th-order tensor. To
+handletheseissues, wechoosethesizeof22×67×22×67×6tobalancetensor
+reshaping and multi-view information mining.
+Table 4: Statistics of different multi-view datasets.
+datasets Samples(I) Views(V) Clusters Objective 5-D(I ,···,I ,V)
+1 4
+Yale 165 3 15 Face (11,15,11,15,3)
+UCIDigits 2000 3 10 Digit (200,10,200,10,3)
+Reuters 1200 5 6 Text (200,6,200,6,5)
+100leaves 1600 3 100 Tree (100,16,100,16,3)
+Caltech101-7 1474 6 7 Object (22,67,22,67,6)
+MSRCV1 210 6 7 Scene (30,7,30,7,6)
+Table 5: Clustering results on Yale dataset. For ATTN-MSC, we set λ=0.5.
+Method F-score Precision Recall NMI AR ACC
+SPCbest 0.138(0.003) 0.078(0.002) 0.571(0.011) 0.319(0.015) 0.034(0.004) 0.216(0.008)
+LRRbest 0.554(0.025) 0.510(0.030) 0.606(0.019) 0.741(0.014) 0.522(0.027) 0.731(0.022)
+Co-reg 0.520(0.066) 0.487(0.073) 0.558(0.057) 0.699(0.043) 0.486(0.071) 0.642(0.066)
+DiMSC 0.564(0.002) 0.543(0.001) 0.586(0.003) 0.727(0.010) 0.535(0.001) 0.709(0.003)
+RMSC 0.510(0.086) 0.489(0.092) 0.535(0.079) 0.686(0.060) 0.477(0.092) 0.638(0.097)
+LMSC 0.519(0.003) 0.475(0.006) 0.572(0.000) 0.717(0.002) 0.484(0.004) 0.679(0.007)
+ECMSC 0.460(0.008) 0.407(0.010) 0.530(0.014) 0.685(0.006) 0.420(0.009) 0.679(0.028)
+LTMSC 0.620(0.009) 0.599(0.011) 0.643(0.006) 0.764(0.006) 0.594(0.009) 0.736(0.004)
+t-SVD-MSC 0.902(0.066) 0.891(0.075) 0.915(0.058) 0.946(0.036) 0.896(0.071) 0.934(0.053)
+ETLMSC 0.542(0.055) 0.509(0.053) 0.580(0.061) 0.706(0.043) 0.510(0.059) 0.654(0.044)
+HLR-M2VS 0.695(0.010) 0.673(0.011) 0.718(0.010) 0.817(0.006) 0.674(0.011) 0.772(0.012)
+CoMSC 0.627(0.000) 0.607(0.000) 0.953(0.000) 0.762(0.000) 0.602(0.000) 0.739(0.000)
+JSMC 0.631(0.000) 0.581(0.000) 0.691(0.000) 0.787(0.000) 0.605(0.000) 0.752(0.000)
+ATTN-MSC 1.000(0.000) 1.000(0.000) 1.000(0.000) 1.000(0.000) 1.000(0.000) 1.000(0.000)
+17
+========== PAGE 18 ==========
+(a)ATTN-MSC (b)t-SVD-MSC
+Figure 2: The graphical illustration of the confusion matrices about the Yale
+datasetsovertheATTN-MSCandthet-SVD-MSCwhichhaveachievedthetop
+two clustering performances.
+(a)LTMSC (b)HLR-M2SC (c)ATTN-MSC
+Figure 3: The visualization of the affinity matrices about the Reuters datasets
+over the LTMSC, HLR-M2SC and ATTN-MSC model.
+(a)Yale (b)MSRCV1 (c)100leaves
+Figure 4: Convergence results on the Yale, MSRCV1 and 100leaves datasets.
+18
+========== PAGE 19 ==========
+(a)100leaves (b)MSRCV1 (c)Reuters
+Figure 5: Parameter tuning with respect to λ on 100leaves, MSRCV1 and
+Reuters datasets.
+Figure 6: Parameter tuning with respect to (cid:15) on Caltech101-7 dataset.
+19
+========== PAGE 20 ==========
+To verify its superiority, we compare the ATTN-MSC with two single-view
+andelevenmulti-viewmethods: SPC [34],LRR [26],Co-reg[21],DiMSC[6],
+best best
+RMSC[48],LMSC[56],ECMSC[46],LTMSC[55],t-SVD-MSC[49],ETLMSC[47],
+HLR-M2VS [50], CoMSC [28], and JSMC [5]. The following state-of-the-art
+models are compared with TNAL-MSC regarding the clustering performance.
+Furthermore,detaileddescriptionsofthosedatasetsandcomparativeapproaches
+have been illustrated in supplementary materials.
+5.3 Evaluation Metrics
+In our experiments, six widely applied metrics will be utilized to evaluate the
+clustering performance: F-score, Precision, Recall, normalized mutual infor-
+mation (NMI), adjusted rand index (AR), and accuracy (ACC). The detailed
+information please refer to [15,24,37,57]. Obviously, the larger values of these
+metrics denote better clustering performance.
+5.4 Clustering Performance Comparison
+Since the different initialization may result in different performances, in this
+paper, we report the average performance with the standard derivations of the
+compared algorithms, i.e., mean (standard deviation), by running 10 trials for
+each experiment. Apart from that, the best results will be highlighted in bold-
+face,andthesecond-bestresultsareunderlined. Thedetailedclusteringresults
+on six multi-view datasets have been carried out in Table 5 and supplementary
+materials. From those experiment results, we can make the following observa-
+tions.
+In general, our proposed ATTN-MSC algorithm has achieved the best re-
+sults under the six evaluation metrics on six multi-view datasets. Specifically,
+theproposedATTN-MSCandt-SVD-MSChavereachedthetoptwoclustering
+performances on Yale, UCI Digits, and 100leaves datasets in almost all met-
+rics. However, ATTN-MSC has improved the six metrics over t-SVD-MSC by
+10.86%, 12.23%, 9.29%, 5.71%, 11.61%, and 7.07% on the Yale dataset, re-
+spectively. On the UCI Digits datasets, ATTN-MSC has reached 1 in all six
+metrics, which is the same as ETLMSC, and has improved the six metrics over
+t-SVD-MSC by 5.26%, 5.26%, 5.15%, 5.60%, 5.82%, and 2.56%. As for the
+100leaves dataset, ATTN-MSC has improved the clustering performance over
+t-SVD-MSCby4.13%, 7.27%, 1.04%, 0.61%, 4.24%, and4.98%inF-score, Pre-
+cision, Recall, NMI, AR and ACC, respectively. Apart from that, The most
+competitive model is the HLR-M2VS in Caltech101-7 and MSRCV1 datasets.
+Nonetheless, our results are 8.73%, 0.96% higher than HLR-M2VS on average
+over these two datasets, respectively. Furthermore, on the Reuters dataset,
+ATTN-MSC improves around the 11.36%, 12.23%, 10.25%, 11.61%, 14.03%,
+and 8.70% concerning six metrics over the ETLMSC method. In particular,
+CoMSC has achieved good performance in both 100leaves and Caltech101-7
+datasets regarding the Recall metric. However, combining the other five clus-
+tering metrics, ATTN-MSC has improved 4.82% and 24.61% over CoMSC in
+20
+========== PAGE 21 ==========
+total, showing advanced performance in the unbalanced dataset. Therefore,
+thanks to the promising capacity of capturing the low-rank information with
+the data-dependent framework of ATTNA, our proposed ATTN-MSC model is
+able to present better performance.
+(cid:26) (cid:27)
+Reconstruction Error=max (cid:107)X −X S −E (cid:107) ,
+v v v v ∞
+(19)
+(cid:26) (cid:27)
+Match Error=max (cid:107)Z −S (cid:107) ,v =1,··· ,V.
+v v ∞
+There are two main free parameters in our model: the balanced parameter
+λ, and the (cid:15). Due to the limitations of the paper, we only show the clustering
+performance results on 100leaves, MSRCV1 and Reuters datasets by the dif-
+ferent λ in Fig. 5. It can be easily seen that the performance of ATTN-MSC
+is stable when λ = {0.01,0.05,0.1,1,10,50,100}, λ = {0.01,1,10,50,100}, and
+λ={0.01,0.05,0.1} on 100leaves, MSRCV1 and Reuters datasets, respectively.
+Besides, the evaluation results on Caltech101-7 dataset have been presented in
+Fig. 6 with different (cid:15) tuning. Therefore, we can observe that ATTN-MSC can
+achieve promising performance while the pre-defined (cid:15) is set to 0.76.
+Multi-viewclusteringmodels,suchasCo-reg,DiMSC,RMSC,LMSC,ECMSC,
+CoMSCandJMSC,aimtoharnessthecomplementaryinformationacrossmul-
+tipleviews. Therefore,Comparedwiththesingle-viewbasedclusteringmethods
+SPC and LRR , the multi-view methods have all achieved significant im-
+best best
+provements. Furthermore, LTMSC, t-SVD-MSC, ETLMSC, HLR-M2VS and
+ATTN-MSC are tensor based methods, whose clustering performance is almost
+higher than other matrix based methods. Moreover, it can be clearly seen that
+the ATTN-MSC is superior to the existing tensor-based methods on most real-
+worlddatasets,demonstratingthatitisnecessarytosearchthedata-dependent
+optimal tensor network architecture.
+Furthermore, in Fig. 2, we present the confusion matrices of the top two
+methods on the Yale dataset. Compared to the t-SVD-MSC, the ATTN-MSC
+generates an improvement in almost all classes in terms of accuracy, which can
+beattributedtotheeffectivenessofoptimaltensornetworkconstraints. Besides,
+Fig.3visualizestheaffinitymatricescapturedbyLTMSC,HLR-M2VC,ATTN-
+MSC methods on the Reuters dataset.
+5.5 Model Discussion
+InFig.4,weplottheconvergencecurvesofATTN-MSConYale,MSRCV1and
+100leaves datasets, where the X-axis is the number of iterations, and Y-axis
+denotes the value of reconstruction error and match error (defined in Eq. (19))
+in each iteration step, respectively. Empirically, the number of optimization
+iteration with our method usually locates within the range of 40-150.
+21
+========== PAGE 22 ==========
+6 Conclusions
+We propose the optimally topological tensor network to describe different low
+rankinformationofself-representationtensorsfromvariousmulti-viewdatasets.
+Specifically,basedonthegeneraltensornetwork,weautomaticallyrecognizethe
+weaklycorrelatedoruncorrelatedcorrelationsandprunethem. Thecorrespond-
+ingnewstructureisfedintogreedy-basedrankincrementalalgorithmtoachieve
+the optimal tensor network finally. To demonstrate our proposed model’s sig-
+nificant performance, we employ it in one popular application, i.e., multi-view
+subspace clustering. Extensive experimental results on six real-world datasets
+haveillustratedthesuperiorityofourmodelATTN-MSCcomparedtothemul-
+tiple state-of-art clustering methods. In the future, it is promising to apply it
+to other applications such as high-order tensor completion, image recovery, etc.
+Acknowledgments
+This work was supported by the National Natural Science Foundation of China
+(NSFC) under Grant 62171088, Grant 6220106011 and Grant U19A2052.
+References
+[1] JonasBallaniandLarsGrasedyck.Treeadaptiveapproximationinthehier-
+archicaltensorformat.SIAMjournalonscientificcomputing,36(4):A1415–
+A1431, 2014.
+[2] Andrew R Barron, Albert Cohen, Wolfgang Dahmen, and Ronald A De-
+Vore. Approximation and learning by greedy algorithms. The annals of
+statistics, 36(1):64–94, 2008.
+[3] Johann A Bengua, Ho N Phien, Hoang Duong Tuan, and Minh N Do.
+Efficient tensor completion for color image and video recovery: Low-rank
+tensor train. IEEE Transactions on Image Processing, 26(5):2466–2479,
+2017.
+[4] Maria Brbi´c and Ivica Kopriva. Multi-view low-rank sparse subspace clus-
+tering. Pattern Recognition, 73:247–258, 2018.
+[5] Xiaosha Cai, Dong Huang, Guang-Yu Zhang, and Chang-Dong Wang.
+Seeking commonness and inconsistencies: A jointly smoothed approach
+to multi-view subspace clustering. Information Fusion, 91:364–375, 2023.
+[6] Xiaochun Cao, Changqing Zhang, Huazhu Fu, Si Liu, and Hua Zhang.
+Diversity-induced multi-view subspace clustering. In Proceedings of the
+IEEE conference on computer vision and pattern recognition, pages 586–
+594, 2015.
+22
+========== PAGE 23 ==========
+[7] Huazhu Chen, Xuecheng Tai, and Weiwei Wang. Multi-view subspace
+clustering with inter-cluster consistency and intra-cluster diversity among
+views. Applied Intelligence, pages 1–17, 2022.
+[8] Man-Sheng Chen, Chang-Dong Wang, and Jian-Huang Lai. Low-rank ten-
+sor based proximity learning for multi-view clustering. IEEE Transactions
+on Knowledge and Data Engineering, 2022.
+[9] Yongyong Chen, Xiaolin Xiao, Chong Peng, Guangming Lu, and Yicong
+Zhou. Low-rank tensor graph learning for multi-view subspace clustering.
+IEEE Transactions on Circuits and Systems for Video Technology, 2021.
+[10] Miaomiao Cheng, Liping Jing, and Michael K Ng. Tensor-based low-
+dimensionalrepresentationlearningformulti-viewclustering. IEEETrans-
+actions on Image Processing, 28(5):2399–2414, 2018.
+[11] Thomas H Cormen, Charles E Leiserson, Ronald L Rivest, and Clifford
+Stein. Introduction to algorithms. MIT press, 2022.
+[12] Shengxiang Gao, Zhengtao Yu, Taisong Jin, and Ming Yin. Multi-view
+low-rank matrix factorization using multiple manifold regularization. Neu-
+rocomputing, 335:143–152, 2019.
+[13] Meraj Hashemizadeh, Michelle Liu, Jacob Miller, and Guillaume
+Rabusseau. Adaptive tensor learning with tensor networks. arXiv preprint
+arXiv:2008.05437, 2020.
+[14] Frank L Hitchcock. The expression of a tensor or a polyadic as a sum of
+products. Journal of Mathematics and Physics, 6(1-4):164–189, 1927.
+[15] Dong Huang, Chang-Dong Wang, Jian-Sheng Wu, Jian-Huang Lai, and
+Chee-KeongKwoh. Ultra-scalablespectralclusteringandensemblecluster-
+ing. IEEE Transactions on Knowledge and Data Engineering, 32(6):1212–
+1226, 2019.
+[16] Ling Huang, Hong-Yang Chao, and Chang-Dong Wang. Multi-view intact
+space clustering. Pattern Recognition, 86:344–353, 2019.
+[17] Yuheng Jia, Hui Liu, Junhui Hou, Sam Kwong, and Qingfu Zhang. Multi-
+view spectral clustering tailored tensor low-rank representation. IEEE
+Transactions on Circuits and Systems for Video Technology, 31(12):4784–
+4797, 2021.
+[18] ZhaoKang,LiangjianWen,WenyuChen,andZenglinXu. Low-rankkernel
+learning for graph-based clustering. Knowledge-Based Systems, 163:510–
+517, 2019.
+[19] Misha E Kilmer, Carla D Martin, and Lisa Perrone. A third-order gen-
+eralization of the matrix svd as a product of third-order tensors. Tufts
+University, DepartmentofComputerScience, Tech.Rep.TR-2008-4,2008.
+23
+========== PAGE 24 ==========
+[20] Tamara G Kolda and Brett W Bader. Tensor decompositions and applica-
+tions. SIAM review, 51(3):455–500, 2009.
+[21] Abhishek Kumar, Piyush Rai, and Hal Daume. Co-regularized multi-view
+spectral clustering. Advances in neural information processing systems,
+24:1413–1421, 2011.
+[22] Chao Li and Zhun Sun. Evolutionary topology search for tensor network
+decomposition. In International Conference on Machine Learning, pages
+5947–5957. PMLR, 2020.
+[23] Zhenglai Li, Chang Tang, Xiao Zheng, Xinwang Liu, Wei Zhang, and
+En Zhu. High-order correlation preserved incomplete multi-view subspace
+clustering. IEEE Transactions on Image Processing, 31:2067–2080, 2022.
+[24] Kun-YuLin,LingHuang,Chang-DongWang,andHong-YangChao.Multi-
+view proximity learning for clustering. In International Conference on
+Database Systems for Advanced Applications, pages 407–423. Springer,
+2018.
+[25] Zhouchen Lin, Minming Chen, and Yi Ma. The augmented lagrange mul-
+tiplier method for exact recovery of corrupted low-rank matrices. arXiv
+preprint arXiv:1009.5055, 2010.
+[26] GuangcanLiu,ZhouchenLin,ShuichengYan,JuSun,YongYu,andYiMa.
+Robust recovery of subspace structures by low-rank representation. IEEE
+transactions on pattern analysis and machine intelligence, 35(1):171–184,
+2012.
+[27] Jialu Liu, Chi Wang, Jing Gao, and Jiawei Han. Multi-view clustering via
+joint nonnegative matrix factorization. In Proceedings of the 2013 SIAM
+international conference on data mining, pages 252–260. SIAM, 2013.
+[28] Jiyuan Liu, Xinwang Liu, Yuexiang Yang, Xifeng Guo, Marius Kloft, and
+Liangzhong He. Multiview subspace clustering via co-training robust data
+representation. IEEE Transactions on Neural Networks and Learning Sys-
+tems, 2021.
+[29] Si Liu, Xiaodan Liang, Luoqi Liu, Xiaohui Shen, Jianchao Yang, Chang-
+sheng Xu, Liang Lin, Xiaochun Cao, and Shuicheng Yan. Matching-cnn
+meets knn: Quasi-parametric human parsing. In Proceedings of the IEEE
+conference on computer vision and pattern recognition, pages 1419–1427,
+2015.
+[30] Yipeng Liu. Tensors for Data Processing: Theory, Methods, and Applica-
+tions. Academic Press, 2021.
+[31] Yipeng Liu, Longxi Chen, and Ce Zhu. Improved robust tensor principal
+component analysis via low-rank core matrix. IEEE Journal of Selected
+Topics in Signal Processing, 12(6):1378–1389, 2018.
+24
+========== PAGE 25 ==========
+[32] Yipeng Liu, Jiani Liu, Zhen Long, and Ce Zhu. Tensor subspace cluster.
+In Tensor Computation for Data Analysis, pages 219–239. Springer, 2022.
+[33] Gui-Fu Lu, Hua Li, Yong Wang, and Ganyi Tang. Multi-view subspace
+clustering with kronecker-basis-representation-based tensor sparsity mea-
+sure. Machine Vision and Applications, 32(6):1–12, 2021.
+[34] Andrew Y Ng, Michael I Jordan, and Yair Weiss. On spectral clustering:
+Analysis and an algorithm. In Advances in neural information processing
+systems, pages 849–856, 2002.
+[35] Chang Nie, Huan Wang, and Le Tian. Adaptive tensor networks decom-
+position. 2021.
+[36] IvanVOseledets. Tensor-traindecomposition. SIAM Journal on Scientific
+Computing, 33(5):2295–2317, 2011.
+[37] HinrichSchu¨tze,ChristopherDManning,andPrabhakarRaghavan. Intro-
+duction to information retrieval, volume 39. Cambridge University Press
+Cambridge, 2008.
+[38] Shai Shalev-Shwartz, Alon Gonen, and Ohad Shamir. Large-scale convex
+minimization with a low-rank constraint. arXiv preprint arXiv:1106.1622,
+2011.
+[39] Mengjing Sun, Pei Zhang, Siwei Wang, Sihang Zhou, Wenxuan Tu, Xin-
+wang Liu, En Zhu, and Changjian Wang. Scalable multi-view subspace
+clustering with unified anchors. In Proceedings of the 29th ACM Interna-
+tional Conference on Multimedia, pages 3528–3536, 2021.
+[40] XiaoliSun,YoujuanWang,andXiujunZhang.Multi-viewsubspacecluster-
+ing via non-convex tensor rank minimization. In 2020 IEEE international
+conference on multimedia and expo (ICME), pages 1–6. IEEE, 2020.
+[41] Chang Tang, Xinzhong Zhu, Xinwang Liu, Miaomiao Li, Pichao Wang,
+ChangqingZhang,andLizheWang. Learningajointaffinitygraphformul-
+tiviewsubspaceclustering. IEEE Transactions on Multimedia,21(7):1724–
+1736, 2018.
+[42] Ledyard R Tucker. Implications of factor analysis of three-way matrices
+for measurement of change. Problems in measuring change, 15(122-137):3,
+1963.
+[43] Hao Wang, Yan Yang, Bing Liu, and Hamido Fujita. A study of
+graph-based system for multi-view clustering. Knowledge-Based Systems,
+163:1009–1019, 2019.
+[44] Shuqin Wang, Yongyong Chen, Linna Zhang, Yigang Cen, and Viacheslav
+Voronin. Hyper-laplacian regularized nonconvex low-rank representation
+for multi-view subspace clustering. IEEE Transactions on Signal and In-
+formation Processing over Networks, 2022.
+25
+========== PAGE 26 ==========
+[45] SiweiWang,XinwangLiu,XinzhongZhu,PeiZhang,YiZhang,FengGao,
+and En Zhu. Fast parameter-free multi-view subspace clustering with con-
+sensus anchor guidance. IEEE Transactions on Image Processing, 31:556–
+568, 2021.
+[46] Xiaobo Wang, Xiaojie Guo, Zhen Lei, Changqing Zhang, and Stan Z Li.
+Exclusivity-consistencyregularizedmulti-viewsubspaceclustering. InPro-
+ceedingsoftheIEEEconferenceoncomputervisionandpatternrecognition,
+pages 923–931, 2017.
+[47] Jianlong Wu, Zhouchen Lin, and Hongbin Zha. Essential tensor learning
+formulti-viewspectralclustering. IEEETransactionsonImageProcessing,
+28(12):5910–5922, 2019.
+[48] Rongkai Xia, Yan Pan, Lei Du, and Jian Yin. Robust multi-view spectral
+clustering via low-rank and sparse decomposition. In Proceedings of the
+AAAI conference on artificial intelligence, volume 28, 2014.
+[49] YuanXie,DachengTao,WenshengZhang,YanLiu,LeiZhang,andYanyun
+Qu. On unifying multi-view self-representations for clustering by ten-
+sor multi-rank minimization. International Journal of Computer Vision,
+126(11):1157–1179, 2018.
+[50] YuanXie,WenshengZhang,YanyunQu,LongquanDai,andDachengTao.
+Hyper-laplacian regularized multilinear multiview self-representations for
+clusteringandsemisupervisedlearning. IEEETransactionsonCybernetics,
+50(2):572–586, 2020.
+[51] Bo Yang, Xiao Fu, and Nicholas D Sidiropoulos. Learning from hidden
+traits: Joint factor analysis and latent clustering. IEEE Transactions on
+Signal Processing, 65(1):256–269, 2016.
+[52] Yan Yang and Hao Wang. Multi-view clustering: A survey. Big Data
+Mining and Analytics, 1(2):83–107, 2018.
+[53] JinshiYu, TaoZou, andGuoxuZhou. Onlinesubspacelearningandimpu-
+tation by tensor-ring decomposition. Neural Networks, 153:314–324, 2022.
+[54] YuyuanYu,GuoxuZhou,NingZheng,YuningQiu,ShengliXie,andQibin
+Zhao. Graph-regularized non-negative tensor-ring decomposition for mul-
+tiway representation learning. IEEE Transactions on Cybernetics, 2022.
+[55] Changqing Zhang, Huazhu Fu, Si Liu, Guangcan Liu, and Xiaochun Cao.
+Low-ranktensorconstrainedmultiviewsubspaceclustering. InProceedings
+of the IEEE international conference on computer vision,pages1582–1590,
+2015.
+[56] Changqing Zhang, Qinghua Hu, Huazhu Fu, Pengfei Zhu, and Xiaochun
+Cao. Latent multi-view subspace clustering. In Proceedings of the IEEE
+conference on computer vision and pattern recognition, pages 4279–4287,
+2017.
+26
+========== PAGE 27 ==========
+[57] Guang-Yu Zhang, Yu-Ren Zhou, Chang-Dong Wang, Dong Huang, and
+Xiao-Yu He. Joint representation learning for multi-view subspace cluster-
+ing. Expert Systems with Applications, 166:113913, 2021.
+[58] QibinZhao,GuoxuZhou,ShengliXie,LiqingZhang,andAndrzejCichocki.
+Tensor ring decomposition. arXiv preprint arXiv:1606.05535, 2016.
+[59] QinghaiZheng,JihuaZhu,ZhiqiangTian,ZhongyuLi,ShanminPang,and
+Xiuyi Jia. Constrained bilinear factorization multi-view subspace cluster-
+ing. Knowledge-Based Systems, 194:105514, 2020.
+[60] Yu-Bang Zheng, Ting-Zhu Huang, Xi-Le Zhao, Qibin Zhao, and Tai-Xiang
+Jiang. Fully-connectedtensornetworkdecompositionanditsapplicationto
+higher-order tensor completion. In Proc. AAAI, volume 35, pages 11071–
+11078, 2021.
+27
+========== PAGE 28 ==========
+Supplementary Material: Adaptively Topological
+Tensor Network for Multi-view Subspace Cluster-
+ing
+A An Example of ATTN
+Anexampleoftheprocessofsearchingthespecifictensornetworktopologyfora
+5th-ordertensorhasshowninFig. 7. Specifically,theself-representationtensor
+is firstly represented by an existing complex tensor network, e.g., FCTN. Based
+on that, the connections in the FCTN are judged to be redundant according
+to their correlations. If there is no or weak correlation between tensor network
+adjacentfactors,thetiesofthesefactors(theredlinesinFig. 7)willbeclipped.
+Figure 7: The graphic illustration of generating a tensor newtork topology of
+the 5th-order tensor XI1×I2×I3×I4×I5.
+B The overview of The ATTN Algorithm
+The optimization procedures of ATTN are outlined in Algorithm 2 and Algo-
+rithm 3.
+28
+========== PAGE 29 ==========
+Algorithm 2 ATTN Algorithm (ATTNA)
+1: Input: An Nth-order data tensor X ∈ RI1×I2×···×IN, the initial ranks
+r = 2, maximum number of iterations iter , the threshold for stopping
+max
+the algorithm tol =10−6, predefined accuracy ε, iter=1, and B.
+als
+2: Initialize: Random initialization G(1),··· ,G(N).
+3: X new =TC(G(1),··· ,G(N));
+4: while iter≤iter max do
+5: X last =X new ;
+6: for n=1,··· ,N do
+7: A(cid:54)=n =TC(G(1),··· ,G(n−1),G(n+1),··· ,G(N));
+8: A(cid:54)= (n n ) =reshape(A(cid:54)=n,[ ],I 1 ···I N /I n );
+(cid:13) (cid:13)
+9: G( ( n 1) ) ←argmin(cid:13) (cid:13) X (n) −(G ( ( 1 n ) ))(A(cid:54)= (n n ) )(cid:13) (cid:13) ;
+F
+10: G(n)=reshape(G(n), size(G(n)));
+(1)
+11: end for
+12: X new =TC(G(1),··· ,G(N));
+13: if (cid:107)Xla (cid:107) s X t− las X t n (cid:107) e F w(cid:107) F ≤tol als then
+14: break;
+15: end if
+16: iter=iter+1;
+17: end while
+18: for b=1,··· ,B do
+19: Calculate δ(b) =RSEΨ−Ri,j−RSEΨ;
+20: end for
+21: Select the redundant connections, and set the corresponding edge ranks to
+1;
+22: Optimize the new tensor network by additionally applying the rank incre-
+mental strategy with a greedy algorithm, i.e., Algorithm 3.
+23: Output: G(1),··· ,G(N), X new
+29
+========== PAGE 30 ==========
+Algorithm 3 Rank incremental algorithm with greedy algorithm
+1: Input: G(1),··· ,G(N), X ∈ RI1×I2×···×IN, edge ranks R OA , threshold ε,
+iter , i=1, step size=a;
+max
+2: while i≤iter max do
+3: Repeat 6-12 lines in ATTNA;
+4: if (cid:107)Xnew−X(cid:107) F >ε and then
+(cid:107)X(cid:107)
+F
+5: Select the edge rank R i,j ;
+6: R i,j =R i,j +1;
+7: Add a new slice to G(i);
+8: Add a new slice to G(j);
+9: end if
+10: i = i + a;
+11: end while
+12: Output: G(1),··· ,G(N).
+C Experimental Relevant Materials
+C.1 The image samples in image reconstruction
+Five real-world images have been utilized to demonstrate the superiority of our
+proposed tensor network framework by conducting image reconstruction exper-
+iments. As shown in Fig. 8, they are renamed ”Lena”, ”Peppers”, ”House”,
+”Sailboat” and ”Baboon” in this paper.
+C.2 The Multi-view Datasets Description
+Yale2 face dataset contains 165 grayscale images of 15 individuals. Each class
+is given 11 images, one of which corresponded to a different facial expression
+or configuration. We extracted raw pixels of dimension 4096, the LBP feature
+of dimension 3304 and the Gabor feature of dimension 6750 as 3 views for our
+experiments.
+UCI Digit3 face dataset contains 2000 grayscale images of handwritten
+digits of 0 to 9. Each digit contains 200 samples. Three features are selected,
+including pixel averages in 2 × 3 windows (PIX) of dimension 240, Fourier
+coefficients of dimension 76 and morphological features (MOR) of dimension 6.
+Reuters4contains2000documentsfromsixtypes,eachofwhichisdescribed
+infivelanguages,includingEnglish,French,German,Italian,andSpanish. The
+dimensions of these views are 4819, 4810, 4892, 4858 and 4777, respectively.
+One-hundred plant species leaves dataset (100leaves)5 generated
+from the UCI repository. This multi-view dataset consists of 1600 samples
+with three views, including shape descriptors, fine-scale boundaries and texture
+2http://cvc.cs.yale.edu/cvc/projects/yalefaces/yalefaces.html
+3http://archive.ics.uci.edu/ml
+4http://lig-membres.imag.fr/grimal/data.html
+5https://archive.ics.uci.edu/ml/datasets/One-hundred+plant+species+leaves+data+set
+30
+========== PAGE 31 ==========
+Figure 8: The five images in image reconstruction experiments.
+information. The dimension of these views is all 64. Each sample is one of the
+one hundred plant species [43].
+Caltech101-76isasubsetofCaltech101,whosepercategorycontainsabout
+40to800images. Inthisdataset,sevenpopularcourses,includingfaces,motor-
+cycles, dollar bills, Garfield, Snoopy, stop signs and Windsor chairs, have been
+selected [28]. We select six views, including a 48-dimension Gabor feature, a
+40-dimensionwaveletmoments(Wm),a254-dimensioncentristfeature,a1984-
+dimension HOG feature, a 512-dimension Gist feature, and a 928-dimension
+LBP feature.
+MSRCV17 isascenedataset,whichconsistsof210imagesamplescollected
+from 7 clusters with 6 views, including CENTRIST of dimension 1302, CMT of
+dimension48,GISTofdimension512,HOGofdimension100,LBPofdimension
+256, and DoG-SIFT of dimension 210.
+C.3 The Description Of The Ten Comparative Approach
+SPC [34]: obtainthebestclusteringsegmentationamongallviewswiththe
+best
+standard spectral clustering.
+LRR [26]: obtainthebestclusteringsegmentationamongallviewswith
+best
+the low-rank representation.
+Co-reg [21]: proposestheco-regularizationschemes, whichareemployedin
+a spectral clustering algorithm to attain the clustering results.
+6http://www.vision.caltech.edu/Image Datasets/Caltech101/
+7http://research.microsoft.com/en-us/projects/objectclassrecognition/
+31
+========== PAGE 32 ==========
+DiMSC [6]: utilizes the Hilbert-Schmidt Independence Criterion to be a
+diversity term that enforces the learned self-representations different from each
+other.
+RMSC[48]: isanovelMarkovchainmethodforrobustmulti-viewspectral
+clustering via recovering a shared low-rank transition probability matrix.
+LMSC[56]: isalatentmulti-viewsubspaceclusteringmodelwhichseeksthe
+underlying latent representation and exploits the complementary information
+across the multiple views simultaneously.
+ECMSC [46]: is a novel multi-view subspace clustering method, which
+introduces aposition-aware exclusivity term anda consistency termto enhance
+the performance of clustering.
+LTMSC[55]: adoptsthelow-ranktensorconstraintovertherepresentation
+matrices for multi-view subspace clustering.
+t-SVD-MSC [49]: uses the t-SVD based tensor nuclear norm to learn the
+optimal subspace based on self-representation assumptions.
+ETLMSC[47]: isanessentialtensorlearningmethodbasedontheMarkov
+chain to explore the high-order correlations for multi-view representations.
+HLR-M2VS [50]: deals with the multi-view nonlinear subspace represen-
+tation problem based on t-SVD.
+CoMSC[28]: developsanelegantMSCmodeltogroupthedataandremove
+the redundancy information concurrently.
+JSMC [5]: focuses on seeking both commonness and inconsistencies across
+different views in the subspace representation learning.
+C.4 Experiment Result About Multi-view Subspace Clus-
+tering
+The clustering results on UCI Digits, Reuters, 100leaves, Caltech101-7, and
+MSRCV1 have been shown from Table 6 to Table 10. The best results will be
+highlighted in boldface and the second-best results are underlined.
+Table 6: Clustering results on UCI Digits dataset. For ATTN-MSC, we set
+λ=0.1.
+Method F-score Precision Recall NMI AR ACC
+SPCbest 0.517(0.001) 0.508(0.001) 0.902(0.000) 0.576(0.000) 0.462(0.001) 0.644(0.002)
+LRRbest 0.441(0.003) 0.434(0.003) 0.449(0.004) 0.507(0.003) 0.378(0.004) 0.571(0.002)
+Co-reg 0.705(0.033) 0.694(0.040) 0.715(0.027) 0.732(0.023) 0.671(0.037) 0.804(0.048)
+DiMSC 0.308(0.009) 0.276(0.009) 0.346(0.009) 0.391(0.011) 0.221(0.010) 0.453(0.026)
+RMSC 0.845(0.050) 0.842(0.055) 0.848(0.046) 0.850(0.031) 0.828(0.056) 0.903(0.055)
+LMSC 0.744(0.001) 0.742(0.001) 0.746(0.001) 0.776(0.001) 0.716(0.001) 0.846(0.001)
+ECMSC 0.709(0.004) 0.661(0.003) 0.764(0.006) 0.781(0.003) 0.674(0.005) 0.719(0.006)
+LTMSC 0.740(0.015) 0.727(0.014) 0.753(0.016) 0.765(0.012) 0.710(0.017) 0.794(0.011)
+t-SVD-MSC 0.950(0.000) 0.950(0.000) 0.951(0.000) 0.947(0.000) 0.945(0.000) 0.975(0.000)
+ETLMSC 1.000(0.000) 1.000(0.000) 1.000(0.000) 1.000(0.000) 1.000(0.000) 1.000(0.000)
+HLR-M2VS 0.996(0.000) 0.996(0.000) 0.996(0.000) 0.995(0.000) 0.996(0.000) 0.998(0.000)
+CoMSC 0.660(0.000) 0.648(0.000) 0.931(0.000) 0.707(0.000) 0.622(0.000) 0.748(0.001)
+JSMC 0.762(0.000) 0.726(0.000) 0.802(0.000) 0.804(0.000) 0.734(0.000) 0.796(0.000)
+ATTN-MSC 1.000(0.000) 1.000(0.000) 1.000(0.000) 1.000(0.000) 1.000(0.000) 1.000(0.000)
+32
+========== PAGE 33 ==========
+Table7: ClusteringresultsonReutersdataset. ForATTN-MSC,wesetλ=0.1.
+Method F-score Precision Recall NMI AR ACC
+SPCbest 0.344(0.003) 0.317(0.017) 0.379(0.032) 0.267(0.008) 0.199(0.010) 0.473(0.021)
+LRRbest 0.297(0.000) 0.241(0.000) 0.387(0.000) 0.184(0.000) 0.116(0.000) 0.376(0.000)
+Co-reg 0.347(0.004) 0.319(0.013) 0.383(0.020) 0.275(0.007) 0.203(0.009) 0.466(0.003)
+DiMSC 0.352(0.000) 0.309(0.000) 0.408(0.000) 0.285(0.000) 0.201(0.000) 0.462(0.000)
+RMSC 0.398(0.007) 0.382(0.012) 0.416(0.012) 0.348(0.013) 0.272(0.010) 0.542(0.024)
+LMSC 0.407(0.000) 0.374(0.000) 0.447(0.000) 0.342(0.000) 0.276(0.000) 0.562(0.000)
+ECMSC 0.279(0.000) 0.200(0.000) 0.461(0.000) 0.130(0.000) 0.061(0.000) 0.315(0.000)
+LTMSC 0.304(0.000) 0.253(0.000) 0.380(0.000) 0.196(0.001) 0.130(0.000) 0.382(0.001)
+t-SVD-MSC 0.792(0.001) 0.784(0.000) 0.800(0.001) 0.779(0.001) 0.750(0.001) 0.882(0.000)
+ETLMSC 0.898(0.114) 0.891(0.128) 0.907(0.098) 0.896(0.087) 0.877(0.138) 0.920(0.118)
+HLR-M2VS 0.714(0.001) 0.704(0.001) 0.724(0.001) 0.708(0.001) 0.656(0.001) 0.831(0.001)
+CoMSC 0.407(0.000) 0.349(0.000) 0.764(0.000) 0.330(0.000) 0.264(0.000) 0.547(0.000)
+JSMC 0.369(0.000) 0.290(0.000) 0.507(0.000) 0.290(0.000) 0.200(0.000) 0.463(0.000)
+ATTN-MSC 1.000(0.000) 1.000(0.000) 1.000(0.000) 1.000(0.000) 1.000(0.000) 1.000(0.000)
+Table 8: Clustering results on 100leaves dataset. For ATTN-MSC, we set λ =
+0.1.
+Method F-score Precision Recall NMI AR ACC
+SPCbest 0.215(0.008) 0.128(0.007) 0.674(0.006) 0.777(0.002) 0.203(0.008) 0.483(0.014)
+LRRbest 0.315(0.010) 0.274(0.007) 0.371(0.008) 0.715(0.018) 0.307(0.011) 0.488(0.013)
+Co-reg 0.757(0.025) 0.702(0.034) 0.823(0.017) 0.926(0.008) 0.755(0.026) 0.801(0.069)
+DiMSC 0.580(0.005) 0.647(0.001) 0.882(0.002) 0.713(0.003) 0.611(0.002) 0.857(0.004)
+RMSC 0.733(0.022) 0.687(0.024) 0.785(0.020) 0.919(0.007) 0.730(0.022) 0.782(0.022)
+LMSC 0.649(0.013) 0.608(0.011) 0.695(0.012) 0.869(0.009) 0.645(0.012) 0.738(0.017)
+ECMSC 0.521(0.011) 0.459(0.007) 0.602(0.006) 0.823(0.013) 0.516(0.013) 0.670(0.012)
+LTMSC 0.637(0.015) 0.605(0.013) 0.672(0.018) 0.868(0.007) 0.633(0.015) 0.732(0.013)
+t-SVD-MSC 0.921(0.013) 0.880(0.019) 0.966(0.008) 0.984(0.003) 0.920(0.013) 0.924(0.013)
+ETLMSC 0.843(0.026) 0.773(0.039) 0.927(0.009) 0.966(0.005) 0.841(0.027) 0.847(0.027)
+HLR-M2VS 0.912(0.012) 0.870(0.015) 0.958(0.009) 0.982(0.003) 0.911(0.012) 0.911(0.010)
+CoMSC 0.895(0.000) 0.865(0.000) 0.998(0.000) 0.968(0.000) 0.894(0.000) 0.921(0.000)
+JSMC 0.667(0.000) 0.607(0.000) 0.741(0.000) 0.883(0.000) 0.664(0.000) 0.731(0.000)
+ATTN-MSC 0.929(0.007) 0.905(0.011) 0.956(0.004) 0.984(0.001) 0.929(0.007) 0.943(0.008)
+Table 9: Clustering results on Caltech101-7 dataset. For ATTN-MSC, we set
+λ=0.01.
+Method F-score Precision Recall NMI AR ACC
+SPCbest 0.447(0.021) 0.764(0.025) 0.316(0.017) 0.429(0.035) 0.286(0.024) 0.447(0.035)
+LRRbest 0.551(0.001) 0.796(0.001) 0.422(0.000) 0.540(0.000) 0.388(0.001) 0.568(0.001)
+Co-reg 0.329(0.017) 0.511(0.015) 0.243(0.016) 0.180(0.010) 0.108(0.015) 0.339(0.007)
+DiMSC 0.365(0.003) 0.639(0.006) 0.255(0.002) 0.262(0.004) 0.185(0.004) 0.384(0.003)
+RMSC 0.452(0.018) 0.797(0.028) 0.316(0.014) 0.469(0.004) 0.299(0.021) 0.427(0.016)
+LMSC 0.350(0.001) 0.633(0.002) 0.242(0.001) 0.248(0.001) 0.174(0.001) 0.350(0.001)
+ECMSC 0.533(0.011) 0.756(0.008) 0.411(0.010) 0.539(0.010) 0.358(0.012) 0.536(0.011)
+LTMSC 0.562(0.004) 0.877(0.003) 0.414(0.003) 0.591(0.007) 0.418(0.004) 0.567(0.000)
+t-SVD-MSC 0.695(0.001) 0.977(0.000) 0.540(0.001) 0.762(0.001) 0.580(0.001) 0.663(0.000)
+ETLMSC 0.504(0.043) 0.863(0.024) 0.357(0.040) 0.605(0.006) 0.361(0.045) 0.424(0.061)
+HLR-M2VS 0.707(0.000) 0.972(0.000) 0.555(0.000) 0.764(0.000) 0.593(0.000) 0.690(0.000)
+CoMSC 0.660(0.000) 0.717(0.000) 0.757(0.000) 0.524(0.000) 0.473(0.000) 0.675(0.000)
+JSMC 0.624(0.000) 0.884(0.000) 0.483(0.000) 0.569(0.000) 0.484(0.000) 0.615(0.000)
+ATTN-MSC 0.728(0.015) 0.694(0.015) 0.765(0.015) 0.864(0.007) 0.713(0.016) 0.774(0.022)
+33
+========== PAGE 34 ==========
+Table 10: Clustering results on MSRCV1 dataset. For ATTN-MSC, we set
+λ=0.1.
+Method F-score Precision Recall NMI AR ACC
+SPCbest 0.598(0.062) 0.592(0.066) 0.605(0.060) 0.626(0.053) 0.533(0.073) 0.710(0.078)
+LRRbest 0.537(0.006) 0.530(0.007) 0.544(0.005) 0.571(0.004) 0.462(0.007) 0.676(0.006)
+Co-reg 0.674(0.035) 0.659(0.046) 0.690(0.030) 0.694(0.027) 0.619(0.042) 0.791(0.058)
+DiMSC 0.731(0.016) 0.755(0.015) 0.827(0.019) 0.661(0.018) 0.743(0.016) 0.751(0.021)
+RMSC 0.677(0.029) 0.668(0.031) 0.686(0.026) 0.682(0.020) 0.624(0.034) 0.804(0.026)
+LMSC 0.656(0.081) 0.646(0.081) 0.667(0.080) 0.677(0.065) 0.600(0.094) 0.783(0.086)
+ECMSC 0.879(0.007) 0.876(0.008) 0.883(0.006) 0.870(0.005) 0.860(0.008) 0.937(0.001)
+LTMSC 0.727(0.001) 0.714(0.001) 0.742(0.000) 0.750(0.000) 0.682(0.001) 0.829(0.000)
+t-SVD-MSC 0.962(0.000) 0.961(0.000) 0.963(0.000) 0.960(0.000) 0.955(0.000) 0.981(0.000)
+ETLMSC 0.934(0.079) 0.924(0.099) 0.946(0.056) 0.946(0.055) 0.923(0.092) 0.950(0.077)
+HLR-M2VS 0.990(0.000) 0.990(0.000) 0.990(0.000) 0.989(0.000) 0.989(0.000) 0.995(0.000)
+CoMSC 0.861(0.000) 0.856(0.000) 0.961(0.000) 863(0.000) 838(0.000) 0.929(0.000)
+JSMC 0.667(0.000) 0.652(0.000) 0.682(0.000) 0.692(0.000) 0.612(0.000) 0.762(0.000)
+ATTN-MSC 1.000(0.000) 1.000(0.000) 1.000(0.000) 1.000(0.000) 1.000(0.000) 1.000(0.000)
+34

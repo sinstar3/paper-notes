@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>面向多视图子空间聚类的低秩张量图学习</title>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="katex/katex.min.css">
+<style>
+.content{min-width:0;overflow-wrap:anywhere}
+.content img{max-width:100%;height:auto}
+.content .table-scroll{max-width:100%;overflow-x:auto}
+.content .katex-display{max-width:100%;overflow-x:auto;overflow-y:hidden;padding-bottom:.25em}
+.content h2{scroll-margin-top:54px}
+</style>
+<script defer src="katex/katex.min.js"></script>
+<script defer src="katex/contrib/auto-render.min.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  renderMathInElement(document.querySelector('main'), {
+    delimiters: [{left:'$$',right:'$$',display:true},{left:'\\(',right:'\\)',display:false}],
+    throwOnError: false
+  });
+  const button = document.getElementById('navtoggle');
+  const sidebar = document.getElementById('sidebar');
+  function setOpen(open) {
+    sidebar.classList.toggle('open',open);
+    button.setAttribute('aria-expanded',String(open));
+  }
+  button.addEventListener('click',()=>setOpen(!sidebar.classList.contains('open')));
+  sidebar.querySelectorAll('a').forEach(link=>link.addEventListener('click',()=>setOpen(false)));
+  document.addEventListener('keydown',event=>{if(event.key==='Escape')setOpen(false)});
+});
+</script>
+</head>
+<body>
+<button id="navtoggle" aria-controls="sidebar" aria-expanded="false">☰ 目录</button>
+<nav id="sidebar" aria-label="文章目录"><div class="brand">论文阅读笔记</div><ul><li><a href="#一-主要研究内容">一、主要研究内容</a></li><li><a href="#二-主要贡献">二、主要贡献</a></li><li><a href="#三-主要动机">三、主要动机</a></li><li><a href="#四-具体算法">四、具体算法</a></li><li><a href="#五-实验与结果分析">五、实验与结果分析</a></li><li><a href="#六-总结">六、总结</a></li><li><a href="#来源">来源</a></li></ul></nav>
+<main class="content"><h1>面向多视图子空间聚类的低秩张量图学习</h1>
+<h2 id="一-主要研究内容">一、主要研究内容</h2>
+<p>LRTG（Low-Rank Tensor Graph）面向多视图子空间聚类（MVSC），针对现有方法的两点不足：图聚类直接从原始数据构图，数据被噪声/离群点污染时性能骤降；子空间聚类用&quot;两步&quot;策略独立学习表示矩阵与亲和矩阵，难以探索二者相关性。LRTG 在一个目标里<strong>同时</strong>学习表示张量 \(\mathcal Z\) 与亲和矩阵 \(A\)：用 Tucker 分解刻画 \(\mathcal Z\) 的低秩性、用 \(\ell_{2,1}\) 范数去噪，从&quot;干净&quot;表示张量学习亲和矩阵；再用自适应邻居方案只保留 \(A\) 每行最大的 \(K\) 个条目构造灵活图。基于 ADMM 设计求解算法，在 8 个数据库上相对 17 种先进方法验证有效性。</p>
+<p><img src="assets/fig2.png" alt="图 2 · Extended YaleB 上亲和矩阵比较（含 LRTG）" /></p>
+<h2 id="二-主要贡献">二、主要贡献</h2>
+<ol>
+<li>提出统一的 LRTG 模型，一步同时学习低秩张量图（表示张量+亲和矩阵），对噪声与离群点鲁棒。</li>
+<li>用 Tucker 分解探索表示张量的低秩性质、用 \(\ell_{2,1}\) 范数去除噪声与离群点，得到&quot;干净&quot;表示，再据此学习亲和矩阵。</li>
+<li>提出自适应邻居方案，寻找亲和矩阵每行最大的 \(K\) 个条目，构造灵活图用于聚类；参数 \(\beta\) 由 \(K\) 决定，无需额外调节。</li>
+<li>基于交替方向乘子法（ADMM）设计有效优化算法；在多个基准数据库上相对 17 种先进方法验证有效性。</li>
+</ol>
+<h2 id="三-主要动机">三、主要动机</h2>
+<p>多视图图聚类直接从原始数据构图，而原始数据不可避免地被噪声与离群点污染，导致亲和矩阵失真。多数 MVSC 方法遵循&quot;两步&quot;策略：先对表示矩阵施加正则（稀疏/低秩/块对角等）学表示，再由表示矩阵构图——两步独立使学到的亲和矩阵可能次优，难以捕捉数据点真实关系。已有工作 [24][33] 虽尝试一步学习，但只针对单视图、忽略多视图互补特征。这促使作者提出一种一步式、低秩、鲁棒、自适应的多视图张量图学习框架。</p>
+<h2 id="四-具体算法">四、具体算法</h2>
+<h3 id="1-模型">1 模型</h3>
+<p>共 \(V\) 个视图 \(\{X^v\in\mathbb{R}^{d_v\times n}\}\)，\(n\) 为样本数，\(Z^v\) 为第 \(v\) 视图表示矩阵，\(E^v\) 为噪声，\(\mathcal Z=\Phi(Z^1,\ldots,Z^V)\) 为由各 \(Z^v\) 作为正面切片堆叠成的三阶表示张量，\(A\in\mathbb{R}^{n\times n}\) 为亲和矩阵，\(L_A=D-(A+A^\top)/2\) 为 \(A\) 的图拉普拉斯（\(D_{ii}=\sum_j(a_{ij}+a_{ji})/2\)）。</p>
+<p><strong>传统多视图图聚类</strong>（式 5）：
+$$
+\min_A\ \sum_{v=1}^V\sum_{i,j=1}^n\|X_i^v-X_j^v\|_2^2a_{ij}+\beta\|A\|_F^2,\quad \mathrm{s.t.}\ A^\top\mathbf1=\mathbf1,\ 0\le A\le1.
+$$
+直接用原始数据求 \(A\)，易受噪声污染。LRTG 改为从表示张量学习 \(A\)：</p>
+<p><strong>LRTG 统一目标（式 6）</strong>：
+$$
+\min_{\mathcal Z,E,A}\ \|E\|_{2,1}+\alpha\sum_{v=1}^V\mathrm{tr}(Z^{v\top}L_AZ^v)+\beta\|A\|_F^2
+$$
+约束：\(X^v=X^vZ^v+E^v\ (v=1,\ldots,V)\)，\(\mathcal Z=\Phi(Z^1,\ldots,Z^V)\)，\(\mathcal Z=\mathcal C\times_1U_1\times_2U_2\times_3U_3\)，\(U_i^\top U_i=I\ (i=1,2,3)\)，\(E=[E^1;\ldots;E^V]\)，\(A^\top\mathbf1=\mathbf1\)，\(0\le A\le1\)。其中 \(\mathcal C\in\mathbb{R}^{R_1\times R_2\times R_3}\) 为核心张量，\(U_i\) 为正交因子矩阵，\(R_1,R_2\ll n,\ R_3\le V\) 保证低秩。图正则项亦可写为 \(\sum_v\sum_{i,j}\|Z_i^v-Z_j^v\|_2^2a_{ij}\)。</p>
+<p><strong>Tucker 分解（定义 3，式 4）</strong>：\(\mathcal Z=\mathcal C\times_1U_1\times_2U_2\times_3U_3\)，把高阶张量分解为一个低维核心张量与若干正交因子矩阵之积。</p>
+<h4 id="1-1-核心符号">1.1 核心符号</h4>
+<div class="table-scroll"><table>
+<thead>
+<tr>
+<th>符号</th>
+<th>含义</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>\(X^v\in\mathbb{R}^{d_v\times n}\)</td>
+<td>第 \(v\) 视图特征</td>
+</tr>
+<tr>
+<td>\(Z^v\) / \(E^v\)</td>
+<td>第 \(v\) 视图表示矩阵 / 噪声矩阵</td>
+</tr>
+<tr>
+<td>\(\mathcal Z=\Phi(\{Z^v\})\)</td>
+<td>三阶表示张量（切片为 \(Z^v\)）</td>
+</tr>
+<tr>
+<td>\(\mathcal C\), \(U_i\)</td>
+<td>Tucker 核心张量与正交因子矩阵</td>
+</tr>
+<tr>
+<td>\(A\in\mathbb{R}^{n\times n}\)</td>
+<td>亲和矩阵，\(A^\top\mathbf1=\mathbf1,\ 0\le A\le1\)</td>
+</tr>
+<tr>
+<td>\(L_A=D-(A+A^\top)/2\)</td>
+<td>亲和矩阵 \(A\) 的图拉普拉斯</td>
+</tr>
+<tr>
+<td>\(\alpha\), \(\beta\), \(K\)</td>
+<td>图正则权重、\(A\) 正则权重、自适应邻居数</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="2-求解步骤-ADMM-算法-1">2 求解步骤（ADMM，算法 1）</h3>
+<p>引入辅助变量 \(\mathcal Y\) 解耦 \(\mathcal Z\)，把式（6）化为式（7）并写出增广拉格朗日函数（式 8），其中 \(\Lambda^v\)、\(\Delta\) 为乘子，\(\rho\) 为惩罚参数。固定其余变量，交替更新：</p>
+<ol>
+<li><strong>更新 \(\mathcal Z\)</strong>：去掉无关项后（式 9），\(\mathcal Z_{t+1}=\arg\min_{\mathcal Z}\|\mathcal Z-(\mathcal Y_t-\Delta_t/\rho_t)\|_F^2\)，约束为 Tucker 结构 \(\mathcal Z=\mathcal C\times_1U_1\times_2U_2\times_3U_3,\ U_i^\top U_i=I\)。用高阶正交迭代（HOOI）[60] 求核心张量与因子矩阵，得 \(\mathcal Z_{t+1}=\mathcal C\times_1U_1\times_2U_2\times_3U_3\)（式 10）。</li>
+<li><strong>更新 \(\mathcal Y\)</strong>：按视图拆成 \(V\) 个独立凸子问题（式 12），闭式解（式 13）：
+$$
+Y^v_{t+1}=\big[\rho_t(I+X^{v\top}X^v)+2\alpha L_A\big]^{-1}\big[\rho_tZ^v_{t+1}+\Delta_t^v+\rho_tX^{v\top}(X^v-E_t^v+\Lambda_t^v/\rho_t)\big].
+$$</li>
+<li><strong>更新 \(E\)</strong>：逐列软阈值（式 14–15），\(F_t^v=X^v-X^vY^v_{t+1}+\Lambda_t^v/\rho_t\)，\(E_{t+1}(:,j)=\frac{\|F_t(:,j)\|_2-1/\rho_t}{\|F_t(:,j)\|_2}F_t(:,j)\) 当 \(1/\rho_t&lt;\|F_t(:,j)\|_2\)，否则 0。</li>
+<li><strong>更新 \(A\)</strong>：固定表示后（式 16–17），令 \(g_{ij}=\sum_v\|Y_i^v-Y_j^v\|_2^2\)，第 \(i\) 行问题（式 18）为 \(\min_{a_i}\|a_i+\frac{\alpha}{4\beta}g_i\|_2^2\)，s.t. \(a_i^\top\mathbf1=1,\ 0\le a_i\le1\)。KKT 给 \(a_i=\max\{\eta/2-\alpha g_i/(4\beta_i),0\}\)。引入自适应邻居：只保留 \(a_i\) 中最大 \(K\) 个条目，其余置零（式 20a–20c），解得（式 21c）\(a_{ij}=\frac{g_{i,K+1}-g_{ij}}{Kg_{i,K+1}-\sum_{r=1}^Kg_{ir}}\)。\(\beta\) 由 \(K\) 决定，因此只需预设 \(\alpha\) 与 \(K\)。</li>
+<li><strong>更新乘子与 \(\rho\)</strong>：式（22）\(\Lambda^v_{t+1}=\Lambda_t^v+\rho_t(X^v-X^vY^v_{t+1}-E^v_{t+1})\)，\(\Delta_{t+1}=\Delta_t+\rho_t(\mathcal Z_{t+1}-\mathcal Y_{t+1})\)，\(\rho_{t+1}=\min\{\lambda\rho_t,\rho_{\max}\}\)（\(\lambda&gt;1\)）。</li>
+</ol>
+<p>算法初始化 \(\mathcal Y,\mathcal Z,E,A,\Lambda,\Delta=0\)，\(\rho=1,\lambda=1.5,\epsilon=10^{-7}\)；循环更新至收敛条件 \(\max\{\|X^v-X^vY^v_{t+1}-E^v_{t+1}\|_\infty,\|\mathcal Z_{t+1}-\mathcal Y_{t+1}\|_\infty\}\le\mathrm{tol}\)。得 \(A\) 后输入谱聚类得最终标签。复杂度：步骤 1 \(O(RVn^2)\)、步骤 2 \(O(Vn^3)\)、步骤 3 \(O(Vn^2)\)、步骤 4 \(O(n^2)\)，总计 \(O(TVn^2(R+n+1))\)。因含四个变量块，作者<strong>未给出理论收敛保证</strong>，仅展示快速经验收敛。</p>
+<h2 id="五-实验与结果分析">五、实验与结果分析</h2>
+<p><strong>数据集（8 个）</strong>：Extended YaleB（38 人 2414 张，前 10 类各取 2500 维灰度/3304 维 LBP/6750 维 Gabor 三视图）、ORL（40 类 400 张，三视图）、BBC4view（685 篇 5 主题 4 视图）、BBCSport（544 篇 2 视图）、3Sources（416 篇 6 类 3 视图）、COIL-20（三视图）、UCI-Digits（2000 个 10 类，傅里叶/像素均值/形态三视图）、Prokaryotic（551 物种 2 视图）。</p>
+<p><img src="assets/fig1.png" alt="图 1 · 数据集样本" /></p>
+<p><strong>对比方法（17 种）</strong>：单视图 SSC/LRR/RSS/rBDLR；多视图 MLAP/RMSC/DiMSC/LT-MSC/MVCC/MLAN/ECMSC/t-SVD/GMC/LMSC/GLTA（Tucker 与 TSVD 两版）/SCMV-3DT/UGLTL。指标 ACC/NMI/AR/F-score/Precision/Recall，10 次运行取均值±标准差。</p>
+<p><img src="assets/table2.png" alt="表 2 · Extended YaleB 与 ORL 聚类结果" /></p>
+<p><strong>主要结果</strong>：LRTG 在 Extended YaleB、3Sources、Prokaryotic 上优于全部对比方法，其他库上第二或第三。相对次优方法，Extended YaleB 上六项指标分别提升约 17.1%、11.8%、21.4%、19.2%、20.4%、18.1%；3Sources 上约 3.5%、3.9%、3.9%、2.2%、3.8%、2.9%。RSS 在单视图方法中表现最好（联合学习表示与亲和矩阵有助于捕获低维结构），并且在 ORL 上 RSS 的 ACC/NMI/AR 比 MLAN 高约 14.1%、8.4%、41.4%。t-SVD 在 ORL 上最佳但在其他库不稳定。图 2 的亲和矩阵可视化显示 LRTG 学到的块对角结构最清晰。具体数值见表。</p>
+<p><strong>含噪鲁棒性</strong>：在 COIL-20 与 Extended YaleB 上加零均值、方差 0.5 的高斯噪声后重新提特征，LRTG 仍优于其他方法。</p>
+<p><img src="assets/table6.png" alt="表 6 · 含高斯噪声特征上的聚类结果" /></p>
+<p><strong>模型讨论</strong>：</p>
+<ul>
+<li>两步策略消融：LRTG\(_A\)（直接学亲和矩阵）在所有库上都优于 LRTG\(_{\mathcal Z}\)（由表示张量构图），证明一步学习灵活亲和矩阵更优。</li>
+</ul>
+<p><img src="assets/table7.png" alt="表 7 · LRTG_A 与 LRTG_Z 性能比较" /></p>
+<ul>
+<li>参数选择：\(\alpha\in[0.001,0.01,0.1,0.5,1,2,5,10,50,100]\)、\(K\in[5,15]\)，\(\alpha\ge1\) 时性能好；估计秩取 \((R_1,R_2,R_3)=(50,100,V)\) 时良好。</li>
+</ul>
+<p><img src="assets/fig3.png" alt="图 3 · Extended YaleB 上 α 与 K 参数调节" /></p>
+<ul>
+<li>经验收敛：停止准则随迭代快速下降、ACC 快速稳定。</li>
+</ul>
+<p><img src="assets/fig4.png" alt="图 4 · BBCSport 与 COIL-20 上收敛曲线" /></p>
+<ul>
+<li>运行时间：ECMSC 与 SCMV-3DT 显著更慢，其余方法大体同数量级；LRTG 复杂度关于样本数三次增长。</li>
+</ul>
+<h2 id="六-总结">六、总结</h2>
+<p>LRTG 将 Tucker 分解（建模全局低秩结构）、\(\ell_{2,1}\) 范数（去噪去离群点）与自适应邻居方案（灵活图）集成到一个联合优化框架，一步同时学习&quot;干净&quot;表示张量与可靠亲和矩阵，避免了传统两步策略的次优性问题。8 个真实数据库上的实验显示其稳定优于 17 种先进方法，含噪实验验证了鲁棒性。作者明确指出局限：四变量块使理论收敛难以保证（仅有经验收敛）、复杂度关于样本数三次增长；未来考虑基于核理论扩展到非线性问题，以及探索 CP 分解、张量列车分解等更适合多视图聚类的张量分解。</p>
+<h2 id="来源">来源</h2>
+<p>Yongyong Chen, Xiaolin Xiao, Chong Peng, Guangming Lu, Yicong Zhou. <em>Low-Rank Tensor Graph Learning for Multi-View Subspace Clustering</em>. IEEE Transactions on Circuits and Systems for Video Technology, vol. 32, no. 1, pp. 92–104, January 2022. DOI: <a href="https://doi.org/10.1109/TCSVT.2021.3055625">10.1109/TCSVT.2021.3055625</a>. 所给 PDF 为 IEEE Xplore 发表版；公式、事实与结论均取自该 PDF，未引入外部数据。</p>
+
+</main>
+</body>
+</html>

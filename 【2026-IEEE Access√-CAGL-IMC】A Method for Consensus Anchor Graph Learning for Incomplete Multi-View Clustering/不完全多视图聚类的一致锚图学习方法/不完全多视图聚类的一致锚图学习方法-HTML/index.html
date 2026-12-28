@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>不完全多视图聚类的一致锚图学习方法</title>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="katex/katex.min.css">
+<style>
+.content{min-width:0;overflow-wrap:anywhere}
+.content img{max-width:100%;height:auto}
+.content .table-scroll{max-width:100%;overflow-x:auto}
+.content .katex-display{max-width:100%;overflow-x:auto;overflow-y:hidden;padding-bottom:.25em}
+.content h2{scroll-margin-top:54px}
+</style>
+<script defer src="katex/katex.min.js"></script>
+<script defer src="katex/contrib/auto-render.min.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  renderMathInElement(document.querySelector('main'), {
+    delimiters: [{left:'$$',right:'$$',display:true},{left:'\\(',right:'\\)',display:false}],
+    throwOnError: false
+  });
+  const button = document.getElementById('navtoggle');
+  const sidebar = document.getElementById('sidebar');
+  function setOpen(open) {
+    sidebar.classList.toggle('open',open);
+    button.setAttribute('aria-expanded',String(open));
+  }
+  button.addEventListener('click',()=>setOpen(!sidebar.classList.contains('open')));
+  sidebar.querySelectorAll('a').forEach(link=>link.addEventListener('click',()=>setOpen(false)));
+  document.addEventListener('keydown',event=>{if(event.key==='Escape')setOpen(false)});
+});
+</script>
+</head>
+<body>
+<button id="navtoggle" aria-controls="sidebar" aria-expanded="false">☰ 目录</button>
+<nav id="sidebar" aria-label="文章目录"><div class="brand">论文阅读笔记</div><ul><li><a href="#一-主要研究内容">一、主要研究内容</a></li><li><a href="#二-主要贡献">二、主要贡献</a></li><li><a href="#三-主要动机">三、主要动机</a></li><li><a href="#四-具体算法">四、具体算法</a></li><li><a href="#五-实验与结果分析">五、实验与结果分析</a></li><li><a href="#六-总结">六、总结</a></li><li><a href="#来源">来源</a></li></ul></nav>
+<main class="content"><h1>不完全多视图聚类的一致锚图学习方法</h1>
+<h2 id="一-主要研究内容">一、主要研究内容</h2>
+<p>多视图聚类（MVC）通过融合来自文本、图像、视频等不同模态的互补信息提升聚类效果，但绝大多数方法假设所有视图都完整观测。现实中数据常在传输或采集环节出现样本缺失，不完备多视图聚类（IMC）因此被提出。传统矩阵分解类 IMC 与图学习类 IMC 要么计算复杂度为 \(O(n^2)\) 甚至更高、难以扩展到大规模数据，要么在高缺失率下因锚点质量退化而性能下降。</p>
+<p>本文提出一种面向大规模数据集的可扩展锚图 IMC 算法（一致锚图学习，CAGL）。它以二分锚图为基础，用<strong>双亲（视图专属 + 一致性）锚点学习</strong>在近线性时间内维持视图间结构，再用<strong>一致性图学习项</strong>融合各视图的判别信息与跨视图一致性，并通过动态锚点更新适应不同数据规模与缺失模式。方法在 16 个跨领域数据集上以聚类精度（ACC）、归一化互信息（NMI）、纯度（Purity）和执行时间评估，结果显示其在高缺失率和大规模场景下均优于代表性 IMC 基线。</p>
+<h2 id="二-主要贡献">二、主要贡献</h2>
+<ol>
+<li>
+<p><strong>低复杂度、抗高缺失的锚图架构</strong>：在二分锚图框架下引入一致性锚点与动态锚点更新，使算法关于样本数 \(n\) 呈近线性时间与空间复杂度，同时在高缺失率下保持鲁棒（来源：第 III-A、III-D 节，式 (3)、(5)）。</p>
+</li>
+<li>
+<p><strong>双图联合学习</strong>：同时学习各视图的视图专属锚图 \(Z^{(v)}\) 与全局一致性锚图 \(Z\)，借助权重矩阵 \(W^{(v)}\) 扩充视图锚图，兼顾视图内判别信息与视图间互补信息（来源：第 III-A2 节，式 (4)）。</p>
+</li>
+<li>
+<p><strong>系统的实验验证</strong>：在 10 个 UniProt 数据集与 6 个基准数据集上与 10 种 SOTA 方法比较，覆盖聚类性能、消融、运行时间、收敛性、参数敏感性与可视化，验证了方法的精度、效率与跨域泛化性（来源：第 IV 节，表 2–7、图 2–6）。</p>
+</li>
+</ol>
+<h2 id="三-主要动机">三、主要动机</h2>
+<ul>
+<li>
+<p><strong>现有锚图 IMC 过度依赖统一锚图</strong>：IMVC-CBG 等工作以 \(O(n)\) 复杂度支撑大规模数据，但仅学习单一一致性锚图，忽略视图专属特征；高缺失率下信息不足导致锚点质量差、聚类精度下降。由此本文引入视图专属锚图与一致性锚图的双图框架（第 II-B、III-A2 节）。</p>
+</li>
+<li>
+<p><strong>矩阵分解与图方法难以兼顾规模与精度</strong>：矩阵分解类方法（PVC、MIC、DAIMC 等）依赖线性组合、难以捕捉复杂视图关联；图类方法相似度图构建带来平方/立方复杂度。由此本文采用锚图近似样本—锚点关系，将复杂度降至近线性（第 I、II-A 节）。</p>
+</li>
+<li>
+<p><strong>缺失指示与计算效率的矛盾</strong>：理论推导中的 \(A^{(v)}A^{(v)T}\) 需 \(O(n^2)\) 时间与内存。本文引入掩码矩阵 \(M^{(v)}\) 用哈达玛积 \(X^{(v)}\circ M^{(v)}\) 替代，把开销降为 \(O(nd)\)（第 III-C 节，式 (8)）。</p>
+</li>
+</ul>
+<h2 id="四-具体算法">四、具体算法</h2>
+<h3 id="4-1-输入与输出">4.1 输入与输出</h3>
+<ul>
+<li><strong>输入</strong>：不完备多视图数据 \(\{X^{(v)}\}_{v=1}^V\)，缺失指示矩阵 \(\{A^{(v)}\}\)，聚类数 \(k\)，锚点数 \(m\)，参数 \(\lambda_1,\lambda_2\)，最大迭代次数 \(T_{\max}\)。</li>
+<li><strong>输出</strong>：最终一致性锚图 \(Z\)，在其上执行谱聚类得到划分结果。</li>
+</ul>
+<h3 id="4-2-核心符号与维度">4.2 核心符号与维度</h3>
+<div class="table-scroll"><table>
+<thead>
+<tr>
+<th>符号</th>
+<th>维度</th>
+<th>含义</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>\(X^{(v)}\)</td>
+<td>\(\mathbb{R}^{d_v\times n}\)</td>
+<td>第 \(v\) 视图原始数据矩阵</td>
+</tr>
+<tr>
+<td>\(A^{(v)}\)</td>
+<td>\(\mathbb{R}^{n\times n_v}\)</td>
+<td>第 \(v\) 视图缺失指示矩阵</td>
+</tr>
+<tr>
+<td>\(M^{(v)}\)</td>
+<td>\(\mathbb{R}^{d_v\times n}\)</td>
+<td>0/1 掩码矩阵，替代 \(A^{(v)}A^{(v)T}\)</td>
+</tr>
+<tr>
+<td>\(P^{(v)}\)</td>
+<td>\(\mathbb{R}^{d_v\times k}\)</td>
+<td>第 \(v\) 视图投影矩阵</td>
+</tr>
+<tr>
+<td>\(C\)</td>
+<td>\(\mathbb{R}^{k\times m}\)</td>
+<td>一致性锚点矩阵</td>
+</tr>
+<tr>
+<td>\(Z^{(v)}\)</td>
+<td>\(\mathbb{R}^{m\times n}\)</td>
+<td>第 \(v\) 视图锚图</td>
+</tr>
+<tr>
+<td>\(W^{(v)}\)</td>
+<td>\(\mathbb{R}^{m\times m}\)</td>
+<td>第 \(v\) 视图权重矩阵</td>
+</tr>
+<tr>
+<td>\(Z\)</td>
+<td>\(\mathbb{R}^{m\times n}\)</td>
+<td>全局一致性锚图</td>
+</tr>
+<tr>
+<td>\(\alpha^{(v)}\)</td>
+<td>标量</td>
+<td>第 \(v\) 视图自适应权重</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="4-3-模型构造">4.3 模型构造</h3>
+<p>二分锚图的基本形式（第 II-B 节，式 (1)）：</p>
+<p>$$
+\min_{Z^{(v)}}\left\|X^{(v)}-C^{(v)}Z^{(v)}\right\|_F^2,\quad \text{s.t. } Z^{(v)}\ge 0,\ Z^{(v)}\boldsymbol{1}=1 \tag{1}
+$$</p>
+<p><strong>（1）锚点学习</strong>：用指示矩阵屏蔽缺失样本，指示矩阵定义为（式 (2)）：</p>
+<p>$$
+A_{ij}^{(v)}=\begin{cases}1,&amp; \text{第 }i\text{ 个样本在第 }v\text{ 视图存在对应观测}\\ 0,&amp; \text{其他}\end{cases} \tag{2}
+$$</p>
+<p>\(X^{(v)}A^{(v)}\) 为第 \(v\) 视图的已观测数据。动态学习一致性锚点 \(C\)，并用投影矩阵 \(P^{(v)}\) 对齐各视图维度（式 (3)）：</p>
+<p>$$
+\begin{aligned}
+\min_{P^{(v)},C,Z^{(v)},Z}&amp;\sum_{v=1}^V\alpha^{(v)}\left\|X^{(v)}A^{(v)}-P^{(v)}CZ^{(v)}A^{(v)}\right\|_F^2+\Omega(Z^{(v)},Z)\\
+\mathrm{s.t.}&amp;~P^{(v)T}P^{(v)}=I_k,~C^TC=I_m,~Z^{(v)}\ge 0,~Z^{(v)T}\boldsymbol{1}=\boldsymbol{1}
+\end{aligned} \tag{3}
+$$</p>
+<p>其中 \(\alpha^{(v)}\) 为视图权重。</p>
+<p><strong>（2）一致性图学习</strong>：引入权重矩阵 \(W^{(v)}\) 将视图专属锚图从观测数据扩展到整个数据集，再融合为统一一致性锚图 \(Z\)（式 (4)）：</p>
+<p>$$
+\min_{Z^{(v)},Z}\sum_{v=1}^V\lambda_1\left\|W^{(v)}Z^{(v)}-Z\right\|_F^2+\lambda_2\|Z\|_F^2,\quad \mathrm{s.t.}~ W^{(v)T}W^{(v)}=I_m,~Z\ge 0,~Z^T\boldsymbol{1}=\boldsymbol{1} \tag{4}
+$$</p>
+<p><strong>（3）统一框架</strong>：合并式 (3)(4)（式 (5)）：</p>
+<p>$$
+\begin{aligned}
+\min_{\alpha^{(v)},P^{(v)},Z^{(v)},W^{(v)},C,Z}&amp; \sum_{v=1}^V\alpha^{(v)}\left\|X^{(v)}A^{(v)}-P^{(v)}CZ^{(v)}A^{(v)}\right\|_F^2+\lambda_1\left\|W^{(v)}Z^{(v)}-Z\right\|_F^2+\lambda_2\|Z\|_F^2\\
+\mathrm{s.t.}&amp;~\alpha^T\boldsymbol{1}=1,~\alpha\ge 0,~P^{(v)T}P^{(v)}=I_k,~C^TC=I_m,\\
+&amp;~W^{(v)T}W^{(v)}=I_m,~Z^{(v)}\ge 0,~Z^{(v)T}\boldsymbol{1}=\boldsymbol{1},~Z\ge 0,~Z^T\boldsymbol{1}=\boldsymbol{1}
+\end{aligned} \tag{5}
+$$</p>
+<p>其中 \(\lambda_1\) 为一致性学习惩罚参数，\(\lambda_2\) 为 \(Z\) 的正则参数。</p>
+<h3 id="4-4-交替优化求解">4.4 交替优化求解</h3>
+<p>目标函数非凸，采用一次固定其余变量、逐个更新一个变量的交替策略。</p>
+<ul>
+<li>
+<p><strong>更新 \(P^{(v)}\)（式 (6)(7)）</strong>：化简为迹最大化 \(\max_{P^{(v)}}\mathrm{Tr}(P^{(v)T}N)\) s.t. \(P^{(v)T}P^{(v)}=I_k\)，其中 \(N=(X^{(v)}A^{(v)}A^{(v)T}Z^{(v)T}C^T)\)。由于 \(A^{(v)}A^{(v)T}\) 开销为 \(O(n^2)\)，用掩码矩阵 \(M^{(v)}\) 替代为 \(N=((X^{(v)}\circ M^{(v)})Z^{(v)T}C^T)\)。对 \(N=U_p\Sigma_pV_p^T\) 做 SVD，取前 \(k\) 个奇异向量得 \(P^{(v)}=U_pV_p^T\)。</p>
+</li>
+<li>
+<p><strong>更新一致性锚点 \(C\)（式 (9)(10)）</strong>：化为 \(\max_C\mathrm{Tr}(C^TB)\) s.t. \(C^TC=I_m\)，其中 \(B=\sum_{v=1}^VP^{(v)T}(X^{(v)}\circ M^{(v)})Z^{(v)T}\)，对 \(B=U_c\Sigma_cV_c^T\) 做 SVD 得 \(C=U_cV_c^T\)。</p>
+</li>
+<li>
+<p><strong>更新视图锚图 \(Z^{(v)}\)（式 (11)–(16)）</strong>：按列独立求解，第 \(j\) 列目标为 \(\min_{Z^{(v)}}\|Z_{:,j}^{(v)}-Y_{:,j}^{(v)}\|_F^2\)，其中 \(Y_{:,j}^{(v)}=\frac{\alpha^{(v)}(P^{(v)}C)^T(X^{(v)}\circ M^{(v)})_{:,j}+\lambda_1(W^{(v)})^TZ_{:,j}}{\alpha^{(v)}(M_{:,j}^{(v)})^T\boldsymbol{1}+\lambda_1}\)。用拉格朗日乘子法与 KKT 条件得闭式解 \(Z_{:,j}^{(v)}=\max(Y_{:,j}^{(v)}-\mu_j\boldsymbol{1},0)\)，其中 \(\mu_j=(1-Y_{:,j}^{(v)T}\boldsymbol{1})/m\)。</p>
+</li>
+<li>
+<p><strong>更新一致性锚图 \(Z\)（式 (17)–(20)）</strong>：同样按列求解，\(Y=\big(\lambda_1\sum_{v=1}^VZ^{(v)T}W^{(v)T}/(V\lambda_1+\lambda_2)\big)^T\)，得 \(Z_{:,j}=\max(Y_{:,j}-\mu_j\boldsymbol{1},0)\)，\(\mu_j=(1-Y_{:,j}^T\boldsymbol{1})/m\)。</p>
+</li>
+<li>
+<p><strong>更新权重矩阵 \(W^{(v)}\)（式 (21)(22)）</strong>：化为 \(\max_{W^{(v)}}\mathrm{Tr}(W^{(v)T}D)\) s.t. \(W^{(v)T}W^{(v)}=I_m\)，其中 \(D=Z^{(v)}Z^T\)，SVD 得 \(W^{(v)}=U_wV_w^T\)。</p>
+</li>
+<li>
+<p><strong>更新视图权重 \(\alpha^{(v)}\)（式 (23)(24)）</strong>：令 \(\Psi^{(v)}=\|X^{(v)}A^{(v)}-P^{(v)}CZ^{(v)}A^{(v)}\|_F^2\)，取 \(\delta^{(v)}=1/\Psi^{(v)}\)，由柯西—施瓦茨不等式得 \(\alpha^{(v)}=\delta^{(v)}/\sum_j\delta^{(j)}\)，使重构误差小的视图权重更大。</p>
+</li>
+</ul>
+<p>迭代至目标收敛，在最终 \(Z\) 上做谱聚类。作者证明目标函数 \(f\)（式 (25)）随每轮变量更新单调不增且有下界 0，故收敛。</p>
+<h3 id="4-5-复杂度分析">4.5 复杂度分析</h3>
+<p>单次迭代总复杂度为 \(O\big(n(dm+dk+km+m^2)+kdm\big)\)，迭代 \(t\) 轮后为 \(O\big(t(n(dm+dk+km+m^2)+kdm)\big)\)。由于 \(n\gg k,\ n\gg m\)，算法关于样本数 \(n\) 呈近线性；空间复杂度为 \((n+k)(d+m)+mn\)，同样随 \(n\) 线性增长，适配大规模数据。</p>
+<h2 id="五-实验与结果分析">五、实验与结果分析</h2>
+<h3 id="5-1-数据集与设置">5.1 数据集与设置</h3>
+<p>实验用 10 个 UniProt 数据集（PseAAC 20 维、k-mer 自然向量 25200 维、FEGS 578 维三个视图）与 6 个基准数据集（Cifar10/100、Animal、BDGP、Reuters、Cornell）。数据集属性见表 2、表 3。</p>
+<p><img src="note_images/table2.png" alt="表2：UniProt数据集汇总" /></p>
+<p><em>表 2（原文）：10 个 UniProt 数据集的属性汇总，视图含 20 维 PseAAC、25200 维 k-mer 自然向量与 578 维 FEGS。</em></p>
+<p><img src="note_images/table3.png" alt="表3：基准数据集汇总" /></p>
+<p><em>表 3（原文）：6 个基准数据集的属性汇总，涵盖图像、文本、网页等多领域数据。</em></p>
+<p>对比 10 种 IMC 方法：IMVC-CBG、FIMVC-VIA、SIMC-ADC、IMSC-AGL、HCP-IMSC、UEAF、LSIMVC、PIMVC、TCIMC、TCLIMC。对 UniProt 与小规模基准按 10% 步长设置 10%–缺失率，对样本数超 10000 的大规模数据集按 2% 步长设置 2%–10%。所提方法超参数 \(\lambda_1\in[10^{-2},10^{-1},1,10,100]\)、\(\lambda_2\in[1,10,100,1000]\) 网格搜索，锚点数 \(m=k\)，迭代 50 次。指标为 ACC、NMI、Purity，每项重复 10 次取平均，在 Intel Xeon E5-2695、128GB RAM 的 MATLAB R2023b 上运行。</p>
+<h3 id="5-2-聚类性能">5.2 聚类性能</h3>
+<p>表 4、表 5 给出各数据集在不同缺失率下三项指标的均值与标准差（最优加粗、次优下划线、&quot;-&quot;表示内存不足无法得到结果）。</p>
+<p><img src="note_images/table4.png" alt="表4：UniProt数据集平均聚类性能" /></p>
+<p><em>表 4（原文）：10 个 UniProt 数据集上的平均聚类性能，含各指标均值±标准差与平均排名。</em></p>
+<p><img src="note_images/table5.png" alt="表5：基准数据集平均聚类性能" /></p>
+<p><em>表 5（原文）：6 个基准数据集上的平均聚类性能，含各指标均值±标准差与平均排名。</em></p>
+<p>作者报告的关键结论：所提方法在所有数据集与指标上均优于其他 IMC 方法——在 S. cerevisiae 70（表 4）上相对次优的 FIMVC-VIA 提升 ACC 2.38%，在 Cornell 与 BDGP（表 5）上分别提升 6.61% 与 14.94%。矩阵分解类方法（UEAF、LSIMVC、PIMVC）在多数数据集上排名低于图方法，仅 Rat 70（226 样本、2 类，较简单）例外；UniProt 的高维复杂关系更适合图方法。IMSC-AGL、HCP-IMSC 在小规模数据上表现好，但复杂度使其难以处理 50000 以上样本。张量方法 TCIMC、TCLIMC 在高缺失率（&gt;40%）与大规模数据上明显受限。图 2 显示随缺失率升高，所提方法相对 IMVC-CBG、SIMC-ADC 的精度偏差超过 10%，且在样本数超 2000 的 Human、Mouse 上偏差随缺失率增大。</p>
+<h3 id="5-3-消融实验">5.3 消融实验</h3>
+<p>设置 \(\lambda_1=0\) 去除一致性项、对各视图锚图取平均作为消融基线。图 3 显示所有数据集上含一致性项（\(\lambda_1&gt;0\)）的方法均优于消融基线，且差距随缺失率增大而扩大，说明一致性项在高信息丢失下提升鲁棒性；Cifar100 在 2%–10% 小缺失率下也有明显增益。</p>
+<p><img src="note_images/fig3.png" alt="图3：有无一致性项的聚类精度对比" /></p>
+<p><em>图 3（原文）：四个代表性数据集上含/不含一致性项的聚类精度对比。</em></p>
+<h3 id="5-4-运行时间">5.4 运行时间</h3>
+<p>表 6、表 7 为各算法在每个数据集上运行 10 次的平均执行时间。锚图类 IMC 的执行时间随数据规模近线性增长，而传统 IMC 呈指数增长；所提方法在样本数超 2000 的数据集上快于其他锚图方法，在 Cifar10、Cifar100 上最快。PIMVC 在基准数据集上较快，但在含 25200 维视图的 UniProt 上因逐视图 k-NN 相似度计算与邻接矩阵构建开销而效率下降。</p>
+<p><img src="note_images/table6.png" alt="表6：UniProt数据集运行时间" /></p>
+<p><em>表 6（原文）：UniProt 数据集上的执行时间分析。</em></p>
+<p><img src="note_images/table7.png" alt="表7：基准数据集运行时间" /></p>
+<p><em>表 7（原文）：基准数据集上的执行时间分析。</em></p>
+<h3 id="5-5-收敛性-参数敏感性与可视化">5.5 收敛性、参数敏感性与可视化</h3>
+<p>图 4 显示目标函数在四个不同规模数据集上快速下降并在约 10 次迭代内收敛，与单调收敛的理论分析一致。</p>
+<p><img src="note_images/fig4.png" alt="图4：目标函数收敛曲线" /></p>
+<p><em>图 4（原文）：四个代表性数据集上的目标函数收敛曲线。</em></p>
+<p>图 5 显示 \(\lambda_1\) 对小规模数据影响更大（精度波动更明显），随数据规模增大依赖性减弱；\(\lambda_2\) 主要稳定一致性图 \(Z\)，在测试范围内仅在极端取值时引起明显变化。</p>
+<p><img src="note_images/fig5.png" alt="图5：λ1与λ2参数敏感性" /></p>
+<p><em>图 5（原文）：四个数据集上 \(\lambda_1\) 与 \(\lambda_2\) 的敏感性分析。</em></p>
+<p>图 6 对 S. cerevisiae 50（10% 缺失率）的最终锚图做 t-SNE 可视化，所提方法给出最清晰的三个簇分离。</p>
+<p><img src="note_images/fig6.png" alt="图6：t-SNE聚类可视化" /></p>
+<p><em>图 6（原文）：S. cerevisiae 50 数据集上三种锚图 IMC 方法的 t-SNE 聚类可视化。</em></p>
+<h2 id="六-总结">六、总结</h2>
+<p>本文针对现有 IMC 方法在高缺失率下锚点退化、以及图方法难以扩展到大规模数据的问题，提出一致锚图学习方法（CAGL）。它以动态一致性锚点与视图专属锚图为双图结构，用掩码矩阵替代昂贵的 \(A^{(v)}A^{(v)T}\) 计算，并结合一致性图学习项同时保留视图判别信息与跨视图互补信息，实现关于样本数近线性的时间与空间复杂度。16 个数据集上的实验从聚类精度、消融、运行时间、收敛性、参数敏感性与可视化多维度验证了其相对 10 种 SOTA 方法的优势，尤其在高缺失率与大规模场景下保持稳定。方法的局限在于仍需预设锚点数 \(m\) 与聚类数 \(k\)，且一致性项参数 \(\lambda_1\) 在小规模数据上较敏感。</p>
+<h2 id="来源">来源</h2>
+<p>Seungmin Lee, Yejin Kan, Dongyeon Kim, Minseop Kim, and Gangman Yi. &quot;A Method for Consensus Anchor Graph Learning for Incomplete Multi-View Clustering.&quot; <em>IEEE Access</em>, vol. 14, 2026, pp. 18156–18170. DOI: <a href="https://doi.org/10.1109/ACCESS.2026.3659917">10.1109/ACCESS.2026.3659917</a>.</p>
+
+</main>
+</body>
+</html>

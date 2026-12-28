@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>基于双重相关性引导的锚学习可扩展不完整多视图聚类</title>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="katex/katex.min.css">
+<style>
+.content{min-width:0;overflow-wrap:anywhere}
+.content img{max-width:100%;height:auto}
+.content .table-scroll{max-width:100%;overflow-x:auto}
+.content .katex-display{max-width:100%;overflow-x:auto;overflow-y:hidden;padding-bottom:.25em}
+.content h2{scroll-margin-top:54px}
+</style>
+<script defer src="katex/katex.min.js"></script>
+<script defer src="katex/contrib/auto-render.min.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  renderMathInElement(document.querySelector('main'), {
+    delimiters: [{left:'$$',right:'$$',display:true},{left:'\\(',right:'\\)',display:false}],
+    throwOnError: false
+  });
+  const button = document.getElementById('navtoggle');
+  const sidebar = document.getElementById('sidebar');
+  function setOpen(open) {
+    sidebar.classList.toggle('open',open);
+    button.setAttribute('aria-expanded',String(open));
+  }
+  button.addEventListener('click',()=>setOpen(!sidebar.classList.contains('open')));
+  sidebar.querySelectorAll('a').forEach(link=>link.addEventListener('click',()=>setOpen(false)));
+  document.addEventListener('keydown',event=>{if(event.key==='Escape')setOpen(false)});
+});
+</script>
+</head>
+<body>
+<button id="navtoggle" aria-controls="sidebar" aria-expanded="false">☰ 目录</button>
+<nav id="sidebar" aria-label="文章目录"><div class="brand">论文阅读笔记</div><ul><li><a href="#一-主要研究内容">一、主要研究内容</a></li><li><a href="#二-主要贡献">二、主要贡献</a></li><li><a href="#三-主要动机">三、主要动机</a></li><li><a href="#四-具体算法">四、具体算法</a></li><li><a href="#五-实验与结果分析">五、实验与结果分析</a></li><li><a href="#六-总结">六、总结</a></li><li><a href="#来源">来源</a></li></ul></nav>
+<main class="content"><h1>基于双重相关性引导的锚学习可扩展不完整多视图聚类</h1>
+<h2 id="一-主要研究内容">一、主要研究内容</h2>
+<p>这篇论文解决<strong>大规模不完整多视图聚类（IMC）<strong>中的两个核心矛盾：一方面，样本在某些视图缺失，需要先为全部样本学出统一的共识表示，再据此分组；另一方面，现有锚类方法要么用</strong>预定义锚</strong>（如 k-means 中心）缺乏灵活性，要么分别学习各视图锚点却<strong>忽略视图间的一致性约束</strong>，难以同时刻画“各视图共有”与“各视图特有”的信息。论文把这两点分别归结为<strong>视图内</strong>与<strong>视图间</strong>的相关性建模问题，并提出 <strong>DCGA（Dual-Correlation-Guided Anchor learning）</strong>。</p>
+<p>在<strong>视图内</strong>，作者以<strong>信息瓶颈（Information Bottleneck, IB）<strong>原理为锚学习提供理论指导：把锚点 \(A_p\) 视为共识表示 \(Z\) 与原始视图 \(X^p\) 之间的瓶颈，目标是在</strong>最大化 \(A_p\) 与共识 \(Z\) 的互信息</strong>的同时<strong>压缩 \(A_p\) 与 \(X^p\) 的相关性</strong>，从而得到冗余压缩、稳定且有代表性的锚点。这一策略被称为 <strong>A3B（Anchors As Bottleneck）</strong>，作者强调这是首个在 IB 理论指导下、面向不完整多视图的<strong>无监督锚学习</strong>方案。</p>
+<p>在<strong>视图间</strong>，作者提出<strong>信息锚约束（Informative Anchor Constraint, IAC）</strong>：假定每个视图的锚空间由“视图特有知识”与“视图不变知识”共同生成，通过对齐各视图的锚空间来兼顾一致性与多样性——一致性（coherence）指各视图可由公共表示 \(H\) 的投影解释，多样性（versatility）指无法由该投影覆盖的视图特有残差。定义 1/2 指出二者互斥，因此需要在二者间权衡。</p>
+<p>求解上，论文把完整目标（式 (15)）在每个变量固定时交替更新，所有子问题都有 <strong>SVD 或闭式解</strong>，时间与空间复杂度对样本数 \(n\) 均为<strong>线性</strong>，可在两个最大数据集上快于 BSV k-means，并避免平方复杂度方法在大样本上的内存溢出。在 7 个数据集上对比 11 种方法，DCGA 在多数情形持续领先，并给出缺失率、参数、锚数、可视化与收敛分析。</p>
+<h2 id="二-主要贡献">二、主要贡献</h2>
+<ol>
+<li>
+<p><strong>视图内 A3B：以信息瓶颈为指导的锚学习。</strong> 将锚点 \(A_p\) 建模为 \(X^p\leftrightarrow A_p\leftrightarrow Z\) 马尔可夫链上的信息瓶颈，目标 \(R_{\mathrm{IB}}=\sum_p[I(A_p;Z)-\alpha I(A_p;X^p)]\)（式 (6)）：最大化锚与共识表示的相关性、压缩锚对原始视图的冗余依赖。定理 1 给出其可优化下界，蒙特卡洛近似与重参数化把期望目标转成可解的编码损失（式 (7)–(10)），最终得到带正交约束的最小二乘形式（式 (12)）。作者称这是<strong>首个以 IB 理论指导的无监督不完整多视图锚学习</strong>。</p>
+</li>
+<li>
+<p><strong>视图间 IAC：对齐锚空间以统一一致性与多样性。</strong> 假设 \(A_p=(1-\gamma)H^p\bar Y+\gamma R_p\bar H Y^p\)（式 (14)）：视图特有知识 \(H^p\) 与视图不变知识 \(\bar H\) 共同生成各视图锚点，\(\gamma\) 平衡二者；\(R_p\) 把共识知识投影到不同维数的锚空间。IAC 使锚空间既能保留跨视图共识（一致性），又保留各视图独有信息（多样性）。</p>
+</li>
+<li>
+<p><strong>线性复杂度与闭式交替求解。</strong> 将完整目标 (15) 对 \(Z,\{A_p\},\{H^p\},\bar Y,\bar H,\{Y^p\},\{R_p\}\) 逐个更新，每个子问题由<strong>定理 2</strong>（\(\arg\max_Q\operatorname{tr}(Q^\top U)=SV^\top\)）得到 SVD 闭式解（式 (17)–(30)）。时间与空间复杂度对样本数 \(n\) 线性，可扩展到大规模数据。</p>
+</li>
+<li>
+<p><strong>系统的实证验证。</strong> 在 7 个数据集、9 个缺失率（MR 0.1–0.9）上对比 11 种方法，用 ACC/NMI/Purity/F-score 评估：在 BBCSport 上 DCGA 相对仅考虑两类性质协同的次优方法，ACC/NMI/Purity/F-score 分别高 0.0474/0.0797/0.0423/0.0592；两个最大数据集（Cifar10、MNIST）上运行时间比 BSV 快 2.32×/5.86×，平均运行时间最短。</p>
+</li>
+</ol>
+<h2 id="三-主要动机">三、主要动机</h2>
+<ol>
+<li>
+<p><strong>预定义锚缺乏灵活性，独立锚缺乏跨视图约束。</strong> 已有锚类 IMC 中，AIMSC、FastMICE 依赖混合代表点选择或 k-means 等<strong>预定义</strong>策略，锚点不够灵活；FIMVC-VIA 学习共识锚却缺乏有效学习引导、忽略视图间多样性；FDAGF 为各视图学不同数量的独立锚，削弱了一致性。作者由此提出：锚点应当由<strong>数据驱动</strong>方式学习，并同时受<strong>视图内冗余压缩</strong>与<strong>视图间一致性—多样性</strong>两类约束引导。</p>
+</li>
+<li>
+<p><strong>缺失数据下需要“共识表示”而非逐视图补全。</strong> 样本在部分视图缺失时，逐视图特征补全会把估计偏差带入下游；DCGA 只在学习共识表示 \(Z\) 时用观测指示矩阵 \(W^p\) 屏蔽缺失位置（式 (12)），缺失处不参与重构误差，从源头避免人为填充。</p>
+</li>
+<li>
+<p><strong>一致性与多样性互斥，必须显式权衡。</strong> 定义 1/2 说明：若所有视图都是公共表示 \(H\) 的投影，则只保留了一致性；而视图特有残差无法通过任何这样的投影解释，恰好对应多样性。二者互斥，因此 IAC 用 \(\gamma\) 显式调节，并借系数矩阵 \(\bar Y,Y^p\) 在训练中自适应调整 \(H^p\) 与 \(\bar H\) 的权重，使固定 \(\gamma=0.5\) 即可得到满意结果，减轻调参负担。</p>
+</li>
+<li>
+<p><strong>平方复杂度方法难以规模化。</strong> MKKM-IK-MKC、GIMC FLSD、EEIMC、SCSL 等构造 \(n\times n\) 矩阵，在大样本上内存溢出；DCGA 借助锚把表示压缩到 \(k\times n\)（\(k\ll n\)），实现线性复杂度，可处理 Cifar10、MNIST 等大规模数据。</p>
+</li>
+</ol>
+<h2 id="四-具体算法">四、具体算法</h2>
+<p><strong>输入</strong>：\(V\) 个视图的不完整特征 \(\{X^p\}_{p=1}^V\)、观测指示矩阵 \(\{W^p\}\)、参数 \(\alpha,\beta,\gamma\)、锚数 \(k,\bar k,k_p\)、最大迭代次数。
+<strong>输出</strong>：共识表示 \(Z\) 与各视图锚集 \(\{A_p\}\)（下游对其做谱聚类得到簇标签）。</p>
+<h3 id="1-模型">1 模型</h3>
+<h4 id="1-1-核心符号">1.1 核心符号</h4>
+<div class="table-scroll"><table>
+<thead>
+<tr>
+<th>符号</th>
+<th>含义与维度</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>\(X^p,\,W^p\)</td>
+<td>第 \(p\) 个视图特征 \(X^p\in\mathbb R^{d_p\times n}\)；\(W^p\in\{0,1\}^{n\times n}\) 为观测指示（对角权重），缺失样本不参与重构</td>
+</tr>
+<tr>
+<td>\(Z\)</td>
+<td>共识表示 \(Z\in\mathbb R^{k\times n}\)，\(k\) 为锚数（亦为锚行数）</td>
+</tr>
+<tr>
+<td>\(A_p\)</td>
+<td>第 \(p\) 视图锚集 \(A_p\in\mathbb R^{d_p\times k}\)，约束 \(A_p^\top A_p=I\)</td>
+</tr>
+<tr>
+<td>\(H^p,\,\bar H\)</td>
+<td>视图特有知识 \(\mathbb R^{d_p\times k_p}\) 与视图不变知识 \(\mathbb R^{d\times\bar k}\)</td>
+</tr>
+<tr>
+<td>\(\bar Y,\,Y^p\)</td>
+<td>系数矩阵 \(\bar Y\in\mathbb R^{k_p\times k}\)、\(Y^p\in\mathbb R^{\bar k\times k}\)</td>
+</tr>
+<tr>
+<td>\(R_p\)</td>
+<td>把共识知识投影到锚空间的旋转矩阵 \(\mathbb R^{d_p\times d}\)</td>
+</tr>
+<tr>
+<td>\(\alpha,\beta,\gamma\)</td>
+<td>IB 权衡、\(Z\) 正则、视图不变/特有知识权衡（\(\gamma=0.5\)）</td>
+</tr>
+</tbody>
+</table></div>
+<h4 id="1-2-视图内-锚作为信息瓶颈-A3B">1.2 视图内：锚作为信息瓶颈（A3B）</h4>
+<p>作者把锚学习写成信息瓶颈目标：锚 \(A_p\) 是原始视图 \(X^p\) 与共识表示 \(Z\) 之间的瓶颈，应满足</p>
+<p>$$
+\max_{A_p}\ R_{\mathrm{IB}}(\theta)=\sum_{p=1}^{V}\Big[I(A_p;Z)-\alpha\,I(A_p;X^p)\Big],
+\tag{6}
+$$</p>
+<p>即<strong>最大化锚与共识 \(Z\) 的相关性、压缩锚与原始视图 \(X^p\) 的相关性</strong>。在马尔可夫链 \(X^p\leftrightarrow A_p\leftrightarrow Z\) 下，定理 1 给出可优化的下界 \(J\)（证明在补充材料）。对该下界做蒙特卡洛近似，并用重参数化 \(z=f(a_p,\varepsilon_1)\)、\(x^p=g(a_p,\varepsilon_2)\)（\(\varepsilon_1,\varepsilon_2\) 为高斯噪声）把期望转为可微目标：</p>
+<p>$$
+q&#x27;(z^n,a_p,x^{p,n},\varepsilon_1,\varepsilon_2)\propto\exp\big(-\Delta(x^{p,n},a_p z^n)\big),
+\tag{9}
+$$</p>
+<p>其中 \(\Delta\) 取 \(F\) 范数差异，于是得到与编码损失等价的形式</p>
+<p>$$
+L_{\mathrm{enc}}=\sum_{p=1}^{V}\|(X^p-A_p Z)W^p\|_F^2+\beta\|Z\|_F^2,\quad \text{s.t. } A_p^\top A_p=I .
+\tag{12}
+$$</p>
+<p>这里 \(W^p\) 屏蔽缺失样本，使缺失位置不贡献重构误差；\(A_p^\top A_p=I\) 使各锚维度近似独立、捕捉互补的子簇结构。</p>
+<h4 id="1-3-视图间-信息锚约束-IAC">1.3 视图间：信息锚约束（IAC）</h4>
+<p>为在各视图间传递一致性，假设判别性锚 \(A_p\) 由视图特有知识与视图不变知识共同生成：</p>
+<p>$$
+A_p=(1-\gamma)H^p\bar Y+\gamma R_p\bar H Y^p,
+\tag{14}
+$$</p>
+<p>满足 \(A_p^\top A_p=I,\ H^{p\top}H^p=I,\ \bar H^\top\bar H=I,\ R_p^\top R_p=I\)。\(H^p\) 捕捉各视图无法被公共结构解释的特有信息，\(\bar H\) 捕捉视图间共有信息，\(R_p\) 将共识知识投影到不同维数的锚空间，\(\gamma\) 平衡二者。把 (12) 与 (14) 合并，得到<strong>完整目标</strong>：</p>
+<p>$$
+\min\ \sum_{p=1}^{V}\Big[\|(X^p-A_p Z)W^p\|_F^2+\alpha\big\|A_p-(1-\gamma)H^p\bar Y-\gamma R_p\bar H Y^p\big\|_F^2\Big]+\beta\|Z\|_F^2,
+\tag{15}
+$$</p>
+<p>约束同 (14)。第一项学习共识表示 \(Z\) 与锚 \(A_p\)，第二项以 IAC 对齐锚空间、权衡一致性与多样性，\(\beta\|Z\|_F^2\) 为正则。</p>
+<h3 id="2-求解步骤">2 求解步骤</h3>
+<p>对 (15) 固定其余变量、交替更新每个变量，所有子问题均由 SVD 或闭式解给出。</p>
+<ol>
+<li><strong>更新 \(Z\)（式 (16)–(18)）</strong>：展开 \(\min_Z\sum_p\|(X^p-A_pZ)W^p\|_F^2+\beta\|Z\|_F^2\)，利用 \(ZW^pW^{p\top}=Z\odot\Lambda^p\)（\(\Lambda^p=\mathbf 1[w^p_1,\dots,w^p_n]\)，\(w^p_j=\sum_i W^p_{j,i}\)）化简，导数为零得闭式</li>
+</ol>
+<p>$$
+Z=\Big(\sum_{p=1}^{V}(A_p^\top X^p)\odot\Lambda^p\Big)\odot\tilde\Lambda,\quad \tilde\Lambda_{i,j}=1\Big/\Big(\sum_{p=1}^{V}\Lambda^p_{i,j}+\beta\Big).
+\tag{18}
+$$</p>
+<ol start="2">
+<li>
+<p><strong>更新 \(A_p\)（式 (19)–(21)）</strong>：令 \(B_p=(1-\gamma)H^p\bar Y+\gamma R_p\bar HY^p\)，最大化 \(\operatorname{tr}\big((Z^\top X^p\odot\Lambda^p)A_p^\top\big)+\operatorname{tr}(\alpha B_p A_p^\top)\)。对 \(T^p=Z^\top X^p\odot\Lambda^p+\alpha B_p\) 做 SVD \(T^{p\top}=S_p\Sigma_pV_p^\top\)，由定理 2 得 \(A_p=S_p^\top V_p^\top\)。</p>
+</li>
+<li>
+<p><strong>更新 \(H^p\)（式 (22)）</strong>：令 \(C_p=\frac{1}{1-\gamma}A_p-\frac{\gamma}{1-\gamma}R_p\bar HY^p\)，对 \(C_p\bar Y^\top=S_p^C\Sigma_p^CV_p^{C\top}\) 做 SVD，得 \(H^p=S_p^CV_p^{C\top}\)。</p>
+</li>
+<li>
+<p><strong>更新 \(\bar Y\)（式 (23)–(24)）</strong>：导数为零得 \(\bar Y=\frac{1}{V}\sum_{p=1}^{V}H^{p\top}C_p\)。</p>
+</li>
+<li>
+<p><strong>更新 \(\bar H,Y^p,R_p\)（式 (25)–(30)）</strong>：令 \(D_p=\frac{1}{\gamma}A_p-\frac{1-\gamma}{\gamma}H^p\bar Y\)。对 \(\sum_p R_p^\top D_pY^p\bar H^\top\) 做 SVD 得 \(\bar H\)；\(Y^p=\bar H^\top R_p^\top D_p^\top\)；对 \(D_pY^{p\top}\bar H^\top\) 做 SVD 得 \(R_p\)。</p>
+</li>
+<li>
+<p><strong>迭代至收敛</strong>，输出 \(Z,\{A_p\}\)，对 \(Z\) 做谱聚类得最终标签。完整流程见算法 1。</p>
+</li>
+</ol>
+<p><strong>复杂度</strong>：每轮学习 \(Z\) 为 \(O(\sum_p k d_p n)\)；各 SVD 更新为 \(O(d_pk^2)\)、\(O(d_pk_p^2)\)、\(O(d\bar k^2)\)、\(O(d_pd^2)\) 等，<strong>总体时间与空间对样本数 \(n\) 线性</strong>。</p>
+<p><img src="images/fig1.png" alt="图 1 · DCGA 框架与视图内/视图间双重相关性引导" /></p>
+<h2 id="五-实验与结果分析">五、实验与结果分析</h2>
+<h3 id="1-实验设置">1 实验设置</h3>
+<p>在 7 个公开数据集上评估：BBCSport、Caltech101-20、Cifar10、MNIST、MSRC、NGs、Wiki。表 I 给出各数据集的样本数、视图数与类别数。原始数据集均完整，作者通过随机选取 \(n_u\) 个样本作为未配对并随机删除其部分视图来构造不完整数据，缺失率 \(\mathrm{MR}=n_u/n\)，取 0.1–0.9。指标为 ACC、NMI、Purity、F-score，越高越好。对比 11 种方法，分三类：基线 BSV；平方复杂度方法 MKKM-IK-MKC、GIMC FLSD、EEIMC、SCSL；锚类方法 FIMVC-VIA、AIMSC、FastMICE、AWMVC、FDAGF、CAMVC。硬件为 Intel i7-10700 @2.90GHz、64GB RAM、MATLAB R2021a。</p>
+<p><img src="note_images/original-table-1.png" alt="表 I · 实验所用数据集描述" /></p>
+<h3 id="2-主结果">2 主结果</h3>
+<p>表 II 报告 9 个缺失率的平均结果，图 2–5 分别展示 ACC、NMI、Purity、F-score 随 MR 的变化。作者观察到：DCGA 在多数情形持续优于其他方法；随 MR 增大所有方法普遍下降，但 DCGA 退化相对温和。在 BBCSport 上，DCGA 的 ACC/NMI/Purity/F-score 分别比“仅考虑两类性质协同”的次优方法高 <strong>0.0474/0.0797/0.0423/0.0592</strong>。在 NGs 上，MR 由 0.1 升至 0.9 时，DCGA 的 ACC 从 0.9780 降到 0.8740，而 CAMVC 从 0.9160 降到 0.3900，说明共识表示 \(Z\) 能灵活综合来自观测视图的信息。</p>
+<p><img src="note_images/original-table-2.png" alt="表 II · 七数据集上各方法的实验结果" /></p>
+<p><img src="images/fig2.png" alt="图 2 · 五种中等规模数据集上各方法 ACC 随缺失率变化" /></p>
+<p><img src="images/fig3.png" alt="图 3 · 五种中等规模数据集上各方法 NMI 随缺失率变化" /></p>
+<p><img src="images/fig4.png" alt="图 4 · 五种中等规模数据集上各方法 Purity 随缺失率变化" /></p>
+<p><img src="images/fig5.png" alt="图 5 · 五种中等规模数据集上各方法 F-score 随缺失率变化" /></p>
+<h3 id="3-运行时间分析">3 运行时间分析</h3>
+<p>表 III 给出 MR=0.5 时各方法在 7 个数据集上的运行时间。作者指出：运行时间随数据维数与样本数增长；BSV 虽快，但在大规模、多视图数据上反复做 k-means 的优势减弱——DCGA 在 Cifar10 与 MNIST 上分别比 BSV 快 <strong>2.32× 与 5.86×</strong>；锚类方法普遍快于非锚类方法，DCGA 在两个最大数据集上最快、其余进前三，<strong>平均运行时间最短</strong>。相比构造 \(n\times n\) 矩阵的平方复杂度方法，DCGA 凭线性内存避免大样本上的内存溢出。</p>
+<p><img src="note_images/original-table-3.png" alt="表 III · 七数据集上各方法运行时间对比" /></p>
+<h3 id="4-参数分析">4 参数分析</h3>
+<p>图 6–9 给出超参数影响（MR=0.5）：\(\alpha,\beta\) 在 MSRC 的 [0.001,1] 与其余数据集的 [0.001,10] 范围内 ACC 波动很小，说明一定范围内不敏感；但 \(\alpha\) 或 \(\beta\) 过大时，式 (15) 中学习共识表示 \(Z\) 的第一项被削弱，聚类性能下降。\(\gamma\) 的最优值随数据集而异（Caltech101-20 偏大、Wiki 偏小），体现一致性—多样性权衡；但波动温和，因 \(\bar Y,Y^p\) 可在训练中调整 \(H^p,\bar H\) 的权重，固定 \(\gamma=0.5\) 即足够。锚数 \(k,\bar k,k_p\) 取簇数 \(c\) 的倍数 \(\{c,2c,3c,4c,5c\}\)：图 8 显示 ACC 不随锚数单调增加，<strong>较小锚集即可承载足够信息</strong>（符合 IB 原理）；图 9 显示 \(\bar k,k_p\) 大小不必然影响结果，可固定取值。</p>
+<p><img src="images/fig6.png" alt="图 6 · 四数据集上 ACC 随 α、β 变化" /></p>
+<p><img src="images/fig7.png" alt="图 7 · 五种中等规模数据集上 ACC 随 γ 变化" /></p>
+<p><img src="images/fig8.png" alt="图 8 · 五数据集上 ACC 随锚数 k 变化" /></p>
+<p><img src="images/fig9.png" alt="图 9 · 五数据集上 ACC 随 k̄、k_p 变化" /></p>
+<h3 id="5-可视化与收敛分析">5 可视化与收敛分析</h3>
+<p>图 10 为 BBCSport 共识表示上的 t-SNE：MKKM-IK-MKC、SCSL、CAMVC、FDAGF 等不同类别点混在一起，AWMVC 仅能大致区分两类，而 DCGA 成功分开红、蓝、绿三个簇，紫、黄虽有重叠但基本簇结构可见。图 11 显示目标函数在前几次迭代骤降、十次内趋稳，ACC 在前几次迭代骤升，后续趋于平缓，验证了 DCGA 在合理迭代次数内的收敛性（理论证明见补充材料）。</p>
+<p><img src="images/fig10.png" alt="图 10 · 不同方法在 BBCSport 上的 t-SNE 可视化" /></p>
+<p><img src="images/fig11.png" alt="图 11 · 目标函数值与 ACC 随迭代次数变化" /></p>
+<h2 id="六-总结">六、总结</h2>
+<ol>
+<li>DCGA 面向<strong>大规模不完整多视图聚类</strong>，把锚学习分解到视图内与视图间两类相关性建模：视图内以**信息瓶颈（A3B）<strong>压缩锚对原始视图的冗余依赖，得到稳定、有代表性的锚；视图间以</strong>信息锚约束（IAC）**融合视图特有与视图不变知识，平衡一致性与多样性。</li>
+<li>方法以 IB 下界为理论出发点（定理 1），把它转成带正交约束的最小二乘目标 (15)，各变量交替更新均有 SVD/闭式解（定理 2），<strong>时间与空间复杂度对样本数线性</strong>，可扩展到大规模数据。</li>
+<li>在 7 个数据集、9 个缺失率上对 11 种方法的实验，结合运行时间、参数敏感性、t-SNE 可视化与收敛分析，验证了 DCGA 在聚类性能与可扩展性上的有效性：BBCSport 上相对次优方法 ACC/NMI/Purity/F-score 分别高 0.0474/0.0797/0.0423/0.0592，两个最大数据集上快于 BSV 2.32×/5.86×，平均运行时间最短。</li>
+<li>局限与边界：定理 1 的下界与收敛性的理论证明放在补充材料，本笔记仅记录作者给出的结论；Table I–III 数值为位图，笔记只引用作者正文明确写出的差值与倍数，具体单元格见原表。</li>
+</ol>
+<h2 id="来源">来源</h2>
+<p>He, W., Zhang, Z., &amp; Zhu, X. (2025). Dual-Correlation-Guided Anchor Learning for Scalable Incomplete Multi-View Clustering. <em>IEEE Transactions on Neural Networks and Learning Systems</em>, 36(9), 17336–17349. https://doi.org/10.1109/TNNLS.2025.3562297</p>
+
+</main>
+</body>
+</html>

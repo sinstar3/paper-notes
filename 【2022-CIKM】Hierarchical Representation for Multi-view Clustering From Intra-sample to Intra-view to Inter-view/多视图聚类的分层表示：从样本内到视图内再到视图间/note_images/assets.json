@@ -1,0 +1,53 @@
+{
+  "source_pdf": "Hierarchical Representation for Multi-view Clustering From Intra-sample to Intra-view to Inter-view.pdf",
+  "source_sha256": "39c8a0994a36dd2f6796dbd503e7b6b850f99a63f1d3eea13265390aa4c72465",
+  "coordinate_system": "displayed-page PDF points, one-based page numbers",
+  "scale": 3.0,
+  "assets": [
+    {
+      "file": "original-table-1.png",
+      "page": 7,
+      "bbox": [
+        50,
+        80,
+        300,
+        190
+      ],
+      "label": "Table 1",
+      "description": "Table 1 on PDF page 7: Clustering performance on simulated dataset, with the complete header (Method, ACC, NMI, AR, F-score, Precision, Recall), all 9 method rows, and the bold/underline note in the caption.",
+      "width": 750,
+      "height": 330,
+      "sha256": "2e739bfde948f9d863b7b8cb24bf2dc578b38ba1eecd1b91c1c2a8b27aa4dbdc"
+    },
+    {
+      "file": "original-table-2.png",
+      "page": 8,
+      "bbox": [
+        50,
+        266,
+        300,
+        525
+      ],
+      "label": "Table 2",
+      "description": "Table 2 on PDF page 8: clustering performance of all algorithms on 100Leaves, BBCnews, MSRC and Webkb, with complete header (Datasets, Method, ACC, NMI, AR, F-score, purity, recall), all dataset rows, and the Webkb footnote.",
+      "width": 750,
+      "height": 777,
+      "sha256": "2993f1db9fa49640c7ce964df8f090b3db5d1af08760ef1ae67e216c201e4232"
+    },
+    {
+      "file": "original-table-3.png",
+      "page": 9,
+      "bbox": [
+        50,
+        80,
+        300,
+        148
+      ],
+      "label": "Table 3",
+      "description": "Table 3 on PDF page 9: Clustering performance of HRMC and its variants, with complete header (Method, ACC, NMI, AR, F-score, Precision, Recall) and all four variant rows.",
+      "width": 750,
+      "height": 204,
+      "sha256": "477f6b1e577b5a22d5bfa4ae825d8dcc6b1b366c5a7f2eab2d6b3707853b3fae"
+    }
+  ]
+}

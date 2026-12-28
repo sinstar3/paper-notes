@@ -1,0 +1,662 @@
+% !TEX program = xelatex
+% 译自匿名投稿论文 "A Consensus Anchor-Guided Hypergraph Framework for
+% Incomplete Multi-View Clustering"（Under review at ICLR 2026）。
+% 仅翻译，不解读。公式编号沿用原文，使用 equation + label + eqref 自动编号。
+\documentclass[UTF8,twocolumn]{ctexart}
+\usepackage[a4paper,margin=2.5cm]{geometry}
+\usepackage{amsmath,amssymb,amsfonts,amsthm,mathtools}
+\usepackage{graphicx}
+\usepackage{booktabs,array,multirow,tabularx}
+\usepackage{algorithm}
+\usepackage{algorithmicx}
+\usepackage{algpseudocode}
+\usepackage[normalem]{ulem}
+\usepackage{float}
+\usepackage{rotating}
+\usepackage[hidelinks]{hyperref}
+
+\graphicspath{{images/}}
+
+\newtheorem{definition}{定义}
+\newtheorem{theorem}{定理}
+\newtheorem{proposition}{命题}
+\newtheorem{corollary}{推论}
+\newtheorem{lemma}{引理}
+\newtheorem{assumption}{假设}
+\theoremstyle{remark}
+\newtheorem*{remark}{注}
+
+\title{缺失感知共识锚点超图不完备多视图聚类}
+\author{匿名作者}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+作为无监督学习领域的一项重要任务，不完备多视图聚类（Incomplete Multi-View Clustering, IMVC）在涉及大规模数据集、异构数据和视图缺失的场景中面临诸多挑战。现有的基于锚点的聚类方法主要通过引入锚点来降低计算和存储开销，但它们往往只关注二元的样本—锚点关系。这些方法缺乏在缺失条件下对共识锚点的鲁棒学习，也未能有效建模样本之间的高阶关系。此外，关于实现细节与鲁棒性机制的系统讨论仍然不足。为此，本文提出一种缺失感知共识锚点超图聚类（Missing-aware Consensus Anchor-guided Hypergraph Clustering, MCAHC）框架。该方法通过样本—锚点连接与锚点引导来构建超图，以捕捉样本间的高阶关系，从而有效缓解视图缺失与噪声干扰。与此同时，它设计了样本级和视图级的重加权机制，以抑制视图间的不平衡并促进跨视图一致性，同时对严重不完备的样本显式降权，防止其偏置锚点选择。实验结果表明，MCAHC 为大规模与高缺失率场景下的多视图聚类提供了一种高效且鲁棒的解决方案。
+\end{abstract}
+
+\noindent\textbf{关键词：}不完备多视图聚类；锚点图；超图；缺失感知；共识锚点。
+
+\section{引言}
+\label{sec:intro}
+
+不完备多视图聚类（Incomplete Multi-View Clustering, IMVC）旨在利用来自多个异构视图的信息，将不完备数据划分为语义一致的簇\cite{ref9,ref22,ref24}。在许多应用中，视图之间的互补性能够显著提升聚类性能。然而，在实践中仍有若干挑战尚未得到充分解决。
+
+某些样本在某些视图中缺失特征，这使得"每个样本在所有视图中均有观测"这一传统假设失效。已有若干工作致力于解决该问题。Wen 等\cite{ref23}提出了一种引入扩散的缺失视图生成框架，并结合数据增强策略以改善高缺失率下的聚类效果。Chao 等\cite{ref2}提出了一种对比学习框架，通过图一致性迁移、实例级注意力和高置信度引导，联合优化缺失视图处理、表示学习与聚类分配。Yu 等\cite{ref27}提出了一种简单而有效的方法，在相似度层面进行填补，并为每个视图引入混合原型组，从而在统一框架内增强多尺度相似度建模与聚类性能。此外，另一类聚类方法利用锚点简化图结构构建，在降低计算开销的同时兼顾效率与效果。这类基于锚点的聚类方法具有可扩展、图存储内存占用低、稳定性好等优点。例如，Zhang 等\cite{ref28}提出了一种簇结构正则化方法，同时优化锚点与簇分配，使锚点具有自适应性和更强的判别性，并平衡效率与精度。Liu 等\cite{ref11}系统梳理了锚点生成与锚点图构建的工作流程，提出即插即用的锚点增强策略，利用跨视图相关性强化锚点图并提升多视图融合性能。Zhang 等\cite{ref29}证明锚点能够显著降低大规模场景下的计算复杂度，并提出了一种锚点感知的表示学习方案，在保持可扩展性的同时对锚点之间的潜在关系进行建模。
+
+尽管沿这两个方向已取得进展，现有方法在真实场景中仍存在局限。对于不完备多视图聚类，许多方法假设视图缺失是随机的或均衡的，或假设观测样本在各视图上均匀分布，而这在实践中很少成立\cite{ref24,ref5}。缺失样本相对于完整样本往往表现出分布偏移，从而导致偏置。此外，依赖视图恢复或相似度图构建的方法可能在填补或估计过程中引入噪声，这些噪声会传播并恶化聚类性能。对于基于锚点的方法，锚点选择或生成通常是固定的或启发式的，使其难以适应不同视图间的结构差异。而且，大多数方法只考虑锚点与样本之间的成对关系，而忽略了涉及样本组与锚点组的高阶关系\cite{ref8,ref14,ref3}。
+
+为克服这些局限，我们引入一种缺失感知机制，通过样本级掩码和加权矩阵自适应地调整不完备样本在各视图中的贡献。此外，我们提出了一种用于多视图聚类的锚点引导超图框架。在我们的设计中，每个锚点诱导出一条超边，样本依据相似度得分连接到其最相似的锚点，自然地形成锚点—样本超图，从而捕捉超越成对连接的高阶关系。我们进一步引入超图拉普拉斯正则项，在保持锚点带来的可扩展性优势的同时，强制跨视图结构一致性。由此得到一个能够处理不完备多视图数据的统一模型。
+
+本文的主要贡献总结如下：
+
+\begin{itemize}
+  \item 不同于仅编码成对关系的基于锚点的方法，我们提出了一种锚点引导的超图拉普拉斯正则项，将二部锚点图提升为高阶结构，以更好地捕捉锚点—样本组的交互作用。
+  \item 我们引入了一种缺失感知机制，执行样本级与视图级的重加权，不仅缓解视图间不平衡、增强跨视图一致性，还防止严重缺失的数据点主导锚点选择。
+  \item 我们提出了一种交替优化算法，并给出了其更新规则的详细推导。实验表明，该算法在多种数据集和缺失率区间内均取得优异性能，同时显著提升了效率。
+\end{itemize}
+
+\section{相关工作}
+\label{sec:related}
+
+在多视图聚类中，直接在原始高维特征空间构建相似度图在计算上难以承受且难以扩展\cite{ref6,ref12,ref21,ref26}。为解决该问题，基本的锚点图模型引入视图特定的投影矩阵，将原始数据映射到共享的低维潜在空间，同时采用一小部分具有代表性的锚点来近似整个样本集\cite{ref4,ref18,ref20,ref17,ref17}。这种对投影与锚点的联合建模有效降低了计算复杂度，同时保留了本质的结构信息，因而成为后续方法进展的基石。
+
+给定 $v$ 个视图 $\{X_p\}_{p=1}^{v}$，其中 $X_p \in \mathbb{R}^{d_p \times n}$，令 $W_p \in \mathbb{R}^{d_p \times l}$ 为到 $l$ 维共识空间的视图投影，$A \in \mathbb{R}^{l \times m}$ 为共享锚点矩阵，$Z \in \mathbb{R}^{m \times n}$ 为锚点图，$\beta_p \ge 0$ 为视图权重且满足 $\sum_{p=1}^{v}\beta_p = 1$。该模型可写为
+\begin{equation}
+\label{eq:c1}
+\resizebox{0.94\linewidth}{!}{\(\displaystyle
+\begin{aligned}
+\min_{\{W_p\},A,Z,\{\beta_p\}}\quad & \sum_{p=1}^{v}\frac{\beta_p}{2}\left\|X_p - W_pAZ\right\|_{F}^{2} + \left\|Z\right\|_{F}^{2},\\
+\mathrm{s.t.}\quad & W_p^{\top}W_p = I,\ A^{\top}A = I,\ Z \ge 0,\ Z^{\top}\mathbf{1} = \mathbf{1},\ \sum_{p=1}^{v}\beta_p = 1.
+\end{aligned}\)}
+\end{equation}
+随后在由 $Z$ 导出的共识图上执行聚类。
+
+沿这一范式，Wang 等\cite{ref20}首次将锚点图框架引入不完备多视图聚类，其中统一锚点学习与不完备锚点图构建相结合以形成共识锚点图，从而维持跨视图结构一致性并缓解大规模 IMVC 的高复杂度。Liu 等\cite{ref10}将锚点学习与图构建统一在单一框架内，进一步施加连通性约束以直接生成具有精确簇结构的图，从而实现一步聚类，无需额外后处理或超参数调整。Chen 等\cite{ref4}通过引入索引矩阵增强经典锚点图框架，使其自然处理完整与不完备数据，并将多个视图的锚点图堆叠为具有低秩约束的张量，以显式捕捉高阶跨视图相关性。Ou 等\cite{ref16}在锚点模型中提出分层特征下降，将不同维度的视图映射到统一子空间，随后学习共享锚点矩阵与共识二部图，以缓解视图差异并提升可扩展性。Qin 等\cite{ref17}进一步将图构建、锚点学习与图划分整合到一个统一框架中，三个组件相互强化；通过学习共享锚点图以确保跨视图一致性，并将其与对称非负矩阵分解显式关联，可直接获得聚类结果。
+
+\section{方法}
+\label{sec:method}
+
+在模型 \eqref{eq:c1} 中基线锚点图表述的基础上，我们提出了一种新颖的缺失感知锚点引导超图多视图聚类框架，其整体流程如图 \ref{fig:overview} 所示。具体而言，我们将传统的二部锚点图扩展为超图结构以捕捉高阶关系（第 \ref{sec:hypergraph} 节），引入缺失感知加权机制以自适应处理不完备数据（第 \ref{sec:missing} 节），最后将这些组件整合进一个统一框架（第 \ref{sec:ourframework} 节）。
+
+\subsection{锚点引导超图}
+\label{sec:hypergraph}
+
+我们构建一个锚点引导超图 $H = (V,E)$，其顶点同时包含样本与锚点，$V = V_s \cup V_a$，其中 $|V_s| = n$，$|V_a| = m$。每个锚点恰好诱导出一条超边，因此 $|E| = m$ 且 $E = \{e_1,\ldots,e_m\}$，其中 $e_j$ 聚合与锚点 $j$ 相似的样本。
+
+加权关联矩阵 $H \in \mathbb{R}^{(n+m)\times m}$ 表示 $n$ 个样本与 $m$ 个锚点上的超图。令 $Z \in \mathbb{R}^{m\times n}$ 表示锚点图，其中每个元素 $z_{j,i} \ge 0$ 度量样本 $x_i$ 与锚点 $a_j$ 之间的相似度。对每个样本 $i \in \{1,\ldots,n\}$，我们确定索引集 $N_T(i) \subseteq \{1,\ldots,m\}$（$1 \le T \le m$），对应于相似度得分 $z_{j,i}$ 最大的 $T$ 个锚点。样本到超边的关联定义为
+\begin{equation}
+\label{eq:c2}
+H_{i,j} =
+\begin{cases}
+z_{j,i}, & j \in N_T(i),\\
+0, & \text{否则}.
+\end{cases}
+\end{equation}
+对于锚点行，每个锚点与一条专用超边相关联。具体而言，对 $j = 1,\ldots,m$，令 $H_{n+j,j} = 1$，$H_{n+j,\ell} = 0\ (\ell \ne j)$。因此，每条超边由其 $T$ 个最相似样本（以相似度得分 $z_{j,i}$ 加权）以及锚点 $a_j$ 本身（以单位权重纳入）组成。
+
+定义顶点度 $d_v(e) = \sum_{v \in e} H_{v,e}$ 与超边度 $\delta_e(v) = \sum_{e \ni v} H_{v,e}$。令 $D_v = \mathrm{Diag}\big(d(v)\big) \in \mathbb{R}^{(n+m)\times(n+m)}$，$D_e = \mathrm{Diag}\big(\delta(e)\big) \in \mathbb{R}^{m\times m}$。采用单位超边权重，归一化的超图拉普拉斯为
+\begin{equation}
+\label{eq:c3}
+L_H = I - D_v^{-1/2}HD_e^{-1}H^{\top}D_v^{-1/2} \in \mathbb{R}^{(n+m)\times(n+m)}.
+\end{equation}
+我们构造样本嵌入 $Z_s = AZ \in \mathbb{R}^{l\times n}$，并将其与锚点嵌入 $A \in \mathbb{R}^{l\times m}$ 堆叠，得到 $Z_{\mathrm{aug}} = [Z_s\ A] \in \mathbb{R}^{l\times(n+m)}$，使样本与锚点位于同一潜在空间，并通过拉普拉斯正则项 $\mathrm{Tr}\big(Z_{\mathrm{aug}}L_HZ_{\mathrm{aug}}^{\top}\big)$ 由 $L_H$ 联合正则化。
+
+\subsection{缺失感知框架}
+\label{sec:missing}
+
+令 $S_p = \mathrm{Diag}\big(s_p(i)\big) \in \mathbb{R}^{n\times n}$ 为逐视图对角掩码矩阵，其中 $s_p(i) \in \{0,1\}$ 表示样本 $i$ 在视图 $p$ 中是否被观测。我们将视图 $p$ 的完整度权重定义为
+\begin{equation}
+\label{eq:c4}
+\alpha_p = \frac{\sum_{i=1}^{n}s_p(i)}{\sum_{u=1}^{v}\sum_{i=1}^{n}s_u(i)},\qquad \sum_{p=1}^{v}\alpha_p = 1,
+\end{equation}
+并将样本 $i$ 的缺失度定义为 $q_i = 1 - \sum_{p=1}^{v}\alpha_p s_p(i) \in [0,1]$。令 $Q = \mathrm{Diag}(q_i)$ 为缺失率正则化矩阵。为在重构过程中对高度缺失的样本降权，我们采用自适应样本权重 $m_i = e^{-\gamma q_i}$，$M = \mathrm{Diag}(m_i)$。直观上，$q_i$ 越大，样本越不可靠，因而 $m_i$ 越小；同时，惩罚项 $\|ZQ^{1/2}\|_F^2$ 抑制依赖高度缺失样本的锚点分配。
+
+\subsection{我们的框架}
+\label{sec:ourframework}
+
+总体而言，目标函数可写为
+\begin{equation}
+\label{eq:c5}
+\resizebox{0.94\linewidth}{!}{\(\displaystyle
+\begin{aligned}
+\min_{\beta,\{W_p\},A,Z}\quad & \sum_{p=1}^{v}\frac{\beta_p^2}{2}\left\|\big(W_p^{\top}X_p - AZ\big)S_pM^{1/2}\right\|_F^2
++ \lambda_1\,\mathrm{Tr}\big(Z_{\mathrm{aug}}L_HZ_{\mathrm{aug}}^{\top}\big)
++ \lambda_2\left\|ZQ^{1/2}\right\|_F^2,\\
+\mathrm{s.t.}\quad & \beta_p \ge 0,\ \sum_{p=1}^{v}\beta_p = 1;\quad W_p^{\top}W_p = I;\quad A^{\top}A = I;\quad Z \ge 0,\ Z^{\top}\mathbf{1} = \mathbf{1}.
+\end{aligned}\)}
+\end{equation}
+第一项将多视图重构对齐到共享锚点嵌入，由 $S_p$ 掩码并由 $M$ 重加权。第二项通过 $Z_{\mathrm{aug}}$ 与 $L_H$ 对样本 $Z_s$ 和锚点 $A$ 施加超图正则化。第三惩罚项主要用于降低高缺失率样本对锚点质量的影响。
+
+\section{优化}
+\label{sec:opt}
+
+我们设计了一种交替算法，通过固定其他变量来优化式 \eqref{eq:c5} 中的每个变量。
+
+\textbf{更新 $W_p$：}在其他变量固定时，第 $p$ 个视图子问题化为
+\begin{equation}
+\label{eq:c6}
+\max_{W_p^{\top}W_p = I}\ \mathrm{Tr}\big(W_p^{\top}G_p\big),\qquad G_p = X_pS_pMZ^{\top}A^{\top}.
+\end{equation}
+设其 SVD 为 $G_p = U_p\Sigma_pV_p^{\top}$，则最优解为 $W_p^{\star} = U_pV_p^{\top}$。
+
+\begin{algorithm}[!htbp]
+\caption{Z 更新算法}
+\label{alg:a1}
+\begin{algorithmic}[1]
+\State \textbf{输入：}$K \succeq 0 \in \mathbb{R}^{n\times n}$，$J \in \mathbb{R}^{m\times n}$；初始化 $Z^{(0)} = Z^{(1)}$，$t = 1$；步长 $L \ge 2\lambda_{\max}(K)$；容差 $\varepsilon$。
+\While{未收敛}
+  \State $t_{t+1} \leftarrow \big(1 + \sqrt{1 + 4t_t^2}\big)/2$
+  \State $Y^{(t)} \leftarrow Z^{(t)} + \big((t_t - 1)/t_{t+1}\big)\big(Z^{(t)} - Z^{(t-1)}\big)$
+  \State $\tilde{Z} \leftarrow Y^{(t)} - L^{-1}\big(2Y^{(t)}K - 2J\big)$
+  \State 对每个列 $j = 1,\ldots,n$ 执行 $Z_{:,j}^{(t+1)} \leftarrow \Pi_{\Delta}\big(\tilde{Z}_{:,j}\big)$，其中 $\Delta = \{z \in \mathbb{R}^m \mid z \ge 0,\ \mathbf{1}^{\top}z = 1\}$
+  \If{$\|Z^{(t+1)} - Z^{(t)}\|_F / \max\{1,\|Z^{(t)}\|_F\} < \varepsilon$}
+    \State \textbf{break}
+  \EndIf
+\EndWhile
+\State \textbf{输出：}更新后的 $Z$
+\end{algorithmic}
+\end{algorithm}
+
+\textbf{更新 $A$：}在其他变量固定并丢弃常数项后，有
+\begin{equation}
+\label{eq:c7}
+\resizebox{0.94\linewidth}{!}{\(\displaystyle
+\max_{A^{\top}A = I}\ \mathrm{Tr}\big(A^{\top}P\big),\qquad P = \sum_{p=1}^{v}\beta_p^2 W_p^{\top}X_pS_pMZ^{\top}.\)}
+\end{equation}
+设 $P = U\Sigma V^{\top}$，则 $A^{\star} = UV^{\top}$。
+
+\textbf{更新 $Z$：}按块划分 $L_H = \begin{bmatrix} L_{dd} & L_{da}\\ L_{ad} & L_{aa}\end{bmatrix}$，其中 $L_{ad} = L_{da}^{\top}$。利用 $Z_{\mathrm{aug}} = [Z_s\ A]$ 及 $L_H$ 的分块形式，得到
+\begin{equation}
+\label{eq:c8}
+\resizebox{0.94\linewidth}{!}{\(\displaystyle
+\mathrm{Tr}\big(Z_{\mathrm{aug}}L_HZ_{\mathrm{aug}}^{\top}\big) = \mathrm{Tr}\big(ZL_{dd}Z^{\top}\big) + 2\,\mathrm{Tr}\big(Z^{\top}L_{ad}\big) + \mathrm{Tr}\big(AL_{aa}A^{\top}\big),\)}
+\end{equation}
+其中最后一项为常数。合并二次项与线性项后，$Z$ 子问题化为
+\begin{equation}
+\label{eq:c9}
+\resizebox{0.94\linewidth}{!}{\(\displaystyle
+\min_{Z \in \mathbb{R}^{m\times n}}\ f(Z) = \mathrm{Tr}\big(ZKZ^{\top}\big) - 2\,\mathrm{Tr}\big(Z^{\top}J\big),\quad \mathrm{s.t.}\ Z \ge 0,\ Z^{\top}\mathbf{1} = \mathbf{1},\)}
+\end{equation}
+其中 $K = \sum_{p=1}^{v}\beta_p^2 S_pM + \lambda_1 L_{dd} + \lambda_2 Q \succeq 0$，$J = \sum_{p=1}^{v}\beta_p^2 A^{\top}W_p^{\top}X_pS_pM - \lambda_1 L_{ad}$。我们用 FISTA\cite{ref1}求解式 \eqref{eq:c9}，其梯度为 $\nabla f(Z) = 2ZK - 2J$，步长 $L \ge 2\lambda_{\max}(K)$，随后按列进行到概率单纯形 $\Delta = \{z \in \mathbb{R}^m : z \ge 0,\ \mathbf{1}^{\top}z = 1\}$ 的欧氏投影；见算法 \ref{alg:a1}。
+
+\textbf{更新 $\beta_p$：}在其他变量固定时，$\beta_p$ 的目标函数为
+\begin{equation}
+\label{eq:c10}
+\min_{\beta \ge 0,\ \sum_p \beta_p = 1}\ \sum_p \beta_p^2 R_p^2,
+\end{equation}
+其中 $R_p = \big\|(W_p^{\top}X_p - AZ)S_pM^{1/2}\big\|_F$。基于柯西—施瓦茨不等式可得最优解 $\beta_p^{\star} = R_p^{-1}\big/\sum_{u=1}^{v}R_u^{-1}$。
+
+\textbf{更新 $L_H$：}我们根据当前嵌入重建锚点引导超图。对每个样本 $i$，构造其潜在编码 $z_i$（即 $Z$ 的第 $i$ 列）；将其连接到 $z_{j,i}$ 最大的 $T$ 个最相似锚点。构造关联矩阵 $H \in \{0,1\}^{(n+m)\times m}$。随后更新归一化拉普拉斯
+\begin{equation}
+\label{eq:c11}
+L_H = I - D_v^{-1/2}HD_e^{-1}H^{\top}D_v^{-1/2},
+\end{equation}
+其中 $D_v$ 与 $D_e$ 分别为顶点度与超边度对角阵。
+
+我们在算法 \ref{alg:a2} 中总结了求解优化问题 \eqref{eq:c5} 的整体流程。
+
+\begin{algorithm}[!htbp]
+\caption{所提模型的交替优化}
+\label{alg:a2}
+\begin{algorithmic}[1]
+\State \textbf{输入：$\{X_p,S_p\}_{p=1}^{v}$，对角阵 $M,Q$，锚点数 $m$，聚类数 $k$；$\lambda_1,\lambda_2$；超图的 $T$。}
+\Repeat
+  \State 通过求解 \eqref{eq:c6} 更新 $\{W_p\}_{p=1}^{v}$
+  \State 通过求解 \eqref{eq:c7} 更新 $A$
+  \State 通过算法 \ref{alg:a1} 更新 $Z$
+  \State 通过求解 \eqref{eq:c10} 更新 $\{\beta_p\}_{p=1}^{v}$
+  \State 通过式 \eqref{eq:c11} 更新 $L_H$
+\Until{相对变化 $< \varepsilon$}
+\State \textbf{输出：}对 $Z$ 做 SVD 得到 $U_k$ 后，由 $k$-means 给出聚类标签
+\end{algorithmic}
+\end{algorithm}
+
+\section{实验}
+\label{sec:exp}
+
+在本节中，我们在六个多视图数据集上、三种缺失率下评估 MCAHC，并与八个代表性基线方法进行比较。我们还报告了运行时间比较、消融研究、收敛性分析和参数敏感性分析，以证明本模型的有效性与效率。
+
+\subsection{基线方法与数据集}
+\label{sec:datasets}
+
+我们在六个多视图数据集上进行实验，具体细节见表 \ref{tab:ds}。
+
+\begin{table}[!htbp]
+\centering
+\caption{数据集的一般统计信息}
+\label{tab:ds}
+\resizebox{\linewidth}{!}{\begin{tabular}{lcccc}
+\toprule
+数据集 & 样本数 & 视图数 & 类别数 & 特征维度\\
+\midrule
+NGs & 500 & 3 & 5 & 2000/2000/2000\\
+Caltech101-20 & 2396 & 6 & 20 & 48/40/254/1984/512/928\\
+BDGP & 2500 & 3 & 5 & 1000/500/250\\
+CCV & 6773 & 3 & 20 & 20/20/20\\
+Animal & 11673 & 4 & 50 & 2689/2000/2001/2000\\
+MNIST & 60000 & 3 & 10 & 342/1024/64\\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+MCAHC 与以下多视图聚类方法进行比较：非基于锚点的聚类方法（BSV\cite{ref15}、HCP-IMSC\cite{ref8}、UOMVSC\cite{ref19}、SCSL\cite{ref13}）以及基于锚点的聚类方法（EMKMC\cite{ref25}、FastMICE\cite{ref7}、FDAGF\cite{ref30}、MVSC-HFD\cite{ref16}）。
+
+\subsection{结果与讨论}
+\label{sec:results}
+
+我们采用三个广泛使用的指标评估聚类结果：准确率（Accuracy, ACC）、归一化互信息（Normalized Mutual Information, NMI）和纯度（Purity, PUR）。为减弱随机性，每个实验重复 20 次，报告均值与方差。具体而言，表 \ref{tab:r1} 和表 \ref{tab:r2} 给出了所有多视图聚类方法在缺失率为 30\%、50\% 和 70\% 时、在 ACC、NMI 和 PUR 指标下的聚类结果。因内存不足而无法在某数据集上计算的方法记为 N/A。基于表 \ref{tab:r1} 和表 \ref{tab:r2} 得到的聚类结果，我们得出以下结论：
+
+\begin{itemize}
+  \item 在不同缺失率和评估指标下，MCAHC 优于大多数对比算法。例如，它在 NGs 和 BDGP 数据集上始终取得最佳性能，在 Caltech101-20 和 Animal 数据集上取得次优结果。即使在高达 70\% 的缺失率下，MCAHC 在三个指标上仍表现出令人满意的性能。这表明 MCAHC 有效解决了 IMVC 任务。
+  \item 诸如 HCP-IMSC 和 SCSL 等非基于锚点的聚类方法，无法在稍大的数据集（如 MNIST）上正确运行。相比之下，所提出的 MCAHC 能够在大规模缺失场景中可靠运行，同时仍取得令人满意的结果，这体现了 MCAHC 相对更强的实用性。
+\end{itemize}
+
+\begin{table*}[!htbp]
+\centering
+\caption{数据集上的聚类结果（NGs、Caltech101-20、BDGP）}
+\label{tab:r1}
+\footnotesize
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lccccccccc}
+\toprule
+\multirow{2}{*}{方法} & \multicolumn{3}{c}{30\%} & \multicolumn{3}{c}{50\%} & \multicolumn{3}{c}{70\%}\\
+\cmidrule(lr){2-4}\cmidrule(lr){5-7}\cmidrule(lr){8-10}
+ & ACC & NMI & PUR & ACC & NMI & PUR & ACC & NMI & PUR\\
+\midrule
+\multicolumn{10}{l}{\textbf{NGs}}\\
+BSV & 39.07±1.58 & 19.43±0.87 & 39.68±1.60 & 33.15±1.42 & 13.80±1.39 & 34.03±1.14 & 25.74±0.83 & 6.71±0.75 & 26.28±0.85\\
+HCP-IMSC & 93.40±0.00 & 80.31±0.00 & 93.40±0.00 & 89.00±0.00 & 71.46±0.00 & 89.00±0.00 & 85.10±0.00 & 60.49±0.00 & 85.10±0.00\\
+SCSL & 60.77±0.73 & 42.52±0.10 & 64.60±0.22 & 38.72±0.65 & 39.92±0.22 & 36.86±0.19 & 29.11±0.16 & 38.31±0.11 & 30.18±0.14\\
+UOMVSC & 73.17±0.01 & 67.02±0.00 & 73.93±0.00 & 73.04±0.01 & 65.81±0.00 & 72.88±0.00 & 71.11±0.00 & 60.84±0.00 & 70.74±0.00\\
+EMKMC & 45.13±0.00 & 38.01±0.00 & 45.15±0.00 & 44.78±0.00 & 37.62±0.00 & 44.76±0.00 & 42.53±0.00 & 34.57±0.00 & 41.30±0.00\\
+FastMICE & 40.42±0.03 & 18.23±0.09 & 41.37±0.08 & 39.23±0.05 & 16.34±0.07 & 40.41±0.07 & 37.23±0.03 & 14.25±0.17 & 38.23±0.07\\
+FDAGF & 53.33±0.00 & 34.75±0.00 & 54.99±0.00 & 52.93±0.00 & 33.82±0.00 & 54.10±0.00 & 52.82±0.00 & 33.21±0.00 & 54.32±0.00\\
+MVSC-HFD & 46.76±6.46 & 24.01±5.77 & 47.88±6.24 & 42.40±2.78 & 17.87±2.62 & 42.92±3.21 & 37.80±2.62 & 12.38±1.27 & 38.12±2.80\\
+Ours & 94.20±0.00 & 83.53±0.00 & 94.20±0.00 & 91.20±0.00 & 77.38±0.00 & 91.20±0.00 & 87.42±0.09 & 69.37±0.13 & 87.42±0.09\\
+\midrule
+\multicolumn{10}{l}{\textbf{Caltech101-20}}\\
+BSV & 39.71±3.14 & 53.04±1.05 & 68.77±1.13 & 36.86±3.84 & 49.04±1.68 & 65.32±1.46 & 33.01±2.75 & 43.96±1.06 & 61.05±1.11\\
+HCP-IMSC & 46.44±2.21 & 50.38±0.99 & 66.76±0.59 & 42.66±1.82 & 50.97±0.96 & 67.07±0.92 & 41.13±1.48 & 50.50±0.66 & 66.42±0.69\\
+SCSL & 43.84±1.66 & 57.30±0.68 & 75.50±0.61 & 43.39±1.83 & 55.83±0.57 & 72.78±0.84 & 45.05±1.64 & 52.81±0.73 & 70.04±0.77\\
+UOMVSC & 44.98±0.01 & 60.17±0.00 & 75.68±0.07 & 41.79±0.00 & 57.48±0.01 & 72.63±0.00 & 38.57±0.00 & 53.79±0.00 & 68.57±0.02\\
+EMKMC & 30.87±0.00 & 32.64±0.00 & 56.12±0.00 & 28.57±0.00 & 31.47±0.00 & 54.01±0.00 & 27.50±0.00 & 31.02±0.00 & 53.45±0.00\\
+FastMICE & 34.27±2.02 & 59.32±0.86 & 75.24±0.57 & 33.50±1.42 & 57.23±0.31 & 73.25±0.52 & 34.50±1.22 & 53.34±0.23 & 70.26±0.84\\
+FDAGF & 41.22±2.46 & 49.23±0.07 & 67.25±2.61 & 43.12±2.56 & 50.15±0.00 & 69.36±1.96 & 40.49±3.72 & 48.13±0.02 & 66..20±2.84\\
+MVSC-HFD & 51.09±3.17 & 45.63±1.94 & 64.69±1.79 & 48.01±2.53 & 42.81±1.58 & 63.10±1.81 & 41.94±3.88 & 38.25±1.61 & 58.18±2.33\\
+Ours & 55.23±1.99 & 59.81±0.64 & 76.34±0.44 & 55.34±2.42 & 57.27±0.60 & 73.34±0.42 & 51.53±1.99 & 55.91±0.45 & 73.72±0.42\\
+\midrule
+\multicolumn{10}{l}{\textbf{BDGP}}\\
+BSV & 36.22±0.85 & 21.40±0.92 & 38.02±0.92 & 32.88±0.66 & 16.76±0.71 & 33.82±0.69 & 31.42±0.69 & 14.77±0.75 & 32.69±0.71\\
+HCP-IMSC & 34.28±0.36 & 12.76±0.02 & 36.38±0.01 & 32.44±0.20 & 12.37±0.04 & 35.35±0.01 & 33.25±0.04 & 11.72±0.02 & 34.75±0.02\\
+SCSL & 29.08±0.89 & 9.19±2.69 & 30.28±0.11 & 30.89±1.96 & 6.72±1.94 & 31.29±1.96 & 29.69±1.88 & 4.71±2.54 & 30.09±1.88\\
+UOMVSC & 38.97±0.03 & 15.56±0.00 & 41.69±0.01 & 36.34±0.00 & 14.24±0.01 & 39.36±0.04 & 33.29±0.00 & 13.97±0.00 & 35.16±0.00\\
+EMKMC & 31.46±0.00 & 8.34±0.00 & 32.76±0.00 & 31.05±0.00 & 6.77±0.00 & 31.34±0.00 & 28.53±0.00 & 6.78±0.00 & 29.21±0.00\\
+FastMICE & 35.05±0.00 & 12.78±0.00 & 33.27±0.00 & 34.05±0.00 & 12.18±0.00 & 32.16±0.00 & 33.14±0.00 & 11.66±0.00 & 31.37±0.00\\
+FDAGF & 48.65±3.61 & 25.65±5.05 & 49.18±2.98 & 46.38±2.41 & 25.15±4.64 & 48.71±2.28 & 43.04±3.52 & 22.12±3.17 & 42.68±0.94\\
+MVSC-HFD & 39.06±1.06 & 13.37±0.83 & 39.27±0.87 & 34.89±2.78 & 9.77±1.43 & 35.47±2.91 & 32.89±2.55 & 8.26±0.77 & 33.71±2.17\\
+Ours & 50.57±0.05 & 26.43±0.09 & 50.83±0.04 & 48.52±0.05 & 25.22±0.13 & 49.06±0.05 & 46.80±0.01 & 22.36±0.01 & 47.32±0.00\\
+\bottomrule
+\end{tabular}}
+\end{table*}
+
+\begin{table*}[!htbp]
+\centering
+\caption{数据集上的聚类结果（CCV、Animal、MNIST）}
+\label{tab:r2}
+\footnotesize
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lccccccccc}
+\toprule
+\multirow{2}{*}{方法} & \multicolumn{3}{c}{30\%} & \multicolumn{3}{c}{50\%} & \multicolumn{3}{c}{70\%}\\
+\cmidrule(lr){2-4}\cmidrule(lr){5-7}\cmidrule(lr){8-10}
+ & ACC & NMI & PUR & ACC & NMI & PUR & ACC & NMI & PUR\\
+\midrule
+\multicolumn{10}{l}{\textbf{CCV}}\\
+BSV & 19.26±0.06 & 9.86±0.05 & 17.40±0.08 & 18.35±0.05 & 13.90±0.03 & 20.56±0.04 & 17.38±0.04 & 12.88±0.02 & 19.35±0.03\\
+HCP-IMSC & 10.78±0.07 & 10.76±0.11 & 10.67±0.09 & 10.03±0.09 & 9.91±0.15 & 10.15±0.05 & 9.42±0.07 & 9.13±0.07 & 9.95±0.15\\
+SCSL & N/A & N/A & N/A & N/A & N/A & N/A & N/A & N/A & N/A\\
+UOMVSC & 10.91±0.01 & 10.89±0.04 & 10.80±0.04 & 10.21±0.00 & 10.86±0.01 & 9.85±0.00 & 9.45±0.01 & 9.79±0.02 & 9.21±0.02\\
+EMKMC & 11.25±0.00 & 5.77±0.00 & 15.46±0.00 & 10.84±0.00 & 5.73±0.00 & 15.23±0.00 & 10.44±0.00 & 2.98±0.00 & 14.35±0.00\\
+FastMICE & 20.12±0.23 & 8.23±0.09 & 21.37±0.08 & 19.23±0.15 & 7.34±0.07 & 20.41±0.07 & 15.23±0.03 & 4.25±0.17 & 18.23±0.07\\
+FDAGF & 10.50±1.03 & 5.97±0.03 & 19.80±3.65 & 10.12±3.41 & 5.56±0.05 & 19.18±3.36 & 9.45±2.15 & 5.16±0.06 & 18.72±2.78\\
+MVSC-HFD & 20.58±0.00 & 14.41±0.00 & 23.40±0.00 & 18.74±0.00 & 12.89±0.00 & 21.79±0.00 & 16.67±0.00 & 11.13±0.04 & 19.43±0.00\\
+Ours & 23.25±0.17 & 16.58±0.04 & 25.96±0.05 & 21.63±0.05 & 15.48±0.04 & 25.09±0.05 & 18.25±0.05 & 13.82±0.07 & 22.02±0.08\\
+\midrule
+\multicolumn{10}{l}{\textbf{Animal}}\\
+BSV & 15.32±0.08 & 10.11±0.04 & 16.38±0.12 & 14.69±0.07 & 9.28±0.05 & 15.55±0.03 & 13.58±0.09 & 7.95±0.09 & 14.68±0.03\\
+HCP-IMSC & N/A & N/A & N/A & N/A & N/A & N/A & N/A & N/A & N/A\\
+SCSL & N/A & N/A & N/A & N/A & N/A & N/A & N/A & N/A & N/A\\
+UOMVSC & 13.45±1.79 & 11.56±3.64 & 17.78±1.36 & 12.13±2.13 & 10.45±2.79 & 16.42±1.63 & 10.67±2.31 & 9.37±1.56 & 14.41±3.14\\
+EMKMC & 11.45±0.00 & 6.88±0.00 & 11.32±0.00 & 10.43±0.00 & 6.82±0.00 & 10.29±0.00 & 11.14±0.00 & 5.85±0.00 & 11.28±0.00\\
+FastMICE & 9.08±0.00 & 8.18±0.00 & 11.23±0.00 & 9.18±0.00 & 8.17±0.00 & 11.34±0.00 & 8.87±0.00 & 7.58±0.00 & 10.93±0.00\\
+FDAGF & 15.71±0.14 & 9.15±0.25 & 16.55±0.47 & 13.67±0.31 & 7.11±0.14 & 15.11±0.25 & 12.52±0.65 & 6.44±0.23 & 14.51±0.26\\
+MVSC-HFD & 17.60±0.22 & 13.19±0.18 & 20.52±0.10 & 16.13±0.25 & 11.85±0.20 & 19.59±0.13 & 16.15±0.45 & 11.09±0.46 & 19.22±0.57\\
+Ours & 17.30±0.00 & 12.65±0.18 & 20.56±0.19 & 16.79±0.07 & 11.59±0.02 & 19.85±0.04 & 16.46±0.01 & 11.21±0.01 & 19.38±0.02\\
+\midrule
+\multicolumn{10}{l}{\textbf{MNIST}}\\
+BSV & 75.88±0.49 & 74.67±0.19 & 78.58±0.33 & 66.49±0.69 & 65.39±0.27 & 69.45±0.49 & 60.69±0.52 & 58.93±0.22 & 62.66±0.38\\
+HCP-IMSC & N/A & N/A & N/A & N/A & N/A & N/A & N/A & N/A & N/A\\
+SCSL & N/A & N/A & N/A & N/A & N/A & N/A & N/A & N/A & N/A\\
+UOMVSC & N/A & N/A & N/A & N/A & N/A & N/A & N/A & N/A & N/A\\
+EMKMC & 71.21±0.30 & 70.88±0.22 & 72.32±0.43 & 70.43±0.23 & 70.82±0.43 & 71.29±0.20 & 70.14±0.00 & 70.25±0.25 & 71.18±0.30\\
+FastMICE & 97.45±0.00 & 96.08±0.00 & 97.89±0.00 & 97.53±0.01 & 95.52±0.00 & 97.68±0.00 & 97.24±0.01 & 95.05±0.00 & 96.89±0.01\\
+FDAGF & 98.64±0.15 & 96.12±0.47 & 97.08±0.95 & 98.23±0.21 & 95.89±0.11 & 97.10±0.23 & 98.05±0.36 & 95.01±0.24 & 96.85±0.34\\
+MVSC-HFD & 75.88±4.86 & 74.67±1.92 & 78.58±3.34 & 66.50±6.99 & 65.39±2.77 & 69.45±4.88 & 60.69±5.21 & 58.93±2.19 & 62.66±3.76\\
+Ours & 98.70±0.00 & 96.27±0.00 & 98.42±0.00 & 98.59±0.00 & 96.59±0.00 & 98.42±0.00 & 98.36±0.00 & 95.16±0.00 & 98.32±0.00\\
+\bottomrule
+\end{tabular}}
+\end{table*}
+
+\subsection{时间比较}
+\label{sec:time}
+
+我们给出了各对比方法与 MCAHC 在不同数据集上的运行时间结果，如图 \ref{fig:time} 所示。需要注意的是，该图纵轴采用对数刻度表示运行时间，以便更直观地比较不同方法的效率。图中显示，在大多数多视图数据集上，MCAHC 的运行时间短于大多数对比方法。对于因内存不足而无法得到结果的情况，图中相应的直方图柱保持空白。因此，MCAHC 不仅在各种数据集上提供更优的聚类结果，而且保持较高的计算效率。
+
+\begin{figure*}[!htbp]
+\centering
+\includegraphics[width=0.95\textwidth]{fig2}
+\caption{不同数据集上的运行时间。}
+\label{fig:time}
+\end{figure*}
+
+\subsection{消融研究}
+\label{sec:ablation}
+
+为评估超图（hypergraph, HG）模块的贡献，我们比较了两个变体：w/o HG，即移除 HG、仅保留点—锚点二部图；以及 HG，即我们提出的锚点引导超图，通过围绕共享锚点形成超边来建模样本间的高阶关系。在不同数据集和不同缺失视图比例上的实验表明，HG 在 ACC/NMI/PUR 指标上始终优于基线方法。这些结果表明，超边通过将连接到同一锚点的样本联合起来，更好地保留了聚类结构，同时抑制了跨视图不平衡与噪声，从而获得更鲁棒、更具泛化能力的聚类（见表 \ref{tab:abl}）。
+
+\begin{table*}[!htbp]
+\centering
+\caption{超图消融结果}
+\label{tab:abl}
+\footnotesize
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{cc|ccc|ccc|ccc|ccc|ccc|ccc}
+\toprule
+\multirow{2}{*}{消融} & \multirow{2}{*}{缺失率} & \multicolumn{3}{c|}{NGs} & \multicolumn{3}{c|}{Caltech101-20} & \multicolumn{3}{c|}{BDGP} & \multicolumn{3}{c|}{CCV} & \multicolumn{3}{c|}{Animal} & \multicolumn{3}{c}{MNIST}\\
+\cmidrule(lr){3-5}\cmidrule(lr){6-8}\cmidrule(lr){9-11}\cmidrule(lr){12-14}\cmidrule(lr){15-17}\cmidrule(lr){18-20}
+ & & ACC & NMI & PUR & ACC & NMI & PUR & ACC & NMI & PUR & ACC & NMI & PUR & ACC & NMI & PUR & ACC & NMI & PUR\\
+\midrule
+w/o HG & 30\% & 90.80 & 77.44 & 90.80 & 51.26 & 53.48 & 71.22 & 48.26 & 24.32 & 48.20 & 21.71 & 16.17 & 24.14 & 15.65 & 11.62 & 18.31 & 98.33 & 95.43 & 97.89\\
+w/ HG & & 94.20 & 83.53 & 94.20 & 55.23 & 58.51 & 76.34 & 50.57 & 26.43 & 50.83 & 23.25 & 16.58 & 25.96 & 17.30 & 12.65 & 20.56 & 98.60 & 95.87 & 98.32\\
+\midrule
+w/o HG & 50\% & 89.40 & 73.33 & 89.40 & 52.01 & 50.38 & 69.21 & 44.31 & 22.68 & 45.31 & 18.35 & 13.82 & 21.90 & 14.83 & 10.80 & 17.61 & 98.21 & 95.24 & 97.89\\
+w/ HG & & 91.20 & 77.38 & 91.20 & 55.34 & 56.07 & 73.34 & 48.52 & 25.22 & 49.06 & 21.63 & 15.48 & 25.09 & 16.79 & 11.59 & 19.85 & 98.49 & 95.59 & 98.32\\
+\midrule
+w/o HG & 70\% & 83.60 & 62.93 & 83.60 & 47.56 & 50.12 & 70.23 & 42.98 & 18.77 & 43.23 & 18.08 & 13.16 & 21.35 & 15.35 & 10.61 & 16.93 & 98.12 & 94.95 & 97.89\\
+w/ HG & & 87.42 & 69.37 & 87.42 & 51.53 & 53.91 & 73.72 & 46.80 & 21.36 & 47.32 & 18.25 & 13.82 & 22.02 & 16.46 & 11.21 & 19.38 & 98.36 & 95.16 & 98.32\\
+\bottomrule
+\end{tabular}}
+\end{table*}
+
+\subsection{收敛性}
+\label{sec:conv}
+
+在迭代过程中，我们绘制了目标函数值的变化曲线。如图 \ref{fig:conv} 所示，目标函数值随迭代次数增加单调下降，通常在若干次迭代后收敛。此外，我们观察到该算法表现出快速收敛特性，通常在 20 次迭代内即可达到稳定状态。这些发现无疑验证了 MCAHC 的收敛性。
+
+\begin{figure*}[!htbp]
+\centering
+\includegraphics[width=0.95\textwidth]{fig3}
+\caption{不同数据集上的目标函数值。(a) NGs；(b) Caltech101-20；(c) BDGP；(d) CCV。}
+\label{fig:conv}
+\end{figure*}
+
+\subsection{参数敏感性}
+\label{sec:param}
+
+MCAHC 包含两个超参数 $\lambda_1$ 和 $\lambda_2$，分别控制超图惩罚项和缺失性惩罚项。本小节在 50\% 缺失率下通过网格搜索研究这些参数的影响。具体而言，我们设定 $\lambda_1$ 的范围为 $10^{-5},10^{-2},\ldots,10^{0}$，$\lambda_2$ 的范围为 $10^{-4},10^{-2},\ldots,10^{1}$。我们记录了 MCAHC 在不同参数组合下的聚类性能，如图 \ref{fig:param} 所示。该图表明，$\lambda_1$ 和 $\lambda_2$ 的最优值分别位于 $10^{-5}$ 至 $10^{-2}$ 和 $10^{-5}$ 至 $10^{-1}$ 的范围内。这一现象表明，我们所提出的 MCAHC 在较宽的参数范围内表现出稳定的性能，从经验上验证了其效率与鲁棒性。
+
+\begin{figure*}[!htbp]
+\centering
+\includegraphics[width=0.95\textwidth]{fig4}
+\caption{不同数据集上不同参数组合下的 ACC。(a) NGs；(b) Caltech101-20；(c) BDGP；(d) CCV。}
+\label{fig:param}
+\end{figure*}
+
+\section{结论}
+\label{sec:concl}
+
+我们提出了 MCAHC，一种用于不完备多视图聚类的缺失感知共识锚点引导超图框架。通过引入锚点引导超图，MCAHC 捕捉高阶的锚点—样本组交互作用。同时，它在样本级和视图级都引入重加权机制，以显式缓解视图不平衡与缺失问题，并抑制缺失数据对锚点选择的影响。超图拉普拉斯正则项进一步在不牺牲锚点带来的可扩展性的前提下增强了跨视图结构一致性。在多个数据集和不同缺失率上的大量实验表明，MCAHC 取得了稳定的性能提升，并表现出对噪声的强鲁棒性。
+
+\section*{伦理声明}
+\addcontentsline{toc}{section}{伦理声明}
+
+本文不涉及任何潜在伦理问题。
+
+\section*{可复现性声明}
+\addcontentsline{toc}{section}{可复现性声明}
+
+我们已提交代码与数据集，以方便复现我们的结果。
+
+\section{参考文献}
+\label{sec:refs}
+
+\begin{thebibliography}{30}
+\bibitem{ref1} A. Beck and M. Teboulle. A fast iterative shrinkage-thresholding algorithm for linear inverse problems. \emph{SIAM Journal on Imaging Sciences}, 2(1):183--202, 2009.
+
+\bibitem{ref2} G. Chao, Y. Jiang, and D. Chu. Incomplete contrastive multi-view clustering with high-confidence guiding. In \emph{The AAAI Conference on Artificial Intelligence}, 2024.
+
+\bibitem{ref3} J. Chen, H. Xu, J. Xue, Q. Gao, C. Deng, and Z. Lv. Incomplete multi-view clustering based on hypergraph. \emph{Information Fusion}, 117:102804, 2025.
+
+\bibitem{ref4} Y. Chen, X. Zhao, Z. Zhang, Y. Liu, J. Su, and Y. Zhou. Tensor learning meets dynamic anchor learning: From complete to incomplete multiview clustering. \emph{IEEE Transactions on Neural Networks and Learning Systems}, 35(11):15332--15345, 2024.
+
+\bibitem{ref5} X. Han, F. Zhou, Z. Ren, X. Wang, and X. You. View-specific anchors coupled tensorial bipartite graph learning for incomplete multi-view clustering. \emph{Information Sciences}, 664:120335, 2024.
+
+\bibitem{ref6} W.-J. He, Z. Zhang, and X. Zhu. Dual-correlation-guided anchor learning for scalable incomplete multi-view clustering. \emph{IEEE Transactions on Neural Networks and Learning Systems}, 36(9):17336--17349, 2025.
+
+\bibitem{ref7} D. Huang, C.-D. Wang, and J.-H. Lai. Fast multi-view clustering via ensembles: Towards scalability, superiority, and simplicity. \emph{IEEE Transactions on Knowledge and Data Engineering}, 35(11):11388--11402, 2023.
+
+\bibitem{ref8} Z. Li, C. Tang, X. Zheng, X. Liu, W. Zhang, and E. Zhu. High-order correlation preserved incomplete multi-view subspace clustering. \emph{IEEE Transactions on Image Processing}, 31:2067--2080, 2022.
+
+\bibitem{ref9} Y. Lin, Y. Gou, Z. Liu, B. Li, J. Lv, and X. Peng. Completer: Incomplete multi-view clustering via contrastive prediction. In \emph{Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition}, pp. 11169--11178, 2021.
+
+\bibitem{ref10} S. Liu, S. Wang, P. Zhang, K. Xu, X. Liu, C. Zhang, and F. Gao. Efficient one-pass multi-view subspace clustering with consensus anchors. \emph{Proceedings of the AAAI Conference on Artificial Intelligence}, 36(7):7576--7584, 2022.
+
+\bibitem{ref11} S. Liu, K. Liang, Z. Dong, S. Wang, X. Yang, S. Zhou, E. Zhu, and X. Liu. Learn from view correlation: An anchor enhancement strategy for multi-view clustering. In \emph{Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition}, pp. 26151--26161, 2024a.
+
+\bibitem{ref12} S. Liu, Q. Liao, S. Wang, X. Liu, and E. Zhu. Robust and consistent anchor graph learning for multi-view clustering. \emph{IEEE Transactions on Knowledge and Data Engineering}, 36(8):4207--4219, 2024b.
+
+\bibitem{ref13} S. Liu, J. Zhang, Y. Wen, X. Yang, S. Wang, Y. Zhang, E. Zhu, C. Tang, L. Zhao, and X. Liu. Sample-level cross-view similarity learning for incomplete multi-view clustering. In \emph{Proceedings of the AAAI Conference on Artificial Intelligence}, 2024c.
+
+\bibitem{ref14} J. Mei, X. Li, and Y. Mo. Dual semi-supervised hypergraph regular multi-view nmf with anchor graph embedding. \emph{Knowledge-Based Systems}, 305:112662, 2024.
+
+\bibitem{ref15} A. Y. Ng, M. I. Jordan, and Y. Weiss. On spectral clustering: Analysis and an algorithm. In \emph{Proceedings of the Neural Information Processing Systems: Natural and Synthetic}, pp. 849--856, 2001.
+
+\bibitem{ref16} Q. Ou, S. Wang, P. Zhang, S. Zhou, and E. Zhu. Anchor-based multi-view subspace clustering with hierarchical feature descent. \emph{Information Fusion}, 106:102225, 2024.
+
+\bibitem{ref17} Y. Qin, G. Feng, and X. Zhang. Fast incomplete multi-view clustering by flexible anchor learning. In \emph{International Conference on Machine Learning}, 2025.
+
+\bibitem{ref18} M. Sun, P. Zhang, S. Wang, S. Zhou, W. Tu, X. Liu, E. Zhu, and C. Wang. Scalable multi-view subspace clustering with unified anchors. In \emph{Proceedings of ACM International Conference on Multimedia}, pp. 3528--3536, 2021.
+
+\bibitem{ref19} C. Tang, Z. Li, J. Wang, X. Liu, W. Zhang, and E. Zhu. Unified one-step multi-view spectral clustering. \emph{IEEE Transactions on Knowledge and Data Engineering}, 35(6):6449--6460, 2023.
+
+\bibitem{ref20} S. Wang, X. Liu, L. Liu, W. Tu, X. Zhu, J. Liu, S. Zhou, and E. Zhu. Highly-efficient incomplete large scale multiview clustering with consensus bipartite graph. In \emph{Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition}, pp. 9766--9775, 2022a.
+
+\bibitem{ref21} S. Wang, X. Liu, X. Zhu, P. Zhang, Y. Zhang, F. Gao, and E. Zhu. Fast parameter-free multi-view subspace clustering with consensus anchor guidance. \emph{IEEE Transactions on Image Processing}, 31:556--568, 2022b.
+
+\bibitem{ref22} J. Wen, Z. Zhang, L. Fei, B. Zhang, Y. Xu, Z. Zhang, and J. Li. A survey on incomplete multiview clustering. \emph{IEEE Transactions on Systems, Man, and Cybernetics: Systems}, 53(2):1136--1149, 2023.
+
+\bibitem{ref23} J. Wen, S. Deng, W. Wong, G. Chao, C. Huang, L. Fei, and Y. Xu. Diffusion-based missing-view generation with the application on incomplete multi-view clustering. In \emph{International Conference on Machine Learning}, 2024.
+
+\bibitem{ref24} G. Xu, J. Wen, C. Liu, B. Hu, Y. Liu, L. Fei, and W. Wang. Deep variational incomplete multi-view clustering: Exploring shared clustering structures. In \emph{The AAAI Conference on Artificial Intelligence}, pp. 16147--16155, 2024.
+
+\bibitem{ref25} B. Yang, X. Zhang, Z. Li, F. Nie, and F. Wang. Efficient multi-view k-means clustering with multiple anchor graphs. \emph{IEEE Transactions on Knowledge and Data Engineering}, 35(7):6887--6900, 2023.
+
+\bibitem{ref26} S. Yu, Z. Dong, S. Wang, S. Liu, K. Liang, X. Liu, Y. Liu, and Y. Zhang. From spectrum-free towards baseline-view-free: Double-track proximity driven multi-view clustering. In \emph{Forty-second International Conference on Machine Learning}, 2025a.
+
+\bibitem{ref27} S. Yu, Z. Dong, S. Wang, P. Zhang, Y. Zhang, X. Liu, N. Guan, T. Li, and Y. Cheung. Simple yet effective incomplete multi-view clustering: Similarity-level imputation and intra-view hybrid-group prototype construction. In \emph{The Thirteenth International Conference on Learning Representations}, 2025b.
+
+\bibitem{ref28} C. Zhang, X. Jia, Z. Li, C. Chen, and H. Li. Learning cluster-wise anchors for multi-view clustering. \emph{Proceedings of the AAAI Conference on Artificial Intelligence}, 38(15):16696--16704, 2024.
+
+\bibitem{ref29} H. Zhang, W. Guo, R. Liu, Q. Yang, X. Xiao, J. Li, G. Lei, and G. Chen. Anchor-aware representation learning for multi-view clustering. \emph{Neurocomputing}, 656:131441, 2025.
+
+\bibitem{ref30} P. Zhang, S. Wang, L. Li, C. Zhang, X. Liu, E. Zhu, Z. Liu, L. Zhou, and L. Luo. Let the data choose: flexible and diverse anchor graph fusion for scalable multi-view clustering. In \emph{The AAAI Conference on Artificial Intelligence}, 2023.
+\end{thebibliography}
+
+\appendix
+
+\section{大语言模型使用说明}
+\label{sec:llm}
+
+我们使用大语言模型进行语言编辑，包括拼写与语法检查。
+
+\section{符号汇总}
+\label{sec:symbols}
+
+\begin{itemize}
+  \item $v$：视图的数量；
+  \item $n$：样本的数量；
+  \item $k$：簇的数量；
+  \item $m$：锚点的数量；
+  \item $d_p$：视图 $p$ 上的特征维度；
+  \item $l$：共识子空间的维度；
+  \item $X_p$：视图 $p$ 上的数据矩阵，$d_p\times n$；
+  \item $W_p$：视图 $p$ 到共识空间的投影矩阵，$d_p\times l$；
+  \item $A$：共识锚点矩阵，$l\times m$；
+  \item $Z$：锚点图，$m\times n$；
+  \item $z_i$：$Z$ 的第 $i$ 列，$m\times 1$；
+  \item $\beta_p$：视图权重向量；
+  \item $s_p(i)$：样本 $i$ 在视图 $p$ 中被观测（1）或缺失（0）的指示变量；
+  \item $S_p$：视图 $p$ 上的对角观测掩码，$n\times n$；
+  \item $q_i$：样本 $i$ 的缺失率；
+  \item $Q$：对角矩阵 $\mathrm{Diag}(q_i)$，$n\times n$；
+  \item $m_i$：样本权重，例如 $m_i = e^{-\gamma q_i}$；
+  \item $M$：对角矩阵 $\mathrm{Diag}(m_i)$，$n\times n$；
+  \item $\gamma$：控制缺失惩罚的衰减系数；
+  \item $H$：超图关联矩阵，$(n+m)\times m$；
+  \item $D_v,\ D_e$：顶点度与超边度对角矩阵；
+  \item $L_H$：归一化的超图拉普拉斯，$(n+m)\times(n+m)$；
+  \item $Z_s$：共识空间中的样本嵌入，$l\times n$；
+  \item $Z_{\mathrm{aug}}$：样本与锚点的联合嵌入，$l\times(n+m)$；
+  \item $\lambda_1,\ \lambda_2$：两个正则项的系数。
+\end{itemize}
+
+\section{优化的详细推导}
+\label{sec:deriv}
+
+在常数 $\lambda_1,\lambda_2\ge 0$ 下，问题为
+\begin{equation}
+\label{eq:c12}
+\resizebox{0.94\linewidth}{!}{\(\displaystyle
+\min_{\{W_p\},A,Z,\beta}\ \sum_{p=1}^{v}\beta_p^2\big\|\big(W_p^{\top}X_p - AZ\big)S_pM^{1/2}\big\|_F^2 + \lambda_1\mathrm{Tr}\big(Z_{\mathrm{aug}}L_HZ_{\mathrm{aug}}^{\top}\big) + \lambda_2\big\|ZQ^{1/2}\big\|_F^2.\)}
+\end{equation}
+
+\subsection{$W_p$ 的更新}
+
+当固定与 $W_p$ 无关的所有其他变量时，更新 $W_p$ 的子问题为
+\begin{equation*}
+\min_{W_p^{\top}W_p=I}\ \big\|\big(W_p^{\top}X_p - AZ\big)S_pM^{1/2}\big\|_F^2.
+\end{equation*}
+对固定的 $p$，定义残差 $E_p = (W_p^{\top}X_p - AZ)S_pM^{1/2}$。利用迹的性质以及 $S_p^2 = S_p$、$M^{1/2}M^{1/2} = M$，有
+\begin{equation*}
+\resizebox{0.94\linewidth}{!}{\(\displaystyle\begin{aligned}
+\|E_p\|_F^2 &= \mathrm{Tr}\big(W_p^{\top}X_pS_pMX_p^{\top}W_p\big) + \mathrm{Tr}\big(AZS_pMZ^{\top}A^{\top}\big)\\
+&\quad - 2\,\mathrm{Tr}\big(W_p^{\top}X_pS_pMZ^{\top}A^{\top}\big).
+\end{aligned}\)}
+\end{equation*}
+对固定的 $A,Z$，第二项关于 $W_p$ 为常数，因此最小化 $\|E_p\|_F^2$ 等价于
+\begin{equation*}
+\max_{W_p^{\top}W_p = I}\ \mathrm{Tr}\big(W_p^{\top}G_p\big),\qquad G_p = X_pS_pMZ^{\top}A^{\top}.
+\end{equation*}
+设其紧 SVD 为 $G_p = U_p\Sigma_pV_p^{\top}$，由正交 Procrustes 问题的解得 $W_p^{\star} = U_pV_p^{\top}$。
+
+\subsection{$A$ 的更新}
+
+固定 $\{W_p\}$、$Z$ 和 $\beta$ 时，更新 $A$ 的子问题为
+\begin{equation*}
+\min_{A^{\top}A = I}\ \sum_{p=1}^{v}\beta_p^2\big\|\big(W_p^{\top}X_p - AZ\big)S_pM^{1/2}\big\|_F^2.
+\end{equation*}
+由前文的展开，对每个 $p$ 有
+\begin{equation*}
+\resizebox{0.94\linewidth}{!}{\(\displaystyle
+\|E_p\|_F^2 = \mathrm{Tr}\big(W_p^{\top}X_pS_pMX_p^{\top}W_p\big) + \mathrm{Tr}\big(AZS_pMZ^{\top}A^{\top}\big) - 2\,\mathrm{Tr}\big(W_p^{\top}X_pS_pMZ^{\top}A^{\top}\big).\)}
+\end{equation*}
+对第二项，利用迹的循环性质与正交约束 $A^{\top}A = I$，得
+\begin{equation*}
+\resizebox{0.94\linewidth}{!}{\(\displaystyle
+\mathrm{Tr}\big(AZS_pMZ^{\top}A^{\top}\big) = \mathrm{Tr}\big(A^{\top}AZS_pMZ^{\top}\big) = \mathrm{Tr}\big(ZS_pMZ^{\top}\big),\)}
+\end{equation*}
+该项关于 $A$ 为常数。因此，丢弃与 $A$ 无关的项后，优化化为
+\begin{equation*}
+\resizebox{0.94\linewidth}{!}{\(\displaystyle
+\max_{A^{\top}A = I}\ \mathrm{Tr}\big(A^{\top}P\big),\qquad P = \sum_{p=1}^{v}\beta_p^2 W_p^{\top}X_pS_pMZ^{\top}.\)}
+\end{equation*}
+尽管增广表示包含 $A$，拉普拉斯二次型 $\lambda_1\mathrm{Tr}(Z_{\mathrm{aug}}L_HZ_{\mathrm{aug}}^{\top})$ 实际上关于 $A$ 不变。将 $Z_{\mathrm{aug}} = [AZ,\ A]$ 按样本与锚点分块 $L_H = \begin{bmatrix}L_{dd} & L_{da}\\ L_{ad} & L_{aa}\end{bmatrix}$，展开迹得
+\begin{equation}
+\label{eq:c13}
+\resizebox{0.94\linewidth}{!}{\(\displaystyle
+\mathrm{Tr}\big(Z_{\mathrm{aug}}L_HZ_{\mathrm{aug}}^{\top}\big) = \mathrm{Tr}\big(AZL_{dd}Z^{\top}A^{\top}\big) + 2\,\mathrm{Tr}\big(AZL_{da}A^{\top}\big) + \mathrm{Tr}\big(AL_{aa}A^{\top}\big).\)}
+\end{equation}
+由于 $A$ 列正交（$A^{\top}A = I$），施加到上式每一项可得 $\mathrm{Tr}(Z_{\mathrm{aug}}L_HZ_{\mathrm{aug}}^{\top})$ 中不含 $A$，因此 $\frac{\partial}{\partial A}\mathrm{Tr}(Z_{\mathrm{aug}}L_HZ_{\mathrm{aug}}^{\top}) = 0$。同理，$\lambda_2\|ZQ^{1/2}\|_F^2$ 项因不含 $A$ 而与 $A$ 无关。设 $P = U\Sigma V^{\top}$ 为其 SVD，则最优解为 $A^{\star} = UV^{\top}$。
+
+\subsection{$Z$ 的更新}
+
+固定 $\{W_p\}$、$A$ 和 $\beta_p$ 时，$Z$ 子问题是带单纯形约束的凸二次问题。通过相同的展开收集数据项中依赖于 $Z$ 的部分，得
+\begin{equation*}
+\resizebox{0.94\linewidth}{!}{\(\displaystyle
+\sum_{p=1}^{v}\beta_p^2\|E_p\|_F^2 = \mathrm{Tr}\big(ZCZ^{\top}\big) - 2\,\mathrm{Tr}\big(Z^{\top}A^{\top}B\big) + \mathrm{const},\)}
+\end{equation*}
+其中 $C = \sum_{p=1}^{v}\beta_p^2 S_pM$，$B = \sum_{p=1}^{v}\beta_p^2 W_p^{\top}X_pS_pM$。这里使用了 $\mathrm{Tr}(AZS_pMZ^{\top}A^{\top}) = \mathrm{Tr}(ZS_pMZ^{\top})$（由 $A^{\top}A = I$）以及 $-2\sum_p\beta_p^2\mathrm{Tr}(W_p^{\top}X_pS_pMZ^{\top}A^{\top}) = -2\,\mathrm{Tr}(Z^{\top}A^{\top}B)$。对拉普拉斯项，由 $Z_{\mathrm{aug}} = [AZ,\ A]$ 及 $L_H = \begin{bmatrix}L_{dd} & L_{da}\\ L_{ad} & L_{aa}\end{bmatrix}$，得分块迹展开
+\begin{equation*}
+\resizebox{0.94\linewidth}{!}{\(\displaystyle
+\mathrm{Tr}\big(Z_{\mathrm{aug}}L_HZ_{\mathrm{aug}}^{\top}\big) = \mathrm{Tr}\big(AZL_{dd}Z^{\top}A^{\top}\big) + 2\,\mathrm{Tr}\big(AZL_{da}A^{\top}\big) + \mathrm{Tr}\big(AL_{aa}A^{\top}\big),\)}
+\end{equation*}
+故依赖于 $Z$ 的贡献为 $\lambda_1\big(\mathrm{Tr}(ZL_{dd}Z^{\top}) + 2\,\mathrm{Tr}(ZL_{da})\big)$。缺失率正则项满足 $\|ZQ^{1/2}\|_F^2 = \mathrm{Tr}(ZQZ^{\top})$。合并各项并丢弃常数后得
+\begin{equation}
+\label{eq:c14}
+\resizebox{0.94\linewidth}{!}{\(\displaystyle
+f(Z) = \mathrm{Tr}\big(ZKZ^{\top}\big) - 2\,\mathrm{Tr}\big(Z^{\top}J\big),\qquad K = C + \lambda_1 L_{dd} + \lambda_2 Q,\qquad J = A^{\top}B - \lambda_1 L_{ad},\)}
+\end{equation}
+其中由于 $C, L_{dd}, Q \succeq 0$，有 $K \succeq 0$。梯度与全局 Lipschitz 常数为
+\begin{equation*}
+\nabla f(Z) = 2ZK - 2J,\qquad L \ge 2\lambda_{\max}(K).
+\end{equation*}
+投影 FISTA 方案如下：初始化 $t_0 = 1$ 且 $Z^{(0)} = Z^{(-1)}$，然后对 $k = 0,1,2,\ldots$，
+\begin{equation*}
+\resizebox{0.94\linewidth}{!}{\(\displaystyle
+t_{k+1} = \frac{1+\sqrt{1+4t_k^2}}{2},\quad Y^{(k)} = Z^{(k)} + \frac{t_k-1}{t_{k+1}}\big(Z^{(k)}-Z^{(k-1)}\big),\quad \widetilde{Z} = Y^{(k)} - \frac{1}{L}\big(2Y^{(k)}K - 2J\big),\)}
+\end{equation*}
+\begin{equation*}
+\resizebox{0.94\linewidth}{!}{\(\displaystyle
+Z_{:,j}^{(k+1)} = \Pi_{\Delta}\big(\widetilde{Z}_{:,j}\big),\quad j = 1,\ldots,n,\qquad \Delta = \{z\in\mathbb{R}^m \mid z\ge 0,\ \mathbf{1}^{\top}z = 1\},\)}
+\end{equation*}
+其中到概率单纯形 $\Delta$ 的欧氏投影 $\Pi_{\Delta}$ 通过排序逐列计算：令 $\widetilde{Z}_{:,j}$ 的降序排列为 $\mu_1 \ge \mu_2 \ge \cdots \ge \mu_m$，取 $\rho = \max\big\{k : \mu_k + \frac{1}{k}\big(1 - \sum_{i=1}^{k}\mu_i\big) > 0\big\}$，则 $\theta = \frac{1}{\rho}\big(1 - \sum_{i=1}^{\rho}\mu_i\big)$，投影结果为 $\Pi_{\Delta}(\widetilde{Z}_{:,j})_i = \max\{\mu_i + \theta,\,0\}$。
+
+\subsection{$\beta_p$ 的更新}
+
+固定 $\{W_p\}$、$A$ 和 $Z$ 时，$\beta$ 子问题为
+\begin{equation*}
+\resizebox{0.94\linewidth}{!}{\(\displaystyle
+\min_{\beta\ge 0,\ \mathbf{1}^{\top}\beta = 1}\ \sum_{p=1}^{v}\beta_p^2 R_p^2,\qquad R_p = \big\|\big(W_p^{\top}X_p - AZ\big)S_pM^{1/2}\big\|_F.\)}
+\end{equation*}
+引入拉格朗日函数 $\mathcal{L}(\beta,\lambda,\mu) = \sum_{p=1}^{v}\beta_p^2R_p^2 - \lambda\big(\sum_{p=1}^{v}\beta_p - 1\big) - \sum_{p=1}^{v}\mu_p\beta_p$，其中乘子 $\lambda\in\mathbb{R}$，$\mu_p\ge 0$。对任意 $R_p>0$ 的 $p$，最优性给出 $\beta_p>0$，从而 $\mu_p = 0$，得 $2\beta_pR_p^2 - \lambda = 0$，即 $\beta_p = \frac{\lambda}{2R_p^2}$。施加 $\sum_p\beta_p = 1$ 得 $\lambda = \frac{2}{\sum_{u=1}^{v}R_u^{-2}}$，因此
+\begin{equation}
+\label{eq:c15}
+\beta_p^{\star} = \frac{R_p^{-2}}{\sum_{u=1}^{v}R_u^{-2}},\qquad p = 1,\ldots,v.
+\end{equation}
+
+\textbf{原文疑点：}式 \eqref{eq:c15} 与原文第 4 节式 \eqref{eq:c10} 正文给出的 $\beta_p^{\star} = R_p^{-1}\big/\sum_u R_u^{-1}$ 不一致；此处按附录 C 的推导译为 $R_p^{-2}$ 形式。
+
+\subsection{$L_H$ 的更新}
+
+给定当前的 $Z$：
+\begin{enumerate}
+  \item 对每个样本 $i$，依据 $z_{j,i}$ 的最大条目取其最相似的 $T$ 个锚点的索引；为每个被选中的锚点 $j$ 创建一条连接数据顶点的超边。构造关联矩阵 $H\in\mathbb{R}^{(n+m)\times E}$，若顶点 $i$ 参与超边 $e$ 则 $H_{i,e}=1$。
+  \item 可选地，为每个锚点顶点添加一条锚点自边以稳定度数。
+  \item 计算 $D_v = \mathrm{Diag}(H\mathbf{1})$、$D_e = \mathrm{Diag}(\mathbf{1}^{\top}H)$，以及
+  \begin{equation*}
+  L_H = I - D_v^{-1/2}HD_e^{-1}H^{\top}D_v^{-1/2}.
+  \end{equation*}
+\end{enumerate}
+
+% 图1：MCAHC 框架总览（单栏）
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\linewidth]{fig1}
+\caption{所提出的 MCAHC 不完备多视图聚类框架总览。}
+\label{fig:overview}
+\end{figure}
+
+\end{document}

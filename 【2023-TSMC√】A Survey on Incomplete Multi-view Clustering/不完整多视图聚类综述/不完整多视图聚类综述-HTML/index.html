@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>不完整多视图聚类综述</title>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="katex/katex.min.css">
+<style>
+.content{min-width:0;overflow-wrap:anywhere}
+.content img{max-width:100%;height:auto}
+.content .table-scroll{max-width:100%;overflow-x:auto}
+.content .katex-display{max-width:100%;overflow-x:auto;overflow-y:hidden;padding-bottom:.25em}
+.content h2{scroll-margin-top:54px}
+</style>
+<script defer src="katex/katex.min.js"></script>
+<script defer src="katex/contrib/auto-render.min.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  renderMathInElement(document.querySelector('main'), {
+    delimiters: [{left:'$$',right:'$$',display:true},{left:'\\(',right:'\\)',display:false}],
+    throwOnError: false
+  });
+  const button = document.getElementById('navtoggle');
+  const sidebar = document.getElementById('sidebar');
+  function setOpen(open) {
+    sidebar.classList.toggle('open',open);
+    button.setAttribute('aria-expanded',String(open));
+  }
+  button.addEventListener('click',()=>setOpen(!sidebar.classList.contains('open')));
+  sidebar.querySelectorAll('a').forEach(link=>link.addEventListener('click',()=>setOpen(false)));
+  document.addEventListener('keydown',event=>{if(event.key==='Escape')setOpen(false)});
+});
+</script>
+</head>
+<body>
+<button id="navtoggle" aria-controls="sidebar" aria-expanded="false">☰ 目录</button>
+<nav id="sidebar" aria-label="文章目录"><div class="brand">论文阅读笔记</div><ul><li><a href="#一-主要研究内容">一、主要研究内容</a></li><li><a href="#二-主要贡献">二、主要贡献</a></li><li><a href="#三-主要动机">三、主要动机</a></li><li><a href="#四-具体算法">四、具体算法</a></li><li><a href="#五-实验与结果分析">五、实验与结果分析</a></li><li><a href="#六-总结">六、总结</a></li><li><a href="#来源">来源</a></li></ul></nav>
+<main class="content"><h1>不完整多视图聚类综述</h1>
+<h2 id="一-主要研究内容">一、主要研究内容</h2>
+<p>多视图聚类（multi-view clustering, MVC）联合挖掘多个视图的互补与一致信息，把样本划分为不同簇，已广泛应用于计算机视觉、生物信息学与自然语言处理[1–3]。然而经典 MVC 建立在&quot;所有视图均被完整观测&quot;的假设上；在疾病诊断、多媒体分析、推荐系统等实际场景中，样本常常缺失部分视图，这类数据上的聚类被称为<strong>不完整多视图聚类</strong>（incomplete multi-view clustering, IMC）[4]。</p>
+<p>本文是一篇 IMC 领域系统性综述。作者首先从&quot;缺失视图恢复&quot;与&quot;方法论/学习模型&quot;两个角度给出分类体系，并以后者为主线，将现有 IMC 方法归纳为四大类：<strong>基于矩阵分解（MF）的 IMC、基于核学习的 IMC、基于图学习的 IMC、基于深度学习的 IMC</strong>[5]。对每一类方法，文中梳理其统一框架、代表算法、之间的联系与差异，以及各自优缺点。随后，作者在若干公开数据集上对多种代表性 IMC 方法进行统一实验比较，直观呈现各类方法的聚类性能，并基于实验观察提出若干尚未充分解决的开放问题。</p>
+<p>文章结构为：第 II 节介绍预备概念与不完整数据分类；第 III–VI 节分别综述四类方法；第 VII 节给出对比实验；第 VIII 节总结并展望开放问题。</p>
+<h2 id="二-主要贡献">二、主要贡献</h2>
+<ol>
+<li><strong>系统化的分类体系</strong>。按学习模型将几乎所有当时先进的 IMC 方法归为 MF、核学习、图学习、深度学习四类，为 newcomers 提供清晰的入门框架[5]。相比以往只覆盖完整 MVC[1,6] 或聚焦特定 IMC 分支的综述，本文首次对 IMC 全貌进行系统梳理。</li>
+<li><strong>统一框架的归纳</strong>。对基于 MF 的 IMC 给出可涵盖多种代表方法的统一优化框架，揭示不同 MF 类方法在缺失信息处理方式上的共性；对核、图、深度方法分别给出其共性建模范式。</li>
+<li><strong>公平的实证比较</strong>。在 BUAA、BDGP、Caltech101、BBCSport、NUSWIDE 五个数据集上，对 20 余种方法（含 BSV、Concat、MultiNMF、CCo-MVSC、AMGL、MLAN 及多种 IMC 方法）在 ACC、NMI、Purity、ARI 四个指标上进行统一对比，揭示&quot;没有任何一种方法在所有数据集上始终占优&quot;的结论[7]。</li>
+<li><strong>开放问题清单</strong>。归纳出大规模问题、信息不平衡问题、混合数据类型问题、带噪声复杂数据、缺失视图恢复等方向，为后续研究提供路线图。</li>
+</ol>
+<h2 id="三-主要动机">三、主要动机</h2>
+<ol>
+<li><strong>朴素策略失效</strong>。删除含缺失视图的样本违背聚类&quot;划分全部数据点&quot;的目标；把缺失视图填 0 或均值会使所有被填样本聚到一起，性能随缺失率升高急剧下降[7]。这促使学界提出专门的 IMC 方法，也需要一篇综述厘清其脉络。</li>
+<li><strong>视图缺失破坏对齐并加剧信息不平衡</strong>。缺失使多视图间天然对齐性质受损，互补/一致信息难以挖掘，同时放大视图间信息量差异；不同方法以&quot;恢复缺失&quot;或&quot;只用可用视图部分对齐信息&quot;两种思路应对，需要体系化比较。</li>
+<li><strong>领域缺乏综述</strong>。IMC 方法数量快速增长，但截至本文写作时尚无综述系统总结其进展，新研究者缺少统一入口。</li>
+<li><strong>方法选择依赖数据特性</strong>。实验表明 BDGP 数据集因部分原始实例为零向量，基于高斯核/距离图的方法难以构建高质量核或图，表现差于其他数据集；说明&quot;正确刻画数据几何结构&quot;与&quot;按数据集选算法&quot;的重要性[7]。</li>
+</ol>
+<h2 id="四-具体算法">四、具体算法</h2>
+<p>本综述提出的是分类框架而非单一算法，本节按其分类体系梳理四类 IMC 的建模机制。</p>
+<p><strong>输入</strong>：\(l\) 个视图的不完整数据，缺失指示矩阵；<strong>输出</strong>：共识表示或聚类划分。</p>
+<h3 id="1-分类框架与核心符号">1 分类框架与核心符号</h3>
+<h4 id="1-1-核心符号">1.1 核心符号</h4>
+<div class="table-scroll"><table>
+<thead>
+<tr>
+<th>符号</th>
+<th>含义</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>\(X^{(v)}\)</td>
+<td>第 \(v\) 视图的特征矩阵</td>
+</tr>
+<tr>
+<td>\(Z^{(v)}\)</td>
+<td>第 \(v\) 视图的图/相似性矩阵</td>
+</tr>
+<tr>
+<td>\(\Zs\)</td>
+<td>共识表示或共识图（\(\Zs=Z^{*}\)）</td>
+</tr>
+<tr>
+<td>\(F\)</td>
+<td>聚类指示矩阵</td>
+</tr>
+<tr>
+<td>\(c\)</td>
+<td>簇数</td>
+</tr>
+</tbody>
+</table></div>
+<h4 id="1-2-按论文机制命名">1.2 按论文机制命名</h4>
+<ul>
+<li><strong>基于 MF 的 IMC</strong>：将不完整多视图数据分解为各视图共享的共识表示。针对&quot;样本级部分多视图&quot;（每个样本至少有一个视图）与&quot;视图级任意缺失&quot;两类数据分别设计；代表方法包括 PMVC、IMG、IMC_GRMF、MIC、DAIMC 等。文中给出可涵盖多种 MF 类方法的统一框架。</li>
+<li><strong>基于核学习的 IMC</strong>：从不完整的核数据中获得共识表示。包括基于拉普拉斯矩阵补全与核典型相关分析（CoKL）的方法，以及基于多核 k-means（MKKM-IK-MKC 等）的方法。</li>
+<li><strong>基于图学习的 IMC</strong>：以谱聚类为基础，从不完整数据中获得共识图（如 CGL_IMC 的加权图学习框架、PIC 的谱扰动方法），或直接由不完整图计算共识表示（IMSC_AGL 的自适应图学习与谱聚类联合框架）。</li>
+<li><strong>基于深度学习的 IMC</strong>：利用深度网络处理缺失视图，如级联残差自编码器（CRA）[8]、基于 GAN 的缺失视图插补（VIGANs）[9] 等。</li>
+</ul>
+<h3 id="2-代表性机制">2 代表性机制</h3>
+<ul>
+<li><strong>CGL_IMC</strong>[10]：为所有不完整视图学习加权相似性图 \(\{Z^{(v)}\}\)，再通过带秩约束的拉普拉斯正则化图学习框架获得共识图 \(\Zs\)，使含 \(c\) 个簇的数据得到恰好 \(c\) 个块的最优共识图；对预构建图质量敏感。</li>
+<li><strong>IMSC_AGL</strong>[11]：将自适应图构建与基于谱的共识表示学习整合进联合优化框架，直接从自适应学习到的多个图中获得共识表示，克服 PIC 与 SCIMC 的两阶段次优问题。</li>
+<li><strong>缺失视图恢复</strong>：CRA 堆叠多个残差自编码器最小化预测与原始视图的重构误差；VIGANs 用对抗学习生成缺失视图。此类方法可显式补全缺失信息，但计算复杂度较高且缺乏理论保证。</li>
+</ul>
+<h2 id="五-实验与结果分析">五、实验与结果分析</h2>
+<p><strong>实验设计</strong>：在 BUAA、BDGP、Caltech101、BBCSport、NUSWIDE 五个数据集上比较。BUAA 采用配对率 \(p\%\in\{10,30,50\}\)；其余数据集按每个视图随机删除 \(p\%\) 实例（保证每样本至少一个视图）构造不完整数据；每组缺失率运行多组随机构造并报告均值±标准差。指标为 ACC、NMI、Purity、ARI。</p>
+<p><strong>原始表格</strong>：</p>
+<p><img src="note/images/original-table1.png" alt="表 I：BUAA 与 BDGP 数据集上不同方法的 ACC/NMI/Purity 结果" /></p>
+<p><em>表 I：BUAA 与 BDGP 数据集上各方法的 ACC(%)、NMI(%)、Purity(%) 结果，比较了 BSV、Concat、MultiNMF 及多种 IMC 方法在 10%/30%/50% 缺失（配对）率下的表现。</em></p>
+<p><strong>主要观察</strong>[7]：</p>
+<ol>
+<li>在多数数据集上，基于多视图学习的 IMC 方法优于 BSV 与 Concat；而 MultiNMF、CCo-MVSC、AMGL、MLAN 等完整 MVC 方法表现差于 DAIMC、IMC_GRMF、PIC、IMSC_AGL 等 IMC 方法。说明简单填充缺失实例或把图置 0/均值并非好方案，充分挖掘可用视图间的对齐信息更有效。</li>
+<li>在 BUAA、BBCSport、Caltech101 上，PIC、IMSC_AGL 在 ACC/NMI/Purity 上普遍优于 MF 类方法；但在 BDGP 上，图/核类方法（PIC、IMSC_AGL、MKKM-IK-MKC）表现较差——因该数据集部分原始实例为零向量，高斯核/距离图难以构建高质量核或图。</li>
+<li>PIC、IMSC_AGL、MKKM-IK-MKC 在 64 GB 内存的机器上无法完成 NUSWIDE 数据集的聚类（内存不足），说明图/核类方法的可扩展性受限。</li>
+<li><strong>没有任何一种 IMC 方法在各种数据集上始终保持良好性能</strong>，针对具体数据集选择合适算法具有重要意义。</li>
+</ol>
+<p><strong>边界说明</strong>：Caltech101、BBCSport、NUSWIDE 的完整结果与 ARI 结果在论文补充材料中，未纳入本笔记。上述结论均为作者在其数据集与设置下的实验报告。</p>
+<h2 id="六-总结">六、总结</h2>
+<p>本文系统综述了不完整多视图聚类，按学习模型将现有方法归为 MF、核学习、图学习、深度学习四类，梳理了各类方法的统一框架、代表算法、联系与优缺点，并给出跨五数据集的公平实验比较。核心结论是：IMC 方法在多数场景优于朴素基线，但方法优劣强烈依赖数据特性（如是否存在天然零向量、视图维度是否平衡、数据规模），不存在普适最优方法。文章最后指出大规模、信息不平衡、混合数据类型、噪声鲁棒、缺失视图恢复等开放问题，为后续研究提供方向。</p>
+<h2 id="来源">来源</h2>
+<p>J. Wen, Z. Zhang, L. Fei, B. Zhang, Y. Xu, Z. Zhang, and J. Li, &quot;A Survey on Incomplete Multiview Clustering,&quot; <em>IEEE Transactions on Systems, Man, and Cybernetics: Systems</em>, vol. 53, no. 2, pp. 1136–1149, Feb. 2023. DOI: <a href="https://doi.org/10.1109/TSMC.2022.3192635">10.1109/TSMC.2022.3192635</a>. 预印本: <a href="https://arxiv.org/abs/2208.08040">arXiv:2208.08040</a>.</p>
+
+</main>
+</body>
+</html>

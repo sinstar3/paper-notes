@@ -1,0 +1,58 @@
+{
+  "source_pdf": "Plug-and-Play Incomplete Multi-View Clustering via Janus-Faced Affinity Learning with Topology Harmonization.pdf",
+  "source_pdf_sha256": "ab548fe93f7d43edc490eae542dde563ae4cf12ff27d2c2ae850a0de6a42dfa9",
+  "scale": 3,
+  "assets": [
+    {
+      "file": "original-table-1.png",
+      "page": 7,
+      "bbox": [
+        55,
+        70,
+        556,
+        490
+      ],
+      "label": "Table 1",
+      "description": "聚类结果对比（六个数据集 × 三缺失率 × ACC/PUR/FSC），跨栏完整页宽",
+      "img_w": 1503,
+      "img_h": 1260,
+      "sha256": "2ab1d5a02b9569b38185aaa77faafa0ad8a61fc254dff9d134d20425c76551ba",
+      "ink_ratio": 0.1147,
+      "clip_text_chars": 4029
+    },
+    {
+      "file": "original-table-2.png",
+      "page": 7,
+      "bbox": [
+        313,
+        502,
+        556,
+        600
+      ],
+      "label": "Table 2",
+      "description": "数据集详情（样本数、视图数、维度、簇数）",
+      "img_w": 729,
+      "img_h": 294,
+      "sha256": "9806cdd3ebb69e2319707cb419660c84bb17ac05d864527dd85e83b976003743",
+      "ink_ratio": 0.1098,
+      "clip_text_chars": 295
+    },
+    {
+      "file": "original-table-3.png",
+      "page": 8,
+      "bbox": [
+        58,
+        341,
+        295,
+        456
+      ],
+      "label": "Table 3",
+      "description": "消融研究（OVAL/OTH/Ours × 六数据集 × ACC/PUR/FSC）",
+      "img_w": 711,
+      "img_h": 345,
+      "sha256": "6dd41699c970a8897f06b57fa7be011264f543d3c56b01401d7693280c735a5c",
+      "ink_ratio": 0.1485,
+      "clip_text_chars": 465
+    }
+  ]
+}

@@ -1,0 +1,83 @@
+{
+  "source_pdf": "TCC-MVGC Tensor-based Consensus Clustering for multi-view graph data.pdf",
+  "source_sha256": "42ef4d2a9a26504c12cdefc0c39cde04524c9c775d734c2a2b755ba20f51201c",
+  "coordinate_system": "displayed-page PDF points, one-based page numbers",
+  "scale": 3.0,
+  "assets": [
+    {
+      "file": "original-table-2.png",
+      "page": 10,
+      "bbox": [
+        85,
+        45,
+        510,
+        152
+      ],
+      "label": "Table 2",
+      "description": "Statistics of the benchmark datasets",
+      "width": 1275,
+      "height": 321,
+      "sha256": "bbf01781aca0362c00eef1592432dabd0a9ec932a4ebb7fc6dd5f82e7fc99084"
+    },
+    {
+      "file": "original-table-3.png",
+      "page": 10,
+      "bbox": [
+        35,
+        153,
+        296,
+        484
+      ],
+      "label": "Table 3",
+      "description": "Clustering accuracy (ACC, %) on multi-view graph datasets, including note",
+      "width": 783,
+      "height": 993,
+      "sha256": "7d13cc98643121bd6115cd970399ac9163518cc2a61e49d95865efdd81048147"
+    },
+    {
+      "file": "original-table-4.png",
+      "page": 11,
+      "bbox": [
+        119,
+        46,
+        475,
+        146
+      ],
+      "label": "Table 4",
+      "description": "Ablation study results, ACC/NMI/ARI (%)",
+      "width": 1068,
+      "height": 300,
+      "sha256": "b29e7576c062319fa15dfb93fb15ad30b2bf7419b4b6d3e7977768bf01dcd1f8"
+    },
+    {
+      "file": "original-table-5.png",
+      "page": 11,
+      "bbox": [
+        55,
+        149,
+        274,
+        272
+      ],
+      "label": "Table 5",
+      "description": "Computational efficiency comparison, including footnote",
+      "width": 657,
+      "height": 369,
+      "sha256": "aebefe33499e13693ca9edd6dfc5f0d0b1f060bd6cc883b5db313e78922ed6c4"
+    },
+    {
+      "file": "original-table-6.png",
+      "page": 11,
+      "bbox": [
+        324,
+        149,
+        539,
+        229
+      ],
+      "label": "Table 6",
+      "description": "Learned view importance weights",
+      "width": 645,
+      "height": 240,
+      "sha256": "6038034657e3fea2f3e965fe5b16f4eb95942c468aa178552f8718b6d96faebc"
+    }
+  ]
+}

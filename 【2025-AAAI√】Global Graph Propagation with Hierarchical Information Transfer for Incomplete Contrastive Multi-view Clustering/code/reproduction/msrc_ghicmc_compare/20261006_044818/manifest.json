@@ -1,0 +1,162 @@
+{
+  "model": "GHICMC author implementation transferred to five-view MSRC",
+  "no_t_svd": true,
+  "paper_msrv_views": 6,
+  "current_view_dimensions": [
+    24,
+    576,
+    512,
+    256,
+    254
+  ],
+  "normalization": "visible_minmax",
+  "mask_source": "E:\\Paper\\\u5cad\u56de\u5f52+\u5355\u7eaf\u5f62\u7ea6\u675f\\reproduction\\msrc_missing_views\\20261006_040529",
+  "mask_seeds": [
+    0,
+    1,
+    2
+  ],
+  "network_seeds": [
+    36,
+    37,
+    38
+  ],
+  "epochs": 400,
+  "cluster_weight": 10.0,
+  "structure_weight": 10.0,
+  "temperature": 0.5,
+  "device": "cuda",
+  "epoch_selection": "final",
+  "config": {
+    "dataset": "MSRC-v1",
+    "seed": 35,
+    "mask_seed": 1,
+    "v_num": 5,
+    "topk": 5,
+    "missing_rate": 0.5,
+    "n_clusters": 7,
+    "training": {
+      "epoch": 400,
+      "lr": 0.0003
+    },
+    "Autoencoder": {
+      "gcnEncoder1": [
+        24,
+        256,
+        256,
+        256,
+        64
+      ],
+      "gcnEncoder2": [
+        576,
+        256,
+        256,
+        256,
+        64
+      ],
+      "gcnEncoder3": [
+        512,
+        256,
+        256,
+        256,
+        64
+      ],
+      "gcnEncoder4": [
+        256,
+        256,
+        256,
+        256,
+        64
+      ],
+      "gcnEncoder5": [
+        254,
+        256,
+        256,
+        256,
+        64
+      ],
+      "gcnEncoder6": [
+        210,
+        1024,
+        1024,
+        1024,
+        128
+      ],
+      "graphEncoder1": [
+        64,
+        256,
+        256,
+        256,
+        64
+      ],
+      "graphEncoder2": [
+        64,
+        256,
+        256,
+        256,
+        64
+      ],
+      "graphEncoder3": [
+        64,
+        256,
+        256,
+        256,
+        64
+      ],
+      "graphEncoder4": [
+        64,
+        256,
+        256,
+        256,
+        64
+      ],
+      "graphEncoder5": [
+        64,
+        256,
+        256,
+        256,
+        64
+      ],
+      "graphEncoder6": [
+        128,
+        1024,
+        1024,
+        1024,
+        128
+      ],
+      "graphEncoderf": [
+        64,
+        256,
+        256,
+        256,
+        64
+      ],
+      "activations1": "relu",
+      "activations2": "relu",
+      "activations3": "relu",
+      "activations4": "relu",
+      "activations5": "relu",
+      "activations6": "relu",
+      "activationsf": "relu",
+      "batchnorm": true
+    },
+    "device": "cuda"
+  },
+  "runtime_change": "disable per-epoch plot export only",
+  "sources": {
+    "references\\ghicmc_author\\config\\config.py": "14ec4a6a347fd47761f5c1e8be337e0f891ad219400cc0ee552fe7f0bfb67fb9",
+    "references\\ghicmc_author\\config\\__init__.py": "eaf1557f54398d5b1fa5c688a3860fb288dda2218c64c54677d0912e89afb531",
+    "references\\ghicmc_author\\main\\train.py": "50e251311e58227e4a1dba2c6377c20b284f52d9d0682339c3d9971f6195674c",
+    "references\\ghicmc_author\\main\\__init__.py": "715db898aa070d0fecd4724ca4501f180c818c0ce350af29b0a319f23d6855f6",
+    "references\\ghicmc_author\\models\\basemodel.py": "40a0458b0784e7509bd0e2a8f6abb2c5492abf2217dce44cf1be45d1298b072c",
+    "references\\ghicmc_author\\models\\GHICMC.py": "3e34bc372f342b560bf56b96d82c3d1f80af54725fc70ed0089d3b152d1b78af",
+    "references\\ghicmc_author\\models\\__init__.py": "715db898aa070d0fecd4724ca4501f180c818c0ce350af29b0a319f23d6855f6",
+    "references\\ghicmc_author\\utils\\dataloader.py": "91303448b869d8ec916ef6f9e47dfbe1c6752f57d8ce480bf18f07b1984ea6c4",
+    "references\\ghicmc_author\\utils\\evaluation.py": "be4a83e6e7fea80439707def6acc80ee00ff1b99fc3056fcc9765e075908e563",
+    "references\\ghicmc_author\\utils\\graph_adjacency.py": "6f172450d2c35d4975f6a9b037f9e114beaca439c93274ad61d8f00b2e0d25d4",
+    "references\\ghicmc_author\\utils\\loss.py": "caf135cc4af2d1203fc8c3bdc7886705ac269eed54a605b3a39bde8a18a5ab7f",
+    "references\\ghicmc_author\\utils\\util.py": "05a266cfefccf536b7b0e1b1eb44df4aaaf77c3171d307321968091bb2e88fa2",
+    "references\\ghicmc_author\\utils\\visualization.py": "b80edb89f249bcdac6ec46651cfa5e7db2d9e11a4c95b2fc641248aa9248cf04",
+    "references\\ghicmc_author\\utils\\__init__.py": "715db898aa070d0fecd4724ca4501f180c818c0ce350af29b0a319f23d6855f6"
+  }
+}

@@ -1,0 +1,83 @@
+{
+  "source_pdf": "Sample-Level Cross-View Similarity Learning for Incomplete Multi-View Clustering.pdf",
+  "source_sha256": "e3a5d914c6c82162d0ba2c88f54f34fc2f60ecbf955e3ebc092f9f475b0c21e0",
+  "coordinate_system": "displayed-page PDF points, one-based page numbers",
+  "scale": 3.0,
+  "assets": [
+    {
+      "file": "original-table-2.png",
+      "page": 5,
+      "bbox": [
+        325,
+        208,
+        556,
+        312
+      ],
+      "label": "Table 2",
+      "description": "Datasets used in our experiments",
+      "width": 693,
+      "height": 312,
+      "sha256": "63b970e60676b8f39d58f14d80beeac4d46824fa0993da044f3ed9a4d9ba3390"
+    },
+    {
+      "file": "original-table-3.png",
+      "page": 6,
+      "bbox": [
+        88,
+        52,
+        530,
+        460
+      ],
+      "label": "Table 3",
+      "description": "ACC NMI Purity comparison on six partial datasets",
+      "width": 1326,
+      "height": 1224,
+      "sha256": "0a4e01d3043b4db3ffb982d3f2a3df7954da158f4cef40b027ab8a316c671ac9"
+    },
+    {
+      "file": "original-table-4.png",
+      "page": 6,
+      "bbox": [
+        80,
+        466,
+        530,
+        550
+      ],
+      "label": "Table 4",
+      "description": "SCSL with and without Laplacian regularization",
+      "width": 1350,
+      "height": 252,
+      "sha256": "33cb297e21640de0cd91c26dcd225a6dbdbb1bf68a3af08054b3ffd99c306071"
+    },
+    {
+      "file": "original-figure-2.png",
+      "page": 7,
+      "bbox": [
+        54,
+        52,
+        558,
+        266
+      ],
+      "label": "Figure 2",
+      "description": "ACC vs missing ratio on benchmark datasets",
+      "width": 1512,
+      "height": 642,
+      "sha256": "5d1b19fd99eb7b056a62c24787ad65355533753dad14ad2254527fee9037d8d7"
+    },
+    {
+      "file": "original-figure-3.png",
+      "page": 7,
+      "bbox": [
+        316,
+        292,
+        563,
+        465
+      ],
+      "label": "Figure 3",
+      "description": "Sensitivity of beta/lambda and convergence",
+      "width": 741,
+      "height": 519,
+      "sha256": "8a0693ecf3c1b1efc231e6365f1654135961a11dca895b3dfacced54be68f731"
+    }
+  ]
+}

@@ -1,0 +1,1014 @@
+
+========== PAGE 1 ==========
+TheThirty-SeventhAAAIConferenceonArtificialIntelligence(AAAI-23)
+Enhanced Tensor Low-Rank and Sparse Representation Recovery for
+Incomplete Multi-View Clustering
+ChaoZhang1,HuaxiongLi1*,WeiLv1,ZizhengHuang1,YangGao2,ChunlinChen1
+1DepartmentofControlScienceandIntelligenceEngineering,NanjingUniversity
+2StateKeyLaboratoryforNovelSoftwareTechnology,NanjingUniversity
+{chaozhang,weilv,zizhenghuang}@smail.nju.edu.cn,{huaxiongli,gaoy,clchen}@nju.edu.cn
+Abstract able. However, in real scenarios, the collected multi-view
+data areusually incomplete withmissing views. For exam-
+Incomplete multi-view clustering (IMVC) has attracted re-
+ple,somewebpagescontaintexts,images,andvideos,while
+markableattentionduetotheemergenceofmulti-viewdata
+someothersonlyhavetexts.Inindustrialmonitor,themulti-
+with missing views in real applications. Recent methods
+source data are often collected independently by a set of
+attempt to recover the missing information to address the
+detectors, which can be incomplete due to detector failure.
+IMVC problem. However, they generally cannot fully ex-
+ploretheunderlyingpropertiesandcorrelationsofdatasim- TraditionalMVCmethodscannothandlethisproblem,and
+ilaritiesacrossviews.ThispaperproposesanovelEnhanced increasingattentionhasbeenpaidtoincompletemulti-view
+TensorLow-rankandSparseRepresentationRecovery(ETL- clustering(IMVC)(Zhao,Liu,andFu2016;Liuetal.2021;
+SRR) method, which reformulates the IMVC problem as a Wenetal.2020;Linetal.2021;Zhangetal.2022a).
+jointincompletesimilaritygraphlearningandcompleteten-
+Most existing IMVC methods can be categorized into
+sor representation recovery problem. Specifically, ETLSRR
+non-imputation and imputation based approaches. Non-
+learnstheintra-viewsimilaritygraphsandconstructsa3-way
+imputation based methods usually learn a common rep-
+tensorbystackingthegraphstoexploretheinter-viewcorre-
+lations.Toalleviatethenegativeinfluenceofmissingviews resentation or subspace from existing data. Partial multi-
+and data noise, ETLSRR decomposes the tensor into two view clustering (PVC) learns a common representation for
+parts: a sparse tensor and an intrinsic tensor, which models aligned samples and a private representation for unaligned
+the noise and underlying true data similarities, respectively. ones by non-negative matrix factorization (Li, Jiang, and
+Both global low-rank and local structured sparse character- Zhou 2014). Anchor based partial multi-view clustering
+isticsoftheintrinsictensorareconsidered,whichenhances (APMC) selects anchors from paired samples and cap-
+thediscriminationofsimilaritymatrix.Moreover,insteadof
+tures the pairwise similarities based on anchors (Guo and
+using the convex tensor nuclear norm, ETLSRR introduces
+Ye 2019). Consensus bipartite graph based IMVC (IMVC-
+a generalized nonconvex tensor low-rank regularization to
+CBG) adaptively learns latent anchors and bipartite graphs
+alleviate the biased approximation. Experiments on several
+in a unified framework (Wang et al. 2022). Different from
+datasetsdemonstratetheeffectivenessandsuperiorityofour
+methodcomparedwiththestate-of-the-artmethods. the above methods that neglect the underlying information
+of missing views, imputation based methods try to fill the
+missing information. Early works directly fill the missing
+Introduction
+views by zero values or average features, which will in-
+In the big data era, multi-view data become very common troduce large errors under high data missing rates. Some
+in real-world applications, and multi-view learning has at- recent methods attempt to explore the multi-view correla-
+tractedmuchattentioninthemachinelearninganddatamin- tions for filling the missing views (Wen et al. 2019; Zhang
+ingcommunities (Hanetal.2022;Lietal.2023;Xiaetal. etal.2022b).Zhangetal.recentlyproposedaLow-rankten-
+2022b;HassaniandKhasahmadi2020;Zhangetal.2022d). sor regularized views recovery (LATER) method to fill the
+As one of the most important tasks of multi-view learning, missing views for IMVC (Zhang et al. 2022b). It assumes
+multi-view clustering (MVC) aims to partition the multi- a shared latent representation for all views to recovery the
+viewdataintogroupsbyexploitingthepotentialconsistent missing views, and the inter-view correlations are regular-
+andcomplementaryinformationacrossviews.Recently,var- izedbyalow-ranktensor(Xieetal.2018;Wu,Lin,andZha
+ioussuccessfulMVCmethodshavebeendeveloped(Zhang 2019; Zhang et al. 2020) to enhance the recovery quality.
+etal.2017;Pengetal.2019;Wangetal.2019;Chenetal. Incompletemulti-viewtensorspectralclusteringwithmiss-
+2020;Tangetal.2020;PanandKang2021;Xuetal.2022b). ingviewinferring(IMVTSC-MVI)(Wenetal.2021b)fills
+These methods have achieved promising clustering perfor- themissingviewsbyerrormatrices,andlearnsview-specific
+manceinthecasethattheinformationofallviewsisavail- self-expressiongraphswithlow-ranktensorregularization.
+More recently, instead of directly filling the original
+*Correspondingauthor.
+Copyright©2023,AssociationfortheAdvancementofArtificial views,someresearchersperformimputationonincomplete
+Intelligence(www.aaai.org).Allrightsreserved. similaritygraphswhichessentiallytransfersthemissingdata
+11174
+========== PAGE 2 ==========
+problem from original feature space to graph space (Wen at position (i,j), and δ (A) is the i-th singular value of
+i
+etal.2021a;Xiaetal.2022a;Wen,Xu,andLiu2020).For A. For a tensor A ∈ Rn1×n2×n3, its ℓ
+1
+norm, Frobenius
+P
+example, adaptive graph completion based method (AGC- norm,andinfinitynormaredefinedas∥A∥ = |a |,
+1 ijk ijk
+IMC)performslow-rankmatrixcompletiononallkNNsim- ∥A∥ = q P a2 ,and∥A∥ = max |a |,respec-
+ilarity graphs of incomplete views, and learns a consensus F ijk ijk ∞ ijk ijk
+representationforclustering(Wenetal.2021a).Bystacking tively.A(:,:,i),A(:,i,:),A(i,:,:)denotethei-thfrontal,lateral,
+thesimilaritygraphswithmissingvaluesintoa3-orderten- and horizantal slice, respectively. For convenience, we use
+sor, Xia et al. proposed a tensor completion based method A(i) torepresentA(:,:,i).TheinnerproductbetweenAand
+(TCIMC), which recovers a complete low-rank tensor and Bis⟨A,B⟩= Pn3 ⟨A(i),B(i)⟩.AˆdenotesthefastFourier
+learns a common representation under the guidance of re- i=1
+transformation (FFT) of A along the third dimension, i.e.,
+covered tensor (Xia et al. 2022a). Recovering the similar- Aˆ=fft(A,[],3),andAcanberecoveredfromAˆbythein-
+ity graphs is interesting and natural to address the IMVC
+verseFFToperation,i.e.,A=ifft(Aˆ,[],3)(Luetal.2020).
+problem. Although the above graph completion methods
+have achieved promising performance, there are still some Definition1(t-SVD(Kilmeretal.2013)). ForatensorA∈
+limitations.Ontheonehand,thesemethodsgenerallycon- Rn1×n2×n3,itst-SVDisdefinedas
+duct completion on pre-defined graphs (e.g., kNN graphs),
+A=U ∗S∗VT,
+whichseparatesthegraphlearningandgraphrecoveryinto
+two steps, making the clustering performance sensitive to where U ∈ Rn1×n1×n3 and V ∈ Rn2×n2×n3 are orthogo-
+the initial graphs quality. On the other hand, these meth- naltensors,S ∈ Rn1×n2×n3 isanf-diagonaltensor,whose
+ods mainly focus on the global low-rank property, while frontalslicesarealldiagonalmatrices,and”∗”denotesthe
+the local structures in graphs are not fully exploited. The t-product.
+local structures characterize the intra-class and inter-class
+Basedont-SVD,thetensormulti-rankandtensornuclear
+relationships among data, which is significant for effective
+normaredefinedasfollows.
+clustering.Moreover,mostmethodsusetheconvexnuclear
+Definition2(tensormulti-rank(Zhouetal.2018)). Given
+normforlow-rankapproximation,whichisabiasedestima-
+tionofrankfunction.
+atensorA∈Rn1×n2×n3,itsmulti-rankrank
+m
+(A)isavec-
+tordefinedas
+Tothisend,weproposeanovelenhancedtensorlow-rank
+andsparserepresentationrecoverymethod,calledETLSRR. rank (A)=[rank(Aˆ(1));rank(Aˆ(2));...;rank(Aˆ(n3))].
+m
+ETLSRR formulates the IMVC problem as a joint incom-
+Definition 3 (tensor nuclear norm (Zhou et al. 2018)).
+pletegraphlearningandtensorbasedcompletegraphrecov-
+Tensornuclearnormisthetightestconvexrelaxationtothe
+eryproblem.Thegraphlearningandtensorrecoveryarein-
+ℓ normoftensormulti-rank,whichisdefinedas
+tegratedintoaunifiedframeworkandcoordinateswitheach 1
+o
+co
+th
+m
+er
+pl
+t
+e
+o
+te
+bo
+g
+o
+r
+s
+a
+t
+p
+g
+h
+r
+s
+ap
+is
+h
+d
+q
+e
+u
+c
+a
+o
+l
+m
+ity
+p
+.
+o
+T
+s
+h
+e
+e
+d
+n
+in
+o
+t
+i
+o
+sy
+a
+te
+s
+n
+p
+s
+a
+o
+r
+r
+se
+sta
+n
+c
+o
+k
+is
+e
+e
+d
+t
+b
+e
+y
+ns
+i
+o
+n
+r
+-
+∥A∥⊛ = X
+n3
+∥Aˆ(k)∥
+∗
+=
+min
+X
+(n1,n2)
+X
+n3
+δ
+i
+(Aˆ(k)),
+and an intrinsic similarity tensor with low-rank and sparse
+k=1 i=1 k=1
+property. Moreover, a generalized tensor low-rank regular-
+ization is introduced to enhance the low-rank property. We whereδ i (Aˆ(k))isthei-thsingularvalueofAˆ(k).
+summarizethemaincontributionsasfollows: Let X˜ = {X˜v}m be an incomplete multi-view dataset
+v=1
+• ETLSRRprovidesanoveljointgraphlearningandtensor withmviews,andX˜v ∈ Rdv×nv denotestheexistingdata
+basedgraphrecoveryoptimizationframeworktoaddress matrix of the i-th view, where d is the feature dimension
+v
+theIMVCproblem. andn isthenumberofsamplesinviewv.X = {Xv}m
+v v=1
+• To alleviate the negative influence of noise, ETLSRR withXv ∈Rdv×nrepresentsthecompletedatasetbyfilling
+adopts tensor decomposition to explicitly model the themissingvaluesinX˜,andnisthenumberofallsamples
+noisy values, and recover an intrinsic tensor with both (n≥n ).NotethatwedonotfillX˜ inourmethodandjust
+v
+globallow-rankandlocalstructuresparseregularization. useXforeaseofexpression.
+• ETLSRR introduces a generalized nonconvex approxi-
+mationfortensorlow-rankproperty,andconsidersthelo- Method
+calstructurewithrowfibersparsityregularization,which
+RecoveringthemissinginformationissignificantforIMVC.
+enhancesthediscriminationoflearnedaffinitygraphs.
+Considering that directly recovering the original missing
+featuresmaybedifficultduetothecomplexintra-andinter-
+NotationsandPreliminaries
+class variations, we attempt to recover the latent similarity
+We use bold lower case letters (e.g. a) for vectors, up- graphs for clustering, and reformulate the IMVC problem
+per case letters (e.g., A) for matrices, and calligraphy let- as a joint graph learning and tensor recovery problem. The
+ters (e.g., A) for tensors. For a matrix A ∈ Rn1×n2, its overallframeworkofourETLSRRisshowninFigure1.
+Frobenius norm, nuclear norm, and ℓ -norm are defined
+2,1
+as∥A∥ = q P a2 ,∥A∥ = P δ (A),and∥A∥ = Formulation
+F ij ij ∗ i i 2,1
+q Graphbasedmethodsarepopularandhavebeendeveloped
+P j P i a2 ij , respectively, where a ij is the element of A in recent years, which seek the pairwise similarity among
+11175
+========== PAGE 3 ==========
+Intra-view information Inter-view information
+view 1 ？ ？ ？ ？ Corrupted Tensor Noise Tensor Low-rank Tensor
+view 2 ？ ？？
+view m ？ ？ ？
+Sparse Tensor
+Original dataXv Xv Zv
+Graph Learning Tensor Recovery
+…
+？ ？
+n
+？ ？？
+n
+？ ？ ？ m
+？
+？
+？
+？
+？？
+？？？？？？？
+？
+？？
+？
+？
+？
+？？？？？？？
+？？？？？？？
+？
+？？
+？
+？
+？
+？？？？？？？
+？
+？
+？
+？？？？？？？
+？？？？？？？
+？
+？？
+？？？？？？？
+？ ？ ？
+？？？？？？？ ？ ？ ？
+？？？？？？？
+？ ？ ？
+？ ？ ？
+Figure1:TheoverallframeworkofETLSRR.
+alldatapointsforclustering.Low-rankrepresentationbased LandasparsenoisetensorS,i.e.,Z =L+S.Theoverall
+graphlearningiswidelyadopted,inwhichacommongraph modelcanbedescribedasfollows:
+with nuclear norm regularization is usually learned for all m
+X
+views(Zhangetal.2017;Chenetal.2020).However,forin- min ∥Ev∥
+2,1
++λ∥L∥⊛+θ∥S∥
+1
+completemulti-viewdata,thecommongraphcannotbedi- Ω
+v=1
+rectlyobtainedduetothemissingviews.Astraightforward s.t.X˜v =X˜vZ˜v+Ev,Z =L+S, (4)
+strategytodealwiththeincompletedatacanbeformulated
+as Z =Φ(H1Z˜1H1T ,...,HmZ˜mHmT),
+m
+min X ∥Z˜v∥ +λφ(Ev)s.t.X˜v =X˜vZ˜v+Ev, (1) whereΦisanoperatortoconstructa3-ordertensorbycol-
+Z˜v,Ev ∗ lectingallgraphs,andΩ = {Ev,Z˜v,Z,L,S} isthetarget
+v=1
+variables set. ℓ norm is used to characterize the recon-
+2,1
+whereZ˜v ∈Rnv×nv isthesimilaritygraphofthev-thview, struction errors, the intrisic tensor L is regularized by the
+Ev ∈ Rdv×nv isthereconstructionerror,φisafunctionto populartensornuclearnormwhichencodesthetruerelation-
+estimatethedatanoise,andλisatradeoffparameter. shipsamongallsamplesincludingexistingandmissingones
+Due to the missing views of samples, each Z˜v is incom- ineachview,andthesparsenoisetensorS characterizesthe
+pleteinwhichthesimilaritiesrelatedtomissingsamplesare noisyvaluescausedbymissingvaluesimputationandorigi-
+not encoded. For effective clustering, it is necessary to ob- nalgraphlearning.Accordingtodefinition2,theconvexnu-
+tainacompletegraphbyleveragingandexploringallincom- clearnorminEq.(4)directlysumsallnuclearnorms,which
+pletegraphs.Foritspurpose,wefirstdefineanindexmatrix treatseachsingularvalueequallyandignorestheirdifferent
+Hv ∈Rn×nv forthev-thviewasfollows: roles, leading to a biased approximation (Gao et al. 2020).
+Besides,Eq.(4)mainlyfocusesonthegloballow-rankprop-
+ ifthei-thsampleinXv isthe erty,butneglectsthelocalstructuresingraphs.Asshownin
+1,
+hv = j-thexistingsampleinX˜v, (2) Figure1,duetothelocalintra-classcompactness,thefrontal
+ij
+0, otherwise. slicesofrecoveredtensorLdescribesthesample-levelsim-
+ilaritiesacrossviews,andtheyshouldbestructuredsparse,
+Hv indicates the positions of missing samples in view v. i.e.,row-wisesparse.
+Then,acompletegraphZv ∈Rn×ncanbeconstructedby Toenhancethelow-rankpropertyofrecoveredtensor,we
+extendthetensornuclearnormbyintroducingageneralsur-
+Zv =HvZ˜vHvT. (3)
+rogatetoapproximatethetensorrankasfollows:
+Zv isequivalenttofillingthemissingvaluesinZ˜v byzero, min(n,m) n
+which is corrupted and introduces noisy information. Di- ∥L∥ γ,⊛ = X X ψ γ (δ i (Lˆ(k))), (5)
+rectly using these corrupted graphs for clustering will lead
+i=1 k=1
+todegradedperformance.Thus,weexpecttorecoveranin-
+where ψ (·) is a nonconvex function with adjustment pa-
+trinsicsimilaritymatrixfromthesecorruptedones. γ
+rameterγ ∈ R+.Obviously,whenψ (·)isconvexfunction
+Bystackingtheview-specificgraphsintoa3-ordertensor, γ
+ψ (x) = x, Eq. (5) becomes the tensor nuclear norm. In-
+low-ranktensorbasedgraphlearninghasbeenprovedeffec- γ
+spiredby(Luetal.2016),wedefine
+tivetoexploretheunderlyingcorrelationsacrossviews(Xie
+et al. 2018; Wu et al. 2020; Gao et al. 2020). Inspired by −δ (Lˆ(k))
+this,wefirststack{Zv}m intoatensorZ ∈Rn×m×n(see ψ (δ (Lˆ(k)))=1−exp( i ), (6)
+v=1 γ i γ
+Figure1),andthenreformulatetheintrinsicgraphlearning
+problemasatensorrecoveryproblem.Specifically,thecor- which is the Laplace function, and it has been widely used
+rupted tensor Z can be decomposed into a low-rank tensor formatrixlow-ranknonconvexsurrogates.
+11176
+========== PAGE 4 ==========
+To capture the structured sparse property, we define where Mv = (HvTHv)−1(X˜vTQv +HvTPvHv). It is a
+t t
+∥L∥ = P ∥L(i,:,k)∥ ,whereL(i,:,k) isamode-2(row) typicalSylvesterequationandcanbesolvedbytheBartels-
+F1F ik 2
+fiber. Minimizing ∥L∥ encourages the sparsity at row Stewartalgorithm(Zhangetal.2017).
+F1F
+fibers level. By intergrating the nonconvex low-rank and Step2:Ev canbeupdatedby
+sparseregularizationtermsintoEq.(4),theobjectivefunc- ρ
+Ev =argmin∥Ev∥ + t∥Ev−Jv ∥2, (12)
+tionofETLSRRisdescribedas t+1 2,1 2 t+1 F
+Ev
+m
+min X ∥Ev∥
+2,1
++λ∥L∥ γ,⊛+µ∥L∥
+F1F
++θ∥S∥
+1
+whereJv
+t+1
+=X˜v−X˜vZ˜v
+t+1
++Y
+t
+v/ρ
+t
+.Theoptimalsolution
+Ω v=1 canbeobtainedbyLemma4.1in(Liuetal.2013).
+(7)
+s.t.X˜v =X˜vZ˜v+Ev,Z =L+S, Step3:Lcanbeupdatedby
+F
+Z =Φ(H1Z˜1H1T ,...,HmZ˜mHmT). L t+1 =argmin∥Z t+1 −L−S t + ρ 1,t∥2 F +
+L t
+As can be observed, ETLSRR jointly learns graphs and F F
+recoversanintrinsictensorfromacorruptedonewithlow- ∥L−B t + ρ 2,t∥2 F +∥L−C t + ρ 3,t∥2 F .
+t t
+rank and sparse regularization. Once the optimal tensor L
+Theoptimalsolutionis
+is acquired, we can compute the final complete similarity
+matrixQ∈Rn×nby F −F −F
+L =(K+ 1,t 2,t 3,t)/3, (13)
+1 X m |Lv|+|Lv|T t+1 ρ t
+Q= , (8)
+m 2 whereK=Z t+1 −S t +B t +C t .
+v=1 Step4:Bcanbeupdatedby
+whereLv isthev-thgraphinL(i.e.,thev-thlateralslice).
+λ 1
+T
+cl
+h
+u
+e
+s
+n
+te
+,
+rs
+w
+(
+e
+Zh
+ca
+a
+n
+ng
+p
+e
+e
+t
+rf
+a
+o
+l.
+rm
+201
+sp
+7
+e
+).
+ctral clustering on Q to obtain B
+t+1
+=arg
+B
+min
+ρ t
+∥B∥ γ,⊛+
+2
+∥B
+t
+−D
+t+1
+∥2
+F
+, (14)
+where D = L + F /ρ . It is difficult to directly
+Optimization t+1 t+1 2,t t
+yieldtheclosed-formsolutionduetothenonconvexityofthe
+The ETLSRR model can be solved by the alternation di- generalizedtensorrankapproximation.BasedonEq.(5),we
+rection method of multipliers algorithm (Boyd et al. 2011; transformproblem(14)intonseparatedsub-problemsinthe
+Zhangetal.2022c).Wefirstintroducetwotensorvariables frequencydomain,andthek-thproblemis
+BandC,andrewritetheoriginalproblemasfollows:
+m
+min X m ∥Ev∥ 2,1 +λ∥B∥ γ,⊛+µ∥C∥ F1F +θ∥S∥ 1 B( t+ k) 1 =ar B g ˆ( m k) in ρ λ t X i=1 ψ γ (δ i (Bˆ(k)))+ 1 2 ∥Bˆ(k)−Dˆ( t+ k) 1 ∥2 F .
+Ω v=1 (15)
+(9)
+s.t.Xv =X˜vZ˜v+Ev,Z =L+S,L=B,L=C, Duetotheantimonotonepropertyofgradientofthenoncon-
+vexfunctioninEq.(5)andthedescendingorderofsingular
+Z =Φ(H1Z˜1H1T ,...,HmZ˜mHmT). values, it holds that 0 ≤ ∇ψ (δt) ≤ ∇ψ (δt) ≤ ... ≤
+γ 1 γ 2
+∇ψ (δt ).Then,wecanobtain
+TheaugmentedLagrangianfunctionofproblem(9)is: γ m
+m ψ (δ (Bˆ(k)))≤ψ (δt)+∇ψ (δt)(δ (Bˆ(k))−δt),
+L
+ρ
+= X ∥Ev∥
+2,1
++λ∥B∥ γ,⊛+θ∥S∥
+1
++µ∥C∥
+F1F
+γ i γ i γ i i i
+v=1 where δ i t denotes the i-th singular values of Bˆ( t k), and
++⟨X˜v−X˜vZ˜v−Ev,Yv⟩+⟨Z−L−S,F
+1
+⟩ ∇ψ
+γ
+(δ
+i
+t)isthegradientofψ
+γ
+(Bˆ(k))atδ
+i
+t.Byusingthein-
+ρ ρ equality,werelaxproblem(15)asfollows:
++⟨L−B,F ⟩+⟨L−C,F ⟩+ ∥L−B∥2 + ∥L−C∥2
+2 3 2 F 2 F
+m
++ ρ 2 ∥X˜v−X˜vZ˜v−Ev∥2 F + ρ 2 ∥Z−L−S∥2 F , B( t+ k) 1 =ar L g ˆ( m k) in ρ λ t X i=1 ψ γ (δ i t)+∇ψ γ (δ i t)(δ i (Bˆ(k))−δ i t)
+s.t.Z =Φ(H1Z˜1H1T ,...,HmZ˜mHmT). 1
++ ∥Bˆ(k)−Dˆ(k)∥2
+where ρ > 0 is a penalty factor, Yv, F , F and F are 2 t+1 F
+1 2 3
+Lagrangemultipliers.Then,allvariablescanbeupdatedby =argmin λ X V ∇ψ (δt)δ (Bˆ(k))+ 1 ∥Bˆ(k)−Dˆ(k)∥2,
+iterativelysolvingthecorrespondingsub-problems.Specifi- ρ γ i i 2 t+1 F
+cally,inthe(t+1)-thiteration,itsolvesthefollowingprob- Bˆ(k) t i=1
+lemsinsequence. whichcanbeviewedasaweightednuclearnormregularized
+Step1:Byfixingothervariables,Z˜v canbeupdatedby problem. We solve it by the generalized weighted singular
+valuethresholdingoperator(Luetal.2015),i.e.,
+Z˜v =argmin∥Qv−X˜vZ˜v∥2 +∥HvZ˜vHvT−Pv∥2, (10)
+t+1 t F t F
+Z˜v B(k) =UH (Σ)VT, (16)
+t+1 λ∇ψγ
+whereQv =X˜v−Ev+Yv/ρ andPv =Lv+Sv−Fv/ρ . ρt
+t t t t t t 1 t
+BysettingthederivativeoverZ˜v tozero,wecanobtain where UΣVT is the SVD of Dˆ(k), and H (Σ) =
+t+1 λ∇ψγ
+(HvTHv)−1X˜vTX˜vZ˜v+Z˜vHvTHv =Mv, (11) diag{max(0,Σ −λ∇ψ (δt)/ρ )}.
+ρt
+i,i γ i t
+11177
+========== PAGE 5 ==========
+Algorithm1:ETLSRRalgorithm ComputationalComplexityAnalysis
+Input:Datamatrices{X˜v}m v=1 ,parametersλ,µ,θ,γ. In Z˜v step, the major time cost is the matrix inverse op-
+1: InitializeE(v) = 0,Z(v) = 0,Y(v) = 0,L = S = 0, eration and Sylvester equation. Since index matrix Hv is
+F 1 = F 2 = F 3 = 0,ρ = 10−3,δ = 1.3,µ max = 106, fixed and the inverse of HvTHv can be computed outside
+ϵ=10−5.
+the loop. The complexity for solving Sylvester equation is
+2: whilenotconvergeddo O(n3).InLstep,themajorcomputationalcostsaretheFFT
+3: UpdateZ˜v bysolving(11); and inverse FFT and SVD operations. The computational
+4: UpdateEv bysolving(12); complexity of FFT and inverse FFT is O(mn2log(n) +
+5: ConstructZ =Φ(H1Z˜1H1T ,...,HmZ˜mHmT); m2n2) (Wen et al. 2021b), and that of SVD is O(m2n2).
+6: UpdateLbysolving(13); Sincetheotherstepsonlyhavesomebasicmatrixoperations
+7: UpdateBbysolving(16); which have lower complexity than the above calculations,
+8: UpdateC byEq.(18); weignoretheircomputationalcosts.Thus,thetotalcompu-
+9: UpdateS bysolving(19); tationalcomplexityisaboutO(τ(n3+mn2log(n)+m2n2))
+10: UpdatetheLagrangemultipliersandpenaltyfactors iftherearetotalτ iterations.
+byEqs.(20);
+11: endwhile
+Experiment
+Output:ComputethefinalsimilaritygraphQbyEq.(8).
+ExperimentalSettings
+Datasets Fivepopulardatasetsareadopted,including:(1)
+Step5:C canbeupdatedby
+ORL contains 400 face images from 40 individuals. Three
+µ 1 typesoffeatures(intensity,LBPandGabor)in4096,3304,
+C =argmin ∥C∥ + ∥C−G ∥2, (17)
+t+1 ρ F1F 2 t+1 F 6750dimensions,respectively,areextractedasthreeviews.
+C t
+(2)BBCSportconsistsof544documentscollectedfromthe
+where G = L +F /ρ . The optimal solution C BBC news website. These documents belong to five topic
+t+1 t+1 3,t t t+1
+canbeobtainedbyoperatingoneachrowfiber,i.e., labels and contain two views with 3183 and 3203 dimen-
+sions,respectively.(3)RGB-Ddatasetcontains1449indoor
+C t ( + i,: 1 ,j) =   0 (cid:13) (cid:13) (cid:13)G , (cid:13) (cid:13) (cid:13) t ( + i G , t ( 1 :, + i j , 1 ) :, (cid:13) (cid:13) (cid:13) j 2 )(cid:13) (cid:13) (cid:13) − 2 ρ µ tG t ( + i,: 1 ,j), i o f th (cid:13) (cid:13) (cid:13) e G rw t ( + i i , s : 1 , e j . ) (cid:13) (cid:13) (cid:13) 2 > ρ µ t , (18) s T s c i h o e e n n s e v , s i r s e i u m s a p l a e g c a e t n i s v d e a t l n e y d x . t ( u s 4 e a ) n l U t v e C n ie t I w ia c s l on d a t r e a e s i c n i r n s ip 2 2 t 0 i 0 o 0 4 n 0 8 s h a f a o n n r d dw e 3 a 0 r c i 0 t h te d i n m im d a i e g g n e i - t .
+images.Eachimagehastwoviewswith240and76dimen-
+Step6:S canbeupdatedby sions,respectively.(5)Scene(Xieetal.2018)has15natu-
+ral scene categories with both indoor and outdoor environ-
+θ 1
+S =argmin ∥S∥ + ∥S−Q ∥2, (19) ments.Therearetotal4485imagesandthreeviewsin1800,
+t+1 ρ 1 2 t+1 F 1180,and1240dimensions,respectively.
+S t
+whereQ t+1 =Z t+1 −L t+1 + ρ 1 t F 1,t .Itcanbesolvedbythe Baselines We adopt the following methods as baselines
+well-knownsoft-thresholdoperator(YangandZhang2011). for comparison: (1) UEAF (Wen et al. 2019), (2) AGC-
+Step 7: The Lagrange multipliers and penalty factor can IMC (Wen et al. 2021a), (3) IMVTSC-MVI (Wen et al.
+beupdatedby 2021b), (4) TMBSD (Li et al. 2021), (5) TCIMC (Xia
+et al. 2022a), (6) IMVC-CBG (Wang et al. 2022), and (7)
+Y(v) =Y(v)+ρ (X˜(v)−X˜(v)Z˜(v) −E(v)), DIMVC(Xuetal.2022a),inwhichDIMVCisadeepIMVC
+t+1 t t t+1
+method.Forourmethod,theparameters(λ,µ,θ)aresetto
+F =F +ρ (Z −L −S ),
+1,t+1 1,t t t+1 t+1 t+1 (10,1,1) on ORL, BBCSport, and RGB-D; (10, 0.1, 1) on
+F =F +ρ (L −B ), (20)
+2,t+1 2,t t t+1 t+1 UCIandScene.Thebandwidthfactorγ inEq.(6)is20.
+F =F +ρ (L −C ),
+3,t+1 3,t t t+1 t+1
+ρ =min(δρ ,ρ ), Incomplete Data Construction Following (Wang et al.
+t+1 t max
+2022; Xu et al. 2022b), we construct the incomplete data
+whereδandρ arepositivescalars.Theconvergencecon- withdifferentmissingratesp(0.1,0.3,0.5,0.7).Forexam-
+max
+ditionsaredefinedas ple,whenthemissingratep=0.7,werandomlyselect30%
+ (cid:13) (cid:13)  samples as complete data and randomly drop partial views
+ (cid:13) (cid:13) X˜v−X˜vZ˜v t+1 −Ev t+1 (cid:13) (cid:13)
+∞
+ oftherest70%samples.
+max ∥Z t+1 −L t+1 −S t+1 ∥ ∞ ≤ϵ, (21)
+ ∥
+∥
+L
+L
+t+1 −
+−
+B
+C
+t+1
+∥
+∥ ∞  E
+m
+v
+a
+a
+li
+l
+z
+u
+e
+a
+d
+ti
+m
+on
+ut
+M
+ua
+e
+l
+t
+i
+r
+n
+i
+f
+c
+o
+s
+rma
+T
+t
+h
+io
+e
+n
+c
+(
+l
+N
+us
+M
+te
+I
+r
+)
+i
+,
+n
+a
+g
+n
+a
+d
+c
+a
+c
+d
+u
+j
+r
+u
+a
+s
+c
+t
+y
+ed
+(A
+ra
+C
+n
+C
+d
+)
+i
+,
+n
+n
+d
+o
+e
+r
+x
+-
+t+1 t+1 ∞
+(ARI) are used as evaluation metrics. For all metrics, the
+where ϵ is a small tolerance. Algorithm 1 summarizes the highervaluesindicatethebetterperformance.Werunallex-
+optimizationprocedureofETLSRR. periments10timestoreportthemeanvalues.
+11178
+========== PAGE 6 ==========
+p 0.1 0.3 0.5 0.7
+Metric ACC NMI ARI ACC NMI ARI ACC NMI ARI ACC NMI ARI
+LRO
+UEAF 63.52 78.45 47.03 50.32 70.34 31.91 45.85 62.65 12.09 42.50 58.16 8.23
+AGC-IMC 74.35 86.59 64.22 74.10 84.87 62.08 62.05 76.86 47.02 56.90 73.06 40.61
+IMVTSC-MVI 84.13 94.40 80.26 81.67 90.86 74.26 80.83 90.95 73.64 78.67 89.44 70.54
+TMBSD 96.00 98.02 95.07 94.60 97.97 92.97 92.54 96.83 89.98 91.30 96.06 87.93
+TCIMC 78.70 89.20 71.09 77.05 87.43 65.99 75.05 85.12 63.00 73.80 84.85 62.28
+IMVC-CBG 74.02 88.42 64.43 73.00 88.50 63.88 72.68 88.42 64.01 72.15 88.04 63.58
+DIMVC 63.66 82.80 46.15 55.28 76.25 37.20 42.16 63.63 27.73 36.31 55.84 17.15
+Ours 96.55 98.95 96.31 96.40 98.90 96.26 95.62 98.40 94.99 95.19 98.24 94.50
+tropSCBB
+UEAF 84.38 68.67 66.15 84.45 65.03 65.92 81.49 63.43 64.69 77.76 58.06 54.17
+AGC-IMC 86.76 78.56 77.13 84.93 73.22 74.94 85.66 72.61 74.26 83.46 68.28 69.53
+IMVTSC-MVI 96.27 94.46 94.45 96.08 94.40 94.23 94.92 92.37 93.32 91.17 87.29 89.54
+TMBSD 94.04 85.77 87.23 92.66 84.55 82.52 91.54 84.00 80.12 88.05 83.64 73.98
+TCIMC 85.08 75.63 72.03 82.50 71.00 69.55 80.15 70.18 64.00 78.13 66.22 64.29
+IMVC-CBG 88.60 73.14 74.57 88.10 72.35 74.17 88.11 72.23 72.21 86.03 69.18 68.18
+DIMVC 87.89 79.02 75.94 78.64 70.37 66.69 74.83 53.75 51.61 68.11 42.45 38.87
+Ours 99.60 98.56 99.16 99.14 97.66 98.47 99.12 96.99 97.92 97.90 93.88 94.91
+D-BGR
+UEAF 44.29 37.47 25.44 38.16 32.21 18.23 35.97 29.86 13.38 33.18 26.80 9.09
+AGC-IMC 43.93 33.08 23.82 40.86 28.57 19.37 35.40 25.93 15.45 31.82 23.53 13.22
+IMVTSC-MVI 44.28 51.06 28.12 40.60 32.16 19.37 34.74 27.43 13.58 32.62 23.14 12.67
+TCIMC 49.36 42.30 32.68 41.66 35.84 20.64 38.62 33.20 16.07 34.64 30.55 10.57
+TMBSD 42.84 34.61 21.81 37.68 27.57 17.56 32.65 23.76 14.67 32.74 21.43 13.12
+IMVC-CBG 47.73 34.84 26.38 46.72 34.15 25.66 45.69 33.96 24.56 44.81 34.05 24.33
+DIMVC 41.66 37.56 23.77 38.18 30.46 19.17 31.96 22.64 14.51 28.98 17.86 10.98
+Ours 60.80 60.71 47.36 60.56 58.95 46.72 60.32 57.04 45.48 58.18 56.47 43.99
+ICU
+UEAF 87.40 78.20 74.49 68.62 62.35 50.55 56.85 51.17 32.18 43.92 41.98 17.19
+AGC-IMC 82.70 85.81 78.44 82.85 84.94 78.10 81.85 83.57 76.74 80.20 81.23 74.23
+IMVTSC-MVI 99.60 99.01 99.11 99.35 98.32 98.56 98.90 97.05 97.56 97.80 94.63 95.18
+TMBSD 99.15 98.00 98.13 98.98 97.60 97.77 98.05 95.85 95.72 96.11 94.41 92.24
+TCIMC 81.25 82.62 75.30 73.37 78.42 69.06 68.90 74.99 60.44 48.88 45.85 22.65
+IMVC-CBG 79.54 72.62 65.57 79.19 72.38 65.43 76.20 71.29 63.21 71.49 66.68 56.90
+DIMVC 84.65 78.67 69.82 78.87 73.84 62.59 62.95 62.94 62.49 57.43 56.23 44.00
+Ours 99.80 99.45 99.56 99.68 99.11 99.38 99.65 99.06 99.22 99.42 98.46 98.73
+enecS
+UEAF 40.15 45.07 26.06 36.07 37.49 19.98 29.96 31.21 15.12 22.99 23.89 7.97
+AGC-IMC 51.12 55.85 36.37 53.71 55.08 38.17 45.86 46.85 29.46 46.13 44.64 28.70
+IMVTSC-MVI 76.43 77.09 67.87 66.64 64.43 52.55 59.67 56.38 41.80 52.71 49.47 31.96
+TMBSD 59.90 56.93 59.59 52.35 50.79 51.17 43.06 40.88 42.59 31.57 29.61 30.82
+TCIMC 54.83 58.88 40.63 52.12 52.41 36.85 49.53 52.69 34.06 46.37 48.14 33.25
+IMVC-CBG 51.22 48.85 33.26 51.39 48.37 32.94 50.40 48.72 32.81 50.38 49.47 33.54
+DIMVC 57.10 52.92 31.10 46.17 41.75 32.98 34.95 32.16 23.62 25.14 21.04 13.39
+Ours 94.39 92.78 92.69 94.28 92.61 92.45 93.97 92.08 91.83 93.81 91.88 91.60
+Table1:Clusteringresults(%)ofdifferentmethodsonfivedatasets.
+ExperimentalResults ityofjointgraphlearningandrecoverywithtensorlow-rank
+andstructuredsparseregularizationforIMVC.
+Clustering Performance Table 1 lists the clustering re-
+Parameter Analysis In ETLSRR model, there are four
+sultsofdifferentmethodsonfivedatasetswithvaryingmiss-
+parametersλ,µ,γandθthatinfluencetheclusteringperfor-
+ingratesw.r.t.threemetrics.Itcanbeobservedthat:(1)Our
+mance.Toanalyzetheparametersensitivity,Figure2shows
+ETLSRR achieves the best performance in all cases. Es-
+thechangeofACCvalueofETLSRRonORLwithdifferent
+pecially on RGB-D and Scene datasets, the improvements
+combinations of parameters. We can observe that the pro-
+of our method are significant. This demonstrates that our
+posed method is more sensitive to λ and γ to some extent
+method is superior to these methods on underlying infor-
+comparedwithµandθ.However,ourmethodcanobtainsat-
+mation excavation and intrinsic similarity learning of in-
+isfactoryresultswithrelativelywiderangesfortheseparam-
+complete multi-view data. (2) With the increase of missing
+eters.Forexample,whenµandλareselectedfrom[1,10],θ
+rate,theclusteringperformanceofallmethodsgenerallyde-
+isselectedfrom[0.5,2],andγisselectedfrom[5,50],ETL-
+creases.However,ETLSRRshowssomerobustnessagainst
+SRRcanobtaingoodperformance.
+the missing views and the performance drop is small when
+themissingrateincreasesfrom0.3to0.7.(3)ETLSRRout- Ablation Study To evaluate the effectiveness of noncon-
+performs two graph completion based methods, AGC-IMC vex tensor low-rank approximation and row fiber sparsity
+and TCIMC, demonstrating the effectiveness and superior- in ETLSRR, we derive two variants, i.e., ETLSRR-E and
+11179
+========== PAGE 7 ==========
+Figure2:ACCvaluesofETLSRRunderdifferentparameter
+settingsonORLwithmissingratep=0.7.
+100
+98
+96
+94
+92
+90
+ACC NMI ARI
+)%(
+ecnamrofreP
+gniretsulC
+100 ETLSRR-E ETLSRR-S
+ETLSRR 98
+ETLSRR-Lp ETLSRR-Lg 96
+94
+92
+90
+ACC NMI ARI
+(a) p=0.1
+)%(
+ecnamrofreP
+gniretsulC
+ETLSRR-E ETLSRR-S
+ETLSRR
+ETLSRR-Lp ETLSRR-Lg
+(b) p=0.3
+100
+98
+96
+94
+92
+90
+ACC NMI ARI
+)%(
+ecnamrofreP
+gniretsulC
+100
+ETLSRR-E
+ETLSRR-S
+ETLSRR 98
+ETLSRR-Lp
+ETLSRR-Lg 96
+94
+92
+90
+ACC NMI ARI
+(c) p=0.5
+)%(
+ecnamrofreP
+gniretsulC
+(a) p=0.3 (b) p=0.5 (c) p=0.7
+Figure4:VisualizationofrecoveredgraphsofETLSRRon
+UCIwithvaryingmissingrates.
+40
+30
+20
+10
+0 0 20 40 60 80 100
+Iterations
+ETLSRR-E
+ETLSRR-S
+ETLSRR
+ETLSRR-Lp
+ETLSRR-Lg
+(d) p=0.7
+Figure3:AblationstudyresultsonORLwithvaryingmiss-
+ingrates.
+STLSRR-S.ETLSRR-Ereplacesthenonconvextensorlow-
+rank regularization by tensor nuclear norm, and ETLSRR-
+Sdropsthetensorsparseregularizationterm(i.e.,thethird
+terminEq.(7)).Besides,weadopttwoanothernonconvex
+functions,ℓ andlogarithmfunction(Luetal.2016),tore-
+p
+place the laplace function in Eq. (6). The ℓ and logarithm
+p
+functions are defined as ψ (x) = xp (0 < p < 1) and
+ℓp
+ψ (x) = log(1 + γx)/log(1 + γ). We denote the ETL-
+lg
+SRRwiththetwononconvexfunctionsasETLSRR-Lpand
+ETLSRR-Lg,respectively.Figure3showstheclusteringre-
+sultsofETLSRRandthefourvariantsonORLwithvarying
+missingrates.Itcanbeobservedthat:(1)ETLSRRimproves
+the performance over ETLSRR-E and ETLSRR-S, indicat-
+ingtheeffectivenessofnonconvexapproximationandstruc-
+tured sparse regularization. (2) Three nonconvex low-rank
+basedmethods(ETLSRR,ETLSRR-Lp,ETLSRR-Lg)out-
+perform ETLSRR-E and achieve very competitive results,
+which implies that ETLSRR may be further improved by
+adoptingappropriatenonconvexrelaxations.
+Visualization ETLSRR recovers an intrinsic tensor L
+from the corrupted tensor Z for clustering. To show the
+effectiveness of tensor based graph recovery of ETLSRR,
+rorrE
+ER 100 1
+ER 2 80 ER
+3 60
+ER 4 40
+20
+0 0 20 40 60 80 100
+Iterations
+)%(
+ecnamrofreP
+gniretsulC ACC
+NMI
+ARI
+Figure5:Convergencecurvesandclusteringresultsw.r.tit-
+erationsonORLwithmissingratep=0.7.
+Figure 4 shows the learned affinity graph of ETLSRR on
+UCI dataset, where the number of diagonal blocks is equal
+to the ground-truth cluster number. It can be observed that
+allgraphshaveaclearblockdiagonalstructure,eveninthe
+caseoflargemissingrate.Theseresultsdemonstratetheef-
+fectiveness of our method for intrinsic similarity discovery
+inincompletemulti-viewdata.
+Convergence Figure 5 shows the error values of vari-
+ables and clustering results in each iteration on ORL with
+missing rate p = 0.7, where the errors of variables
+(cid:13) (cid:13)
+are ER = max{(cid:13)X˜v−X˜vZ˜v −Ev(cid:13) }m , ER =
+1 (cid:13) t+1 (cid:13) v=1 2
+∞
+∥Z −L−S∥ , ER = ∥L−B∥ , ER = ∥L−C∥ .
+∞ 3 ∞ 4 ∞
+Wecanobservethattheerrorseventuallyconvergeto0and
+ourmethodobtainsstableclusteringresultswithinafewit-
+erations,demonstratingtheconvergencepropertyoftheop-
+timizationalgorithm.
+Conclusion
+Thispaperproposesanewincompletemulti-viewclustering
+method,calledEnhancedTensorLow-rankandSparseRep-
+resentationRecovery(ETLSRR).ETLSRRjointlylearnsthe
+incompletesimilaritygraphsandrecoversanintrinsictensor
+thatcharacterizestheunderlyingdatasimilarities.Toelimi-
+natetheimpactsofmissingviewsanddatanoise,ETLSRR
+decomposestheinitialtensorstackedbyincompletegraphs
+intoasparsenoisetensorandanintrinsictensor.Theglobal
+tensorlow-rankpropertyensuredbyageneralizednoncon-
+vex function and local sparsity of the recovered tensor are
+captured. Experimental results demonstrate the superiority
+of our method compared with the state-of-the-art methods.
+The main limitation of our method is the relatively high
+computational complexity, and learning bipartite graph is
+expectedtoimprovethealgorithmefficiency.
+11180
+========== PAGE 8 ==========
+Acknowledgments Lu,C.;Tang,J.;Yan,S.;andLin,Z.2016. NonconvexNon-
+smoothLowRankMinimizationviaIterativelyReweighted
+This work is partially supported by the National Natu-
+NuclearNorm. IEEETIP,25(2):829–839.
+ral Science Foundation of China under Grants 62176116,
+62073160, 62276136, and the Natural Science Foundation Lu,C.;Zhu,C.;Xu,C.;Yan,S.;andLin,Z.2015. General-
+oftheJiangsuHigherEducationInstitutionsofChinaunder izedSingularValueThresholding. InAAAI,1805–1811.
+Grant20KJA520006. Pan,E.;andKang,Z.2021. Multi-viewContrastiveGraph
+Clustering. InNeurIPS,2148–2159.
+References
+Peng,X.;Huang,Z.;Lv,J.;Zhu,H.;andZhou,J.T.2019.
+Boyd, S. P.; Parikh, N.; Chu, E.; Peleato, B.; and Eckstein, COMIC:Multi-viewclusteringwithoutparameterselection.
+J. 2011. Distributed Optimization and Statistical Learning InICML,volume97,5092–5101.
+viatheAlternatingDirectionMethodofMultipliers. Found.
+Tang,C.;Liu,X.;Zhu,X.;Zhu,E.;Luo,Z.;Wang,L.;and
+TrendsMach.Learn.,3(1):1–122.
+Gao,W.2020.CGD:Multi-ViewClusteringviaCross-View
+Chen,M.;Huang,L.;Wang,C.;andHuang,D.2020.Multi- GraphDiffusion. InAAAI,5924–5931.
+viewclusteringinlatentembeddingspace. InAAAI,3513–
+Wang, S.; Liu, X.; Liu, L.; Tu, W.; Zhu, X.; Liu, J.; Zhou,
+3520.
+S.; and Zhu, E. 2022. Highly-efficient incomplete large-
+Gao, Q.; Xia, W.; Wan, Z.; Xie, D.; and Zhang, P. 2020. scale multi-view clustering with consensus bipartite graph.
+Tensor-SVD Based Graph Learning for Multi-View Sub- InCVPR,9776–9785.
+spaceClustering. InAAAI,3930–3937.
+Wang, S.; Liu, X.; Zhu, E.; Tang, C.; Liu, J.; Hu, J.; Xia,
+Guo, J.; and Ye, J. 2019. Anchors Bring Ease: An Embar- J.; and Yin, J. 2019. Multi-view clustering via late fusion
+rassingly Simple Approach to Partial Multi-View Cluster- alignmentmaximization. InIJCAI,3778–3784.
+ing. InAAAI,118–125.
+Wen, J.; Xu, Y.; and Liu, H. 2020. Incomplete Multiview
+Han, Z.; Zhang, C.; Fu, H.; and Zhou, J. T. 2022. Trusted Spectral Clustering With Adaptive Graph Learning. IEEE
+Multi-ViewClassificationwithDynamicEvidentialFusion. TCYB,50(4):1418–1429.
+IEEETPAMI.
+Wen, J.; Yan, K.; Zhang, Z.; Xu, Y.; Wang, J.; Fei, L.; and
+Hassani, K.; and Khasahmadi, A. H. 2020. Contrastive Zhang, B. 2021a. Adaptive Graph Completion Based In-
+multi-view representation learning on graphs. In ICML, complete Multi-View Clustering. IEEE TMM, 23: 2493–
+4116–4126. 2504.
+Kilmer, M. E.; Braman, K. S.; Hao, N.; and Hoover, R. C. Wen, J.; Zhang, Z.; Xu, Y.; Zhang, B.; Fei, L.; and Liu, H.
+2013. Third-Order Tensors as Operators on Matrices: A 2019. Unified Embedding Alignment with Missing Views
+Theoretical and Computational Framework with Applica- Inferring for Incomplete Multi-View Clustering. In AAAI,
+tions in Imaging. SIAM J. Matrix Anal. Appl., 34(1): 148– 5393–5400.
+172.
+Wen,J.;Zhang,Z.;Zhang,Z.;Wu,Z.;Fei,L.;Xu,Y.;and
+Li,H.;Zhang,C.;Jia,X.;Gao,Y.;andChen,C.2023.Adap- Zhang, B. 2020. DIMC-net: Deep Incomplete Multi-view
+tiveLabelCorrelationBasedAsymmetricDiscreteHashing ClusteringNetwork. InACMMM,3753–3761.
+forCross-modalRetrieval. IEEETKDE,35(2):1185–1199.
+Wen, J.; Zhang, Z.; Zhang, Z.; Zhu, L.; Fei, L.; Zhang, B.;
+Li, S.; Jiang, Y.; and Zhou, Z. 2014. Partial Multi-View and Xu, Y. 2021b. Unified Tensor Framework for Incom-
+Clustering. InAAAI,1968–1974. pleteMulti-viewClusteringandMissing-viewInferring. In
+AAAI,10273–10281.
+Li,Z.;Tang,C.;Liu,X.;Zheng,X.;Zhang,W.;andZhu,E.
+2021. Tensor-Based Multi-View Block-Diagonal Structure Wu,J.;Lin,Z.;andZha,H.2019. EssentialTensorLearn-
+Diffusion for Clustering Incomplete Multi-View Data. In ingforMulti-ViewSpectralClustering. IEEETIP,28(12):
+ICME,1–6. 5910–5922.
+Lin,Y.;Gou,Y.;Liu,Z.;Li,B.;Lv,J.;andPeng,X.2021. Wu, J.; Xie, X.; Nie, L.; Lin, Z.; and Zha, H. 2020. Uni-
+COMPLETER:IncompleteMulti-ViewClusteringviaCon- fied Graph and Low-Rank Tensor Learning for Multi-View
+trastivePrediction. InCVPR,11174–11183. Clustering. InAAAI,6388–6395.
+Liu, G.; Lin, Z.; Yan, S.; Sun, J.; Yu, Y.; and Ma, Y. 2013. Xia, W.; Gao, Q.; Wang, Q.; and Gao, X. 2022a. Tensor
+RobustRecoveryofSubspaceStructuresbyLow-RankRep- Completion-BasedIncompleteMultiviewClustering. IEEE
+resentation. IEEETPAMI,35(1):171–184. TCYB.
+Liu, X.; Li, M.; Tang, C.; Xia, J.; Xiong, J.; Liu, L.; Kloft, Xia,W.;Gao,Q.;Wang,Q.;Gao,X.;Ding,C.;andTao,D.
+M.; and Zhu, E. 2021. Efficient and Effective Regularized 2022b.TensorizedBipartiteGraphLearningforMulti-View
+Incomplete Multi-View Clustering. IEEE TPAMI, 43(8): Clustering. IEEETPAMI.
+2634–2646.
+Xie, Y.; Tao, D.; Zhang, W.; Liu, Y.; Zhang, L.; and Qu,
+Lu,C.;Feng,J.;Chen,Y.;Liu,W.;Lin,Z.;andYan,S.2020. Y. 2018. On Unifying Multi-view Self-Representations
+Tensor Robust Principal Component Analysis with a New for Clustering by Tensor Multi-rank Minimization. IJCV,
+TensorNuclearNorm. IEEETPAMI,42(4):925–938. 126(11):1157–1179.
+11181
+========== PAGE 9 ==========
+Xu,J.;Li,C.;Ren,Y.;Peng,L.;Mo,Y.;Shi,X.;andZhu,X.
+2022a. DeepIncompleteMulti-viewClusteringviaMining
+ClusterComplementarity. InAAAI,8761–8769.
+Xu, J.; Tang, H.; Ren, Y.; Peng, L.; Zhu, X.; and He, L.
+2022b. Multi-LevelFeatureLearningforContrastiveMulti-
+ViewClustering. InCVPR,16051–16060.
+Yang, J.; and Zhang, Y. 2011. Alternating Direction Algo-
+rithmsfor -ProblemsinCompressiveSensing.SIAMJ.Sci.
+1
+Comput.,33(1):250–278.
+Zhang,C.;Cui,Y.;Han,Z.;Zhou,J.T.;Fu,H.;andHu,Q.
+2022a. Deep Partial Multi-View Learning. IEEE TPAMI,
+44(5):2402–2415.
+Zhang, C.; Fu, H.; Wang, J.; Li, W.; Cao, X.; and Hu,
+Q. 2020. Tensorized Multi-view Subspace Representation
+Learning. IJCV,128(8):2344–2361.
+Zhang,C.;Hu,Q.;Fu,H.;Zhu,P.;andCao,X.2017.Latent
+multi-viewsubspaceclustering. InCVPR,4333–4341.
+Zhang, C.; Li, H.; Chen, C.; Jia, X.; and Chen, C. 2022b.
+Low-Rank Tensor Regularized Views Recovery for Incom-
+pleteMultiviewClustering. IEEETNNLS.
+Zhang,C.;Li,H.;Chen,C.;Qian,Y.;andZhou,X.2022c.
+EnhancedGroupSparseRegularizedNonconvexRegression
+forFaceRecognition. IEEETPAMI,44(5):2438–2452.
+Zhang, C.; Li, H.; Gao, Y.; and Chen, C. 2022d. Weakly-
+Supervised Enhanced Semantic-Aware Hashing for Cross-
+ModalRetrieval. IEEETKDE.
+Zhao,H.;Liu,H.;andFu,Y.2016.IncompleteMulti-Modal
+VisualDataGrouping. InIJCAI,2392–2398.
+Zhou,P.;Lu,C.;Lin,Z.;andZhang,C.2018.TensorFactor-
+izationforLow-RankTensorCompletion. IEEETIP,27(3):
+1152–1163.
+11182

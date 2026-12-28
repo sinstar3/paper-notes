@@ -1,0 +1,68 @@
+{
+  "source_pdf": "Unified_One-Step_Multi-View_Spectral_Clustering.pdf",
+  "source_sha256": "8ada496beb1905a180b91eb5d4bc5db98bdb799353aca983499950b88b82c3db",
+  "coordinate_system": "displayed-page PDF points, one-based page numbers",
+  "scale": 3.0,
+  "assets": [
+    {
+      "file": "table1-part1.png",
+      "page": 7,
+      "bbox": [
+        22,
+        42,
+        542,
+        740
+      ],
+      "label": "TABLE 1 (part 1)",
+      "description": "Clustering performance on six multi-view datasets: MSRCV1, LGG, 100leaves, ORL, handwritten (first part)",
+      "width": 1560,
+      "height": 2094,
+      "sha256": "a9eac24599595b283ede8c2ea94fd7bd58f79221458a19ba413f2bfcb4841016"
+    },
+    {
+      "file": "table1-part2.png",
+      "page": 8,
+      "bbox": [
+        22,
+        44,
+        542,
+        277
+      ],
+      "label": "TABLE 1 (Continued)",
+      "description": "Table 1 continued: scene-15 results and note about bold/underlined values",
+      "width": 1560,
+      "height": 699,
+      "sha256": "1d6c19b40647072dfaabad6563ba1cae0ac79174cadca769ee8ad4fa5afa797b"
+    },
+    {
+      "file": "table2.png",
+      "page": 9,
+      "bbox": [
+        22,
+        42,
+        545,
+        234
+      ],
+      "label": "TABLE 2",
+      "description": "Clustering results in terms of ACC and average CPU running time (sec.) on six datasets",
+      "width": 1569,
+      "height": 576,
+      "sha256": "5d0a52358a0e1926333b99ceb0c1e045a7f20d101802189735f273a75b582ab5"
+    },
+    {
+      "file": "table3.png",
+      "page": 9,
+      "bbox": [
+        22,
+        397,
+        542,
+        742
+      ],
+      "label": "TABLE 3",
+      "description": "Ablation study of the proposed method on six benchmark multi-view datasets",
+      "width": 1560,
+      "height": 1035,
+      "sha256": "36a0bfe6ab0339c4af729f4a86557455591f871757ef0c64b704ce899d81a9c9"
+    }
+  ]
+}

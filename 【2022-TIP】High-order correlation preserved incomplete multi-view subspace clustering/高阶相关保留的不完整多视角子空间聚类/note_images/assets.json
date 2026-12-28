@@ -1,0 +1,68 @@
+{
+  "source_pdf": "High-order correlation preserved incomplete multi-view subspace clustering.pdf",
+  "source_sha256": "420fcd7940d8b1a2d3264f722090d4b77ebd5f8d895c9bd593d55e5127ef6cd7",
+  "coordinate_system": "displayed-page PDF points, one-based page numbers",
+  "scale": 3.0,
+  "assets": [
+    {
+      "file": "original-table-1.png",
+      "page": 8,
+      "bbox": [
+        48,
+        55,
+        562,
+        399
+      ],
+      "label": "Table I",
+      "description": "Clustering performance (ACC, NMI, ARI, F-score, Precision, Recall) of all methods on 3sources, bbc and bbcsport with natural incomplete views; full header and notes included.",
+      "width": 1542,
+      "height": 1032,
+      "sha256": "5c952ee42e7033f3daf27e62a5fbe86869c3a3b290afb5efb92bb7f41e4ae208"
+    },
+    {
+      "file": "original-table-2.png",
+      "page": 9,
+      "bbox": [
+        48,
+        55,
+        562,
+        437
+      ],
+      "label": "Table II",
+      "description": "Clustering performance comparison on Hdigit with different ratios of incomplete views; full header and notes included.",
+      "width": 1542,
+      "height": 1146,
+      "sha256": "a13ce484e2707271c1db22a69f40867d98474c376ca710918c522ebe3cc9bb41"
+    },
+    {
+      "file": "original-table-3.png",
+      "page": 10,
+      "bbox": [
+        48,
+        55,
+        562,
+        465
+      ],
+      "label": "Table III",
+      "description": "Ablation study of high-order regularization (HR) and tensor factorization (TF) terms; full header and notes included.",
+      "width": 1542,
+      "height": 1230,
+      "sha256": "0f0ca87085429f7ce6e44f16d918596ee3a62dc4f259ab868d1ccfa479e81274"
+    },
+    {
+      "file": "original-table-4.png",
+      "page": 11,
+      "bbox": [
+        48,
+        55,
+        562,
+        584
+      ],
+      "label": "Table IV",
+      "description": "Ablation study of nonnegativity, symmetry and self-weighting strategies; full header and notes included.",
+      "width": 1542,
+      "height": 1587,
+      "sha256": "db8cf82b6fb6fbe6f047053f43771caa86f9c950257cbc9c2a98b116247396b7"
+    }
+  ]
+}

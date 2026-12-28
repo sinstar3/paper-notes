@@ -1,0 +1,53 @@
+{
+  "source_pdf": "Tensor_Completion-Based_Incomplete_Multiview_Clustering.pdf",
+  "source_sha256": "b9f6164363ccd2c2a52013b8cd90978d70deab97683480bcc4c0c63733d791fb",
+  "coordinate_system": "displayed-page PDF points, one-based page numbers",
+  "scale": 3.0,
+  "assets": [
+    {
+      "file": "original-table-1.png",
+      "page": 7,
+      "bbox": [
+        45,
+        50,
+        567,
+        322
+      ],
+      "label": "Table I",
+      "description": "Clustering performances versus different incomplete ratio (Purity/NMI/ACC across IMVC methods on HW, BDGP under varying missing ratios)",
+      "width": 1566,
+      "height": 816,
+      "sha256": "a57eb04442dd0afe2c5becae6c7110bc8e73a41c78f567b6181e17e9876023c5"
+    },
+    {
+      "file": "original-table-2.png",
+      "page": 7,
+      "bbox": [
+        120,
+        321,
+        492,
+        438
+      ],
+      "label": "Table II",
+      "description": "Clustering results when handling the data that none of the samples has complete views (ORL, 3Sources, BBCSport)",
+      "width": 1116,
+      "height": 351,
+      "sha256": "ea8a7ea423f9d14cbce4ab90acac254d983875bf93e900cd02ab2384ec1aa871"
+    },
+    {
+      "file": "original-table-3.png",
+      "page": 8,
+      "bbox": [
+        318,
+        229,
+        558,
+        373
+      ],
+      "label": "Table III",
+      "description": "Clustering results with/without adaptive weighting strategy",
+      "width": 720,
+      "height": 432,
+      "sha256": "c087dc7d443b284ff9ead74c138a3b63d849b9e4083a8842f0c41c6b42852cc8"
+    }
+  ]
+}

@@ -1,0 +1,1781 @@
+% !TEX program = xelatex
+% 译文：面向多视图聚类的锚点感知表示学习
+% 原题：Anchor-Aware Representation Learning for Multi-view Clustering
+% 出处：Neurocomputing 656 (2025) 131441, DOI 10.1016/j.neucom.2025.131441
+\documentclass[UTF8,twocolumn]{ctexart}
+\usepackage[a4paper,margin=2.5cm]{geometry}
+\usepackage{amsmath,amssymb,amsfonts,amsthm,mathtools}
+\usepackage{graphicx}
+\usepackage{adjustbox}
+\usepackage{booktabs,array,multirow,tabularx}
+\usepackage{algorithm}
+\usepackage{algorithmicx}
+\usepackage{algpseudocode}
+\usepackage[normalem]{ulem}
+\usepackage{float}
+\usepackage{rotating}
+\usepackage[hidelinks]{hyperref}
+
+\graphicspath{{images/}}
+\setlength\emergencystretch{6em}
+
+\newcommand{\fitmath}[1]{\adjustbox{max width=\linewidth,center}{$\displaystyle #1$}}
+\newcommand{\fitrow}[1]{\fitmath{\begin{aligned}#1\end{aligned}}}
+\newtheorem{definition}{定义}
+\newtheorem{theorem}{定理}
+\newtheorem{proposition}{命题}
+\newtheorem{corollary}{推论}
+\newtheorem{lemma}{引理}
+\newtheorem{assumption}{假设}
+\theoremstyle{remark}
+\newtheorem*{remark}{注}
+\renewcommand{\proofname}{证明}
+
+\title{面向多视图聚类的锚点感知表示学习}
+\author{\footnotesize Haotian Zhang, Wei Guo, Ruiyin Liu, Qiang Yang, Xuefei Xiao, Jilin Li, Gang Lei, Gang Chen}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+近年来，基于锚点的多视图聚类因能够降低计算开销、高效处理大规模数据集而受到广泛关注。然而，现有的基于锚点的多视图聚类模型仍存在局限：虽然对锚点施加正交约束以增强其判别特性，但锚点之间固有的关系却被忽略。为解决这一问题，本文提出一种新的面向多视图聚类的锚点感知表示学习（Anchor-Aware Representation Learning for Multi-view Clustering, AARLMC）模型。具体而言，本文实施逐锚点自表示学习，并对锚点自表示矩阵施加正交约束，以揭示锚点之间的内在关系。在此基础上生成增强的锚点表示。随后将锚点图堆叠为三阶张量，并施以张量核范数约束，以挖掘多视图数据之间的高阶相关性。逐锚点自表示学习、增强锚点表示与张量表示被整合进一个统一框架，并设计了相应的优化算法求解该模型。在十二个基准数据集上与十三种先进多视图聚类方法的对比实验表明，所提模型具有更优的性能。源代码见 \url{https://github.com/guowei1314/AARLMC}。
+\end{abstract}
+
+\noindent\textbf{关键词：}多视图聚类；大规模数据集；自表示学习；正交约束；张量核范数。
+
+\section{引言}
+\label{sec:intro}
+
+随着物联网（Internet of Things, IoT）的发展，数据不再局限于单一视图表示，而是日益呈现多视图特征。例如，一幅图像可以通过局部二值模式（Local Binary Patterns, LBP）、尺度不变特征变换（Scale-Invariant Feature Transform, SIFT）和方向梯度直方图（Histogram of Oriented Gradients, HOG）加以描述，从而提供更全面的刻画。多视图聚类旨在利用多个视图之间一致且互补的信息，将样本划分为不同的簇，使得簇间样本具有较高相似度，而簇内样本表现出较大差异。
+
+多视图聚类方法因能够充分挖掘数据中的结构信息而受到广泛关注\cite{ref1,ref2}。根据构造相似度矩阵的方式，现有多视图聚类方法大体可分为三类：基于图的方法、基于深度学习的方法和基于子空间的方法。
+
+基于图的方法依据样本间的距离构造相似度矩阵，并通过图融合机制获得共识图\cite{ref3,ref4}。例如，Gu 等人\cite{ref5}从原始数据中获得视图兼容的潜在表示，并通过连通性约束构造共识图。为缓解多视图特征不一致带来的不利影响，Zhao 等人\cite{ref6}提出一种新颖的潜在表示学习方法，配以多图融合模块，从多视图特征中获取统一表示。然而，这些方法只考虑样本之间的直接关系，而忽略了样本之间复杂的高阶关系。因此，为探索样本间的高阶相似关系，一些基于高阶图的方法被提出\cite{ref7,ref8}。例如，Xin 等人\cite{ref9}通过引入 $\ell_{1,2}$ 范数，将多阶图的选择及其对应权重的学习整合到统一框架中。为保持数据的局部结构，Zhan 等人\cite{ref10}综合一阶与二阶相似性，并通过联合正则化导出多视图数据的最优嵌入表示。
+
+基于深度学习的方法利用深度神经网络强大的非线性拟合能力从数据中提取多层特征\cite{ref11,ref12}。例如，Huang 等人\cite{ref13}引入基于 Transformer 的特征融合对比模块以进行低维特征学习。Du 等人\cite{ref14}设计了一种共识正则化来学习公共表示，并引入聚类嵌入层，联合优化表示学习与聚类任务。这些基于深度学习的方法能够对复杂非线性关系进行有效建模，适应性较强。然而，它们通常需要大量训练数据，且往往缺乏可解释性。
+
+基于子空间的方法通过识别样本在不同维度上的内在簇结构，将样本划分为多个簇\cite{ref15,ref16,ref17,ref18,ref19,ref20,ref21}。例如，Luo 等人\cite{ref22}引入一组松弛一致性矩阵，使自表示矩阵与全局一致性矩阵能够协同学习，同时采用双边正交多样性增强松弛一致性矩阵与特异性矩阵之间的判别性。Ma 等人\cite{ref23}提出一种自动邻居发现策略，无需额外超参数即可直接探索共识矩阵的局部结构。这些方法能够有效消除冗余与噪声并提升聚类性能，但通常需要对自表示矩阵求逆，产生 $O(N^3)$ 的计算复杂度，严重限制了其在大规模数据集上的可扩展性。
+
+为降低基于子空间的聚类方法的高计算复杂度，近年来提出了许多基于锚点的方法，将计算复杂度降至 $O(N)$\cite{ref24,ref25}。这类方法从原始样本中选取一部分点作为参考锚点，并构造锚点与样本之间的关系矩阵，在显著降低计算开销的同时提高聚类效率\cite{ref26,ref27,ref28,ref29,ref55}。例如，Wu 等人\cite{ref30}采用非负矩阵分解（Non-negative Matrix Factorization, NMF）分解二部图，并利用对数伪范数增强嵌入的稀疏性。Ji 等人\cite{ref31}采用自步学习逐步将不同质量的锚点纳入学习过程并构造锚点图。然而，该方法中锚点图的生成与聚类过程相互解耦。为将聚类过程纳入优化框架，一些方法引入图连通性约束\cite{ref32,ref33}。例如，Guo 等人\cite{ref34}将判别性锚点学习与最优结构化锚点图构造整合进统一框架。
+
+尽管大多数基于锚点的聚类方法取得了可观的性能，但仍存在以下不足：预定义的锚点（例如通过 $k$ 均值获得）缺乏对锚点全局结构的适应性；对锚点矩阵施加的正交约束虽然保证了锚点的多样性，却忽略了锚点之间的相似性。为解决上述局限，本文提出一种名为面向多视图聚类的锚点感知表示学习（AARLMC）的模型。具体而言，受局部线性嵌入（Locally Linear Embedding, LLE）算法\cite{ref44}启发，本文通过逐锚点自表示学习增强锚点之间的潜在关系，并利用生成的增强锚点挖掘锚点的相似性信息。为增强锚点图的表示能力，将锚点图堆叠为三阶张量并以张量核范数进行正则化，从而利用多视图数据的低秩性质与高阶关系。此外，表~\ref{tab:cmp} 将所提模型与若干现有多视图聚类方法进行了比较。显然，所提模型相对现有方法的优势包括：自适应视图加权、张量表示、锚点相似性保持以及近线性计算复杂度。值得注意的是，此前尚无任何多视图聚类框架能同时兼顾上述所有关键方面。AARLMC 的框架如图~\ref{fig:fig1} 所示，本文的主要贡献如下：
+
+\begin{figure*}[!htbp]
+\centering
+\includegraphics[width=0.75\linewidth]{fig1.png}
+\caption{所提 AARLMC 的框架。}
+\label{fig:fig1}
+\end{figure*}
+
+\begin{itemize}
+  \item 引入一种带正交约束的逐锚点自表示机制，在建模锚点潜在关系的同时增强判别性。
+  \item 所学习到的自表示能够生成增强的锚点表示，动态捕捉锚点之间的关系。所生成的锚点图被整合为带张量核范数约束的三阶张量，以利用多视图数据的低秩性质与高阶相关性。
+  \item 将逐锚点自表示、增强锚点表示与张量表示整合进统一框架，并设计高效算法求解所提模型。在十二个数据集上与十三种基准方法的广泛实验表明，所提模型具有优越的聚类性能，并在癌症亚型任务中得到进一步验证。
+\end{itemize}
+
+本文结构如下：第~\ref{sec:not} 节介绍符号与相关工作；第~\ref{sec:form} 节阐述所提模型背后的方法论；第~\ref{sec:exp} 节给出实验结果及其分析；最后第~\ref{sec:con} 节给出研究结论。
+
+\begin{table*}[!htbp]
+\centering\footnotesize
+\setlength{\tabcolsep}{3pt}
+\caption{若干现有模型与所提模型之间的区别。}
+\label{tab:cmp}
+\begin{tabular}{@{}llccccp{5.2cm}@{}}
+\toprule
+类别 & 模型 & \#1 & \#2 & \#3 & \#4 & 说明 \\
+\midrule
+子空间 & MSC-AS \cite{ref35} & × & × & × & × & (1) 通过相似性搜索实现自适应字典学习；(2) 提取低秩且干净的亲和矩阵 \\
+ & ELMSC \cite{ref36} & × & × & × & × & (1) 构造增强数据矩阵以强化表示；(2) 对自表示矩阵施加稀疏正则化 \\
+ & RLRMVSC \cite{ref37} & $\checkmark$ & × & × & × & (1) 低秩表示的高阶秩近似；(2) 面向鲁棒聚类的自适应噪声惩罚矩阵 \\
+图 & RJGMC \cite{ref4} & $\checkmark$ & × & $\checkmark$ & $\checkmark$ & (1) 采用 $\ell_1$ 范数增强算法鲁棒性；(2) 引入新颖的自适应加权方案 \\
+ & LTBPL \cite{ref38} & $\checkmark$ & $\checkmark$ & × & × & (1) 采用低秩张量约束恢复内在结构；(2) 引入视图特异权重 \\
+ & EGMVC \cite{ref39} & $\checkmark$ & × & × & × & (1) 将共识图与共识数据表示统一；(2) 将谱嵌入与软聚类整合进优化 \\
+深度学习 & 3MC \cite{ref11} & × & × & × & × & (1) 对深度特征独立执行对比学习；(2) 将每层特征转换为高层语义标签 \\
+ & DMvCGSA \cite{ref40} & $\checkmark$ & × & × & × & (1) 捕获视图特异特征与潜在结构关系；(2) 跨视图对齐簇心以提取有益共识 \\
+ & DMSC-HDOC \cite{ref41} & × & × & × & × & (1) 对原始特征重采样并学习多样特征；(2) 引入特征到特征对比损失 \\
+锚点 & DAGF \cite{ref42} & × & × & × & $\checkmark$ & (1) 用多样化锚点构造视图特异二部图；(2) 样本对齐与锚点融合机制 \\
+ & SAGL \cite{ref32} & $\checkmark$ & × & × & $\checkmark$ & (1) 联合学习共识锚点与锚点图；(2) 通过秩约束锚点图实现单阶段聚类 \\
+ & SFOMVC-TR \cite{ref43} & × & $\checkmark$ & × & $\checkmark$ & (1) 在服务器协调下实现隐私保护训练；(2) $L_{p,q}$ 稀疏正则化缓解冗余 \\
+ & 本文 & $\checkmark$ & $\checkmark$ & $\checkmark$ & $\checkmark$ & (1) 逐锚点自表示探索锚点相似性；(2) 具备几何与全局融合的增强锚点表示用于样本重构 \\
+\bottomrule
+\end{tabular}
+
+\vspace{2pt}\footnotesize 条件 \#1--\#4 分别表示：(1) 自适应视图加权；(2) 张量表示；(3) 锚点相似性保持；(4) 近线性计算复杂度。
+\end{table*}
+
+\section{符号与相关工作}
+\label{sec:not}
+
+\subsection{符号及其描述}
+
+我们定义小写粗斜体字母（如 $\boldsymbol{a}$）表示向量，大写粗斜体字母（如 $\boldsymbol{A}$）表示矩阵，大写粗手写斜体字母（如 $\mathcal{A}\in\mathbb{R}^{n_1\times n_2\times n_3}$）表示三阶张量，$\mathcal{A}_f$ 表示 $\mathcal{A}$ 的傅里叶张量，$A_f^{(i)}$ 表示 $\mathcal{A}_f$ 的第 $i$ 个正面切片。其余符号的定义见表~\ref{tab:notation}。
+
+\begin{table}[!htbp]
+\centering\footnotesize
+\setlength{\tabcolsep}{4pt}
+\caption{符号描述。}
+\label{tab:notation}
+\begin{tabular}{@{}ll@{}}
+\toprule
+符号 & 含义 \\
+\midrule
+$\|\cdot\|_F$ & Frobenius 范数，$\|A\|_F=\sqrt{\sum_{i,j}A_{ij}^2}$ \\
+$\|\cdot\|_{2,1}$ & $\ell_{2,1}$ 范数，$\|A\|_{2,1}=\sum_j\sqrt{\sum_i A_{ij}^2}$ \\
+$\|\cdot\|_2$ & $\ell_2$ 范数，$\|\boldsymbol{a}\|_2=\sqrt{\sum_j a_j^2}$ \\
+$\|\cdot\|_*$ & 矩阵的核范数，$\|A\|_*=\sum_{j=1}^{\min(n_1,n_2)}\sigma_j(A)$ \\
+$\|\cdot\|_\circledast$ & 张量的核范数，$\|\mathcal{A}\|_\circledast=\sum_{k=1}^{n_3}\sum_{j=1}^{\min(n_1,n_2)}\sigma_j(A^{(k)})$ \\
+$\|A\|_\infty$ & $\max_{i,j}|A_{ij}|$ \\
+$|\cdot|$ & 绝对值 \\
+$V$ & 视图数目 \\
+$d_v$ & 第 $v$ 个视图的特征维数 \\
+$N$ & 样本数目 \\
+$c$ & 簇数目 \\
+$m$ & 锚点数目 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{自表示多视图聚类}
+
+子空间聚类旨在将高维数据划分为多个子空间，其核心思想是通过数据集中样本之间的线性组合来表示样本，从而揭示数据的内在结构。给定含 $N$ 个样本的多视图数据集 $\{\boldsymbol{X}^{(v)}\}_{v=1}^{V}$，每个样本表示为 $\boldsymbol{x}_i^v$；自表示的目标是将每个样本 $\boldsymbol{x}_i^v$ 表示为其他样本的线性组合，即 $\boldsymbol{x}_i^v\approx\sum_{j\neq i}s_{ji}^v\boldsymbol{x}_j^v$，其中 $s_{ji}^v$ 表示第 $j$ 个样本对第 $i$ 个样本线性组合的贡献权重。所有样本的表示关系可用矩阵形式表达；利用 Frobenius 范数度量表示误差，自表示多视图聚类可表述为
+\begin{equation}\label{eq:c1}\tag{1}
+\fitmath{\min_{\boldsymbol{Z}^v,\boldsymbol{S}^v}\ \sum_{v=1}^{V}\|\boldsymbol{X}^v-\boldsymbol{X}^v\boldsymbol{S}^v\|_F^2+\lambda f(\boldsymbol{S}^v),\quad \mathrm{s.t.}\ \boldsymbol{S}^v\geq 0,\ \boldsymbol{S}^v\boldsymbol{1}=\boldsymbol{1}.}
+\end{equation}
+其中 $\|\cdot\|_F$ 表示 Frobenius 范数，$\lambda$ 为权衡参数，$\boldsymbol{S}^v\in\mathbb{R}^{N\times N}$ 为由所有元素 $s_{ij}^v$ 构成的自表示矩阵，$f(\boldsymbol{S}^v)$ 表示施加于 $\boldsymbol{S}^v$ 的函数，以更好地捕捉数据的内在结构。施加这些约束是为了保证自表示矩阵中的元素具有概率意义。
+
+尽管基于模型~\eqref{eq:c1} 的聚类方法取得了优异的聚类性能，但求解过程中涉及的矩阵求逆带来 $O(N^3)$ 的复杂度，使其不适合处理大规模数据集。
+
+\subsection{基于锚点的多视图聚类}
+
+基于自表示的聚类方法通过重构完整字典来生成自表示矩阵，带来较大的计算开销。因此近年来提出了基于锚点的方法。其核心思想是从原始样本中选取或生成一组地标（即锚点）子集，然后构造锚点与样本之间的关系矩阵。锚点可通过对原始数据施加 $k$ 均值获得，也可将锚点纳入模型的优化过程。于是，基于锚点的多视图聚类模型可表述为
+\begin{equation}\label{eq:c2}\tag{2}
+\fitmath{\min_{\boldsymbol{A}^v,\boldsymbol{Z}^v}\ \sum_{v=1}^{V}\|\boldsymbol{X}^v-\boldsymbol{A}^v\boldsymbol{Z}^v\|_F^2+\lambda\sum_{v=1}^{V}g(\boldsymbol{Z}^v),\quad \mathrm{s.t.}\ \boldsymbol{A}^v\boldsymbol{A}^{v\mathrm{T}}=\boldsymbol{I},\ \boldsymbol{Z}^v\geq 0,\ \boldsymbol{Z}^{v\mathrm{T}}\boldsymbol{1}=\boldsymbol{1}.}
+\end{equation}
+其中 $\boldsymbol{Z}^v\in\mathbb{R}^{m\times N}$ 为第 $v$ 个视图的锚点图，$m$ 为锚点数目（$m\ll N$），$\boldsymbol{A}^v\in\mathbb{R}^{d_v\times m}$ 为第 $v$ 个视图的锚点矩阵，$g(\boldsymbol{Z}^v)$ 为施加于 $\boldsymbol{Z}^v$ 的约束函数；$\boldsymbol{Z}^v\geq 0$ 与 $\boldsymbol{Z}^{v\mathrm{T}}\boldsymbol{1}=\boldsymbol{1}$ 保证锚点图每列元素具有概率意义。令 $\boldsymbol{a}_i^v\in\mathbb{R}^{d_v\times 1}$ 表示第 $i$ 个锚点，正交约束 $\boldsymbol{A}^{v\mathrm{T}}\boldsymbol{A}^v=\boldsymbol{I}$ 意味着 $\boldsymbol{a}_i^{v\mathrm{T}}\boldsymbol{a}_j^v=0\ (i\neq j)$。从几何上看，该约束使锚点间的最小夹角最大化，即 $\theta_{\min}=\min_{i\neq j}\arccos(\boldsymbol{a}_i^{v\mathrm{T}}\boldsymbol{a}_j^v)=90^\circ$，从而增强锚点之间的判别性。与规模为 $N\times N$ 的完整相似度矩阵 $\boldsymbol{S}^v$ 相比，规模为 $m\times N$ 的锚点图 $\boldsymbol{Z}^v$ 显著降低了计算复杂度；此外，求解过程的计算复杂度为 $O(N)$。这种关于样本数目的线性复杂度使基于锚点的多视图聚类方法能够高效处理大规模数据集。
+
+\section{模型构建}
+\label{sec:form}
+
+\subsection{逐锚点自表示}
+
+局部线性嵌入（LLE）算法\cite{ref44}指出，光滑流形上的数据点可由其局部邻居的线性组合重构，即
+\begin{equation}\label{eq:c3}\tag{3}
+\fitmath{\min_{\boldsymbol{w}_{ij}}\ \sum_{i=1}^{N}\left\|\boldsymbol{x}_i-\sum_{j\in\mathcal{N}(i)}w_{ji}\boldsymbol{x}_j\right\|_2^2,\quad \mathrm{s.t.}\ \sum_{j=1}^{N}w_{ji}=1.}
+\end{equation}
+其中 $\|\cdot\|_2$ 表示 $\ell_2$ 范数，$\boldsymbol{x}_i$ 为第 $i$ 个样本向量，权重系数 $w_{ji}$ 度量邻点 $\boldsymbol{x}_j$ 在数据点 $\boldsymbol{x}_i$ 的局部线性重构中的贡献，$\mathcal{N}(i)$ 表示 $\boldsymbol{x}_i$ 的邻域。这一基本洞见启发了我们的逐锚点自表示模块。对每个锚点 $\boldsymbol{a}_i^v$，我们将 LLE 的概念推广，用以学习锚点之间的关系：
+\begin{equation}\label{eq:c4}\tag{4}
+\fitmath{\boldsymbol{a}_i^v\approx\sum_{j\neq i}^{N}q_{ji}^v\boldsymbol{a}_j^v.}
+\end{equation}
+其中 $q_{ji}^v$ 表示第 $j$ 个锚点对第 $i$ 个锚点的线性组合的贡献权重，并指示锚点 $\boldsymbol{a}_i^v$ 与 $\boldsymbol{a}_j^v$ 之间的几何依赖关系。所有锚点的表示关系可用矩阵形式表示为
+\begin{equation}\label{eq:c5}\tag{5}
+\fitmath{\min_{\boldsymbol{Q}^v,\boldsymbol{E}^v}\ \gamma\sum_{v=1}^{V}\|\boldsymbol{A}^v-\boldsymbol{A}^v\boldsymbol{Q}^v-\boldsymbol{E}^v\|_F^2+\sum_{v=1}^{V}\|\boldsymbol{E}^v\|_{2,1},\quad \mathrm{s.t.}\ \boldsymbol{Q}^{v\mathrm{T}}\boldsymbol{Q}^v=\boldsymbol{I},\ \boldsymbol{Z}^v\geq 0,\ \boldsymbol{Z}^{v\mathrm{T}}\boldsymbol{1}=\boldsymbol{1}.}
+\end{equation}
+其中 $\gamma$ 为权衡参数，$\boldsymbol{Q}^v\in\mathbb{R}^{m\times m}$ 为第 $v$ 个视图的逐锚点自表示矩阵，$\boldsymbol{E}^v$ 表示锚点的自表示误差，$\|\cdot\|_{2,1}$ 表示 $\ell_{2,1}$ 范数；项 $\|\boldsymbol{A}^v-\boldsymbol{A}^v\boldsymbol{Q}^v-\boldsymbol{E}^v\|_F^2$ 显式建模自表示学习的误差，并通过 $\ell_{2,1}$ 范数迫使误差 $\boldsymbol{E}^v$ 稀疏。根据 $\boldsymbol{A}^{v\mathrm{T}}\boldsymbol{A}^v=\boldsymbol{I}$ 与 $\boldsymbol{Q}^{v\mathrm{T}}\boldsymbol{Q}^v=\boldsymbol{I}$，可得
+\begin{equation}\label{eq:c6}\tag{6}
+\fitmath{(\boldsymbol{A}^v\boldsymbol{Q}^v)^{\mathrm{T}}(\boldsymbol{A}^v\boldsymbol{Q}^v)=\boldsymbol{Q}^{v\mathrm{T}}\boldsymbol{A}^{v\mathrm{T}}\boldsymbol{A}^v\boldsymbol{Q}^v=\boldsymbol{Q}^{v\mathrm{T}}\boldsymbol{Q}^v=\boldsymbol{I}.}
+\end{equation}
+因此，$\boldsymbol{Q}^{v\mathrm{T}}\boldsymbol{Q}^v=\boldsymbol{I}$ 增强了 $(\boldsymbol{A}^v\boldsymbol{Q}^v)_i$ 之间的判别性。
+
+\subsection{增强的锚点表示}
+
+传统的基于锚点的方法假设锚点之间彼此独立。然而，单个锚点 $\boldsymbol{a}_i^v$ 仅表示流形上的一个孤立点。相反，通过扩展 LLE 的概念，对任意锚点 $\boldsymbol{a}_i^v$，其邻近锚点 $\{\boldsymbol{a}_j^v\}_{\boldsymbol{a}_j^v\in\mathcal{N}(\boldsymbol{a}_i^v)}$ 满足式~\eqref{eq:c4} 所示的近似线性关系。在逐锚点自表示中，锚点 $\boldsymbol{a}_i^v$ 的邻居由除 $\boldsymbol{a}_i^v$ 之外的所有锚点组成，因此 $\boldsymbol{a}_j^v\in\mathcal{N}(\boldsymbol{a}_i^v)$ 等价于 $j\neq i$。每一个 $(\boldsymbol{A}^v\boldsymbol{Q}^v)_i=\sum_{j\neq i}q_{ji}^v\boldsymbol{a}_j^v$ 都是 $\boldsymbol{a}_i^v$ 邻居的线性组合，捕捉了锚点用于表示的几何结构。因此，$\boldsymbol{A}^v\boldsymbol{Q}^v$ 可被视为增强的锚点表示。将逐锚点自表示与增强锚点表示相结合，问题~\eqref{eq:c2} 被重新表述为
+\begin{equation}\label{eq:c7}\tag{7}
+\fitmath{\min_{\boldsymbol{A}^v,\boldsymbol{Q}^v,\boldsymbol{Z}^v,\boldsymbol{E}^v}\ \sum_{v=1}^{V}\|\boldsymbol{X}^v-\boldsymbol{A}^v\boldsymbol{Q}^v\boldsymbol{Z}^v\|_F^2+\gamma\sum_{v=1}^{V}\|\boldsymbol{A}^v-\boldsymbol{A}^v\boldsymbol{Q}^v-\boldsymbol{E}^v\|_F^2+\sum_{v=1}^{V}\|\boldsymbol{E}^v\|_{2,1},}
+\end{equation}
+\begin{equation}\label{eq:c7b}\tag{7}
+\fitmath{\mathrm{s.t.}\ \boldsymbol{A}^{v\mathrm{T}}\boldsymbol{A}^v=\boldsymbol{I},\ \boldsymbol{Q}^{v\mathrm{T}}\boldsymbol{Q}^v=\boldsymbol{I},\ \boldsymbol{Z}^v\geq 0,\ \boldsymbol{Z}^{v\mathrm{T}}\boldsymbol{1}=\boldsymbol{1}.}
+\end{equation}
+
+\subsection{所提模型}
+
+综合上述考虑，所提模型表述为
+\begin{equation}\label{eq:c8}\tag{8}
+\fitmath{\min_{\omega^v,\boldsymbol{A}^v,\boldsymbol{Q}^v,\boldsymbol{Z}^v,\boldsymbol{E}^v}\ \sum_{v=1}^{V}\omega_v^2\|\boldsymbol{X}^v-\boldsymbol{A}^v\boldsymbol{Q}^v\boldsymbol{Z}^v\|_F^2+\alpha\|\mathcal{Z}\|_\circledast+\gamma\sum_{v=1}^{V}\|\boldsymbol{A}^v-\boldsymbol{A}^v\boldsymbol{Q}^v-\boldsymbol{E}^v\|_F^2+\sum_{v=1}^{V}\|\boldsymbol{E}^v\|_{2,1},}
+\end{equation}
+\begin{equation}\label{eq:c8b}\tag{8}
+\fitmath{\mathrm{s.t.}\ \boldsymbol{A}^{v\mathrm{T}}\boldsymbol{A}^v=\boldsymbol{I},\ \boldsymbol{Q}^{v\mathrm{T}}\boldsymbol{Q}^v=\boldsymbol{I},\ \boldsymbol{Z}^v\geq 0,\ \boldsymbol{Z}^{v\mathrm{T}}\boldsymbol{1}=\boldsymbol{1},\ \mathcal{Z}=\Theta(\boldsymbol{Z}^1,\boldsymbol{Z}^2,\ldots,\boldsymbol{Z}^V).}
+\end{equation}
+其中 $\omega_v$ 为第 $v$ 个视图的自适应权衡参数，$\alpha$ 与 $\gamma$ 为权衡参数。$\mathcal{Z}=\Theta(\boldsymbol{Z}^1,\boldsymbol{Z}^2,\ldots,\boldsymbol{Z}^V)$ 将所有锚点图堆叠为三阶张量。$\|\cdot\|_\circledast$ 表示张量核范数，它可以减少锚点图中的冗余信息并探索多视图数据的高阶关系。
+
+求解问题~\eqref{eq:c8} 后，共识锚点图 $\boldsymbol{S}$ 通过 $\boldsymbol{S}=\sum_{v=1}^{V}\boldsymbol{Z}^v/V$ 构造。为在 $\boldsymbol{S}$ 上执行聚类，依据文献\cite{ref45}，引入如下命题。
+
+\begin{proposition}\label{prop:1}
+给定具有奇异值分解 $\boldsymbol{Z}^{\mathrm{T}}=\boldsymbol{U}_Z\boldsymbol{\Lambda}_Z\boldsymbol{V}_Z^{\mathrm{T}}$ 的锚点图矩阵 $\boldsymbol{Z}\in\mathbb{R}^{m\times N}$，相似度矩阵 $\boldsymbol{S}=\boldsymbol{Z}^{\mathrm{T}}\boldsymbol{Z}$ 满足：
+\begin{enumerate}
+  \item 谱分解 $\boldsymbol{S}=\boldsymbol{U}_Z\boldsymbol{\Lambda}_Z^2\boldsymbol{U}_Z^{\mathrm{T}}$，其中：$\boldsymbol{U}_Z$ 的各列是 $\boldsymbol{S}$ 的特征向量；$\boldsymbol{\Lambda}_Z^2$ 包含相应的特征值。
+  \item 用于谱聚类的最优 $c$ 维嵌入为 $\boldsymbol{F}=\boldsymbol{U}_Z[:,\,1:c]$，其中 $c$ 为簇数目。
+\end{enumerate}
+\end{proposition}
+
+\textbf{命题~\ref{prop:1} 的证明。}
+
+第 1 部分。根据 $\boldsymbol{S}=\boldsymbol{Z}^{\mathrm{T}}\boldsymbol{Z}$，有
+\begin{equation}\label{eq:c9}\tag{9}
+\fitmath{\boldsymbol{S}=(\boldsymbol{Z}^{\mathrm{T}})(\boldsymbol{Z}^{\mathrm{T}})^{\mathrm{T}}=(\boldsymbol{U}_Z\boldsymbol{\Lambda}_Z\boldsymbol{V}_Z^{\mathrm{T}})(\boldsymbol{U}_Z\boldsymbol{\Lambda}_Z\boldsymbol{V}_Z^{\mathrm{T}})^{\mathrm{T}}=\boldsymbol{U}_Z\boldsymbol{\Lambda}_Z\boldsymbol{V}_Z^{\mathrm{T}}\boldsymbol{V}_Z\boldsymbol{\Lambda}_Z\boldsymbol{U}_Z^{\mathrm{T}}=\boldsymbol{U}_Z\boldsymbol{\Lambda}_Z^2\boldsymbol{U}_Z^{\mathrm{T}},}
+\end{equation}
+其中由于 $\boldsymbol{\Lambda}_Z$ 为对角矩阵，$\boldsymbol{\Lambda}_Z^2$ 亦为对角矩阵。这证实了 $\boldsymbol{U}_Z$ 的各列是 $\boldsymbol{S}$ 的特征向量，且 $\boldsymbol{\Lambda}_Z^2$ 包含 $\boldsymbol{S}$ 的特征值。
+
+第 2 部分。所构造的相似度矩阵 $\boldsymbol{S}=\boldsymbol{Z}^{\mathrm{T}}\boldsymbol{Z}$ 具有如下谱分解：
+\begin{equation}\label{eq:c10}\tag{10}
+\fitmath{\boldsymbol{S}=\boldsymbol{U}_Z\boldsymbol{\Lambda}_Z^2\boldsymbol{U}_Z^{\mathrm{T}}=\sum_{i=1}\lambda_i^2\boldsymbol{u}_i\boldsymbol{u}_i^{\mathrm{T}},}
+\end{equation}
+其中 $\lambda_i$ 为 $\boldsymbol{Z}^{\mathrm{T}}$ 的第 $i$ 个奇异值，$\boldsymbol{u}_i$ 为 $\boldsymbol{U}_Z$ 的第 $i$ 列。根据 Ky Fan 定理\cite{ref46}，提取 $\boldsymbol{S}$ 的对应于最大 $\lambda_i^2$ 的 $c$ 个特征向量（$\boldsymbol{U}_Z$ 的各列），构造谱嵌入矩阵 $\boldsymbol{F}\in\mathbb{R}^{N\times c}$：
+\begin{equation}\label{eq:c11}\tag{11}
+\fitmath{\boldsymbol{F}=[\boldsymbol{u}_1,\boldsymbol{u}_2,\ldots,\boldsymbol{u}_c]\in\mathbb{R}^{N\times c}.}
+\end{equation}
+该嵌入在谱域中保持最大方差。因此，对 $\boldsymbol{F}$ 施加 $k$ 均值即可得到最优谱聚类结果。依据命题~\ref{prop:1}，聚类的实施过程如下：
+
+\begin{enumerate}
+  \item 计算 SVD：$\boldsymbol{Z}^{\mathrm{T}}\rightarrow \boldsymbol{U}_Z,\boldsymbol{\Lambda}_Z,\boldsymbol{V}_Z^{\mathrm{T}}$。
+  \item 提取嵌入：$\boldsymbol{F}=\boldsymbol{U}_Z[:,1:c]$。
+  \item 对 $\boldsymbol{F}$ 施加 $k$ 均值。
+\end{enumerate}
+
+\begin{remark}
+张量表示 $\mathcal{Z}\in\mathbb{R}^{m\times N\times V}$ 凭借其内在的多维结构，相较传统基于矩阵的方法带来了根本性改进。在张量核范数最小化过程中，实施以下步骤：
+\begin{enumerate}
+  \item \textbf{张量旋转}：首先将 $\mathcal{Z}\in\mathbb{R}^{m\times N\times V}$ 旋转为 $\widetilde{\mathcal{Z}}\in\mathbb{R}^{m\times V\times N}$，以对齐样本维度进行联合分析。
+  \item \textbf{正面切片分解}：对每个样本，对其大小为 $m\times V$ 的正面切片施加 SVD。
+\end{enumerate}
+因此，将三阶张量与张量核范数约束相结合，有助于探索 $V$ 个视图与 $N$ 个样本之间的关系，从而捕捉多视图数据中的高阶联系。
+\end{remark}
+
+\begin{remark}
+与现有基于锚点的方法相比，所提模型具有以下优势：
+\begin{itemize}
+  \item 现有基于锚点的方法将锚点视为独立点，忽略其几何关系\cite{ref47,ref48,ref49,ref50,ref51}。受 LLE 启发，设计了一种新的逐锚点自表示矩阵 $\boldsymbol{Q}^v$，通过式~\eqref{eq:c5} 显式建模锚点之间的线性依赖。
+  \item 通过构造 $\boldsymbol{A}^v\boldsymbol{Q}^v$，我们生成虚拟锚点 $\boldsymbol{A}^v\boldsymbol{Q}^v$，其定义为 $(\boldsymbol{A}^v\boldsymbol{Q}^v)_i=\sum_{j\neq i}q_{ji}^v\boldsymbol{a}_j^v$，是 $\boldsymbol{a}_i^v$ 邻居的显式线性组合，从而有效增强锚点之间的关系。
+\end{itemize}
+\end{remark}
+
+\subsection{模型的优化}
+
+
+
+
+
+
+
+为求解上述多变量问题~\eqref{eq:c8}，本文设计了一种基于交替方向乘子法（Alternating Direction Method of Multipliers, ADMM）的算法。引入辅助变量 $\mathcal{G}$，令 $\mathcal{Z}=\mathcal{G}$。问题~\eqref{eq:c8} 的增广拉格朗日函数表述为
+
+
+
+\begin{equation}\label{eq:c12}\tag{12}
+\fitmath{\mathcal{L}(\omega^v,\boldsymbol{A}^v,\boldsymbol{Q}^v,\boldsymbol{Z}^v,\boldsymbol{E}^v,\mathcal{G},\mathcal{Y},\mu)=\min\ \sum_{v=1}^{V}\omega_v^2\|\boldsymbol{X}^v-\boldsymbol{A}^v\boldsymbol{Q}^v\boldsymbol{Z}^v\|_F^2+\alpha\|\mathcal{G}\|_\circledast+\gamma\sum_{v=1}^{V}\|\boldsymbol{A}^v-\boldsymbol{A}^v\boldsymbol{Q}^v-\boldsymbol{E}^v\|_F^2+\sum_{v=1}^{V}\|\boldsymbol{E}^v\|_{2,1}+\frac{\mu}{2}\|\mathcal{Z}-\mathcal{G}\|_F^2+\langle\mathcal{Z}-\mathcal{G},\mathcal{Y}\rangle,}
+\end{equation}
+
+
+
+其中 $\langle\cdot\rangle$ 表示内积运算，$\mu$ 为惩罚参数，$\mathcal{Y}$ 为拉格朗日乘子。
+
+
+
+
+
+
+
+\textbf{第 1 步}：固定除 $\mathcal{G}$ 外的所有变量，问题~\eqref{eq:c12} 转化为
+
+
+
+\begin{equation}\label{eq:c13}\tag{13}
+\fitmath{\min_{\mathcal{G}}\ \alpha\|\mathcal{G}\|_\circledast+\frac{\mu}{2}\|\mathcal{G}-\mathcal{Q}\|_F^2,}
+\end{equation}
+
+
+
+其中 $\mathcal{Q}=\mathcal{Z}+\mathcal{Y}/\mu$。
+
+
+
+
+
+
+
+\begin{theorem}\label{thm:1}
+
+\textit{（该定理源自文献\cite{ref52}。）}
+
+
+
+给定三阶张量 $\mathcal{M}\in\mathbb{R}^{n_1\times n_2\times n_3}$，定义如下问题：
+
+
+
+\begin{equation}\label{eq:c14}\tag{14}
+\fitmath{\min_{\mathcal{R}}\ \tau\|\mathcal{R}\|_\circledast+\frac{1}{2}\|\mathcal{R}-\mathcal{M}\|_F^2,}
+\end{equation}
+
+
+
+问题~\eqref{eq:c14} 的解为
+
+
+
+\begin{equation}\label{eq:c15}\tag{15}
+\fitmath{\mathcal{R}^*=\mathcal{J}_{n_3\tau}(\mathcal{M})=\mathcal{U}\ast\mathcal{J}_{n_3\tau}(\mathcal{S})\ast\mathcal{V}^{\mathrm{T}},}
+\end{equation}
+
+
+
+其中 $\mathcal{M}=\mathcal{U}\ast\mathcal{S}\ast\mathcal{V}^{\mathrm{T}}$ 表示张量奇异值分解（t-SVD），$\mathcal{J}_{n_3\tau}(\mathcal{S})=\mathcal{S}\ast\mathcal{K}$。令 $\mathcal{K}_f$ 为 $\mathcal{K}$ 的傅里叶张量，$\mathcal{K}_f^{(i)}$ 为 $\mathcal{K}_f$ 的第 $i$ 个正面切片。傅里叶域中 $f$ 对角张量 $\mathcal{K}$ 的第 $j$ 个正面切片的每个对角元素为
+
+
+
+\begin{equation}\label{eq:c16}\tag{16}
+\fitmath{\mathcal{K}_f^{(j)}(i,i)=\left(1-\frac{n_3\tau}{\mathcal{S}_f^{(j)}(i,i)}\right)_+.}
+\end{equation}
+
+
+
+\end{theorem}
+
+
+
+
+
+
+
+根据定理~\ref{thm:1}，问题~\eqref{eq:c13} 求解如下：
+
+
+
+\begin{equation}\label{eq:c17}\tag{17}
+\fitmath{\mathcal{G}^*=\mathcal{U}_q\ast\mathcal{J}_{\frac{\alpha}{\mu}}(\mathcal{S}_q)\ast\mathcal{V}_q^{\mathrm{T}},}
+\end{equation}
+
+
+
+其中 $\mathcal{Q}=\mathcal{U}_q\ast\mathcal{S}_q\ast\mathcal{V}_q^{\mathrm{T}}$ 表示 t-SVD，$\mathcal{J}_{\frac{\alpha}{\mu}}(\mathcal{S}_q)=\mathcal{S}_q\ast\mathcal{K}_q$；傅里叶域中 $f$ 对角张量 $\mathcal{K}_q$ 的第 $j$ 个正面切片的每个对角元素为
+
+
+
+\begin{equation}\label{eq:c18}\tag{18}
+\fitmath{\mathcal{K}_{qf}^{(j)}(i,i)=\left(1-\frac{\alpha/\mu}{\mathcal{S}_{qf}^{(j)}(i,i)}\right)_+.}
+\end{equation}
+
+
+
+
+
+
+
+\begin{theorem}\label{thm:2}
+
+\textit{（该定理源自文献\cite{ref53}。）}
+
+
+
+对于以下问题：
+
+
+
+\begin{equation}\label{eq:c19}\tag{19}
+\fitmath{\max_{\boldsymbol{H}^{\mathrm{T}}\boldsymbol{H}=\boldsymbol{I}}\ \mathrm{tr}(\boldsymbol{H}^{\mathrm{T}}\boldsymbol{M}),}
+\end{equation}
+
+
+
+$\boldsymbol{H}$ 的解为
+
+
+
+\begin{equation}\label{eq:c20}\tag{20}
+\fitmath{\boldsymbol{H}^*=\boldsymbol{U}\boldsymbol{V}^{\mathrm{T}},}
+\end{equation}
+
+
+
+其中 $\boldsymbol{U}$ 与 $\boldsymbol{V}$ 分别表示对 $\boldsymbol{M}$ 进行奇异值分解（SVD）后的左、右奇异向量。
+
+
+
+\end{theorem}
+
+
+
+
+
+
+
+\textbf{第 2 步}：固定除 $\boldsymbol{A}^v$ 外的所有变量，问题~\eqref{eq:c12} 转化为
+
+
+
+\begin{equation}\label{eq:c21}\tag{21}
+\fitmath{\max_{\boldsymbol{A}^v,\ \boldsymbol{A}^{v\mathrm{T}}\boldsymbol{A}^v=\boldsymbol{I}}\ \mathrm{tr}\!\left[\boldsymbol{A}^{v\mathrm{T}}\left(\omega_v^2\boldsymbol{X}^v\boldsymbol{Z}^v\boldsymbol{Q}^{v\mathrm{T}}+\gamma\boldsymbol{E}^v(\boldsymbol{I}-\boldsymbol{Q}^v)^{\mathrm{T}}\right)\right].}
+\end{equation}
+
+
+
+根据定理~\ref{thm:2}，$\boldsymbol{A}^{v*}$ 通过下式获得：
+
+
+
+\begin{equation}\label{eq:c22}\tag{22}
+\fitmath{\boldsymbol{A}^{v*}=\boldsymbol{U}_A\boldsymbol{V}_A^{\mathrm{T}},}
+\end{equation}
+
+
+
+其中 $\boldsymbol{U}_A$ 与 $\boldsymbol{V}_A$ 分别表示对 $\omega_v^2\boldsymbol{X}^v\boldsymbol{Z}^v\boldsymbol{Q}^{v\mathrm{T}}+\gamma\boldsymbol{E}^v(\boldsymbol{I}-\boldsymbol{Q}^v)^{\mathrm{T}}$ 进行奇异值分解（SVD）后的左、右奇异向量。
+
+
+
+
+
+
+
+\textbf{第 3 步}：固定除 $\boldsymbol{Q}^v$ 外的所有变量，问题~\eqref{eq:c12} 转化为
+
+
+
+\begin{equation}\label{eq:c23}\tag{23}
+\fitmath{\max_{\boldsymbol{Q}^v,\ \boldsymbol{Q}^{v\mathrm{T}}\boldsymbol{Q}^v=\boldsymbol{I}}\ \mathrm{tr}\!\left[\boldsymbol{Q}^{v\mathrm{T}}\left(\omega_v^2\boldsymbol{A}^{v\mathrm{T}}\boldsymbol{X}^v\boldsymbol{Z}^v+\gamma\boldsymbol{A}^{v\mathrm{T}}(\boldsymbol{A}^v-\boldsymbol{E}^v)\right)\right].}
+\end{equation}
+
+
+
+根据定理~\ref{thm:2}，$\boldsymbol{Q}^{v*}$ 通过下式获得：
+
+
+
+\begin{equation}\label{eq:c24}\tag{24}
+\fitmath{\boldsymbol{Q}^{v*}=\boldsymbol{U}_Q^v\boldsymbol{V}_Q^{v\mathrm{T}},}
+\end{equation}
+
+
+
+其中 $\boldsymbol{U}_Q^v$ 与 $\boldsymbol{V}_Q^v$ 分别表示对 $\omega_v^2\boldsymbol{A}^{v\mathrm{T}}\boldsymbol{X}^v\boldsymbol{Z}^v+\gamma\boldsymbol{A}^{v\mathrm{T}}(\boldsymbol{A}^v-\boldsymbol{E}^v)$ 进行奇异值分解（SVD）后的左、右奇异向量。
+
+
+
+
+
+
+
+\textbf{第 4 步}：固定除 $\boldsymbol{Z}^v$ 外的所有变量，问题~\eqref{eq:c12} 转化为
+
+
+
+\begin{equation}\label{eq:c25}\tag{25}
+\fitmath{\min_{\boldsymbol{Z}^v}\ \omega_v^2\|\boldsymbol{X}^v-\boldsymbol{A}^v\boldsymbol{Q}^v\boldsymbol{Z}^v\|_F^2+\frac{\mu}{2}\left\|\boldsymbol{Z}^v-\boldsymbol{G}^v+\frac{\boldsymbol{Y}^v}{\mu}\right\|_F^2,\quad \mathrm{s.t.}\ \boldsymbol{Z}^v\geq 0,\ \boldsymbol{Z}^{v\mathrm{T}}\boldsymbol{1}=\boldsymbol{1}.}
+\end{equation}
+
+
+
+问题~\eqref{eq:c25} 可重写为
+
+
+
+\begin{equation}\label{eq:c26}\tag{26}
+\fitmath{\min_{\boldsymbol{Z}^v}\ \mathrm{tr}\!\left[\left(\omega_v^2+\frac{\mu}{2}\right)\boldsymbol{Z}^{v\mathrm{T}}\boldsymbol{Z}^v\right]-2\,\mathrm{tr}\!\left[\boldsymbol{Z}^{v\mathrm{T}}\left(\omega_v^2\boldsymbol{A}^{v\mathrm{T}}\boldsymbol{X}^v+\frac{\mu}{2}\boldsymbol{G}^v-\frac{\boldsymbol{Y}^v}{2}\right)\right],\quad \mathrm{s.t.}\ \boldsymbol{Z}^v\geq 0,\ \boldsymbol{Z}^{v\mathrm{T}}\boldsymbol{1}=\boldsymbol{1}.}
+\end{equation}
+
+
+
+记 $\boldsymbol{z}_j^v$ 为 $\boldsymbol{Z}^v$ 的第 $j$ 列向量，问题~\eqref{eq:c26} 可重写为
+
+
+
+\begin{equation}\label{eq:c27}\tag{27}
+\fitmath{\min_{\boldsymbol{z}_j^v}\ \frac{1}{2}\|\boldsymbol{z}_j^v-\boldsymbol{t}_j^v\|_F^2,\quad \mathrm{s.t.}\ \boldsymbol{z}_j^v\geq 0,\ \boldsymbol{z}_j^{v\mathrm{T}}\boldsymbol{1}=1,}
+\end{equation}
+
+
+
+其中 $\boldsymbol{t}_j^v=\dfrac{\omega_v^2\boldsymbol{A}^{v\mathrm{T}}\boldsymbol{X}^v+\frac{\mu}{2}\boldsymbol{G}^v-\frac{\boldsymbol{Y}^v}{2}}{\omega_v^2+\frac{\mu}{2}}$。问题~\eqref{eq:c27} 的拉格朗日函数为
+
+
+
+\begin{equation}\label{eq:c28}\tag{28}
+\fitmath{\mathcal{L}(\boldsymbol{z}_j^v,\rho_j^v,\boldsymbol{\delta}_j^v)=\frac{1}{2}\|\boldsymbol{z}_j^v-\boldsymbol{t}_j^v\|_F^2-\rho_j^v(\boldsymbol{z}_j^{v\mathrm{T}}\boldsymbol{1}-1)-\boldsymbol{\delta}_j^{v\mathrm{T}}\boldsymbol{z}_j^v.}
+\end{equation}
+
+
+
+其中 $\rho_j^v$ 与 $\boldsymbol{\delta}_j^v$ 为拉格朗日乘子。根据 Karush--Kuhn--Tucker（KKT）条件，有
+
+
+
+\begin{equation}\label{eq:c29}\tag{29}
+\fitmath{\begin{cases}\boldsymbol{z}_j^v-\boldsymbol{t}_j^v-\rho_j^v\boldsymbol{1}-\boldsymbol{\delta}_j^v=\boldsymbol{0},\\ \boldsymbol{\delta}_j^v\circ\boldsymbol{z}_j^v=\boldsymbol{0}.\end{cases}}
+\end{equation}
+
+
+
+于是有
+
+
+
+\begin{equation}\label{eq:c30}\tag{30}
+\fitmath{\boldsymbol{z}_j^{v*}=\max(\boldsymbol{t}_j^v+\rho_j^v\boldsymbol{1},\,\boldsymbol{0}),}
+\end{equation}
+
+
+
+其中 $\rho_j^{v*}=\dfrac{1+\boldsymbol{t}_j^{v\mathrm{T}}\boldsymbol{1}}{N}$。
+
+
+
+
+
+
+
+\textbf{第 5 步}：固定除 $\boldsymbol{E}^v$ 外的所有变量，问题~\eqref{eq:c12} 转化为
+
+
+
+\begin{equation}\label{eq:c31}\tag{31}
+\fitmath{\min_{\boldsymbol{E}^v}\ \|\boldsymbol{E}^v\|_{2,1}+\gamma\|\boldsymbol{E}^v-(\boldsymbol{A}^v-\boldsymbol{A}^v\boldsymbol{Q}^v)\|_F^2.}
+\end{equation}
+
+
+
+
+
+
+
+\begin{lemma}\label{lem:1}
+
+\textit{（该引理源自文献\cite{ref54}。）}
+
+
+
+对于以下问题：
+
+
+
+\begin{equation}\label{eq:c32}\tag{32}
+\fitmath{\min_{\boldsymbol{E}}\ \tau\|\boldsymbol{E}\|_{2,1}+\frac{1}{2}\|\boldsymbol{E}-\boldsymbol{M}\|_F^2,}
+\end{equation}
+
+
+
+问题~\eqref{eq:c32} 的解为
+
+
+
+\begin{equation}\label{eq:c33}\tag{33}
+\fitmath{[\boldsymbol{E}^*]_{:,j}=\begin{cases}\dfrac{\|\boldsymbol{M}_{:,j}\|_2-\tau}{\|\boldsymbol{M}_{:,j}\|_2}\,\boldsymbol{M}_{:,j}, & \text{若 }\|\boldsymbol{M}_{:,j}\|_2>\tau,\\[4pt] \boldsymbol{0}, & \text{否则}.\end{cases}}
+\end{equation}
+
+
+
+\end{lemma}
+
+
+
+
+
+
+
+根据引理~\ref{lem:1}，$\boldsymbol{E}^{v*}$ 通过下式获得：
+
+
+
+\begin{equation}\label{eq:c34}\tag{34}
+\fitmath{[\boldsymbol{E}^{v*}]_{:,j}=\begin{cases}\dfrac{\|\boldsymbol{K}_{:,j}^v\|_2-\frac{1}{2\gamma}}{\|\boldsymbol{K}_{:,j}^v\|_2}\,\boldsymbol{K}_{:,j}^v, & \text{若 }\|\boldsymbol{K}_{:,j}^v\|_2>\dfrac{1}{2\gamma},\\[4pt] \boldsymbol{0}, & \text{否则},\end{cases}}
+\end{equation}
+
+
+
+其中 $\boldsymbol{K}^v=\boldsymbol{A}^v-\boldsymbol{A}^v\boldsymbol{Q}^v$。
+
+
+
+
+
+
+
+\textbf{第 6 步}：固定除 $\omega^v$ 外的所有变量，问题~\eqref{eq:c12} 转化为
+
+
+
+\begin{equation}\label{eq:c35}\tag{35}
+\fitmath{\min_{\omega^v}\ \sum_{v=1}^{V}\omega_v^2\|\boldsymbol{X}^v-\boldsymbol{A}^v\boldsymbol{Q}^v\boldsymbol{Z}^v\|_F^2.}
+\end{equation}
+
+
+
+令 $h^v=\|\boldsymbol{X}^v-\boldsymbol{A}^v\boldsymbol{Q}^v\boldsymbol{Z}^v\|_F^2$，问题~\eqref{eq:c35} 记为
+
+
+
+\begin{equation}\label{eq:c36}\tag{36}
+\fitmath{\min_{\omega^v}\ \sum_{v=1}^{V}\omega_v^2 h^v,\quad \mathrm{s.t.}\ \boldsymbol{\omega}^{\mathrm{T}}\boldsymbol{1}=1,\ \boldsymbol{\omega}\geq 0.}
+\end{equation}
+
+
+
+根据 Cauchy--Schwarz 不等式，$\omega^v$ 按如下方式更新：
+
+
+
+\begin{equation}\label{eq:c37}\tag{37}
+\fitmath{\omega^{v*}=\frac{1/h^v}{\sum_{v=1}^{V}1/h^v}.}
+\end{equation}
+
+
+
+
+
+
+
+\textbf{第 7 步}：固定除 $\mathcal{Y}$ 外的所有变量，问题~\eqref{eq:c12} 转化为
+
+
+
+\begin{equation}\label{eq:c38}\tag{38}
+\fitmath{\mathcal{Y}^*=\mathcal{Y}+\mu(\mathcal{Z}-\mathcal{G}).}
+\end{equation}
+
+
+
+
+
+
+
+\textbf{第 8 步}：$\mu$ 按如下方式更新：
+
+
+
+\begin{equation}\label{eq:c39}\tag{39}
+\fitmath{\mu^*=\max(\mu_{\max},\eta\mu).}
+\end{equation}
+
+
+
+其中 $\eta$ 为加速收敛的非负参数，$\mu_{\max}$ 为 $\mu$ 的最大值。
+
+
+
+
+
+
+
+\textbf{第 9 步}：收敛条件设定为
+
+
+
+\begin{equation}\label{eq:c40}\tag{40}
+\fitmath{\|\boldsymbol{Z}^v-\boldsymbol{G}^v\|_\infty<\xi,}
+\end{equation}
+
+
+
+其中 $\xi$ 为收敛阈值。
+
+
+
+
+
+
+
+求解所提模型的算法过程见算法~\ref{alg:1}。
+
+
+
+
+
+
+
+\begin{algorithm}[!htbp]
+
+
+
+\caption{求解 AARLMC 的过程}
+
+
+
+\label{alg:1}
+
+
+
+\begin{algorithmic}[1]
+
+
+
+\State \textbf{输入：}多视图数据 $\{\boldsymbol{X}^{(v)}\}_{v=1}^{V}$，$\alpha$，$\beta$，锚点数 $m$。
+
+
+
+\State \textbf{初始化：}$\omega^{(0)}=1/V$，$\mu=0.1$，$\mu_{\max}=10^{10}$，$\eta=2$，$Iter_{\max}=100$，$\xi=10^{-4}$。
+
+
+
+\For{第 $v$ 个视图}
+
+
+
+  \State 按式~\eqref{eq:c17} 更新 $\mathcal{G}$；
+
+
+
+  \State 按式~\eqref{eq:c22} 更新 $\boldsymbol{A}^v$；
+
+
+
+  \State 按式~\eqref{eq:c24} 更新 $\boldsymbol{Q}^v$；
+
+
+
+  \State 按式~\eqref{eq:c30} 更新 $\boldsymbol{Z}^v$；
+
+
+
+  \State 按式~\eqref{eq:c34} 更新 $\boldsymbol{E}^v$；
+
+
+
+  \State 按式~\eqref{eq:c37} 更新 $\omega^v$；
+
+
+
+  \State 按式~\eqref{eq:c38} 更新 $\mathcal{Y}$；
+
+
+
+  \State 按式~\eqref{eq:c39} 更新 $\mu$；
+
+
+
+  \State 按式~\eqref{eq:c40} 检查收敛性。
+
+
+
+\EndFor
+
+
+
+\State \textbf{输出：$\{\boldsymbol{Z}^v\}_{v=1}^{V}$}。
+
+
+
+\end{algorithmic}
+
+
+
+\end{algorithm}
+
+
+
+
+\subsection{收敛性分析}
+
+
+
+由算法~\ref{alg:1} 生成的序列 $\{\boldsymbol{A}_t^v,\boldsymbol{Q}_t^v,\boldsymbol{Z}_t^v,\boldsymbol{E}_t^v,\mathcal{G}_t,\mathcal{Y}_t\}$ 满足以下基本性质：
+
+
+
+\begin{itemize}
+
+  \item 性质 1：序列 $\{\boldsymbol{A}_t^v,\boldsymbol{Q}_t^v,\boldsymbol{Z}_t^v,\boldsymbol{E}_t^v,\mathcal{G}_t,\mathcal{Y}_t\}$ 是有界的。
+
+  \item 性质 2：$\{\boldsymbol{A}_t^v,\boldsymbol{Q}_t^v,\boldsymbol{Z}_t^v,\boldsymbol{E}_t^v,\mathcal{G}_t,\mathcal{Y}_t\}$ 的每一个聚点都收敛到优化问题~\eqref{eq:c12} 的一个稳定 KKT 点。
+
+\end{itemize}
+
+
+
+\textbf{性质 1 的证明。}在第 $(t+1)$ 次迭代，考虑关于 $\mathcal{G}$ 的一阶最优性条件，可得
+
+\begin{equation}\label{eq:c41}\tag{41}
+\fitmath{\frac{\partial\|\mathcal{G}_{t+1}\|_\circledast}{\partial\mathcal{G}_{t+1}}+\mu_t\!\left(\mathcal{G}_{t+1}-\mathcal{Z}_{t+1}-\frac{\mathcal{Y}_t}{\mu_t}\right)=\boldsymbol{0}.}
+\end{equation}
+
+令 $\mathcal{G}_f^{(k)}$ 为 $\mathcal{G}_{t+1}$ 的傅里叶张量，$\mathcal{G}_f^{(k)}$ 为 $\mathcal{G}$ 的第 $k$ 个正面切片。对第 $k$ 个切片，有
+
+\begin{equation}\label{eq:c42}\tag{42}
+\fitmath{\frac{\partial\|\mathcal{G}_f^{(k)}\|_*}{\partial\mathcal{G}_f^{(k)}}=\boldsymbol{U}_f^{(k)}\boldsymbol{V}_f^{(k)\mathrm{T}},}
+\end{equation}
+
+其中 $\mathcal{G}_f^{(k)}=\boldsymbol{U}_f^{(k)}\boldsymbol{\Sigma}_f^{(k)}\boldsymbol{V}_f^{(k)\mathrm{T}}$ 为 $\mathcal{G}_f^{(k)}$ 的 SVD，$\|\cdot\|_*$ 表示核范数。由于 $\mathcal{G}_f^{(k)}\in\mathbb{R}^{m\times V}$，$\boldsymbol{U}_f^{(k)}\boldsymbol{U}_f^{(k)\mathrm{T}}=\boldsymbol{I}$ 且 $\boldsymbol{V}_f^{(k)}\boldsymbol{V}_f^{(k)\mathrm{T}}=\boldsymbol{I}$，于是有
+
+\begin{equation}\label{eq:c43}\tag{43}
+\fitmath{\left\|\frac{\partial\|\mathcal{G}_f^{(k)}\|_*}{\partial\mathcal{G}_f^{(k)}}\right\|_F=\left\|\boldsymbol{U}_f^{(k)}\boldsymbol{V}_f^{(k)\mathrm{T}}\right\|_F\leq\|\boldsymbol{U}_f^{(k)}\|_F\|\boldsymbol{V}_f^{(k)\mathrm{T}}\|_F=m.}
+\end{equation}
+
+进而
+
+\begin{equation}\label{eq:c44}\tag{44}
+\fitmath{\left\|\frac{\partial\|\mathcal{G}_{t+1}\|_\circledast}{\partial\mathcal{G}_{t+1}}\right\|_F\leq\sum_{k}\left\|\frac{\partial\|(\mathcal{G}_{f,t+1}^{(k)})_+\|}{\partial(\mathcal{G}_{f,t+1}^{(k)})}\right\|_F\cdot\left\|\frac{\partial(\mathcal{G}_{f,t+1}^{(k)})_+}{\partial\mathcal{G}_{t+1}}\right\|_F=\|\widehat{\boldsymbol{Y}}_V\|_F\,m\sum_{k}\left\|\frac{\partial(\mathcal{G}_{f,t+1}^{(k)})_+}{\partial(\mathcal{G}_{f,t+1}^{(k)})}\right\|_F,}
+\end{equation}
+
+其中 $\widehat{\boldsymbol{Y}}_V=\boldsymbol{Y}_V/\sqrt{V}$，$\boldsymbol{Y}_V$ 为 $V\times V$ 的离散傅里叶变换（DFT）矩阵。由式~\eqref{eq:c41} 可得
+
+\begin{equation}\label{eq:c45}\tag{45}
+\fitmath{\mathcal{Y}_{t+1}=\alpha\,\frac{\partial\|\mathcal{G}_{t+1}\|_\circledast}{\partial\mathcal{G}_{t+1}}.}
+\end{equation}
+
+结合式~\eqref{eq:c44}，$\mathcal{Y}_{t+1}$ 是有界的。
+
+
+
+进一步，在 $[\boldsymbol{G}_{t+1},\boldsymbol{Y}_{t+1},\mu_{t+1}]$ 与 $[\boldsymbol{G}_{t+1},\boldsymbol{Y}_{t+1},\mu_t]$ 处评估增广拉格朗日函数，有
+
+\begin{equation}\label{eq:c46}\tag{46}
+\fitmath{\begin{aligned}
+&\mathcal{L}(\boldsymbol{A}_{t+1}^v,\boldsymbol{Q}_{t+1}^v,\boldsymbol{Z}_{t+1}^v,\boldsymbol{E}_{t+1}^v,\mathcal{G}_{t+1},\mathcal{Y}_{t+1},\mu_{t+1})\\
+&=\mathcal{L}(\boldsymbol{A}_t^v,\boldsymbol{Q}_{t+1}^v,\boldsymbol{Z}_{t+1}^v,\boldsymbol{E}_{t+1}^v,\mathcal{G}_{t+1},\mathcal{Y}_t,\mu_t)\\
+&\quad+\frac{\mu_{t+1}+\mu_t}{2}\left\|\mathcal{Z}_{t+1}-\mathcal{G}_{t+1}+\frac{\mathcal{Y}_{t+1}}{\mu_{t+1}}\right\|^2-\frac{\mu_t}{2}\left\|\mathcal{Z}_{t+1}-\mathcal{G}_{t+1}+\frac{\mathcal{Y}_t}{\mu_t}\right\|^2\\
+&=\mathcal{L}(\cdots)+\frac{\mu_{t+1}+\mu_t}{2\mu_t^2}\|\mathcal{Y}_{t+1}-\mathcal{Y}_t\|^2+\frac{1}{2\mu_{t+1}}\|\mathcal{Y}_{t+1}\|^2-\frac{1}{2\mu_t}\|\mathcal{Y}_t\|^2.
+\end{aligned}}
+\end{equation}
+
+由于 $\boldsymbol{A}_{t+1}^v$ 是关于 $\boldsymbol{A}$ 的极小化子，有
+
+\begin{equation}\label{eq:c47}\tag{47}
+\fitmath{\mathcal{L}(\boldsymbol{A}_{t+1}^v,\boldsymbol{Q}_{t+1}^v,\boldsymbol{Z}_{t+1}^v,\boldsymbol{E}_{t+1}^v,\mathcal{G}_{t+1},\mathcal{Y}_{t+1},\mu_t)\leq\mathcal{L}(\boldsymbol{A}_t^v,\boldsymbol{Q}_{t+1}^v,\boldsymbol{Z}_{t+1}^v,\boldsymbol{E}_{t+1}^v,\mathcal{G}_{t+1},\mathcal{Y}_t,\mu_t).}
+\end{equation}
+
+结合式~\eqref{eq:c46} 与式~\eqref{eq:c47}，有
+
+\begin{equation}\label{eq:c48}\tag{48}
+\fitmath{\mathcal{L}(\boldsymbol{A}_{t+1}^v,\boldsymbol{Q}_{t+1}^v,\boldsymbol{Z}_{t+1}^v,\boldsymbol{E}_{t+1}^v,\mathcal{G}_{t+1},\mathcal{Y}_{t+1},\mu_{t+1})\leq\mathcal{L}(\boldsymbol{A}_t^v,\boldsymbol{Q}_{t+1}^v,\boldsymbol{Z}_{t+1}^v,\boldsymbol{E}_{t+1}^v,\mathcal{G}_{t+1},\mathcal{Y}_t,\mu_t)+\frac{\mu_{t+1}+\mu_t}{2\mu_t^2}\|\mathcal{Y}_{t+1}-\mathcal{Y}_t\|^2+\frac{1}{2\mu_{t+1}}\|\mathcal{Y}_{t+1}\|^2-\frac{1}{2\mu_t}\|\mathcal{Y}_t\|^2.}
+\end{equation}
+
+递推至初始迭代，有
+
+\begin{equation}\label{eq:c49}\tag{49}
+\fitmath{\begin{aligned}
+&\mathcal{L}(\boldsymbol{A}_{t+1},\boldsymbol{Q}_{t+1},\boldsymbol{Z}_{t+1},\boldsymbol{E}_{t+1},\mathcal{G}_{t+1},\mathcal{Y}_{t+1},\mu_{t+1})\\
+&\leq\mathcal{L}(\boldsymbol{A}_0,\boldsymbol{Q}_0,\boldsymbol{Z}_0,\boldsymbol{E}_0,\mathcal{G}_0,\mathcal{Y}_0,\mu_0)+\sum_{t=0}^{i}\frac{\mu_{t+1}+\mu_t}{2\mu_t^2}\|\mathcal{Y}_{t+1}-\mathcal{Y}_t\|^2-\frac{1}{2\mu_{t+1}}\|\mathcal{Y}_{t+1}\|^2-\frac{1}{2\mu_0}\|\mathcal{Y}_0\|^2.
+\end{aligned}}
+\end{equation}
+
+在第 $(t+1)$ 次迭代，增广拉格朗日函数为
+
+\begin{equation}\label{eq:c50}\tag{50}
+\fitmath{\begin{aligned}
+&\mathcal{L}(\boldsymbol{A}_{t+1}^v,\boldsymbol{Q}_{t+1}^v,\boldsymbol{Z}_{t+1}^v,\boldsymbol{E}_{t+1}^v,\mathcal{G}_{t+1},\mathcal{Y}_{t+1},\mu_{t+1})\\
+&=\sum_{v=1}^{V}\omega_v^2\|\boldsymbol{X}^v-\boldsymbol{A}_{t+1}^v\boldsymbol{Q}_{t+1}^v\boldsymbol{Z}_{t+1}^v\|_F^2+\alpha\|\mathcal{G}_{t+1}\|_\circledast\\
+&\quad+\gamma\sum_{v=1}^{V}\|\boldsymbol{A}_{t+1}^v-\boldsymbol{A}_{t+1}^v\boldsymbol{Q}_{t+1}^v-\boldsymbol{E}_{t+1}^v\|_F^2+\sum_{v=1}^{V}\|\boldsymbol{E}_{t+1}^v\|_{2,1}\\
+&\quad+\frac{\mu_{t+1}}{2}\left\|\mathcal{Z}_{t+1}-\mathcal{G}_{t+1}+\frac{\mathcal{Y}_{t+1}}{\mu_{t+1}}\right\|_F^2.
+\end{aligned}}
+\end{equation}
+
+随着 $t\to\infty$，由于 $\mathcal{Y}_t$ 有界且 $\mu_t$ 单调递增至 $\mu_{\max}$，式~\eqref{eq:c49} 右侧保持有界。因此式~\eqref{eq:c50} 右侧各项均保持有界。由 $\|\mathcal{G}_{t+1}\|_\circledast$ 与 $\|\boldsymbol{E}_{t+1}^v\|_{2,1}$ 的有界性可知 $\mathcal{G}_{t+1}$ 与 $\boldsymbol{E}_{t+1}^v$ 有界；由 $\frac{\mu_{t+1}}{2}\|\mathcal{Z}_{t+1}-\mathcal{G}_{t+1}+\mathcal{Y}_{t+1}/\mu_{t+1}\|_F^2$ 的有界性可得 $\mathcal{Z}_{t+1}$ 有界。进一步，由
+
+\begin{equation}\label{eq:c51}\tag{51}
+\fitmath{\boldsymbol{Z}_*-\mathcal{G}_*=\lim_{t\to\infty}\boldsymbol{Z}_t-\mathcal{G}_t=\lim_{t\to\infty}\frac{\mathcal{Y}_{t+1}-\mathcal{Y}_t}{\mu_t}=\boldsymbol{0},}
+\end{equation}
+
+可知 $\boldsymbol{Z}_t$ 与 $\mathcal{G}_t$ 同时有界。由于 $\boldsymbol{Z}_{t+1}^v$ 的各列满足单纯形约束 $\boldsymbol{Z}^{v\mathrm{T}}\boldsymbol{1}=\boldsymbol{1}$ 且 $\boldsymbol{Z}^v\geq 0$，其天然有界。由 $\|\boldsymbol{X}^v-\boldsymbol{A}_{t+1}^v\boldsymbol{Q}_{t+1}^v\boldsymbol{Z}_{t+1}^v\|_F^2$ 的有界性、$\boldsymbol{A}_{t+1}^v$ 与 $\boldsymbol{Q}_{t+1}^v$ 的正交约束，可推出 $\boldsymbol{A}_{t+1}^v$ 与 $\boldsymbol{Q}_{t+1}^v$ 有界。因此，序列 $\{\boldsymbol{A}_t^v,\boldsymbol{Q}_t^v,\boldsymbol{Z}_t^v,\boldsymbol{E}_t^v,\mathcal{G}_t,\mathcal{Y}_t\}$ 至少存在一个聚点，记为 $\{\boldsymbol{A}_*^v,\boldsymbol{Q}_*^v,\boldsymbol{Z}_*^v,\boldsymbol{E}_*^v,\mathcal{G}_*,\mathcal{Y}_*\}$。性质 1 得证。
+
+
+
+\textbf{性质 2 的证明。}在第 $(t+1)$ 次迭代，由关于 $\boldsymbol{A}^v$ 的一阶最优性条件可得
+
+\begin{equation}\label{eq:c52}\tag{52}
+\fitmath{\frac{\partial\mathcal{L}(\boldsymbol{A}_{t+1}^v,\boldsymbol{Q}_{t+1}^v,\boldsymbol{Z}_{t+1}^v,\boldsymbol{E}_{t+1}^v,\mathcal{G}_{t+1},\mathcal{Y}_{t+1},\mu_t)}{\partial\boldsymbol{A}_{t+1}^v}=\boldsymbol{0}.}
+\end{equation}
+
+对式~\eqref{eq:c52} 取极限，得到
+
+\begin{equation}\label{eq:c53}\tag{53}
+\fitmath{\lim_{t\to\infty}\frac{\partial\mathcal{L}}{\partial\boldsymbol{A}_{t+1}^v}=\frac{\partial\!\left(\omega_v^2\|\boldsymbol{X}^v-\boldsymbol{A}_*^v\boldsymbol{Q}_*^v\boldsymbol{Z}_*^v\|_F^2+\gamma\|\boldsymbol{A}_*^v-\boldsymbol{A}_*^v\boldsymbol{Q}_*^v-\boldsymbol{E}_*^v\|\right)}{\partial\boldsymbol{A}_*^v}=\boldsymbol{0}.}
+\end{equation}
+
+类似地，对 $\boldsymbol{Q}^v$ 取极限有
+
+\begin{equation}\label{eq:c54}\tag{54}
+\fitmath{\lim_{t\to\infty}\frac{\partial\mathcal{L}}{\partial\boldsymbol{Q}_{t+1}^v}=\frac{\partial\!\left(\omega_v^2\|\boldsymbol{X}^v-\boldsymbol{A}_*^v\boldsymbol{Q}_*^v\boldsymbol{Z}_*^v\|_F^2+\gamma\|\boldsymbol{A}_*^v-\boldsymbol{A}_*^v\boldsymbol{Q}_*^v-\boldsymbol{E}_*^v\|\right)}{\partial\boldsymbol{Q}_*^v}=\boldsymbol{0}.}
+\end{equation}
+
+在第 $(t+1)$ 次迭代，根据关于 $\boldsymbol{Z}^v$ 的一阶最优性条件，有
+
+\begin{equation}\label{eq:c55}\tag{55}
+\fitmath{\frac{\partial\mathcal{L}(\boldsymbol{A}_{t+1}^v,\boldsymbol{Q}_{t+1}^v,\boldsymbol{Z}_{t+1}^v,\boldsymbol{E}_{t+1}^v,\mathcal{G}_{t+1},\mathcal{Y}_{t+1},\mu_t)}{\partial\boldsymbol{Z}_{t+1}^v}=\boldsymbol{0}.}
+\end{equation}
+
+对 $\mathcal{G}$ 取极限，有
+
+\begin{equation}\label{eq:c56}\tag{56}
+\fitmath{\lim_{t\to\infty}\frac{\partial\mathcal{L}}{\partial\mathcal{G}_{t+1}}=\lim_{t\to\infty}\left\{\alpha\frac{\partial\|\mathcal{G}_{t+1}\|_\circledast}{\partial\mathcal{G}_{t+1}}-\mathcal{Y}_{t+1}\right\}=\alpha\frac{\partial\|\mathcal{G}_*\|_\circledast}{\partial\mathcal{G}_*}-\mathcal{Y}_*=\boldsymbol{0}.}
+\end{equation}
+
+对 $\boldsymbol{Z}^v$ 取极限，有
+
+\begin{equation}\label{eq:c57}\tag{57}
+\fitmath{\lim_{t\to\infty}\frac{\partial\mathcal{L}}{\partial\boldsymbol{Z}_{t+1}^v}=\lim_{t\to\infty}\left\{\omega_v^2\frac{\partial\|\boldsymbol{X}^v-\boldsymbol{A}_{t+1}^{v*}\boldsymbol{Q}_{t+1}^v\boldsymbol{Z}_{t+1}^v\|_F^2}{\partial\boldsymbol{Z}_{t+1}^v}+\boldsymbol{Y}_{t+1}^v\right\}=\left\{\omega_v^2\frac{\partial\|\boldsymbol{X}^v-\boldsymbol{A}_*^v\boldsymbol{Q}_*^v\boldsymbol{Z}_*^v\|_F^2}{\partial\boldsymbol{Z}_*^v}+\boldsymbol{Y}_*^v\right\}=\boldsymbol{0}.}
+\end{equation}
+
+类似于式~\eqref{eq:c56}，由关于 $\boldsymbol{E}^v$ 的一阶最优性条件，有
+
+\begin{equation}\label{eq:c58}\tag{58}
+\fitmath{\lim_{t\to\infty}\frac{\partial\mathcal{L}(\boldsymbol{A}_{t+1}^v,\boldsymbol{Q}_{t+1}^v,\boldsymbol{Z}_{t+1}^v,\boldsymbol{E}_{t+1}^v,\mathcal{G}_{t+1},\mathcal{Y}_{t+1},\mu_t)}{\partial\boldsymbol{E}_{t+1}^v}=\boldsymbol{0}.}
+\end{equation}
+
+因此，聚点 $\{\boldsymbol{A}_*^v,\boldsymbol{Q}_*^v,\boldsymbol{Z}_*^v,\boldsymbol{E}_*^v,\mathcal{G}_*,\mathcal{Y}_*\}$ 满足 KKT 条件，即该序列收敛到优化问题~\eqref{eq:c12} 的一个稳定点。性质 2 得证。
+
+
+
+通过以上分析可以得出结论：算法~\ref{alg:1} 具有理论保证的收敛性质。
+
+
+
+\subsection{复杂度分析}
+
+
+
+算法~\ref{alg:1} 主要由七个子问题构成，各子问题的时间复杂度与空间复杂度详见表~\ref{tab:complexity}。若迭代次数为 $t$，则总时间复杂度为
+
+\begin{equation*}
+\fitmath{O\!\left(t\!\left(VN\log N+Vd^2m+Vm^2N+V^2dmN\right)\right).}
+\end{equation*}
+当 $N$ 充分大时，算法~\ref{alg:1} 的复杂度趋近于 $O(N)$。
+
+
+
+\begin{table*}[!htbp]
+
+\centering\footnotesize
+
+\setlength{\tabcolsep}{3pt}
+
+\caption{各子问题的时间复杂度与空间复杂度，其中 $d$ 为多视图数据的最大特征数。}
+
+\label{tab:complexity}
+
+\begin{sloppypar}
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lcc@{}}
+
+\toprule
+
+子问题 & 时间复杂度 & 空间复杂度 \\
+
+\midrule
+
+$\mathcal{G}$ & $O(VN\log N)$ & $O(VmN)$ \\
+
+$\boldsymbol{A}^v$ & $O(VdmN+Vd^2m)$ & $O(VdN+VmN)$ \\
+
+$\boldsymbol{Q}^v$ & $O(VdmN+V^2m+Vm^2)$ & $O(VdN+VmN)$ \\
+
+$\boldsymbol{Z}^v$ & $O(VdmN)$ & $O(V(m^2+Vd)N)$ \\
+
+$\boldsymbol{E}^v$ & $O(Vm)$ & $O(Vm^2)$ \\
+
+$\omega^v$ & $O(V^2dmN)$ & $O(VmN)$ \\
+
+$\mathcal{Y}$ & $O(VmN)$ & $O(VmN)$ \\
+
+\midrule
+
+总计 & $O(VN\log N+Vd^2m+Vm^2N+V^2dmN)$ & $O(VmN+VdN)$ \\
+
+\bottomrule
+
+\end{tabular}
+\end{sloppypar}
+
+\end{table*}
+
+
+
+\section{实验}
+
+\label{sec:exp}
+
+
+
+\subsection{实验设置}
+
+
+
+\textbf{数据集：}实验采用十二个不同的数据集，具体描述如下。
+
+
+
+\begin{itemize}
+
+  \item YaleA 与 Yale\footnote{\url{http://cvc.yale.edu/projects/yalefaces/yalefaces.html}} 人脸数据集由 165 幅描绘 15 个不同个体的图像组成。每个个体由 11 幅图像表示，展现不同的面部表情或姿态配置。YaleA 中每幅图像由颜色矩（Color Moment, GIST）、全局图像结构（Global Image Structure, GIST）与局部二值模式（Local Binary Pattern, LBP）描述；Yale 中每幅图像由强度（Intensity）、LBP 与 Gabor 特征描述。
+
+  \item Dermatology\footnote{\url{http://archive.ics.uci.edu/ml/datasets/Dermatology}} 包含 358 个样本，囊括两种皮肤疾病的诊断信息：第一视图描述病例的临床诊断信息，第二视图详述病例的组织病理学信息。
+
+  \item Prokaryotic\footnote{\url{https://github.com/mbrbic/Multi-view-LDSC/tree/master/datasets}} 包含 551 个原核生物，划分为 4 个簇。每个样本由文本描述、基因报告与蛋白质组学特征表示。
+
+  \item Wikipedia\footnote{\url{http://figment.csee.usf.edu/gml/data.html}} 是从维基百科中选取的文章集合，包含划分为 10 个类别的 693 篇文档，每篇文档由两种特征描述子表示。
+
+  \item Pascal\footnote{\url{https://vision.cs.uiuc.edu/pascal-sentences/}} 选自 2008 年 Pascal 开发集，包含 100 幅图像，每幅图像配有 5 个句子的文本描述，样本划分为 20 个类别。
+
+  \item COIL20\footnote{\url{https://git-disl.github.io/GTDLBench/datasets/coil20/}} 包含跨 20 个类别的 1440 幅图像，每个样本由强度、LBP 与 Gabor 特征描述。
+
+  \item NGs\footnote{\url{http://figment.csee.usf.edu/gml/data.html}} 是一个包含 500 个样本、跨 5 个类别的新数据集，每个样本由三个视图描述。
+
+  \item 100leaves\footnote{\url{https://archive.ics.uci.edu/dataset/241/one+hundred+plant+species+leaves+data+set}} 是一个包含 100 个类别、1600 个样本的数据集，每个类别代表一种单一植物物种。每个样本由形状描述子、纹理直方图与细尺度边距描述。
+
+  \item ALOI\footnote{\url{http://www.science.uu.nl/aloi/}} 包含 100 个小物体的 10800 幅图像。每个样本由颜色相似度度量、Haralick 纹理特征、RGB 与 HSV 描述。
+
+  \item Cifar10 与 Cifar100\footnote{\url{http://www.cs.toronto.edu/~kriz/cifar.html}} 是 8000 万张微型图像数据集的带标注子集，包含 50000 个样本。Cifar10 有 10 个类别，Cifar100 有 100 个类别。每个样本由 LBP、方向梯度直方图（Histogram of Oriented Gradient, HOG）、GIST 与 Gabor 描述。
+
+\end{itemize}
+
+
+
+上述数据集的数值描述汇总于表~\ref{tab:datasets}。
+
+
+
+\begin{table}[!htbp]
+
+\centering\footnotesize
+
+\setlength{\tabcolsep}{3pt}
+
+\caption{数据集汇总。}
+
+\label{tab:datasets}
+
+\begin{tabular}{@{}lccc@{}}
+
+\toprule
+
+数据集 & 样本数 & 视图数 & 维度 \\
+
+\midrule
+
+YaleA & 165 & 3 & $9+512+50$ \\
+
+Yale & 165 & 3 & $4096+3304+6750$ \\
+
+Dermatology & 358 & 2 & $12+22$ \\
+
+NGs & 500 & 3 & $2000+2000+2000$ \\
+
+Prokaryotic & 551 & 3 & $393+3+438$ \\
+
+Wikipedia & 693 & 2 & $128+10$ \\
+
+Pascal & 900 & 2 & $4096+300$ \\
+
+COIL20 & 1440 & 3 & $1024+3304+6750$ \\
+
+100leaves & 1600 & 4 & $64+64+64$ \\
+
+ALOI & 10800 & 3 & $77+13+64+125$ \\
+
+Cifar10 & 50000 & 3 & $512+2048+1024$ \\
+
+Cifar100 & 50000 & 3 & $512+2048+1024$ \\
+
+\bottomrule
+
+\end{tabular}
+
+\end{table}
+
+
+
+\textbf{对比模型：}实验采用十三种不同的模型，具体描述如下。
+
+\begin{itemize}
+
+  \item EMKMC~\cite{ref56} 为每个视图构造一个锚点图，并将其与增强的 $k$ 均值相整合以获得聚类结果。
+
+  \item LKMSC~\cite{ref57} 整合特征与结构信息以捕捉地标之间的对应关系。
+
+  \item LMVC-MFCG~\cite{ref58} 将共识图分解为过渡矩阵与低维嵌入矩阵。
+
+  \item MVSC-HFD~\cite{ref59} 采用分层特征下降，并将数据投影到公共子空间以解决视图之间的差异。
+
+  \item LICGA~\cite{ref60} 利用跨视图锚点方法为多视图数据构造相似度矩阵，并采用一步多视图模糊融合方法直接生成聚类结果。
+
+  \item RAMCSF~\cite{ref61} 通过概念因子分解分解锚点图，并约束因子矩阵为正交以降低分解中的自由度。
+
+  \item UDBGL~\cite{ref62} 将视图特定的二部图学习、视图一致的二部图学习与离散聚类结构学习整合进统一框架。
+
+  \item 3AMVC~\cite{ref63} 自适应地在每个视图中选取合适数量的代表性锚点，并提出一种创新的锚点对齐策略以对齐不同视图中数量各异的锚点。
+
+  \item EOMSC-CA~\cite{ref64} 将锚点学习与图构造整合进统一框架，并施加图连通性约束以直接输出聚类标签。
+
+  \item MVCC~\cite{ref65} 将局部流形正则化整合进概念因子分解以保留数据的局部几何结构。
+
+  \item MVCF~\cite{ref66} 通过联合优化图矩阵并利用自适应方法为每个视图关联亲和权重，挖掘视图间的数据相关性。
+
+  \item DDMvC~\cite{ref67} 学习带有全局先验信息的判别性投影字典，以增强簇间距离。
+
+  \item SEM~\cite{ref68} 引入自监督重构项，以促进对比学习从数据中获取充分的判别信息。
+
+\end{itemize}
+
+
+
+\textbf{评价指标与实验条件：}采用六种评价指标评估聚类性能，即 ACC、NMI、Purity、Fscore、Precision 与 ARI。结果以百分比表示，指标值越高表明聚类性能越好。所有实验均在 MATLAB 2021b 上进行（深度学习方法使用 Python 3.8，在 Apple M1 处理器上运行）。对于所提模型，参数设置见表~\ref{tab:params}；对于对比方法，参数在其各自原始论文的推荐范围内设置。
+
+
+
+\begin{table}[!htbp]
+
+\centering\footnotesize
+
+\setlength{\tabcolsep}{4pt}
+
+\caption{所提方法在所有数据集上的参数设置。}
+
+\label{tab:params}
+
+\begin{tabular}{@{}lccc@{}}
+
+\toprule
+
+数据集 & $\alpha$ & $\gamma$ & $m$ \\
+
+\midrule
+
+YaleA & 80 & 17 & $3c$ \\
+
+Yale & 20 & 5 & $7c$ \\
+
+Dermatology & 40 & 1 & $4c$ \\
+
+NGs & 60 & 13 & $5c$ \\
+
+Prokaryotic & 90 & 13 & $4c$ \\
+
+Wikipedia & 50 & 3 & $4c$ \\
+
+Pascal & 20 & 13 & $6c$ \\
+
+COIL20 & 30 & 10 & $6c$ \\
+
+100leaves & 55 & 20 & $4c$ \\
+
+ALOI & 70 & 10 & $3c$ \\
+
+Cifar10 & 75 & 20 & $3c$ \\
+
+Cifar100 & 0.1 & 30 & $4c$ \\
+
+\bottomrule
+
+\end{tabular}
+
+\end{table}
+
+
+
+\subsection{主要实验结果}
+
+
+
+所有实验重复十次，记录均值与标准差。不同模型在 12 个数据集上的实验结果见表~\ref{tab:res_yalea}--\ref{tab:res_cifar100}，其中 "$-$" 表示未能获得有效的实验结果或计算时间过长。各表中数据均可编辑，格式为"均值$\pm$标准差"。下表给出了各数据集上的完整结果。
+
+
+
+% Auto-generated by _build_tables.py from raw_ord.txt
+
+\begin{table*}[!htbp]\centering\footnotesize
+\setlength{\tabcolsep}{4pt}
+\caption{100leaves 数据集上的聚类结果（均值±标准差，\%）}\label{tab:res_100leaves}
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+模型 & ACC & NMI & Purity & Fscore & Precision & ARI \\
+\midrule
+EMKMC & 29.80±1.35 & 59.00±0.69 & 31.94±1.25 & 15.85±0.96 & 14.84±0.98 & 15.00±0.98 \\
+LKMSC & 47.08±1.62 & 73.59±0.83 & 50.27±1.44 & 35.95±1.74 & 30.93±1.92 & 35.24±1.77 \\
+LMVC-MFCG & 36.06±0.00 & 64.42±0.00 & 39.13±0.00 & 19.18±0.00 & 10.95±0.00 & 17.83±0.00 \\
+MVSC-HFD & 39.56±0.00 & 67.74±0.00 & 42.00±0.00 & 27.38±0.00 & 17.88±0.00 & 26.32±0.00 \\
+LICGA & 52.18±0.79 & 76.31±0.21 & 55.92±0.58 & 40.61±0.58 & 37.21±0.80 & 39.99±0.59 \\
+RAMCSF & 23.01±0.67 & 50.89±0.58 & 25.22±0.77 & 11.30±0.52 & 7.99±0.38 & 10.11±0.53 \\
+UDBGL & 65.22±1.84 & 78.34±1.43 & 69.09±1.28 & 37.55±2.98 & 26.61±2.60 & 36.71±3.04 \\
+3AMVC & 65.19±2.29 & 82.76±0.76 & 68.73±1.98 & 54.49±2.25 & 50.08±2.42 & 54.02±2.27 \\
+EOMSC-CA & 32.75±0.00 & 62.80±0.00 & 35.94±0.00 & 20.84±0.00 & 12.09±0.00 & 19.54±0.00 \\
+MVCC & 33.78±4.22 & 59.03±3.54 & 34.18±4.33 & 23.94±3.38 & 16.56±2.83 & 22.89±3.50 \\
+MVCF & 53.28±1.11 & 74.59±0.83 & 57.23±0.73 & 33.98±3.58 & 25.14±3.84 & 33.13±3.67 \\
+SEM & 68.50±0.61 & 88.20±0.08 & 72.03±0.34 & 68.49±0.20 & 65.11±0.35 & 62.26±0.19 \\
+DDMvC & 26.44±0.00 & 60.83±0.00 & 28.00±0.00 & 27.08±0.00 & 19.68±0.00 & 15.01±0.00 \\
+Ours & 66.34 ± 0.28 & 84.61 ± 0.09 & 70.09 ± 0.25 & 58.04 ± 0.34 & 50.78 ± 0.42 & 57.59 ± 0.34 \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{table*}[!htbp]\centering\footnotesize
+\setlength{\tabcolsep}{4pt}
+\caption{ALOI 数据集上的聚类结果（均值±标准差，\%）}\label{tab:res_aloi}
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+模型 & ACC & NMI & Purity & Fscore & Precision & ARI \\
+\midrule
+EMKMC & 5.77±0.36 & 16.81±1.06 & 6.53±0.47 & 1.89±0.15 & 1.83±0.14 & 0.88±0.15 \\
+LKMSC & -- & -- & -- & -- & -- & -- \\
+LMVC-MFCG & 35.10±0.00 & 57.73±0.00 & 37.01±0.00 & 15.95±0.00 & 9.09±0.00 & 14.46±0.00 \\
+MVSC-HFD & 35.43±0.00 & 59.38±0.00 & 37.88±0.00 & 18.74±0.00 & 11.50±0.00 & 17.41±0.00 \\
+LICGA & 52.11±1.07 & 71.79±0.34 & 55.30±0.76 & 42.26±0.76 & 37.80±1.00 & 41.61±0.77 \\
+RAMCSF & -- & -- & -- & -- & -- & -- \\
+UDBGL & 53.78±0.50 & 62.72±1.09 & 56.08±0.46 & 12.32±0.72 & 6.85±0.43 & 10.73±0.74 \\
+3AMVC & 63.57±1.10 & 78.77 ± 0.54 & 66.31±0.82 & 54.21 ± 0.71 & 49.58 ± 0.45 & 53.71 ± 0.72 \\
+EOMSC-CA & 21.36±0.00 & 42.42±0.00 & 22.47±0.00 & 8.97±0.00 & 4.76±0.00 & 7.24±0.00 \\
+MVCC & -- & -- & -- & -- & -- & -- \\
+MVCF & 34.57±3.16 & 54.53±2.46 & 38.13±3.12 & 21.02±2.47 & 16.08±2.28 & 19.98±2.53 \\
+SEM & 62.40 ± 0.05 & 79.66±0.29 & 64.24 ± 0.17 & 58.08±0.56 & 53.47±0.26 & 53.94±0.37 \\
+DDMvC & 10.91±0.00 & 34.60±0.00 & 11.42±0.00 & 15.56±0.00 & 8.64±0.00 & 1.48±0.00 \\
+Ours & 42.49±0.68 & 61.94±0.39 & 46.62±0.69 & 15.95±0.37 & 9.20±0.24 & 14.47±0.38 \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{table*}[!htbp]\centering\footnotesize
+\setlength{\tabcolsep}{4pt}
+\caption{Cifar10 数据集上的聚类结果（均值±标准差，\%）}\label{tab:res_cifar10}
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+模型 & ACC & NMI & Purity & Fscore & Precision & ARI \\
+\midrule
+EMKMC & 69.71±5.41 & 63.18±3.04 & 70.60±5.00 & 62.58±4.29 & 56.51±5.50 & 57.89±4.95 \\
+LKMSC & 71.02±0.74 & 69.08±0.75 & 71.05±0.71 & 61.19±0.60 & 59.85±0.50 & 56.77±0.66 \\
+LMVC-MFCG & 98.99±0.00 & 97.31±0.00 & 98.99±0.00 & 98.01±0.00 & 98.01±0.00 & 97.79±0.00 \\
+MVSC-HFD & 99.09±0.00 & 97.51±0.00 & 99.09±0.00 & 98.20±0.00 & 98.20±0.00 & 98.00±0.00 \\
+LICGA & 76.33±5.96 & 70.65±1.86 & 77.69±4.60 & 67.17±3.03 & 65.17±4.44 & 63.38±3.48 \\
+RAMCSF & 51.38±3.03 & 49.02±2.93 & 52.10±2.84 & 44.70±4.22 & 34.72±3.51 & 36.52±4.90 \\
+UDBGL & 88.77±0.45 & 91.81±0.59 & 89.25±0.31 & 89.04±0.61 & 81.93±0.47 & 87.70±0.68 \\
+3AMVC & 99.08±0.08 & 97.57 ± 0.29 & 99.08±0.08 & 98.19±0.17 & 98.18±0.17 & 97.99±0.19 \\
+EOMSC-CA & 99.09±0.00 & 97.52±0.00 & 99.09±0.00 & 98.21±0.00 & 98.20±0.00 & 98.01±0.00 \\
+MVCC & 86.57±0.00 & 73.02±0.00 & 86.57±0.00 & 75.79±0.00 & 75.63±0.00 & 73.09±0.00 \\
+MVCF & -- & -- & -- & -- & -- & -- \\
+SEM & 99.25±0.01 & 97.93±0.04 & 99.25±0.01 & 98.51±0.02 & 98.51±0.02 & 98.35±0.02 \\
+DDMvC & 99.13 ± 0.00 & 97.55±0.00 & 99.13 ± 0.00 & 98.28 ± 0.00 & 98.28 ± 0.00 & 98.09 ± 0.00 \\
+Ours & 96.68±0.00 & 92.73±0.00 & 96.68±0.00 & 93.65±0.00 & 93.63±0.00 & 92.94±0.00 \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{table*}[!htbp]\centering\footnotesize
+\setlength{\tabcolsep}{4pt}
+\caption{Cifar100 数据集上的聚类结果（均值±标准差，\%）}\label{tab:res_cifar100}
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+模型 & ACC & NMI & Purity & Fscore & Precision & ARI \\
+\midrule
+EMKMC & 48.40±2.21 & 72.06±1.13 & 51.08±1.90 & 41.54±2.07 & 35.38±2.12 & 40.85±2.10 \\
+LKMSC & 85.38±3.95 & 95.67±1.70 & 86.68±4.59 & 86.51±4.35 & 78.22±6.81 & 86.36±4.40 \\
+LMVC-MFCG & 81.82±0.00 & 94.55±0.00 & 82.03±0.00 & 84.50±0.00 & 73.43±0.00 & 84.32±0.00 \\
+MVSC-HFD & 69.34±0.00 & 86.02±0.00 & 70.14±0.00 & 49.45±0.00 & 33.28±0.00 & 48.69±0.00 \\
+LICGA & 39.28±0.63 & 58.74±0.04 & 41.91±0.63 & 25.87±0.51 & 24.91±0.43 & 25.09±0.51 \\
+RAMCSF & 53.42±1.26 & 77.99±0.42 & 55.65±1.41 & 48.43±1.87 & 37.02±2.41 & 47.75±1.91 \\
+UDBGL & 79.79±1.79 & 94.42±0.44 & 84.75±1.34 & 80.65±1.46 & 71.33±2.00 & 80.43±1.48 \\
+3AMVC & 86.61±0.91 & 96.49±0.64 & 89.87±1.10 & 86.53±2.21 & 79.65±3.01 & 86.38±2.23 \\
+EOMSC-CA & 85.89±0.00 & 95.61±0.00 & 85.91±0.00 & 87.37±0.00 & 77.82±0.00 & 87.22±0.00 \\
+MVCC & 89.24±1.91 & 96.52±0.57 & 91.75±1.27 & 89.29±2.02 & 85.10±2.21 & 89.17±2.04 \\
+MVCF & -- & -- & -- & -- & -- & -- \\
+SEM & 99.97±0.01 & 99.95±0.00 & 99.97±0.01 & 99.93±0.01 & 99.93±0.01 & 99.93±0.01 \\
+DDMvC & 97.60 ± 0.00 & 99.49 ± 0.00 & 97.60 ± 0.00 & 98.42 ± 0.00 & 97.40 ± 0.00 & 97.36 ± 0.00 \\
+Ours & 95.80±0.46 & 98.99±0.16 & 97.08±0.30 & 95.50±1.14 & 92.66±2.11 & 95.46±1.16 \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{table*}[!htbp]\centering\footnotesize
+\setlength{\tabcolsep}{4pt}
+\caption{COIL20 数据集上的聚类结果（均值±标准差，\%）}\label{tab:res_coil20}
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+模型 & ACC & NMI & Purity & Fscore & Precision & ARI \\
+\midrule
+EMKMC & 29.10±2.96 & 36.95±3.49 & 31.97±3.12 & 21.16±2.96 & 19.60±2.81 & 16.72±3.14 \\
+LKMSC & 50.64±4.53 & 61.78±3.29 & 53.56±3.98 & 42.72±3.94 & 36.93±5.55 & 39.20±4.37 \\
+LMVC-MFCG & 56.39±0.00 & 75.23±0.00 & 62.08±0.00 & 54.74±0.00 & 45.69±0.00 & 51.89±0.00 \\
+MVSC-HFD & 62.71±0.00 & 73.82±0.00 & 64.65±0.00 & 56.53±0.00 & 50.08±0.00 & 53.90±0.00 \\
+LICGA & 49.90±3.54 & 65.05±1.33 & 54.67±2.84 & 46.22±1.82 & 40.93±2.07 & 43.04±1.95 \\
+RAMCSF & 50.04±4.60 & 61.62±4.64 & 51.54±4.75 & 42.65±4.23 & 31.74±4.57 & 38.53±4.72 \\
+UDBGL & 57.68±5.06 & 73.48±3.58 & 62.80±4.66 & 54.10±7.18 & 46.61±9.76 & 51.21±7.96 \\
+3AMVC & 46.60±0.00 & 57.40±0.00 & 52.57±0.00 & 28.64±0.00 & 20.42±0.00 & 23.33±0.00 \\
+EOMSC-CA & 57.50±0.00 & 70.49±0.00 & 59.51±0.00 & 50.67±0.00 & 42.59±0.00 & 47.60±0.00 \\
+MVCC & 65.07 ± 4.79 & 76.04±2.68 & 67.10±4.52 & 60.04 ± 4.05 & 53.88 ± 5.08 & 57.70 ± 4.36 \\
+MVCF & 63.66±1.60 & 76.25 ± 0.08 & 70.14 ± 2.06 & 56.26±0.97 & 47.60±0.67 & 53.55±1.02 \\
+SEM & 52.69±1.15 & 69.22±1.47 & 58.10±1.68 & 52.55±1.63 & 49.19±2.00 & 47.97±1.50 \\
+DDMvC & 53.96±0.00 & 67.99±0.00 & 55.63±0.00 & 56.84±0.00 & 48.89±0.00 & 31.00±0.00 \\
+Ours & 72.68±0.47 & 80.15±0.29 & 74.07±0.45 & 67.09±0.54 & 65.28±0.70 & 65.33±0.57 \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{table*}[!htbp]\centering\footnotesize
+\setlength{\tabcolsep}{4pt}
+\caption{Dermatology 数据集上的聚类结果（均值±标准差，\%）}\label{tab:res_dermatology}
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+模型 & ACC & NMI & Purity & Fscore & Precision & ARI \\
+\midrule
+EMKMC & 70.48±3.67 & 65.63±2.93 & 73.49±3.23 & 65.54±4.75 & 67.63±4.91 & 57.24±5.88 \\
+LKMSC & 76.98±4.90 & 79.60±4.47 & 82.91±1.99 & 78.24±6.32 & 73.97±4.42 & 72.45±7.86 \\
+LMVC-MFCG & 87.15±0.00 & 83.34±0.00 & 89.11±0.00 & 87.56±0.00 & 86.42±0.00 & 84.40±0.00 \\
+MVSC-HFD & 87.71±0.00 & 79.59±0.00 & 87.71±0.00 & 81.98±0.00 & 84.88±0.00 & 77.66±0.00 \\
+LICGA & 57.07±4.52 & 57.04±3.19 & 68.99±3.52 & 54.04±3.65 & 53.68±5.95 & 42.30±4.92 \\
+RAMCSF & 40.67±6.14 & 20.67±8.24 & 44.27±6.63 & 36.26±3.15 & 27.38±4.58 & 12.52±6.80 \\
+UDBGL & 37.82±2.18 & 32.40±6.62 & 49.50±4.02 & 38.33±2.44 & 26.04±2.11 & 12.42±4.40 \\
+3AMVC & 69.50±3.52 & 55.60±2.00 & 70.48±3.10 & 64.44±4.91 & 63.56±4.08 & 55.40±5.94 \\
+EOMSC-CA & 89.94 ± 0.00 & 80.16±0.00 & 89.94 ± 0.00 & 84.99±0.00 & 86.82 ± 0.00 & 81.33±0.00 \\
+MVCC & 85.36±0.26 & 87.69 ± 0.00 & 86.59±0.00 & 88.05 ± 0.38 & 81.07±0.12 & 84.73 ± 0.47 \\
+MVCF & 74.64±0.27 & 86.01±0.24 & 86.26±0.11 & 76.90±0.11 & 77.46±0.06 & 71.16±0.12 \\
+SEM & 47.43±3.70 & 34.55±7.70 & 55.36±5.20 & 42.09±7.09 & 43.18±7.37 & 23.04±6.49 \\
+DDMvC & 89.11±0.00 & 81.61±0.00 & 89.11±0.00 & 82.52±0.00 & 82.95±0.00 & 78.16±0.00 \\
+Ours & 92.73±0.01 & 88.01±0.02 & 92.73±0.01 & 89.95±0.02 & 90.81±0.02 & 87.47±0.03 \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{table*}[!htbp]\centering\footnotesize
+\setlength{\tabcolsep}{4pt}
+\caption{NGs 数据集上的聚类结果（均值±标准差，\%）}\label{tab:res_ngs}
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+模型 & ACC & NMI & Purity & Fscore & Precision & ARI \\
+\midrule
+EMKMC & 68.08±8.90 & 52.27±9.77 & 69.34±8.30 & 58.87±8.91 & 56.77±9.26 & 48.16±11.30 \\
+LKMSC & 56.48±4.21 & 34.83±3.97 & 57.98±4.18 & 45.29±3.55 & 41.53±3.36 & 30.16±4.25 \\
+LMVC-MFCG & 64.60±0.00 & 47.60±0.00 & 64.60±0.00 & 54.07±0.00 & 44.84±0.00 & 39.62±0.00 \\
+MVSC-HFD & 49.80±0.00 & 27.44±0.00 & 49.80±0.00 & 43.20±0.00 & 34.39±0.00 & 23.86±0.00 \\
+LICGA & 24.28±1.45 & 4.46±1.38 & 24.90±1.99 & 32.85±0.21 & 20.17±0.27 & 0.78±0.60 \\
+RAMCSF & 32.48±3.22 & 12.03±3.65 & 33.88±3.36 & 33.44±1.65 & 22.48±1.47 & 5.41±2.71 \\
+UDBGL & 37.24±3.28 & 12.57±2.05 & 38.02±3.18 & 33.80±1.66 & 25.37±1.61 & 9.88±2.18 \\
+3AMVC & 35.56±0.08 & 14.75±1.34 & 39.68±0.64 & 32.64±1.47 & 25.66±0.41 & 9.92±1.05 \\
+EOMSC-CA & 63.00±0.00 & 46.17±0.00 & 64.80±0.00 & 54.24±0.00 & 48.83±0.00 & 41.30±0.00 \\
+MVCC & 72.11±3.49 & 61.26±5.92 & 73.26±3.49 & 65.26±6.25 & 62.43±4.35 & 56.25±7.54 \\
+MVCF & 37.88±0.10 & 12.62±0.09 & 38.08±0.10 & 34.93±0.01 & 25.06±0.01 & 10.05±0.00 \\
+SEM & 91.90±0.10 & 78.68±0.35 & 91.90±0.10 & 84.98±0.22 & 84.92±0.20 & 81.02±0.26 \\
+DDMvC & 77.60±0.00 & 71.50 ± 0.00 & 78.40±0.00 & 73.30±0.00 & 72.15±0.00 & 66.90±0.00 \\
+Ours & 85.47 ± 0.02 & 65.95±0.08 & 85.47 ± 0.02 & 74.14 ± 0.04 & 73.97 ± 0.04 & 67.72 ± 0.05 \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{table*}[!htbp]\centering\footnotesize
+\setlength{\tabcolsep}{4pt}
+\caption{Pascal 数据集上的聚类结果（均值±标准差，\%）}\label{tab:res_pascal}
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+模型 & ACC & NMI & Purity & Fscore & Precision & ARI \\
+\midrule
+EMKMC & 61.44±3.44 & 66.27±1.53 & 63.01±3.15 & 53.46±2.14 & 46.34±2.57 & 50.67±2.30 \\
+LKMSC & 43.76±2.44 & 53.64±1.48 & 46.70±2.06 & 33.82±2.25 & 29.27±2.98 & 29.83±2.50 \\
+LMVC-MFCG & 59.33±0.00 & 65.52±0.00 & 60.22±0.00 & 51.32±0.00 & 42.07±0.00 & 48.23±0.00 \\
+MVSC-HFD & 61.56±0.00 & 67.30±0.00 & 62.11±0.00 & 55.62±0.00 & 45.61±0.00 & 52.76±0.00 \\
+LICGA & 51.59±1.80 & 61.01±0.92 & 54.76±1.42 & 41.78±2.26 & 38.36±2.79 & 38.50±2.45 \\
+RAMCSF & 44.54±7.22 & 54.47±5.70 & 45.68±6.89 & 38.86±5.40 & 27.94±4.78 & 34.35±5.94 \\
+UDBGL & 60.43±4.28 & 65.24±2.05 & 63.59±4.00 & 49.16±2.29 & 42.97±3.38 & 46.13±2.53 \\
+3AMVC & 62.89±0.00 & 63.37±0.00 & 64.89±0.00 & 49.94±0.00 & 47.81±0.00 & 47.24±0.00 \\
+EOMSC-CA & 73.11±0.00 & 74.50±0.00 & 73.44±0.00 & 64.83±0.00 & 56.89±0.00 & 62.76±0.00 \\
+MVCC & 56.83±3.45 & 63.09±2.47 & 57.12±3.59 & 50.92±2.75 & 39.85±2.59 & 47.64±2.97 \\
+MVCF & 71.13±1.85 & 73.28±0.28 & 73.93±1.20 & 60.85±1.10 & 57.10±1.61 & 58.70±1.18 \\
+SEM & 39.80±0.90 & 12.78±0.75 & 62.81±1.31 & 39.65±0.75 & 48.70±0.97 & 6.95±0.42 \\
+DDMvC & 77.89 ± 0.00 & 76.58 ± 0.00 & 77.89 ± 0.00 & 68.58 ± 0.00 & 66.75 ± 0.00 & 64.81 ± 0.00 \\
+Ours & 80.68±0.17 & 76.78±0.16 & 80.84±0.23 & 68.92±0.28 & 66.89±0.29 & 67.27±0.29 \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{table*}[!htbp]\centering\footnotesize
+\setlength{\tabcolsep}{4pt}
+\caption{Prokaryotic 数据集上的聚类结果（均值±标准差，\%）}\label{tab:res_prokaryotic}
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+模型 & ACC & NMI & Purity & Fscore & Precision & ARI \\
+\midrule
+EMKMC & 64.08 ± 3.29 & 33.01 ± 4.25 & 74.97±3.37 & 56.05±4.26 & 66.95±3.81 & 34.45±5.39 \\
+LKMSC & 52.03±6.13 & 27.68±5.63 & 65.97±5.60 & 46.59±5.64 & 52.52±4.07 & 18.09±6.30 \\
+LMVC-MFCG & 48.09±0.00 & 21.48±0.00 & 62.98±0.00 & 40.26±0.00 & 51.48±0.00 & 13.63±0.00 \\
+MVSC-HFD & 61.16±0.00 & 30.60±0.00 & 65.70±0.00 & 47.89±0.00 & 56.73±0.00 & 20.33±0.00 \\
+LICGA & 55.06±1.45 & 27.09±0.96 & 66.10±1.37 & 43.84±1.13 & 54.62±1.19 & 17.85±1.50 \\
+RAMCSF & 55.50±4.53 & 7.64±8.95 & 58.89±3.29 & 53.08±5.17 & 43.56±7.39 & 7.92±12.71 \\
+UDBGL & 52.81±6.22 & 19.33±8.44 & 62.70±4.93 & 48.24±6.93 & 47.93±5.85 & 12.50±8.43 \\
+3AMVC & 43.56±0.54 & 19.27±0.19 & 62.34±0.27 & 39.16±0.44 & 47.94±0.21 & 10.27±0.36 \\
+EOMSC-CA & 55.90±0.00 & 28.54±0.00 & 62.07±0.00 & 44.69±0.00 & 57.24±0.00 & 20.09±0.00 \\
+MVCC & -- & -- & -- & -- & -- & -- \\
+MVCF & -- & -- & -- & -- & -- & -- \\
+SEM & 46.55±0.09 & 21.51±0.16 & 58.99±0.37 & 42.94±0.10 & 49.55±0.13 & 11.25±0.03 \\
+DDMvC & 43.74±0.00 & 20.90±0.00 & 61.34±0.00 & 43.82±0.00 & 50.45±0.00 & 11.16±0.00 \\
+Ours & 67.33±0.00 & 35.18±0.00 & 74.05 ± 0.00 & 55.27 ± 0.00 & 68.00±0.00 & 34.18 ± 0.00 \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{table*}[!htbp]\centering\footnotesize
+\setlength{\tabcolsep}{4pt}
+\caption{Wikipedia 数据集上的聚类结果（均值±标准差，\%）}\label{tab:res_wikipedia}
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+模型 & ACC & NMI & Purity & Fscore & Precision & ARI \\
+\midrule
+EMKMC & 45.51±5.69 & 38.65±5.09 & 48.57±5.24 & 35.29±5.60 & 34.50±5.82 & 27.13±6.34 \\
+LKMSC & 41.96±3.17 & 40.30±2.07 & 49.78±2.58 & 33.99±2.46 & 34.26±2.23 & 25.97±2.68 \\
+LMVC-MFCG & 33.33±0.00 & 20.20±0.00 & 36.65±0.00 & 22.27±0.00 & 22.19±0.00 & 12.70±0.00 \\
+MVSC-HFD & 56.85±0.00 & 52.92±0.00 & 60.90±0.00 & 48.53±0.00 & 49.80 ± 0.00 & 42.40±0.00 \\
+LICGA & 22.22±0.29 & 11.40±0.40 & 24.89±0.22 & 15.55±0.44 & 14.30±0.21 & 4.16±0.24 \\
+RAMCSF & 44.75±7.46 & 38.45±6.44 & 46.52±7.98 & 38.30±4.85 & 30.86±5.52 & 28.41±6.40 \\
+UDBGL & 49.38±4.36 & 39.79±9.03 & 52.64±5.23 & 39.62±7.23 & 38.18±5.62 & 31.98±7.86 \\
+3AMVC & 54.07±0.07 & 50.46±0.01 & 58.67±0.13 & 43.84±0.13 & 44.76±0.30 & 37.12±0.07 \\
+EOMSC-CA & 56.13±0.00 & 52.61±0.00 & 61.04 ± 0.00 & 48.47±0.00 & 49.56±0.00 & 42.30±0.00 \\
+MVCC & 59.74±0.42 & 50.51±0.87 & 60.65±0.36 & 50.16 ± 0.73 & 49.32±1.27 & 43.93 ± 0.89 \\
+MVCF & 56.32±0.32 & 53.14 ± 0.33 & 60.84±0.44 & 48.60±0.30 & 48.65±0.08 & 42.30±0.30 \\
+SEM & 52.06±0.29 & 47.94±1.15 & 56.70±0.64 & 44.38±0.62 & 46.34±0.65 & 36.79±0.23 \\
+DDMvC & 58.59±0.00 & 49.27±0.00 & 58.87±0.00 & 47.82±0.00 & 47.13±0.00 & 42.05±0.00 \\
+Ours & 59.23 ± 0.27 & 54.54±0.20 & 62.54±0.05 & 51.74±0.56 & 53.08±0.65 & 45.99 ± 0.64 \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{table*}[!htbp]\centering\footnotesize
+\setlength{\tabcolsep}{4pt}
+\caption{Yale 数据集上的聚类结果（均值±标准差，\%）}\label{tab:res_yale}
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+模型 & ACC & NMI & Purity & Fscore & Precision & ARI \\
+\midrule
+EMKMC & 50.67±5.24 & 57.81±3.26 & 52.67±4.84 & 38.25±3.21 & 34.25±3.82 & 33.71±3.59 \\
+LKMSC & 36.61±2.30 & 41.74±2.78 & 38.18±2.79 & 24.07±1.71 & 19.15±1.77 & 17.75±1.97 \\
+LMVC-MFCG & 53.33±0.00 & 58.89±0.00 & 54.55±0.00 & 39.89 ± 0.00 & 37.83 ± 0.00 & 35.76 ± 0.00 \\
+MVSC-HFD & 44.24±0.00 & 48.70±0.00 & 45.46±0.00 & 29.60±0.00 & 27.18±0.00 & 24.59±0.00 \\
+LICGA & 41.27±3.97 & 47.65±2.74 & 42.91±3.66 & 27.66±2.40 & 24.17±2.63 & 22.21±2.71 \\
+RAMCSF & 49.15±2.55 & 51.19±2.85 & 50.00±2.67 & 32.46±2.49 & 26.65±2.66 & 27.02±2.83 \\
+UDBGL & 46.97±3.37 & 52.26±5.89 & 48.61±3.66 & 31.60±7.32 & 23.58±8.72 & 25.00±9.06 \\
+3AMVC & 46.67±0.00 & 53.66±0.00 & 48.49±0.00 & 31.99±0.00 & 29.70±0.00 & 27.21±0.00 \\
+EOMSC-CA & 48.49±0.00 & 56.05±0.00 & 49.70±0.00 & 36.14±0.00 & 32.87±0.00 & 31.55±0.00 \\
+MVCC & 38.85±4.58 & 41.28±3.71 & 39.64±3.94 & 26.01±3.70 & 18.17±3.21 & 18.87±4.33 \\
+MVCF & 56.00 ± 4.04 & 58.92 ± 1.64 & 56.85 ± 3.52 & 39.63±2.44 & 35.28±3.60 & 35.16±2.82 \\
+SEM & 37.33±2.54 & 42.35±2.15 & 40.30±2.73 & 29.55±1.69 & 30.40±2.57 & 13.47±1.15 \\
+DDMvC & 23.03±0.00 & 26.28±0.00 & 23.03±0.00 & 21.67±0.00 & 15.52±0.00 & 6.53±0.00 \\
+Ours & 65.38±1.01 & 68.44±0.52 & 66.72±0.79 & 51.49±0.84 & 49.17±1.07 & 48.18±0.91 \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{table*}[!htbp]\centering\footnotesize
+\setlength{\tabcolsep}{4pt}
+\caption{YaleA 数据集上的聚类结果（均值±标准差，\%）}\label{tab:res_yalea}
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+模型 & ACC & NMI & Purity & Fscore & Precision & ARI \\
+\midrule
+EMKMC & 41.03±4.58 & 48.40±3.34 & 42.91±4.21 & 24.58±4.15 & 22.99±4.02 & 19.31±4.47 \\
+LKMSC & 54.49±3.39 & 62.20±2.80 & 58.18±3.29 & 41.31±3.50 & 35.74±4.03 & 36.84±3.88 \\
+LMVC-MFCG & 72.12 ± 0.00 & 77.31 ± 0.00 & 73.33 ± 0.00 & 62.57 ± 0.00 & 56.76 ± 0.00 & 59.87 ± 0.00 \\
+MVSC-HFD & 50.30±0.00 & 54.20±0.00 & 51.52±0.00 & 32.13±0.00 & 24.33±0.00 & 26.18±0.00 \\
+LICGA & 45.46±2.82 & 53.29±2.28 & 48.67±2.46 & 30.84±2.26 & 27.68±2.55 & 25.79±2.51 \\
+RAMCSF & 66.79±3.60 & 74.85±2.91 & 67.58±3.39 & 60.14±4.38 & 49.64±4.76 & 56.94±4.80 \\
+UDBGL & 62.55±5.06 & 69.81±7.32 & 64.79±6.27 & 48.35±11.59 & 37.88±14.17 & 43.56±13.32 \\
+3AMVC & 44.85±0.00 & 50.98±0.00 & 47.88±0.00 & 31.13±0.00 & 27.09±0.00 & 25.94±0.00 \\
+EOMSC-CA & 43.64±0.00 & 48.91±0.00 & 44.85±0.00 & 27.74±0.00 & 19.22±0.00 & 20.77±0.00 \\
+MVCC & 35.52±3.30 & 39.50±4.49 & 35.88±3.69 & 25.17±2.15 & 15.29±1.60 & 16.79±2.58 \\
+MVCF & 71.21±4.41 & 76.66±3.07 & 73.03±4.04 & 60.84±4.30 & 55.44±4.78 & 58.03±4.64 \\
+SEM & 43.82±1.27 & 52.14±0.95 & 47.27±1.82 & 36.04±1.48 & 34.27±1.39 & 22.29±0.96 \\
+DDMvC & 28.48±0.00 & 37.72±0.00 & 28.48±0.00 & 29.10±0.00 & 20.09±0.00 & 12.24±0.00 \\
+Ours & 85.22±0.79 & 88.61±0.44 & 86.04±0.71 & 80.19±0.78 & 77.38±0.93 & 78.85±0.83 \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+
+
+\subsection{统计分析}
+
+\subsubsection{雷达图分析}
+
+为全面可视化所有模型与数据集上的性能，我们在图~\ref{fig:fig2} 中给出汇总所有实验结果的雷达图。分析表明，所提模型在大多数数据集上取得了优越的聚类性能。尽管本模型在部分数据集上未能达到最优性能，但相对于大多数对比方法仍表现出显著的竞争力。总体而言，雷达图分析表明，与大多数模型相比，我们的方法具有更优的聚类性能。
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.65\linewidth]{fig2.png}
+\caption{聚类性能的雷达图。}
+\label{fig:fig2}
+\end{figure}
+
+\subsubsection{SRD 分析}
+
+秩差和（Sum of Ranking Differences, SRD）工具~\cite{ref69}被广泛用于不同方法间的比较分析，SRD 值越小表明性能越好。为验证 SRD 方法的有效性，采用了随机数秩比较（Comparison of Ranks by Random Numbers, CRRN）方法。CRRN 通过生成随机数构造理论 SRD 分布，进而评估实际 SRD 排序与随机排序之间的偏离。我们基于六个评价指标计算 SRD 值，结果可视化于图~\ref{fig:fig3}。图中 $x$ 轴与左 $y$ 轴表示 SRD 值，右 $y$ 轴显示理论 SRD 分布函数的相对频率，其中 XX1、Med 与 XX19 分别对应 $5\,\%$、$50\,\%$ 与 $95\,\%$。如图所示，尽管所提模型并非在所有指标上都是最优，但与大多数方法相比仍具有竞争力。
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.75\linewidth]{fig3.png}
+\caption{所有方法在各数据集上的 SRD 分析。}
+\label{fig:fig3}
+\end{figure}
+
+\subsection{t-SNE 可视化}
+
+为直观评估各模型的聚类分布，我们利用 t-SNE 将 Dermatology 数据集上各模型生成的特征矩阵与预测标签投影到二维空间，结果如图~\ref{fig:fig4} 所示。相同颜色的点表示来自同一簇的样本。如图所示，LICAG、RAMCSF、3MVC 与 SEM 产生高度无序的聚类分布，表明其捕获 Dermatology 数据集潜在簇结构的能力有限。相比之下，所提模型与大多数方法相比展现出具有竞争力的聚类分布，呈现明显的簇内紧凑性与簇间分离性。
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.75\linewidth]{fig4.png}
+\caption{各模型在 Dermatology 数据集上的 t-SNE 可视化。}
+\label{fig:fig4}
+\end{figure}
+
+\subsection{扰动实验}
+
+为评估所提模型在各种干扰条件下的聚类有效性，我们刻意引入两种不同形式的扰动。
+
+\subsubsection{视图不完全耦合}
+
+为评估模型在部分视图耦合条件下的鲁棒性，在 Yale 数据集上，我们通过随机打乱第二个与第三个视图中 $10\,\%$ 样本之间的对应关系来引入跨视图不一致性。图~\ref{fig:fig5} 给出了在 $10\,\%$ 不耦合条件下不同模型在 Yale 数据集上的聚类性能。尽管所提模型在此情形下未取得最优性能，但与大多数方法相比仍具有竞争力。这些结果表明，所提模型即使在部分视图耦合条件下仍保持良好的聚类性能。
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.65\linewidth]{fig5.png}
+\caption{在 $10\,\%$ 样本不耦合条件下 Yale 数据集上的实验结果。}
+\label{fig:fig5}
+\end{figure}
+
+\subsubsection{样本旋转}
+
+为进一步验证模型对样本几何变换的鲁棒性，对 Yale 数据集样本施加不同程度的旋转\footnote{\url{https://vismod.media.mit.edu/vismod/classes/mas622-00/datasets/YALE/}}（代表性样例如图~\ref{fig:fig6} 所示），以模拟真实场景中可能出现的姿态变化。如图~\ref{fig:fig7} 所示，在旋转后的 Yale 数据集上的实验结果表明，我们的模型取得了优越的聚类性能，各项评价指标显著优于对比基准方法。这些结果证明了模型对旋转扰动的鲁棒性。
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.55\linewidth]{fig6.png}
+\caption{Yale 数据集中具有不同旋转程度的样本可视化。}
+\label{fig:fig6}
+\end{figure}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.85\linewidth]{fig7.png}
+\caption{在旋转后的 Yale 数据集上的实验结果。}
+\label{fig:fig7}
+\end{figure}
+
+\subsection{在癌症亚型分析中的应用}
+
+通过多组学聚类进行癌症亚型分析可表述为多视图聚类任务，从而为疾病机制提供更深入的洞见。为展示所提模型的实际应用，我们将其应用于 TCGA 的肺鳞状细胞癌（Lung Squamous Cell Carcinoma, LUSC）数据集\footnote{\url{http://acgt.cs.tau.ac.il/multi_omic_benchmark/download.html}}上的多组学癌症亚型分析。该数据集包含 337 个样本与三个组学，即基因表达（20531 维）、甲基化表达（5000 维）与 miRNA 表达（705 维）。在临床验证方面，我们采用 Cox log-rank $p$ 值~\cite{ref70}评估亚型间的生存差异。若 $p<0.05$，则差异具有统计学显著性，表明不同亚型间的生存时间存在显著差别。图~\ref{fig:fig8} 给出了所提模型识别出的亚型在不同时间点的生存概率曲线。显然，所提模型识别出的三个亚型在大多数时间段内表现出显著不同的生存概率，$p$ 值远低于 $0.05$。这表明所提模型识别出的亚型具有临床意义。
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.75\linewidth]{fig8.png}
+\caption{所提模型在 LUSC 数据集上识别的亚型的生存曲线。}
+\label{fig:fig8}
+\end{figure}
+
+\subsection{消融实验}
+
+与现有模型相比，所提模型主要引入三个模块：逐锚点自表示学习、增强锚点表示与 $\ell_{2,1}$ 范数。因此，我们设计了三个变体模型以验证这些模块的有效性，描述如下。
+
+\begin{itemize}
+  \item 变体-1：为验证逐锚点自表示学习的有效性，令 $\gamma=0$，并移除模型~\eqref{eq:c8} 的第四项。
+  \item 变体-2：为验证增强锚点表示的有效性，将 $\boldsymbol{Q}^v$ 固定为单位矩阵。因此，模型~\eqref{eq:c8} 中未考虑锚点之间的复杂关系。
+  \item 变体-3：为验证 $\ell_{2,1}$ 范数的有效性，将 $\|\boldsymbol{E}^v\|_{2,1}$ 的参数设为 0，这意味着移除模型~\eqref{eq:c8} 的第四项。
+\end{itemize}
+
+变体-1、变体-2 与所提模型在各数据集上的实验结果见表~\ref{tab:ablation}，其中最优结果以粗体标出。与所提模型相比，两个变体模型在所有数据集上的聚类性能均出现不同程度的下降。例如，在 Prokaryotic 数据集上，所提模型相对变体-1 在 ACC、NMI、Purity、Fscore、Precision 与 ARI 上分别提升 $8.53\,\%$、$7.49\,\%$、$5.39\,\%$、$7.21\,\%$、$12.50\,\%$ 与 $13.05\,\%$。在 Yale 数据集上，所提模型相对变体-2 在 ACC、NMI、Purity、Fscore、Precision 与 ARI 上分别提升 $6.86\,\%$、$8.68\,\%$、$6.65\,\%$、$6.46\,\%$、$4.00\,\%$ 与 $6.65\,\%$。因此，将逐锚点自表示与增强锚点表示同时整合进模型能有效提升聚类性能。
+
+为验证所提模型相对变体-3 的优越性，我们向 Yale 数据集添加离群噪声（可视化示例如图~\ref{fig:fig9} 所示），噪声密度依次为 $[0.02,0.05,0.1,0.2,0.3,0.4,0.5,0.6,0.7]$。实验结果如图~\ref{fig:fig10} 所示，随着噪声水平升高，两个模型的聚类性能（NMI）均单调下降，但所提模型在所有噪声场景下始终优于变体-3。这验证了模型~\eqref{eq:c8} 中的 $\ell_{2,1}$ 范数通过稀疏约束有效抑制噪声干扰，从而维持更稳定的聚类性能。
+
+\begin{table*}[!htbp]
+\centering\footnotesize
+\setlength{\tabcolsep}{2.5pt}
+\caption{消融实验结果（\%）。}
+\label{tab:ablation}
+\setlength{\tabcolsep}{2pt}
+\begin{tabular}{@{}llcccccc@{}}
+\toprule
+数据集 & 模型 & ACC & NMI & Purity & Fscore & Precision & ARI \\
+\midrule
+\multirow{3}{*}{YaleA} & 变体-1 & 80.97 & 85.25 & 81.76 & 74.26 & 70.52 & 72.49 \\
+ & 变体-2 & 77.27 & 82.26 & 78.00 & 70.31 & 67.36 & 68.29 \\
+ & AARLMC & 85.22 & 88.61 & 86.04 & 80.19 & 77.38 & 78.85 \\
+\midrule
+\multirow{3}{*}{Pascal} & 变体-1 & 79.67 & 76.57 & 79.90 & 68.17 & 66.00 & 66.47 \\
+ & 变体-2 & 78.17 & 75.90 & 78.44 & 66.78 & 64.57 & 65.01 \\
+ & AARLMC & 80.68 & 76.78 & 80.84 & 68.92 & 66.89 & 67.27 \\
+\midrule
+\multirow{3}{*}{Yale} & 变体-1 & 58.55 & 61.99 & 59.21 & 43.76 & 41.67 & 39.91 \\
+ & 变体-2 & 61.76 & 66.37 & 62.42 & 48.52 & 46.08 & 44.97 \\
+ & AARLMC & 65.38 & 68.44 & 66.72 & 51.49 & 49.17 & 48.18 \\
+\midrule
+\multirow{3}{*}{COIL20} & 变体-1 & 68.90 & 78.05 & 70.23 & 63.71 & 61.16 & 61.74 \\
+ & 变体-2 & 69.50 & 79.43 & 70.82 & 65.34 & 62.03 & 63.44 \\
+ & AARLMC & 72.68 & 80.15 & 74.07 & 67.09 & 65.28 & 65.33 \\
+\midrule
+\multirow{3}{*}{Dermatology} & 变体-1 & 90.92 & 83.71 & 90.92 & 86.79 & 88.88 & 83.57 \\
+ & 变体-2 & 90.87 & 83.66 & 90.87 & 86.68 & 88.80 & 83.44 \\
+ & AARLMC & 92.73 & 88.01 & 92.73 & 89.95 & 90.81 & 87.47 \\
+\midrule
+\multirow{3}{*}{100leaves} & 变体-1 & 39.98 & 65.91 & 43.41 & 26.12 & 22.08 & 25.29 \\
+ & 变体-2 & 39.83 & 65.70 & 43.21 & 25.51 & 21.41 & 24.66 \\
+ & AARLMC & 66.34 & 84.61 & 70.09 & 58.04 & 50.78 & 57.59 \\
+\midrule
+\multirow{3}{*}{NGs} & 变体-1 & 85.42 & 65.79 & 85.42 & 74.06 & 73.88 & 67.62 \\
+ & 变体-2 & 85.34 & 65.70 & 85.34 & 73.94 & 73.76 & 67.47 \\
+ & AARLMC & 85.47 & 65.95 & 85.47 & 74.14 & 73.97 & 67.72 \\
+\midrule
+\multirow{3}{*}{ALOI} & 变体-1 & 35.46 & 52.92 & 39.61 & 9.45 & 5.18 & 7.77 \\
+ & 变体-2 & 35.63 & 53.26 & 39.97 & 9.49 & 5.20 & 7.82 \\
+ & AARLMC & 42.49 & 61.94 & 46.62 & 15.95 & 9.20 & 14.47 \\
+\midrule
+\multirow{3}{*}{Prokaryotic} & 变体-1 & 58.80 & 27.69 & 68.66 & 48.06 & 55.50 & 21.13 \\
+ & 变体-2 & 58.51 & 27.60 & 68.71 & 47.95 & 55.33 & 20.94 \\
+ & AARLMC & 67.33 & 35.18 & 74.05 & 55.27 & 68.00 & 34.18 \\
+\midrule
+\multirow{3}{*}{Cifar10} & 变体-1 & 84.42 & 88.08 & 88.45 & 83.89 & 79.50 & 81.99 \\
+ & 变体-2 & 96.43 & 92.41 & 96.43 & 93.22 & 93.21 & 92.47 \\
+ & AARLMC & 96.68 & 92.73 & 96.68 & 93.65 & 93.63 & 92.94 \\
+\midrule
+\multirow{3}{*}{Wikipedia} & 变体-1 & 56.51 & 50.97 & 61.07 & 48.59 & 49.76 & 42.45 \\
+ & 变体-2 & 56.57 & 51.15 & 61.20 & 48.72 & 49.83 & 42.59 \\
+ & AARLMC & 59.23 & 54.54 & 62.54 & 51.74 & 53.08 & 45.99 \\
+\midrule
+\multirow{3}{*}{Cifar100} & 变体-1 & 92.64 & 97.93 & 94.99 & 88.81 & 81.55 & 88.68 \\
+ & 变体-2 & 94.13 & 98.46 & 95.98 & 92.40 & 87.44 & 92.32 \\
+ & AARLMC & 95.80 & 98.99 & 97.08 & 95.50 & 92.66 & 95.46 \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.55\linewidth]{fig9.png}
+\caption{Yale 数据集中具有不同离群噪声密度的样本可视化。}
+\label{fig:fig9}
+\end{figure}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.65\linewidth]{fig10.png}
+\caption{具有不同离群噪声密度的 Yale 数据集上的实验结果。}
+\label{fig:fig10}
+\end{figure}
+
+\subsection{参数分析}
+
+所提模型包含三个可调参数，即 $\alpha$、$\gamma$ 与锚点数 $m$。我们系统考察了这三个参数对聚类性能的影响。具体而言，在固定参数 $m$ 的情况下，$\alpha$ 与 $\gamma$ 分别在 $[10,20,30,40,50,60,70,80,90,100]$ 与 $[1,3,5,10,13,15,17,20,50,100]$ 范围内调整。所提模型在所有数据集上以 NMI 衡量的聚类结果如图~\ref{fig:fig11} 所示。值得注意的是，聚类性能对参数 $\alpha$ 与 $\gamma$ 的变化不敏感；然而，在 Dermatology 与 COIL20 数据集上，当 $\alpha$ 取较小值时聚类性能受到显著影响。固定 $\alpha$ 与 $\gamma$，在 $[1c,2c,3c,4c,5c,6c,7c]$ 范围内调整 $m$（其中 $c$ 为簇数），所有数据集上不同 $m$ 下以 NMI 衡量的实验结果如图~\ref{fig:fig12} 所示。聚类性能对参数 $m$ 的变化不敏感；然而，在 NGs 数据集上，当 $m$ 小于 $3c$ 时聚类性能显著下降。这种下降可能归因于锚点数量不足，阻碍了相似关系的准确重构。根据经验，当参数设置为 $30<\alpha<100$、$10<\gamma<50$ 且 $m=4c$ 时，模型在保持计算效率的同时表现出良好的聚类性能。这些参数设置为模型在其他数据集上的应用提供了基本指导。
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.85\linewidth]{fig11.png}
+\caption{$\alpha$ 与 $\gamma$ 在所有数据集上的参数敏感性。}
+\caption*{（续下页）}
+\label{fig:fig11}
+\end{figure}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.85\linewidth]{fig12.png}
+\caption{$m$ 在所有数据集上的参数敏感性。}
+\label{fig:fig12}
+\end{figure}
+
+\subsection{运行时间}
+
+为比较不同模型的计算效率，我们记录了所有模型在各数据集上的运行时间，结果如图~\ref{fig:fig13} 所示。时间单位为秒，采用 $\log_{10}(\mathrm{time}+1)$ 表示。与其他模型相比，所提模型表现出中等的计算效率。然而，在大多数数据集上，它在取得优越聚类性能的同时，计算效率显著高于基于矩阵分解的方法。因此，所提模型相对于样本数目呈现近线性复杂度，实验结果验证了其对大规模数据集的高效适用性。
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.85\linewidth]{fig13.png}
+\caption{所有模型的执行时间。}
+\label{fig:fig13}
+\end{figure}
+
+\subsection{实验中的收敛性}
+
+为验证算法~\ref{alg:1} 的收敛性，我们记录其迭代误差 $\|\boldsymbol{Z}^v-\boldsymbol{G}^v\|_\infty$。具体而言，我们在所有数据集上开展收敛实验，结果如图~\ref{fig:fig14} 所示。该图表明，迭代误差在若干次振荡后迅速下降，并在 30 次迭代后趋于稳定，证实该算法具有优良的收敛性质。
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.85\linewidth]{fig14.png}
+\caption{所提模型在各数据集上的收敛结果。}
+\label{fig:fig14}
+\end{figure}
+
+\section{结论}
+\label{sec:con}
+
+本文提出了一种新的面向多视图聚类的锚点感知表示学习（AARLMC）模型。该模型将锚点自表示学习与施加于锚点自表示矩阵的正交约束相结合，有效揭示锚点之间的内在关系并生成增强的锚点表示。随后，将锚点图堆叠为受张量核范数约束的三阶张量，从而利用多视图数据中的高阶相关性。大量实验结果表明该模型具有优越的聚类性能。
+
+然而，所提模型的锚点是通过优化过程生成的，未来工作将探索更灵活的锚点生成方案。此外，由于非凸问题的存在，对收敛速率的理论分析仍具挑战性，我们将其留作未来工作。
+
+\section*{CRediT 作者贡献声明}
+
+Haotian Zhang：撰写——初稿，方法论，经费获取。Wei Guo：撰写——审阅与编辑，监督指导。Ruiyin Liu：监督指导。Qiang Yang：监督指导。Xuefei Xiao：撰写——审阅与编辑。Jilin Li：监督指导。Gang Lei：监督指导。Gang Chen：监督指导。
+
+\section*{利益冲突声明}
+
+作者声明，不存在可能影响本文所报道工作的已知竞争性财务利益或人际关系。
+
+\section*{致谢}
+
+本工作部分得到以下资助：自然资源部复杂构造区非常规天然气评价与开发重点实验室（编号 NRNG-202404）、贵州省基础研究计划（自然科学）MS [2025] 029、四川省科技计划（编号 2025YFHZ0021）以及欧阳明高院士工作站（编号 POMAW-202416）。
+
+\section*{数据可用性}
+
+数据可应要求提供。
+
+\begin{thebibliography}{70}
+\providecommand{\noop}[1]{}
+
+\bibitem{ref1} Y. Gan, Y. You, J. Huang, S. Xiang, C. Tang, W. Hu, S. An, Multi-view clustering via multi-stage fusion, in: IEEE Transactions on Multimedia, 2025, pp. 1--13, \url{https://doi.org/10.1109/TMM.2025.3535360.}
+\bibitem{ref2} Z. Wang, Y. Du, Y. Wang, R. Ning, L. Li, Deep incomplete multi-view clustering via multi-level imputation and contrastive alignment, Neural Netw. 181 (2025) 106851.
+\bibitem{ref3} H. Yang, X. Li, Y. Chen, Neighbor structure aware based cross-view consensus graph learning for incomplete multi-view clustering, Neurocomputing (2025) 129466.
+\bibitem{ref4} Y. He, U.K. Yusof, Robust joint graph learning for multi-view clustering, IEEE Trans. Big Data 11 (2) (2025) 722--734.
+\bibitem{ref5} Z. Gu, S. Feng, J. Yuan, X. Li, Consensus representation-driven structured graph learning for multi-view clustering, Appl. Intell. 54 (17) (2024) 8545--8562.
+\bibitem{ref6} D. Zhao, J. Bian, H. Yin, Y. Huang, Y. Qin, Multi-view clustering via latent consistency multi-graph fusion, Knowl.-Based Syst. 300 (2024) 112106.
+\bibitem{ref7} E. Pan, Z. Kang, High-order multi-view clustering for generic data, Inf. Fusion 100 (2023) 101947.
+\bibitem{ref8} Z. Wang, Q. Lin, Y. Ma, X. Ma, Local high-order graph learning for multi-view clustering, IEEE Trans. Big Data 11 (2) (2025) 761--773.
+\bibitem{ref9} H. Xin, Z. Hao, Z. Sun, R. Wang, Z. Miao, F. Nie, Multi-view and multi-order graph clustering via constrained L1, 2-norm, Inf. Fusion 111 (2024) 102483.
+\bibitem{ref10} S. Zhan, H. Jiang, D. Shen, Co-regularized optimal high-order graph embedding for multi-view clustering, Pattern Recognit. 157 (2025) 110892.
+\bibitem{ref11} Z. Chen, X.-J. Wu, T. Xu, H. Li, J. Kittler, Multi-layer multi-level comprehensive learning for deep multi-view clustering, Inf. Fusion 116 (2025) 102785.
+\bibitem{ref12} J. Xu, M. Meng, J. Liu, J. Wu, Deep multi-view clustering with diverse and discriminative feature learning, Pattern Recognit. 161 (2025) 111322.
+\bibitem{ref13} X. Huang, R. Zhang, Y. Li, F. Yang, Z. Zhu, Z. Zhou, Mfc-acl: multi-view fusion clustering with attentive contrastive learning, Neural Netw. 184 (2025) 107055.
+\bibitem{ref14} G. Du, L. Zhou, Z. Li, L. Wang, K. Lu, Neighbor-aware deep multi-view clustering via graph convolutional network, Inf. Fusion 93 (2023) 330--343.
+\bibitem{ref15} J. Ji, S. Feng, Partition-level fusion induced multi-view subspace clustering with tensorial geman rank, Neural Netw. 182 (2025) 106849.
+\bibitem{ref16} X. Xiao, Y. Wu, Y.-J. Gong, Relative comparison-based consensus learning for multi-view subspace clustering, IEEE Trans. Circuits Syst. Video Technol. 34 (12) (2024) 12376--12387.
+\bibitem{ref17} S. Lan, Q. Zheng, Y. Yu, Double-level view-correlation multi-view subspace cluster-ing, Knowl.-Based Syst. 284 (2024) 111271.
+\bibitem{ref18} Y. Xu, S. Chen, J. Li, J. Yang, Asymptotics-aware multi-view subspace clustering, in: IEEE Transactions on Multimedia, 2025, pp. 1--14, \url{https://doi.org/10.1109/TMM.} 2025.3535402.
+\bibitem{ref19} G.-Y. Zhang, C.-B. Guan, D. Huang, Z. Wen, C.-D. Wang, L. Xiao, Scalable tri-factorization guided multi-view subspace clustering, Knowl.-Based Syst. (2025) 113119.
+\bibitem{ref20} C. Liu, H. Zhang, H. Fan, Y. Li, Tensorial multi-view subspace clustering based on logarithmic n-order penalty, Pattern Recognit. (2025) 111384.
+\bibitem{ref21} Y. Wang, Y. Guo, Z. Wang, F. Wang, Joint learning of latent subspace and structured graph for multi-view clustering, Pattern Recognit. 154 (2024) 110592.
+\bibitem{ref22} Y. Luo, W. Ma, S. Liu, X. Tong, X. Du, Z. Liu, M. Li, H. Jiang, Multi-view subspace clustering VIA slack consistency and double-side orthogonal diversity, Expert Syst. Appl. (2025) 127118.
+\bibitem{ref23} H. Ma, S. Wang, J. Zhang, S. Yu, S. Liu, X. Liu, K. He, Symmetric multi-view sub-space clustering with automatic neighbor discovery, IEEE Trans. Circuits Syst. Video Technol. 34 (9) (2024) 8766--8778.
+\bibitem{ref24} Z. Zhao, F. Nie, R. Wang, Z. Wang, X. Li, An balanced, and scalable graph-based multiview clustering method, IEEE Trans. Knowl. Data Eng. 36 (12) (2024) 7643--7656.
+\bibitem{ref25} B. Yang, X. Zhang, J. Wu, F. Nie, Z. Lin, F. Wang, B. Chen, Fast multiview anchor-graph clustering, IEEE Trans. Neural Netw. Learn. Syst. 36 (3) (2025) 4947--4958.
+\bibitem{ref26} Y. Qin, C. Qin, X. Zhang, G. Feng, Dual consensus anchor learning for fast multi-view clustering, IEEE Trans. Image Process. 33 (2024) 5298--5311.
+\bibitem{ref27} W. Zhao, Q. Li, H. Xu, Q. Gao, Q. Wang, X. Gao, Anchor graph-based feature selection for one-step multi-view clustering, IEEE Trans. Multimed. 26 (2024) 7413--7425.
+\bibitem{ref28} S. Wang, X. Liu, Q. Liao, Y. Wen, E. Zhu, K. He, Scalable multi-view graph clustering with cross-view corresponding anchor alignment, IEEE Trans. Knowl. Data Eng. 37 (5) (2025) 2932--2945.
+\bibitem{ref29} R. Zhang, S. Hang, Z. Sun, F. Nie, R. Wang, X. Li, Anchor-based fast spectral ensemble clustering, Inf. Fusion 113 (2025) 102587.
+\bibitem{ref30} J. Wu, B. Yang, S. Yang, X. Zhang, B. Chen, Scalable sparse bipartite graph factorization for multi-view clustering, Expert Syst. Appl. 267 (2025) 126192.
+\bibitem{ref31} X. Ji, X. Cheng, P. Zhou, Self-paced learning for anchor-based multi-view clustering: a progressive approach, Neurocomputing (2025) 129921.
+\bibitem{ref32} W. Guo, Z. Wang, W. Shao, Structure anchor graph learning for multi-view cluster-ing, Pattern Recognit. (2025) 111880.
+\bibitem{ref33} S. Liu, Q. Liao, S. Wang, X. Liu, E. Zhu, Robust and consistent anchor graph learning for multi-view clustering, IEEE Trans. Knowl. Data Eng. 36 (8) (2024) 4207--4219.
+\bibitem{ref34} J. Guo, Y. Sun, X. Ma, J. Gao, Y. Hu, Y. Wang, B. Yin, Globality meets locality: an anchor graph collaborative learning framework for fast multiview subspace clustering, in: IEEE Transactions on Neural Networks and Learning Systems, 2025, pp. 1--15, \url{https://doi.org/10.1109/TNNLS.2025.3545435.}
+\bibitem{ref35} A. Dong, Z. Wu, H. Zhang, Multi-view subspace clustering based on adaptive search, Knowl.-Based Syst. 289 (2024) 111553.
+\bibitem{ref36} L. Shi, L. Cao, J. Wang, B. Chen, Enhanced latent multi-view subspace clustering, IEEE Trans. Circuits Syst. Video Technol. 34 (12) (2024) 12480--12495.
+\bibitem{ref37} X. Liu, W. Wu, M. Xie, Adaptive weighted noise constraint-based low-rank representation learning for robust multi-view subspace clustering, Appl. Intell. 55 (11) (2025) 1--19.
+\bibitem{ref38} M.-S. Chen, C.-D. Wang, J.-H. Lai, Low-rank tensor based proximity learning for multi-view clustering, IEEE Trans. Knowl. Data Eng. 35 (5) (2023) 5076--5090.
+\bibitem{ref39} F. Dornaika, S.E. Hajjar, An end-to-end approach for graph-based multi-view data clustering, IEEE Trans. Big Data 10 (5) (2024) 644--654.
+\bibitem{ref40} L. Fei, J. He, Q. Zhu, S. Zhao, J. Wen, Y. Xu, Deep multi-view contrastive clustering via graph structure awareness, IEEE Trans. Image Process. 34 (2025) 3805--3816.
+\bibitem{ref41} S. Chen, L. Peng, X. Zhang, Y. Chen, E. Wang, Z. Ren, Deep multi-view subspace clustering via hierarchical diversity optimization of consensus learning, Inf. Process. Manag. 62 (3) (2025) 104081.
+\bibitem{ref42} H. Jiang, H. Tao, Z. Jiang, C. Hou, Unaligned multi-view clustering via diversified anchor graph fusion, Pattern Recognit. (2025) 111977.
+\bibitem{ref43} W. Feng, D. Liu, Q. Wang, W. Liang, Z. Yan, Scalable federated one-step multi-view clustering with tensorized regularization, in: Proceedings of the AAAI Conference on Artificial Intelligence, vol. 39, 2025, pp. 16586--16594.
+\bibitem{ref44} J. Xue, B. Zhang, Q. Qiang, Local linear embedding with adaptive neighbors, Pattern Recognit. 136 (2023) 109205.
+\bibitem{ref45} Z. Kang, W. Zhou, Z. Zhao, J. Shao, M. Han, Z. Xu, Large-scale multi-view sub-space clustering in linear time, in: Proceedings of the AAAI Conference on Artificial Intelligence, vol. 34, 2020, pp. 4412--4419.
+\bibitem{ref46} W. So, M. Robbiano, N.M.M. de Abreu, I. Gutman, Applications of a theorem by ky fan in the theory of graph energy, Linear Algebra Appl. 432 (9) (2010) 2163--2169.
+\bibitem{ref47} Z. Chen, M. Zhu, H. Li, T. Xu, Anchor graph learning with double noise removal for multi-view clustering, Neural Netw. (2025) 107779.
+\bibitem{ref48} Q. Shen, Z. Guo, H. Wang, Y. Xu, Y. Chen, S. Wang, Y. Liang, Reliable entropy-induced anchor learning for incomplete multi-view subspace clustering, IEEE Trans. Circuits Syst. Video Technol. 35 (6) (2025) 5293--5306.
+\bibitem{ref49} F. Wang, G.-F. Lu, Scalable one-pass multi-view clustering with tensorized multiscale bipartite graphs fusion, Neural Netw. (2025) 107669.
+\bibitem{ref50} P. Song, J. Mu, Y. Cheng, Z. Liu, W. Zheng, Essential anchor graph learning for incomplete multi-view clustering, Eng. Appl. Artif. Intell. 145 (2025) 110194.
+\bibitem{ref51} S. Yu, S. Wang, P. Zhang, M. Wang, Z. Wang, Z. Liu, L. Fang, E. Zhu, X. Liu, DVSAI: diverse view-shared anchors based incomplete multi-view clustering, in: Proceedings of the AAAI Conference on Artificial Intelligence, vol. 38, 2024, pp. 16568--16577.
+\bibitem{ref52} X.-L. Li, M.-S. Chen, C.-D. Wang, J.-H. Lai, Refining graph structure for incom-plete multi-view clustering, IEEE Trans. Neural Netw. Learn. Syst. 35 (2) (2024) 2300--2313.
+\bibitem{ref53} S. Wang, X. Liu, E. Zhu, C. Tang, J. Liu, J. Hu, J. Xia, J. Yin, Multi-View Clustering via Late Fusion Alignment Maximization., IJCAI, in, 2019, pp. 3778--3784.
+\bibitem{ref54} G. Liu, Z. Lin, S. Yan, J. Sun, Y. Yu, Y. Ma, Robust recovery of subspace structures by low-rank representation, IEEE Trans. Pattern Anal. Mach. Intell. 35 (1) (2013) 171--184.
+\bibitem{ref55} H. Yang, Q. Gao, W. Xia, M. Yang, X. Gao, Multiview spectral clustering with bipartite graph, IEEE Trans. Image Process. 31 (2022) 3591--3605.
+\bibitem{ref56} B. Yang, X. Zhang, Z. Li, F. Nie, F. Wang, Efficient multi-view k-means clustering with multiple anchor graphs, IEEE Trans. Knowl. Data Eng. 35 (7) (2023) 6887--6900.
+\bibitem{ref57} Y. Fang, G. Yang, X. Chen, Z. Gong, Y. Yang, C. Chen, Z. Hao, Landmark-based k-factorization multi-view subspace clustering, Inf. Sci. 667 (2024) 120480.
+\bibitem{ref58} Z. Yang, Y. Tan, T. Yang, Large-scale multi-view clustering VIA matrix factorization of consensus graph, Pattern Recognit. 155 (2024) 110716.
+\bibitem{ref59} Q. Ou, S. Wang, P. Zhang, S. Zhou, E. Zhu, Anchor-based multi-view subspace clustering with hierarchical feature descent, Inf. Fusion 106 (2024) 102225.
+\bibitem{ref60} C. Zhang, L. Chen, Z. Shi, W. Ding, Latent information-guided one-step multi-view fuzzy clustering based on cross-view anchor graph, Inf. Fusion 102 (2024) 102025.
+\bibitem{ref61} B. Yang, J. Wu, X. Zhang, Z. Lin, F. Nie, B. Chen, Robust anchor-based multi-view clustering via SPECTRAL EMBEDDED CONCEPT Factorization, Neurocomputing 528 (2023) 136--147.
+\bibitem{ref62} S.-G. Fang, D. Huang, X.-S. Cai, C.-D. Wang, C. He, Y. Tang, Efficient multi-view clustering via unified and discrete bipartite graph learning, IEEE Trans. Neural Netw. Learn. Syst. 35 (8) (2024) 11436--11447.
+\bibitem{ref63} H. Ma, S. Wang, S. Yu, S. Liu, J.-J. Huang, H. Wu, X. Liu, E. Zhu, Automatic and aligned anchor learning strategy for multi-view clustering, in: Proceedings of the 32nd ACM International Conference on Multimedia, 2024, pp. 5045--5054.
+\bibitem{ref64} S. Liu, S. Wang, P. Zhang, K. Xu, X. Liu, C. Zhang, F. Gao, Efficient one-pass multi-view subspace clustering with consensus anchors, in: Proceedings of the AAAI Conference on Artificial Intelligence, vol. 36, 2022, pp. 7576--7584.
+\bibitem{ref65} H. Wang, Y. Yang, T. Li, Multi-view clustering via concept factorization with lo-cal manifold regularization, in: 2016 IEEE 16th International Conference on Data Mining (ICDM), IEEE, 2016, pp. 1245--1250.
+\bibitem{ref66} K. Zhan, J. Shi, J. Wang, H. Wang, Y. Xie, Adaptive structure concept factorization for multiview clustering, Neural Comput. 30 (4) (2018) 1080--1103.
+\bibitem{ref67} Z. Chen, X.-J. Wu, T. Xu, H. Li, J. Kittler, Deep Discriminative Multi-View Clustering, IEEE Transactions on Circuits and Systems for Video Technology, 2025, p. 1. \url{https://doi.org/10.1109/TCSVT.2025.3541928.}
+\bibitem{ref68} J. Xu, S. Chen, Y. Ren, X. Shi, H. Shen, G. Niu, X. Zhu, Self-weighted contrastive learning among multiple views for mitigating representation degeneration, Adv. Neural Inf. Process. Syst. 36 (2023) 1119--1131.
+\bibitem{ref69} K. Héberger, K. Kollár-Hunek, Sum of ranking differences for method discrimination and its validation: comparison of ranks with random numbers, J. Chemom. 25 (4) (2011) 151--158.
+\bibitem{ref70} P. Schober, T.R. Vetter, Survival analysis and interpretation of time-to-event data: the tortoise and the hare, Anesth. Analg. 127 (3) (2018) 792--798.
+\end{thebibliography}
+
+\end{document}

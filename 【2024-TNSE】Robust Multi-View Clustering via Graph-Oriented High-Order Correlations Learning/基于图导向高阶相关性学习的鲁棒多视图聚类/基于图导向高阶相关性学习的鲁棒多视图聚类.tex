@@ -1,0 +1,839 @@
+% !TEX program = xelatex
+\documentclass[UTF8,twocolumn]{ctexart}
+\usepackage[a4paper,margin=2.5cm]{geometry}
+\usepackage{amsmath,amssymb,amsfonts,amsthm,mathtools}
+\usepackage{graphicx}
+\usepackage{adjustbox}
+\usepackage{booktabs,array,multirow,tabularx}
+\usepackage{algorithm}
+\usepackage{algorithmicx}
+\usepackage{algpseudocode}
+\usepackage{float}
+\usepackage[hidelinks]{hyperref}
+
+\graphicspath{{./}}
+
+\setlength{\emergencystretch}{6em}
+\newcommand{\fitmath}[1]{\adjustbox{max width=\linewidth,center}{$\displaystyle #1$}}
+\newcommand{\fitrow}[1]{\fitmath{\begin{aligned}#1\end{aligned}}}
+\newtheorem{theorem}{定理}
+
+% 常用记号（与原文一致）
+\newcommand{\bS}{\mathbf{S}}
+\newcommand{\bY}{\mathbf{Y}}
+\newcommand{\bD}{\mathbf{D}}
+\newcommand{\bE}{\mathbf{E}}
+\newcommand{\bF}{\mathbf{F}}
+\newcommand{\bG}{\mathbf{G}}
+\newcommand{\bX}{\mathbf{X}}
+\newcommand{\bZ}{\mathbf{Z}}
+\newcommand{\bH}{\mathbf{H}}
+\newcommand{\bI}{\mathbf{I}}
+\newcommand{\bL}{\mathbf{L}}
+\newcommand{\bW}{\mathbf{W}}
+\newcommand{\bQ}{\mathbf{Q}}
+\DeclareMathOperator{\Tr}{Tr}
+\DeclareMathOperator{\rank}{rank}
+
+\title{基于图导向高阶相关性学习的鲁棒多视图聚类}
+\author{Wenzhe Liu, Jiongcheng Zhu, Huibing Wang, Member, IEEE, and Yong Zhang}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+多视图聚类旨在通过利用来自各个视图的特征将数据划分为相应的簇，从而充分揭示数据的内在结构。然而，现有的多视图聚类方法，特别是基于图的方法，面临两个主要问题：1）它们常常直接从低质量且僵化的图中构造相似度矩阵，导致多视图信息融合不充分，影响聚类性能；2）大多数方法仅关注视图之间的共识或成对关联，忽略了多个视图之间更复杂的二阶以上（高阶）相关性，这限制了聚类性能的提升。为解决这些问题，本文提出一种新颖的多视图聚类方法，称为基于图导向高阶相关性学习的鲁棒多视图聚类（Robust Multi-View Clustering via Graph-Oriented High-Order Correlations Learning，GHCL）。GHCL 首先为每个视图学习潜在嵌入，并将这些嵌入堆叠成一个三阶张量。然后，应用 Tucker 分解和正则化约束来优化张量和误差项，生成高质量的去噪图。此外，GHCL 引入一种自适应置信度机制，将学习到的相似度矩阵与共识表示整合到一个统一的步骤中，增强多视图信息融合与聚类效果。大量实验表明，在多个数据集上 GHCL 显著优于当前最先进技术。它有效整合多视图信息并捕获视图间的高阶相关性，在处理复杂数据时提高聚类精度与鲁棒性，从而体现出其在多视图数据分析中的实用价值。
+\end{abstract}
+
+\noindent\textbf{关键词（Index Terms）：}图学习、多视图聚类、张量、Tucker 分解。
+
+\section{引言}
+\label{sec:intro}
+
+随着智能技术的快速发展，大量数据从多个渠道或不同的特征提取器中收集而来，称为多视图数据\cite{ref1,ref2}。例如，在多媒体分析中，每一种媒体类型（如图像、文本、视频等）都被视为一个对应的视角。在计算机辅助医学图像处理中，我们利用多种医疗设备（如 CT、X 射线和超声）获取每位患者的多样图像信息，这些信息来自不同视角。多视图数据提供了全面的信息来揭示内部结构，与单视图数据相比有助于提升性能，因此多视图聚类\cite{ref3,ref4}在机器学习\cite{ref5,ref6}与模式识别\cite{ref7}中引起了广泛关注。
+
+多视图聚类旨在通过从多变量数据中提取有价值信息，将无标签样本划分为不同的组。已经提出了许多多视图方法，其中大多数遵循如下模型：构建亲和矩阵以刻画多视图数据中的成对关联，然后通过聚类策略获得最终聚类结果。这些算法的关键点在于亲和矩阵的建立，这表明更好的亲和矩阵对提升性能至关重要。通常，采用基于距离的 K 近邻技术来构建亲和矩阵。例如，Nie 等人\cite{ref8}提出了一种图聚类方法，通过局部距离获取相似度矩阵，并将学习到的亲和矩阵与聚类结构统一到一个步骤中。Wang 等人\cite{ref9}提出了一种多视图聚类技术，从所有视角的相似度矩阵中获得统一的亲和矩阵。然而，这些方法从原始数据学习亲和矩阵，容易受到噪声和离群点的干扰，导致所得亲和矩阵不可信并降低聚类性能。因此，Tang 等人\cite{ref10}提出了一种基于共识亲和图的方法，利用低秩约束获取实例系数矩阵，以开发干净的亲和图。
+
+除构建高质量亲和矩阵外，充分利用多视图数据中的多样化信息以提升聚类性能也十分重要。许多方法致力于探索视图之间的互补信息。例如，Wang 等人\cite{ref11}通过引入一种新的多样性项捕获多视图中的互补信息，该项关注流形数据结构，以在处理多视图数据时获取更全面的知识。除互补信息外，多视图中的共识信息也有利于性能提升，因此许多研究者致力于从不同视角提取共识信息\cite{ref12,ref13,ref14}。Zhang 等人\cite{ref12}提出了一种新的共识多视图聚类方法，通过优化划分级判别信息消除多视图数据中的噪声与离群点，同时在统一框架中学习亲和矩阵、兼容性信息与聚类指示矩阵。尽管上述方法表现良好，但它们仅关注提取互补或兼容信息。此外，它们也在一定程度上无法全面利用多视图数据中的有价值信息，不利于获得优秀的聚类结果。因此，一些方法旨在从多视图数据中捕获全面知识。例如，Liu 等人\cite{ref15}提出一种多视图方法，将非负矩阵分解、拉普拉斯约束与 Hilbert-Schmidt 独立性准则整合到一个统一框架中，从而获得互补且一致的信息。
+
+尽管取得了上述进展，上述方法忽略了多视图数据之间的高阶关系，而高阶关系对性能提升具有重要意义。因此，基于张量\cite{ref16}的多视图聚类方法引起了众多研究者的兴趣。例如，Zhang 等人\cite{ref17}通过低秩张量融合所有视图的低维嵌入，捕获每个视角的全局结构，进而获得不同视角之间的高阶关系。随后，文献\cite{ref18}扩展了\cite{ref17}，采用不同的低秩张量范数，以保证多视图之间的一致性与多样性信息。特别地，旋转张量能够进一步捕获多视图数据之间的兼容性信息，降低计算复杂度并提升性能。此外，文献\cite{ref19}提出了一种基于马尔可夫链的低秩张量技术，通过旋转算子捕获多个视角之间的高阶相关性。为学习具有共识的高质量表示，Chen 等人\cite{ref20}提出了一种单步方法，通过 Tucker 分解与自适应邻域方案同时学习“干净”表示与亲和矩阵，在探索高阶相关性的同时学习高质量的一致表示。在后续研究中，文献\cite{ref21}引入了一种基于加权 t-SVD 的张量核范数，用于恢复隐藏在多视图亲和矩阵中的高阶相关性。该方法有效捕获不同视角之间的复杂关系，进一步提升了聚类性能。基于此，Wang 等人\cite{ref22}探索了如下概念：如果两个节点在原图中可通过有限数量的邻居连接，它们在高阶图中也将建立连接，强调了高阶关系在多视图聚类中的重要性。近年来，通过深度学习方法探索高阶相关性取得了显著进展。Berahmand 等人\cite{ref23}提出了一种 SeAE 模块，将高维表示转换为具有判别性特征提取的低维空间，能够提取高阶相关性。此外，Berahmand 等人\cite{ref24}近期的一项研究引入了一个端到端双视图网络，整合了基于共识与互补准则的降维矩阵，从而探索高阶相关性。这些进展凸显了深度学习在处理多视图数据与高阶聚类任务方面的巨大潜力。
+
+受上述方法亮点的启发，本文提出一种新的基于 Tucker 分解与图导向学习的低秩张量多视图聚类方法（GHCL）。GHCL 在张量空间中构建干净且高质量的图，专注于从多视图数据中学习全面信息以执行聚类任务。具体而言，GHCL 首先通过自表示法捕获每个视角的潜在表示，并将这些低维表示堆叠成一个三阶张量，其中每个特定视图的结构信息都是张量的一部分。然后，GHCL 从干净且高质量的亲和矩阵中学习融合图，以有效探索来自多个视角的共识信息。值得注意的是，不同视图的贡献度通过自适应置信度机制在学习融合图的过程中加以衡量。最后，采用交替方向乘子法求解每个变量。图~\ref{fig:f1}展示了 GHCL 的整体流程。本文的主要亮点概述如下：
+
+\begin{itemize}
+  \item 提出了一种新颖的低秩张量多视图聚类方法，通过一个统一框架同时探索多视图数据中的高阶关联、多样信息与一致信息。
+  \item 所提出的 GHCL 能够通过 Tucker 分解与 $\ell_{2,1}$ 范数约束获得干净且高质量的相似图，从中学习所需的融合图。
+  \item 在学习融合图的过程中，GHCL 通过自适应置信度机制根据不同视图的贡献分配合理的置信度。
+\end{itemize}
+
+本文其余部分安排如下。第二节介绍所提出的 GHCL 及其优化过程。第三节进行大量实验以证明 GHCL 的优越性。第四节总结全文。为方便起见，表~\ref{tab:t1}总结了本文中使用的记号。
+
+\begin{table}[!htbp]
+\centering
+\caption{记号及其描述}
+\label{tab:t1}
+\begin{tabularx}{\linewidth}{cX}
+\toprule
+记号 & 描述 \\
+\midrule
+$N$, $d$ & 样本数与特征维度 \\
+$m$, $v$ & 视图数及视图索引（$v=1,\ldots,m$） \\
+$\bX^v\in\mathbb{R}^{d\times N}$ & 第 $v$ 个视图的特征矩阵 \\
+$\bY^v$ & 第 $v$ 个视图的自表示矩阵 \\
+$\bS^v$ & 第 $v$ 个视图的亲和矩阵，元素为 $s^v_{ij}$ \\
+$\bE^v$ & 第 $v$ 个视图的误差矩阵 \\
+$\bY$ & 由 $\{\bY^v\}_{v=1}^m$ 堆叠得到的三阶张量 \\
+$\bZ$ & Tucker 分解得到的低秩核张量 \\
+$\bH_i$ & Tucker 分解的正交因子矩阵（$i=1,2,3$） \\
+$\bD$ & 为使 $\bY$ 可分解引入的辅助变量 \\
+$\bG$ & 学习得到的共识表示（融合图），元素为 $g_{ij}$ \\
+$\mathbf{F}$ & 谱嵌入指示矩阵 \\
+$\bL_{\bG}$, $\bL_s$ & 图 $\bG$ 与自表示图的拉普拉斯矩阵 \\
+$\gamma_v$ & 第 $v$ 个视图的自适应置信度 \\
+$\lambda_1,\lambda_2,\lambda_3$ & 权衡超参数 \\
+$k$, $c$ & 近邻数与簇数 \\
+$\|\cdot\|_F$, $\|\cdot\|_{2,1}$ & Frobenius 范数与 $\ell_{2,1}$ 范数 \\
+$\Tr(\cdot)$, $\rank(\cdot)$ & 矩阵的迹与秩 \\
+$\mathbf{1}$ & 元素全为 1 的向量或矩阵 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{figure*}[!htbp]
+\centering
+\includegraphics[width=0.82\textwidth]{fig1.png}
+\caption{GHCL 的整体构建流程结合两个模块学习高质量图以全面学习多视图。GHCL 首先通过自表示获取每个视图的低维嵌入，将这些低维表示堆叠为三阶张量，并分别对张量和误差矩阵施加 Tucker 分解与 $\ell_{2,1}$ 范数，以获得高质量的亲和矩阵。随后，在由亲和矩阵学习到的融合图上执行聚类操作。}
+\label{fig:f1}
+\end{figure*}
+
+
+\section{方法}
+\label{sec:methods}
+
+本节具体介绍所提出的 GHCL。GHCL 的核心是通过低秩与正则化约束学习干净且高质量的图。为捕获多视图数据中的高阶关联、一致性与多样性信息，GHCL 首先通过自表示学习获得每个视图的潜在表示。随后，将所有视角的潜在表示堆叠成一个三阶张量，该张量包含来自多视图数据的全面知识。为获得有价值的图矩阵，GHCL 分别对三阶张量和误差项施加 Tucker 分解与 $\ell_{2,1}$ 范数，以提升多视图聚类性能。综上，GHCL 的目标函数描述如下：
+\begin{equation}
+\label{eq:c1}
+\fitmath{\min_{\bY^v,\bS^v,\bE^v,\bG,\bF}\ \underbrace{\mathcal{F}(\bX^v,\bY^v,\bS^v)}_{\text{干净亲和矩阵学习}}+\underbrace{\mathcal{L}(\{\bE^v\})}_{\text{误差项}}+\underbrace{\mathcal{J}(\bS^v,\bG,\bF)}_{\text{基于自适应置信度的共识学习}}}
+\tag{1}
+\end{equation}
+其中 $v=1,\ldots,m$。$\mathcal{F}$ 与 $\mathcal{L}$ 分别指捕获视图特定信息、将其堆叠为三阶张量 $\bY$ 以及由自表示产生的误差项，它们能够从多视图数据 $\bX^v\in\mathbb{R}^{d\times N}$ 中充分提取干净且高质量的图。引入 $\mathcal{J}$ 是为了通过自适应置信度策略最小化共识项与视图特定项之间的差异，从而获得多视图中的一致信息。在此情形下，式~\eqref{eq:c1}能够从多源或多通道数据中全面学习多样性与兼容性信息。
+
+\subsection{干净亲和矩阵学习}
+
+大多数现有的图导向聚类方法直接从原始数据获得相似度图，并且习惯于采用以下公式学习亲和矩阵 $\bS$：
+\begin{equation}
+\label{eq:c2}
+\fitmath{\min_{\bS}\ \sum_{v=1}^{m}\sum_{i,j=1}^{N}\|\bX_i^v-\bX_j^v\|_2^2 s^v_{ij}+\Omega(\bS),\quad \mathrm{s.t.}\ \bS^T\mathbf{1}=\mathbf{1},\ 0\leq\bS\leq 1}
+\tag{2}
+\end{equation}
+其中 $s_{ij}$ 表示矩阵 $\bS$ 第 $i$ 行第 $j$ 列的元素，$\mathbf{1}$ 表示矩阵中所有元素均为 1，$\mathbf{0}$ 同理。然而，原始数据常常受到噪声、离群点等因素污染，不利于性能提升。受\cite{ref25}启发，GHCL 通过自表示而非原始数据获得每个视图的潜在嵌入，这可视为每个视角独有的信息。随后，我们将所有视角的不同特征堆叠成一个三阶张量 $\bY$，对 $\bY$ 施加 Tucker 分解以寻找能够反映多视图数据中潜在高阶关联的低秩张量 $\bZ$。因此，设计模型如下：
+\begin{equation}
+\label{eq:c3}
+\begin{split}
+\min_{\bY,\bS}\ &\lambda_1\sum_{v=1}^{m}\sum_{i,j}^{N}\|\bY_i^v-\bY_j^v\|_2^2 s^v_{ij}+\lambda_2\|\bS^v\|_F^2\\
+\mathrm{s.t.}\ &\bX^v=\bX^v\bY^v+\bE^v,\ v=1,2,\ldots,m,\\
+&\bY=\Psi\{\bY^1,\bY^2,\ldots,\bY^v\},\\
+&\bY=\bZ\times_1\bH_1\times_2\bH_2\times_3\bH_3,\\
+&\bH_i^T\bH_i=\bI\ (i=1,2,3),\\
+&(\bS^v)^T\mathbf{1}=\mathbf{1},\ 0\leq\bS^v\leq 1
+\end{split}
+\tag{3}
+\end{equation}
+其中 $\lambda_1$ 与 $\lambda_2$ 是权衡超参数，可调节该模块在总体目标函数中的权重，从而学习自表示矩阵。$\bY$ 表示自表示矩阵，由自表示矩阵 $\{\bY^v\}_{v=1}^m$ 堆叠得到的三阶张量亦记作 $\bY$，$\bZ$ 是分解得到的低秩张量，$\bH$ 是正交矩阵，$\bE^v$ 表示误差矩阵。对于误差项 $\bE^v$，若样本中存在过多干扰因素，与实例相连的自表示学习将受到影响，原始特征重建的难度将增加，从而降低聚类性能。对误差项添加稀疏约束是一种合理的解决方案，许多研究习惯于使用 $\ell_1$ 范数处理稀疏性。然而，$\ell_1$ 范数只能解决行稀疏问题，因此我们采用能够同时处理行与列稀疏性的 $\ell_{2,1}$ 范数，以保证聚类的鲁棒性。因此，式~\eqref{eq:c3}可重写为：
+\begin{equation}
+\label{eq:c4}
+\begin{split}
+\min_{\bY,\bS,\bE}\ &\lambda_1\sum_{v=1}^{m}\sum_{i,j}^{N}\|\bY_i^v-\bY_j^v\|_2^2 s^v_{ij}+\lambda_2\|\bS^v\|_F^2+\|\bE\|_{2,1}\\
+\mathrm{s.t.}\ &\bX^v=\bX^v\bY^v+\bE^v,\ v=1,2,\ldots,m,\\
+&\bY=\Psi\{\bY^1,\bY^2,\ldots,\bY^v\},\\
+&\bY=\bZ\times_1\bH_1\times_2\bH_2\times_3\bH_3,\\
+&\bH_i^T\bH_i=\bI\ (i=1,2,3),\\
+&(\bS^v)^T\mathbf{1}=\mathbf{1},\ 0\leq\bS^v\leq 1
+\end{split}
+\tag{4}
+\end{equation}
+
+\subsection{基于自适应置信度的共识学习}
+
+由第 II-A 节可获得干净且高质量的亲和矩阵，从中可学习共识表示。共识表示直接决定最终聚类结果，其由以下模型导出：
+\begin{equation}
+\label{eq:c5}
+\fitmath{\min_{\bG}\ \sum_{v=1}^{m}\beta\|\bG-\bS^v\|_F^2+\rank(\bL_{\bG}),\quad \mathrm{s.t.}\ 0\leq\bG\leq 1,\ \bG^T\mathbf{1}=\mathbf{1}}
+\tag{5}
+\end{equation}
+其中 $\beta$ 为平衡参数，$\bG$ 表示学习到的共识表示。$\bG$ 增强了不同视图之间的相似性并包含多视图共识信息，因此可直接从中获得聚类结果。$\rank(\cdot)$ 表示矩阵 $\bL_{\bG}$ 的秩，其中 $\bL_{\bG}=\bW_{\bG}-(\bG^T+\bG)/2$，$\bW_{\bG}=\sum_{ij}(g_{ij}+g_{ji})/2$。
+
+尽管式~\eqref{eq:c5}为融合多视图数据以获得高质量共识表示提供了可行方案，但它仍存在以下缺点：引入了额外参数，参数调整耗时费力；此外，未充分考虑视图之间的差异，为所有视角分配相同的置信度，导致性能次优。因此，我们引入一种自适应置信度策略，其目标函数如下：
+\begin{equation}
+\label{eq:c6}
+\fitmath{\min_{\bG}\ \sum_{v=1}^{m}\|\bG-\bS^v\|_F,\quad \mathrm{s.t.}\ 0\leq\bG\leq 1,\ \bG^T\mathbf{1}=\mathbf{1},\ \rank(\bL_{\bG})=N-c}
+\tag{6}
+\end{equation}
+其中 $c$ 为约束超参数，表示对矩阵的约束水平。我们观察到式~\eqref{eq:c6}中未定义置信度参数，因此给出一个可行的解决方案——拉格朗日函数，描述如下：
+\begin{equation}
+\label{eq:c7}
+\fitmath{\min_{\bG}\ \sum_{v=1}^{m}\|\bG-\bS^v\|_F+\Theta(\Gamma,\bG)}
+\tag{7}
+\end{equation}
+其中 $\Theta$ 表示拉格朗日乘子，$\Theta(\Gamma,\bG)$ 是对 $\bG$ 添加的约束。对 $\bG$ 求偏导并令导数等于 0，得到如下方程：
+\begin{equation}
+\label{eq:c8}
+\fitmath{\sum_{v=1}^{m}\gamma_v\frac{\partial\|\bG-\bS^v\|_F^2}{\partial\bG}+\frac{\partial\Theta(\Gamma,\bG)}{\partial\bG}=0}
+\tag{8}
+\end{equation}
+其中 $\gamma_v$ 表示每个视角的置信度参数，由式~\eqref{eq:c8}可得 $\gamma_v$ 的表达式：
+\begin{equation}
+\label{eq:c9}
+\gamma_v = \frac{1}{2\|\bG-\bS^v\|_F}
+\tag{9}
+\end{equation}
+由式~\eqref{eq:c9}可见，$\gamma_v$ 与 $\bG$ 相关。若某个视图包含更丰富的信息，则 $\|\bG-\bS^v\|$ 的值更接近 0，$\gamma_v$ 足够大。换言之，好的视角具有较高的置信度，反之亦然，这进一步证实了自适应置信度机制在处理多视图数据中的重要性。若将式~\eqref{eq:c9}中的 $\gamma_v$ 固定，则式~\eqref{eq:c8}可视为以下问题的一个解：
+\begin{equation}
+\label{eq:c10}
+\fitmath{\min_{\bG}\ \sum_{v=1}^{m}\gamma_v\|\bG-\bS^v\|_F^2,\quad \mathrm{s.t.}\ 0\leq\bG\leq 1,\ \bG^T\mathbf{1}=\mathbf{1},\ \rank(\bL_{\bG})=N-c}
+\tag{10}
+\end{equation}
+然而，由于 $\rank(\bL_{\bG})$ 是非线性的，且 $\bL_{\bG}$ 与待优化变量 $\bG$ 相关，求解式~\eqref{eq:c10}更为困难。参照\cite{ref26}，将 $\delta(\bL_{\bG})$ 定义为 $\bL_{\bG}$ 的第 $i$ 个最小特征向量，且已知 $\bL_{\bG}$ 为半正定矩阵，故 $\delta(\bL_{\bG})\geq 0$。因此，式~\eqref{eq:c10}可重写为：
+\begin{equation}
+\label{eq:c11}
+\fitmath{\min_{\bG,\gamma_v}\ \sum_{v=1}^{m}\gamma_v\|\bG-\bS^v\|_F^2+\lambda_3\delta(\bL_{\bG}),\quad \mathrm{s.t.}\ 0\leq\bG\leq 1,\ \bG^T\mathbf{1}=\mathbf{1}}
+\tag{11}
+\end{equation}
+其中 $\lambda_3$ 为谱嵌入的权衡超参数。若给 $\lambda_3$ 赋予较大值，则对每个 $i$，$\delta(\bL_{\bG})$ 的值近似为 0，满足约束条件。综合上述分析与\cite{ref27}，有
+\begin{equation}
+\label{eq:c12}
+\fitmath{\sum_{i=1}^{c}\delta(\bL_{\bG})=\min_{\bF^T\bF=\bI}\Tr(\bF^T\bL_{\bG}\bF)}
+\tag{12}
+\end{equation}
+结合式~\eqref{eq:c11}与式~\eqref{eq:c12}，进一步得到：
+\begin{equation}
+\label{eq:c13}
+\fitmath{\min_{\bG,\gamma_v,\bF}\ \sum_{v=1}^{m}\gamma_v\|\bG-\bS^v\|_F^2+\lambda_3\Tr(\bF^T\bL_{\bG}\bF),\quad \mathrm{s.t.}\ 0\leq\bG\leq 1,\ \bG^T\mathbf{1}=\mathbf{1},\ \bF^T\bF=\bI}
+\tag{13}
+\end{equation}
+
+\subsection{总体目标函数}
+
+结合干净亲和矩阵学习与基于自适应置信度的共识学习，GHCL 的总体目标函数为：
+\begin{equation}
+\label{eq:c14}
+\begin{split}
+\min_{\bY^v,\bS^v,\bE^v,\bG,\gamma_v,\bF}\ 
+&\sum_{v=1}^{m}\gamma_v\|\bG-\bS^v\|_F^2+\lambda_3\Tr(\bF^T\bL_{\bG}\bF)\\
+&+\lambda_1\sum_{v=1}^{m}\Tr\big((\bD^v)^T\bL_s\bD^v\big)\\
+&+\lambda_2\|\bS^v\|_F^2+\|\bE\|_{2,1}\\
+\mathrm{s.t.}\ &\bX^v=\bX^v\bD^v+\bE^v,\ v=1,2,\ldots,m,\\
+&\bY=\Psi\{\bY^1,\bY^2,\ldots,\bY^v\},\ \bY=\bD,\\
+&\bY=\bZ\times_1\bH_1\times_2\bH_2\times_3\bH_3,\\
+&\bH_i^T\bH_i=\bI\ (i=1,2,3),\\
+&(\bS^v)^T\mathbf{1}=\mathbf{1},\ \bG^T\mathbf{1}=\mathbf{1},\\
+&0\leq\bS^v\leq 1,\ 0\leq\bG\leq 1,\ \bF^T\bF=\bI
+\end{split}
+\tag{14}
+\end{equation}
+对于第一项，GHCL 通过对由自表示堆叠成的三阶张量施加 Tucker 分解学习干净亲和矩阵，并在误差矩阵上添加 $\ell_{2,1}$ 范数，反映多视图数据中的互补信息、高阶关系并保证聚类鲁棒性。对于第二项，通过最小化共识信息与每个视图嵌入表示之间的差异，学习更高质量的共识信息。此外，采用自适应置信度机制根据各视图的贡献为其分配适当置信度。协同优化上述两项，可获得干净、高质量且充分优化的用于聚类的表示。
+
+
+\subsection{GHCL 的优化过程}
+
+本节详细阐述 GHCL 的优化过程。我们采用交替方向乘子法（Alternating Direction Method of Multipliers，ADMM）求取 $\{\bY,\bD,\bE,\bS,\bG,\bF,\gamma_v\}$ 的闭式解。受\cite{ref19}启发，引入辅助变量 $\bD$ 使 $\bY$ 可分解，从而将式~\eqref{eq:c14}的目标函数改写为：
+\begin{equation}
+\label{eq:c15}
+\fitmath{\begin{aligned}
+\min_{\bY,\bD,\bS,\bE,\bG,\gamma_v,\bF}\ 
+&\lambda_1\sum_{v=1}^{m}\Tr\!\left((\bD^v)^T\bL_s\bD^v\right)+\lambda_2\|\bS^v\|_F^2+\|\bE\|_{2,1}\\
+&+\sum_{v=1}^{m}\gamma_v\|\bG-\bS^v\|_F^2+\lambda_3\Tr\!\left(\bF^T\bL_{\bG}\bF\right)\\
+\mathrm{s.t.}\ &\bX^v=\bX^v\bD^v+\bE^v,\ v=1,2,\ldots,m,\\
+&\bY=\Psi\{\bY^1,\bY^2,\ldots,\bY^v\},\ \bY=\bD,\\
+&\bY=\bZ\times_1\bH_1\times_2\bH_2\times_3\bH_3,\ \bH_i^T\bH_i=\bI,\\
+&(\bS^v)^T\mathbf{1}=\mathbf{1},\ \bG^T\mathbf{1}=\mathbf{1},\ 0\leq\bS^v\leq 1,\ 0\leq\bG\leq 1,\ \bF^T\bF=\bI
+\end{aligned}}
+\tag{15}
+\end{equation}
+进一步，式~\eqref{eq:c15}的拉格朗日函数表示如下：
+\begin{equation}
+\label{eq:c16}
+\fitmath{\begin{aligned}
+\mathcal{L}(\bY,\bD,\bE,\bS,\bG,\bF,\gamma_v)
+=&\|\bE\|_{2,1}+\lambda_3\Tr\!\left(\bF^T\bL_{\bG}\bF\right)\\
+&+\sum_{v=1}^{m}\Bigg(\lambda_1\Tr\!\left((\bD^v)^T\bL_s\bD^v\right)+\lambda_2\|\bS^v\|_F^2+\gamma_v\|\bG-\bS^v\|_F^2\\
+&\quad+\left\langle \bY_1^v,\ \bX^v-\bX^v\bD^v-\bE^v\right\rangle+\frac{\rho}{2}\|\bX^v-\bX^v\bD^v-\bE^v\|_F^2\\
+&\quad+\left\langle \bY_2^v,\ \bY-\bD\right\rangle+\frac{\rho}{2}\|\bY-\bD\|_F^2\Bigg)
+\end{aligned}}
+\tag{16}
+\end{equation}
+式~\eqref{eq:c16}的优化过程可归为以下八个子问题，每个子问题在固定其他变量的同时只更新一个变量。
+
+\noindent\textbf{$\bY$ 子问题：}去掉式~\eqref{eq:c16}中无关的变量，我们通过求解下式优化 $\bY$：
+\begin{equation}
+\label{eq:c17}
+\fitmath{\bY^{t+1}=\arg\min_{\bY}\ \left\|\bY-\left(\bD-\frac{\bY_2^{t}}{\rho^{t}}\right)\right\|_F^2,\quad
+\mathrm{s.t.}\ \bY=\bZ\times_1\bH_1\times_2\bH_2\times_3\bH_3,\ \bH_i^T\bH_i=\bI}
+\tag{17}
+\end{equation}
+受\cite{ref29}启发，对张量 $\bD-\dfrac{\bY_2^{t}}{\rho^{t}}$ 进行高阶奇异值分解，得到核张量 $\bZ$ 与因子矩阵 $\bH_i\ (i=1,2,3)$，进而按如下方式获得该张量：
+\begin{equation}
+\label{eq:c18}
+\fitmath{\bY^{t+1}=\bZ\times_1\bH_1\times_2\bH_2\times_3\bH_3}
+\tag{18}
+\end{equation}
+
+\noindent\textbf{$\bD$ 子问题：}固定除 $\bD$ 之外的所有变量，与 $\bD$ 相关的解由下式导出：
+\begin{equation}
+\label{eq:c19}
+\fitmath{\begin{aligned}
+\bD^{t+1}=\arg\min_{\bD}\ \sum_{v=1}^{m}\Bigg(&\frac{\rho^{t}}{2}\left\|\bX^v-\bX^v\bD^v-\bE^v+\frac{\bY_1^{v,t}}{\rho^{t}}\right\|_F^2\\
+&+\lambda_1\Tr\!\left((\bD^v)^T\bL_s\bD^v\right)+\frac{\rho^{t}}{2}\left\|\bY^{t+1}-\bD+\frac{\bY_2^{v,t}}{\rho^{t}}\right\|\Bigg)
+\end{aligned}}
+\tag{19}
+\end{equation}
+式~\eqref{eq:c19}对每个 $\bD^v$ 相互独立，因此对 $\bD^v$ 求偏导，得到 $\bD^{t+1}$ 的闭式解：
+\begin{equation}
+\label{eq:c20}
+\fitmath{\bD^{t+1}=\left(\rho^{t}\left(\bI+(\bX^v)^T\bX^v\right)+2\lambda_1\bL_s\right)^{-1}\!\left(\rho^{t}\bY^{t+1}+\bY_2^{v,t}+\rho^{t}(\bX^v)^T\!\left(\bX^v-\bE^{t}+\frac{\bY_1^{v,t}}{\rho^{t}}\right)\right)}
+\tag{20}
+\end{equation}
+
+\noindent\textbf{$\bE$ 子问题：}去掉除 $\bE$ 之外的无关变量，可通过下式求解 $\bE$：
+\begin{equation}
+\label{eq:c21}
+\fitmath{\min_{\bE}\ \frac{1}{\rho^{t}}\|\bE\|_{2,1}+\frac{1}{2}\sum_{v=1}^{m}\|\bE^v-\bQ_v^{t}\|_F^2}
+\tag{21}
+\end{equation}
+其中 $\bQ_v^{t}=\bX^v-\bX^v\bD^{t+1}+\dfrac{\bY_1^{v,t}}{\rho^{t}}$。依照\cite{ref19}，$\bE^{t+1}$ 的解为：
+\begin{equation}
+\label{eq:c22}
+\fitmath{\bE^{t+1}(:,j)=
+\begin{cases}
+\dfrac{\|\bQ^{t}(:,j)\|_2-\frac{1}{\rho^{t}}}{\|\bQ^{t}(:,j)\|_2}\,\bQ^{t}(:,j), & \text{若 } \dfrac{1}{\rho^{t}}<\|\bQ^{t}(:,j)\|_2;\\[2mm]
+\mathbf{0}, & \text{其他}
+\end{cases}}
+\tag{22}
+\end{equation}
+
+\noindent\textbf{$\bS$ 子问题：}固定其他变量时，可由下式得到 $\bS$ 的闭式解：
+\begin{equation}
+\label{eq:c23}
+\fitmath{\begin{aligned}
+\bS^{t+1}=\arg\min_{\bS}\ \sum_{v=1}^{m}\sum_{i,j=1}^{N}&\frac{\lambda_1}{2}\|\bD_i^v-\bD_j^v\|_2^2 s^v_{ij}+\lambda_2\|\bS^v\|_F^2+\sum_{v=1}^{m}\gamma_v\|\bG-\bS^v\|_F^2\\
+\mathrm{s.t.}\ &\bS^T\mathbf{1}=\mathbf{1},\ 0\leq\bS\leq 1
+\end{aligned}}
+\tag{23}
+\end{equation}
+令 $g_{ij}=\sum_{v=1}^{m}\|\bD_i^v-\bD_j^v\|_2^2$，且 $g_{ij}\in\mathbb{R}^{N\times 1}$，则式~\eqref{eq:c23}可转化为下式求解：
+\begin{equation}
+\label{eq:c24}
+\fitmath{\bS_i=\arg\min_{\bS_i}\ \left\|\frac{\bS_i+\lambda_1\bG_i-4\gamma_v\bS_i}{4(\lambda_{2i}+\gamma_v)}\right\|_2^2,\quad
+\mathrm{s.t.}\ \bS_i^T\mathbf{1}=1,\ 0\leq\bS_i\leq 1}
+\tag{24}
+\end{equation}
+可采用拉格朗日方法求解式~\eqref{eq:c24}，描述如下：
+\begin{equation}
+\label{eq:c25}
+\fitmath{\left\|\frac{\bS_i+\lambda_1\bG_i-4\gamma_v\bS_i}{4(\lambda_{2i}+\gamma_v)}\right\|_2^2-\xi\left(\bS_i^T\mathbf{1}-1\right)-\boldsymbol{\sigma}^T\bS_i}
+\tag{25}
+\end{equation}
+其中 $\xi$ 与 $\boldsymbol{\sigma}$ 为拉格朗日乘子。依据 Karush–Kuhn–Tucker（KKT）条件\cite{ref30}，可得 $\bS_i$ 的值如下：
+\begin{equation}
+\label{eq:c26}
+\fitmath{\bS_i=\max\left\{\frac{\xi}{2}-\frac{\lambda_1\bG_i-4\gamma_v\bS_i}{4(\lambda_{2i}+\gamma_v)},\ 0\right\}}
+\tag{26}
+\end{equation}
+根据\cite{ref31}，采用自适应邻域策略保留 $\bS_i$ 中最大的 $k$ 个元素，可得：
+\begin{equation}
+\label{eq:c27}
+\fitmath{\begin{cases}
+\bS_{i,k}=\dfrac{\xi}{2}-\dfrac{\lambda_1\bG_{ik}-4\gamma_v\bS_{ik}}{4(\lambda_{2i}+\gamma_v)}>0,\\[2mm]
+\bS_{i,k+1}=\dfrac{\xi}{2}-\dfrac{\lambda_1\bG_{i,k+1}-4\gamma_v\bS_{i,k+1}}{4(\lambda_{2i}+\gamma_v)}\leq 0,\\[2mm]
+\bS_i^T\mathbf{1}=\sum_{j=1}^{k}\left(\dfrac{\xi}{2}-\dfrac{\lambda_1\bG_{i,k+1}-4\gamma_v\bS_{i,k+1}}{4(\lambda_{2i}+\gamma_v)}\right)=1
+\end{cases}}
+\tag{27}
+\end{equation}
+对式~\eqref{eq:c27}进行数学运算，可得 $\xi$、$\lambda_{2i}$ 与 $s_{ij}$ 的值：
+\begin{equation}
+\label{eq:c28}
+\fitmath{\begin{cases}
+\xi=\dfrac{2k+\sum_{j=1}^{k}\left(\lambda_1 g_{ij}-4\gamma_v s_{ij}\right)}{2k(\lambda_{2i}+\gamma_v)},\\[3mm]
+\lambda_{2i}=\dfrac{\lambda_1 k g_{i,k+1}-\sum_{j=1}^{k}\left(\lambda_1 g_{ij}-4\gamma_v s_{ij}\right)}{4}-k\gamma_v s_{i,k+1}-\gamma_v,\\[3mm]
+s_{ij}=\dfrac{\lambda_1 g_{i,k+1}-\lambda_1\sum_{j=1}^{k}g_{ij}-4k\gamma_v s_{i,k+1}+4\gamma_v s_{ij}}{\lambda_1 k g_{i,k+1}-\sum_{j=1}^{k}\left(\lambda_1 g_{ij}-4\gamma_v s_{ij}\right)}
+\end{cases}}
+\tag{28}
+\end{equation}
+
+\noindent\textbf{更新 $\bG$：}去掉除 $\bG$ 之外的无关变量，可通过下式优化 $\bG$：
+\begin{equation}
+\label{eq:c29}
+\fitmath{\bG=\arg\min_{\bG}\ \sum_{v=1}^{m}\gamma_v\|\bG-\bS^v\|_F^2+2\lambda_3\Tr\!\left(\bF^T\bL_{\bG}\bF\right),\quad
+\mathrm{s.t.}\ 0\leq g_i\leq 1,\ g_i^T\mathbf{1}=1,\ \bF^T\bF=\bI}
+\tag{29}
+\end{equation}
+为便于求解，将式~\eqref{eq:c29}转化为如下表达式：
+\begin{equation}
+\label{eq:c30}
+\fitmath{\min_{g_{ij}}\ \sum_{i,j=1}^{N}\sum_{v=1}^{m}\gamma_v\left(g_{ij}-s^v_{ij}\right)^2+\lambda_3\|\bF_i-\bF_j\|_2^2 g_{ij},\quad
+\mathrm{s.t.}\ 0\leq g_i\leq 1,\ g_i^T\mathbf{1}=1}
+\tag{30}
+\end{equation}
+定义 $b_{ij}=\|\bF_i-\bF_j\|_2^2$，可将式~\eqref{eq:c30}改写为如下形式：
+\begin{equation}
+\label{eq:c31}
+\fitmath{\min_{0\leq g_i\leq 1,\ g_i^T\mathbf{1}=1}\ \left\|g_i-\frac{\sum_{v=1}^{m}\gamma_v s_i-\frac{\lambda}{2}b_i}{\sum_{v=1}^{m}\gamma_v}\right\|_2^2}
+\tag{31}
+\end{equation}
+与求解 $\bS$ 类似，我们同样采用拉格朗日方法优化 $\bG$，优化后的 $\bG$ 可通过谱聚类获得最终结果。
+
+\noindent\textbf{更新 $\bF$：}去掉无关变量后，可通过下式优化 $\bF$：
+\begin{equation}
+\label{eq:c32}
+\fitmath{\min\ \Tr\!\left(\bF^T\bL_{\bG}\bF\right),\quad \mathrm{s.t.}\ \bF^T\bF=\bI}
+\tag{32}
+\end{equation}
+通过计算拉普拉斯矩阵 $\bL_{\bG}$ 最小的 $c$ 个特征值对应的特征向量来优化 $\bF$。
+
+\noindent\textbf{更新 $\gamma_v$：}由式~\eqref{eq:c9}优化自适应置信度 $\gamma$。
+
+\begin{algorithm}[!htbp]
+\caption{GHCL 的优化过程（The Optimization Procedure for GHCL）}
+\label{alg:ghcl}
+\begin{algorithmic}[1]
+\Require 多视图特征 $\bX=\{\bX^v\in\mathbb{R}^{d\times N}\}_{v=1}^{m}$，权衡参数 $\{\lambda_1,\lambda_2,\lambda_3\}$，最近邻数 $k$，簇数 $c$。
+\State 初始化 $\bE=\bS^v=\bY_1=\mathbf{0}$，$\bY=\bY_2=\mathbf{0}$，$\sigma=10^7$；
+\While{未收敛}
+  \State 按式~\eqref{eq:c18}更新 $\bY^{t+1}$；
+  \For{$v=1$ to $m$}
+    \State 分别按式~\eqref{eq:c20}、式~\eqref{eq:c28}更新 $\bD^{t+1}$ 与 $\bS^{t+1}$；
+  \EndFor
+  \State 分别按式~\eqref{eq:c22}、式~\eqref{eq:c31}、式~\eqref{eq:c32}、式~\eqref{eq:c9}更新 $\bE$、$\bG$、$\bF$ 与 $\gamma_v$；
+  \State 按式~\eqref{eq:c33}更新拉格朗日乘子；
+  \State 检查收敛条件：$\max\left\{\|\bX^v-\bX^v\bD^v-\bE^v\|_\infty,\ \|\bY-\bD\|_\infty\right\}\leq\sigma$；
+\EndWhile
+\Ensure 学习到的共识表示 $\bG$。
+\end{algorithmic}
+\end{algorithm}
+
+\noindent\textbf{更新乘子：}乘子 $\{\bY_1^v,\bY_2^v,\rho\}$ 按如下方式优化：
+\begin{equation}
+\label{eq:c33}
+\fitmath{\begin{aligned}
+\bY_1^{v,t+1}&=\bY_1^{v,t}+\rho^{t}\left(\bX^v-\bX^v\bD^{t+1}-\bE^{t+1}\right),\\
+\bY_2^{t+1}&=\bY_2^{t}+\rho^{t}\left(\bY^{t+1}-\bD^{t+1}\right),\\
+\rho^{t+1}&=\min\left\{\lambda_3\rho^{t},\ \rho_{\max}\right\}
+\end{aligned}}
+\tag{33}
+\end{equation}
+综上，GHCL 的最优过程如算法~\ref{alg:ghcl}所示。
+
+\subsection{计算复杂度分析}
+
+在描述优化过程之后，我们详细给出 GHCL 的计算复杂度，其计算开销主要包含七个部分。第一部分涉及 Tucker 分解，开销为 $O(rmN^2)$，其中 $r$ 为 $\bY$ 的秩。第二部分为更新 $\bD$，主要包括矩阵求逆与乘法运算，复杂度为 $O(mN^3)$。第三部分为误差矩阵的更新操作，开销为 $O(mN^2)$。第四部分为每个视角优化亲和矩阵，开销为 $O(m^2N^2)$。第五部分为获得最终的嵌入表示，即共识矩阵 $\bG$，开销为 $O(mN^2)$。第六部分为 $\bF$ 的更新，等价于求解式~\eqref{eq:c32}，开销为 $O(cN^2)$，其中 $c$ 表示拉普拉斯矩阵 $\bL_{\bG}$ 前 $c$ 个最小特征值对应的特征向量。第七部分更新自适应置信度 $\gamma_v$，开销为 $O(mN^2)$。综上，所提出的 GHCL 的综合复杂度为 $O(rm+mN+3m+m^2+c)TN^2$，其中 $T$ 表示迭代次数。
+
+
+\section{实验}
+\label{sec:exp}
+
+\subsection{实验设置}
+
+本节通过大量实验验证所提出的方法，包括基线对比实验、消融实验、混淆矩阵可视化与收敛性分析。所有实验均在 MATLAB R2020a 环境下进行，硬件为 Windows 操作系统下配备 32 GB 内存的 Intel Core i7-13700K CPU。为便于复现，表~\ref{tab:t2}给出了不同数据集的详细参数设置。
+
+\begin{enumerate}
+  \item \textbf{数据集：}本实验采用 11 个基准数据集，包括 EYaleB、ORL\footnote{http://www.UK.research.att.com/facedatabase.html}、COIL20\footnote{http://www.cs.columbia.edu/CAVE/software/softlib/}、UCI-Digit\footnote{http://archive.ics.uci.edu/ml}、BBC\footnote{http://mlg.ucd.ie/datasets/segment.html}、BBCSport\footnote{http://mlg.ucd.ie/datasets/segment.html}、3Sources\footnote{http://mlg.ucd.ie/datasets/3sources.html}、Prokaryotic、CiteSeer\footnote{https://csxstatic.ist.psu.edu/downloads/data.html}、SUNRGBD\footnote{https://rgbd.cs.princeton.edu/} 与 ALOI\_100\footnote{https://aloi.science.uva.nl/}。11 个多视图数据的详细统计信息如表~\ref{tab:t3}所示。
+
+  \item \textbf{对比方法：}为展示所提出 GHCL 的优越性能，本文引入三类不同的方法进行对比，包括典型多视图方法、基于张量的多视图方法与基于深度学习的方法。具体如下：
+  \begin{itemize}
+    \item 多视图方法：引入十一种有效的多视图聚类方法进行比较，包括 DiMSC、GMC \cite{ref9}、LMSC \cite{ref33}、PLCMF \cite{ref34}、LiAGL-MC \cite{ref35}、UDBGL \cite{ref36}、AGLSR \cite{ref37} 与 LICAG \cite{ref38}。
+    \item 基于张量的多视图方法：LT-MSC \cite{ref39} 与 LRTG \cite{ref20} 是基于张量的多视图聚类方法，可将结果提升至新的水平。
+    \item 基于深度学习的多视图方法：SDSNE \cite{ref40} 是一种基于深度学习的多视图聚类方法，其中 SDSNE-km 通过对表示矩阵执行 K-means 获得聚类结果，而 SDSNE-sc 则通过对表示矩阵施加谱聚类获得最终聚类结果。
+  \end{itemize}
+
+  \item \textbf{评价指标：}本文引入六种常用准则全面评估所提出的 GHCL，即准确率（accuracy，ACC）、归一化互信息（Normalized Mutual Information，NMI）、调整兰德指数（Adjusted Rank Index，AR）、F-score、Precision 与 Recall。一般而言，这些指标的值越高，聚类性能越好。关于这些指标的更多信息，请参见 \cite{ref41}。
+\end{enumerate}
+
+\begin{table}[!htbp]
+\centering
+\caption{各数据集的实验设置}
+\label{tab:t2}
+\begin{tabular}{lcccc}
+\toprule
+数据集 & $K$ & $\lambda_1$ & $\lambda_2$ & $\lambda_3$ \\
+\midrule
+EYaleB      & 5  & 1.5 & 2   & 0.1 \\
+ORL         & 9  & 1   & 2   & 0.1 \\
+COIL20      & 5  & 1.5 & 50  & 0.5 \\
+UCI-Digit   & 5  & 2.5 & 140 & 0.1 \\
+BBC         & 30 & 0.5 & 25  & 0.1 \\
+BBCSport    & 35 & 0.5 & 2   & 0.1 \\
+3Sources    & 10 & 1.5 & 50  & 0.1 \\
+Prokaryotic & 12 & 1.5 & 2   & 0.5 \\
+CiteSeer    & 90 & 49  & 21  & 0.1 \\
+SUNRGBD     & 39 & 50  & 103 & 0.1 \\
+ALOI\_100   & 5  & 50  & 6   & 0.1 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[!htbp]
+\centering
+\caption{多视图数据的统计信息}
+\label{tab:t3}
+\setlength{\tabcolsep}{3pt}
+\resizebox{\linewidth}{!}{
+\begin{tabular}{lccccc}
+\toprule
+数据集 & 规模 & 类别 & 视图维度 & 簇数 & 视图数 \\
+\midrule
+EYaleB      & 640   & Face       & 1024,1239,256        & 10  & 3 \\
+ORL         & 400   & Face       & 4096,3304,6750       & 40  & 3 \\
+UCI-Digit   & 2000  & Digit      & 240,76,6             & 10  & 3 \\
+COIL20      & 1440  & Object     & 1024,3304,6750       & 20  & 3 \\
+BBC         & 685   & Text       & 4659,4633,4665,4684  & 5   & 4 \\
+BBCSport    & 544   & Text       & 3183,3203            & 5   & 2 \\
+3Sources    & 169   & Text       & 3560,3631,3068       & 6   & 3 \\
+Prokaryotic & 551   & Prokaryotic& 438,393              & 4   & 2 \\
+CiteSeer    & 3312  & Network    & 3312,3702            & 6   & 2 \\
+SUNRGBD     & 10335 & Object     & 4096,4096            & 45  & 2 \\
+ALOI\_100   & 10800 & Face       & 77,13,64,125         & 100 & 4 \\
+\bottomrule
+\end{tabular}}
+
+\end{table}
+
+\subsection{实验结果与分析}
+
+\noindent\textbf{1）聚类性能：}表~\ref{tab:t4}与表~\ref{tab:t5}给出了在 11 个多视图数据集上的详细聚类结果，可得到如下观察：
+
+\begin{itemize}
+  \item 由表~\ref{tab:t4}与表~\ref{tab:t5}可以明显看出，与其他竞争方法相比，GHCL 在 EYaleB、ORL、COIL20、UCI-Digit、3Sources 与 SUNRGBD 数据集上取得最优性能，在 BBC 与 ALOI\_100 数据集上为次优方法。具体而言，在 EYaleB 数据集上，GHCL 相比次优方法在六项准则上分别提升 30.8\%、28.4\%、49.8\%、44.0\%、38.0\% 与 37.9\%；在 COIL20 数据集上分别提升 13.4\%、5.3\%、18.4\%、17.4\%、18.4\% 与 18.6\%。如表~\ref{tab:t5}所示，我们的方法在 SUNRGBD 数据集上优于所有其他方法，尤其在 ACC 指标上提升显著。然而，在 ALOI-100 数据集上我们的方法略逊于 LiAGL-MC。这一不足可归因于 LiAGL-MC 将子空间学习扩展到图构建的策略，使各视图特定的图能够捕获更深层次的相关性。尽管如此，我们的方法仍超过其他对比方法，凸显了其探索复杂数据结构的能力。此外，我们的方法在网络数据集上也以微弱差距取得次优性能。
+  \item 值得注意的是，基于二部图的多视图聚类是一类能够有效捕获相关性的网络聚类方法。UDBGL 便是 such 方法之一，它分别从 k-means 与 KNN 学习锚图与相似度矩阵以构成二部图，从而降低计算复杂度。然而，我们的方法与 UDBGL 有本质区别：降低复杂度是以损失视图间高阶相关性为代价的，这最终可能导致聚类性能下降。与基于二部图的方法 UDBGL 相比，显然 Tucker 分解方法在探索高阶相关性方面仍具有显著优势。上述比较分析充分验证了我们所提出方法的优越性。
+  \item 可以发现，基于张量的方法在多视图学习领域取得了进一步突破，在大多数情况下能获得优于其他多视图方法的结果，原因在于它能够从多个视图中探索高阶关系。因此，本文选择基于张量的多视图方法 LT-MSC 进行对比。由表~\ref{tab:t4}与表~\ref{tab:t5}可见，我们提出的 GHCL 在大多数数据集上均可获得最优性能，进一步证明了 GHCL 的优势。GHCL 能够从多视图数据中捕获高阶相关性、一致信息与干净亲和矩阵；此外，它还能通过自适应策略根据各视图的贡献为其分配相应的置信度。
+  \item 为证明我们的方法在近期方法中仍然突出，我们选取了三种最新的多视图方法进行对比研究。结果表明，我们的方法在多个数据集上取得显著优势，尤其是在大规模数据集上。
+  \item 为更好地验证所提出 GHCL 的优越性，我们还选取了基于深度学习的多视图聚类方法进行比较。由表~\ref{tab:t4}与表~\ref{tab:t5}可见，除 BBCSport 与 CiteSeer 数据集外，GHCL 在其他数据集上均优于 SDSNE-km 与 SDSNE-sc。然而，基于深度学习的方法能够处理大规模数据。因此，在未来的研究中，我们将把 GHCL 与深度学习相结合，以更好地处理各种规模的数据。
+\end{itemize}
+
+\begin{table*}[!htbp]
+\centering
+\caption{八个数据集上的实验结果}
+\label{tab:t4}
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\resizebox{\textwidth}{!}{
+\begin{tabular}{ll|ccccccccccccc}
+\toprule
+\multicolumn{2}{c|}{\multirow{2}{*}{数据集}} & \multicolumn{13}{c}{方法} \\
+\cmidrule(lr){3-15}
+ & & DiMSC & GMC & LMSC & LT-MSC & SDSNE-km & SDSNE-sc & LiAGL-MC & PLCMF & UDBGL & LICAG & AGLSR & LRTG & GHCL \\
+\midrule
+\multirow{6}{*}{EYaleB}
+ & ACC & 0.615 & 0.434 & 0.598 & 0.626 & 0.356 & 0.406 & 0.672 & 0.308 & 0.278 & 0.272 & 0.527 & 0.954 & \textbf{0.980} \\
+ & NMI & 0.636 & 0.449 & 0.568 & 0.637 & 0.407 & 0.46  & 0.683 & 0.279 & 0.207 & 0.203 & 0.542 & 0.905 & \textbf{0.967} \\
+ & AR  & 0.453 & 0.157 & 0.354 & 0.459 & 0.198 & 0.179 & 0.397 & 0.114 & 0.077 & 0.079 & 0.267 & 0.899 & \textbf{0.957} \\
+ & F-score & 0.504 & 0.265 & 0.423 & 0.521 & 0.288 & 0.286 & 0.467 & 0.21  & 0.176 & 0.183 & 0.352 & 0.909 & \textbf{0.961} \\
+ & Precision & 0.481 & 0.204 & 0.39  & 0.485 & 0.478 & 0.58  & 0.453 & 0.196 & 0.162 & 0.16  & 0.298 & 0.908 & \textbf{0.960} \\
+ & Recall & 0.534 & 0.378 & 0.463 & 0.539 & 0.356 & 0.406 & 0.583 & 0.517 & 0.192 & 0.214 & 0.429 & 0.911 & \textbf{0.962} \\
+\midrule
+\multirow{6}{*}{ORL}
+ & ACC & 0.838 & 0.633 & 0.877 & 0.795 & 0.7   & 0.653 & 0.875 & 0.746 & 0.565 & 0.6   & 0.703 & 0.933 & \textbf{0.953} \\
+ & NMI & 0.94  & 0.857 & 0.949 & 0.93  & 0.858 & 0.84  & 0.932 & 0.876 & 0.762 & 0.748 & 0.867 & 0.970 & \textbf{0.976} \\
+ & AR  & 0.802 & 0.337 & 0.839 & 0.75  & 0.587 & 0.496 & 0.81  & 0.656 & 0.417 & 0.397 & 0.609 & 0.905 & \textbf{0.927} \\
+ & F-score & 0.807 & 0.36  & 0.843 & 0.768 & 0.603 & 0.53  & 0.814 & 0.665 & 0.433 & 0.415 & 0.619 & 0.908 & \textbf{0.928} \\
+ & Precision & 0.764 & 0.232 & 0.806 & 0.766 & 0.738 & 0.723 & 0.797 & 0.621 & 0.355 & 0.316 & 0.534 & 0.888 & \textbf{0.918} \\
+ & Recall & 0.856 & 0.801 & 0.884 & 0.837 & 0.7   & 0.653 & 0.833 & 0.714 & 0.556 & 0.605 & 0.738 & 0.928 & \textbf{0.939} \\
+\midrule
+\multirow{6}{*}{COIL20}
+ & ACC & 0.778 & 0.791 & 0.806 & 0.804 & 0.661 & 0.756 & 0.86  & 0.744 & 0.578 & 0.689 & 0.683 & 0.927 & \textbf{0.994} \\
+ & NMI & 0.846 & 0.941 & 0.862 & 0.86  & 0.809 & 0.864 & 0.913 & 0.83  & 0.763 & 0.767 & 0.855 & 0.976 & \textbf{0.994} \\
+ & AR  & 0.732 & 0.782 & 0.765 & 0.748 & 0.556 & 0.726 & 0.804 & 0.686 & 0.53  & 0.581 & 0.672 & 0.928 & \textbf{0.988} \\
+ & F-score & 0.745 & 0.794 & 0.776 & 0.76  & 0.592 & 0.74  & 0.814 & 0.703 & 0.557 & 0.605 & 0.691 & 0.932 & \textbf{0.988} \\
+ & Precision & 0.739 & 0.694 & 0.77  & 0.741 & 0.709 & 0.756 & 0.803 & 0.669 & 0.476 & 0.526 & 0.607 & 0.905 & \textbf{0.987} \\
+ & Recall & 0.751 & 0.929 & 0.783 & 0.776 & 0.661 & 0.756 & 0.846 & 0.912 & 0.67  & 0.711 & 0.801 & 0.961 & \textbf{0.989} \\
+\midrule
+\multirow{6}{*}{UCI-Digit}
+ & ACC & 0.703 & 0.736 & 0.893 & 0.803 & 0.836 & 0.761 & 0.96  & 0.941 & 0.7   & 0.84  & 0.669 & 0.981 & \textbf{0.985} \\
+ & NMI & 0.772 & 0.815 & 0.815 & 0.775 & 0.846 & 0.802 & 0.915 & 0.887 & 0.693 & 0.762 & 0.709 & 0.953 & \textbf{0.961} \\
+ & AR  & 0.652 & 0.678 & 0.783 & 0.725 & 0.763 & 0.69  & 0.913 & 0.877 & 0.57  & 0.702 & 0.534 & 0.957 & \textbf{0.966} \\
+ & F-score & 0.695 & 0.713 & 0.805 & 0.753 & 0.787 & 0.723 & 0.922 & 0.889 & 0.617 & 0.731 & 0.587 & 0.961 & \textbf{0.969} \\
+ & Precision & 0.673 & 0.644 & 0.798 & 0.739 & 0.849 & 0.746 & 0.92  & 0.886 & 0.572 & 0.728 & 0.511 & 0.961 & \textbf{0.969} \\
+ & Recall & 0.718 & 0.799 & 0.812 & 0.767 & 0.836 & 0.761 & 0.923 & 0.892 & 0.668 & 0.735 & 0.69  & 0.962 & \textbf{0.969} \\
+\midrule
+\multirow{6}{*}{BBC}
+ & ACC & 0.892 & 0.693 & 0.883 & 0.591 & 0.350 & 0.856 & \textbf{0.945} & 0.818 & 0.347 & 0.647 & 0.917 & 0.894 & 0.939 \\
+ & NMI & 0.728 & 0.563 & 0.699 & 0.442 & 0.184 & 0.727 & \textbf{0.839} & 0.611 & 0.048 & 0.448 & 0.790 & 0.769 & 0.822 \\
+ & AR  & 0.752 & 0.479 & 0.746 & 0.400 & 0.03  & 0.739 & \textbf{0.868} & 0.644 & 0.022 & 0.443 & 0.817 & 0.791 & 0.855 \\
+ & F-score & 0.81  & 0.633 & 0.806 & 0.546 & 0.460 & 0.802 & \textbf{0.899} & 0.727 & 0.337 & 0.597 & 0.862 & 0.839 & 0.889 \\
+ & Precision & 0.811 & 0.501 & 0.797 & 0.525 & 0.656 & 0.863 & \textbf{0.904} & 0.737 & 0.245 & 0.506 & 0.836 & 0.857 & 0.89 \\
+ & Recall & 0.810 & 0.860 & 0.816 & 0.57  & 0.316 & 0.826 & \textbf{0.894} & 0.717 & 0.540 & 0.728 & 0.888 & 0.822 & 0.888 \\
+\midrule
+\multirow{6}{*}{BBCSport}
+ & ACC & 0.922 & 0.807 & 0.847 & 0.460 & 0.969 & \textbf{0.985} & 0.976 & 0.742 & 0.480 & 0.632 & 0.987 & 0.943 & 0.961 \\
+ & NMI & 0.785 & 0.760 & 0.739 & 0.222 & 0.899 & \textbf{0.948} & 0.917 & 0.560 & 0.226 & 0.366 & 0.956 & 0.869 & 0.886 \\
+ & AR  & 0.813 & 0.722 & 0.749 & 0.167 & 0.918 & \textbf{0.958} & 0.938 & 0.500 & 0.226 & 0.376 & 0.962 & 0.840 & 0.894 \\
+ & F-score & 0.858 & 0.794 & 0.810 & 0.428 & 0.938 & \textbf{0.968} & 0.952 & 0.639 & 0.467 & 0.525 & 0.971 & 0.879 & 0.919 \\
+ & Precision & 0.846 & 0.727 & 0.799 & 0.328 & 0.974 & \textbf{0.991} & 0.955 & 0.678 & 0.359 & 0.524 & 0.974 & 0.866 & 0.926 \\
+ & Recall & 0.872 & 0.875 & 0.822 & 0.629 & 0.977 & \textbf{0.985} & 0.950 & 0.606 & 0.668 & 0.525 & 0.969 & 0.892 & 0.913 \\
+\midrule
+\multirow{6}{*}{3Sources}
+ & ACC & 0.795 & 0.693 & 0.912 & 0.781 & 0.828 & 0.935 & 0.840 & 0.704 & 0.408 & 0.538 & 0.852 & 0.947 & \textbf{0.947} \\
+ & NMI & 0.727 & 0.622 & 0.826 & 0.698 & 0.747 & 0.848 & 0.770 & 0.596 & 0.201 & 0.286 & 0.778 & 0.865 & \textbf{0.865} \\
+ & AR  & 0.661 & 0.443 & 0.842 & 0.651 & 0.741 & 0.867 & 0.724 & 0.765 & 0.133 & 0.226 & 0.735 & 0.881 & \textbf{0.881} \\
+ & F-score & 0.748 & 0.605 & 0.887 & 0.734 & 0.802 & 0.898 & 0.786 & 0.691 & 0.321 & 0.469 & 0.805 & 0.909 & \textbf{0.909} \\
+ & Precision & 0.711 & 0.484 & 0.873 & 0.716 & 0.720 & 0.927 & 0.825 & 0.720 & 0.343 & 0.347 & 0.706 & 0.911 & \textbf{0.911} \\
+ & Recall & 0.788 & 0.804 & 0.877 & 0.754 & 0.846 & 0.935 & 0.835 & 0.664 & 0.302 & 0.723 & 0.906 & 0.906 & \textbf{0.936} \\
+\midrule
+\multirow{6}{*}{Prokaryotic}
+ & ACC & 0.395 & 0.496 & 0.686 & 0.431 & 0.323 & 0.693 & 0.727 & 0.666 & 0.436 & 0.401 & 0.617 & 0.788 & \textbf{0.893} \\
+ & NMI & 0.07  & 0.193 & 0.306 & 0.156 & 0.138 & 0.352 & 0.458 & 0.441 & 0.096 & 0.101 & 0.247 & 0.484 & \textbf{0.636} \\
+ & AR  & 0.053 & 0.091 & 0.262 & 0.051 & 0.121 & 0.299 & 0.458 & 0.312 & 0.046 & 0.052 & 0.112 & 0.492 & \textbf{0.74} \\
+ & F-score & 0.346 & 0.461 & 0.603 & 0.401 & 0.404 & 0.65  & 0.638 & 0.596 & 0.403 & 0.357 & 0.554 & 0.671 & \textbf{0.839} \\
+ & Precision & 0.441 & 0.447 & 0.514 & 0.429 & 0.309 & 0.602 & 0.76  & 0.624 & 0.425 & 0.437 & 0.439 & 0.750 & \textbf{0.867} \\
+ & Recall & 0.284 & 0.476 & 0.728 & 0.376 & 0.300 & 0.475 & 0.55  & 0.499 & 0.383 & 0.302 & 0.751 & 0.607 & \textbf{0.813} \\
+\bottomrule
+\end{tabular}}
+
+\end{table*}
+
+\begin{table*}[!htbp]
+\centering
+\caption{CiteSeer、ALOI\_100 与 SUNRGBD 数据集上的实验结果}
+\label{tab:t5}
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{ll|ccccccccccccc}
+\toprule
+\multicolumn{2}{c|}{\multirow{2}{*}{数据集}} & \multicolumn{13}{c}{方法} \\
+\cmidrule(lr){3-15}
+ & & DiMSC & GMC & LMSC & LT-MSC & SDSNE-km & SDSNE-sc & LiAGL-MC & PLCMF & UDBGL & LICAG & AGLSR & GHCL \\
+\midrule
+\multirow{6}{*}{CiteSeer}
+ & ACC & 0.590 & -- & 0.588 & 0.627 & 0.308 & 0.523 & 0.607 & 0.556 & 0.405 & 0.461 & 0.520 & \textbf{0.628} \\
+ & NMI & 0.317 & -- & 0.290 & 0.364 & 0.082 & 0.401 & 0.353 & 0.253 & 0.165 & 0.224 & \textbf{0.410} & 0.376 \\
+ & AR  & 0.307 & -- & 0.284 & 0.360 & 0.001 & 0.186 & 0.313 & 0.227 & 0.144 & 0.182 & 0.265 & \textbf{0.376} \\
+ & F-score & 0.429 & -- & 0.417 & 0.473 & 0.399 & 0.462 & 0.443 & 0.379 & 0.307 & 0.347 & 0.428 & \textbf{0.489} \\
+ & Precision & 0.436 & -- & 0.402 & 0.477 & 0.350 & \textbf{0.592} & 0.420 & 0.344 & 0.288 & 0.307 & 0.345 & 0.489 \\
+ & Recall & 0.423 & -- & 0.433 & 0.469 & 0.156 & 0.400 & 0.468 & 0.421 & 0.329 & 0.398 & \textbf{0.565} & 0.494 \\
+\midrule
+\multirow{6}{*}{SUNRGBD}
+ & ACC & 0.131 & 0.128 & 0.172 & 0.200 & 0.224 & -- & 0.215 & 0.174 & 0.207 & 0.188 & 0.206 & \textbf{0.257} \\
+ & NMI & 0.157 & 0.04  & 0.193 & 0.265 & 0.269 & -- & 0.268 & 0.217 & 0.238 & 0.149 & 0.249 & \textbf{0.320} \\
+ & AR  & 0.044 & 0.001 & 0.07  & 0.106 & 0.066 & -- & 0.11  & 0.081 & 0.094 & 0.062 & 0.096 & \textbf{0.137} \\
+ & F-score & 0.081 & 0.121 & 0.102 & 0.137 & 0.137 & -- & 0.141 & 0.114 & 0.134 & 0.133 & 0.131 & \textbf{0.173} \\
+ & Precision & 0.137 & 0.065 & 0.192 & 0.257 & 0.198 & -- & 0.264 & 0.207 & 0.194 & 0.114 & 0.219 & \textbf{0.268} \\
+ & Recall & 0.057 & 0.924 & 0.069 & 0.093 & 0.129 & -- & 0.096 & 0.078 & 0.103 & 0.161 & 0.093 & \textbf{0.129} \\
+\midrule
+\multirow{6}{*}{ALOI\_100}
+ & ACC & 0.508 & 0.721 & 0.576 & 0.644 & -- & -- & \textbf{0.825} & 0.674 & 0.579 & 0.672 & -- & 0.774 \\
+ & NMI & 0.672 & 0.744 & 0.755 & 0.760 & -- & -- & \textbf{0.858} & 0.766 & 0.714 & 0.784 & -- & 0.843 \\
+ & AR  & 0.426 & 0.158 & 0.462 & 0.494 & -- & -- & \textbf{0.711} & 0.475 & 0.319 & 0.552 & -- & 0.646 \\
+ & F-score & 0.432 & 0.173 & 0.468 & 0.499 & -- & -- & \textbf{0.714} & 0.481 & 0.328 & 0.557 & -- & 0.650 \\
+ & Precision & 0.408 & 0.099 & 0.423 & 0.461 & -- & -- & \textbf{0.696} & 0.425 & 0.240 & 0.514 & -- & 0.615 \\
+ & Recall & 0.460 & 0.665 & 0.522 & 0.543 & -- & -- & \textbf{0.734} & 0.553 & 0.518 & 0.607 & -- & 0.690 \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+
+\noindent\textbf{2）消融实验：}大多数基于张量的方法主要探索多视图数据之间的高阶相关性以执行聚类操作，而多个视图之间的一致信息同样能够促进聚类。因此，我们进行了消融实验，通过将 $\gamma_v$ 与 $\lambda_3$ 设置为 0，移除提取一致信息的项。为便于记忆，将该操作定义为 GHCL-A。我们在八个多视图数据集上进行测试，六项指标上的对比结果如表~\ref{tab:t6}所示，从中可以发现 GHCL 在所有测试中均优于 GHCL-A。具体而言，从平均结果来看，GHCL 在 ACC、NMI、AR、F-score、Precision 与 Recall 上分别超过 GHCL-A 约 4\%、4.5\%、7.2\%、5.6\%、5.7\% 与 5.4\%。总之，消融实验证明了所提出模型的有效性，它能够同时从多视图数据中获取高阶关系与一致信息以完成聚类任务。
+
+\begin{table*}[!htbp]
+\centering
+\caption{消融实验结果}
+\label{tab:t6}
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{ll|ccccccccc}
+\toprule
+指标 & 方法 & EYale & ORL & UCI-Digit & COIL20 & BBC & BBCSport & 3Sources & Prokaryotic & 平均 \\
+\midrule
+\multirow{2}{*}{ACC}
+ & GHCL-A & 0.919 & 0.933 & 0.927 & 0.981 & 0.894 & 0.943 & 0.947 & 0.788 & 0.917 \\
+ & GHCL  & 0.980 & 0.953 & 0.994 & 0.985 & 0.939 & 0.961 & 0.947 & 0.893 & 0.957 \\
+\midrule
+\multirow{2}{*}{NMI}
+ & GHCL-A & 0.885 & 0.970 & 0.976 & 0.953 & 0.769 & 0.869 & 0.865 & 0.484 & 0.846 \\
+ & GHCL  & 0.967 & 0.976 & 0.994 & 0.961 & 0.822 & 0.886 & 0.865 & 0.636 & 0.891 \\
+\midrule
+\multirow{2}{*}{AR}
+ & GHCL-A & 0.838 & 0.905 & 0.928 & 0.957 & 0.791 & 0.840 & 0.881 & 0.492 & 0.829 \\
+ & GHCL  & 0.957 & 0.927 & 0.988 & 0.966 & 0.855 & 0.894 & 0.881 & 0.740 & 0.901 \\
+\midrule
+\multirow{2}{*}{F-score}
+ & GHCL-A & 0.854 & 0.908 & 0.932 & 0.961 & 0.839 & 0.879 & 0.909 & 0.671 & 0.869 \\
+ & GHCL  & 0.961 & 0.928 & 0.988 & 0.969 & 0.889 & 0.919 & 0.909 & 0.839 & 0.925 \\
+\midrule
+\multirow{2}{*}{Precision}
+ & GHCL-A & 0.840 & 0.888 & 0.905 & 0.961 & 0.857 & 0.866 & 0.911 & 0.750 & 0.872 \\
+ & GHCL  & 0.960 & 0.918 & 0.987 & 0.969 & 0.890 & 0.926 & 0.911 & 0.867 & 0.929 \\
+\midrule
+\multirow{2}{*}{Recall}
+ & GHCL-A & 0.869 & 0.928 & 0.961 & 0.962 & 0.822 & 0.892 & 0.906 & 0.607 & 0.868 \\
+ & GHCL  & 0.962 & 0.939 & 0.989 & 0.969 & 0.888 & 0.913 & 0.906 & 0.813 & 0.922 \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\noindent\textbf{3）混淆矩阵：}为了更直观地展示所提出 GHCL 的优越性能，我们在八个多视图数据集上绘制了混淆矩阵，如图~\ref{fig:f2}所示，其中行与列分别表示样本的真实标签与预测标签。值得注意的是，我们使用数字表示类别。由图~\ref{fig:f2}可见，在全部八个基准数据集上混淆矩阵均呈现明显的对角块结构，表明 GHCL 在其多元特征结构下能够准确聚类。总之，GHCL 能够充分利用多视图数据中的有价值信息提升聚类性能。
+
+\begin{figure*}[!htbp]
+\centering
+\includegraphics[width=0.78\textwidth]{fig2.png}
+\caption{八个多视图数据集上的混淆矩阵。}
+\label{fig:f2}
+\end{figure*}
+
+\noindent\textbf{4）运行时间与时间复杂度分析：}我们进行了运行时间分析，结果如表~\ref{tab:t7}所示。每次记录的是 5 次最优运行结果的平均值。鉴于同时优化所有参数以获得各方法最优性能较为困难，我们还在表~\ref{tab:t8}中给出了时间复杂度分析。为便于直接比较，除样本数 $N$ 与迭代次数 $T$ 外，我们简化了所有参数。尽管我们的方法在运行时间与复杂度上并非绝对最优，但实验结果表明其时间复杂度为 $O(N^2T)$，与大多数方法相比具有更优的平衡性与稳定性。因此，我们的方法在复杂度与性能之间取得了更合理的权衡，同时保持了较高的聚类水平。
+
+\begin{table*}[!htbp]
+\centering
+\caption{八个数据集上不同方法的运行时间}
+\label{tab:t7}
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\resizebox{\textwidth}{!}{
+\begin{tabular}{l|ccccccccccccc}
+\toprule
+方法 & DiMSC & GMC & LMSC & LT-MSC & SDSNE-km & SDSNE-sc & LiAGL-MC & PLCMF & UDBGL & LICAG & AGLSR & GHCL \\
+\midrule
+EYaleB      & 0.550 & 0.537 & 13.523 & 4.27  & 6.479 & 4.982 & 0.794 & 0.240 & \textbf{0.191} & 2.289 & 2.125 & 2.690 \\
+ORL         & \textbf{0.262} & 0.247 & 14.707 & 4.935 & 1.602 & 1.318 & 1.152 & 7.588 & 2.720 & 48.880 & 5.653 & 1.550 \\
+COIL20      & 3.092 & 3.039 & 80.317 & 33.266 & 82.319 & 57.759 & 6.400 & \textbf{1.552} & 4.166 & 18.444 & 123.366 & 16.905 \\
+UCI-Digit   & 3.650 & 3.328 & 122.398 & 35.200 & 5.239 & 6.524 & 8.040 & \textbf{2.265} & 15.788 & 35.887 & 23.113 & 25.952 \\
+BBC         & 5.658 & 22.908 & 37.839 & 19.737 & 6.980 & 31.127 & 3.367 & \textbf{3.532} & \textbf{1.272} & 1.332 & 18.410 & 5.897 \\
+BBCSport    & 7.539 & 4.952 & 15.837 & 4.431 & 4.888 & 21.998 & 1.087 & \textbf{0.443} & 0.873 & 3.291 & 5.070 & 2.314 \\
+3Sources    & \textbf{0.104} & 0.084 & 5.263 & 1.307 & 3.959 & 5.623 & 0.147 & 0.408 & \textbf{0.160} & 0.920 & 0.320 & 0.433 \\
+Prokaryotic & 0.198 & 0.147 & 8.467 & 1.957 & 3.800 & 12.680 & 0.446 & \textbf{0.097} & 0.121 & 4.772 & 5.807 & 1.212 \\
+\bottomrule
+\end{tabular}}
+
+\end{table*}
+
+\begin{table*}[!htbp]
+\centering
+\caption{不同方法的时间复杂度}
+\label{tab:t8}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lcccccc}
+\toprule
+方法 & SDSNE-km & GMC & DiMSC & LiAGL-MC & LT-MSC & PLCMF \\
+\midrule
+时间 & $O(N^3T)$ & $O(N^2T)$ & $O(N^3T)$ & $O(N^3T)$ & $O(N^3T)$ & $O(NT)$ \\
+\midrule
+方法 & SDSNE-sc & LMSC & UDBGL & OMVFC & LICAG & AGLSR \\
+\midrule
+时间 & $O(N^3T)$ & $O(N^3T)$ & $O(NT)$ & $O(N^2T)$ & $O(N^2T)$ & $O(N^2T)$ \\
+\midrule
+方法 & \multicolumn{6}{c}{GHCL} \\
+\cmidrule(lr){2-7}
+时间 & \multicolumn{6}{c}{$O(N^2T)$} \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\noindent\textbf{5）参数敏感性：}对于 GHCL，四个主要参数 $\lambda_1$、$\lambda_2$、$k$ 与 $\lambda_3$ 用于平衡目标函数中的各项。由式~\eqref{eq:c28}可知，$\lambda_2$ 的值主要取决于最近邻数 $k$，而 $\lambda_3$ 固定为 0.1。我们展示了 $\lambda_1$ 与 $k$ 在 $\{0.001, 0.01, 0.1, 0.5, 1, 2, 5, 10, 50, 100\}$ 和 $\{5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15\}$ 大范围取值时 GHCL 在八个多视图数据集上的 ACC 值，如图~\ref{fig:f3}所示。随着参数值的变化，ACC 性能会波动，因此可得出结论：参数 $\lambda_1$ 与 $k$ 对提升聚类性能具有重要意义。我们还研究了所提出 GHCL 在不同估计秩下（表~\ref{tab:t9}）的敏感性，可以观察到，当估计秩 $R_1$、$R_2$、$R_3$ 设为 $(50,50,V)$ 时（$V$ 为视图数），我们的方法可获得较好性能。然而，由于聚类评估准则的有效性随不同数据特征分布而变化，我们所提出的 GHCL 无法保证某一确定参数值给出最优性能。选择合适的参数仍是我们工作的重点，因此分析参数敏感性十分必要。
+
+\begin{figure*}[!htbp]
+\centering
+\includegraphics[width=0.82\textwidth]{fig3.png}
+\caption{GHCL 在八个多视图数据集上 ACC 随参数 $\lambda_1$ 与 $k$ 的变化。}
+\label{fig:f3}
+\end{figure*}
+
+\begin{table}[!htbp]
+\centering
+\caption{不同秩下 GHCL 在 UCI 上的结果}
+\label{tab:t9}
+\resizebox{\linewidth}{!}{
+\begin{tabular}{ccccccc}
+\toprule
+$(R_1,R_2,R_3)$ & ACC & NMI & AR & F-score & Precision & Recall \\
+\midrule
+(50,50,$V$)   & \textbf{0.985} & \textbf{0.962} & \textbf{0.966} & \textbf{0.969} & \textbf{0.969} & \textbf{0.969} \\
+(50,100,$V$)  & 0.981 & 0.953 & 0.957 & 0.961 & 0.961 & 0.962 \\
+(100,50,$V$)  & 0.984 & 0.960 & 0.965 & 0.968 & 0.968 & 0.968 \\
+(100,100,$V$) & 0.398 & 0.955 & 0.958 & 0.962 & 0.962 & 0.963 \\
+\bottomrule
+\end{tabular}}
+
+\end{table}
+
+\noindent\textbf{6）收敛性分析：}
+\begin{theorem}
+求解式~\eqref{eq:c14}的优化过程能够自动降低停止准则 $\|\bX-\bX\bD-\bE\|_\infty$，直至收敛。
+\end{theorem}
+\noindent\textbf{证明：}我们初始设定阈值 $1\text{e}{-7}$，并在每次迭代中将该停止准则与阈值比较，判断是否达到收敛。$\qquad\blacksquare$
+
+以往的分析通常采用理论收敛分析来评估收敛性。然而，我们的方法涉及众多需要评估收敛的参数，采用理论收敛分析不可避免地会导致某个参数最优、进而造成聚类性能次优的结果。受\cite{ref42}启发，我们在八个基准数据集上提供经验收敛分析，以基于定理 1 确认 GHCL 的收敛性质，这既反映了实际收敛行为，又降低了计算复杂度。收敛函数如下：
+\begin{equation}
+\label{eq:c34}
+\fitmath{\|\bX-\bX\bD-\bE\|_\infty\leq 1\mathrm{e}{-7}}
+\tag{34}
+\end{equation}
+图~\ref{fig:f4}展示了八个数据集的收敛趋势，其中横轴表示迭代次数，纵轴表示相应的停止准则 $\|\bX-\bX\bD-\bE\|_\infty$。由图~\ref{fig:f4}可见，变量的误差值急剧下降至接近 0，随后趋于稳定。收敛性分析实验表明，所提出的 GHCL 能在有限次迭代内快速收敛。
+
+\begin{figure*}[!htbp]
+\centering
+\includegraphics[width=0.78\textwidth]{fig4.png}
+\caption{八个多视图数据集上的收敛曲线。}
+\label{fig:f4}
+\end{figure*}
+
+\section{结论}
+\label{sec:conclusion}
+
+本文提出了一种新的低秩张量多视图聚类方法 GHCL，可获得最优性能。所提出的 GHCL 将 Tucker 分解、$\ell_{2,1}$ 范数、共识图学习与自适应机制融合到一个统一框架中，共同学习干净的共识图以完成最终聚类任务。具体而言，我们采用 Tucker 分解捕获多视图数据的全局结构，同时对误差矩阵施加 $\ell_{2,1}$ 范数以降低噪声影响。同时，一致性图学习用于在干净的低维表示下获得共识图，自适应机制用于区分不同视图的重要性。所有约束均有助于获得纯净的亲和矩阵，从而实现更好的聚类。在十一个基准数据集上的大量实验验证，与其他竞争方法相比，所提出的 GHCL 能够获得优化后的性能。尽管我们的方法取得了改进，但高计算复杂度仍是 GHCL 及其他研究者面临的重大挑战。近年来，一些学者提出了二部图方法，通过在样本与锚点之间建立连接来降低计算复杂度。因此，在未来工作中，我们计划探索张量化二部图方法，以结合二者的优势。
+
+\bibliographystyle{IEEEtran}
+\begin{thebibliography}{99}
+\bibitem{ref1} W. Liu, L. Liu, Y. Zhang, H. Wang, and L. Feng, ``Adaptive multi-view multiple-means clustering via subspace reconstruction,'' \emph{Eng. Appl. Artif. Intell.}, vol. 114, 2022, Art. no. 104986.
+\bibitem{ref2} F. Cao, Q. Chen, and H. Ye, ``A new strategy of graph structure attack: Multi-view perturbation candidate edge learning,'' \emph{IEEE Trans. Netw. Sci. Eng.}, vol. 11, no. 5, pp. 4158--4168, Sep./Oct. 2024.
+\bibitem{ref3} W. Liu, L. Liu, Y. Zhang, and L. Feng, ``Enhanced tensor multi-view clustering via dual constraints,'' \emph{Eng. Appl. Artif. Intell.}, vol. 123, 2023, Art. no. 106209.
+\bibitem{ref4} R. Lin, S. Du, S. Wang, and W. Guo, ``Multi-channel augmented graph embedding convolutional network for multi-view clustering,'' \emph{IEEE Trans. Netw. Sci. Eng.}, vol. 10, no. 4, pp. 2239--2249, Jul./Aug. 2023.
+\bibitem{ref5} H. Wang, J. Peng, G. Jiang, F. Xu, and X. Fu, ``Discriminative feature and dictionary learning with part-aware model for vehicle re-identification,'' \emph{Neurocomputing}, vol. 438, no. 12, pp. 55--62, 2021.
+\bibitem{ref6} D. Liu \emph{et al.}, ``Jacobian norm with selective input gradient regularization for interpretable adversarial defense,'' \emph{Pattern Recognit.}, vol. 145, 2024, Art. no. 109902.
+\bibitem{ref7} L. Y. Wu \emph{et al.}, ``Learning resolution-adaptive representations for cross-resolution person re-identification,'' \emph{IEEE Trans. Image Process.}, vol. 32, pp. 4800--4811, 2023.
+\bibitem{ref8} F. Nie, H. Wang, C. Deng, X. Gao, X. Li, and H. Huang, ``New $\ell_1$-Norm relaxations and optimizations for graph clustering,'' in \emph{Proc. AAAI Conf. Artif. Intell.}, 2016, pp. 1962--1968.
+\bibitem{ref9} H. Wang, Y. Yang, and B. Liu, ``GMC: Graph-based multi-view clustering,'' \emph{IEEE Trans. Knowl. Data Eng.}, vol. 32, no. 6, pp. 1116--1129, Jun. 2020.
+\bibitem{ref10} C. Tang \emph{et al.}, ``Learning a joint affinity graph for multiview subspace clustering,'' \emph{IEEE Trans. Multimedia}, vol. 21, pp. 1724--1736, 2019.
+\bibitem{ref11} J. Wang, F. Tian, H. Yu, C. H. Liu, K. Zhan, and X. Wang, ``Diverse non-negative matrix factorization for multiview data representation,'' \emph{IEEE Trans. Cybern.}, vol. 48, no. 9, pp. 2620--2632, Sep. 2018.
+\bibitem{ref12} P. Zhang \emph{et al.}, ``Consensus one-step multi-view subspace clustering,'' \emph{IEEE Trans. Knowl. Data Eng.}, vol. 34, no. 10, pp. 4676--4689, Oct. 2020.
+\bibitem{ref13} S. Kanaan-Izquierdo, A. Ziyatdinov, and A. Perera-Lluna, ``Multiview and multifeature spectral clustering using common eigenvectors,'' \emph{Pattern Recognit. Lett.}, vol. 102, pp. 30--36, 2018.
+\bibitem{ref14} K. Luong, T. Balasubramaniam, and R. Nayak, ``A novel technique of using coupled matrix and greedy coordinate descent for multi-view data representation,'' in \emph{Proc. Int. Conf. Web Inf. Syst. Eng.}, 2018, pp. 285--300.
+\bibitem{ref15} X. Liu, P. Song, C. Sheng, and W. Zhang, ``Robust multi-view non-negative matrix factorization for clustering,'' \emph{Digit. Signal Process.}, vol. 123, 2022, Art. no. 103447.
+\bibitem{ref16} G. Jiang, J. Peng, H. Wang, Z. Mi, and X. Fu, ``Tensorial multi-view clustering via low-rank constrained high-order graph learning,'' \emph{IEEE Trans. Circuits, Syst. Video Technol.}, vol. 32, no. 8, pp. 5307--5318, Aug. 2022.
+\bibitem{ref17} C. Zhang, H. Fu, S. Liu, G. Liu, and X. Cao, ``Low-rank tensor constrained multiview subspace clustering,'' in \emph{Proc. IEEE Int. Conf. Comput. Vis.}, 2015, pp. 1582--1590.
+\bibitem{ref18} Y. Xie, D. Tao, W. Zhang, Y. Liu, L. Zhang, and Y. Qu, ``On unifying multi-view self-representations for clustering by tensor multi-rank minimization,'' \emph{Int. J. Comput. Vis.}, vol. 126, no. 11, pp. 1157--1179, 2018.
+\bibitem{ref19} J. Wu, Z. Lin, and H. Zha, ``Essential tensor learning for multi-view spectral clustering,'' \emph{IEEE Trans. Image Process.}, vol. 28, no. 12, pp. 5910--5922, Dec. 2019.
+\bibitem{ref20} Y. Chen, X. Xiao, C. Peng, G. Lu, and Y. Zhou, ``Low-rank tensor graph learning for multi-view subspace clustering,'' \emph{IEEE Trans. Circuits, Syst. Video Technol.}, vol. 32, no. 1, pp. 92--104, Jan. 2022.
+\bibitem{ref21} M.-S. Chen, C.-D. Wang, and J.-H. Lai, ``Low-rank tensor based proximity learning for multi-view clustering,'' \emph{IEEE Trans. Knowl. Data Eng.}, vol. 35, no. 5, pp. 5076--5090, May 2023.
+\bibitem{ref22} Z. Wang, Q. Lin, Y. Ma, and X. Ma, ``Local high-order graph learning for multi-view clustering,'' \emph{IEEE Trans. Big Data}, 2024, early access, Jul. 25, 2024, doi: 10.1109/TBDATA.2024.3433525.
+\bibitem{ref23} K. Berahmand, Y. Li, and Y. Xu, ``A deep semi-supervised community detection based on point-wise mutual information,'' \emph{IEEE Trans. Computat. Social Syst.}, vol. 11, no. 3, pp. 3444--3456, Jun. 2024.
+\bibitem{ref24} K. Berahmand, S. Bahadori, M. N. Abadeh, Y. Li, and Y. Xu, ``SDAC-DA: Semi-supervised deep attributed clustering using dual autoencoder,'' \emph{IEEE Trans. Knowl. Data Eng.}, vol. 36, no. 11, pp. 6989--7002, Nov. 2024.
+\bibitem{ref25} M. Yin, J. Gao, and Z. Lin, ``Laplacian regularized low-rank representation and its applications,'' \emph{IEEE Trans. Pattern Anal. Mach. Intell.}, vol. 38, no. 3, pp. 504--517, Mar. 2016.
+\bibitem{ref26} F. Nie, G. Cai, J. Li, and X. Li, ``Auto-weighted multi-view learning for image clustering and semi-supervised classification,'' \emph{IEEE Trans. Image Process.}, vol. 27, no. 3, pp. 1501--1511, Mar. 2018.
+\bibitem{ref27} F. Nie, J. Li, and X. Li, ``Self-weighted multiview clustering with multiple graphs,'' in \emph{Proc. 26th Int. Joint Conf. Artif. Intell.}, 2017, pp. 2564--2570.
+\bibitem{ref28} T. Kolda, ``Tensor decompositions and applications,'' \emph{SIAM Rev.}, vol. 51, pp. 455--500, 2009.
+\bibitem{ref29} X. Peng, Z. Yu, H. Tang, and Z. Yi, ``Constructing the $\ell_2$-graph for robust subspace learning and subspace clustering,'' \emph{IEEE Trans. Cybern.}, vol. 47, no. 4, pp. 1053--1066, Apr. 2017.
+\bibitem{ref30} Z. Kang, H. Pan, S. Hoi, and Z. Xu, ``Robust graph learning from noisy data,'' \emph{IEEE Trans. Cybern.}, no. 5, pp. 1833--1843, May 2020.
+\bibitem{ref31} C. Zhang \emph{et al.}, ``Generalized latent multi-view subspace clustering,'' \emph{IEEE Trans. Pattern Anal. Mach. Intell.}, vol. 42, no. 1, pp. 86--99, Jan. 2020.
+\bibitem{ref32} D. Wang, S. Han, Q. Wang, L. He, Y. Tian, and X. Gao, ``Pseudo-label guided collective matrix factorization for multiview clustering,'' \emph{IEEE Trans. Cybern.}, vol. 52, no. 9, pp. 8681--8691, Sep. 2022.
+\bibitem{ref33} X. Zou, C. Tang, X. Zheng, K. Sun, W. Zhang, and D. Ding, ``Inclusivity induced adaptive graph learning for multi-view clustering,'' \emph{Knowl.-Based Syst.}, vol. 267, 2023, Art. no. 110424.
+\bibitem{ref34} S.-G. Fang, D. Huang, X.-S. Cai, C.-D. Wang, C. He, and Y. Tang, ``Efficient multi-view clustering via unified and discrete bipartite graph learning,'' \emph{IEEE Trans. Neural Netw. Learn. Syst.}, vol. 35, no. 8, pp. 11436--11447, Aug. 2024.
+\bibitem{ref35} C. Tang, M. Wang, and K. Sun, ``One-step multiview clustering via adaptive graph learning and spectral rotation,'' \emph{IEEE Trans. Neural Netw. Learn. Syst.}, 2024, early access, Apr. 10, 2024, doi: 10.1109/TNNLS.2024.3381223.
+\bibitem{ref36} C. Zhang, L. Chen, Z. Shi, and W. Ding, ``Latent information-guided one-step multi-view fuzzy clustering based on cross-view anchor graph,'' \emph{Inf. Fusion}, vol. 102, 2024, Art. no. 102025.
+\bibitem{ref37} C. Zhang, H. Fu, S. Liu, G. Liu, and X. Cao, ``Low-rank tensor constrained multiview subspace clustering,'' in \emph{Proc. IEEE Int. Conf. Comput. Vis.}, 2015, pp. 1582--1590.
+\bibitem{ref38} C. Liu, Z. Liao, Y. Ma, and K. Zhan, ``Stationary diffusion state neural estimation for multiview clustering,'' in \emph{Proc. AAAI Conf. Artif. Intell.}, vol. 36, no. 7, 2022, pp. 7542--7549.
+\bibitem{ref39} C.-D. Wang, J.-H. Lai, and P. S. Yu, ``Multi-view clustering based on belief propagation,'' \emph{IEEE Trans. Knowl. Data Eng.}, vol. 28, no. 4, pp. 1007--1021, Apr. 2016.
+\bibitem{ref40} A. P. Dempster, N. M. Laird, and D. B. Rubin, ``Maximum likelihood from incomplete data via the EM algorithm,'' \emph{J. Roy. Stat. Soc.: Ser. B.}, vol. 39, no. 1, pp. 1--22, 1977.
+\bibitem{ref41} R. Xu and D. Wunsch II, ``Survey of clustering algorithms,'' \emph{IEEE Trans. Neural Netw.}, vol. 16, no. 3, pp. 645--678, May 2005.
+\bibitem{ref42} Z. Huang \emph{et al.}, ``Fast multi-view clustering via the bergman divergence and matrix factorization,'' \emph{IEEE Trans. Circuits Syst. Video Technol.}, vol. 33, no. 2, pp. 568--581, Feb. 2023.
+\end{thebibliography}
+
+\section*{作者简介}
+Wenzhe Liu 于 2023 年在中国大连理工大学计算机科学与技术学院获得博士学位。现为湖州大学讲师，浙江湖州。研究兴趣包括多视图聚类、机器学习与深度学习。
+
+Jiongcheng Zhu 于 2023 年在长春师范大学获得工学学士学位。目前正在湖州大学攻读硕士学位，浙江湖州。研究兴趣包括深度学习、多视图聚类与不完整多视图学习。
+
+Huibing Wang（IEEE 会员）于 2018 年在中国大连理工大学计算机科学与技术学院获得博士学位。2016 至 2017 年间为澳大利亚阿德莱德大学访问学者。现为中国大连海事大学副教授，辽宁大连。已在知名期刊或会议发表及合著论文 40 余篇。研究兴趣包括计算机视觉与机器学习。
+
+Yong Zhang 在中國大连理工大学计算机科学与技术学院获得博士学位。现为湖州大学教授，浙江湖州。研究兴趣包括数据挖掘与机器学习。
+
+\end{document}

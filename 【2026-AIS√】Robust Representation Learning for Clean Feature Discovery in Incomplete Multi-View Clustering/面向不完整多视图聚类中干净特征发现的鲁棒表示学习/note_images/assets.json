@@ -1,0 +1,113 @@
+{
+  "source_pdf": "Robust Representation Learning for Clean Feature Discovery in Incomplete.pdf",
+  "source_sha256": "ad84ef9482fe3c58bfb1d17af2155bd850430b5bd0465a8371b6541e83650bca",
+  "coordinate_system": "displayed-page PDF points, one-based page numbers",
+  "scale": 3.0,
+  "assets": [
+    {
+      "file": "table2.png",
+      "page": 8,
+      "bbox": [
+        42,
+        30,
+        292,
+        165
+      ],
+      "label": "TABLE 2",
+      "description": "五个多视图数据集描述（原文第8页）",
+      "width": 750,
+      "height": 405,
+      "sha256": "24e5b55fb7497f3cff5c21a37ca5e87dfac8e29527c2eb748a1b18034f2226a4"
+    },
+    {
+      "file": "table3.png",
+      "page": 8,
+      "bbox": [
+        42,
+        294,
+        545,
+        736
+      ],
+      "label": "TABLE 3",
+      "description": "BDGP 不同配对比例聚类结果（原文第8页，跨栏整页宽）",
+      "width": 1509,
+      "height": 1326,
+      "sha256": "562069438081cdb303a34bd95eb9eaf589c5529ad1549fd2b8ddde00a5f2db27"
+    },
+    {
+      "file": "table4.png",
+      "page": 9,
+      "bbox": [
+        42,
+        294,
+        545,
+        736
+      ],
+      "label": "TABLE 4",
+      "description": "ProteinFold 不同配对比例聚类结果（原文第9页，跨栏整页宽）",
+      "width": 1509,
+      "height": 1326,
+      "sha256": "ef03905336afe3be897060fb20e359cbf975db81d1cc6b56b389053125afe1c9"
+    },
+    {
+      "file": "table5.png",
+      "page": 10,
+      "bbox": [
+        42,
+        294,
+        545,
+        736
+      ],
+      "label": "TABLE 5",
+      "description": "ORL 不同配对比例聚类结果（原文第10页，跨栏整页宽）",
+      "width": 1509,
+      "height": 1326,
+      "sha256": "85b2721aec6c63c765f4c0c5d101a2718d2d080a7284116725d46c4d9eaf1c63"
+    },
+    {
+      "file": "table6.png",
+      "page": 11,
+      "bbox": [
+        42,
+        294,
+        545,
+        736
+      ],
+      "label": "TABLE 6",
+      "description": "BBCSport 不同缺失率聚类结果（原文第11页，跨栏整页宽）",
+      "width": 1509,
+      "height": 1326,
+      "sha256": "f9beb061223ed485531f41e1c0971d552409114dac0da39b5b6ed7761035357a"
+    },
+    {
+      "file": "table7.png",
+      "page": 12,
+      "bbox": [
+        42,
+        30,
+        545,
+        472
+      ],
+      "label": "TABLE 7",
+      "description": "MSRCV1 不同缺失率聚类结果（原文第12页，跨栏整页宽）",
+      "width": 1509,
+      "height": 1326,
+      "sha256": "8961d961e3bf2853358316170026bc9902b2008a44d469a0a150658ae002cc9f"
+    },
+    {
+      "file": "table8.png",
+      "page": 15,
+      "bbox": [
+        42,
+        565,
+        545,
+        735
+      ],
+      "label": "TABLE 8",
+      "description": "RIMVC 消融实验（原文第15页，跨栏整页宽）",
+      "width": 1509,
+      "height": 510,
+      "sha256": "1eb9ceaab0b6d6ddcf844cb7e6e230d7b37f9dae65b467bb69b863a69fd25d05"
+    }
+  ]
+}

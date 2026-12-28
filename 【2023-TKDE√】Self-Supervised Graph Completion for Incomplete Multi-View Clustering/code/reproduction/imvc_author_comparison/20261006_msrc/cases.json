@@ -1,0 +1,52 @@
+[
+  {
+    "case": 0,
+    "missing_ratio": 0.0,
+    "mask_seed": 0
+  },
+  {
+    "case": 1,
+    "missing_ratio": 0.1,
+    "mask_seed": 0
+  },
+  {
+    "case": 2,
+    "missing_ratio": 0.1,
+    "mask_seed": 1
+  },
+  {
+    "case": 3,
+    "missing_ratio": 0.1,
+    "mask_seed": 2
+  },
+  {
+    "case": 4,
+    "missing_ratio": 0.3,
+    "mask_seed": 0
+  },
+  {
+    "case": 5,
+    "missing_ratio": 0.3,
+    "mask_seed": 1
+  },
+  {
+    "case": 6,
+    "missing_ratio": 0.3,
+    "mask_seed": 2
+  },
+  {
+    "case": 7,
+    "missing_ratio": 0.5,
+    "mask_seed": 0
+  },
+  {
+    "case": 8,
+    "missing_ratio": 0.5,
+    "mask_seed": 1
+  },
+  {
+    "case": 9,
+    "missing_ratio": 0.5,
+    "mask_seed": 2
+  }
+]

@@ -1,0 +1,114 @@
+{
+  "assets": [
+    {
+      "file": "table3.png",
+      "page": 8,
+      "bbox": [
+        34,
+        60,
+        542,
+        165
+      ],
+      "span": "full"
+    },
+    {
+      "file": "table4.png",
+      "page": 10,
+      "bbox": [
+        34,
+        60,
+        542,
+        402
+      ],
+      "span": "full"
+    },
+    {
+      "file": "table5.png",
+      "page": 10,
+      "bbox": [
+        34,
+        405,
+        542,
+        650
+      ],
+      "span": "full"
+    },
+    {
+      "file": "table6.png",
+      "page": 11,
+      "bbox": [
+        34,
+        60,
+        542,
+        228
+      ],
+      "span": "full"
+    },
+    {
+      "file": "table7.png",
+      "page": 11,
+      "bbox": [
+        34,
+        228,
+        542,
+        348
+      ],
+      "span": "full"
+    },
+    {
+      "file": "fig3.png",
+      "page": 11,
+      "bbox": [
+        34,
+        400,
+        542,
+        546
+      ],
+      "span": "full"
+    },
+    {
+      "file": "fig4.png",
+      "page": 12,
+      "bbox": [
+        40,
+        60,
+        532,
+        263
+      ],
+      "span": "full"
+    },
+    {
+      "file": "table2.png",
+      "page": 7,
+      "bbox": [
+        36,
+        60,
+        280,
+        205
+      ],
+      "span": "left"
+    },
+    {
+      "file": "fig5.png",
+      "page": 12,
+      "bbox": [
+        295,
+        60,
+        540,
+        258
+      ],
+      "span": "right"
+    },
+    {
+      "file": "fig6.png",
+      "page": 13,
+      "bbox": [
+        36,
+        60,
+        280,
+        290
+      ],
+      "span": "left"
+    }
+  ]
+}

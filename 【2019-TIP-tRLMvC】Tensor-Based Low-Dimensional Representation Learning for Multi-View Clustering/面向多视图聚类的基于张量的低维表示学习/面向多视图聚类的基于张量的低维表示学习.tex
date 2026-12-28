@@ -1,0 +1,356 @@
+\documentclass[UTF8,twocolumn]{ctexart}
+\usepackage{amsmath,amssymb,amsfonts,amsthm,mathtools}
+\usepackage{graphicx,hyperref,booktabs,geometry,array,multirow,float}
+\usepackage{algorithm,algpseudocode,adjustbox}
+\usepackage[section]{placeins}
+\geometry{a4paper,margin=2.5cm}
+\hypersetup{unicode=true,hidelinks}
+\setlength{\columnsep}{0.7cm}
+\setlength{\emergencystretch}{2em}
+\raggedbottom
+\makeatletter
+\setlength{\@fptop}{0pt}
+\setlength{\@fpsep}{12pt}
+\setlength{\@fpbot}{0pt plus 1fil}
+\setlength{\@dblfptop}{0pt}
+\setlength{\@dblfpsep}{12pt}
+\setlength{\@dblfpbot}{0pt plus 1fil}
+\makeatother
+
+\floatname{algorithm}{算法}
+\algrenewcommand\algorithmicrequire{\textbf{输入：}}
+\algrenewcommand\algorithmicensure{\textbf{输出：}}
+\newcommand{\Eq}[2]{\begin{equation}\begin{adjustbox}{max width=0.92\columnwidth}$\displaystyle #2$\end{adjustbox}\tag{#1}\end{equation}}
+\newcommand{\Fig}[3]{\begin{figure}[H]\centering\includegraphics[width=\linewidth]{assets/#1.png}\caption{#2}\label{#3}\end{figure}}
+\newcommand{\WideFig}[3]{\begin{figure*}[t]\centering\includegraphics[width=\textwidth,height=0.68\textheight,keepaspectratio]{assets/#1.png}\caption{#2}\label{#3}\end{figure*}}
+\newcommand{\Tab}[3]{\begin{table*}[t]\centering\caption{#2}\includegraphics[width=\textwidth,height=0.68\textheight,keepaspectratio]{assets/#1.png}\label{#3}\end{table*}}
+\title{面向多视图聚类的基于张量的低维表示学习}
+\author{Miaomiao Cheng \quad Liping Jing \quad Michael K. Ng}
+\date{}
+\begin{document}
+\maketitle
+\begin{abstract}
+随着数据采集技术的发展，多视图聚类成为提升聚类性能的新兴研究方向。本文表明，利用多视图信息可以提供丰富而全面的描述。其中一个核心问题是如何在分析中充分表示多视图数据。本文提出一种用于多视图聚类的基于张量的表示学习方法（tRLMvC），将异构、高维的多视图特征空间统一到低维共享潜在特征空间，从而提升多视图聚类性能。为充分捕获丰富的多视图信息，tRLMvC 将多视图数据表示为三阶张量，通过 $t$ 积将每个张量数据点表达为所有数据点的稀疏 $t$ 线性组合，并利用重构系数构建自表达张量。对自表达张量进行 Tucker 分解，即可获得共享潜在特征空间中的低维多视图数据表示。这两个部分迭代执行，增强自表达张量学习与其分解之间的相互作用，从而有效生成适用于聚类的新表示。我们在八个多视图数据集上开展大量实验，并将所提模型与先进方法比较。实验结果表明，在多种评价指标上，tRLMvC 均优于基线方法。
+\end{abstract}
+\noindent\textbf{关键词：}多视图聚类，表示学习，三阶张量分析，张量分解。
+
+\section{引言}
+随着先进信息技术的发展，在现实应用中，一个对象通常可以从多个视图获得充分描述。不同视图可以是从同一来源提取的不同信息。例如，图像可由颜色、边缘、纹理等描述；网页可由页面文本及指向该网页的超链接表示。视图也可以是多种测量模态，例如同步记录的图像、标注标签，或不同语言的文本。同一组对象在不同视图中具有不同的表示特征空间。换言之，每个视图生成同一对象的一种描述，而不同视图的描述通常刻画对象不同且不完整的信息。多视图数据是改善聚类、分类、检索等数据分析性能的常用资源 [1]。本文主要关注聚类任务中的多视图表示学习。由于缺乏监督信息引导学习，这是一项具有挑战性的任务。
+
+同时分析所有视图并学习更好的表示十分困难，尤其当多视图数据具有异构、高维、不完整或含噪等特点时。正如 Xu 等 [2] 指出，多视图学习方法应充分利用一致性原则和互补性原则，以确保成功。一致性原则旨在最大化多个不同视图之间的一致程度。典型实现策略是子空间学习，获得多个视图共享的潜在子空间 [3]。互补性原则指出，每个视图可能包含其他视图不具备的知识。然而，难以确定每个视图应使用哪些信息以及使用多少信息。以图像—文本异构数据为例，在文本—图像聚类中，文本视图通常起主导作用，因为文本特征比视觉特征包含更多语义信息 [4]。因此，增强文本视图的贡献并减弱图像视图的贡献是合理的。本文旨在设计新框架，在多视图表示学习中融合不同视图的不同贡献。
+
+我们的工作受基于张量的自表示学习 [5] 启发。该方法将原始多视图数据建模为张量，并利用基于循环卷积运算的 $t$ 积，有效挖掘全部视图之间的高阶结构信息。尽管聚类表现良好，文献 [5] 在两个独立阶段执行自表达张量学习和统一/共识表示学习，未考虑这两个流水线步骤高度相互依赖的事实。通过展开自表达张量获得统一表示，会造成重要信息丢失和性能下降。此外，其多视图表示未考虑各视图的相对重要性。
+
+相比之下，我们的方法在利用视图差异的同时，联合学习自表达张量与统一表示。其依据是：Tucker 分解是寻找张量最佳秩 $(R_1,R_2,\ldots,R_n)$ 近似的基本工具，各模态的秩可以不同。对自表达张量进行 Tucker 分解，可以揭示多视图潜在的低秩结构，而低秩近似自表达张量有助于为优化问题寻找非平凡解。同时，可以获得统一表示和各视图的重要性。据我们所知，本工作首次借助张量分析，同时利用一致性与互补性原则，为聚类任务学习多视图表示。
+
+本文提出新型多视图聚类张量表示学习模型 tRLMvC，框架见图 1。模型包含两个部分：多视图数据自表达张量学习（图 1 左侧虚线框），以及利用 Tucker 分解对自表达张量进行分解（中间实线框）。两部分迭代执行，增强自表达张量与其分解之间的相互作用。tRLMvC 的最终输出（图 1 右侧）可以作为传统单视图聚类算法（如 $k$-means）的输入，产生多视图聚类结果。同时，可通过比较所有视图特定的自表达矩阵确定各视图的重要性。需要强调，我们的贡献并非简单组合 [5]、[6] 和 [7]：tRLMvC 仔细考虑了自表达张量的复杂结构，从而揭示数据的潜在结构。
+\WideFig{fig1}{多视图聚类张量表示学习（tRLMvC）框架。$\mathcal X$ 为多视图数据张量，$\mathcal Z$ 为自表达张量，$\{U,V,W\}$ 通过对 $\mathcal Z$ 进行 Tucker 分解得到。$W$ 表示各视图贡献；$U\in\mathbb R^{n\times k_1}$ 和 $V\in\mathbb R^{n\times k_2}$ 从两个方面给出潜在空间中的多视图数据表示；$H=[U\ V]$ 为最终低维表示。原图注将 $W$ 的尺寸写为 $1\times m$，正文则采用 $m\times1$。}{fig:1}
+所提方法的主要优点如下：（i）将整个数据集视为张量，充分挖掘多视图信息；（ii）将多视图数据表达为稀疏 $t$ 线性组合，无缝捕获视图及对象之间的高阶相关性，重构系数可用于构建自表达张量；（iii）适当地融合多视图信息，确定每个视图的重要性，并学习对象的低维统一表示；（iv）通过交替优化高效求解 tRLMvC 模型。真实数据集上的实验结果表明，与先进多视图聚类方法相比，tRLMvC 具有优越性。
+
+本文其余部分安排如下：第 2 节介绍相关工作；第 3、4 节分别给出模型和优化方法；第 5 节在真实多视图数据上开展系列实验，验证 tRLMvC 性能；第 6 节总结全文。
+\section{相关工作}
+文献中已经提出许多多视图数据表示学习方法，可大致分为两组，如图 2 所示。
+\Fig{fig2}{多视图表示学习（MRL）示意。给定具有多个视图的对象 $i$（a），MRL 利用多视图信息（b），学习该对象的新表示（c）。}{fig:2}
+第一类方法利用基于图的学习技术。由对象构成公共特征空间，每个对象对应一个特征。对应优化问题涉及原始数据与公共特征空间之间的距离，以及通过保留视图间相关性获得的公共特征空间平滑性。
+
+为刻画视图间的一致性和互补性信息，Nie 等 [8]、[9] 假设全部视图共享公共近邻图，其中图矩阵的条目根据所有视图中相应对象的相似性计算。但这种近邻方法只关注局部流形结构，忽略数据潜在的全局结构。Zhang 等 [10] 引入自表示学习技术，捕获全局结构，并获得基于图的多视图表示。Cao 等 [11] 提出结合局部和全局结构的模型，同时引入 Hilbert--Schmidt 独立性准则，显式挖掘不同视图间的互补信息。近期，Gao 等 [12]、Wang 等 [13] 和 Li 等 [14] 将自表示学习与对象簇结构识别合并，以对不完善的相似性度量去噪，并进一步提升最终聚类性能。这些方法本质上假设不同视图的数据彼此独立，例如将各视图数据视为不同矩阵，导致无法充分考虑视图间关系，往往只能保留成对相关性 [11]。然而，视图间与对象间一样，总存在高阶相关性 [1]、[6]。
+
+为利用高阶相关性，可以引入张量，学习多视图数据的图表示。Xie 等 [15] 将全部视图的相似度矩阵视为张量，每个相似度矩阵为一个切片，通过张量奇异值分解（t-SVD）发现潜在模式。另一方面，文献 [5] 将多视图数据建模为三维数组（即张量），利用亲和张量（或自表达张量）表示对象之间的相似性，并对该张量施加稀疏和低秩约束，以寻找更准确的表示。
+
+上述图表示在实际应用中表现良好，但需要处理 $n\times n$ 表示矩阵。对象数 $n$ 很大时，计算与存储成本十分高，因此更适宜为多视图学习确定低维表示。
+
+Chaudhuri 等 [3] 利用典型相关分析（CCA），使低维表示在任意两个视图间最大相关。然而，实际数据通常具有复杂结构，难以通过单一特征捕获 [16]。弥补这一不足的方法之一是核 CCA [17]，其他可行方案则利用矩阵分解。Kumar 等 [18] 采用每个视图图拉普拉斯矩阵的前 $d$ 个特征向量，并通过协同正则化方案，使表示在全部视图间保持一致。这有助于编码视图间成对相关性，但构建图拉普拉斯矩阵耗时。随后，Liu 等 [19] 对每个视图的数据矩阵应用非负矩阵分解，从全部因子矩阵构造共识低维表示。然而，这些方法只关注不同视图原始特征之间的关系，即仅考虑低层关系，无法捕获中层或高层关系。
+
+Ngiam 等 [20] 利用深度自编码器网络结构挖掘中层相关性，形成新的公共表示，其中各视图的变换因子由神经网络参数组成。模型的直观思想是两个视图共享公共隐藏层，以有效刻画多视图一致性，而各视图的重构网络相互独立。Andrew 等 [21] 随后提出 CCA 的深度扩展（DCCA），通过最大化提取的中层表示之间的典型相关性，为每个视图挖掘新表示。这一策略有助于利用视图间互补信息。近期，Wang 等 [22] 融合深度自编码器与 DCCA，设计新表示学习模型，由两个自编码器学习两个瓶颈表示，并最大化其典型相关性。这些深度网络方法局限于双视图分析。Zhao 等 [23] 通过半非负矩阵分解构建深层结构，为多视图数据寻找公共表示，能够最大化视图间互信息。
+
+尽管上述方法在双视图或多视图表示学习中取得良好结果，但它们假设各视图对确定数据隐藏结构具有相同贡献，这在现实中可能不成立。Liu 等 [24] 利用张量分析自动确定不同视图的重要性，但其相似性张量包含的是预先独立构造的各视图相似度矩阵。
+
+\section{基于张量的表示学习}
+\subsection{预备知识}
+三阶张量是由三个索引 $(i,j,k)$ 定位的数组，是矩阵的推广。粗体花体字母表示张量，如 $\mathcal X$；粗体大写字母表示矩阵，如 $X$；粗体小写字母表示向量，如 $x$；小写字母表示条目，如 $x_{ij}$。采用如下记号：$X_i=\mathcal X(i,:,:)$ 为第 $i$ 个水平切片，$\mathcal X(:,j,:)$ 为第 $j$ 个侧面切片，$X^{(k)}=\mathcal X(:,:,k)$ 为第 $k$ 个正面切片。固定前两个索引、改变第三个索引得到管状纤维，例如 $\mathcal X(i,j,:)$ 为第 $(i,j)$ 个管。$X_{(p)}$ 是沿模 $p$ 的展开矩阵。矩阵 Frobenius 范数定义为 $\|X\|_F^2=\sum_{i,j}|x_{ij}|^2$。张量 Frobenius 范数和 $\mathrm{FF1}$ 范数分别定义为
+\[\begin{aligned}\|\mathcal X\|_F^2&=\sum_{i,j,k}\mathcal X(i,j,k)^2,\\\|\mathcal X\|_{\mathrm{FF1}}&=\sum_i\|\mathcal X(i,:,:)\|_F.\end{aligned}\]
+给定 $m$ 个视图中的 $n$ 个数据对象，每个对象 $x$ 在第 $v$ 个视图中由 $d^{(v)}$ 个特征表示，目标是寻找公共低维特征空间，捕获多视图信息并重新表示该对象，记为 $\widetilde x$。为挖掘视图与对象间相关性，我们提出用于多视图聚类的张量多视图表示学习模型 tRLMvC。模型由基于数据张量的多视图自表示学习（图 1 左侧虚线框）和从自表达张量中学习低维表示（中间实线框）组成。两部分迭代执行并相互依赖，直至模型达到最优状态。形成新表示后，可采用传统聚类技术，将 $n$ 个多视图对象有效划分为 $c$ 个簇。关键符号见表 1。
+\begin{table}[htbp]\centering\caption{本文符号说明}\small
+\begin{tabular}{lp{0.63\columnwidth}}\toprule
+符号 & 含义\\\midrule
+$\mathcal X$ & 尺寸为 $D\times n\times m$ 的输入数据张量\\
+$\mathcal Z$ & 尺寸为 $n\times n\times m$ 的自表达张量\\
+$\mathcal B$ & Tucker 分解得到的低维核心表示\\
+$U$ & 沿模 1 的低维表示\\
+$V$ & 沿模 2 的低维表示\\
+$k$ & $\mathcal Z$ 的 Tucker 分解核心张量的尺寸参数\\
+$W$ & $\mathcal Z$ 的 Tucker 分解得到的视图权重向量\\
+$H$ & 拼接 $U$ 和 $V$ 得到的新低维表示\\\bottomrule
+\end{tabular}\end{table}
+\subsection{自表达张量学习}
+为捕获多个视图间的一致性与互补性信息，可用张量建模多视图数据 [5]。本文用三阶张量表示多视图数据和自表达信息。具体而言，每个对象由 $D\times m$ 矩阵表示，其中 $D=\sum_{v=1}^md^{(v)}$，对角块对应各视图，即对象矩阵第 $v$ 列由相应第 $v$ 个视图的特征组成。这种表示在尊重每个视图数据的同时，能够统一不同视图。通过扭转操作，第 $i$ 个多视图对象转为 $D\times1\times m$ 三阶张量。然后沿第二模收集全部对象张量，得到 $\mathcal X\in\mathbb R^{D\times n\times m}$，其中 $\mathcal X(:,i,:)$ 表示包含全部视图信息的第 $i$ 个对象，如图 1 左侧所示。这种数据结构有助于充分挖掘多视图信息。
+
+为捕获多视图数据潜在的全局结构和高阶相关性，自表示学习阶段采用张量数据自表示学习思想 [5]、[6]，这是单视图矩阵数据自表示学习 [25] 的扩展，可写为
+\Eq{1}{\min_{\mathcal Z}L_1(\mathcal Z\mid\mathcal X)=\min_{\mathcal Z}\|\mathcal X-\mathcal X*\mathcal Z\|_F^2+\alpha\|\mathcal Z\|_{\mathrm{FF1}}.}
+其中，$\mathcal Z\in\mathbb R^{n\times n\times m}$ 为自表达张量，表示多视图中对象间相关性。$\mathcal X*\mathcal Z$ 为两个三阶张量的 $t$ 积 [26]，计算方式为
+\Eq{2}{\mathcal X*\mathcal Z=\operatorname{fold}\bigl(\operatorname{bcirc}(\mathcal X)\cdot\operatorname{bvec}(\mathcal Z)\bigr).}
+这里，$\operatorname{bcirc}(\mathcal X)$ 是由 $\mathcal X$ 的 $m$ 个正面切片形成的块循环矩阵：
+\[\begin{adjustbox}{max width=\columnwidth}$\displaystyle\operatorname{bcirc}(\mathcal X)=\begin{bmatrix}X^{(1)}&X^{(m)}&X^{(m-1)}&\cdots&X^{(2)}\\X^{(2)}&X^{(1)}&X^{(m)}&\cdots&X^{(3)}\\\vdots&\vdots&\vdots&\ddots&\vdots\\X^{(m)}&X^{(m-1)}&X^{(m-2)}&\cdots&X^{(1)}\end{bmatrix}.$\end{adjustbox}\]
+$\operatorname{bvec}(\mathcal Z)$ 沿正面切片对 $\mathcal Z$ 进行向量化，即
+\[\operatorname{bvec}(\mathcal Z)=\begin{bmatrix}Z^{(1)}\\Z^{(2)}\\\vdots\\Z^{(m)}\end{bmatrix},\]
+而 $\operatorname{fold}(\operatorname{bvec}(\mathcal Z))=\mathcal Z$ 将其恢复为张量形式。
+
+式（1）第一项用全部对象表示每个对象，即 $\mathcal X(:,i,:)=\mathcal X*\mathcal Z(:,i,:)$。得益于 $t$ 积，所得自表达张量 $\mathcal Z$ 可刻画对象间全局结构及视图间高阶相关性，无需强制不同视图聚类一致，即可传递多视图互补信息。第二项对自表达张量施加稀疏约束，以选择相关的重要对象。$\alpha$ 用于平衡这两项。
+
+需要注意，尽管 tRLMvC 与近期方法 [5]、[6] 均使用基于循环卷积的 $t$ 积学习自表达张量，但它们完全不同。首先，SSmC [6] 是借助三阶张量分析的稀疏子模聚类方法，无法利用多视图学习的一致性原则 [2]。为促进共识聚类，LT-MSC [5] 强制各视图中的最低秩系数相近，即 $\{Z^{(v)}\}_{v=1}^m$ 中各系数矩阵相近，但无法显式考虑多个不同视图的互补知识。因此，本文引入第二部分：对 $\mathcal Z$ 进行 Tucker 分解，获得多视图对象公共表示，并量化各视图贡献。Tucker 分解是常用张量分析技术，例如 Cao 等 [7] 用它寻找单视图数据簇结构。
+\subsection{低维表示学习}
+多数现有多视图学习方法 [1] 直接将自表达张量 $\mathcal Z$ 作为新表示，各正面切片对应视图特定的自表示矩阵。但存在两点不足：其一，每个视图需要 $O(n^2)$ 存储自表达矩阵；其二，如何在识别各视图互补信息的同时，最大化多视图共识。多数方法将各视图自表示矩阵的平均值作为后续聚类的共识亲和矩阵，忽略视图间差异和相关性。
+
+为解决这两点，我们对 $\mathcal Z$ 应用 Tucker 分解，考虑视图差异以确定低维表示：
+\Eq{3}{\begin{aligned}&\min_{\mathcal B,U,V,W}L_2(\mathcal B,U,V,W\mid\mathcal Z)\\&=\min_{\mathcal B,U,V,W}\|\mathcal Z-\mathcal B\times_1U\times_2V\times_3W\|_F^2.\end{aligned}}
+其中，$U\in\mathbb R^{n\times k_1}$ 和 $V\in\mathbb R^{n\times k_2}$ 可视为尺寸分别为 $k_1$、$k_2$ 的潜在空间中的新表示，能够捕获对象簇结构，并最小化视图间分歧。$W\in\mathbb R^{m\times1}$ 为量化各视图贡献的列向量，因此核心张量 $\mathcal B$ 的尺寸为 $k_1\times k_2\times1$。通过张量与矩阵之间的模 1、模 2、模 3 乘积计算：
+\Eq{4}{\begin{cases}\mathcal B_1(:,j,k)=U\times\mathcal B(:,j,k),\\\mathcal B_2(i,:,k)=V\times\mathcal B_1(i,:,k),\\\mathcal B_3(i,j,:)=W\times\mathcal B_2(i,j,:).\end{cases}}
+其中，$\mathcal B_1\in\mathbb R^{n\times k_2\times1}$、$\mathcal B_2\in\mathbb R^{n\times n\times1}$、$\mathcal B_3\in\mathbb R^{n\times n\times m}$，用于近似自表达张量 $\mathcal Z$。
+
+结合式（1）和（3）可形成更好的低维表示。模型为
+\Eq{5}{\begin{aligned}&\min_{\mathcal Z,\mathcal B,U,V,W}L(\mathcal Z,\mathcal B,U,V,W)\\&=\min_{\mathcal Z,\mathcal B,U,V,W}\bigl[L_1(\mathcal Z\mid\mathcal X)+L_2(\mathcal B,U,V,W\mid\mathcal Z)\bigr],\end{aligned}}
+其中
+\Eq{6}{\begin{aligned}L(\mathcal Z,\mathcal B,U,V,W)={}&\|\mathcal X-\mathcal X*\mathcal Z\|_F^2+\alpha\|\mathcal Z\|_{\mathrm{FF1}}\\&+\beta\|\mathcal Z-\mathcal B\times_1U\times_2V\times_3W\|_F^2.\end{aligned}}
+$\beta$ 用于平衡自表示学习与低维表示学习。显然，第一项利用基于循环卷积的 $t$ 积，在三阶张量空间中拟合表示误差；第二项施加稀疏约束，选择相关的重要对象；第三项使低维表示包含簇结构，有利于后续聚类。该模型构造的新多视图表示能够利用一致性和互补性信息，并同时确定各视图重要性。对象数很大时，该方法的计算成本也可以降低。
+
+与现有张量多视图表示 [5]、[10]、[15] 相比，tRLMvC 考虑视图差异并量化其贡献，而现有方法在生成自表达张量时平等对待全部视图。此外，tRLMvC 旨在确定低维多视图表示，而现有方法旨在学习自表达张量。所提自表示学习与低维表示学习的迭代过程，利用 Tucker 分解显式捕获自表达张量和隐藏数据结构之间的自然关系，这与 [24] 不同。从技术角度，tRLMvC 可以视为现有工作——张量自表示学习 [6] 与 Tucker 分解 [7]——的结合，后两者均针对单视图数据。据我们所知，tRLMvC 首次借助三阶张量分析，同时利用一致性和互补性原则，为聚类学习多视图数据表示，因此预期能获得更好性能。
+
+tRLMvC 旨在提供多视图表示，可用于聚类、分类、半监督学习等任何后续学习任务。本文着重于聚类。相较于将自表示学习和簇结构识别集成到统一框架的联合模型 [9]、[12]--[14]，它具有如下优点：（1）任何传统聚类方法（如 $k$-means 或谱聚类）都可应用于新表示，获得多视图聚类结果；（2）学习过程中充分考虑视图差异，而非平等对待全部视图；（3）新表示可用于聚类以外的其他学习任务。
+
+\section{优化算法}
+显然，式（5）不是联合凸优化问题。为求解，我们采用交替最小化，通过两步实现完整过程：固定 $\mathcal B,U,V,W$ 求解 $\mathcal Z$，以及固定 $\mathcal Z$ 求解 $\mathcal B,U,V,W$。固定 $\mathcal B,U,V,W$，设 $\mathcal Y=\mathcal B\times_1U\times_2V\times_3W$，式（5）变为
+\Eq{7}{\min_{\mathcal Z}\|\mathcal X-\mathcal X*\mathcal Z\|_F^2+\alpha\|\mathcal Z\|_{\mathrm{FF1}}+\beta\|\mathcal Z-\mathcal Y\|_F^2.}
+由于变量 $\mathcal Z$ 出现在三项中，求解较复杂。引入辅助变量 $\mathcal P=\mathcal Z$ 解耦，重写为
+\Eq{8}{\begin{aligned}\min_{\mathcal P,\mathcal Z}\;&\|\mathcal X-\mathcal X*\mathcal Z\|_F^2+\alpha\|\mathcal P\|_{\mathrm{FF1}}+\beta\|\mathcal Z-\mathcal Y\|_F^2\\\text{s.t. }&\mathcal P=\mathcal Z.\end{aligned}}
+通过引入增广拉格朗日乘子，将上述约束优化转化为无约束优化：
+\Eq{9}{\begin{aligned}\min_{\mathcal P,\mathcal Z}\;&\|\mathcal X-\mathcal X*\mathcal Z\|_F^2+\alpha\|\mathcal P\|_{\mathrm{FF1}}+\beta\|\mathcal Z-\mathcal Y\|_F^2\\&+\langle\mathcal G,\mathcal P-\mathcal Z\rangle+\frac\rho2\|\mathcal P-\mathcal Z\|_F^2.\end{aligned}}
+其中，$\mathcal G$ 为拉格朗日乘子，$\rho>0$ 为惩罚参数。将式（9）分为两个子问题，求解 $\mathcal Z$。
+
+\paragraph{固定 $\mathcal Z$ 更新 $\mathcal P$。}
+\Eq{10}{\mathcal P^{\tau+1}=\arg\min_{\mathcal P}\alpha\|\mathcal P\|_{\mathrm{FF1}}+\frac\rho2\|\mathcal P-\mathcal A\|_F^2.}
+其中，$\tau$ 为迭代编号，$\mathcal A=\mathcal Z^\tau-\mathcal G^\tau/\rho$。借助软阈值算子 [27]，可从水平面逐切片优化 $\mathcal P$，例如 $P_i=\mathcal P(i,:,:)\in\mathbb R^{n\times m}$，得到如下唯一解：
+\Eq{11}{P_i^{\tau+1}=\frac{\|A_i\|_F-\alpha/\rho}{\|A_i\|_F}A_i.}
+水平切片 $P_i$ 对应第 $i$ 个对象，能够捕获不同对象间及视图间相关信息和结构。软阈值算子（11）有助于选择重要对象，以在下一步构建自表达张量。\footnote{原文式（11）未显式写出正部截断及零范数情形。此处忠实保留原式，实际实现时应核对软阈值算子的完整定义。}
+
+\paragraph{固定 $\mathcal P$ 更新 $\mathcal Z$。}
+\Eq{12}{\begin{aligned}\mathcal Z^{\tau+1}=\arg\min_{\mathcal Z}\;&\|\mathcal X-\mathcal X*\mathcal Z\|_F^2+\beta\|\mathcal Z-\mathcal Y\|_F^2\\&+\frac\rho2\|\mathcal Z-\mathcal Q\|_F^2.\end{aligned}}
+其中，$\mathcal Q=\mathcal P^\tau+\mathcal G^\tau/\rho$、$\mathcal Y=\mathcal Y^\tau$。根据张量卷积—乘法性质 [28]，在傅里叶域中计算最有效。在傅里叶空间中，学习任务（12）可写为
+\Eq{13}{\begin{aligned}\widehat{\mathcal Z}^{\tau+1}=\arg\min_{\widehat{\mathcal Z}}\;&\|\widehat{\mathcal X}-\widehat{\mathcal X}\odot\widehat{\mathcal Z}\|_F^2\\&+\beta\|\widehat{\mathcal Z}-\widehat{\mathcal Y}\|_F^2+\frac\rho2\|\widehat{\mathcal Z}-\widehat{\mathcal Q}\|_F^2.\end{aligned}}
+其中，$\widehat{\mathcal X}$ 通过傅里叶变换获得，即 $\widehat{\mathcal X}=\operatorname{fft}(\mathcal X,[],3)$，尺寸与 $\mathcal X$ 相同；$\odot$ 表示原文所称的逐点乘法。此时可沿正面逐切片求解，即沿视图所在的第三模，$\widehat Z^{(v)}=\widehat{\mathcal Z}(:,:,v)$：
+\Eq{14}{\begin{aligned}\widehat Z^{(v)}_{\tau+1}=\arg\min_{\widehat Z^{(v)}}\;&\|\widehat X^{(v)}-\widehat X^{(v)}\widehat Z^{(v)}\|_F^2\\&+\beta\|\widehat Z^{(v)}-\widehat Y^{(v)}\|_F^2\\&+\frac\rho2\|\widehat Z^{(v)}-\widehat Q^{(v)}\|_F^2.\end{aligned}}
+对 $\widehat Z^{(v)}$ 求导并令其为零，得到
+\Eq{15}{\begin{aligned}\widehat Z^{(v)}_{\tau+1}={}&\left[(\widehat X^{(v)})^T\widehat X^{(v)}+\left(\beta+\frac\rho2\right)I\right]^{-1}\\&\cdot\left[(\widehat X^{(v)})^T\widehat X^{(v)}+\beta\widehat Y^{(v)}+\frac\rho2\widehat Q^{(v)}\right].\end{aligned}}
+其中，$\widehat X^{(v)}\in\mathbb R^{D\times n}$ 表示第 $v$ 个视图的数据表示，$I$ 为 $n\times n$ 单位矩阵。求解 $\widehat{\mathcal Z}$ 的各正面切片后，通过逆傅里叶变换得到 $\mathcal Z^{\tau+1}=\operatorname{ifft}(\widehat{\mathcal Z}^{\tau+1},[],3)$。
+
+得到新的 $\mathcal Z^{\tau+1}$、$\mathcal P^{\tau+1}$ 后，更新式（9）的乘子和惩罚参数：
+\Eq{16}{\rho^{\tau+1}=\min\{\gamma\rho^\tau,\rho_{\max}\},}
+\Eq{17}{\mathcal G^{\tau+1}=\mathcal G^\tau+\rho(\mathcal P^{\tau+1}-\mathcal Z^{\tau+1}).}
+其中，$\gamma>1$ 为常数，实验中取 $\gamma=1.9$，$\rho_{\max}$ 为 $\rho$ 上界。求解 $\mathcal Z$ 的过程见算法 1。
+\begin{algorithm}[htbp]\caption{通过 ADMM 求解式（1）中的 $\mathcal Z$}\small
+\begin{algorithmic}[1]
+\Require 数据张量 $\mathcal X\in\mathbb R^{D\times n\times m}$；参数 $\alpha,\beta$
+\State 初始化 $\mathcal G^0=0\in\mathbb R^{n\times n\times m}$，$\rho^0=0.1$，$\gamma=1.9$，$\rho_{\max}=10^5$，$\epsilon=10^{-5}$
+\State $\tau=1$
+\While{未满足停止条件}
+\State 按式（10）、（11）更新 $\mathcal P^\tau$
+\State 按式（12）、（15）更新 $\mathcal Z^\tau$
+\State 按式（17）更新 $\mathcal G^\tau$
+\State 按式（16）更新 $\rho^\tau$
+\State 检查式（18）的收敛条件
+\State $\tau=\tau+1$
+\EndWhile
+\Ensure 自表达张量 $\mathcal Z^\tau$
+\end{algorithmic}\end{algorithm}
+由于算法 1 的主要目标是求解 $\mathcal Z$，停止条件设为
+\Eq{18}{\max\bigl\{|\mathrm{obj}^{\tau+1}-\mathrm{obj}^\tau|,\ \|\mathcal Z^{\tau+1}-\mathcal Z^\tau\|_F^2\bigr\}\le\epsilon.}
+其中，$\mathrm{obj}^\tau$ 是式（9）的值，$\mathcal Z^\tau$ 是第 $\tau$ 次迭代输出。主要计算成本来自式（15）中的矩阵求逆。可利用非精确 ADMM [29] 或适当的替代函数 [30] 降低成本。
+
+另一方面，固定 $\mathcal Z$，式（5）变为
+\Eq{19}{\min_{\mathcal B,U,V,W}\|\mathcal Z-\mathcal B\times_1U\times_2V\times_3W\|_F^2.}
+已有证明表明，这等价于下列最大化问题 [31]：
+\Eq{20}{\begin{aligned}\max_{U,V,W}\;&\|\mathcal Z\times_1U^T\times_2V^T\times_3W^T\|_F^2\\\text{s.t. }&U^TU=I,\quad V^TV=I,\quad W^TW=I.\end{aligned}}
+可通过高阶正交迭代（HOOI）算法 [31] 的三个子问题求解 $U,V,W$ 和 $\mathcal B$。分别对矩阵 $Z_{(1)}(W\otimes V)$、$Z_{(2)}(W\otimes U)$ 和 $Z_{(3)}(V\otimes U)$ 应用奇异值分解（SVD），直至目标函数收敛，分别输出前 $k_1$ 个、前 $k_2$ 个和一个特征向量，捕获多视图数据的重要成分。这里 $A\otimes B$ 为矩阵 $A\in\mathbb R^{I\times J}$ 与 $B\in\mathbb R^{K\times L}$ 的 Kronecker 积，得到 $(IK)\times(JL)$ 矩阵。最后，核心张量为 $\mathcal B=\mathcal Z\times_1U^T\times_2V^T\times_3W^T\in\mathbb R^{k_1\times k_2\times1}$。低秩近似自表达张量 $\mathcal B\times_1U\times_2V\times_3W$ 有助于避免优化问题（5）的平凡解。
+
+由于 $\mathcal Z$ 各正面切片不对称，对 $Z_{(1)}(W\otimes V)$ 和 $Z_{(2)}(W\otimes U)$ 进行 SVD 的结果不同，导致不同的左特征向量集合 $U$ 和 $V$。因此，拼接 $U(i,:)$ 和 $V(i,:)$，形成第 $i$ 个对象的最终低维表示，即 $H=[U\ V]\in\mathbb R^{n\times d}$，$d=k_1+k_2$。为简化，实验取 $k_1=k_2=k$。由 SVD 原理，新表示 $H$ 能刻画数据隐藏子空间结构，$W$ 能量化视图贡献，因此任何单视图聚类方法，如 $k$-means 和谱聚类，都足以完成多视图聚类。整体过程见算法 2，while 循环停止条件为
+\Eq{21}{\max\bigl\{|\mathrm{obj}^{\tau+1}-\mathrm{obj}^\tau|,\ \|H^{\tau+1}-H^\tau\|_F^2\bigr\}\le\epsilon.}
+其中，$\mathrm{obj}^\tau$ 是式（6）的值，$H^\tau=[U^\tau\ V^\tau]$ 为第 $\tau$ 次迭代的多视图新表示。
+\begin{algorithm}[htbp]\caption{多视图聚类的张量表示学习（tRLMvC）}\small
+\begin{algorithmic}[1]
+\Require 数据张量 $\mathcal X\in\mathbb R^{D\times n\times m}$；参数 $\alpha,\beta$；簇数 $c$
+\State 随机初始化 $\mathcal Y^0\in\mathbb R^{n\times n\times m}$；$\mathcal G^0=0$，$\epsilon=10^{-5}$
+\State $\tau_O=1$
+\While{未满足停止条件}
+\State 利用算法 1 更新自表达张量 $\mathcal Z^{\tau_O}$，求解式（3）
+\State 利用 HOOI 求解式（14），更新对象新表示 $U^{\tau_O},V^{\tau_O}$、视图贡献向量 $W^{\tau_O}$ 和核心张量 $\mathcal B^{\tau_O}$
+\State $\tau_O=\tau_O+1$
+\EndWhile
+\State 拼接 $U$ 和 $V$，得到 $H=[U\ V]$
+\State 对 $H$ 应用传统聚类方法，如 $k$-means 或谱聚类，得到簇归属 $F\in\mathbb R^{n\times c}$
+\Ensure 对象簇归属 $F$
+\end{algorithmic}\end{algorithm}
+\noindent\textit{译注：算法 2 中式（3）、（14）的引用按原文保留，与正文的对应优化步骤可能不一致。}
+
+求解模型的主要时间用于更新 $\mathcal Z$ 和 $\mathcal B,U,V,W$。按算法 1，$\mathcal Z$ 通过迭代获得。每次内迭代，式（11）计算 $\mathcal P$ 每个水平切片的复杂度为 $O(nm)$。式（15）计算 $\mathcal Z$ 每个正面切片需要矩阵求逆，可用 $O(n^2)$ 近似 [32]。两类操作可以并行。采用截断 SVD 更新 $\mathcal B,U,V,W$，成本为 $O(2m(k+1)n^2)$，$k$ 为选取的奇异向量数。因此，$\tau_O$ 次迭代的整体复杂度为 $O\bigl(\tau_O(2\tau_Imn^2+2(k+1)mn^2)\bigr)$。实验中，内迭代 $\tau_I\le30$、外迭代 $\tau_O\le20$ 即可收敛。
+
+\section{实验结果与讨论}
+本节在八个真实数据集上开展系列实验，与先进多视图聚类方法比较，验证 tRLMvC 的性能。
+\subsection{数据集}
+采用两类多视图数据：两个图像—文本双视图数据集 NUS-WIDE 和 BDGP，以及六个多视图图像数据集，包括自然场景的 MSRC-v1 和 Scene-15、人脸的 Yale 和 Extend YaleB、通用物体的 Caltech101-7 和 COIL。这些数据广泛用于多视图聚类测试 [5]、[10]、[12]、[12]、[33]。统计信息见表 2，详情如下。
+\Tab{table2}{测试数据集描述。Dataset 为数据集；type 为类型（text-image：文本—图像；scene：场景；Face：人脸；Generic Object：通用物体）；views 为视图数；objects 为对象数；clusters 为簇数。}{tab:2}
+\textbf{BDGP 和 NUS-WIDE-C5：}均为图像—文本双视图数据。BDGP\footnote{\url{http://www.fruitfly.org/}} 对象由 1750 维视觉向量和 79 维标注向量表示。NUS-WIDE-C5\footnote{\url{http://lms.comp.nus.edu.sg/research/NUS-WIDE.htm}} 包含鸟、食物、太阳、塔、玩具五类，每类 800 张图像；对象由 500 维视觉码字向量和 1000 维标注向量表示。
+
+\textbf{MSRC-v1 和 Scene-15：}均为场景图像。MSRC-v1\footnote{\url{http://research.microsoft.com/en-us/projects/objectclassrecognition/}} 包含树、建筑、飞机、牛、人脸、汽车、自行车七个均衡类别。每张图像由六种特征表示：256 维 LBP、100 维 HOG、512 维 GIST、1302 维 CENTRIST、48 维 CMT 和 200 维 SIFT。Scene-15\footnote{\url{http://www-cvr.ai.uiuc.edu/ponce_grp/data/}} 采用三种特征：1800 维 PHOW、1180 维 PRI-CoLBP 和 1240 维 CENTRIST。
+
+\textbf{Yale 和 Extend YaleB：}Yale\footnote{\url{http://cvc.yale.edu/projects/yalefaces/yalefaces.html}} 包含 15 人的 165 张灰度图像。Extend YaleB\footnote{\url{http://cvc.yale.edu/projects/yalefacesB/yalefacesB.html}} 是含 38 人的扩展人脸数据库，依照 [10]，实验采用其中 10 人。提取 LBP、Gabor 和灰度三种特征，维度分别为 $(3304,6750,4096)$ 和 $(3304,6750,2500)$。
+
+\textbf{COIL 和 Caltech101-7：}均为物体检测数据集。COIL\footnote{\url{http://www.cs.columbia.edu/CAVE/software/softlib/}} 包含 20 个均衡类别、1440 张图像，每张图像以 1024 维灰度、3304 维 LBP 和 6750 维 Gabor 表示。Caltech101-7\footnote{\url{http://www.vision.caltech.edu/Image_Datasets/Caltech101/}} 包含七类：DollaBill、Faces、Garfield、Motorbikes、Snoopy、Stop-Sign、Windsor-Chair。每张图像以六种特征表示：256 维 LBP、100 维 PHOG、512 维 GIST、32 维 Gabor、200 维 SURF 和 200 维 SIFT。
+
+为避免多视图数据的尺度问题，对每个视图采用最小—最大归一化预处理，使 $\mathcal X$ 全部条目位于 $[0,1]$。
+\subsection{实验方法}
+首先，为说明 tRLMvC 作为多视图表示学习方法能体现多视图相对于单视图的优势，将其与 SSC [25] 和 LRR [33] 比较。两者利用信息最丰富的视图获得最佳谱聚类结果，分别记为 SSC$_{\mathrm{best}}$ 和 LRR$_{\mathrm{best}}$。
+
+其次，为说明将张量学习和表示学习统一的显著优势，与 LT-MSC [10]、t-SVD-MSC [15] 和 SCMV-3DT [5] 三个基线比较，它们将自表达张量学习和表示学习分成独立阶段。同时将所提模型分为两步，记为 tRLMvC$_{\mathrm{sep}}$：设置 $\beta=0$ 学习自表达张量，再对第一步的 $\mathcal Z$ 应用 Tucker 分解得到新表示 $H=[U\ V]$，最后对 $H$ 应用谱聚类。
+
+为强调高阶相关性的重要性，还与 MVSC [12]、ECMSC [13] 和 MLAN [9] 比较。这些方法假设不同视图的数据相互独立，采用一步策略，将表示学习与谱聚类集成，直接获得结果。最后，与 DCCAE [22] 和 DSemi-NMF [23] 两种先进低维表示学习方法比较，以展示考虑视图重要性的优势。DSemi-NMF 通过引入多个隐藏层刻画矩阵分解的基因子，是联合半非负矩阵分解的扩展。文献 [23] 的实验表明，其优于 co-Reg（SPC）[18]、MultiNMF [19] 等既有矩阵分解方法，因此选用 DCCAE 和 DSemi-NMF，而非先前 CCA 类和矩阵分解类方法作为基线。
+
+对于 tRLMvC，分别在新低维表示上应用 $k$-means 和谱聚类，记为 tRLMvC$_K$ 和 tRLMvC$_S$。各方法的最佳设置通过实验或先前研究建议确定。LT-MSC [10] 的 $\lambda$ 在 0.05--100 间调节；t-SVD-MSC [15] 的 $\lambda$ 在 $[0.1,2]$ 中调节；SCMV-3DT [5] 使用默认参数 $\lambda=0.001,\alpha=0.1,\beta=1.2$。ECMSC 的参数在一定范围中选取，如 $\alpha\in[0.1,0.5]$、$\beta\in[0.2,0.7]$，$\eta=1.2$。DCCAE [22] 的 $M$ 在 $[1000,5000]$ 内以 1000 为间隔搜索，其他参数默认。DSemi-NMF [23] 的最后一层尺寸在 $\{[100\ 50],[500\ 50],[500\ 200]\}$ 中调节，其他参数默认。
+
+为保证公平，各方法的变量随机初始化，共享变量采用相同初值。评价聚类具有挑战性；实验中用最佳置换映射函数 [34] 处理预测簇标签。采用准确率（ACC）、F 分数、精确率、召回率、归一化互信息（NMI）和调整兰德指数（AR）六种指标，值越高，质量越好。每个指标强调或惩罚不同聚类性质，因此报告全部指标进行全面评价。
+\subsection{结果与讨论}
+本小节包含五部分：参数影响，双视图数据上的性能，多视图数据上的性能，方法表现良好的原因，以及计算时间和收敛性质。
+\paragraph{1）参数影响。}tRLMvC 有三个重要参数 $\alpha,\beta,k$。$k$ 决定潜在空间尺寸 $d=2k$；$\alpha$ 控制稀疏约束贡献；$\beta$ 平衡自表示学习与从自表达张量中学习低维表示。$\alpha$、$\beta$ 均在 $\{0.001,0.01,0.1,1,10,100,1000\}$ 中调节，$k$ 从 3 到 15、步长为 1，以寻找最佳聚类结果。
+
+以双视图 BDGP 和多视图 MSRC-v1 为例，参数对结合 $k$-means 或谱聚类的 tRLMvC 的影响分别见图 3、4。由图 3（a）和图 4（a），随着 $\alpha$ 增加，性能逐渐改善，说明稀疏约束有助于选择相关的重要对象。两数据集均在 $\alpha=1$ 时最佳；之后性能下降，因为较大 $\alpha$ 使自表达张量过稀疏，可能破坏隐藏结构。固定 $\alpha$ 时，$\beta$ 的影响趋势相似：随 $\beta$ 增加性能提高，但过大则下降。这是合理的，因为小 $\beta$ 放松自表达张量近似，意味着张量分解对优化作用较弱；而大 $\beta$ 降低了自表达张量构建的重要性，导致潜在空间表示 $U,V$ 变差，聚类性能降低。
+\WideFig{fig3}{双视图 BDGP 上参数对 tRLMvC 的影响：（a）平衡参数 $\alpha,\beta$；（b）潜在空间尺寸 $k$。}{fig:3}
+\WideFig{fig4}{六视图 MSRC-v1 上参数对 tRLMvC 的影响：（a）平衡参数 $\alpha,\beta$；（b）潜在空间尺寸 $k$。}{fig:4}
+潜在空间尺寸 $k$ 同样重要。图 3（b）和图 4（b）表明，随 $k$ 增大性能提升，BDGP 在 $k=7$、MSRC-v1 在 $k=12$ 时 ACC 和 NMI 达到最佳，之后下降。可能原因是过小 $k$ 无法充分刻画隐藏结构，而过大 $k$ 将结构分散到更多维度，最终近似原始数据，降低表示效力。其他六个数据集趋势类似，以下结果采用相应最佳设置，详细参数列于表 3--10。
+
+\paragraph{2）双视图聚类性能比较。}在两个包含文本与视觉信息的数据集上，与十种近期公开算法比较。每种方法使用十次初始化，记录结果均值和方差。各指标最优值以粗体表示，次优值加下划线。
+\Tab{table3}{BDGP 上十三种方法的聚类结果；tRLMvC 参数为 $\alpha=1,\beta=0.7,k=7$。表头 Methods 为方法，ACC 为准确率，F-score 为 F 分数，Precision 为精确率，Recall 为召回率，NMI 为归一化互信息，AR 为调整兰德指数。}{tab:3}
+\Tab{table4}{NUS-WIDE-C5 上十三种方法的聚类结果；tRLMvC 参数为 $\alpha=1,\beta=0.05,k=5$；表头含义同表 3。}{tab:4}
+表 3、4 表明，所提表示学习与谱聚类集成后的 tRLMvC$_S$ 稳定优于基线。其在两个数据集上相对于基线的 NMI 提升见图 5，两方法 NMI 相对提升计算为
+\Eq{22}{\text{相对提升}=\frac{\mathrm{NMI}_1-\mathrm{NMI}_2}{\mathrm{NMI}_2}.}
+$\mathrm{NMI}_1$ 表示 tRLMvC$_S$ 的结果，$\mathrm{NMI}_2$ 表示对应基线结果。
+\Fig{fig5}{tRLMvC$_S$ 在两个双视图数据集上相对于八个基线的 NMI 提升百分比。}{fig:5}
+十个基线中，只有 LT-MSC [10]、t-SVD-MSC [15] 和 SCMV-3DT [5] 表现相对较好，主要因为它们利用数据张量或自表达张量考虑多视图高阶关系。但它们与 tRLMvC$_{\mathrm{sep}}$ 一样，将自表达张量学习与表示学习分成两个独立阶段。图 5 中 tRLMvC 对三个张量基线的提升，验证统一张量学习与表示学习确实有益。
+
+为进一步说明优势，图 6 展示若干 NUS-WIDE 图像：tRLMvC$_S$ 正确聚类，而最佳现有方法失败。以第三张图为例，包括 t-SVD-MSC 在内的多数基线将其分到“鸟”类，但图像实际描述的是外形像鸟的食物。SSC$_{\mathrm{best}}$ [25] 和 LRR$_{\mathrm{best}}$ [33] 在这两个数据集上优于多数其他基线，主要因为这些基线独立且平等地对待各子空间表示，忽略视图差异和关系。这进一步证明，必须利用视图相关性，并考虑不同视图对多视图表示学习的不同贡献。
+\Fig{fig6}{双视图 NUS-WIDE-C5 的图像示例：tRLMvC$_S$ 给出正确聚类，最佳基线给出错误结果。图中 bird、food、sun、tower、toy 分别为鸟、食物、太阳、塔、玩具。}{fig:6}
+
+\paragraph{3）多视图聚类性能比较。}在六个视图数超过二的数据集上，与九种近期公开算法比较。由于 DCCAE 无法处理超过两个视图的数据，不作为基线。每种方法十次初始化，记录均值和方差，最优值粗体，次优值下划线，结果按与此前相似的设置分为三组。
+
+表 5--10 表明，即使仅在新低维表示上应用简单的 $k$-means，tRLMvC 仍在六个数据集的全部指标上优于比较基线。各方法 NMI 相对提升按式（22）计算，tRLMvC$_S$ 相对于全部基线的显著提升见图 7。
+\Tab{table5}{MSRC-v1 上十二种方法的聚类结果；$\alpha=1,\beta=1.2,k=12$；表头含义同表 3。}{tab:5}
+\Tab{table6}{Scene 上十二种方法的聚类结果；$\alpha=0.8,\beta=0.03,k=8$；表头含义同表 3。}{tab:6}
+\Tab{table7}{Yale 上十二种方法的聚类结果；$\alpha=1.1,\beta=0.001,k=14$；表头含义同表 3。}{tab:7}
+\Tab{table8}{Extend YaleB 上十二种方法的聚类结果；$\alpha=1.2,\beta=0.005,k=10$；表头含义同表 3。}{tab:8}
+\Tab{table9}{COIL 上十二种方法的聚类结果；$\alpha=0.8,\beta=0.05,k=25$；表头含义同表 3。}{tab:9}
+\Tab{table10}{Caltech101-7 上十二种方法的聚类结果；$\alpha=0.2,\beta=0.001,k=5$；表头含义同表 3。}{tab:10}
+\Fig{fig7}{tRLMvC$_S$ 在六个多视图数据集上相对于基线的 NMI 提升百分比。}{fig:7}
+观察结果可见，基于图的表示学习方法，尤其 LT-MSC [10]、t-SVD-MSC [15] 和 SCMV-3DT [5] 等张量方法，在多数情况下表现较好，因为考虑了多视图高阶关系。现有单阶段框架 MVSC [12] 和 ECMSC [13] 在多数情况下表现较差，主要因为独立处理各视图数据，忽略视图关系，导致从原始数据学到的相似度矩阵不可靠。MLAN 在 MSRC-v1、COIL 和 Caltech101-7 上较好，在 Yale、Extend YaleB 和 Scene-15 上较差。可能因为 MLAN 通过自动确定对象近邻关注局部结构，而后三个数据集具有更复杂的变异、歧义、广泛光照变化等，局部结构无法捕获整体隐藏结构。尽管这些单阶段方法集成了子空间聚类与图表示学习，却未考虑视图间高阶关系。
+
+深度网络低维表示学习方法 DSemi-NMF 在 MSRC-v1 和 COIL 上优于其他基线，但仍弱于所提方法。同时，这些基线平等对待视图，忽略差异。对于人脸，弱光下难以辨认身份，如图 8；对于 COIL，相似形状的两辆玩具车或两个盒子难以区分，如图 9。tRLMvC$_S$ 能正确聚类，而基线不能。我们认为，这得益于充分挖掘高阶相关性并考虑视图差异。接下来分析模型如何识别视图差异并提高性能。
+\Fig{fig8}{多视图 Extended YaleB 图像示例：tRLMvC$_S$ 正确聚类，而最佳基线 ECMSC 聚类错误。}{fig:8}
+\Fig{fig9}{多视图 COIL 图像示例：tRLMvC$_S$ 正确聚类，而最佳基线 MLAN 聚类错误。}{fig:9}
+
+\paragraph{4）探究 tRLMvC 的性能。}本节考察学习过程。以六视图 MSRC-v1 为例，记录每次迭代的三类中间信息：自表达张量 $\mathcal Z$、聚类准确率，以及表示视图重要性的潜在因子 $W$。图 10 沿正面展示每次迭代学到的张量，每个切片对应一个视图，$Z_{i,j}^{(v)}$ 表示第 $v$ 个视图中点 $i,j$ 的关系。各切片条目都处于相同尺度 $[-1,1]$。相应迭代中对低维表示进行谱聚类，结果用 ACC 表示。第一次迭代中各视图矩阵不呈块对角结构，导致退化结果，准确率为 0.781，如图 10（a）。后续迭代得到更好的张量，如第五次迭代（b）和第十五次迭代（c），因而结果显著改善。正如预期，改进张量带来更准确的结果，准确率由初始 0.781 增至最终 0.963；其他数据集亦可得到类似结果。
+\WideFig{fig10}{MSRC-v1 六个视图（CENTRIST、CMT、GIST、HOG、LBP、SIFT）在不同迭代的自表达张量及聚类准确率。每个矩阵为对应视图的正面切片 $\{Z^{(v)}\}_{v=1}^6$。（a）$\tau=1$，0.7810；（b）$\tau=5$，0.8810；（c）$\tau=15$，0.9381；（d）最终，0.9630。}{fig:10}
+表 11 在 MSRC-v1 上比较 tRLMvC 学到的权重系数（潜在因子 $W$）排序与 SSC [25] 聚类性能排序。采用 SSC，是因为 tRLMvC 同样对自表达张量施加稀疏约束。为考察优化，列出不同迭代的 $W$。表第一行为 SSC 在每个视图上的准确率；第二行 $A_{\mathrm{Avg}}$ 列为全部视图平均亲和矩阵上的谱聚类性能，$A_{w\mathrm{Avg}}$ 列为以 $W^{\mathrm{final}}$ 加权平均后的谱聚类准确率。第一行显示，SSC 在各视图的性能差异很大，范围为 0.5952--0.7184，表明视图对确定隐藏簇结构的贡献不同。第二行显示，简单平均亲和矩阵无法显著改善最终子空间聚类性能，而利用学习权重加权平均后的结果优于各单视图。这进一步说明，模型识别的视图权重有助于衡量贡献并改善聚类。
+\Tab{table11}{tRLMvC 在 MSRC-v1 上学到的多视图权重系数。Rank 为排序；$W^\tau$ 为第 $\tau$ 次迭代权重；$W^{\mathrm{final}}$ 为最终权重；$A_{\mathrm{Avg}}$ 为平均亲和矩阵，$A_{w\mathrm{Avg}}$ 为加权平均亲和矩阵。}{tab:11}
+为评价优化权重是否与视图聚类性能相关，表 11 比较 tRLMvC 权重排序与相应性能排序 $\mathrm{Rank}_{\mathrm{SSC}}$。权重记为 $W^\tau$，$\tau$ 为迭代编号，交替最小化结束时记为 $W^{\mathrm{final}}$。
+
+第一次迭代后，$\mathrm{Rank}_W$ 与 $\mathrm{Rank}_{\mathrm{SSC}}$ 差异较大，但随迭代增加而更新，最终两排序较为匹配，视图权重越来越适合融合多视图信息。CENTRIST、CMT、GIST、HOG、LBP、SIFT 的最终权重分别为 0.8938、0.1008、0.2721、0.2702、0.1067、0.1805，表明聚类使用的 CENTRIST 信息多于其他特征。观察图像可知，光照变化较大，其他特征的表示能力显著弱于 CENTRIST，因此 $W^{\mathrm{final}}$ 合理。这是 tRLMvC 优于现有方法的主要原因之一。
+
+\paragraph{5）tRLMvC 的收敛性。}为检验模型如何高效表示多视图数据，记录每次迭代的目标函数值和变量变化，如图 11。由于算法 2 最终目标是获得低维新表示 $H=[U\ V]$，以相邻迭代的 $H$ 变化为停止准则，即 $\|H^{\tau+1}-H^\tau\|_F^2<10^{-5}$。以 MSRC-v1 为例，图 11（a）给出式（5）的目标函数与 ACC，图 11（b）给出 $\mathrm{Error}=\|H^{\tau+1}-H^\tau\|_F^2$ 与 ACC。少量迭代（少于 25 次）即可收敛。目标函数在 15 次迭代后稳定时，聚类性能仍提高，原因是 $H$（含 $U,V$）仍变化，持续更新表示并影响最终结果；$H$ 不再变化时结果稳定。其他数据集可见类似现象。
+\Fig{fig11}{MSRC-v1 上 tRLMvC 的收敛曲线。（a）目标函数 Obj 和 ACC 随迭代次数变化；（b）表示变化 Error 和 ACC 随迭代次数变化。}{fig:11}
+此外，比较各方法运行时间。所有算法在配备 Intel Core i7-6700、3.40 GHz CPU、24.0 GB 内存的服务器上用 Matlab 实现，操作系统为 CentOS Linux 7。表 12 给出八个数据集上十次运行的平均时间。如预期，所提方法具有可竞争的计算复杂度和更好的性能。
+\Tab{table12}{各方法在全部数据集上的 CPU 时间比较（秒）；Dataset 为数据集，其他列为方法名。}{tab:12}
+
+\section{结论}
+本文提出多视图数据低维表示学习方法，将自表达张量学习与低维表示学习统一，从而挖掘多视图数据隐藏的本质结构。该策略可写为联合优化模型，并通过交替最小化高效实现。八个多视图基准数据集的实验表明，tRLMvC 稳定且显著优于常用现有方法。
+
+本文假设每个对象具有全部视图信息。然而，现实中一个或多个视图的数据可能无法获得，这类数据称为不完整或部分配对多视图数据。未来，将 tRLMvC 扩展到不完整多视图数据是一个有趣方向。此外，我们将融合其他可用信息，如少量但宝贵的对象标签，设计更有效的张量多视图学习方法。
+
+\section*{论文信息与作者简介}
+\textbf{出版信息：}IEEE Transactions on Image Processing，第 28 卷第 5 期，2019 年 5 月，第 2399--2414 页。DOI：\url{https://doi.org/10.1109/TIP.2018.2877937}。2017 年 12 月 13 日投稿；2018 年 7 月 13 日和 8 月 26 日修回；2018 年 10 月 11 日录用；2018 年 10 月 24 日发表；当前版本日期为 2019 年 2 月 13 日。研究部分受中国国家自然科学基金（61822601、61773050、61632004、61702358）、北京市自然科学基金（Z180006）、北京市科学技术委员会（Z181100008918012）、香港研究资助局 GRF（12302715、12306616、12200317、12300218）以及香港浸会大学 RC-ICRS/16-17/03 资助。负责协调评审并批准发表的副编辑为 Jie Liang 教授。通信作者为 Liping Jing。
+
+\textbf{作者单位：}M. Cheng 和 L. Jing 隶属北京交通大学交通数据分析与挖掘北京市重点实验室，北京 100044，邮箱 \texttt{lpjing@bjtu.edu.cn}。M. K. Ng 隶属香港浸会大学数学系。
+
+\textbf{Miaomiao Cheng：}2015 年获首都师范大学信息工程学院计算机科学硕士学位，现于北京交通大学计算机与信息技术学院攻读博士学位。研究兴趣包括多视图学习、数据挖掘和机器学习。
+
+\textbf{Liping Jing：}2007 年获香港大学应用数学博士学位。2007--2008 年任美国得克萨斯大学达拉斯分校计算机科学系研究助理；2015--2016 年任加州大学伯克利分校 ICSI 和 AMPLab 访问学者。现任北京交通大学计算机与信息技术学院交通数据分析与挖掘北京市重点实验室教授，在多个期刊和会议独立或合作发表 70 余篇同行评审论文。研究兴趣包括高维子空间学习和机器学习，曾担任多个国际期刊及会议的审稿人和程序委员会成员。
+
+\textbf{Michael K. Ng：}1990 年和 1992 年分别获香港大学理学学士及哲学硕士学位，1995 年获香港中文大学博士学位。现任香港浸会大学数学系讲座教授。研究兴趣包括生物信息学、图像处理、科学计算和数据挖掘，并担任国际期刊编委。
+\clearpage
+\small
+\begin{thebibliography}{99}
+\bibitem{ref1} J. Zhao, X. Xie, X. Xu, and S. Sun, “Multi-view learning overview: Recent progress and new challenges,” Inf. Fusion, vol. 38, pp. 43–54, Nov. 2017.
+
+\bibitem{ref2} C. Xu, D. Tal, and C. Xu. (2013). “A survey on multi-view learning.” [Online]. Avaliable: https://arxiv.org/abs/1304.5634
+
+\bibitem{ref3} K. Chaudhuri, S. Kakade, K. Livescu, and K. Sridharan, “Multi-view clustering via canonical correlation analysis,” in Proc. Int. Conf. Mach. Learn., 2009, pp. 129–136.
+
+\bibitem{ref4} L. Yang, L. Jing, J. Yu, and M. K. Ng, “Learning transferred weights from co-occurrence data for heterogeneous transfer learning,” IEEE Trans. Neural Netw. Learn. Syst., vol. 27, no. 11, pp. 2187–2200, Nov. 2016.
+
+\bibitem{ref5} M. Yin, J. Gao, S. Xie, and Y. Guo. (Aug. 2016). “Low-rank multi-view clustering in third-order tensor space.” [Online]. Avaliable: https://arxiv.org/abs/1608.08336
+
+\bibitem{ref6} E. Kernfeld, S. Aeron, and M. Kilmer, “Clustering multi-way data: A novel algebraic approach,” in Proc. Conf. Neural Inf. Process. Syst., 2014, pp. 586–594.
+
+\bibitem{ref7} X. Cao, X. Wei, Y. Han, Y. Yang, and D. Lin, “Robust tensor clustering with non-greedy maximization,” in Proc. Int. Joint Conf. Artifical Intell., 2013, pp. 1254–1259.
+
+\bibitem{ref8} F. Nie, G. Cai, and X. Li, “Multi-view clustering and semi-supervised classification with adaptive neighbours,” in Proc. AAAI Conf. Artificial Intell., 2017, pp. 2408–2414.
+
+\bibitem{ref9} F. Nie, G. Cai, J. Li, and X. Li, “Auto-weighted multi-view learning for image clustering and semi-supervised classification,” IEEE Trans. Image Process., vol. 27, no. 3, pp. 1501–1511, Mar. 2018.
+
+\bibitem{ref10} C. Zhang, H. Fu, S. Liu, G. Liu, and X. Cao, “Low-rank tensor constrained multiview subspace clustering,” in Proc. IEEE Int. Conf. Comput. Vis., Dec. 2015, pp. 1582–1590.
+
+\bibitem{ref11} X. Cao, C. Zhang, H. Fu, S. Liu, and H. Zhang, “Diversity-induced multi-view subspace clustering,” in Proc. IEEE Conf. Comput. Vis. Pattern Recognit., Jun. 2015, pp. 586–594.
+
+\bibitem{ref12} H. Gao, F. Nie, X. Li, and H. Huang, “Multi-view subspace clustering,” in Proc. IEEE Int. Conf. Comput. Vis., Dec. 2015, pp. 4238–4246.
+
+\bibitem{ref13} X. Wang, X. Guo, Z. Lei, C. Zhang, and S. Z. Li, “Exclusivityconsistency regularized multi-view subspace clustering,” in Proc. IEEE Conf. Comput. Vis. Pattern Recognit., Jul. 2017, pp. 1–9.
+
+\bibitem{ref14} C.-G. Li, C. You, and R. Vidal, “Structured sparse subspace clustering: A joint affinity learning and subspace clustering framework,” IEEE Trans. Image Process., vol. 26, no. 6, pp. 2988–3001, Jun. 2017.
+
+\bibitem{ref15} Y. Xie, D. Tao, W. Zhang, L. Zhang, and Y. Qu, “On unifying multi-view self-representations for clustering by tensor multi-rank minimization,” Int. J. Comput. Vis., vol. 126, no. 11, pp. 1157–1179, Nov. 2018.
+
+\bibitem{ref16} P. Dhillon, D. P. Foster, and L. H. Ungar, “Multi-view learning of word embeddings via CCA,” in Proc. Conf. Neural Inf. Process. Syst., 2011, pp. 199–207.
+
+\bibitem{ref17} F. R. Bach and M. I. Jordan, “Kernel independent component analysis,” J. Mach. Learn. Res., vol. 3, pp. 1–48, Jan. 2002.
+
+\bibitem{ref18} A. Kumar, P. Rai, and H. Daume, “Co-regularized multi-view spectral clustering,” in Proc. Adv. neural Inf. Process. Syst. 24, 2011, pp. 1413–1421.
+
+\bibitem{ref19} J. Liu, C. Wang, J. Gao, and J. Han, “Multi-view clustering via joint nonnegative matrix factorization,” in Proc. SIAM Int. Conf. Data Mining, May 2013, pp. 252–260.
+
+\bibitem{ref20} J. Ngiam, A. Khosla, M. Kim, J. Nam, H. Lee, and A. Ng, “Multimodal deep learning,” in Proc. 28th Int. Conf. Mach. Learn. (ICML), 2011, pp. 689–696.
+
+\bibitem{ref21} G. Andrew, R. Arora, J. Bilmes, and K. Livescu, “Deep canonical correlation analysis,” in Proc. Int. Conf. Mach. Learn., 2013, pp. 1247–1255.
+
+\bibitem{ref22} W. Wang, R. Arora, K. Livescu, and J. Bilmes, “On deep multiview representation learning,” in Proc. Int. Conf. Mach. Learn., 2015, pp. 1083–1092.
+
+\bibitem{ref23} H. Zhao, Z. Ding, and Y. Fu, “Multi-view clustering via deep matrix factorization,” in Proc. AAAI Conf. Artif. Intell., 2017, pp. 2921–2927.
+
+\bibitem{ref24} X. Liu, S. Ji, W. Glänzel, and B. De Moor, “Multiview partitioning via tensor methods,” IEEE Trans. Knowl. Data Eng., vol. 25, no. 5, pp. 1056–1069, May 2013.
+
+\bibitem{ref25} E. Elhamifar and R. Vidal, “Sparse subspace clustering: Algorithm, theory, and applications,” IEEE Trans. Pattern Anal. Mach. Intell., vol. 35, no. 11, pp. 2765–2781, Nov. 2013.
+
+\bibitem{ref26} M. E. Kilmer, K. Braman, N. Hao, and R. C. Hoover, “Third-order tensors as operators on matrices: A theoretical and computational framework with applications in imaging,” SIAM J. Matrix Anal. Appl., vol. 34, no. 1, pp. 148–172, 2013.
+
+\bibitem{ref27} E. T. Hale, W. Yin, and Y. Zhang, “Fixed-point continuation for 1minimization: Methodology and convergence,” SIAM J. Optim., vol. 19, no. 3, pp. 1107–1130, 2008.
+
+\bibitem{ref28} M. E. Kilmer and C. D. Martin, “Factorization strategies for third-order tensors,” Linear Algebra Appl., vol. 435, no. 3, pp. 641–658, 2011.
+
+\bibitem{ref29} M. Ng, F. Wang, and X. Yuan, “Inexact alternating direction methods for image recovery,” SIAM J. Sci. Comput., vol. 34, no. 4, pp. 1643–1668, 2011.
+
+\bibitem{ref30} M. Razaviyayn, M. Hong, and Z.-Q. Luo, “A unified convergence analysis of block successive minimization methods for nonsmooth optimization,” SIAM J. Optim., vol. 23, no. 2, pp. 1126–1153, 2013.
+
+\bibitem{ref31} T. G. Kolda and B. W. Bader, “Tensor decompositions and applications,” SIAM Rev., vol. 51, no. 3, pp. 455–500, 2009.
+
+\bibitem{ref32} W. W. Hager, “Updating the inverse of a matrix,” SIAM Rev., vol. 31, no. 2, pp. 221–239, Jun. 1989.
+
+\bibitem{ref33} G. Liu, Z. Lin, S. Yan, J. Sun, Y. Yu, and Y. Ma, “Robust recovery of subspace structures by low-rank representation,” IEEE Trans. Pattern Anal. Mach. Intell., vol. 35, no. 1, pp. 171–184, Jan. 2013.
+
+\bibitem{ref34} D. Cai, X. He, J. Han, and T. Huang, “Graph regularized nonnegative matrix factorization for data representation,” IEEE Trans. Pattern Anal. Mach. Intell., vol. 33, no. 8, pp. 1548–1560, Aug. 2011.
+\end{thebibliography}
+
+\end{document}

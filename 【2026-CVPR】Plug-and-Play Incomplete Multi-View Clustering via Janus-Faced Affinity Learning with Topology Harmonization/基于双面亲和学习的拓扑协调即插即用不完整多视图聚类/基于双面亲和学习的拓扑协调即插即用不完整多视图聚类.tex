@@ -1,0 +1,619 @@
+% !TEX program = xelatex
+% 中文译文：Plug-and-Play Incomplete Multi-View Clustering via Janus-Faced Affinity Learning with Topology Harmonization
+% CVPR 2026, Open Access version. 仅翻译，不解读。
+\documentclass[UTF8,twocolumn]{ctexart}
+\usepackage[a4paper,margin=2.2cm]{geometry}
+\usepackage{amsmath,amssymb,amsfonts,amsthm,mathtools}
+\usepackage{graphicx}
+\usepackage{booktabs,array,multirow,tabularx}
+\usepackage{algorithm}
+\usepackage{algorithmicx}
+\usepackage{algpseudocode}
+\usepackage[normalem]{ulem}
+\usepackage{float}
+\usepackage{rotating}
+\usepackage[hidelinks]{hyperref}
+
+\graphicspath{{images/}}
+
+\newtheorem{definition}{定义}
+\newtheorem{theorem}{定理}
+\newtheorem{proposition}{命题}
+\newtheorem{corollary}{推论}
+\newtheorem{lemma}{引理}
+\newtheorem{assumption}{假设}
+\theoremstyle{remark}
+\newtheorem*{remark}{注}
+
+\title{基于双面亲和学习的拓扑协调即插即用不完整多视图聚类}
+\author{\small Shengju Yu\textsuperscript{1}，Suyuan Liu\textsuperscript{1}，Wenhao Shao\textsuperscript{2}，\protect\\
+Siwei Wang\textsuperscript{3*}，Ke Liang\textsuperscript{1}，Xihong Yang\textsuperscript{1}，\protect\\
+Tiejun Li\textsuperscript{1*}，Xinwang Liu\textsuperscript{1*}}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{center}
+\small
+\textsuperscript{1} 国防科技大学，\textsuperscript{2} 广西大学，\textsuperscript{3} 智能博弈与决策实验室\\
+yu-shengju@foxmail.com，\{siweiwang13, xinwangliu, tjli\}@nudt.edu.cn\\
+\textsuperscript{*} 通讯作者
+\end{center}
+
+\begin{abstract}
+主流的不完整多视图聚类（incomplete multi-view clustering, IMVC）方法在学习视图一致性表示时，通常未能考虑视图独有伪影（view-exclusive artifacts）的干扰，这可能损害所得相似度度量的一致性。此外，跨视图的锚点顺序不一致可能扭曲图结构，降低聚类性能。对精细调节的正则化超参数的依赖也常常削弱模型的实用性。为缓解这些问题，本文提出一种名为 PJFTH 的即插即用 IMVC 框架，将双面亲和学习（Janus-faced affinity learning）与拓扑协调相结合。该方法显式建模“独有—共识”交互，从每个视图导出视图私有图，并依据各视图内在特性自适应地将其融入全局共识亲和。此外，对锚点矩阵施加带有单次编码（unary encoding）约束的置换变换，在保持锚点取值不变的同时重新对齐锚点拓扑。该过程在相似度整合之前同步锚点顺序，并保持原有的锚点性质。值得注意的是，所有组件被无缝耦合，并以联合方式优化；可证明的整体线性复杂度进一步提升了其可扩展性与实用性。实验结果证实，与若干领先方法相比，PJFTH 具有竞争力的性能。
+\end{abstract}
+
+\section{引言}
+\label{sec:intro}
+
+信息技术的快速发展极大促进了来自异构来源或模态的数据获取，由此产生了通常所称的多视图数据\cite{ref2,ref5,ref9,ref17,ref19,ref25,ref45,ref52,ref53,ref54}。聚类已被确立为分析此类数据的有效方法学，能够发现潜在结构并给出可解释的洞见\cite{ref2,ref5,ref9,ref17,ref19,ref25,ref45,ref52,ref53,ref54}。然而，在许多现实场景中，传感器故障、传输误差或采集遗漏等因素常常导致一个或多个视图中的数据部分缺失，由此产生了具有挑战性的问题——不完整多视图聚类（IMVC）\cite{ref11,ref13,ref34,ref44,ref46,ref51}。有效处理 IMVC 不仅需要利用可用的多视图信息，还需要缓解缺失视图造成的潜在负面影响，使其成为机器学习与数据挖掘中一个活跃且重要的研究课题\cite{ref12,ref13,ref15,ref18,ref41,ref43,ref50}。
+
+为寻求有效的 IMVC 解决方案，近年来已发展出多种方法\cite{ref3,ref4,ref27,ref30,ref38,ref49}。例如，Gu 等人\cite{ref7}引入一种增强的字典学习机制来重建缺失项，并采用高斯误差秩准则以促进嵌入张量结构的表示提取。与局部成对样本交互不同，Wen 等人\cite{ref31}利用置信度感知图来建模潜在的群结构，并直接学习统一的关系矩阵作为一致的聚类目标。Xu 等人\cite{ref39}通过互信息最大化研究聚类模式以增强特征判别性，同时减小分布差异以改善特征对应关系。尽管这些方法从多个角度推动了该领域的发展，但它们存在若干共同局限。一个主要缺点是在共识表示学习阶段普遍忽视了视图独有伪影造成的干扰，这可能污染相似度度量。此外，不同视图间锚点顺序的不一致往往破坏图构建过程，对聚类性能产生不利影响。而且，这些模型的实际部署常因依赖精细调节的正则化超参数而受阻。
+
+为缓解这些局限，本文将双面亲和学习与拓扑协调引入本研究，并开发了一种名为 PJFTH 的即插即用 IMVC 方法。图~\ref{fig:f1} 给出了其总体示意图。具体而言，受逐视图学习范式的启发，我们通过在每个单独视图上施加亲和图学习来显式刻画视图独有伪影，然后根据视图自身内在特性将其自适应地融入共识学习过程。这种双面设计有助于在共识亲和生成过程中剥离并抑制各视图不利因素（如不完整导致的偏差、与共识语义无关的信号等）的干扰。随后，鉴于锚点顺序不一致源于无序的锚点拓扑，我们构建了一种带有单次编码约束的置换变换来协调锚点拓扑。该机制旨在相似度整合之前同步锚点顺序，同时保持原本学到的锚点值。值得注意的是，所提出的方法不涉及任何正则化超参数，使其能够作为即插即用模块轻松应用于各种场景。除上述之外，所有组件通过为目标函数推导出的六步迭代更新规则联合优化，促进模块间相互增强的交互。此外，所得算法呈现线性复杂度，进一步提升了其可扩展性与实用价值。为验证其有效性，我们在具有不同不完整率的多个基准数据集上开展了广泛的对比实验。结果表明，PJFTH 在大多数评估场景中取得了具有竞争力的性能。总之，本文的贡献如下：
+
+\begin{itemize}
+  \item 我们提出了一种 IMVC 方法 PJFTH，将双面亲和学习与拓扑协调融入统一的即插即用框架。它将视图独有伪影与共识表示学习分离，同时跨视图同步锚点顺序，且不需要任何超参数。
+  \item 我们推导了一种具有线性复杂度的高效六步迭代更新规则，进一步提升了该方法在现实应用中的可扩展性与实用价值。
+  \item 我们在若干数据集上、一系列不完整率设置下组织了广泛实验，以验证 PJFTH 的有效性与优越性。
+\end{itemize}
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.95\textwidth]{fig1.png}
+\caption{PJFTH 示意图。它采用双面亲和学习范式，在共识表示学习过程中显式刻画并排除视图独有伪影，同时利用拓扑协调机制同步跨视图锚点顺序，从而提供一致的结构。所有组件以端到端、无参数的方式联合学习。}
+\label{fig:f1}
+\end{figure*}
+
+\section{相关工作}
+\label{sec:related}
+
+近年来，人们精心设计了一系列 IMVC 算法，从各种方法学角度逐步推动该领域的发展。例如，Wang 等人\cite{ref29}利用受 $\ell_{1,2}$ 范数约束的自表示层挖掘一致子空间表示，以提升类内内聚性。Lin 等人\cite{ref20}通过基于 $t$-SVD 的核范数联合进行特征推断与张量重耦合，以提取高阶视图相关性。为增强鲁棒性，Qin 等人\cite{ref26}用假设的概率分布建模缺失模式，并采用显式质量校准来缓解由样本间数据质量差异引入的固有偏差。类似地，Yuan 等人\cite{ref47}引入原型对比损失以减轻假阳性样本的影响，并利用基于数据特异性的插补策略增强整体鲁棒性。Yang 等人\cite{ref40}通过随机跨视图采样从可用数据中构建正样本对，以缓解假负样本效应。超越以孤立样本对为中心的方法，Wong 等人\cite{ref35}引入邻域组概念来形成关系上下文。另一方面，Li 等人\cite{ref14}通过三步过程直接利用已有子图来增强聚类：提取基本信息、借助张量核范数将精细图结构与有偏误差分离、并通过跨视图学习补全。在基于核的方向上，Zhang 等人\cite{ref48}结合核学习与子空间学习提取低秩张量，并通过自表示公式迭代插补缺失核以改善聚类刻画。He 等人\cite{ref10}通过成对地标桥接视图间相关性，以克服不完整数据中的信息稀缺。此外，Xia 等人\cite{ref37}利用视图间相似性挖掘空间结构，并对相似度矩阵施加连通性约束，使所得图呈现低秩结构并准确反映观测数据间的关系。尽管取得了这些进展，共识学习过程中对视图独有伪影的普遍忽视可能破坏相似度度量，而跨视图不一致的锚点顺序扰乱了图构建。在实践中，对超参数的依赖也阻碍了广泛部署。
+
+\section{方法}
+\label{sec:method}
+
+\subsection{预备知识}
+
+在本文中，记 $\{D_v\in\mathbb{R}^{d_v\times n}\}_{v=1}^{V}$ 为一个不完整多视图数据集，包含 $V$ 个视图中的 $n$ 个实例，索引向量为 $\{m_v\in\mathbb{R}^{n_v}\}_{v=1}^{V}$。$d_v$ 为特征维度，$n_v$ 为视图 $v$ 上被观测到的样本数。于是可构建指示矩阵 $\{E_v\in\mathbb{R}^{n\times n_v}\}_{v=1}^{V}$，其中当 $[m_v]_j=i$ 时 $[E_v]_{i,j}=1$，否则为 $0$。相应地，$D_vE_v\in\mathbb{R}^{d_v\times n_v}$ 表示视图 $v$ 上可用样本的集合。在此基础上，IMVC 学习可表述为
+\begin{equation}
+\label{eq:c1}
+\resizebox{0.94\linewidth}{!}{\(\begin{aligned}
+\min_{\{W_v\},W}\quad &\sum_{v=1}^{V}\|D_vE_v-D_vE_vW_v\|_F^2+\eta\,\psi\big(W,\,E_vW_vE_v^\top\big),\\
+\mathrm{s.t.}\quad &W^\top\mathbf{1}_n=\mathbf{1}_n,\ W\ge 0,\ W_{i,i}=0,\ i=1,\ldots,n,\\
+&W_v^\top\mathbf{1}_{n_v}=\mathbf{1}_{n_v},\ W_v\ge 0,\ [W_v]_{j,j}=0,\ j=1,\ldots,n_v.
+\end{aligned}\)}
+\end{equation}
+其中 $W_v\in\mathbb{R}^{n_v\times n_v}$ 是在视图 $v$ 上生成的自表示相似度，$W\in\mathbb{R}^{n\times n}$ 是统一相似度。$\psi(\cdot,\cdot)$ 表示某种融合方案，将 $\{W_v\}_{v=1}^{V}$ 融合生成 $W$。$\eta$ 是正则化超参数。操作 $E_vW_vE_v^\top$ 将大小为 $n_v\times n_v$ 的不完整相似度 $W_v$ 变换为与 $W$ 相同大小的矩阵，从而通过融合成功聚合所有视图信息。聚类结果通过对 $W$ 执行谱划分获得。
+
+\subsection{面向 IMVC 的共识学习}
+
+虽然学习范式~\eqref{eq:c1} 给出了有前景的结果，但它通常至少带来三次方的计算开销。此外，融合过程可能损害某些相似度分量并引起结构扭曲，从而降低聚类性能。鉴于这些局限，基于锚点的共识学习应运而生。它选择构建规模较小的二部亲和，而非全尺寸的自表示矩阵，并学习直接为所有视图生成共识亲和。该框架可表述为
+\begin{equation}
+\label{eq:c2}
+\begin{aligned}
+\min_{H}\quad &\sum_{v=1}^{V}\|D_vE_v-C_vHE_v\|_F^2+\eta\,\phi(H),\\
+\mathrm{s.t.}\quad &H^\top\mathbf{1}_m=\mathbf{1}_n,\ H\ge 0,
+\end{aligned}
+\end{equation}
+其中 $C_v\in\mathbb{R}^{d_v\times m}$ 表示锚点矩阵，由启发式采样或随机采样构建。$H\in\mathbb{R}^{m\times n}$ 表示共识亲和。$\phi(\cdot)$ 表示某种正则化项。通过利用一小组锚点来表示原始数据，该范式构建了一种捕获本质相似度模式的二部亲和图。该策略不仅降低了计算开销，还缓解了融合诱导扭曲的风险，从而得到更鲁棒、可扩展的聚类结果。
+
+\subsection{视图独有伪影学习}
+
+尽管具有上述优点，在构建共识亲和 $H$ 时，式~\eqref{eq:c2} 并未考虑视图独有伪影造成的干扰，而这些干扰可能破坏相似度度量。为此，我们显式建模“独有—共识”交互，以减小此类伪影诱导的扰动。具体而言，受式~\eqref{eq:c1} 启发，我们利用在每个单独视图上进行的亲和学习来刻画视图独有伪影，然后自适应地将其纳入共识学习过程。据此，我们将框架表述为
+\begin{equation}
+\label{eq:c3}
+\resizebox{0.94\linewidth}{!}{\(\begin{aligned}
+\min_{H,\{H_v\},\{\theta_v\}}\quad &\sum_{v=1}^{V}\big\|D_vE_v-\theta_v C_vHE_v+(\theta_v-1)C_vH_vE_v\big\|_F^2,\\
+\mathrm{s.t.}\quad &0\le\theta_v\le 1,\ H^\top\mathbf{1}_m=\mathbf{1}_n,\ H\ge 0,\\
+&H_v^\top\mathbf{1}_m=\mathbf{1}_n,\ H_v\ge 0.
+\end{aligned}\)}
+\end{equation}
+其中 $H_v\in\mathbb{R}^{m\times n}$ 表示视图独有伪影矩阵，捕获视图 $v$ 特有的干扰。$\theta_v$ 作为平衡因子，自适应调节 $H$ 与 $H_v$。这种双面学习范式有助于提取更纯净、更鲁棒的共识亲和。
+
+\subsection{拓扑协调}
+
+除了忽视伪影干扰之外，式~\eqref{eq:c2} 中跨视图的锚点顺序可能不一致，这源于聚类场景中固有的无监督特性。这种不一致将导致视图间语义对应关系的断裂。为补救这一问题，我们引入一种空间变换来协调锚点拓扑。特别地，在式~\eqref{eq:c2} 的基础上，我们将框架扩展为
+\begin{equation}
+\label{eq:c4}
+\begin{aligned}
+\min_{H,\{Q_v\}}\quad &\sum_{v=1}^{V}\|D_vE_v-C_vQ_vHE_v\|_F^2,\\
+\mathrm{s.t.}\quad &H^\top\mathbf{1}_m=\mathbf{1}_n,\ H\ge 0,\\
+&Q_v^\top\mathbf{1}_m=\mathbf{1}_m,\ Q_v\mathbf{1}_m=\mathbf{1}_m,\ Q_v\in\{0,1\},
+\end{aligned}
+\end{equation}
+其中 $Q_v\in\mathbb{R}^{m\times m}$ 带有单次编码约束，用于同步锚点顺序并同时保持其原始取值。
+
+\subsection{框架概览}
+
+鉴于不同视图通常表现出不同程度的重要性或贡献，我们为每个视图关联一个加权系数以动态校准其贡献。结合式~\eqref{eq:c3} 与式~\eqref{eq:c4}，我们设计整体目标函数为
+\begin{equation}
+\label{eq:c5}
+\resizebox{0.94\linewidth}{!}{\(\begin{aligned}
+\min_{\Omega}\quad &\sum_{v=1}^{V}\beta_v^2\big\|D_vE_v-\theta_v C_vQ_vHE_v+(\theta_v-1)C_vH_vE_v\big\|_F^2,\\
+\mathrm{s.t.}\quad &\beta\ge 0,\ \beta^\top\mathbf{1}=1,\ 0\le\theta_v\le 1,\ C_v^\top C_v=I_m,\\
+&H^\top\mathbf{1}_m=\mathbf{1}_n,\ H\ge 0,\ H_v^\top\mathbf{1}_m=\mathbf{1}_n,\ H_v\ge 0,\\
+&Q_v^\top\mathbf{1}_m=\mathbf{1}_m,\ Q_v\mathbf{1}_m=\mathbf{1}_m,\ Q_v\in\{0,1\}.
+\end{aligned}\)}
+\end{equation}
+其中 $\Omega=\{C_v,Q_v,H,H_v,\theta_v,\beta_v\}$。
+
+\subsection{优化过程}
+
+我们采用交替最小化策略来求解目标~\eqref{eq:c5}。
+
+$\blacktriangle$ 在固定 $Q_v$、$H$、$H_v$、$\theta_v$ 和 $\beta_v$ 时，式~\eqref{eq:c5} 中关于变量 $C_v$ 的问题可等价简化为
+\begin{equation}
+\label{eq:c6}
+\resizebox{0.94\linewidth}{!}{\(\displaystyle
+\min_{C_v^\top C_v=I_m}\ \big\|D_vE_v-\theta_v C_vQ_vHE_v+(\theta_v-1)C_vH_vE_v\big\|_F^2.\)}
+\end{equation}
+通过迹运算展开 F 范数，可进一步将式~\eqref{eq:c6} 变换为
+\begin{equation}
+\label{eq:c7}
+\resizebox{0.94\linewidth}{!}{\(\displaystyle
+\max_{C_v^\top C_v=I_m}\ \mathrm{Tr}\Big\{D_vE_v\big(\theta_v Q_vHE_v-(\theta_v-1)H_vE_v\big)^\top C_v^\top\Big\}.\)}
+\end{equation}
+记 $U$ 与 $V$ 为项 $D_vE_v(\theta_v Q_vHE_v-(\theta_v-1)H_vE_v)^\top$ 的奇异向量矩阵，则 $C_v$ 的最优解为 $UV^\top$。
+
+\begin{remark}
+结合矩阵尺寸，即 $D_v\in\mathbb{R}^{d_v\times n}$、$E_v\in\mathbb{R}^{n\times n_v}$、$Q_v\in\mathbb{R}^{m\times m}$、$H\in\mathbb{R}^{m\times n}$ 与 $H_v\in\mathbb{R}^{m\times n}$，构建该项至少需要 $O(d_vnn_v+m^2n+mnn_v+d_vnm)$ 的计算复杂度。显然，当不完整比例较低时（即 $n_v$ 接近 $n$），该复杂度将接近 $O(n^2)$。如此高的代价不利于大规模部署。为将其降为线性，我们观察到 $D_vE_v(\theta_v Q_vHE_v-(\theta_v-1)H_vE_v)^\top$ 等于 $D_vE_vE_v^\top(\theta_v Q_vHE_v-(\theta_v-1)H_v)^\top$，且 $E_vE_v^\top$ 是对角矩阵。进一步，$D_vE_vE_v^\top$ 可等价表示为 $D_v\odot B_v$，其中 $B_v$ 为 $\mathbf{1}_{d_v}\cdot\big[\sum_{j=1}^{n_v}[E_v]_{1,j};\cdots;\sum_{j=1}^{n_v}[E_v]_{n,j}\big]^\top$。构建 $D_v\odot B_v(\theta_v Q_vH-(\theta_v-1)H_v)^\top$ 将耗费 $O(m^2n+d_vnm)$ 的代价。因此，可对 $D_v\odot B_v(\theta_v Q_vH-(\theta_v-1)H_v)^\top$ 进行奇异值分解以生成奇异向量矩阵 $U$ 与 $V$。
+\end{remark}
+
+基于注 1，优化 $C_v$ 的总计算代价为 $O(m^2n+d_vnm+d_vm^2)$，由于 $d_v$ 为常数且 $m$ 通常远小于 $n$，其关于 $n$ 是线性的。
+
+$\blacktriangle$ 在固定 $C_v$、$H$、$H_v$、$\theta_v$ 和 $\beta_v$ 时，式~\eqref{eq:c5} 中关于变量 $Q_v$ 的问题可变换为
+\begin{equation}
+\label{eq:c8}
+\begin{aligned}
+\max_{Q_v}\quad &\mathrm{Tr}\,HE_v\big(D_vE_v+(\theta_v-1)C_vH_vE_v\big)^\top C_vQ_v,\\
+\mathrm{s.t.}\quad &Q_v^\top\mathbf{1}_m=\mathbf{1}_m,\ Q_v\mathbf{1}_m=\mathbf{1}_m,\ Q_v\in\{0,1\}.
+\end{aligned}
+\end{equation}
+通过引入矩阵向量化操作 $\mathrm{Vec}$，可等价地将式~\eqref{eq:c8} 的目标变换为
+\begin{equation}
+\label{eq:c9}
+\max_{Q_v}\quad \mathrm{Vec}\Big(HE_v\big(\hat G_v+\hat A_v C_v\big)^\top\Big)\,\mathrm{Vec}(Q_v),
+\end{equation}
+其中 $\hat G_v=D_vE_v$，$\hat A_v=(\theta_v-1)C_vH_vE_v$。
+
+\begin{remark}
+结合可行域，经矩阵向量化变换后，该问题表述为一个二进制规划，因而可由现有软件包高效求解。
+\end{remark}
+
+在优化式~\eqref{eq:c9} 时，需要构建项 $HE_v(\hat G_v+\hat A_v C_v)^\top$，这需要 $O(d_vnn_v+d_vmn+mnn_v+mnvd_v+m^2d_v)$ 的计算代价，接近 $O(n^2)$。为降低该代价，我们将式~\eqref{eq:c9} 变换为
+\begin{equation}
+\label{eq:c10}
+\max_{Q_v}\quad \mathrm{Vec}\Big(C_v^\top D_vE_vE_v^\top+\hat B_vE_v^\top H^\top\Big)\,\mathrm{Vec}(Q_v),
+\end{equation}
+其中 $\hat B_v=(\theta_v-1)H_vE_v$。
+
+\begin{remark}
+沿用优化 $C_v$ 时处理项 $D_vE_vE_v^\top$ 的技巧，可将 $H_vE_vE_v^\top$ 表示为 $H_v\odot G_v$。$G_v$ 等于 $\mathbf{1}_m\cdot\big[\sum_{j=1}^{n_v}[E_v]_{1,j};\cdots;\sum_{j=1}^{n_v}[E_v]_{n,j}\big]^\top$。
+\end{remark}
+
+因此，我们可进一步将式~\eqref{eq:c10} 变换为
+\begin{equation}
+\label{eq:c11}
+\max_{Q_v}\quad \mathrm{Vec}\Big(C_v^\top\big(D_v\odot B_v\big)+\hat C_v H^\top\Big)\,\mathrm{Vec}(Q_v),
+\end{equation}
+其中 $\hat C_v=(\theta_v-1)(H_v\odot G_v)$。
+
+构建 $C_v^\top(D_v\odot B_v)+(\theta_v-1)(H_v\odot G_v)H^\top$ 仅需 $O(md_vn+m^2n)$ 的计算开销。因此，更新 $Q_v$ 的计算复杂度为 $O(n)$。
+
+$\blacktriangle$ 在固定 $C_v$、$Q_v$、$H_v$、$\theta_v$ 和 $\beta_v$ 时，式~\eqref{eq:c5} 中关于变量 $H$ 的问题可表示为
+\begin{equation}
+\label{eq:c12}
+\resizebox{0.94\linewidth}{!}{\(\begin{aligned}
+\min_{H}\quad &\sum_{v=1}^{V}\beta_v^2\,\mathrm{Tr}\Big(H^\top\theta_v^2 H E_vE_v^\top-2\theta_v\,\hat M_v\,H^\top\Big),\\
+\mathrm{s.t.}\quad &H^\top\mathbf{1}_m=\mathbf{1}_n,\ H\ge 0,
+\end{aligned}\)}
+\end{equation}
+其中 $\hat J_v=C_v^\top(D_v\odot B_v)$，$\hat M_v=Q_v^\top\hat J_v+\hat C_v$。
+
+利用可行域固有的特性，可按列优化 $H$。于是，可将式~\eqref{eq:c12} 变换为
+\begin{equation}
+\label{eq:c13}
+\resizebox{0.94\linewidth}{!}{\(\begin{aligned}
+\min_{H_{:,j}}\quad &H_{:,j}^\top\Big(\sum_{v=1}^{V}\beta_v^2\theta_v^2\sum_{i=1}^{n_v}[E_v]_{j,i}\Big)H_{:,j}-2H_{:,j}^\top\Big(\sum_{v=1}^{V}\beta_v^2\theta_v\hat M_v\Big)_{:,j},\\
+\mathrm{s.t.}\quad &H_{:,j}^\top\mathbf{1}_m=1,\ H_{:,j}\ge 0.
+\end{aligned}\)}
+\end{equation}
+
+\begin{remark}
+由于不完整特性，系数 $\sum_{v=1}^{V}\beta_v^2\theta_v^2\sum_{i=1}^{n_v}[E_v]_{j,i}$ 在某些情况下可能为零。相应地，若其为零，式~\eqref{eq:c13} 的目标变为线性，否则为二次型。
+\end{remark}
+
+当 $\sum_{v=1}^{V}\beta_v^2\theta_v^2\sum_{i=1}^{n_v}[E_v]_{j,i}\ne 0$ 时，可等价地将式~\eqref{eq:c13} 变换为
+\begin{equation}
+\label{eq:c14}
+\resizebox{0.94\linewidth}{!}{\(\begin{aligned}
+\min_{H_{:,j}}\quad &\left\|H_{:,j}-\frac{\big(\sum_{v=1}^{V}\beta_v^2\theta_v\hat M_v\big)_{:,j}}{\sum_{v=1}^{V}\beta_v^2\theta_v^2\sum_{i=1}^{n_v}[E_v]_{j,i}}\right\|_F^2,\\
+\mathrm{s.t.}\quad &H_{:,j}^\top\mathbf{1}_m=1,\ H_{:,j}\ge 0.
+\end{aligned}\)}
+\end{equation}
+为求解它，写出其拉格朗日函数
+\begin{equation}
+\label{eq:c15}
+L=\frac{1}{2}\|H_{:,j}-s_j\|_F^2-H_{:,j}^\top\phi-\sigma\big(H_{:,j}^\top\mathbf{1}_m-1\big),
+\end{equation}
+其中 $s_j=\dfrac{\big(\sum_{v=1}^{V}\beta_v^2\theta_v\hat M_v\big)_{:,j}}{\sum_{v=1}^{V}\beta_v^2\theta_v^2\sum_{i=1}^{n_v}[E_v]_{j,i}}$。于是可得
+\begin{equation}
+\label{eq:c16}
+H_{:,j}=s_j+\phi+\sigma\mathbf{1}_m,\qquad H_{:,j}\odot\phi=0.
+\end{equation}
+结合列和约束，进一步得到
+\begin{equation}
+\label{eq:c17}
+s_j^\top\mathbf{1}+m\sigma=1.
+\end{equation}
+因此有
+\begin{equation}
+\label{eq:c18}
+H_{:,j}=\max\left(\frac{1-\mathbf{1}^\top s_j}{m}\mathbf{1}+s_j,\ 0\right).
+\end{equation}
+
+当 $\sum_{v=1}^{V}\beta_v^2\theta_v^2\sum_{i=1}^{n_v}[E_v]_{j,i}=0$ 时，式~\eqref{eq:c13} 等价变为
+\begin{equation}
+\label{eq:c19}
+\begin{aligned}
+\min_{H_{:,j}}\quad &-H_{:,j}^\top\Big(\sum_{v=1}^{V}\beta_v^2\theta_v Q_v^\top\hat M_v\Big)_{:,j},\\
+\mathrm{s.t.}\quad &H_{:,j}^\top\mathbf{1}_m=1,\ H_{:,j}\ge 0,
+\end{aligned}
+\end{equation}
+这是一个线性规划问题，可由现有软件轻松求解。
+
+当系数 $\sum_{v=1}^{V}\beta_v^2\theta_v^2\sum_{i=1}^{n_v}[E_v]_{j,i}\ne 0$ 时，式~\eqref{eq:c13} 具有闭式解，仅需构造向量 $s_j$，耗费 $O(md_vn+m^2n)$ 的计算代价。当该系数为零时，通过线性规划更新 $H$ 需要 $O(m^3n)$ 的代价。因此，更新 $H$ 的计算复杂度为 $O(n)$。
+
+$\blacktriangle$ 在固定 $C_v$、$Q_v$、$H$、$\theta_v$ 和 $\beta_v$ 时，式~\eqref{eq:c5} 中关于变量 $H_v$ 的问题可等价变为
+\begin{equation}
+\label{eq:c20}
+\resizebox{0.94\linewidth}{!}{\(\begin{aligned}
+\min_{H_v}\quad &\mathrm{Tr}\Big((\theta_v-1)^2H_v^\top H_vE_vE_v^\top\\
+&\quad+2(\theta_v-1)H_v^\top\big(C_v^\top D_vE_vE_v^\top-\theta_v Q_vHE_vE_v^\top\big)\Big),\\
+\mathrm{s.t.}\quad &H_v^\top\mathbf{1}_m=\mathbf{1}_n,\ H_v\ge 0.
+\end{aligned}\)}
+\end{equation}
+
+\begin{remark}
+构建项 $Q_vHE_vE_v^\top$ 需要 $O(m^2n+mn^2)$ 的计算开销。为降低它，采用优化 $C_v$ 时处理矩阵乘积 $D_vE_vE_v^\top$ 的策略，可将 $HE_vE_v^\top$ 等价表示为 $H\odot G_v$，其中 $G_v$ 已在优化 $Q_v$ 时构造。
+\end{remark}
+
+结合 $H_v$ 的列和约束与 $E_v$ 的单次编码特性，可进一步将式~\eqref{eq:c20} 变换为
+\begin{equation}
+\label{eq:c21}
+\resizebox{0.94\linewidth}{!}{\(\begin{aligned}
+\min_{[H_v]_{:,j}}\quad &[H_v]_{:,j}^\top(\theta_v-1)^2\sum_{i=1}^{n_v}[E_v]_{j,i}[H_v]_{:,j}\\
+&\quad+2(\theta_v-1)[H_v]_{:,j}^\top\big(C_v^\top(D_v\odot B_v)-\theta_v Q_v(H\odot G_v)\big)_{:,j},\\
+\mathrm{s.t.}\quad &[H_v]_{:,j}^\top\mathbf{1}_m=1,\ [H_v]_{:,j}\ge 0.
+\end{aligned}\)}
+\end{equation}
+当系数 $(\theta_v-1)^2\sum_{i=1}^{n_v}[E_v]_{j,i}$ 非零时，结合处理式~\eqref{eq:c13} 的技巧，可推导得
+\begin{equation}
+\label{eq:c22}
+[H_v]_{:,j}=\max\left(\frac{1+\mathbf{1}^\top t_{vj}}{m}\mathbf{1}-t_{vj},\ 0\right),
+\end{equation}
+其中 $t_{vj}=\dfrac{\big[C_v^\top(D_v\odot B_v)-\theta_v Q_v(H\odot G_v)\big]_{:,j}}{(\theta_v-1)\sum_{i=1}^{n_v}[E_v]_{j,i}}$。当 $(\theta_v-1)^2\sum_{i=1}^{n_v}[E_v]_{j,i}$ 为零时，式~\eqref{eq:c21} 变为线性规划，可由现有软件求解。
+
+构建 $C_v^\top(D_v\odot B_v)$ 与 $Q_v(H\odot G_v)$ 分别需要 $O(md_vn)$ 与 $O(m^2n)$ 的开销，线性规划需要 $O(m^3n)$ 的开销。因此，更新 $H_v$ 需要 $O(n)$ 的计算复杂度。
+
+$\blacktriangle$ 在固定 $C_v$、$Q_v$、$H$、$H_v$ 和 $\beta_v$ 时，式~\eqref{eq:c5} 中关于变量 $\theta_v$ 的问题等价简化为
+\begin{equation}
+\label{eq:c23}
+\resizebox{0.94\linewidth}{!}{\(\begin{aligned}
+\min_{0\le\theta_v\le 1}\quad &\mathrm{Tr}\Big(\theta_v^2\big(\hat L_v-\hat P_v\big)\big(\hat L_v-\hat P_v\big)^\top\\
+&\quad+2\theta_v\big(\hat L_v-\hat P_v\big)\big(D_vE_v-\hat L_v\big)^\top\Big),
+\end{aligned}\)}
+\end{equation}
+其中 $\hat L_v=C_vH_vE_v$，$\hat P_v=C_vQ_vHE_v$。
+
+\begin{remark}
+式~\eqref{eq:c23} 的目标是关于 $\theta_v$ 的二次函数，因此在不考虑约束时，最优解为
+\begin{equation}
+\label{eq:c24}
+\frac{\mathrm{Tr}\Big(\big(\hat L_v-C_vQ_vHE_v\big)\big(\hat L_v-D_vE_v\big)^\top\Big)}{\mathrm{Tr}\Big(\big(\hat L_v-C_vQ_vHE_v\big)\big(\hat L_v-C_vQ_vHE_v\big)^\top\Big)}.
+\end{equation}
+\end{remark}
+
+借助注 6，构建 $C_vH_vE_v-C_vQ_vHE_v$ 与 $C_vH_vE_v-D_vE_v$ 分别需要 $O(d_vm^2+d_vmn+d_vnn_v)$ 与 $O(d_vmn+d_vnn_v)$ 的计算开销。显然，就样本量 $n$ 而言接近二次代价。为降低它，可等价地将式~\eqref{eq:c24} 的分子与分母分别转换为
+\begin{equation}
+\label{eq:c25}
+\begin{aligned}
+&\mathrm{Tr}\Big(\big(H_v\odot G_v-C_v^\top(D_v\odot B_v)\big)(H_v-Q_vH)^\top\Big),\\
+&\mathrm{Tr}\Big(\big(H_v\odot G_v-Q_v(H\odot G_v)\big)(H_v-Q_vH)^\top\Big).
+\end{aligned}
+\end{equation}
+构建 $\big(H_v\odot G_v-C_v^\top(D_v\odot B_v)\big)(H_v-Q_vH)^\top$ 与 $\big(H_v\odot G_v-Q_v(H\odot G_v)\big)(H_v-Q_vH)^\top$ 分别需要 $O(md_vn+m^2n)$ 与 $O(m^2n)$ 的计算开销，两者关于样本量均为线性。记 $\hat K_v=H_v\odot G_v$，$\hat E_v=H_v-Q_vH$。结合 $\theta_v$ 的约束条件，于是有
+\begin{equation}
+\label{eq:c26}
+\resizebox{0.94\linewidth}{!}{\(\theta_v=\mathrm{clip}\left(\frac{\mathrm{Tr}\Big(\big(\hat K_v-C_v^\top(D_v\odot B_v)\big)\hat E_v^\top\Big)}{\mathrm{Tr}\Big(\big(\hat K_v-Q_v(H\odot G_v)\big)\hat E_v^\top\Big)},\ 0,\ 1\right)\)}
+\end{equation}
+
+$\blacktriangle$ 在固定 $C_v$、$Q_v$、$H$、$H_v$ 和 $\theta_v$ 时，式~\eqref{eq:c5} 中关于变量 $\beta_v$ 的问题变为
+\begin{equation}
+\label{eq:c27}
+\min_{\beta\ge 0,\ \beta^\top\mathbf{1}=1}\ \sum_{v=1}^{V}\beta_v^2 q_v.
+\end{equation}
+$q_v$ 为 $\|D_vE_v-\theta_v C_vQ_vHE_v+(\theta_v-1)C_vH_vE_v\|_F^2$，关于 $\beta_v$ 是常数。由柯西不等式，可得 $\beta_v$ 的最优解为 $q_v^{-1}/\sum_{v=1}^{V}q_v^{-1}$。
+
+\begin{remark}
+构建 $q_v$ 需要 $O(d_vnn_v+d_vm^2+d_vmn)$ 的计算开销，接近 $O(n^2)$。注意到 $E_v$ 的每一列仅由一个 $1$ 构成，其余元素均为 $0$，可推得 $\|D_vE_v\|_F^2$ 等价于 $\|D_vE_vE_v^\top\|_F^2$。进一步，$q_v$ 等价于 $\|D_vE_vE_v^\top-\theta_v C_vQ_vHE_vE_v^\top+(\theta_v-1)C_vH_vE_vE_v^\top\|_F^2$。
+\end{remark}
+
+基于注 7，结合处理 $D_v$、$H$、$H_v$ 与 $E_vE_v^\top$ 的策略，可推得 $q_v$ 可等价表示为 $\|D_v\odot B_v-\theta_v C_vQ_v(H\odot G_v)+\hat F_v\|_F^2$，其中 $\hat F_v=(\theta_v-1)C_v(H_v\odot G_v)$。因此有
+\begin{equation}
+\label{eq:c28}
+\resizebox{0.94\linewidth}{!}{\(\beta_v=\frac{\Big/\big\|D_v\odot B_v-\theta_v C_vQ_v(H\odot G_v)+\hat F_v\big\|_F^2}{\sum\limits_{v=1}^{V}1\Big/\big\|D_v\odot B_v-\theta_v C_vQ_v(H\odot G_v)+\hat F_v\big\|_F^2}\)}
+\end{equation}
+构建 $\|D_v\odot B_v-\theta_v C_vQ_v(H\odot G_v)+\hat F_v\|_F^2$ 需要 $O(d_vm^2+d_vmn)$ 的计算开销。此外，数据维度 $d_v$ 与 $n$ 无关，且 $m$ 远小于 $n$。因此，更新 $\beta_v$ 总共需要 $O(dmn)$ 的开销，其中 $d=\sum_{v=1}^{V}d_v$。也就是说，优化 $\beta_v$ 的计算复杂度为 $O(n)$。
+
+算法~\ref{alg:a1} 概述了 PJFTH 的完整工作流程。
+
+\begin{algorithm}[!htbp]
+\caption{所提出的 PJFTH 算法}
+\label{alg:a1}
+\begin{algorithmic}[1]
+\State \textbf{输入：}数据集 $\{D_v\}_{v=1}^{V}$，索引向量 $\{m_v\}_{v=1}^{V}$
+\State \textbf{初始化：}$C_v$，$Q_v$，$H$，$H_v$，$\theta_v$，$\beta_v$
+\Repeat
+  \State 依据式~\eqref{eq:c7} 更新 $C_v$
+  \State 依据式~\eqref{eq:c11} 更新 $Q_v$
+  \State 依据式~\eqref{eq:c18} 或式~\eqref{eq:c19} 更新 $H$
+  \State 依据式~\eqref{eq:c21} 更新 $H_v$
+  \State 依据式~\eqref{eq:c26} 更新 $\theta_v$
+  \State 依据式~\eqref{eq:c28} 更新 $\beta_v$
+\Until{收敛}
+\State \textbf{输出：}对 $H$ 执行谱聚类
+\end{algorithmic}
+\end{algorithm}
+
+\begin{remark}
+PJFTH 的整体计算复杂度由 $C_v$、$Q_v$、$H$、$H_v$、$\theta_v$ 和 $\beta_v$ 的更新所主导，因此关于样本量 $n$ 是线性的。
+\end{remark}
+
+\begin{remark}
+PJFTH 的整体空间复杂度也是线性的，因为在更新每个变量时仅涉及线性存储开销。
+\end{remark}
+
+\section{实验与分析}
+\label{sec:exp}
+
+\subsection{对比方法与基准数据集}
+
+为评估聚类性能，实验中使用了六个数据集，其细节列于表~\ref{tab:t2}。以下十二种算法作为对比算法：HCMSC\cite{ref16}、LSIVC\cite{ref22}、LRIVC\cite{ref3}、AGIMC\cite{ref33}、IVCBG\cite{ref30}、PIMVC\cite{ref4}、GRIMC\cite{ref14}、UIMC\cite{ref20}、OSIMC\cite{ref51}、USETL\cite{ref1}、LBIVC\cite{ref32} 和 HCLGL\cite{ref31}。我们在多种缺失率下组织实验，包括 30\%、60\%、80\%。聚类结果列于表~\ref{tab:t1}，其中 NH 表示超参数个数。
+
+\begin{table*}[!t]
+\centering
+\caption{聚类结果对比。最优结果以黑色突出显示。}
+\label{tab:t1}
+\footnotesize
+\setlength{\tabcolsep}{1.6pt}
+\begin{tabular}{@{}l*{19}{c}@{}}
+\toprule
+\multicolumn{2}{c}{数据集} & \multicolumn{9}{c}{WASHING} & \multicolumn{9}{c}{ORLR} \\
+\cmidrule(lr){3-11}\cmidrule(l){12-20}
+\multicolumn{2}{c}{缺失率} & \multicolumn{3}{c}{30\%} & \multicolumn{3}{c}{60\%} & \multicolumn{3}{c}{80\%} & \multicolumn{3}{c}{30\%} & \multicolumn{3}{c}{60\%} & \multicolumn{3}{c}{80\%} \\
+\cmidrule(lr){3-5}\cmidrule(lr){6-8}\cmidrule(lr){9-11}\cmidrule(lr){12-14}\cmidrule(lr){15-17}\cmidrule(l){18-20}
+方法 & NH & ACC & PUR & FSC & ACC & PUR & FSC & ACC & PUR & FSC & ACC & PUR & FSC & ACC & PUR & FSC & ACC & PUR & FSC \\
+\midrule
+HCMSC & 3 & 40.87 & 50.83 & 39.24 & 30.43 & 49.13 & 29.25 & 30.00 & 46.96 & 28.54 & 30.39 & 33.25 & 10.13 & 24.55 & 26.33 & 7.64 & 20.21 & 21.45 & 5.09 \\
+LSIVC & 2 & 47.39 & 48.26 & 48.47 & 45.82 & 48.01 & 48.53 & 45.27 & 47.89 & 47.83 & 13.52 & 12.25 & 14.85 & 13.05 & 12.13 & 14.17 & 13.11 & 12.02 & 13.93 \\
+LRIVC & 2 & 36.87 & 50.43 & 34.77 & 26.78 & 47.72 & 26.36 & 29.28 & 48.57 & 27.40 & 39.80 & 42.51 & 24.44 & 35.83 & 38.31 & 18.98 & 35.18 & 37.60 & 18.58 \\
+AGIMC & 2 & 44.35 & 47.39 & 46.67 & 42.61 & 46.52 & 45.39 & 41.30 & 46.52 & 44.18 & 42.25 & 44.50 & 10.91 & 27.25 & 30.00 & 5.66 & 30.50 & 33.75 & 6.58 \\
+IVCBG & 1 & 49.45 & 43.11 & 32.10 & 45.64 & 40.01 & 24.08 & 43.66 & 38.36 & 22.66 & 51.79 & 55.03 & 43.32 & 43.70 & 46.70 & 34.67 & 32.56 & 34.65 & 28.21 \\
+PIMVC & 2 & 42.11 & 46.52 & 44.56 & 43.04 & 48.22 & 44.87 & 43.89 & 47.72 & 45.70 & 36.66 & 40.44 & 18.82 & 30.58 & 33.83 & 13.91 & 29.51 & 32.46 & 13.36 \\
+GRIMC & 3 & 27.24 & 46.65 & 25.55 & 28.93 & 47.07 & 26.36 & 25.37 & 46.52 & 24.84 & 16.43 & 17.31 & 2.36 & 29.63 & 31.65 & 12.75 & 22.21 & 23.58 & 6.37 \\
+UIMC & 0 & 27.39 & 46.52 & 24.45 & 28.26 & 46.01 & 25.16 & 25.65 & 46.25 & 24.64 & 18.50 & 19.25 & 3.28 & 18.00 & 19.00 & 3.30 & 16.00 & 16.75 & 2.22 \\
+OSIMC & 1 & 53.48 & 61.61 & 44.83 & 48.26 & 57.30 & 40.09 & 48.70 & 55.43 & 40.16 & 50.75 & 55.25 & 34.95 & 40.50 & 43.75 & 23.11 & 32.25 & 35.00 & 15.68 \\
+USETL & 2 & 43.24 & 47.33 & 44.54 & 45.59 & 47.96 & 46.82 & 46.24 & 48.41 & 47.03 & 31.83 & 37.84 & 7.98 & 31.74 & 36.29 & 6.59 & 28.49 & 32.49 & 5.63 \\
+LBIVC & 1 & 32.17 & 46.52 & 29.95 & 31.30 & 47.39 & 29.41 & 41.74 & 48.70 & 36.30 & 33.50 & 36.25 & 16.81 & 31.00 & 32.75 & 13.85 & 35.00 & 36.50 & 17.34 \\
+HCLGL & 1 & 47.83 & 51.30 & 47.20 & 47.14 & 51.47 & 47.11 & 46.92 & 50.67 & 46.53 & 42.54 & 46.66 & 10.64 & 30.53 & 35.54 & 7.16 & 29.91 & 34.18 & 6.62 \\
+Ours & 0 & 53.91 & 59.52 & 49.81 & 52.91 & 57.93 & 49.31 & 50.13 & 54.13 & 48.44 & 57.13 & 60.31 & 42.47 & 52.31 & 55.36 & 35.84 & 44.51 & 47.69 & 28.33 \\
+\midrule
+\multicolumn{2}{c}{数据集} & \multicolumn{9}{c}{NUSCENE} & \multicolumn{9}{c}{NUJECTEN} \\
+\cmidrule(lr){3-11}\cmidrule(l){12-20}
+\multicolumn{2}{c}{缺失率} & \multicolumn{3}{c}{30\%} & \multicolumn{3}{c}{60\%} & \multicolumn{3}{c}{80\%} & \multicolumn{3}{c}{30\%} & \multicolumn{3}{c}{60\%} & \multicolumn{3}{c}{80\%} \\
+\cmidrule(lr){3-5}\cmidrule(lr){6-8}\cmidrule(lr){9-11}\cmidrule(lr){12-14}\cmidrule(lr){15-17}\cmidrule(l){18-20}
+方法 & NH & ACC & PUR & FSC & ACC & PUR & FSC & ACC & PUR & FSC & ACC & PUR & FSC & ACC & PUR & FSC & ACC & PUR & FSC \\
+\midrule
+HCMSC & 3 & 9.36 & 31.38 & 6.42 & 9.48 & 31.74 & 6.53 & 9.21 & 31.20 & 6.36 & 21.56 & 29.31 & 16.06 & 22.40 & 29.70 & 15.70 & 20.79 & 28.82 & 15.30 \\
+LSIVC & 2 & 11.28 & 33.90 & 7.30 & 11.43 & 33.16 & 7.21 & 10.33 & 32.61 & 6.81 & 25.08 & 31.23 & 19.48 & 22.40 & 30.21 & 19.32 & 22.37 & 30.14 & 18.40 \\
+LRIVC & 2 & 11.20 & 34.16 & 6.90 & 9.80 & 32.68 & 6.50 & 9.44 & 32.36 & 6.40 & 25.03 & 32.17 & 19.26 & 23.83 & 31.03 & 19.63 & 22.22 & 30.37 & 18.64 \\
+AGIMC & 2 & 12.24 & 31.43 & 9.28 & 12.55 & 31.53 & 10.12 & 12.72 & 31.74 & 10.09 & 22.13 & 30.02 & 15.57 & 20.98 & 28.32 & 14.42 & 19.42 & 29.42 & 15.43 \\
+IVCBG & 1 & 6.53 & 3.98 & 9.77 & 6.40 & 3.91 & 9.50 & 6.35 & 3.87 & 9.13 & 22.59 & 31.96 & 16.36 & 22.05 & 30.00 & 15.79 & 21.04 & 30.53 & 15.63 \\
+PIMVC & 2 & 10.71 & 34.02 & 6.88 & 10.65 & 33.02 & 6.80 & 10.24 & 33.41 & 6.72 & 24.29 & 31.07 & 18.13 & 23.98 & 30.92 & 18.20 & 23.48 & 30.88 & 17.75 \\
+GRIMC & 3 & 11.24 & 33.32 & 7.13 & 11.55 & 32.87 & 7.47 & 10.61 & 32.62 & 7.19 & 25.03 & 32.23 & 18.51 & 22.47 & 30.87 & 17.28 & 22.66 & 30.03 & 17.39 \\
+UIMC & 0 & 7.13 & 30.13 & 5.89 & 6.92 & 31.47 & 5.73 & 7.02 & 30.05 & 5.93 & 18.39 & 24.13 & 18.01 & 17.87 & 24.35 & 17.43 & 18.24 & 23.81 & 17.12 \\
+OSIMC & 1 & 10.82 & 32.77 & 7.64 & 9.16 & 31.09 & 6.41 & 8.35 & 30.28 & 6.09 & 21.88 & 31.34 & 16.83 & 20.27 & 30.14 & 15.18 & 18.91 & 30.00 & 15.00 \\
+USETL & 2 & 11.57 & 29.48 & 11.59 & 12.49 & 29.50 & 11.02 & 10.58 & 29.78 & 10.61 & 18.12 & 25.56 & 16.30 & 18.93 & 25.37 & 18.76 & 20.09 & 25.46 & 20.25 \\
+LBIVC & 1 & 9.74 & 30.55 & 6.79 & 9.26 & 30.84 & 6.78 & 9.30 & 30.89 & 6.54 & 18.59 & 29.00 & 15.10 & 18.11 & 29.15 & 15.22 & 18.56 & 29.10 & 14.60 \\
+HCLGL & 1 & 12.02 & 33.58 & 7.53 & 11.29 & 32.94 & 7.47 & 11.59 & 32.20 & 7.32 & 21.93 & 30.68 & 17.14 & 20.42 & 30.19 & 16.66 & 19.74 & 29.57 & 16.98 \\
+Ours & 0 & 14.02 & 30.12 & 11.66 & 13.87 & 30.00 & 11.55 & 13.73 & 29.82 & 11.63 & 25.16 & 27.82 & 23.71 & 24.33 & 26.23 & 23.66 & 23.74 & 26.52 & 22.86 \\
+\midrule
+\multicolumn{2}{c}{数据集} & \multicolumn{9}{c}{NUSWDBJ} & \multicolumn{9}{c}{YOUBESEL} \\
+\cmidrule(lr){3-11}\cmidrule(l){12-20}
+\multicolumn{2}{c}{缺失率} & \multicolumn{3}{c}{30\%} & \multicolumn{3}{c}{60\%} & \multicolumn{3}{c}{80\%} & \multicolumn{3}{c}{30\%} & \multicolumn{3}{c}{60\%} & \multicolumn{3}{c}{80\%} \\
+\cmidrule(lr){3-5}\cmidrule(lr){6-8}\cmidrule(lr){9-11}\cmidrule(lr){12-14}\cmidrule(lr){15-17}\cmidrule(l){18-20}
+方法 & NH & ACC & PUR & FSC & ACC & PUR & FSC & ACC & PUR & FSC & ACC & PUR & FSC & ACC & PUR & FSC & ACC & PUR & FSC \\
+\midrule
+HCMSC & 3 & -- & -- & -- & -- & -- & -- & -- & -- & -- & -- & -- & -- & -- & -- & -- & -- & -- & -- \\
+LSIVC & 2 & -- & -- & -- & -- & -- & -- & -- & -- & -- & -- & -- & -- & -- & -- & -- & -- & -- & -- \\
+LRIVC & 2 & -- & -- & -- & -- & -- & -- & -- & -- & -- & -- & -- & -- & -- & -- & -- & -- & -- & -- \\
+AGIMC & 2 & -- & -- & -- & -- & -- & -- & -- & -- & -- & -- & -- & -- & -- & -- & -- & -- & -- & -- \\
+IVCBG & 1 & 12.69 & 18.90 & 7.78 & 11.73 & 18.14 & 7.30 & 11.78 & 21.10 & 7.23 & 16.89 & 26.85 & 8.23 & 14.90 & 25.39 & 8.13 & 13.74 & 25.79 & 8.20 \\
+PIMVC & 2 & -- & -- & -- & 13.80 & 23.11 & 9.30 & 12.79 & 22.94 & 8.73 & -- & -- & -- & -- & -- & -- & -- & -- & -- \\
+GRIMC & 3 & -- & -- & -- & -- & -- & -- & -- & -- & -- & -- & -- & -- & -- & -- & -- & -- & -- & -- \\
+UIMC & 0 & -- & -- & -- & -- & -- & -- & -- & -- & -- & -- & -- & -- & -- & -- & -- & -- & -- & -- \\
+OSIMC & 1 & 8.20 & 14.97 & 5.83 & 8.36 & 15.36 & 5.48 & 7.90 & 15.72 & 5.20 & 10.38 & 26.62 & 7.35 & 13.34 & 26.43 & 10.59 & 15.24 & 26.12 & 12.37 \\
+USETL & 2 & -- & -- & -- & -- & -- & -- & -- & -- & -- & -- & -- & -- & -- & -- & -- & -- & -- & -- \\
+LBIVC & 1 & 8.91 & 18.53 & 6.63 & 8.59 & 18.17 & 6.38 & 8.76 & 17.97 & 6.07 & -- & -- & -- & -- & -- & -- & -- & -- & -- \\
+HCLGL & 1 & -- & -- & -- & -- & -- & -- & -- & -- & -- & -- & -- & -- & -- & -- & -- & -- & -- & -- \\
+Ours & 0 & 14.36 & 19.36 & 10.28 & 12.53 & 16.84 & 9.85 & 13.04 & 17.79 & 9.88 & 18.16 & 26.83 & 13.78 & 18.67 & 26.68 & 14.53 & 17.38 & 26.63 & 13.48 \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{table}[!htbp]
+\centering
+\caption{数据集详情}
+\label{tab:t2}
+\footnotesize
+\begin{tabularx}{\linewidth}{@{}lccc>{\centering\arraybackslash}X@{}}
+\toprule
+数据集 & 样本数 & 视图数 & 维度 & 簇数 \\
+\midrule
+WASHING  & 230    & 4 & 230, 230, 1703, 230 & 5  \\
+ORLR     & 400    & 2 & 288, 1024           & 40 \\
+NUSCENE  & 4095   & 5 & 128, 73, 225, 64, 144 & 33 \\
+NUJECTEN & 6251   & 5 & 129, 145, 74, 65, 226 & 10 \\
+NUSWDBJ  & 30000  & 5 & 65, 145, 226, 129, 74 & 31 \\
+YOUBESEL & 101499 & 5 & 64, 647, 838, 64, 512 & 31 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{观察}
+
+可从表~\ref{tab:t1} 得出若干观察：
+
+\begin{enumerate}
+  \item 我们的方法在大多数情况下产生更优的结果，例如在 ORLR 和 YOUBESEL 上，这表明所提出的 PJFTH 能有效处理 IMVC 任务。
+  \item 与通过子空间或核求解 IMVC 任务的 LSIVC、AGIMC、GRIMC 相比，我们基于锚点的方案取得更好结果，说明我们的锚点策略确实有效。
+  \item 对于次优结果，一个潜在原因是我们先形成谱嵌入再执行划分，而非直接导出离散簇标签。更多观察见补充材料第 5 节。
+\end{enumerate}
+
+\subsection{资源开销对比}
+
+\textbf{时间开销。} 图~\ref{fig:f2} 表明，在大多数情况下我们所需的运行时间更少，揭示了方法的高效性。此外，我们能在所有这些数据集上执行，而 HCMSC、LSIVC、LRIVC 等方法不具备该能力。相应地，我们的方法具有更广泛的适用性。
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.95\textwidth]{fig2.png}
+\caption{运行时间}
+\label{fig:f2}
+\end{figure*}
+
+\textbf{内存开销。} 图~\ref{fig:f3} 表明，与若干竞争对手相比，我们在空间存储上实现了显著缩减，这主要得益于所使用的二部图方案。
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\linewidth]{fig3.png}
+\caption{内存开销对比}
+\label{fig:f3}
+\end{figure}
+
+\subsection{消融研究}
+
+消融结果列于表~\ref{tab:t3}，其中 OVAL 与 OTH 分别表示不涉及视图独有伪影学习（VAL）与拓扑协调（TH）。可以看出，在加入 VAL 与 TH 之后，性能得到提升。
+
+\begin{table}[!htbp]
+\centering
+\caption{消融研究}
+\label{tab:t3}
+\footnotesize
+\setlength{\tabcolsep}{2pt}
+\begin{tabular}{@{}l*{9}{c}@{}}
+\toprule
+\multirow{2}{*}{消融} & \multicolumn{3}{c}{WASHING} & \multicolumn{3}{c}{ORLR} & \multicolumn{3}{c}{NUSCENE} \\
+\cmidrule(lr){2-4}\cmidrule(lr){5-7}\cmidrule(l){8-10}
+ & ACC & PUR & FSC & ACC & PUR & FSC & ACC & PUR & FSC \\
+\midrule
+OVAL & 50.35 & 54.80 & 48.56 & 51.45 & 54.55 & 35.02 & 13.51 & 29.41 & 10.99 \\
+OTH  & 50.43 & 54.59 & 48.54 & 51.59 & 53.94 & 35.27 & 13.12 & 29.23 & 11.01 \\
+Ours & 52.91 & 57.93 & 49.31 & 52.31 & 55.36 & 35.84 & 13.87 & 30.00 & 11.55 \\
+\midrule
+\multirow{2}{*}{消融} & \multicolumn{3}{c}{NUJECTEN} & \multicolumn{3}{c}{NUSWDBJ} & \multicolumn{3}{c}{YOUBESEL} \\
+\cmidrule(lr){2-4}\cmidrule(lr){5-7}\cmidrule(l){8-10}
+ & ACC & PUR & FSC & ACC & PUR & FSC & ACC & PUR & FSC \\
+\midrule
+OVAL & 23.22 & 25.32 & 22.43 & 11.60 & 16.28 & 9.15 & 17.96 & 26.12 & 14.37 \\
+OTH  & 23.68 & 24.34 & 23.29 & 11.15 & 16.04 & 9.24 & 18.21 & 25.93 & 14.29 \\
+Ours & 24.33 & 26.23 & 23.66 & 12.53 & 16.84 & 9.85 & 18.67 & 26.68 & 14.53 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{收敛性}
+
+图~\ref{fig:f4} 表明，随着迭代次数增加，目标值逐渐下降并最终趋于稳定状态，说明 PJFTH 的收敛性质。
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\linewidth]{fig4.png}
+\caption{损失值演化}
+\label{fig:f4}
+\end{figure}
+
+\section{局限性}
+
+正交约束有助于提升所学锚点的判别性，但也可能使锚点偏离原始数据的空间特性。构建与原始数据具有相似分布的锚点将进一步提升聚类性能。此外，先构建亲和矩阵再执行谱划分的两阶段流水线可能加剧聚类方差。直接从原始数据形成簇指标是提升稳定性的一个有前景的方向。
+
+\section{结论}
+
+本文专门设计了一种名为 PJFTH 的 IMVC 方法，以缓解包括视图独有伪影干扰、锚点顺序不一致、正则化超参数依赖在内的关键挑战。它引入一种双面亲和学习机制，显式分离并抑制伪影干扰；并采用带有单次编码约束的置换变换来协调锚点拓扑，同时保持原本学到的锚点值。整个流水线不依赖任何超参数，提供实用的即插即用功能。此外，所有组件在统一目标函数下联合优化，线性复杂度确保了高可扩展性与可用性。来自多个视角的实验评估展示了 PJFTH 的有效性与竞争力。
+
+\section*{致谢}
+
+本工作得到国家自然科学基金（编号 62325604、62276271、62406329 和 62476280）的资助。
+
+\begin{thebibliography}{55}
+\bibitem{ref1} Jie Chen, Yingke Chen, Zhu Wang, Haixian Zhang, and Xi Peng. Spectral embedding fusion for incomplete multiview clustering. IEEE Transactions on Image Processing, 33:4116--4130, 2024.
+\bibitem{ref2} Zhaoliang Chen, Lele Fu, Jie Yao, Wenzhong Guo, Claudia Plant, and Shiping Wang. Learnable graph convolutional network and feature fusion for multi-view learning. Information Fusion, 95:109--119, 2023.
+\bibitem{ref3} Jinrong Cui, Yulu Fu, Cheng Huang, and Jie Wen. Low-rank graph completion-based incomplete multiview clustering. IEEE Transactions on Neural Networks and Learning Systems, 35(6):8064--8074, 2024.
+\bibitem{ref4} Shijie Deng, Jie Wen, Chengliang Liu, Ke Yan, Gehui Xu, and Yong Xu. Projective incomplete multi-view clustering. IEEE Transactions on Neural Networks and Learning Systems, 2023.
+\bibitem{ref5} Zhibin Dong et al. Cross-view graph matching for unsupervised learning with unaligned multi-view clustering. IEEE Transactions on Knowledge and Data Engineering, 38(4):2221--2233, 2026.
+\bibitem{ref6} Sichao Fu, Songren Peng, Bin Zou, Xiao-Yuan Jing, Wei Yu, Qinmu Peng, and Xinge You. Unsupervised multimodal graph completion networks with multi-level contrastiveness for modality-missing conversation understanding. Information Fusion, page 104197, 2026.
+\bibitem{ref7} Zhibin Gu, Zhendong Li, and Songhe Feng. Edison: Enhanced dictionary-induced tensorized incomplete multi-view clustering with gaussian error rank minimization. In International Conference on Machine Learning, pages 16548--16567. PMLR, 2024.
+\bibitem{ref8} Renxiang Guan et al. Structure-adaptive multi-view graph clustering for remote sensing data. In Proceedings of the AAAI Conference on Artificial Intelligence, pages 16933--16941, 2025.
+\bibitem{ref9} Renxiang Guan et al. Sampling enhanced contrastive multi-view remote sensing data clustering with long-short range information mining. IEEE Transactions on Knowledge and Data Engineering, pages 1--15, 2025.
+\bibitem{ref10} Wenjue He, Zheng Zhang, Yongyong Chen, and Jie Wen. Structured anchor-inferred graph learning for universal incomplete multi-view clustering. World Wide Web, 26(1):375--399, 2023.
+\bibitem{ref11} Jiaqi Jin et al. Deep incomplete multi-view clustering with distribution dual-consistency recovery guidance. In Proceedings of the IEEE/CVF International Conference on Computer Vision, pages 1016--1026, 2025.
+\bibitem{ref12} Haobin Li, Yijie Lin, Peng Hu, Mouxing Yang, and Xi Peng. Community-aware multi-view representation learning with incomplete information. IEEE Transactions on Pattern Analysis and Machine Intelligence, 2025.
+\bibitem{ref13} Xingfeng Li, Quansen Sun, Zhenwen Ren, and Yinghui Sun. Dynamic incomplete multi-view imputing and clustering. In Proceedings of the 30th ACM International Conference on Multimedia, pages 3412--3420, 2022.
+\bibitem{ref14} Xiang-Long Li, Man-Sheng Chen, Chang-Dong Wang, and Jian-Huang Lai. Refining graph structure for incomplete multi-view clustering. IEEE Transactions on Neural Networks and Learning Systems, 35(2):2300--2313, 2024.
+\bibitem{ref15} Yan Li et al. A vertical federated multiview fuzzy clustering method for incomplete data. IEEE Transactions on Fuzzy Systems, 33(5):1510--1524, 2025.
+\bibitem{ref16} Zhenglai Li et al. High-order correlation preserved incomplete multi-view subspace clustering. IEEE Transactions on Image Processing, 31:2067--2080, 2022.
+\bibitem{ref17} Ke Liang et al. From concrete to abstract: Multi-view clustering on relational knowledge. IEEE Transactions on Pattern Analysis and Machine Intelligence, 47(10):9043--9060, 2025.
+\bibitem{ref18} Weixuan Liang et al. Consistency of multiple kernel clustering. In International Conference on Machine Learning, pages 20650--20676. PMLR, 2023.
+\bibitem{ref19} Weixuan Liang et al. On the consistency and large-scale extension of multiple kernel clustering. IEEE Transactions on Pattern Analysis and Machine Intelligence, 46(10):6935--6947, 2024.
+\bibitem{ref20} Jia-Qi Lin, Xiang-Long Li, Man-Sheng Chen, Chang-Dong Wang, and Haizhang Zhang. Incomplete data meets uncoupled case: A challenging task of multiview clustering. IEEE Transactions on Neural Networks and Learning Systems, 35(6):8097--8110, 2024.
+\bibitem{ref21} Yijie Lin, Mouxing Yang, Peng Hu, Jiancheng Lv, Hao Chen, and Xi Peng. Learning with partial and noisy correspondence in graph matching. IEEE Transactions on Pattern Analysis and Machine Intelligence, 2026.
+\bibitem{ref22} Chengliang Liu, Zhihao Wu, Jie Wen, Yong Xu, and Chao Huang. Localized sparse incomplete multi-view clustering. IEEE Transactions on Multimedia, 25:5539--5551, 2023.
+\bibitem{ref23} Jielong Lu, Zhihao Wu, Luying Zhong, Zhaoliang Chen, Hong Zhao, and Shiping Wang. Generative essential graph convolutional network for multi-view semi-supervised classification. IEEE Transactions on Multimedia, 26:7987--7999, 2024.
+\bibitem{ref24} Huimin Ma et al. Symmetric multi-view subspace clustering with automatic neighbor discovery. IEEE Transactions on Circuits and Systems for Video Technology, 34(9):8766--8778, 2024.
+\bibitem{ref25} Huimin Ma et al. Automatic and aligned anchor learning strategy for multi-view clustering. In Proceedings of the 32nd ACM International Conference on Multimedia, pages 5045--5054, 2024.
+\bibitem{ref26} Yalan Qin, Chuan Qin, Xinpeng Zhang, Donglian Qi, and Guorui Feng. Nim-nets: Noise-aware incomplete multi-view learning networks. IEEE Transactions on Image Processing, 32:175--189, 2023.
+\bibitem{ref27} Yalan Qin, Guorui Feng, and Xinpeng Zhang. Scalable one-pass incomplete multi-view clustering by aligning anchors. In Proceedings of the AAAI Conference on Artificial Intelligence, pages 20042--20050, 2025.
+\bibitem{ref28} Tianjiao Wan et al. Dynamic confidence variance for generalized core set in active learning. IEEE Transactions on Circuits and Systems for Video Technology, 36(3):3231--3245, 2026.
+\bibitem{ref29} Qianqian Wang et al. icmsc: Incomplete cross-modal subspace clustering. IEEE Transactions on Image Processing, 30:305--317, 2021.
+\bibitem{ref30} Siwei Wang et al. Highly-efficient incomplete large-scale multi-view clustering with consensus bipartite graph. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition, pages 9776--9785, 2022.
+\bibitem{ref31} Jie Wen, Chengliang Liu, Gehui Xu, Zhihao Wu, Chao Huang, Lunke Fei, and Yong Xu. Highly confident local structure based consensus graph learning for incomplete multi-view clustering. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition, pages 15712--15721, 2023.
+\bibitem{ref32} Jie Wen, Gehui Xu, Chengliang Liu, Lunke Fei, Chao Huang, Wei Wang, and Yong Xu. Localized and balanced efficient incomplete multi-view clustering. In Proceedings of the 31st ACM International Conference on Multimedia, pages 2927--2935, 2023.
+\bibitem{ref33} Jie Wen et al. Adaptive graph completion based incomplete multi-view clustering. IEEE Transactions on Multimedia, 23:2493--2504, 2021.
+\bibitem{ref34} Jie Wen et al. Graph regularized and feature aware matrix factorization for robust incomplete multi-view clustering. IEEE Transactions on Circuits and Systems for Video Technology, 34(5):3728--3741, 2024.
+\bibitem{ref35} Wai Keung Wong et al. Neighbor group structure preserving based consensus graph learning for incomplete multi-view clustering. Information Fusion, 100:101917, 2023.
+\bibitem{ref36} Zhihao Wu, Xincan Lin, Zhenghong Lin, Zhaoliang Chen, Yang Bai, and Shiping Wang. Interpretable graph convolutional network for multi-view semi-supervised learning. IEEE Transactions on Multimedia, 25:8593--8606, 2023.
+\bibitem{ref37} Wei Xia et al. Tensor completion-based incomplete multi-view clustering. IEEE Transactions on Cybernetics, 52(12):13635--13644, 2022.
+\bibitem{ref38} Jie Xu et al. Deep incomplete multi-view clustering via mining cluster complementarity. In Proceedings of the AAAI Conference on Artificial Intelligence, pages 8761--8769, 2022.
+\bibitem{ref39} Jie Xu et al. Adaptive feature projection with distribution alignment for deep incomplete multi-view clustering. IEEE Transactions on Image Processing, 32:1354--1366, 2023.
+\bibitem{ref40} Mouxing Yang et al. Robust multi-view clustering with incomplete information. IEEE Transactions on Pattern Analysis and Machine Intelligence, 45(1):1055--1069, 2023.
+\bibitem{ref41} Shengju Yu, Zhibin Dong, Siwei Wang, Xinhang Wan, Yue Liu, Weixuan Liang, Pei Zhang, Wenxuan Tu, and Xinwang Liu. Towards resource-friendly, extensible and stable incomplete multi-view clustering. In International Conference on Machine Learning, pages 57415--57440. PMLR, 2024.
+\bibitem{ref42} Shengju Yu, Siwei Wang, Zhibin Dong, Wenxuan Tu, Suyuan Liu, Zhao Lv, Pan Li, Miao Wang, and En Zhu. A non-parametric graph clustering framework for multi-view data. In Proceedings of the AAAI Conference on Artificial Intelligence, pages 16558--16567, 2024.
+\bibitem{ref43} Shengju Yu, Siwei Wang, Yi Wen, Ziming Wang, Zhigang Luo, En Zhu, and Xinwang Liu. How to construct corresponding anchors for incomplete multiview clustering. IEEE Transactions on Circuits and Systems for Video Technology, 34(4):2845--2860, 2024.
+\bibitem{ref44} Shengju Yu, Siwei Wang, Pei Zhang, Miao Wang, Ziming Wang, Zhe Liu, Liming Fang, En Zhu, and Xinwang Liu. Dvsai: Diverse view-shared anchors based incomplete multi-view clustering. In Proceedings of the AAAI Conference on Artificial Intelligence, pages 16568--16577, 2024.
+\bibitem{ref45} Shengju Yu, Suyuan Liu, Siwei Wang, Chang Tang, Zhigang Luo, Xinwang Liu, and En Zhu. Sparse low-rank multi-view subspace clustering with consensus anchors and unified bipartite graph. IEEE Transactions on Neural Networks and Learning Systems, 36(1):1438--1452, 2025.
+\bibitem{ref46} Honglin Yuan et al. Robust prototype completion for incomplete multi-view clustering. In Proceedings of the 32nd ACM International Conference on Multimedia, pages 10402--10411, 2024.
+\bibitem{ref47} Honglin Yuan et al. Prototype matching learning for incomplete multi-view clustering. IEEE Transactions on Image Processing, 2025.
+\bibitem{ref48} Guang-Yu Zhang, Dong Huang, and Chang-Dong Wang. Tensorized incomplete multi-view kernel subspace clustering. Neural Networks, 179:106529, 2024.
+\bibitem{ref49} Junpu Zhang et al. Learning the anchors with similar distributions to original data for multi-view clustering. In Proceedings of the 33rd ACM International Conference on Multimedia, pages 857--866, 2025.
+\bibitem{ref50} Yuanyang Zhang, Yijie Lin, Weiqing Yan, Li Yao, Xinhang Wan, Guangyuan Li, Chao Zhang, Guanzhou Ke, and Jie Xu. Incomplete multi-view clustering via diffusion contrastive generation. In Proceedings of the AAAI Conference on Artificial Intelligence, pages 22650--22658, 2025.
+\bibitem{ref51} Yi Zhang et al. One-stage incomplete multi-view clustering via late fusion. In Proceedings of the 29th ACM International Conference on Multimedia, pages 2717--2725, 2021.
+\bibitem{ref52} Yi Zhang et al. Regularized instance weighting multiview clustering via late fusion alignment. IEEE Transactions on Neural Networks and Learning Systems, 36(5):8926--8938, 2024.
+\bibitem{ref53} Yi Zhang et al. Dleft-mkc: Dynamic late fusion multiple kernel clustering with robust tensor learning via min-max optimization. In The Thirteenth International Conference on Learning Representations, 2025.
+\bibitem{ref54} Taichun Zhou, Zhibin Dong, Siwei Wang, Ke Liang, Miaomiao Li, Xinwang Liu, En Zhu, and Xiangjun Dong. Dpfmvc: Dynamic progressive fusion for multi-view clustering. In Proceedings of the 33rd ACM International Conference on Multimedia, pages 1102--1111, 2025.
+\bibitem{ref55} Taichun Zhou, Siwei Wang, Zhibin Dong, Jiaqi Jin, Ke Liang, Baili Xiao, Miaomiao Li, Xinwang Liu, and En Zhu. Hierarchical cross-view alignment for multi-view clustering via decoupled information distillation. In Proceedings of the AAAI Conference on Artificial Intelligence, pages 29000--29008, 2026.
+\end{thebibliography}
+
+\end{document}

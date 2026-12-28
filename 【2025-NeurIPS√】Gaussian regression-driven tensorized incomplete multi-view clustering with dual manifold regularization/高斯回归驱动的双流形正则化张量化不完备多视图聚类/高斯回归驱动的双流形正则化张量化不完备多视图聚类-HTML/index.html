@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>高斯回归驱动的双流形正则化张量化不完备多视图聚类</title>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="katex/katex.min.css">
+<style>
+.content{min-width:0;overflow-wrap:anywhere}
+.content img{max-width:100%;height:auto}
+.content .table-scroll{max-width:100%;overflow-x:auto}
+.content .katex-display{max-width:100%;overflow-x:auto;overflow-y:hidden;padding-bottom:.25em}
+.content h2{scroll-margin-top:54px}
+</style>
+<script defer src="katex/katex.min.js"></script>
+<script defer src="katex/contrib/auto-render.min.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  renderMathInElement(document.querySelector('main'), {
+    delimiters: [{left:'$$',right:'$$',display:true},{left:'\\(',right:'\\)',display:false}],
+    throwOnError: false
+  });
+  const button = document.getElementById('navtoggle');
+  const sidebar = document.getElementById('sidebar');
+  function setOpen(open) {
+    sidebar.classList.toggle('open',open);
+    button.setAttribute('aria-expanded',String(open));
+  }
+  button.addEventListener('click',()=>setOpen(!sidebar.classList.contains('open')));
+  sidebar.querySelectorAll('a').forEach(link=>link.addEventListener('click',()=>setOpen(false)));
+  document.addEventListener('keydown',event=>{if(event.key==='Escape')setOpen(false)});
+});
+</script>
+</head>
+<body>
+<button id="navtoggle" aria-controls="sidebar" aria-expanded="false">☰ 目录</button>
+<nav id="sidebar" aria-label="文章目录"><div class="brand">论文阅读笔记</div><ul><li><a href="#一-主要研究内容">一、主要研究内容</a></li><li><a href="#二-主要贡献">二、主要贡献</a></li><li><a href="#三-主要动机">三、主要动机</a></li><li><a href="#四-具体算法">四、具体算法</a></li><li><a href="#五-实验与结果分析">五、实验与结果分析</a></li><li><a href="#六-总结">六、总结</a></li><li><a href="#来源">来源</a></li></ul></nav>
+<main class="content"><h1>高斯回归驱动的双流形正则化张量化不完备多视图聚类</h1>
+<h2 id="一-主要研究内容">一、主要研究内容</h2>
+<p>真实多视图数据常因传感器故障、隐私或数据损坏出现视图缺失，不完备多视图聚类（IMVC）需要在缺失下挖掘视图间的相关结构完成分组。现有基于张量的方法用高阶相关性弥补了线性方法的不足，但仍把重构误差限定在预设范数（如 \(\ell_1\)、\(\ell_{2,1}\)）里，使噪声分布无法显式建模；它们又多关注张量表示的全局欧氏结构，忽略对聚类关键的局部流形；常用的张量核范数作为秩的替代是有偏估计，对小、大奇异值不加区分。GUITAR 针对这三点同时改造目标函数：用高斯回归范数（GRN）把残差建模为多元高斯负对数似然，用双流形正则化（DMR-1 跨视图对齐、DMR-2 共识流形）约束系数矩阵，并用高保持 \(\ell_\delta\) 范数（HP-\(\ell_\delta\)）在惩罚小奇异值的同时减轻对大奇异值的收缩。</p>
+<p>方法以锚点字典降低表示规模，以指示矩阵 \(\mathbf W^v\) 只对缺失列做选择性重构；三阶系数张量 \(\tensor{Z}\) 堆叠全部视图的 \(\mathbf Z^v\)。整体目标（式（6））由低秩项、GRN 项与两个 DMR 项组成，用 ADMM 求解：锚点 \(\mathbf A^v\) 由 SVD 更新、误差 \(\mathbf E^v\) 与协方差 \(\boldsymbol\Sigma^v\) 按列闭式更新、\(\mathbf Z^v\) 解一个含 n×n 求逆的线性方程、\(\tensor{G}\) 由 t-SVD 加 DC 收缩闭式更新，拉普拉斯矩阵每轮按当前表示重算。定理 1 给出序列有界、聚点为 KKT 稳定点；复杂度随样本数三次增长。作者在六个基准上比较六种基线并做消融、参数与收敛实验，验证各部分作用与整体竞争力。</p>
+<p><a href="images/fig1.png"><img src="images/fig1.png" alt="图 1 · GUITAR 框架：噪声建模、低秩张量学习、流形对齐与流形融合" /></a></p>
+<p><em>图 1 · GUITAR 框架。四个主要部分：噪声建模、低秩张量学习、流形对齐与流形融合；前者刻画重构误差与缺失数据引起的复杂噪声，后者协同对齐并整合多视图流形结构。</em></p>
+<h2 id="二-主要贡献">二、主要贡献</h2>
+<ol>
+<li><strong>高斯回归范数（GRN）的噪声建模。</strong> 把每个视图的残差向量假设为 i.i.d. 多元高斯，以负对数似然定义 \(\|\{\mathbf E^v\}\|_{\mathrm{GRN}}\)（式（3）），协方差 \(\boldsymbol\Sigma^v\) 在优化中学习。相比固定 \(\ell_1/\ell_{2,1}/\)Frobenius 范数，它能显式刻画视图内噪声的相关结构与尺度；消融中保留 GRN 是后续流形项发挥作用的前提。</li>
+<li><strong>双流形正则化（DMR）。</strong> DMR-1 让每个视图的 \(\mathbf Z^v\) 服从其他视图拉普拉斯 \(\mathbf L^{v&#x27;}\) 刻画的流形，实现相互对齐；DMR-2 以共识拉普拉斯 \(\mathbf L_s\) 引导各视图朝向共享的全局几何（式（4））。二者互补：先在视图差异显著时协调局部结构，再学习统一流形；消融显示保留 GRN 时加入任一 DMR 项都能进一步提升，三项俱备时最佳（表 2、表 4）。</li>
+<li><strong>高保持 \(\ell_\delta\) 范数（HP-\(\ell_\delta\)）。</strong> 在 \(\ell_\delta\) 上引入 \(\tanh\) 饱和（式（5）），使 \(x\to\infty\) 时惩罚上限为 \(1/(1+\delta)&lt;1\)，而小奇异值处近似原 \(\ell_\delta\)；从而抑制对大奇异值的收缩、保留主导成分。附录表 3在多数数据集上优于或接近 LogDet、Laplace 与标准 \(\ell_\delta\)。</li>
+<li><strong>ADMM 求解器与收敛保证。</strong> 给出五个变量组的交替更新与乘子/惩罚更新规则（算法 1），定理 1 保证迭代序列有界且任意聚点满足 KKT 条件；实验以重构误差与匹配误差实证收敛（图 5）。</li>
+</ol>
+<h2 id="三-主要动机">三、主要动机</h2>
+<ol>
+<li><strong>预设范数无法覆盖复杂噪声。</strong> \(\ell_1\) 针对随机噪声、\(\ell_{2,1}\) 针对样本级噪声、Frobenius 隐含高斯假设但处理不精确；在视图缺失时残差结构更复杂。作者把残差分布本身作为参数学习，导出 GRN——由负对数似然构造（式（8pre）–（11））——以增强对复杂噪声与缺失场景的适应性。</li>
+<li><strong>共识流形单独使用会引入偏差。</strong> 已有拉普拉斯正则多只用单一共识相似矩阵，忽略视图对之间的流形对齐，当各视图几何差异显著时直接统一会失真。DMR 因此拆成&quot;跨视图相互约束&quot;与&quot;共识融合&quot;两步（附录 A.2），先减小视图间差异再强化统一几何。</li>
+<li><strong>张量核范数区分不了大、小奇异值。</strong> 非凸代理中对小奇异值重罚、大奇异值轻罚有助于去噪保真，但标准 \(\ell_\delta\) 在大奇异值处仍趋于 1、惩罚偏强。HP-\(\ell_\delta\) 以饱和上限替代该极限，在低秩与关键信息保持间取得平衡（附录 A.3 理论分析与表 3 实证）。</li>
+</ol>
+<h2 id="四-具体算法">四、具体算法</h2>
+<p><strong>输入</strong>：\(m\) 个视图的不完备特征 \(\{\mathbf X^v\}_{v=1}^m\)、\(\mathbf X^v\in\mathbb R^{d_v\times n}\)，簇数 \(c\)，权衡参数 \(\lambda_1,\lambda_2,\lambda_3\)，锚点数 \(t\)。
+<strong>输出</strong>：\(n\) 个样本的簇标签。</p>
+<h3 id="1-模型">1 模型</h3>
+<h4 id="1-1-核心符号">1.1 核心符号</h4>
+<div class="table-scroll"><table>
+<thead>
+<tr>
+<th>符号</th>
+<th>含义与维度</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>\(m,n,d_v\)</td>
+<td>视图数、样本数、第 \(v\) 个视图的特征维度</td>
+</tr>
+<tr>
+<td>\(\mathbf X^v,\mathbf E^v\)</td>
+<td>第 \(v\) 个视图特征矩阵 \(\mathbb R^{d_v\times n}\) 与重构误差 \(\mathbb R^{d_v\times n}\)</td>
+</tr>
+<tr>
+<td>\(\mathbf A^v,\mathbf Z^v\)</td>
+<td>锚点字典 \(\mathbb R^{d_v\times t}\) 与系数矩阵 \(\mathbb R^{t\times n}\)</td>
+</tr>
+<tr>
+<td>\(\mathbf W^v\)</td>
+<td>\(n\times n\) 对角指示矩阵；第 \(i\) 个样本在第 \(v\) 视图缺失时对角元为 1，否则为 0</td>
+</tr>
+<tr>
+<td>\(\tensor{Z}\)</td>
+<td>由 \(\Phi(\mathbf Z^1,\ldots,\mathbf Z^m)\) 堆叠得到的三阶系数张量</td>
+</tr>
+<tr>
+<td>\(\mathbf S^v,\mathbf D^v,\mathbf L^v\)</td>
+<td>视图内相似度、度矩阵与归一化拉普拉斯，均 \(n\times n\)</td>
+</tr>
+<tr>
+<td>\(\mathbf S,\mathbf L_s\)</td>
+<td>平均相似度 \(\mathbf S=\frac1m\sum_v\mathbf S^v\) 与共识拉普拉斯 \(\mathbb R^{n\times n}\)</td>
+</tr>
+<tr>
+<td>\(\boldsymbol\Sigma^v\)</td>
+<td>第 \(v\) 视图噪声的 \(d_v\times d_v\) 协方差</td>
+</tr>
+<tr>
+<td>\(\mathbf Y^v,\mathbf Q,\tensor{G}\)</td>
+<td>拉格朗日乘子与辅助张量；\(\mu,\rho\) 为惩罚参数</td>
+</tr>
+</tbody>
+</table></div>
+<h4 id="1-2-从张量框架到锚点缺失形式">1.2 从张量框架到锚点缺失形式</h4>
+<p>通用张量化自表示框架把各视图系数堆叠后用张量秩函数约束（式（1））：</p>
+<p>$$
+\min_{\{\mathbf E^v,\mathbf Z^v\}}\ \mathcal R(\tensor{Z})+\alpha\mathcal P(\mathbf E^v)+\beta\mathcal T(\mathbf Z^v)
+\quad\text{s.t.}\quad \mathbf X^v=\mathbf X^v\mathbf Z^v+\mathbf E^v,\ \tensor{Z}=\Phi(\mathbf Z^1,\ldots,\mathbf Z^m).
+\tag{1}
+$$</p>
+<p>以 \(t\) 个锚点为字典代替全体样本，并用 \(\mathbf W^v\) 只对缺失列做选择性重构，得到（式（2））：</p>
+<p>$$
+\min_{\{\mathbf E^v,\mathbf Z^v,\mathbf A^v\}}\ \mathcal R(\tensor{Z})+\alpha\mathcal P(\mathbf E^v)+\beta\mathcal T(\mathbf Z^v)
+\quad\text{s.t.}\quad \forall v,\ \mathbf X^v=\mathbf A^v\mathbf Z^v+\mathbf E^v,\ \tensor{Z}=\Phi(\mathbf Z^1,\ldots,\mathbf Z^m),\ (\mathbf A^v)^\top\mathbf A^v=\mathbf I.
+\tag{2}
+$$</p>
+<h4 id="1-3-三项新构造">1.3 三项新构造</h4>
+<p><strong>（a）GRN（式（3））。</strong> 令 \(\mathbf e_q^v\) 为第 \(v\) 视图第 \(q\) 个样本残差，\(\boldsymbol\mu^v\) 在整体模型中置零以简化优化：</p>
+<p>$$
+\|\{\mathbf E^v\}\|_{\mathrm{GRN}}=-\sum_{v=1}^m\sum_{q=1}^n\ln\mathcal N(\mathbf e_q^v\mid\boldsymbol\mu^v,\boldsymbol\Sigma^v).
+\tag{3}
+$$</p>
+<p>其构造链为：高斯密度（式（8））→ 对角样本似然连乘（式（9））→ 负对数（式（10））→ 跨视图求和（式（11））。</p>
+<p><strong>（b）DMR（式（4））。</strong></p>
+<p>$$
+\|\{\mathbf Z^v\}\|_{\mathrm{DMR}}=\gamma\sum_{v=1}^m\sum_{v&#x27;\ne v}\operatorname{Tr}\big(\mathbf Z^v\mathbf L^{v&#x27;}(\mathbf Z^v)^\top\big)+\sum_{v=1}^m\operatorname{Tr}\big(\mathbf Z^v\mathbf L_s(\mathbf Z^v)^\top\big).
+\tag{4}
+$$</p>
+<p>相似度 \(S^v_{ij}=\frac{(\mathbf z_i^v)^\top\mathbf z_j^v}{\|\mathbf z_i^v\|_2\|\mathbf z_j^v\|_2}\) 只保留 \(K\) 近邻；\(\mathbf D^v=\operatorname{diag}(\sum_j S^v_{ij})\)，\(\mathbf L^v=\mathbf I-(\mathbf D^v)^{-1/2}\mathbf S^v(\mathbf D^v)^{-1/2}\)；共识拉普拉斯 \(\mathbf L_s=\mathbf I-\mathbf D^{-1/2}\mathbf S\mathbf D^{-1/2}\)。DMR-1 与 DMR-2 在式（6）中由 \(\lambda_2,\lambda_3\) 分别加权，其组合等效于同时调整 \(\gamma\) 与 DMR 权重。</p>
+<p><strong>（c）HP-\(\ell_\delta\)（式（5））。</strong> 对 \(\tensor{Z}\) 做 t-SVD，每个前向切片 \(\mathbf Z_f^k=\mathbf U_f^k\mathbf S_f^k(\mathbf V_f^k)^\top\)：</p>
+<p>$$
+\|\tensor{Z}\|_{\mathrm{HP}\ell_\delta}=\frac1{n_3}\sum_{k=1}^{n_3}\sum_{i=1}^{h}\frac{(1+\delta)\tanh\!\big(S^k_f(i,i)\big)}{\delta+\tanh\!\big(S^k_f(i,i)\big)},\qquad h=\min(n_1,n_2).
+\tag{5}
+$$</p>
+<p>函数 \(f^{\mathrm{HP}}(x)=\frac{(1+\delta)\tanh x}{\delta+\tanh x}\)：\(x\to0\) 时约等于标准 \(\ell_\delta\) 的 \(\frac{(1+\delta)x}{\delta+x}\)，\(x\to\infty\) 时饱和于 \(1/(1+\delta)&lt;1\)，因此减轻对大奇异值的惩罚。</p>
+<h4 id="1-4-整体目标">1.4 整体目标</h4>
+<p>结合式（2）–（5），GUITAR 的完整目标为：</p>
+<p>$$
+\min_{\{\mathbf E^v,\mathbf Z^v,\mathbf A^v\},\tensor{Z}}\ \|\tensor{Z}\|_{\mathrm{HP}\ell_\delta}+\lambda_1\|\{\mathbf E^v\}\|_{\mathrm{GRN}}+\lambda_2\|\{\mathbf Z^v\}\|_{\mathrm{DMR\text{-}1}}+\lambda_3\|\{\mathbf Z^v\}\|_{\mathrm{DMR\text{-}2}}
+\quad\text{s.t.}\quad \forall v,\ \mathbf X^v=\mathbf A^v\mathbf Z^v+\mathbf E^v,\ \tensor{Z}=\Phi(\mathbf Z^1,\ldots,\mathbf Z^m),\ (\mathbf A^v)^\top\mathbf A^v=\mathbf I.
+\tag{6}
+$$</p>
+<p>优化后按正文取 \(\frac1{\sqrt m}[(\mathbf Z^1)^\top,\ldots,(\mathbf Z^m)^\top]\) 的左奇异向量做谱聚类得到标签。原文此处写&quot;谱聚类&quot;，而算法 1 末行写&quot;k-means&quot;，两处表述不一致，照录两处，不代作者判定；此为登记疑点 1。</p>
+<h3 id="2-求解步骤">2 求解步骤</h3>
+<p>采用 ADMM。增广拉格朗日（式（7），附录重记为式（12））在式（6）基础上加入乘子内积与惩罚二次项：</p>
+<p>$$
+\begin{aligned}
+\mathcal L=&amp;\|\tensor{G}\|_{\mathrm{HP}\ell_\delta}-\lambda_1\sum_{v=1}^m\sum_{q=1}^n\ln\mathcal N(\mathbf e_q^v\mid\mathbf 0,\boldsymbol\Sigma^v)+\langle\mathbf Q,\tensor{Z}-\tensor{G}\rangle\\
+&amp;+\sum_{v=1}^m\Big(\langle\mathbf Y^v,\mathbf X^v-\mathbf A^v\mathbf Z^v-\mathbf E^v\rangle+\tfrac\mu2\|\mathbf X^v-\mathbf A^v\mathbf Z^v-\mathbf E^v\|_F^2\Big)+\tfrac\rho2\|\tensor{Z}-\tensor{G}\|_F^2\\
+&amp;+\lambda_2\sum_{v=1}^m\sum_{v&#x27;\ne v}\operatorname{Tr}\big(\mathbf Z^v\mathbf L^{v&#x27;}(\mathbf Z^v)^\top\big)+\lambda_3\sum_{v=1}^m\operatorname{Tr}\big(\mathbf Z^v\mathbf L_s(\mathbf Z^v)^\top\big).
+\end{aligned}
+\tag{7}
+$$</p>
+<p>算法 1（附录 A.4）的逐轮更新如下，固定量取上轮值：</p>
+<ul>
+<li><strong>\(\mathbf A^v\)（式（13））</strong>：令 \(\mathbf M^v=(\mathbf Y^v+\mu\mathbf X^v-\mu\mathbf E^v)(\mathbf Z^v)^\top\)，解 \(\max_{(\mathbf A^v)^\top\mathbf A^v=\mathbf I}\operatorname{Tr}((\mathbf A^v)^\top\mathbf M^v)\)；对 \(\mathbf M^v\) 做 SVD，取 \(\mathbf U\mathbf V^\top\) 为最优 \(\mathbf A^v\)。</li>
+<li><strong>\(\mathbf E^v\)（式（14）–（15））</strong>：按列更新，\(\hat{\mathbf e}_q^v=\big(\lambda_1(\boldsymbol\Sigma^v)^{-1}+\mu\mathbf I\big)^{-1}\big[\hat{\mathbf y}_q^v-\mu(\mathbf A^v\hat{\mathbf z}_q^v-\mathbf x_q^v)\big]\)，闭式。</li>
+<li><strong>\(\boldsymbol\Sigma^v\)（式（16）–（17））</strong>：\(\boldsymbol\Sigma^v=\frac1n\big(\sum_q\hat{\mathbf e}_q^v(\hat{\mathbf e}_q^v)^\top+\epsilon\mathbf I\big)\)，闭式，\(\epsilon\mathbf I\) 保数值稳定。</li>
+<li><strong>\(\mathbf Z^v\)（式（18）–（20））</strong>：导数置零得线性方程与闭式解</li>
+</ul>
+<p>$$
+\mathbf Z^v=\Big(\rho\mathbf G^v-\mathbf Q^v+(\mathbf A^v)^\top\mathbf Y^v+\mu(\mathbf A^v)^\top(\mathbf X^v-\mathbf E^v)\Big)\Big(\rho\mathbf I+\mu\mathbf I+2\lambda_2\sum_{v&#x27;\ne v}\mathbf L^{v&#x27;}+2\lambda_3\mathbf L_s\Big)^{-1}.
+\tag{20}
+$$</p>
+<p>右端含 \(n\times n\) 求逆，是三次复杂度的来源。</p>
+<ul>
+<li><strong>\(\tensor G\)（式（21）–（25））</strong>：解 \(\min_{\tensor G}\frac1\rho\|\tensor G\|_{\mathrm{HP}\ell_\delta}+\frac12\|\tensor G-(\tensor Z+\mathbf Q/\rho)\|_F^2\)；对 \(\mathbf D=\tensor Z+\mathbf Q/\rho\) 做 t-SVD，逐奇异值解 \(\min_{x\ge0}\frac12(x-s)^2+\xi f(x)\)，用 DC 规划迭代 \(\zeta_{\mathrm{iter}+1}=\big(s-\partial f(\zeta_{\mathrm{iter}})/\rho\big)_+\)（式（25））后收缩重建 \(\tensor G^*=\tensor U*\operatorname{ifft}(\Omega_{f,\xi}(\mathbf S_f),[\,],3)*\tensor V^\top\)（式（23））。</li>
+<li><strong>乘子与惩罚（式（26））</strong>：\(\mathbf Y^v\mathrel{+}=\mu(\mathbf X^v-\mathbf A^v\mathbf Z^v-\mathbf E^v)\)，\(\mathbf Q\mathrel{+}=\rho(\tensor Z-\tensor G)\)，\(\mu=\min(\eta_\mu\mu,\mu_{\max})\)，\(\rho=\min(\eta_\rho\rho,\rho_{\max})\)。</li>
+<li><strong>流形与填补（式（27）–（29））</strong>：按当前 \(\mathbf Z^v\) 重算 \(\mathbf L^v\)（式（27））与 \(\mathbf L_s\)（式（28）），再用 \(\mathbf X^v=\mathbf A^v\mathbf Z^v\mathbf W^v\)（式（29））重构缺失列。</li>
+<li><strong>初始化与停止</strong>：\(\mathbf Z^v=\mathbf 1\)、\(\mathbf E^v=\mathbf 0\)、\(\mathbf Y^v=\mathbf 0\)、\(\tensor G=\mathbf 0\)、\(\mathbf Q=\mathbf 0\)，\(\mu=\rho=10^{-4}\)，\(\eta_\mu=\eta_\rho=1.2\)，\(\mu_{\max}=\rho_{\max}=10^{12}\)，\(\epsilon=10^{-7}\)；当 \(\|\mathbf X^v-\mathbf A^v\mathbf Z^v-\mathbf E^v\|_\infty&lt;\epsilon\) 且 \(\|\tensor Z-\tensor G\|_\infty&lt;\epsilon\) 时停止，最后对拼接系数的左奇异向量做聚类输出。</li>
+</ul>
+<p>复杂度（正文）：\(\mathbf A^v\) \(O(nd_vt+d_vt)\)、\(\mathbf E^v\) \(O(nd_v^3)\)、\(\mathbf Z^v\) 更新 \(O(ntd_v+n^3)\)、\(\boldsymbol\Sigma^v\) \(O(nd_v^2)\)、\(\tensor G\) \(O(mnt\log(mn)+m^2nt)\)；整体随样本数三次增长。定理 1：上述序列有界，任意聚点为 KKT 稳定点。附录 A.5 给出证明。</p>
+<h2 id="五-实验与结果分析">五、实验与结果分析</h2>
+<h3 id="1-实验设置">1 实验设置</h3>
+<p>六个数据集：Yale3（165 样本/3 视图）、MSRC_v1（210/5）、EYaleB10（640/3）、COIL20MV（1440/4）、Mfeat（2000/6）、Scene（2688/4）。随机置零构造不完备数据，缺失率 \(r\in\{0.1,0.3,0.5\}\)，并保证每个样本至少一个视图存在；除聚类结果节外默认 \(r=0.5\)。指标 ACC、NMI、PUR，每种方法运行五次取平均。基线：BSV、Concat、PVC、IMVC-CBG、PSIMVC-PG、SCSL；本方法 \(\lambda_1,\lambda_2,\lambda_3\in\{10^{-3},10^{-2},10^{-1},10^0,10^1\}\)，\(\delta\in\{10^{-3},10^{-2},10^{-1},10^0\}\)。</p>
+<p><a href="assets/note-tab1.png"><img src="assets/note-tab1.png" alt="表 1 · 不同缺失率下的聚类性能对比" /></a></p>
+<p><em>表 1 · 六个数据集、七种方法在缺失率 0.1/0.3/0.5 下的 ACC/NMI/PUR（均值±标准差）。</em></p>
+<h3 id="2-性能对比">2 性能对比</h3>
+<p>在缺失率 \(r=0.5\)、ACC 口径下，表 1 中 GUITAR 与同表最高基线分别为：Yale3 57.33%±2.66 对 PVC 40.44%（领先 16.89 个百分点），MSRC_v1 80.00%±0.00 对 SCSL 67.14%（领先 12.86 个百分点），EYaleB10 35.75%±1.37 对 PVC 30.40%（领先 5.35 个百分点），COIL20MV 74.51%±5.95 对 IMVC-CBG 41.00%（领先 33.51 个百分点），Mfeat 82.31%±0.00 对 PVC 58.19%（领先 24.12 个百分点），Scene 58.00%±0.33 对 PVC 42.02%（领先 15.98 个百分点）。此处按每个数据集、缺失率 0.5、ACC 口径同行给出数值与场景，不以笼统&quot;次优&quot;概括跨表结论。与近期矩阵方法 IMVC-CBG、PSIMVC-PG、SCSL 相比，基于张量的 GUITAR 在表中保持领先；与无流形约束基线及带流形约束的 SCSL 相比，其表现随缺失率变化相对稳定——作者将这些现象分别关联到 HP-\(\ell_\delta\) 的高阶相关建模与 DMR 的流形学习。</p>
+<h3 id="3-组件消融">3 组件消融</h3>
+<p><a href="assets/note-tab2.png"><img src="assets/note-tab2.png" alt="表 2 · GUITAR 消融实验：GRN、DMR-1、DMR-2 按组合置零" /></a></p>
+<p><em>表 2 · 消融结果（Yale3/MSRC_v1/EYaleB10，ACC/NMI/PUR）。GRN 为高斯回归范数，DMR-1 为跨视图流形对齐，DMR-2 为共识流形融合；√ 表示该组件启用。</em></p>
+<p>在 Yale3、缺失率 0.5 下，三项全开时 ACC=57.58%，仅 GRN+DMR-1 时为 52.12%，无 GRN、DMR-1、DMR-2 全关时为 43.03%。MSRC_v1 同样 \(r=0.5\) 下，全组件 ACC=79.05%，GRN+DMR-2 为 75.71%，GRN+DMR-1 为 72.86%。EYaleB10 全组件 ACC=39.22%，GRN+DMR-1 为 36.72%，GRN+DMR-2 为 27.66%。作者据此表述&quot;移除 GRN 显著下降、保留 GRN 时再加入任一 DMR 项进一步提升、三项全开最佳&quot;；需注意 Yale3 中&quot;仅 GRN&quot;行 ACC=7.88% 低于全关的 43.03%，与&quot;移除 GRN 下降&quot;的文字叙述方向相反，此处照录表中数值与作者表述，不代作者消解（该现象为表内可复核事实，非原文登记的疑点）。</p>
+<p><a href="assets/note-tab4.png"><img src="assets/note-tab4.png" alt="表 4 · 其余数据集上的消融：COIL20MV、Mfeat、Scene" /></a></p>
+<p><em>表 4 · 附录消融结果，COIL20MV/Mfeat/Scene，组件编码同表 2。</em></p>
+<h3 id="4-张量秩正则对比">4 张量秩正则对比</h3>
+<p><a href="assets/note-tab3.png"><img src="assets/note-tab3.png" alt="表 3 · HP-ℓδ 与 LogDet、Laplace、标准 ℓδ 的对比" /></a></p>
+<p><em>表 3 · 附录对比实验（缺失率 0.5，ACC 均值±标准差，五列数据集）。</em></p>
+<p>在缺失率 0.5、ACC 口径下，HP-\(\ell_\delta\) 于 Yale3 取得 57.33±2.66、MSRC_v1 80.00±0.00、EYaleB10 38.16±2.05、COIL20MV 74.51±5.95、Mfeat 82.31±0.00，均为表内最高；但 Scene 上 Laplace 为 58.35±0.17、略高于 HP-\(\ell_\delta\) 的 58.09±0.00，构成作者&quot;多数数据集更优或具竞争力&quot;表述中的反例，照录以限定结论范围。</p>
+<h3 id="5-参数-锚点与收敛行为">5 参数、锚点与收敛行为</h3>
+<p>在 Mfeat 上固定一个参数、网格搜索另两个（取值 \(\{10^{-3},10^{-2},10^{-1},10^0,10^1\}\)），\(\lambda_1,\lambda_2,\lambda_3\) 取 \(\{10^{-3},10^{-2},10^{-1}\}\) 时 ACC 稳定（图 2）。锚点数 \(t\in[c,7c]\) 的实验中，一般 \(2c\) 或 \(3c\) 最佳；作者解释为过少限制字典表达、过多引入低质量锚点噪声（图 3）。\(\delta\in\{10^{-3},10^{-2},10^{-1},10^0\}\) 的实验中，Yale3 波动、MSRC_v1 下降、EYaleB10 上升、其余稳定，整体在 \(\delta=10^{-2}\) 最佳（图 4）。以重构误差 RE \(=\min_v\|\mathbf X^v-\mathbf A^v\mathbf Z^v-\mathbf E^v\|_\infty\) 与匹配误差 ME \(=\|\tensor Z-\tensor G\|_\infty\) 度量，Yale3、EYaleB10、COIL20MV 上两者均在 40 次迭代内趋近零（图 5）。</p>
+<p><a href="images/fig2.png"><img src="images/fig2.png" alt="图 2 · Mfeat 上平衡参数敏感性" /></a></p>
+<p><em>图 2 · GUITAR 在 Mfeat 上对 \(\lambda_1,\lambda_2,\lambda_3\) 的敏感性。</em></p>
+<p><a href="images/fig3.png"><img src="images/fig3.png" alt="图 3 · 锚点数量对 GUITAR 的影响" /></a></p>
+<p><em>图 3 · 锚点数 \(t\in[c,7c]\) 对各数据集聚类表现的影响。</em></p>
+<p><a href="images/fig4.png"><img src="images/fig4.png" alt="图 4 · HP-ℓδ 参数 δ 对 GUITAR 的影响" /></a></p>
+<p><em>图 4 · \(\delta\in\{10^{-3},10^{-2},10^{-1},10^0\}\) 对各数据集的影响。</em></p>
+<p><a href="images/fig5.png"><img src="images/fig5.png" alt="图 5 · GUITAR 收敛曲线" /></a></p>
+<p><em>图 5 · Yale3、EYaleB10、COIL20MV 上的 RE 与 ME 收敛曲线，约 40 次内趋近零。</em></p>
+<h2 id="六-总结">六、总结</h2>
+<ol>
+<li>GRN 把残差建模为可学习协方差的多元高斯负对数似然，替代固定范数处理复杂噪声与缺失场景；消融表 2 中 GRN 是其他组件发挥作用的前提。</li>
+<li>DMR 将&quot;跨视图对齐&quot;与&quot;共识流形融合&quot;分开加权，先协调局部结构再学习全局几何；表 2、表 4 中三项全开取得所列数据集的最高 ACC，但表内 GRN-only 行的反向数值按原文照录。</li>
+<li>HP-\(\ell_\delta\) 用 \(\tanh\) 饱和减轻大奇异值收缩，在附录表 3 的多数数据集领先、Scene 上由 Laplace 略胜，结论须带数据集与缺失率口径。</li>
+<li>ADMM 求解器给出闭式子问题与 KKT 聚点保证，代价是 \(\mathbf Z^v\) 更新含 n×n 求逆、整体三次复杂度；作者在局限中将其列为大规模可扩展性的主要约束，参数实验表明性能随超参数适度变化。</li>
+</ol>
+<h2 id="来源">来源</h2>
+<p>Zhenhao Zhong, Zhibin Gu, Pengpeng Yang, Yaqian Zhou, Ruiqiang Guo. 2025. <em>Gaussian Regression-Driven Tensorized Incomplete Multi-View Clustering with Dual Manifold Regularization</em>. Advances in Neural Information Processing Systems 38 (NeurIPS 2025). 官方论文 PDF：https://proceedings.neurips.cc/paper_files/paper/2025/file/684c59d614fe6ae74a3be8c3ef07e061-Paper-Conference.pdf ；OpenReview：https://openreview.net/forum?id=DooE6euxAS 。。</p>
+
+</main>
+</body>
+</html>

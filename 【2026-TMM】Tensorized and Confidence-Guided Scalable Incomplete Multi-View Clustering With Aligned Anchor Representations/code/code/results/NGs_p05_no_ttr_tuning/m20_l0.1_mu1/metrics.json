@@ -1,0 +1,26 @@
+{
+  "ACC": 31.0,
+  "NMI": 7.4281787421658825,
+  "ARI": 4.427510840475143,
+  "converged": true,
+  "iterations": 38,
+  "seconds": 13.945574045181274,
+  "last": {
+    "iteration": 38,
+    "RE": 9.541916898496997e-06,
+    "AME": 2.4256967578314623e-06,
+    "TME": 0.0
+  },
+  "arguments": {
+    "data": "E:\\Paper\\\u7ec4\u4f1a\\TCSIMVC\\reference\\ATTMVC-main\\dataset\\NGs.mat",
+    "missing": 0.5,
+    "seed": 0,
+    "anchors": 20,
+    "lam": 0.1,
+    "mu": 1.0,
+    "tau": 0.3,
+    "max_iter": 200,
+    "prox": "none",
+    "output": "E:\\Paper\\\u7ec4\u4f1a\\TCSIMVC\\code\\results\\NGs_p05_no_ttr_tuning\\m20_l0.1_mu1"
+  }
+}

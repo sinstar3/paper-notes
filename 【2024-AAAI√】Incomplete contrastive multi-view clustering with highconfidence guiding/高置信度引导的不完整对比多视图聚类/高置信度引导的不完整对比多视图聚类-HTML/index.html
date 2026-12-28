@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>高置信度引导的不完整对比多视图聚类</title>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="katex/katex.min.css">
+<style>
+.content{min-width:0;overflow-wrap:anywhere}
+.content img{max-width:100%;height:auto}
+.content .table-scroll{max-width:100%;overflow-x:auto}
+.content .katex-display{max-width:100%;overflow-x:auto;overflow-y:hidden;padding-bottom:.25em}
+.content h2{scroll-margin-top:54px}
+</style>
+<script defer src="katex/katex.min.js"></script>
+<script defer src="katex/contrib/auto-render.min.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  renderMathInElement(document.querySelector('main'), {
+    delimiters: [{left:'$$',right:'$$',display:true},{left:'\\(',right:'\\)',display:false}],
+    throwOnError: false
+  });
+  const button = document.getElementById('navtoggle');
+  const sidebar = document.getElementById('sidebar');
+  function setOpen(open) {
+    sidebar.classList.toggle('open',open);
+    button.setAttribute('aria-expanded',String(open));
+  }
+  button.addEventListener('click',()=>setOpen(!sidebar.classList.contains('open')));
+  sidebar.querySelectorAll('a').forEach(link=>link.addEventListener('click',()=>setOpen(false)));
+  document.addEventListener('keydown',event=>{if(event.key==='Escape')setOpen(false)});
+});
+</script>
+</head>
+<body>
+<button id="navtoggle" aria-controls="sidebar" aria-expanded="false">☰ 目录</button>
+<nav id="sidebar" aria-label="文章目录"><div class="brand">论文阅读笔记</div><ul><li><a href="#一-主要研究内容">一、主要研究内容</a></li><li><a href="#二-主要贡献">二、主要贡献</a></li><li><a href="#三-主要动机">三、主要动机</a></li><li><a href="#四-具体算法">四、具体算法</a></li><li><a href="#五-实验与结果分析">五、实验与结果分析</a></li><li><a href="#六-总结">六、总结</a></li><li><a href="#来源">来源</a></li></ul></nav>
+<main class="content"><h1>高置信度引导的不完整对比多视图聚类</h1>
+<h2 id="一-主要研究内容">一、主要研究内容</h2>
+<p>这篇论文解决<strong>样本级视图缺失下的多视图聚类</strong>问题：当某些样本在某个视图上完全缺失时，缺失的不只是该视图的特征，还有以该视图为依据计算出的邻接关系；算法需要在缺失邻接的条件下学出各视图表示、融合出判别性公共表示，并直接给出簇划分。论文指出三处具体困难。其一，已有方法（如 PVC、MIC）或忽略缺失值，或用视图内特征均值填补，未利用<strong>多视图之间的一致性关系</strong>来恢复缺失视图的图结构；其二，多数方法只利用多视图的一致信息，忽略视图特异的<strong>互补信息</strong>；其三，既有深度方法把缺失数据处理与聚类当作两个分离阶段，前者学出的表示未必适合后者，造成性能落差。</p>
+<p>论文提出<strong>高置信度引导的不完整对比多视图聚类（ICMVC）</strong>。首先，基于多视图一致性假设，将已有视图的邻接矩阵行迁移给缺失视图（\(A^1_i=A^2_i\)），再用 GCN 的消息传递补全缺失样本的潜在表示——缺失样本在 \(A^v\) 中以零行参与卷积，其特征不参与运算，表示由邻居聚合得到。其次，实例级注意力模块按样本动态分配视图融合权重，从互补信息中得到公共表示 \(H=\sum_v\Lambda^v\odot H^v\)；同时用实例级对比学习对齐各视图表示，利用一致信息。第三，共享权重的伪分类器直接输出各视图软分配，簇级对比损失使&quot;按簇分配统计向量&quot;互斥且跨视图一致，并以 \(q_{ij}=\max\{Y^1_{ij},Y^2_{ij},Y_{ij}\}\) 构造高置信度目标分布 \(P\) 反哺训练。三个损失统一优化，无需预训练补全、无需预训练簇中心、无需额外 k-means 后处理即可输出聚类结果。论文在五个基准数据集上以缺失率 \(\eta=0.3\) 及多档缺失率做了对比、消融、可视化、参数敏感性和收敛性分析，验证上述设计的有效性。</p>
+<h2 id="二-主要贡献">二、主要贡献</h2>
+<ol>
+<li><strong>多视图一致性关系迁移 + GCN 的缺失处理。</strong> 对每个视图以径向基函数计算相似度并用 \(K\) 近邻建图；样本在视图 1 缺失时，令 \(A^1_i=A^2_i\) 把视图 2 的邻接行迁移过来（图 2）。随后把 \((A^v,X^v)\) 送入 GCN 编码器，缺失表示由消息传递逐步补全。作用位于方法第一阶段，解决&quot;缺失视图无邻接可用&quot;的问题。[1]</li>
+<li><strong>实例级注意力融合挖掘互补信息。</strong> 与直接拼接或平均不同，对拼接表示 \(\widetilde H=[H^1,\ldots,H^V]\) 经非线性映射 \(f_u\) 与 \(\mathrm{softmax}(\mathrm{sigmoid}(\widetilde G)/\tau)\) 得到每个样本、每个视图的融合权重，再逐元素相乘求和。Sigmoid 置于 softmax 之前是为避免某视图分数接近 1。该模块对应文中式 (3)–(4)，为后续公共表示提供判别性输入。[1]</li>
+<li><strong>实例级对比学习利用一致信息。</strong> 用两个实例级投影头把视图表示映到嵌入空间 \(z_i^v=g_I^v(h_i^v)\)，同实例跨视图为正样本、异实例为负样本，损失 \(\ell_i^1\) 见式 (5)、总体 \(\mathcal{L}_{ins}\) 见式 (6)。它与注意力模块分别承担一致性与互补性，属于方法的第二阶段。[1]</li>
+<li><strong>高置信度引导 + 簇级对比的无监督聚类目标。</strong> 权重共享伪分类器给出 \(Y^v=g_C(H^v)\) 与 \(Y=g_C(H)\)；以按簇分配统计向量（ASV）构造簇级对比损失 \(\mathcal{L}_{clu}\)（式 (7)–(9)），使簇间互斥、跨视图一致；以逐元素最大值 \(q_{ij}\) 强调高置信样本、以 \(p_{ij}=q_{ij}^2/\sum_j q_{ij}^2\) 锐化目标分布，得到 \(\mathcal{L}_{hg}=KL(Y\|P)\)（式 (10)–(12)）。三个损失等权相加（式 (13)）。消融实验（表 2）在 MSRC-V1、\(\eta=0.3\) 下显示去掉 \(\mathcal{L}_{ins}\) 的 ACC 由 87.72% 降至 80.38%。[1]</li>
+<li><strong>端到端联合优化框架。</strong> 缺失处理、表示学习与聚类分配在同一网络中联合训练，直接输出标签；论文明确其不依赖预训练补全、预训练簇中心或后处理 k-means。五个数据集上的主实验（表 1）显示，在 \(\eta=0.3\) 的 MSRC-V1 上 ICMVC 的 ACC/NMI/ARI 为 87.72%/76.97%/74.03%，相对该表次优方法分别高 10.96/8.46/13.21 个百分点。[1]</li>
+</ol>
+<h2 id="三-主要动机">三、主要动机</h2>
+<h3 id="相关工作">相关工作</h3>
+<p><strong>不完整多视图聚类。</strong> 现有方法大致沿非负矩阵分解（Chao 等；Hu 与 Chen 2018；Shao、He 与 Yu 2015）、子空间/核学习（Liu 等 2019；Ye 等 2017）、图谱学习（Zhou、Wang 与 Yang 2019）与深度学习（Lin 等 2021；Wen 等 2021；Ke 等 2023）几条路线展开。论文指出 PVC（Li、Jiang 与 Zhou 2014）与 MIC（Shao、He 与 Yu 2015）忽略缺失值，而填补类方法只用视图内特征关系、忽略视图间关系；ICMVC 的一致性关系迁移针对这一空白。[1]</p>
+<p><strong>多视图融合与对比学习。</strong> 常见融合是直接拼接或平均；论文以实例级注意力取而代之，并用视图表示分布对齐作为辅助任务——这一思路与 Trosten 等（2021）关于表示对齐的工作相呼应。对比学习方面，实例级对比借鉴同实例跨视图为正样本对的做法，簇级对比则把对比思想从实例搬到按簇的分配统计向量，与 Huang、Gong 与 Zhu（2020）的划分置信度最大化工作相关。[1]</p>
+<p><strong>高置信度引导。</strong> 自监督辅助目标在聚类中常见于 DEC（Xie、Girshick 与 Farhadi 2016）一类的目标分布迭代。ICMVC 的差别在于目标分布来自三个软分配（两个单视图与一个融合视图）的逐元素最大值，因而能强调任一视图中的高置信样本，并用 \(q^2\) 锐化同时模糊簇边界样本。[1]</p>
+<h2 id="四-具体算法">四、具体算法</h2>
+<h2 id="五-实验与结果分析">五、实验与结果分析</h2>
+<h2 id="六-总结">六、总结</h2>
+<p>论文把缺失视图处理、多视图表示学习与聚类分配统一到单一框架：一致性关系迁移与 GCN 负责补全，实例级注意力与对比学习分别利用互补信息与一致信息，高置信度引导与簇级对比直接产出聚类结果。五个数据集上的主实验、多档缺失率、消融、可视化、参数与收敛分析共同支撑其设计：在 \(\eta=0.3\) 的 MSRC-V1 上相对同表次优方法 ACC 提升 10.96 个百分点，且去掉任一损失均带来下降。作者提出的后续方向有两点：一是把方法扩展到多于两个视图，但计算复杂度会随视图数急剧上升，需探索更高效方案；二是目前三个损失等权，后续考虑施加不同权重并自适应学习权重。</p>
+<h2 id="来源">来源</h2>
+<ul>
+<li>Guoqing Chao, Yi Jiang, and Dianhui Chu. 2024. <em>Incomplete Contrastive Multi-View Clustering with High-Confidence Guiding</em>. In Proceedings of the Thirty-Eighth AAAI Conference on Artificial Intelligence (AAAI-24), pp. 3202–3210. DOI: 10.1609/aaai.v38i10.29000.</li>
+</ul>
+
+</main>
+</body>
+</html>

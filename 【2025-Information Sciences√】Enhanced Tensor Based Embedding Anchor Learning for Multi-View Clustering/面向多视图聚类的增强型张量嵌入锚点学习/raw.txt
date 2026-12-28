@@ -1,0 +1,978 @@
+
+========== PAGE 1 ==========
+InformationSciences690(2025)121532
+ContentslistsavailableatScienceDirect
+Information Sciences
+journal homepage: www.elsevier.com/locate/ins
+Enhanced tensor based embedding anchor learning for multi-view
+clustering
+Beihua Yang, Peng Song∗, Yuanbo Cheng, Shixuan Zhou, Zhaowei Liu
+SchoolofComputerandControlEngineering,YantaiUniversity,Yantai264005,China
+A R T I C L E I N F O A B S T R A C T
+Keywords: Existing anchor graph based multi-view clustering methods can overcome the problem of high
+Subspace clustering computational cost in traditional multi-view clustering methods. However, the anchor points
+Multi-view learning selected from high-dimensional data often contain irrelevant noise and outliers, which would
+Latentembe ddings pace
+affect the clustering performance. To address this issue, we propose an embedding anchor based
+Embeddin ganch orgraph
+multi-view clustering method, called enhanced tensor based embedding anchor learning (ETEAL).
+Enhancedtensorlow-rank
+Specifically, we unify the learning process of latent embedding space, anchor points, and anchor
+graphs into a common framework, which eliminates noise and redundant data in the original space
+and enhances the synergistic optimization between the components. Meanwhile, we employ an
+enhanced tensor strategy to constrain the embedding anchor graphs, which exploits the higher-
+order relationships between views and recovers the global low-rank property of the embedding
+anchor graphs. Finally, we develop an anchor graph fusion strategy, which significantly reduces
+the huge overhead of traditional graph fusion that requires the construction of complete graphs.
+Experimental results on eight benchmark datasets show that the proposed method significantly
+outperforms other state-of-the-art methods in terms of scalability and clustering accuracy.
+1. Introduction
+With the continuous development of Internet technology, data often consist of various features or attributes [1]. For example,
+an object can be described from different perspectives, e.g., size, shape, color, and usefulness. Likewise, an article can be written in
+Italian, French, or Chinese. An episode of a television series may contain various forms of information, including pop-up text, portrait
+video, and portrait audio. These different types of data, each with their own characteristics or visual descriptors, are collectively
+referred to as multi-view data. Multi-view clustering techniques have been developed due to their ability to efficiently integrate
+and analyze data in an unsupervised manner. In recent years, multi-view clustering has a wide range of applications in real-world
+applications, such as image clustering [2], motion segmentation [3], and video summarization [4].
+In the past years, scholars have proposed various multi-view clustering models [5,6], among which, multi-view clustering based on
+subspace learning has been increasingly popular due to its good clustering performance. Specifically, the aim of multi-view subspace
+clustering (MVSC) is to learn the common low-dimensional representation of different views from the original data for clustering.
+For example, in [7], Zheng et al. learn the robust common subspace across views by introducing an 𝓁 2,1 norm constraint on the error
+matrix. To explore the consistency and diversity of multi-view data simultaneously, Hao et al. [8]decompose the consensus matrix
+* Correspondingauthor.
+E-mailaddresses:beihuayang@s.ytu.edu.cn(B.Yang),pengsong@ytu.edu.cn(P.Song),c17860393828@s.ytu.edu.cn(Y.Cheng),zhoushixuan@s.ytu.edu.cn
+(S.Zhou),lzw@ytu.edu.cn(Z.Liu).
+https://doi.org/10.1016/j.ins.2024.121532
+Received 31 May 2024; Received in revised form 15 August 2024; Accepted 6 October 2024
+Availableonline9October2024
+0020-0255/©2024ElsevierInc.Allrightsarereserved,includingthosefortextanddatamining,AItraining,andsimilartechnologies.
+========== PAGE 2 ==========
+B.Yang,P.Song,Y.Chengetal. InformationSciences690(2025)121532
+Fig.1.Schematic workflow of the proposed ETEAL. ETEAL learns a latent embedding space 𝐻𝑚for each view from the original multi-view data and then learns
+an embedding anchor graph 𝑅𝑚in the latent space. In addition, the enhanced tensor low-rank regularization is introduced into the latent framework. Finally, the
+embeddinganchorgraphsforeachviewarefusedtoobtainaconsistentgraphforfinalclustering.
+for self-representation learning into a consistency part and a diversity part. In [9], Liu et al. design a deep subspace clustering model
+that uses deep matrix factorization to project high-dimensional data into the deep latent space to capture the complex non-linear
+relationships of the data.
+Although MVSC has shown excellent clustering performance, it still has the following shortcomings. On the one hand, existing
+MVSC models are subject to processing small datasets due to the high computational cost, which may negatively affect the operational
+efficiency when dealing with large-scale data. On the other hand, the clustering performance of traditional MVSC heavily relies on the
+quality and complementarity of the selected views, but the noise and irrelevant information in the original space would lead to the
+degradation of the clustering performance. Recently, some researchers have proposed anchor based multi-view clustering methods
+to flexibly address the above shortcomings, which can help select high-quality representative samples by eliminating the effects of
+noise and irrelevant features. At the same time, they can effectively reduce the time overhead of the actual operation and integrate
+the information from different views to reduce the inter-view variability [10]. The main goal is to select 𝑚(𝑚 ≤𝑛) anchor points from
+the original data as sample representatives of the original data, where 𝑛is the number of samples. Thus, the learned 𝑚 ×𝑛anchor
+graph can replace the 𝑛 ×𝑛affinity graph learned from the original space, which can greatly reduce the time cost and maintain the
+clustering performance. Based on the above analysis, You et al. [11] integrate the selection of anchor points and bipartite graph
+learning into a framework to jointly optimize consensus anchor graphs. Chen et al. [12]utilize the global anchor graph to guide the
+local anchor graph to learn a more friendly anchor graph, which avoids a huge time overhead. Huang et al. [13]learn the specific
+anchor graph for each view and then merge them into a consistent one.
+Intuitively, the MVSC methods based on anchor strategies have achieved marvelous results in recent years. However, there are
+still some problems to be improved: (1) The anchor points of these methods are selected in the original space, but there is usually
+a lot of noise and invalid information in the original feature space, which may make the selected anchor points not clean. (2) They
+tend to prioritize the data consistency and diversity, and often neglect the higher-order relationships between views and the global
+low-rank properties of the learned anchor graphs.
+To address the above problems, we design a novel MVSC framework called enhanced tensor based embedding anchor learning
+(ETEAL) for multi-view clustering. Specifically, ETEAL selects the anchor points in the latent embedding space and performs embed-
+ding anchor graph learning, thus reducing the computational burden of actually manipulating high-dimensional data. Meanwhile, by
+eliminating the noise and outliers in the original space, the higher-quality anchor points can be learned. Additionally, we utilize the
+enhanced tensor low-rank in the embedding space to capture higher-order relationships between views and reduce the bias of the
+approximation, thereby restoring the global low-rank property of the learned embedding anchor graphs. The diagram of the proposed
+ETEAL model is shown in Fig.1.
+In a nutshell, the key contributions of this work are summarized in the following three-fold vantage points:
+• We integrate embedding space learning, anchor point selection, embedding anchor graph learning, and enhanced tensor low-rank
+constraint into a unified framework.
+• We propose a novel anchor learning strategy in the latent embedding space, which efficiently exploits the latent structure of data
+and improves the quality of the embedding anchor graphs by eliminating noise and irrelevant features.
+• The enhanced tensor low-rank norm is used to replace the traditional tensor nuclear norm. It can better capture higher-order
+relationships and potential correlations between views, while reducing the approximation bias by iteratively reweighting to deal
+with the non-convex non-smooth low-rank minimization problem.
+2
+========== PAGE 3 ==========
+B.Yang,P.Song,Y.Chengetal. InformationSciences690(2025)121532
+The organization of this article is presented as follows. In Section2, some relevant existing work of MVSC is reviewed. In Section3,
+the proposed ETEAL method is derived. Subsequently, the optimization process is elaborated. The experimental results and analysis
+are detailed in Section4. Finally, Section5concludes this work and provides possible future directions.
+2. Related work
+In recent years, many scholars have proposed numerous good multi-view clustering (MVC) methods, which can be roughly clas-
+sified into the following four categories: co-training clustering methods [14], multi-nuclear clustering methods [15], subspace based
+clustering methods [16], and graph based clustering methods [17]. In this work, we focus on the subspace based clustering, which
+introduces the anchor point strategies to deal with the large-scale data problems. Thus, this section mainly introduces the subspace
+based MVC methods and the anchor representation strategy based MVC methods.
+2.1. Multi-view clustering based on subspace learning
+In subspace based MVC methods, each sample is represented by a linear combination of samples and then the consensus self-
+representation matrix is learned by minimizing the regression error. In [16], Cao et al. utilize the Hilbert-Schmidt independence
+criterion (HSIC) to mine different subspace representation models. In [18], Zhang et al. reconstruct the original data in the potential
+embedding space to make the learned subspace robust. In [19], Wan et al. learn the fittest latent space dimension under each view and
+obtain cluster labels directly through weighted one-step clustering. In [20], Peng et al. layer the low-dimensional subspace to explore
+the deeper information of multi-view data, which enables more accurate delineation matrices and low-dimensional representations.
+Given a multi-view dataset 𝑋𝑚∈ℝ𝑑𝑚×𝑛 , where 𝑑 𝑚is the feature dimension in the 𝑚-th view and 𝑛is the number of samples, the
+framework of MVSC can be expressed as [10]
+∑𝑀
+𝐶 m 𝑚 i , n 𝐶 | | | | | | 𝑋𝑚 −𝑋𝑚𝐶𝑚 | | | | | | 2 𝐹 +Ω(𝐶,𝐶𝑚 ) (1)
+𝑚=1
+s.t.
+diag(𝐶𝑚 )=0,𝐶𝑚𝑇 1=1,𝐶𝑚≥0
+where Ω(⋅) is the fusion function of the self-representation matrix 𝐶𝑚 learned from each view into a consistent affinity self-
+representation matrix 𝐶.
+In previous studies, many scholars have designed different forms of Ω(⋅)to learn the consistent affinity graph [21,22]. For example,
+in [7], Zheng et al. introduce a bi-linear decomposition to decompose the self-representation matrix into a basis matrix and an encoding
+matrix to obtain an affinity graph. In [23], Zheng et al. improve the clustering performance by merging the self-representation matrices
+learned for the latent space into a third-order tensor. In [24], Huang et al. merge different views into a better affinity graph based
+on their different weights. In [25], Lan et al. obtain the affinity graphs by a three-factor decomposition. However, these methods can
+only achieve good clustering performance in small datasets. When faced with large-scale datasets, they would face problems such as
+dimension catastrophe and high time cost, which limit the scalability of subspace based MVC. Thus, how to improve the scalability
+of MVSC is extremely important.
+2.2. Multi-view subspace clustering based on anchor strategy
+To tackle the large-scale MVSC problem, some anchor based multi-view clustering methods have been proposed [10,26,27]. For
+instance, Kang et al. [10]present a large-scale linear-time MVSC method, which reduces the time cost of self-representation learning
+by replacing the self-representation with the sample representation of anchors. Sun et al. [26]integrate the anchor point selection
+and anchor graph optimization into a unified framework, leading to a significant improvement in clustering performance. Li et al.
+[27]discard the traditional strategy of random anchor point selection and construct each individual anchor graph, then adaptively
+merge them into a consistent anchor graph based on different weights for each view. Zhang et al. [28]select the optimal number of
+anchor points for each view and flexibly fused anchor graphs of varying sizes. Feng et al. [29]reconstruct the original samples by
+using a weighting scheme to learn the coefficient matrix and assign a higher priority to anchors in the subspace.
+As mentioned above, these methods mentioned above often select a few samples (i.e., anchor points) in the original space to
+represent all samples by selecting a few samples in the original space. The corresponding anchor graphs are then learned through
+these anchor points. In this way, the affinity graph
+𝐶𝑚
+learned from the self-representation is replaced by the anchor graph
+𝑍𝑚
+and
+its dimension is reduced from
+𝐶𝑚∈ℝ𝑛×𝑛
+to
+𝑍𝑚∈ℝ𝑛×𝑟
+, which greatly reduces the time cost of the actual operation. In general, the
+anchor based MVSC can be written as
+∑𝑀
+𝐴 m 𝑚, i 𝑍 n 𝑚 | | | | | | 𝑋𝑚 −𝐴𝑚𝑍𝑚𝑇| | | | | | 2 𝐹 +Ω(𝑍𝑚 ) (2)
+𝑚=1
+s.t.
+𝑍𝑚𝑇 1=1,𝑍𝑚≥0
+The anchor points selected from each view are represented as
+𝐴𝑚∈ℝ𝑑𝑚×𝑟
+and the corresponding anchor graphs learned according
+to the selected anchor points are represented as
+𝑍𝑚
+. The anchor based MVSC methods have achieved impressive results in handling
+operations for high-dimensional data [30], but there are still two main shortcomings that need to be improved: (1) Anchor points
+3
+========== PAGE 4 ==========
+B.Yang,P.Song,Y.Chengetal. InformationSciences690(2025)121532
+Table1
+Summaryofmajornotations.
+Notations Descriptions
+𝑋𝑚∈ℝ𝑑𝑚×𝑛 Thedatamatrixofthe𝑚-thview
+𝐵𝑚∈ℝ𝑑𝑚×𝑑ℎ Theprojectionmatrixofthe𝑚-thview
+𝐻𝑚∈ℝ𝑑ℎ×𝑛 Thelatentlow-dimensionalreconstructed
+datamatrixofthe𝑚-thview
+𝑊𝑚∈ℝ𝑑ℎ×𝑟 Theembeddinganchorpointsmatrixof
+the𝑚-thview
+𝑅𝑚∈ℝ𝑟×𝑛 Theembeddinganchorgraphofthe
+𝑚-thview
+∈ℝ𝑟×𝑛×𝑀 Thethird-ordertensor
+𝑑 ℎ Thedimensionoftheembeddingspace
+𝑑
+𝑚
+Thefeaturedimensionofthe𝑚-thview
+𝐼 𝑑ℎ Theidentitymatrixwiththedimensionof
+theembeddingspace
+𝑛 Thenumberofsamples
+𝑘 Thenumberofclusters
+𝑀 Thenumberofviews
+𝑟 Thenumberofanchors
+𝛼,𝜆 Theregularizationparameters
+|| ||
+| | | | ⋅| | | |𝛾,⊛ Theenhancedtensornuclearnorm
+selection is traditionally performed in the original space. However, noise and outliers in the original space may lead to poor anchor
+points. (2) Current anchor based MVSC approaches do not sufficiently consider higher-order relationships between views and the
+global low-rank characteristics of the learned anchor graphs. Consequently, we propose a novel embedding anchor graphs strategy to
+address the initial issue. Furthermore, to maintain the embedding anchor graphs be low-rank, we have introduced the tensor nuclear
+norm for MVC.
+2.3. Multi-view clustering based on tensor nuclear norm
+In recent years, the tensor nuclear norm has been widely introduced in MVC. Specifically, the tensor-based model initially learns
+the self-representation or latent representation for each view, subsequently modeling and combining them into a consistent third-
+order tensor. There are three popular tensor techniques [31], i.e., Tucker, t-SVD (tensor singular value decomposition), and CP
+decomposition. Since the tensor nuclear norm based on t-SVD is the strictest convex relaxation of the tensor multi-rank, it often
+achieves better clustering performance.
+Recently, various tensor-based MVC methods have been presented. For example, in [31], Hao et al. propose a tensor-based MVC
+model to explore the consistency and diversity of information of multi-view data. In [32], Xiong et al. introduce the low-rank tensor
+into the embedding latent space so that the latent space of each view can be kept globally low-rank and explore the higher-order
+relationships of each view in the embedding latent space. In [33], Feng et al. introduce the nuclear tensor to explore the correlation
+between views while capturing consistent information to fill in the missing views. However, according to the definition of the tensor
+nuclear norm, the nuclear tensor is simply obtained by summing up the nuclear norms of each view [34], neglecting the roles of
+different singular values in each view. This may lead to biased approximations and affect the final clustering results. To address
+this issue, we introduce an enhanced tensor nuclear norm. Different from the conventional nuclear norm, it not only considers the
+intrinsic relationships inherent to the dataset but also more effectively captures the higher-order relationships between the views.
+Furthermore, the approximation bias is significantly reduced through an iterative reweighting strategy, which can address the non-
+convex and non-smooth low-rank minimization problem.
+3. Methodology
+In this section, we first introduce the mathematical notations used in this paper. Then we describe the components of the proposed
+model in detail. Finally, we present the optimization algorithm as well as the complexity analysis.
+3.1. Preliminary
+In this work, the uppercase letters represent the matrices, e.g., 𝐻 ∈ℝ𝑚 1×𝑚 2. The lowercase letters represent the vectors, e.g.,
+ℎ ∈ℝ𝑚 1. The calligraphy letters represent the tensors, e.g., ∈ℝ𝑚 1×𝑚 2×𝑚 3. For a given matrix 𝐻, 𝐻 [∶,𝑗] represents the 𝑗-th column
+of the matrix 𝐻, and 𝐻𝑇 , 𝐻−1, a
+√
+nd Tr(𝐻) repr√es
+∑
+ent th
+∑
+e transpose, inverse and trace operations of 𝐻, respectively. Define the
+Frobenius norm for 𝐻as ||𝐻|| 𝐹 = Tr(𝐻𝑇𝐻)= 𝑚 𝑗= 1 1 𝑚 𝑖= 2 1 ℎ2 𝑗𝑖, and ̂ represents the fast Fourier transform (FFT) along the third
+dimension, i.e., ̂ =fft(, [], 3)[17]. 𝛿 𝑝(𝐻)represents the 𝑝-th singular value of 𝐻. The symbol 1denotes a column vector with all
+elements 1. For clarity, the mathematical notations used in this work are described in Table1.
+To understand the definition of the tensor nuclear norm, it is necessary to introduce the relevant definitions and operations.
+4
+========== PAGE 5 ==========
+B.Yang,P.Song,Y.Chengetal. InformationSciences690(2025)121532
+Definition 1 (t-SVD [33]). For a tensor
+∈ℝ𝑚 1×𝑚 2×𝑚
+3, its t-SVD is defined as
+= ∗∗𝑇 (3)
+where  ∈ℝ𝑚 1×𝑚 2×𝑚 3 and ∈ℝ𝑚 1×𝑚 2×𝑚 3 stand for the orthogonal tensors satisfying 𝑇 ∗ = ∗𝑇 = and ∗𝑇 =𝑇 ∗
+=, and ∈ℝ𝑚 1×𝑚 2×𝑚 3 denotes the f-diagonal tensor and ∗denotes the t-product operator.
+Definition 2 (Multi-rank tensor [9]). For a given tensor , its multi-rank tensor is defined as
+[ ]
+𝑟𝑎𝑛𝑘 𝑚()= 𝑟𝑎𝑛𝑘(𝐻̂1);𝑟𝑎𝑛𝑘(𝐻̂2);...;𝑟𝑎𝑛𝑘(𝐻̂𝑚 3) (4)
+Definition 3 (Low-rank tensor nuclear norm [35]). The low-rank tensor nuclear norm is typically expressed using the most compact
+convex relaxation of a multi-core tensor 𝓁 norm. Thus, the low-rank tensor nuclear norm can be expressed as
+1
+| | | | | |  | | | | | |⊛ =
+∑𝑚
+3 | | | | | | 𝐻̂𝑣 | | | | | |
+∗
+=
+min(∑𝑚
+1
+,𝑚 2)∑𝑚
+3 𝛿 𝑝(𝐻̂𝑣 ) (5)
+𝑣=1 𝑝=1 𝑣=1
+where 𝛿 𝑝(𝐻̂𝑣)represents the 𝑣-th singular value of 𝐻̂𝑣 .
+3.2. Latent embedding space learning
+The original multi-view data contains a large number of irrelevant and redundant features. Meanwhile, the pollution of noise and
+outliers in the data often disrupts the inherent structural information of the original data, which will have a negative impact on the
+clustering performance. To solve this problem, we first project the original data into a low-dimensional latent embedding space and
+learn the embedding anchor matrix from the latent embedding space, which is formulated as
+∑𝑀
+𝐵 m 𝑚, i 𝐻 n 𝑚 𝑚=1 | | | | | | 𝑋𝑚 −𝐵𝑚𝐻𝑚 | | | | | | 2 𝐹 (6)
+s.t. 𝐵𝑚𝑇𝐵𝑚 =𝐼 𝑑ℎ
+where
+𝐵𝑚∈ℝ𝑑𝑚×𝑑ℎ
+is the projection matrix of each view, and
+𝐻𝑚∈ℝ𝑑ℎ×𝑛
+represents the latent low-dimensional reconstructed data
+matrix of the 𝑚-th view, in which 𝑑 ℎis the embedding space dimension across different views.
+3.3. Embedding anchor graph learning using tensor constraint
+When dealing with large-scale data, self-representation based MVSC methods are usually helpless due to the huge time overhead.
+To deal with this issue, various algorithms have been proposed. For example, Wan et al. [36]propose a large-scale multi-view linear
+time subspace clustering (LMVSC) framework, which replaces the self-representation of MVSC with the anchor points. However,
+current anchor based MVC methods select anchor points from the original data, which may lead to quality issues due to irrelevant
+features and redundant information. In contrast, we select the anchor points in a low-dimensional latent embedding space, rather
+than automatically selecting them in the original space. Thus, the objective function of the embedding anchor graph learning can be
+formulated as
+∑𝑀
+𝐻𝑚, m 𝑊 i 𝑚 n ,𝑅𝑚 𝜆 𝑚=1 | | | | | | 𝐻𝑚 −𝑊𝑚𝑅𝑚 | | | | | | 2 𝐹 (7)
+s.t. 𝑊𝑚𝑇𝑊𝑚 =𝐼 𝑟
+where 𝑊𝑚∈ℝ𝑑ℎ×𝑟 is the embedding anchor point matrix of the 𝑚-th view, and 𝑅𝑚∈ℝ𝑟×𝑛 is the embedding anchor graph of the
+𝑚-th view. Here 𝑊𝑚𝑇𝑊𝑚=𝐼 𝑟is used to make the anchor points of the 𝑚-th view easily recognizable.
+Then, by utilizing the tensor low-rank constraint, we can get the anchor based tensor low-rank model as follows:
+∑𝑀 ∑𝑀
+,𝐵𝑚,𝐻 m 𝑚 i , n 𝑊𝑚,𝑅𝑚 | | | | | | 𝑋𝑚 −𝐵𝑚𝐻𝑚 | | | | | | 2 𝐹 +𝜆 | | | | | | 𝐻𝑚 −𝑊𝑚𝑅𝑚 | | | | | | 2 𝐹
+𝑚=1 𝑚=1
+|| ||
++𝛼|
+|
+|
+|
+|
+|
+|
+|⊛ (8)
+s.t. 𝐵𝑚𝑇𝐵𝑚 =𝐼 𝑑ℎ ,𝑊𝑚𝑇𝑊𝑚 =𝐼 𝑟 ,𝑅𝑚≥0,𝑅𝑚𝑇 1=1,
+={𝑅𝑚
+}
+𝑀
+𝑚=1
+where the constraints 𝑅𝑚≥0and 𝑅𝑚𝑇 1=1allow the elements of 𝑅𝑚 to represent correlations between corresponding samples, and
+the tensor is stacked by {𝑅𝑚} 𝑀 𝑚=1 .
+5
+========== PAGE 6 ==========
+B.Yang,P.Song,Y.Chengetal. InformationSciences690(2025)121532
+3.4. Enhanced tensor low-rank constraint
+Previous MVSC methods typically utilize the traditional nuclear tensor to constrain the learned affinity graph. However, as can
+be observed from Definition 3, it merely sums up the nuclear norm of each view, which fails to take into account the distinct roles
+of the singular values of different views. Consequently, the approximation will be biased. At the same time, to better capture the
+higher-order correlations between the learned embedding anchor graphs, we introduce a generic agent for enhanced tensor rank that
+extends the tensor nuclear specification as follows:
+| | | | | |  | | | | | |𝛾,⊛ =
+mi∑n(𝑛,𝑚)∑𝑚
+𝜓 𝛾(𝛿 𝑝(̂𝑣 )) (9)
+𝑝=1 𝑣=1
+where 𝜓 𝛾(⋅)is a non-convex function with anadjustment parameter 𝛾∈ℝ+.
+Obviously, when 𝜓 𝛾(⋅)is a convex function, i.e., 𝜓 𝛾(𝑥) =𝑥, Eq. (9)can become the tensor nuclear norm. As [37], we define
+𝜓 𝛾(𝛿 𝑝(̂𝑣 ))=1−exp(
+−𝛿
+𝑝
+𝛾
+(̂𝑣)
+) (10)
+Eq. (10)is the Laplace function, which is widely used for the low-rank non-convex surrogates of the matrix.
+3.5. The objective function
+By fusing the enhanced tensor low-rank constraint into the MVSC model guided by the embedding anchor graphs, we can simulta-
+neously recover the global low-rank properties of the embedding anchor graphs and capture the higher-order relationships between
+views. Combining Eqs. (8)and (9), the final objective function of the proposed ETEAL is formulated as follows:
+∑𝑀 ∑𝑀
+𝐵𝑚,𝐻 m 𝑚, i 𝑊 n 𝑚,𝑅𝑚 | | | | | | 𝑋𝑚 −𝐵𝑚𝐻𝑚 | | | | | | 2 𝐹 +𝜆 | | | | | | 𝐻𝑚 −𝑊𝑚𝑅𝑚 | | | | | | 2 𝐹
+𝑚=1 𝑚=1
+|| ||
++𝛼|
+|
+|
+|
+|
+|
+|
+|𝛾,⊛ (11)
+s.t. 𝐵𝑚𝑇𝐵𝑚 =𝐼 𝑑ℎ ,𝑊𝑚𝑇𝑊𝑚 =𝐼 𝑟 ,𝑅𝑚≥0,𝑅𝑚𝑇 1=1,
+={𝑅𝑚
+}
+𝑀
+𝑚=1
+where 𝛼and 𝜆are regularization parameters.
+3.6. Embedding anchor graphs fusion
+The traditional anchor graph
+𝑅𝑚∈ℝ𝑟×𝑛
+is restored to the complete affinity graph
+𝑆𝑚∈ℝ𝑛×𝑛
+according to the following formula
+[38]:
+𝑆𝑚 =𝑅𝑚𝑇 Σ−1𝑅𝑚,
+where
+Σ=diag(𝑅𝑚
+1) (12)
+When Σ−1is normalized, each column or each row of 𝑆𝑚 sums to 1. Thus, the Laplacian of the complete graph 𝑆𝑚 becomes
+𝑆𝑚 =𝑅̂𝑚𝑇𝑅̂𝑚, where 𝑅̂𝑚 =Σ−1 2 𝑅𝑚 (13)
+After obtaining the full grap∑h
+𝑆𝑚
+according to the above equation, the full pictures of each view
+𝑆𝑚
+are accumulated to obtain
+a consistent fusion graph 𝑆̄ = 𝑀 𝑚=1 𝑆𝑚 . The SVD is then performed on 𝑆̄ and fed into k-means to generate the final clustering
+result. However, for 𝑛 ×𝑛matrices, performing SVD requires the time complexity of 𝑂(𝑛3). In contrast to the traditional methods of
+constructing complete graphs 𝑆𝑚 or fusion graphs 𝑆̄ , according to Proposition 1 [28], we construct the 𝑘right singular vector of the
+anchor graph
+𝑅𝑚
+as
+𝑅̄ =[𝑅̂1;𝑅̂2;...;𝑅̂𝑀
+] (14)
+Proposition 1. Given a set of 𝑀constructive matrices 𝑆𝑚 and such that each constructive matrix 𝑆𝑚=𝑅̂𝑚𝑇𝑅̂𝑚 . Let 𝑅̄ =[𝑅̂1; 𝑅̂2; ...; 𝑅̂𝑀],
+𝑅̄ ∈𝑀𝑟 ×𝑛. Suppose that the SVD of 𝑅̄ yields 𝑅̄ =𝑈Λ𝑃𝑇 , where 𝑈 and 𝑃 are defined as 𝑈𝑇𝑈=𝐼 and 𝑃𝑇𝑃 =𝐼, respectively. Then, we
+can find that the right singular vector of
+𝑅̄
+is equal to the eigenvector of
+𝑆̄
+.
+6
+========== PAGE 7 ==========
+B.Yang,P.Song,Y.Chengetal. InformationSciences690(2025)121532
+Proof 1. In summary, we have
+∑𝑀 ∑𝑀
+𝑆̄
+=
+𝑆𝑚
+=
+𝑅̂𝑚𝑇𝑅̂𝑚
+𝑚=1 𝑚=1
+(15)
+=𝑅̄𝑇𝑅̄ =(𝑈Λ𝑃𝑇
+)
+𝑇 (𝑈Λ𝑃𝑇
+)
+=𝑃Λ2𝑃𝑇
+Thus, we can prove the above Proposition1.
+We perform SVD for the smaller dimension 𝑅̄ with 𝑀𝑟 ×𝑛instead of SVD for 𝑆̄ with 𝑛 ×𝑛. This not only greatly reduces the time
+consumption, but also avoids the huge storage cost of constructing 𝑆𝑚 and 𝑆̄ . □
+3.7. Optimization
+In this part, we describe the optimization process of the proposed method in detail. Specifically, we employ the alternating
+iteration method to optimize Eq. (11). For convenience, an intermediate variable  =is introduced, and the objective function can
+be rewritten as follows:
+∑𝑀 ∑𝑀
+𝐵𝑚,,𝐻 m 𝑚 i , n 𝑊𝑚,𝑅𝑚 | | | | | | 𝑋𝑚 −𝐵𝑚𝐻𝑚 | | | | | | 2 𝐹 +𝜆 | | | | | | 𝐻𝑚 −𝑊𝑚𝑅𝑚 | | | | | | 2 𝐹
+𝑚=1 𝑚=1
+|| ||
++𝛼| | | | | | | |𝛾,⊛ (16)
+s.t. 𝐵𝑚𝑇𝐵𝑚 =𝐼 𝑑ℎ ,𝑊𝑚𝑇𝑊𝑚 =𝐼 𝑟 ,𝑅𝑚≥0,𝑅𝑚𝑇 1=1,
+=
+Then the corresponding augmented Lagrangian function for Eq. (16)is expressed as follows:
+∑𝑀 ∑𝑀
+𝐵𝑚,,𝐻 m 𝑚 i , n 𝑊𝑚,𝑅𝑚 | | | | | | 𝑋𝑚 −𝐵𝑚𝐻𝑚 | | | | | | 2 𝐹 +𝜆 | | | | | | 𝐻𝑚 −𝑊𝑚𝑅𝑚 | | | | | | 2 𝐹
+𝑚=1 𝑚=1
+|| ||
++𝛼| | | | | | | |𝛾,⊛ +Γ𝑇(,−) (17)
+s.t. 𝐵𝑚𝑇𝐵𝑚 =𝐼 𝑑ℎ ,𝑊𝑚𝑇𝑊𝑚 =𝐼 𝑟 ,𝑅𝑚≥0,𝑅𝑚𝑇 1=1,
+=
+where Γ𝑇(, ) =<, >+ 𝜇 2 | | | | | |  | | | | | | 2 𝐹 , in which 𝜇and  are a penalty factor and a Lagrangian multiplier, respectively. To optimize
+Eq. (17), we introduce an alternative minimization strategy, which can be divided into the following sub-problems.
+(1) Update
+𝐵𝑚
+:Fix
+𝐻𝑚
+to update
+𝐵𝑚
+. Then, updating
+𝐵𝑚
+can be written as the following sub-problems:
+m 𝐵 i 𝑚 n(𝐵𝑚 )= | | | | | | 𝑋𝑚 −𝐵𝑚𝐻𝑚 | | | | | | 2 𝐹 (18)
+s.t. 𝐵𝑚𝑇𝐵𝑚 =𝐼 𝑑ℎ
+The optimization solution of
+𝐵𝑚
+is solved by converting the Frobenius norm into the trace form, so that Eq. (18)can be transformed
+into the following form:
+max𝑇𝑟(𝐵𝑚𝑇𝐶𝑚
+)
+𝐵𝑚
+(19)
+s.t. 𝐵𝑚𝑇𝐵𝑚 =𝐼 𝑑ℎ
+∑
+where 𝐶𝑚=𝑋𝑚𝐻𝑚𝑇 . Suppose the SVD result of 𝐵𝑚 is 𝑈 𝐶 𝐶 𝑉 𝐶 𝑇 , the optimal solution for 𝐵𝑚 can be obtained by calculating 𝑈 𝐶 𝑉 𝐶 𝑇 .
+(2) Update
+𝐻𝑚
+:Fix
+𝐵𝑚
+,
+𝑊𝑚
+, and
+𝑅𝑚
+to update
+𝐻𝑚
+, we have
+m 𝐻 i 𝑚 n(𝐻𝑚 )= | | | | | | 𝑋𝑚 −𝐵𝑚𝐻𝑚 | | | | | | 2 𝐹 +𝜆 | | | | | | 𝐻𝑚 −𝑊𝑚𝑅𝑚 | | | | | | 2 𝐹 (20)
+By solving for the first order partial derivatives of
+𝐻𝑚
+, we obtain the following equation:
+𝜕(𝐻𝑚)
+=−2𝐵𝑚𝑇 (𝑋𝑚 −𝐵𝑚𝐻𝑚 )+2𝜆(𝐻𝑚 −𝑊𝑚𝑅𝑚
+) (21)
+𝜕𝐻𝑚
+Then by setting
+𝜕(𝐻𝑚)=0,
+we get
+𝜕𝐻𝑚
+𝐻𝑚 =(2𝐵𝑚𝑇𝐵𝑚 +2𝜆𝐼 𝑑ℎ )−1(2𝐵𝑚𝑇𝑋𝑚 +2𝜆𝑊𝑚𝑅𝑚 ) (22)
+7
+========== PAGE 8 ==========
+B.Yang,P.Song,Y.Chengetal. InformationSciences690(2025)121532
+(3) Update
+𝑊𝑚
+:Fix
+𝐻𝑚
+and
+𝑅𝑚
+to update
+𝑊𝑚
+. The update of Eq. (17)related to the variable
+𝑊𝑚
+can be expressed as follows:
+m 𝑊 i 𝑚 n(𝑊𝑚 )=𝜆 | | | | | | 𝐻𝑚 −𝑊𝑚𝑅𝑚 | | | | | | 2 𝐹 (23)
+s.t. 𝑊𝑚𝑇𝑊𝑚 =𝐼 𝑟
+Similar to the optimization of
+𝐵𝑚
+, (23)can be transformed into the trace form as
+max𝑇𝑟(𝑊𝑚𝑇𝑃𝑚
+)
+𝑊𝑚
+(24)
+s.t. 𝑊𝑚𝑇𝑊𝑚 =𝐼 𝑟
+∑
+where 𝑃𝑚=𝜆𝐻𝑚𝑅𝑚𝑇 . Thus, the optimal solution to 𝑊𝑚 is equivalent to 𝑈 𝑃 𝑉 𝑃 𝑇 , where 𝑃𝑚=𝑈 𝑃 𝑃 𝑉 𝑃 𝑇 .
+(4) Update
+𝑅𝑚
+:Update
+𝑅𝑚
+by fixing
+𝐻𝑚
+and
+𝑊𝑚
+, Eq. (24)can be rewritten as
+m 𝑅 i 𝑚 n(𝑅𝑚 )=𝜆 | | | | | | 𝐻𝑚 −𝑊𝑚𝑅𝑚 | | | | | | 2 𝐹 +𝑇𝑟(𝑌𝑚𝑇 (𝑅𝑚 −𝑄𝑚 ))
++ 𝜇 2 | | | | | | 𝑅𝑚 −𝑄𝑚 | | | | | | 2 𝐹 (25)
+s.t.
+𝑅𝑚𝑇 1=1,𝑅𝑚≥0
+Inspired by [28], when optimizing
+𝑅𝑚
+, the embedding anchor graph
+𝑅𝑚
+can be rewritten as
+min𝑇𝑟((𝜇+2𝜆)𝑅𝑚𝑇𝑅𝑚 −𝑅𝑚𝑇 (2𝜆𝑊𝑚𝑇𝐻𝑚 +𝜇𝑄𝑚 −𝑌𝑚
+))
+𝑅𝑚
+(26)
+s.t.
+𝑅𝑚𝑇 1=1,𝑅𝑚≥0
+Thus, the minimizing of
+𝑅𝑚
+is equivalent to
+m 𝑅 i 𝑚 n | | | | | | 𝑅𝑚 − 𝜇+ 1 2𝜆 (2𝜆𝑊𝑚𝑇𝐻𝑚 +𝜇𝑄𝑚 −𝑌𝑚 ) | | | | | | 2 𝐹 (27)
+s.t.
+𝑅𝑚𝑇 1=1,𝑅𝑚≥0
+Let
+𝐸=𝑅𝑚
+and
+𝑍=2𝜆𝑊𝑚𝑇𝐻𝑚+𝜇𝑄𝑚−𝑌𝑚
+, Eq. (27)can be solved with a closed-form solution [39]as
+1+𝑍𝑇
+1
+𝐸 [∶,𝑗] =max(𝑍 [∶,𝑗] +𝜂 𝑗1,0), where𝜂 𝑗= 𝑛 [∶,𝑗] (28)
+(5) Update :can be updated by
+𝛼|| || 1|| ||2
+ 𝑡+1 =arg  min 𝜇 𝑡 | | | | | | | |𝛾,⊛ + 2 | | | |  𝑡− 𝑡+1 | | | |𝐹 (29)
+where  𝑡+1 = 𝑡+1 +  𝜇𝑡 𝑡, and 𝑡denotes the 𝑡-th iteration. Due to the non-convexity of the generalized tensor rank approximation, it
+is difficult to obtain the closed solution directly.
+Based on Eq. (9), we transform Eq. (29)into 𝑛separate subproblems in the frequency domain, and the 𝑣-th problem is expressed
+as
+𝑣 𝑡+1 =arg 𝑄̂ m 𝑣 in 𝜇 𝛼 𝑡 ∑ 𝑝= 𝑛 1 𝜓 𝛾(𝛿 𝑝(̂𝑣 ))+ 1 2 | | | | | | ̂𝑣 −̂𝑣 𝑡+1 | | | | | | 2 𝐹 (30)
+Due to the anti-monotonic property of the gradient of the non-convex function in Eq. (9)and the descending order of singular
+values, it holds that 0 ≤▽𝜓 𝛾(𝛿 1 𝑡) ≤▽𝜓 𝛾(𝛿 2 𝑡) ≤⋯ ≤▽𝜓 𝛾(𝛿 𝑝 𝑡). Then, we get
+𝜓 𝛾(𝛿 𝑝(̂𝑣 ))≤𝜓 𝛾(𝛿 𝑝 𝑡 )+▽𝜓 𝛾(𝛿 𝑝 𝑡 )(𝛿 𝑝(̂𝑣 )−𝛿 𝑝 𝑡 ) (31)
+where 𝛿 𝑝 𝑡 denotes the 𝑝-th singular value of ̂𝑣 𝑡 and ▽𝜓 𝛾(𝛿 𝑝 𝑡)is the gradient of 𝜓 𝛾(̂𝑣)at 𝛿 𝑝 𝑡 . By using the inequality, Eq. (30)can be
+relaxed as
+𝛼
+∑𝑛
+𝑣 𝑡+1 =arg
+𝑄̂
+m
+𝑣
+in 𝜇
+𝑡 𝑝=1
+𝜓 𝛾(𝛿 𝑝 𝑡 )+▽𝜓 𝛾(𝛿 𝑝 𝑡 )(𝛿 𝑝(̂𝑣 )−𝛿 𝑝 𝑡 )
++ 2 1| | | | | | ̂𝑣 −̂𝑣 𝑡+1 | | | | | | 2 𝐹 (32)
+=arg ̂ m 𝑣 in 𝜇 𝛼 𝑡 ∑ 𝑝= 𝑛 1 ▽𝜓 𝛾(𝛿 𝑝 𝑡 )𝛿 𝑝(̂𝑣 )+ 2 1| | | | | | ̂𝑣 −̂𝑣 𝑡+1 | | | | | | 2 𝐹
+8
+========== PAGE 9 ==========
+B.Yang,P.Song,Y.Chengetal. InformationSciences690(2025)121532
+The problem can be seen as one that is regularized by a weighted nuclear norm, which can be solved using the generalized
+weighted singular value thresholding operator [40], i.e.,
+𝑣
+𝑡+1
+=𝑈ℏ
+𝛼▽𝜓𝛾
+(Σ)𝑉𝑇
+(33)
+𝜇𝑡
+where 𝑈Σ𝑉𝑇 is the SVD of 𝑣 𝑡+1 and ℏ 𝛼▽𝜓𝛾 (Σ) =diag(max(0, Σ𝑝,𝑝−𝛼▽𝜓 𝛾(𝛿 𝑝 𝑡)∕𝜇 𝑡)).
+𝜇𝑡
+(6) Update :At the end of each iteration, the Lagrange multiplier  and the penalty parameter 𝜇can be updated as follows:
+ 𝑡+1 = 𝑡+𝜇( 𝑡+1 − 𝑡+1 ) (34)
+𝜇 𝑡+1 =min(𝛿 𝜇𝑡 ,𝜇 𝑚𝑎𝑥) (35)
+where 𝛿is a constant.
+Through the above iterative alternating optimization, the variables 𝐵𝑚 , 𝐻𝑚 , 𝑊𝑚 , 𝑅𝑚 , , 𝜇, and  are constantly updated until
+convergence. In Algorithm1, we summarize all the optimization steps of ETEAL.
+Algorithm 1 Enhanced Tensor Based Embedding Anchor Learning for Multi-View Clustering (ETEAL).
+Input:The original multi-view dataset {𝑋1, … , 𝑋𝑀}, the hyper-parameters 𝜆, 𝛼, and 𝛾, the dimension of the embedding subspace 𝑑 ℎ, the number of anchor points
+𝑟, and the number of clusters 𝑘.
+Initialize:∀𝑚, 𝐻𝑚=𝐵𝑚=𝑊𝑚=𝑅𝑚=0, 𝜇 𝑚𝑎𝑥=1𝑒−3, and 𝛿=1.3.
+repeat
+U U U U U p p p p p d d d d d a a a a a t t t t t e e e e e { { { {  𝐵 𝐻 𝑊 𝑅 b 𝑚 𝑚 𝑚 y 𝑚 } } } } 𝑀 𝑚 𝑀 𝑚 E 𝑀 𝑚 𝑀 𝑚 = = q = = 1 1 . 1 1 ( b b b 3 b y y y 3 y E E ) E E . q q q q . . . . ( ( ( 1 2 ( 2 2 9 7 2 4 ) ) ) . . ) . .
+Update by Eq. (34).
+Update 𝜇by Eq. (35).
+until convergence.
+Construct
+𝑅̄
+according to Eq. (14).
+Output:Performk-meanstoobtainthefinalclusteringresults.
+3.8. Complexity analysis
+The time complexity of the proposed ETEAL method is analyzed below. For updating the projection matrix
+𝐵𝑚
+and the embedding
+anchor point matrix 𝑊𝑚 , the SVD in the latent embedding space is required, which has the time complexity of 𝑂(𝑛𝑑 ℎ 𝑑 𝑚+𝑑 𝑚 𝑑 ℎ 2)and
+𝑂(𝑛𝑟𝑑 ℎ+𝑑 ℎ 𝑟2), respectively. For updating 𝐻𝑚 , the inverse of the matrix and Sylvester’s equation needs to be solved with the time
+complexity of 𝑂(𝑑3). For updating the embedding anchor graph 𝑅𝑚 , which requires the time complexity of 𝑂(𝑛𝑟2). For updating the
+ℎ
+enhanced tensor , the FFT and inverse FFT are required, which have the time complexity of 𝑂(𝑀𝑛𝑟 log(𝑀𝑛) +𝑀2𝑟𝑛). Thus, the
+total complexity of ETEAL is 𝑂((𝑀𝑛𝑟2log(𝑀𝑛) +𝑀2𝑟𝑛 +𝑑 ℎ 3+𝑛𝑑 ℎ 𝑑 𝑚+𝑑 𝑚 𝑑 ℎ 2+𝑛𝑟𝑑 ℎ+𝑑 ℎ 𝑟2)𝑡), where 𝑡is the number of iterations. In
+summary, the computational complexity of the ETEAL model is almost linearly related to the sample size.
+4. Experiments
+In this section, we conduct experiments on eight real datasets and compare them with seven popular anchor based MVC approaches
+to verify the feasibility and excellence of ETEAL. We also experimentally analyze the parameter sensitivity and convergence of ETEAL.
+4.1. Datasets
+In our experiments, we adopt eight widely used benchmark datasets, i.e., ORL [9], BBC4view [5], UCI [37], Notting-Hill [9],
+MNIST-10k [41], YTF10 [42], YTF20 [42], and YTF50 [42]. For clarity, the corresponding statistics of these datasets are reported in
+Table2. The details of these datasets are described below.
+• ORL [9]:The ORL is a facial dataset with 400 images of 40 people, in which the photos of each person are taken under different
+lighting conditions or at different times of the day.
+• BBC4view [5]:The BBC4view dataset consists of 685 documents from the BBC Sport website relating to sports news in five
+areas, i.e., technology, sport, politics, entertainment, and business.
+• UCI [37]:The UCI dataset consists of handwritten digital images containing 2000 samples in 10 categories. Each image has
+three different kinds of features, i.e., Fourier coefficients, pixel average, and morphological features.
+• Notting-Hill [9]:The Notting-Hill is a facial dataset, which consists of 4660 faces extracted from photos of five characters in
+the movie Notting-Hill. It includes three kinds of features, i.e., Gabor, local binary pattern (LBP), and intensity.
+9
+========== PAGE 10 ==========
+B.Yang,P.Song,Y.Chengetal. InformationSciences690(2025)121532
+Table2
+Statisticsofbenchmarkdatasets.
+Datasets #Samples #Views #Clusters
+ORL 400 3 40
+BBC4view 685 4 5
+UCI 2000 3 10
+Notting-Hill 4660 3 5
+MNIST-10k 10000 3 10
+YTF10 38654 4 10
+YTF20 63896 4 20
+YTF50 126054 4 50
+• MNIST-10k [41]:The MNIST-10k is a digital dataset consisting of 10,000 samples from the MNIST dataset, which is a greyscale
+image dataset containing only one handwritten digit per image.
+• YTF10 [42]: The YTF10 dataset is a subset of videos with different faces from YouTube. It includes four views, i.e., LBP,
+histogram of oriented gradients (HOG), global information (GIST), and texture (Gabor).
+• YTF20 [42]:The YTF20 dataset is similar to YTF10. It is a subset of a rich facial video dataset that contains 3425 videos of
+1595 different people.
+• YTF50 [42]:The YTF50 dataset is similar to YTF10 and YTF20. It has an average of 2.15 video clips per person, with the shortest
+video clip having 48 frames and the longest having 6070 frames.
+4.2. Compared methods
+As baseline to the proposed ETEAL method, the following eight popular competitors are used, including K-means [43], LMVSC
+[10], FPMVS-CAG [44], SMVSC [26], OMSC [45], FESRL [46], FDAGF [28], and ORTH-NTF [47]. The details of these comparison
+methods are described below. It is worth noting that the computational complexity of the chosen comparison methods is all about
+𝑂(𝑛).
+• K-means [43]:We perform the classic K-means algorithm on each view and record the best result.
+• LMVSC [10]:LMVSC learns a small affinity anchor graph for each view using a small number of selected anchor samples, which
+aim to efficiently process large-scale data with linear complexity.
+• FPMVS-CAG [44]:FPMVS-CAG learns the subspace representation guided by consistent affinity anchor graphs and optimizes
+the subspace graph without additional hyperparameters.
+• SMVSC [26]:SMVSC learns the shared anchor graphs from original multi-view data to accurately reflect the original underlying
+data distribution, and the weights are used to determine the importance of different views.
+• OMSC [45]:OMSC adaptively learns the consistent affinity graph through projection matrices and orthogonal constraints to
+make the uniform anchor graphs more discriminative.
+• FESRL [46]:FESRL is a multi-view clustering method that efficiently exploits the complementary and consistent information
+between different views.
+• FDAGF [28]:FDAGF learns the anchor graphs with varying sizes based on the number of the anchor points selected for each
+view. Additionally, it utilizes a multi-size anchor graph fusion strategy to reduce storage costs.
+• UDBGL [13]:UDBGL is an anchor learning based MVC model that considers both the unity and the discrete nature of the learned
+bipartite graphs. To ensure the discrete nature of the bipartite graphs, it introduces the Laplacian rank to constrain the consensus
+bipartite graph.
+• OMVCDR [19]:OMVCDR is a matrix decomposition-based MVC approach that can be applied to large-scale data. It proposes to
+project each view into a different latent space to obtain more comprehensive information. Meanwhile, the final clustering labels
+are directly obtained by performing automatic weighting on the information matrix of each view.
+• ORTH-NTF [47]:ORTH-NTF performs matrix factorization of the anchor graphs obtained from the original data, which can
+significantly reduce the time complexity.
+4.3. Performance comparison results
+To evaluate the performance of ETEAL, we utilize PUR (purity), NMI (normalized mutual information), ACC (accuracy), and F-
+score as the evaluation metrics. Among these metrics, NMI is employed to assess the consistency of the final clustering results with
+the true labels, ACC is utilized to evaluate the accuracy of the model in classifying the samples, F-score is a reconciled mean with
+which the comprehensive performance of the model is evaluated, and PUR is used to ascertain the proportion of correctly classified
+samples among all clusters in the clustering results. As the index values are closer to 1, the clustering performance is better. For all
+comparison methods, we adjust the parameters within the thresholds set in advance and record the mean and standard deviation for
+each metric. The results of different methods are shown in Tables3and 4. For each dataset, the best results are boldfaced and the
+second-best ones are underlined. From the above tables, we have the following findings:
+10
+========== PAGE 11 ==========
+B.Yang,P.Song,Y.Chengetal. InformationSciences690(2025)121532
+Table3
+ClusteringperformanceontheORL,BBC4view,UCI,andNotting-Hilldatasets.
+Datasets Methods⧵Metrics ACC NMI PUR F-score
+11
+ORL
+K-means 0.6022(±0.0314) 0.7796(±0.0190) 0.6478(±0.0493) 0.4829(±0.0496)
+LMVSC 0.5500(±0.0000) 0.7625(±0.0000) 0.6975(±0.0000) 0.4521(±0.0000)
+FPMVS-CAG 0.6024(±0.0000) 0.8019(±0.0000) 0.6125(±0.0000) 0.4893(±0.0000)
+SMVSC 0.8075(±0.0000) 0.9204(±0.0000) 0.8325(±0.0000) 0.7661(±0.0000)
+OMSC 0.5725(±0.0000) 0.7715(±0.0000) 0.6125(±0.0000) 0.4215(±0.0000)
+FESRL 0.6475(±0.0000) 0.8501(±0.0000) 0.7125(±0.0000) 0.5159(±0.0000)
+FDAGF 0.6450(±0.0000) 0.8533(±0.0000) 0.7650(±0.0000) 0.5627(±0.0000)
+UDBGL 0.7415(±0.0000) 0.5550(±0.0000) 0.6075(±0.0000) 0.4209(±0.0000)
+OMVCDR 0.5975(±0.0000) 0.7726(±0.0000) 0.6225(±0.0000) 0.5347(±0.0000)
+ORTH-NTF 0.6725(±0.0000) 0.8079(±0.0000) 0.6900(±0.0000) 0.5126(±0.0000)
+ETEAL 0.8750(±0.0000) 0.9328(±0.0000) 0.9025(±0.0000) 0.8244(±0.0000)
+BBC4view
+K-means 0.6051(±0.0476) 0.4056(±0.0231) 0.6212(±0.0385) 0.4685(±0.0265)
+LMVSC 0.4277(±0.0000) 0.2486(±0.0000) 0.7255(±0.0000) 0.5333(±0.0000)
+FPMVS-CAG 0.5869(±0.0000) 0.3480(±0.0000) 0.6263(±0.0000) 0.5248(±0.0000)
+SMVSC 0.6846(±0.0000) 0.4633(±0.0000) 0.6846(±0.0000) 0.5213(±0.0000)
+OMSC 0.3591(±0.0000) 0.2686(±0.0000) 0.4058(±0.0000) 0.2875(±0.0000)
+FESRL 0.6671(±0.0000) 0.5050(±0.0000) 0.6671(±0.0000) 0.4945(±0.0000)
+FDAGF 0.6584(±0.0000) 0.4689(±0.0000) 0.7387(±0.0000) 0.5467(±0.0000)
+UDBGL 0.3430(±0.0000) 0.1711(±0.0000) 0.4204(±0.0000) 0.3799(±0.0000)
+OMVCDR 0.4949(±0.0000) 0.3382(±0.0000) 0.5358(±0.0000) 0.3799(±0.0000)
+ORTH-NTF 0.4453(±0.0000) 0.2736(±0.0000) 0.4861(±0.0000) 0.3683(±0.0000)
+ETEAL 0.8657(±0.0000) 0.7067(±0.0000) 0.8657(±0.0000) 0.7999(±0.0000)
+UCI
+K-means 0.7433(±0.0082) 0.7411(±0.0063) 0.7873(±0.0069) 0.6964(±0.0091)
+LMVSC 0.7140(±0.0000) 0.7052(±0.0000) 0.7910(±0.0000) 0.6309(±0.0000)
+FPMVS-CAG 0.7225(±0.0000) 0.7446(±0.0000) 0.7335(±0.0000) 0.6828(±0.0000)
+SMVSC 0.8345(±0.0000) 0.8132(±0.0000) 0.8345(±0.0000) 0.7865(±0.0000)
+OMSC 0.7595(±0.0000) 0.7243(±0.0000) 0.7720(±0.0000) 0.6756(±0.0000)
+FESRL 0.9235(±0.0000) 0.8530(±0.0000) 0.9235(±0.0000) 0.8562(±0.0000)
+FDAGF 0.7810(±0.0000) 0.7210(±0.0000) 0.8005(±0.0000) 0.6749(±0.0000)
+UDBGL 0.6792(±0.0000) 0.7000(±0.0000) 0.7245(±0.0000) 0.6165(±0.0000)
+OMVCDR 0.4375(±0.0000) 0.4700(±0.0000) 0.3254(±0.0000) 0.4096(±0.0000)
+ORTH-NTF 0.7670(±0.0000) 0.7667(±0.0000) 0.7885(±0.0000) 0.6919(±0.0000)
+ETEAL 0.8790(±0.0000) 0.7926(±0.0000) 0.8790(±0.0000) 0.7886(±0.0000)
+Notting-Hill
+K-means 0.8471(±0.0770) 0.7459(±0.0582) 0.8621(±0.0456) 0.7849(±0.0740)
+LMVSC 0.7255(±0.0000) 0.6748(±0.0000) 0.8261(±0.0000) 0.7022(±0.0000)
+FPMVS-CAG 0.8084(±0.0000) 0.7570(±0.0000) 0.8088(±0.0000) 0.7935(±0.0000)
+SMVSC 0.8723(±0.0000) 0.7575(±0.0000) 0.8723(±0.0000) 0.7979(±0.0000)
+OMSC 0.7146(±0.0000) 0.6695(±0.0000) 0.7837(±0.0000) 0.6922(±0.0000)
+FESRL 0.8233(±0.0000) 0.7429(±0.0000) 0.8233(±0.0000) 0.7374(±0.0000)
+FDAGF 0.7240(±0.0000) 0.6610(±0.0000) 0.8032(±0.0000) 0.6923(±0.0000)
+UDBGL 0.9075(±0.0000) 0.8583(±0.0000) 0.9075(±0.0000) 0.8818(±0.0000)
+OMVCDR 0.9066(±0.0000) 0.8154(±0.0000) 0.9066(±0.0000) 0.8748(±0.0000)
+ORTH-NTF 0.4395(±0.0000) 0.2496(±0.0000) 0.4672(±0.0000) 0.3216(±0.0000)
+ETEAL 0.9148(±0.0000) 0.8295(±0.0000) 0.9148(±0.0000) 0.8853(±0.0000)
+• In comparison to other clustering methods, ETEAL achieves superior clustering results in most cases. Specifically, on the BBC4view
+dataset, the clustering performance of ETEAL is improved by 0.1811, 0.2017, 0.1270, and 0.2532, respectively, for the four
+metrics, compared to the sub-optimal competitor. Similarly, on the ORL, Notting-Hill, MNIST-10k, YTF10, YTF20, and YTF50
+datasets, our model achieves optimal or sub-optimal results. This may be attributed to the fact that ETEAL learns the most
+appropriate latent space for each dataset based on the inherent features of the dataset, thus filtering out the noise and irrelevant
+features in the original space. Meanwhile, we integrate the selection of the embedding latent space dimensions and the anchors
+for each view into a unified optimization framework, which significantly reduces the additional overhead and enhances the
+clustering performance.
+• Some methods for anchor learning in original space (LMVSC, SMVSC, FDAGF, UDBGL, OMVCDR, and ORTH-NTF) have relatively
+low clustering indices. This result demonstrates that selecting anchors in original space and performing anchor graph learning
+might not be an effective strategy for dealing with large-scale data. In addition, the clustering performance of some MVC methods
+(OMSC and FPMVS-CAG) that introduce projection in anchor learning is a little worse. This is likely due to the fact that they
+simply use a pre-defined projection matrix to map the selected anchors to the original space via the projection matrix, without
+involving the learning of an explicit potential embedding space or the removal of redundant features. In contrast to these methods,
+the proposed ETEAL selects anchors based on the characteristics of the learned embedding space, which maintains the clustering
+effects of large-scale data and filters out the noise and redundant features in the original space, thus obtaining purer, higher-
+quality, and more representative embedding anchor graphs.
+========== PAGE 12 ==========
+B.Yang,P.Song,Y.Chengetal. InformationSciences690(2025)121532
+Table4
+ClusteringperformanceontheMNIST-10k,YTF10,YTF20,andYTF50datasets.
+Datasets Methods⧵Metrics ACC NMI PUR F-score
+12
+MNIST-10k
+K-means 0.6855(±0.0305) 0.4841(±0.0211) 0.6855(±0.0417) 0.5119(±0.0333)
+LMVSC 0.4474(±0.0000) 0.4287(±0.0000) 0.5549(±0.0000) 0.4120(±0.0000)
+FPMVS-CAG 0.6258(±0.0000) 0.5929(±0.0000) 0.6864(±0.0000) 0.5419(±0.0000)
+SMVSC 0.6776(±0.0000) 0.5911(±0.0000) 0.7134(±0.0000) 0.5677(±0.0000)
+OMSC 0.6415(±0.0000) 0.5853(±0.0000) 0.6956(±0.0000) 0.5582(±0.0000)
+FESRL 0.6637(±0.0000) 0.6431(±0.0000) 0.7181(±0.0000) 0.6230(±0.0000)
+FDAGF 0.6258(±0.0000) 0.5929(±0.0000) 0.6864(±0.0000) 0.5419(±0.0000)
+UDBGL 0.6061(±0.0000) 0.5811(±0.0000) 0.6533(±0.0000) 0.5278(±0.0000)
+OMVCDR 0.5988(±0.0000) 0.5518(±0.0000) 0.6429(±0.0000) 0.5004(±0.0000)
+ORTH-NTF 0.7446(±0.0000) 0.7457(±0.0000) 0.7616(±0.0000) 0.6524(±0.0000)
+ETEAL 0.8075(±0.0000) 0.7002(±0.0000) 0.8075(±0.0000) 0.6857(±0.0000)
+YTF10
+K-means 0.7647(±0.0421) 0.7717(±0.0228) 0.8051(±0.0238) 0.7067(±0.0334)
+LMVSC 0.6912(±0.0000) 0.7442(±0.0000) 0.7668(±0.0000) 0.7002(±0.0000)
+FPMVS-CAG 0.7325(±0.0000) 0.7740(±0.0000) 0.7621(±0.0000) 0.6959(±0.0000)
+SMVSC 0.7921(±0.0000) 0.8006(±0.0000) 0.8134(±0.0000) 0.7238(±0.0000)
+OMSC 0.7820(±0.0000) 0.8275(±0.0000) 0.8298(±0.0000) 0.7456(±0.0000)
+FESRL 0.7576(±0.0000) 0.7967(±0.0000) 0.7955(±0.0000) 0.7280(±0.0000)
+FDAGF 0.7304(±0.0000) 0.7924(±0.0000) 0.8127(±0.0000) 0.6943(±0.0000)
+UDBGL 0.5945(±0.0000) 0.6934(±0.0000) 0.6813(±0.0000) 0.7436(±0.0000)
+OMVCDR 0.7882(±0.0000) 0.8072(±0.0000) 0.8156(±0.0000) 0.7436(±0.0000)
+ORTH-NTF N/A N/A N/A N/A
+ETEAL 0.8340(±0.0000) 0.8242(±0.0000) 0.8387(±0.0000) 0.7747(±0.0000)
+YTF20
+K-means 0.6876(±0.0271) 0.7707(±0.0084) 0.7412(±0.0155) 0.6156(±0.0224)
+LMVSC 0.7092(±0.0000) 0.7751(±0.0000) 0.7614(±0.0000) 0.6268(±0.0000)
+FPMVS-CAG 0.6948(±0.0000) 0.7790(±0.0000) 0.7259(±0.0000) 0.6261(±0.0000)
+SMVSC 0.7125(±0.0000) 0.7913(±0.0000) 0.7700(±0.0000) 0.6518(±0.0000)
+OMSC 0.7446(±0.0000) 0.8170(±0.0000) 0.7731(±0.0000) 0.6835(±0.0000)
+FESRL 0.6360(±0.0000) 0.7589(±0.0000) 0.7119(±0.0000) 0.4702(±0.0000)
+FDAGF 0.6978(±0.0000) 0.7894(±0.0000) 0.7812(±0.0000) 0.6009(±0.0000)
+UDBGL 0.6898(±0.0000) 0.7866(±0.0000) 0.7402(±0.0000) 0.6140(±0.0000)
+OMVCDR 0.7418(±0.0000) 0.7831(±0.0000) 0.7771(±0.0000) 0.6391(±0.0000)
+ORTH-NTF N/A N/A N/A N/A
+ETEAL 0.7528(±0.0000) 0.7969(±0.0000) 0.7824(±0.0000) 0.6500(±0.0000)
+YTF50
+K-means 0.6840(±0.0150) 0.8091(±0.0088) 0.7355(±0.0115) 0.6150(±0.0271)
+LMVSC 0.6825(±0.0000) 0.8098(±0.0000) 0.7688(±0.0000) 0.5794(±0.0000)
+FPMVS-CAG 0.6851(±0.0000) 0.8364(±0.0000) 0.7140(±0.0000) 0.6381(±0.0000)
+SMVSC 0.6681(±0.0000) 0.8258(±0.0000) 0.6936(±0.0000) 0.6157(±0.0000)
+OMSC 0.7152(±0.0000) 0.8527(±0.0000) 0.7657(±0.0000) 0.6758(±0.0000)
+FESRL 0.6455(±0.0000) 0.7794(±0.0000) 0.6803(±0.0000) 0.2505(±0.0000)
+FDAGF 0.6786(±0.0000) 0.8221(±0.0000) 0.7730(±0.0000) 0.5767(±0.0000)
+UDBGL 0.6411(±0.0000) 0.8073(±0.0000) 0.7071(±0.0000) 0.5436(±0.0000)
+OMVCDR 0.7183(±0.0000) 0.8194(±0.0000) 0.7732(±0.0000) 0.6410(±0.0000)
+ORTH-NTF N/A N/A N/A N/A
+ETEAL 0.7291(±0.0000) 0.8684(±0.0000) 0.7823(±0.0000) 0.6438(±0.0000)
+• Compared to anchor learning based methods, our proposed ETEAL model consistently achieves optimal or sub-optimal results
+for all the clustering metrics. This might be attributed to the novel enhanced tensor regularisation constraints we employed,
+which can enhance the global low-rank properties of the embedding anchor graphs and reduce the bias of the approximation
+while taking into account the higher-order relationships between the views. It is noteworthy that on the UCI dataset, FESRL
+outperforms the proposed ETEAL, but the difference is not too large. The reason might be that we do not take into account the
+ordinary solution of the learned affinity graphs.
+• Finally, All types of datasets are involved in our experiments, including text, faces, handwritten digits, and news stories. On these
+datasets, ETEAL consistently achieves the highest or second-highest clustering performance. This demonstrates the versatility of
+our model, which can be applied to a wide range of data types in the real world.
+4.4. Ablation study
+This section aims to verify the effectiveness of the important components of ETEAL. Specifically, we examine the effects of anchor
+learning in the latent embedding space and the enhanced tensor low-rank constraint. We get two variants of ETEAL, namely ETEAL
+1
+and ETEAL .
+2
+========== PAGE 13 ==========
+B.Yang,P.Song,Y.Chengetal. InformationSciences690(2025)121532
+Fig.2.ComparisonofclusteringperformanceofETEALanditsvariants.
+Fig.3.TheACCresultsofETEALversus𝛼and𝜆ondifferentdatasets.
+• ETEAL : To verify that anchor learning in the latent embedding space is valid, we set the first part of Eq. (11)to zero to get a
+1
+clustering metric for anchor learning in the original space.
+• ETEAL : To verify the effectiveness of the enhanced tensor low-rank constraint, we set 𝛼=0in Eq. (11).
+2
+Fig.2presents the ACC and NMI results of the proposed ETEAL method and its two variants. From the figure, we can find that
+ETEAL outperforms the two variants on all datasets. Thus, it can be concluded that ETEAL benefits from both anchor learning in the
+latent embedding space and imposing the enhanced tensor low-rank constraint on the embedding anchor graphs.
+4.5. Parameter analysis
+To investigate the influence of the parameters 𝛼 and 𝜆, the dimension of the embedding space 𝑑 ℎ, and the number of anchors
+𝑟in the ETEAL model, we conduct the parameter sensitivity experiments. For the proposed ETEAL, we set the search range of the
+parameters 𝛼and 𝜆from 10−5to 105. To verify the effects of different latent space dimensions on the clustering accuracy, we set the
+range of 𝑑 ℎfrom 60 to 200. To analyze the effects of the number of anchor points on the clustering accuracy, we choose 𝑟in the range
+of 1𝑘to 5𝑘. Figs.3and 4show the ACC and NMI results for different parameters within the optimal range. Fig.5displays the clustering
+performance for different latent space dimensions on the ORL, BBC4view, Notting-Hill, and MNIST-10k datasets. Additionally, Fig.6
+shows the clustering performance for different numbers of anchor points at the optimal latent space dimension. From these figures,
+we get the following findings:
+13
+========== PAGE 14 ==========
+B.Yang,P.Song,Y.Chengetal. InformationSciences690(2025)121532
+Fig.4.TheNMIresultsofETEALversus𝛼and𝜆ondifferentdatasets.
+Fig.5.TheclusteringperformanceofETEALversus𝑑 ℎonORL,BBC4view,Notting-Hill,andMNIST-10Kdatasets.
+• In the proposed framework, the parameters 𝛼 and 𝜆are used to tune the representation of the potential embedding space and
+enhance the learning of tensor low-rank. When on a handwritten dataset, such as UCI, the parameter range is set to [10, 105].
+When on a sports news dataset, such as BBC4view, the parameter range is set to [10−2, 102]. When on a face dataset, such
+as YTF10, the parameter range is set to [10−5, 103]. It is worth noting that the weight of each item in the proposed model is
+controlled by adjusting the parameter corresponding to each constraint item. In this context, a larger parameter represents a
+more important item. Given the diverse characteristics of different types of datasets, it is necessary to set distinct parameters for
+different types of datasets to achieve optimal clustering performance.
+• Fig. 5 shows that the impact of 𝑑 ℎ on ETEAL may be depend on the intrinsic characteristics of different datasets. The data
+distributions and feature relationships of different types of datasets may vary considerably. Thus, it is erroneous to assume that
+the greater the dimensionality, the more effective the outcome. In fact, increasing the dimensionality for no discernible reasons
+may introduce residual noise from the original space, thereby affecting the stability and accuracy of clustering. Consequently,
+it is obvious that when selecting the optimal embedding latent space, it is imperative to analyze the discriminative feature
+information of different datasets in order to avoid the introduction of superfluous features.
+• From Fig.6, it can be seen that different numbers of anchor points achieve different clustering results under the optimal latent
+space dimension. When the number of anchor points is 1k, the clustering performance of ORL, BBC4view, Notting-Hill, and
+MNIST-10k is satisfactory. In addition, we can find that the clustering metrics do not increase linearly with the number of
+anchor points. The observed discrepancy in clustering performance may be attributed to the inherent characteristics of different
+datasets, which result in varying sensitivities to anchors. Some datasets are only sensitive to a limited and precise number of
+anchors, and the introduction of additional anchors for no apparent reasons may introduce unnecessary complexity and have a
+detrimental impact on clustering performance. In some cases, a substantial number of anchors may be necessary to achieve a
+notable enhancement in clustering performance. Consequently, selecting the optimal number of anchors, as opposed to merely
+increasing the number of anchors, is likely to enhance the clustering performance.
+14
+========== PAGE 15 ==========
+B.Yang,P.Song,Y.Chengetal. InformationSciences690(2025)121532
+Fig.6.TheclusteringperformanceofETEALversus𝑟onORL,BBC4view,Notting-Hill,andMNIST-10Kdatasets.
+Fig.7.TheconvergencecurvesofETEAL.
+Fig.8.VisualizationofeachviewoftheBBC4viewdatasetandthefinalclusteringresults.
+4.6. Convergence analysis
+To verify the convergence property of ETEAL, we plot the convergence curves of ETEAL on eight datasets. The results are shown
+in Fig.7. From the figure, it is clear that during 30iterations, the objection function curves rapidly decline and converge to stable
+results, thus verifying the convergence of the proposed ETEAL model.
+4.7. Visualization
+This section visualizes the clustering results of ETEAL using t-SNE [48]. We take the UCI and BBC4view datasets as an example.
+The results are depicted in Figs.8and 9. From the figures, we can observe that the proposed ETEAL method has satisfactory clustering
+results.
+15
+========== PAGE 16 ==========
+B.Yang,P.Song,Y.Chengetal. InformationSciences690(2025)121532
+Fig.9.VisualizationofeachviewoftheUCIdatasetandthefinalclusteringresults.
+5. Conclusions
+This paper presents a novel anchor based multi-view clustering model, namely enhanced tensor based embedding anchor learning
+(ETEAL). The core idea is to eliminate the noise and irrelevant features in the original space by selecting anchor points in the
+embedding space. We then integrate the enhanced tensor low-rank constraint into the framework of embedding anchor graphs,
+thereby mining higher-order relationships between views and recovering the global low-rank properties of the embedding anchor
+graphs. In addition, to reduce the storage cost of traditional graph fusion that requires the construction of complete graphs, we directly
+fuse the anchor graph of each view. Comprehensive experimental results on eight benchmark datasets have verified the effectiveness
+and superiority of ETEAL.
+Note that the proposed model still requires post-processing of multiple learned anchor graphs before final clustering. To reduce
+the time and space cost of post-processing, we would like to focus on investigating whether the clustering performance would be
+further improved if the pseudo-labels are learned directly from the anchor graphs.
+CRediT authorship contribution statement
+Beihua Yang:Writing – original draft, Validation, Software, Methodology, Investigation, Data curation. Peng Song:Writing –
+review & editing, Supervision, Methodology, Funding acquisition.Yuanbo Cheng:Writing – review & editing, Investigation.Shixuan
+Zhou:Writing – review & editing.Zhaowei Liu:Writing – review & editing.
+Declaration of competing interest
+The authors declare that they have no known competing financial interests or personal relationships that could have appeared to
+influence the work reported in this paper.
+Acknowledgement
+This work was supported by the Natural Science Foundation of Shandong Province (Grant No. ZR2023MF063), and the Graduate
+Innovation Foundation of Yantai University (GIFYTU).
+Data availability
+Data will be made available on request.
+References
+[1]S.Zhou,P.Song,Consistency–exclusivityguidedunsupervisedmulti-viewfeatureselection,Neurocomputing569(2024)127119.
+[2]H.Lu,H.Xu,Q.Wang,Q.Gao,M.Yang,X.Gao,Efficientmulti-viewk-meansforimageclustering,IEEETrans.ImageProcess.(2023).
+[3]G.Chao,S.Sun,J.Bi,Asurveyonmultiviewclustering,IEEETransactionsonArtificialIntelligence2(2)(2021)146–168.
+[4]W.Zhao,Q.Li,H.Xu,Q.Gao,Q.Wang,X.Gao,Anchorgraph-basedfeatureselectionforone-stepmulti-viewclustering,IEEETrans.Multimed.(2024).
+[5]Y.Chen,S.Wang,C.Peng,Z.Hua,Y.Zhou,Generalizednonconvexlow-ranktensorapproximationformulti-viewsubspaceclustering,IEEETrans.ImageProcess.
+30(2021)4022–4035.
+[6]Z.Li,C.Tang,X.Zheng,X.Liu,W.Zhang,E.Zhu,High-ordercorrelationpreservedincompletemulti-viewsubspaceclustering,IEEETrans.ImageProcess.31
+(2022)2067–2080.
+[7]Q.Zheng,J.Zhu,Z.Tian,Z.Li,S.Pang,X.Jia,Constrainedbilinearfactorizationmulti-viewsubspaceclustering,Knowl.-BasedSyst.194(2020)105514.
+[8]W.Hao,S.Pang,B.Yang,J.Xue,Tensor-basedmulti-viewclusteringwithconsistencyexplorationanddiversityregularization,Knowl.-BasedSyst.252(2022)
+109342.
+[9]Z.Liu,P.Song,Deeplow-ranktensorembeddingformulti-viewsubspaceclustering,ExpertSyst.Appl.237(2024)121518.
+[10] Z.Kang,W.Zhou,Z.Zhao,J.Shao,M.Han,Z.Xu,Large-scalemulti-viewsubspaceclusteringinlineartime,in:ProceedingsoftheAAAIConferenceonArtificial
+Intelligence,vol.34,2020,pp.4412–4419.
+[11] J.You,Z.Ren,X.You,H.Li,Y.Yao,Priorianchorlabelssupervisedscalablemulti-viewbipartitegraphclustering,in:ProceedingsoftheAAAIConferenceon
+ArtificialIntelligence,vol.37,2023,pp.10972–10979.
+[12] Z.Chen,X.-J.Wu,T.Xu,J.Kittler,Fastself-guidedmulti-viewsubspaceclustering,IEEETrans.ImageProcess.(2023)1–13.
+16
+========== PAGE 17 ==========
+B.Yang,P.Song,Y.Chengetal. InformationSciences690(2025)121532
+[13] S.-G.Fang,D.Huang,X.-S.Cai,C.-D.Wang,C.He,Y.Tang,Efficientmulti-viewclusteringviaunifiedanddiscretebipartitegraphlearning,IEEETrans.Neural
+Netw.Learn.Syst.(2023)1–12.
+[14] W.Cai,H.Zhou,L.Xu,Amulti-viewco-trainingclusteringalgorithmbasedonglobalandlocalstructurepreserving,IEEEAccess9(2021)29293–29302.
+[15] C.Lu,J.Feng,Z.Lin,T.Mei,S.Yan,Subspaceclusteringbyblockdiagonalrepresentation,IEEETrans.PatternAnal.Mach.Intell.41(2)(2018)487–501.
+[16] X.Cao,C.Zhang,H.Fu,S.Liu,H.Zhang,Diversity-inducedmulti-viewsubspaceclustering,in:ProceedingsoftheIEEEConferenceonComputerVisionand
+PatternRecognition,2015,pp.586–594.
+[17] J.Wu,Z.Lin,H.Zha,Essentialtensorlearningformulti-viewspectralclustering,IEEETrans.ImageProcess.28(12)(2019)5910–5922.
+[18] C.Zhang,H.Fu,Q.Hu,X.Cao,Y.Xie,D.Tao,D.Xu,Generalizedlatentmulti-viewsubspaceclustering,IEEETrans.PatternAnal.Mach.Intell.42(1)(2018)
+86–99.
+[19] X.Wan,J.Liu,X.Gan,X.Liu,S.Wang,Y.Wen,T.Wan,E.Zhu,One-stepmulti-viewclusteringwithdiverserepresentation,IEEETrans.NeuralNetw.Learn.
+Syst.(2024)1–12.
+[20] J.Peng,Y.Mi,Z.Ren,Y.Kang,One-stepmulti-viewclusteringviadeep-levelsemanticsexploiting,J.Inf.Sci.(2024)01655515241233742.
+[21] A.Ali,V.Hulipalled,S.Patil,R.Adbulkader,Consensuspatternselectionfromstructuredprofileusingmultiobjectivealgorithm,Int.J.Adv.Sci.Technol.28(8)
+(2019)294–305.
+[22] J.Mu,P.Song,Y.Yu,W.Zheng,Tensor-basedconsensuslearningforincompletemulti-viewclustering,ExpertSyst.Appl.234(2023)121013.
+[23] Q.Zheng,J.Zhu,Multi-viewsubspaceclusteringwithviewcorrelationsvialow-ranktensorlearning,Comput.Electr.Eng.100(2022)107939.
+[24] S.Huang,Y.Liu,I.W.Tsang,Z.Xu,J.Lv,Multi-viewsubspaceclusteringbyjointmeasuringofconsistencyanddiversity,IEEETrans.Knowl.DataEng.(2022)
+8270–8281.
+[25] W.Lan,T.Yang,Q.Chen,S.Zhang,Y.Dong,H.Zhou,Y.Pan,Multiviewsubspaceclusteringvialow-ranksymmetricaffinitygraph,IEEETrans.NeuralNetw.
+Learn.Syst.(2023)1–17.
+[26] M.Sun,P.Zhang,S.Wang,S.Zhou,W.Tu,X.Liu,E.Zhu,C.Wang,Scalablemulti-viewsubspaceclusteringwithunifiedanchors,in:Proceedingsofthe29th
+ACMInternationalConferenceonMultimedia,2021,pp.3528–3536.
+[27] L.Li,S.Wang,X.Liu,E.Zhu,L.Shen,K.Li,K.Li,Localsample-weightedmultiplekernelclusteringwithconsensusdiscriminativegraph,IEEETrans.Neural
+Netw.Learn.Syst.(2022)1–13.
+[28] P.Zhang,S.Wang,L.Li,C.Zhang,X.Liu,E.Zhu,Z.Liu,L.Zhou,L.Luo,Letthedatachoose:flexibleanddiverseanchorgraphfusionforscalablemulti-view
+clustering,in:ProceedingsoftheAAAIConferenceonArtificialIntelligence,vol.37,2023,pp.11262–11269.
+[29] W.Feng,Z.Wang,T.Xiao,M.Yang,Adaptiveweighteddictionaryrepresentationusinganchorgraphforsubspaceclustering,PatternRecognit.(2024)110–350.
+[30] B.Yang,X.Zhang,Z.Li,F.Nie,F.Wang,Efficientmulti-viewk-meansclusteringwithmultipleanchorgraphs,IEEETrans.Knowl.DataEng.(2022)6887–6900.
+[31] W.Hao,S.Pang,X.Bai,J.Xue,Tensor-basedincompletemulti-viewclusteringwithlow-rankdatareconstructionandconsistencyguidance,IEEETrans.Circuits
+Syst.VideoTechnol.33(12)(2023)7156–7169.
+[32] B.Xiong,H.Chen,T.Li,X.Yang,Robustmulti-viewclusteringinlatentlow-rankspacewithdiscrepancyinduction,Appl.Intell.53(20)(2023)23655–23674.
+[33] T.Wu,S.Feng,J.Yuan,Low-rankkerneltensorlearningforincompletemulti-viewclustering,in:ProceedingsoftheAAAIConferenceonArtificialIntelligence,
+vol.38,2024,pp.15952–15960.
+[34] Y.Zhang,X.Sun,H.Cai,H.Wang,J.Chen,E.Guo,F.Qi,J.Li,Collaborativeembeddinglearningviatensorintegrationformulti-viewclustering,IEEETransactions
+onEmergingTopicsinComputationalIntelligence(2024)1841–1852.
+[35] P.Zhou,C.Lu,Z.Lin,C.Zhang,Tensorfactorizationforlow-ranktensorcompletion,IEEETrans.ImageProcess.27(3)(2017)1152–1163.
+[36] X.Wan,X.Liu,J.Liu,S.Wang,Y.Wen,W.Liang,E.Zhu,Z.Liu,L.Zhou,Auto-weightedmulti-viewclusteringforlarge-scaledata,arXivpreprint,arXiv:
+2303.01983,2023.
+[37] C.Zhang,H.Li,W.Lv,Z.Huang,Y.Gao,C.Chen,Enhancedtensorlow-rankandsparserepresentationrecoveryforincompletemulti-viewclustering,in:
+ProceedingsoftheAAAIConferenceonArtificialIntelligence,vol.37,2023,pp.11174–11182.
+[38] W.Liu,J.He,S.-F.Chang,Largegraphconstructionforscalablesemi-supervisedlearning,in:Proceedingsofthe27thInternationalConferenceonMachine
+Learning(ICML-10),Citeseer,2010,pp.679–686.
+[39] F.Nie,X.Wang,H.Huang,Clusteringandprojectedclusteringwithadaptiveneighbors,in:Proceedingsofthe20thACMSIGKDDInternationalConferenceon
+KnowledgeDiscoveryandDataMining,2014,pp.977–986.
+[40] C.Lu,C.Zhu,C.Xu,S.Yan,Z.Lin,Generalizedsingularvaluethresholding,in:ProceedingsoftheAAAIConferenceonArtificialIntelligence,vol.29,2015,
+pp.1805–1811.
+[41] J. Xu, J. Han, F. Nie, X. Li, Re-weighted discriminatively embedded 𝑘-means for multi-view clustering, IEEE Trans. Image Process. 26(6) (2017) 3016–3027.
+[42] D.Huang,C.-D.Wang,J.-H.Lai,Fastmulti-viewclusteringviaensembles:towardsscalability,superiority,andsimplicity,IEEETrans.Knowl.DataEng.(2023)
+11388–11402.
+[43] D.Cai,Litekmeans:thefastestMatlabimplementationofkmeans,Softwareavailableathttp://www.zjucadcg.cn/dengcai/Data/Clustering.html,2011,p.311.
+[44] S.Wang,X.Liu,X.Zhu,P.Zhang,Y.Zhang,F.Gao,E.Zhu,Fastparameter-freemulti-viewsubspaceclusteringwithconsensusanchorguidance,IEEETrans.
+ImageProcess.31(2021)556–568.
+[45] M.-S.Chen,C.-D.Wang,D.Huang,J.-H.Lai,P.S.Yu,Efficientorthogonalmulti-viewsubspaceclustering,in:Proceedingsofthe28thACMSIGKDDConference
+onKnowledgeDiscoveryandDataMining,2022,pp.127–135.
+[46] Q.Zheng,Large-scalemulti-viewclusteringviafastessentialsubspacerepresentationlearning,IEEESignalProcess.Lett.29(2022)1893–1897.
+[47] J.Li,Q.Gao,Q.Wang,M.Yang,W.Xia,Orthogonalnon-negativetensorfactorizationbasedmulti-viewclustering,in:Proceedingsofthe37thConferenceon
+NeuralInformationProcessingSystems,2024,pp.1–17.
+[48] L.VanderMaaten,G.Hinton,Visualizingdatausingt-SNE,J.Mach.Learn.Res.9(11)(2008).
+17

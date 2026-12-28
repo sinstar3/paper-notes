@@ -1,0 +1,814 @@
+
+========== PAGE 1 ==========
+Proceedings of the Twenty-Eighth AAAI Conference on Artificial Intelligence
+Partial Multi-View Clustering∗
+Shao-YuanLi YuanJiang Zhi-HuaZhou
+NationalKeyLaboratoryforNovelSoftwareTechnology
+NanjingUniversity,Nanjing210023,China
+{lisy,jiangy,zhouzh}@lamda.nju.edu.cn
+Abstract intospectralapproachesandsubspaceapproaches.Thefor-
+merareextensionsfromsingle-viewspectralclusteringap-
+Real data are often with multiple modalities or com-
+proaches with the help of some similarity measures (de
+ingfrommultiplechannels,whilemulti-viewclustering
+Sa2005;ZhouandBurges2007;KumarandDaume´ 2011;
+provides a natural formulation for generating clusters
+Kumar, Rai, and Daume´ 2011), whereas the latter gener-
+fromsuchdata.Previousstudiesassumedthateachex-
+ampleappearsinallviews,oratleastthereisoneview ally try to identify a latent subspace across the multiple
+containingallexamples.Inrealtasks,however,itisof- views (Hardoon and Shawe-taylor 2009; Chaudhuri et al.
+tenthecasethateveryviewsuffersfromthemissingof 2009; Shon et al. 2006; Salzmann et al. 2010; White et al.
+somedataandthereforeresultsinmanypartialexam- 2012;Guo2013;Liuetal.2013).
+ples,i.e.,exampleswithsomeviewsmissing.Inthispa- Itisnoteworthythatpreviousstudiesonmulti-viewclus-
+per,wepresentpossiblythefirststudyonpartialmulti-
+teringeitherassumedthatallexampleshavefullinformation
+view clustering. Our proposed approach, PVC, works
+inallviews,orthatthereexistsatleastoneviewwhichcon-
+by establishing a latent subspace where the instances
+tains all the examples, i.e., there exists some g ∈ {1,..v}
+corresponding to the same example in different views
+suchthatallexamplesxg,xg,··· ,xg areavailable.Inreal
+are close to each other, and similar instances (belong- 1 2 N
+ingtodifferentexamples)inthesameviewshouldbe tasks, however, it’s often the case that every view suffers
+well grouped. Experiments on two-view data demon- fromsomemissinginformation,whichresultsinmanypar-
+stratetheadvantagesofourproposedapproach. tial examples. For example, in disease diagnosis, the blood
+test and the neuroimage can be regarded as two views of
+each individual, and it often occurs that some individuals
+Introduction
+would only like to take one test; in bi-lingual documents
+In many tasks, data are with multiple modalities or com- grouping, the two languages can be seen as two views and
+ingfrommultiplechannels.Multi-viewclusteringprovidesa many documents have only single language part; in speak-
+naturalformulationforclusteringwithsuchdata,whereeach ers grouping according to audio-visual appearance, the au-
+view corresponds to one modality or information channel. dio and visual can be seen as two views of a speaker and
+For example, in web page grouping, the web page content somespeakershaveonlyaudioorvisualinformation.
+and its linkage information can be regarded as two views;
+If we want to apply existing multi-view clustering ap-
+inwebimageretrieval,thevisualinformationofimagesand
+proaches to partial examples, we can either remove the ex-
+theirtextualtagscanberegardedastwoviews.
+amples that suffer from missing information, or preprocess
+Here,eachviewisactuallyafeatureset.Formally,given
+the partial examples by first filling in the missing informa-
+adatasetD ={(x1,x2,··· ,xv,y ),i=1,...,N},where
+i i i i tion.Thefirststrategyclearlycontradictswiththetargetof
+X = (x1,x2,··· ,xv) is the ith example, and y ∈ Y is
+i i i i i clustering which aims at distributing all examples to their
+itsclusterlabel,xj i istheinstanceoftheithexampleinthe corresponding cluster, whereas our experiments show that
+jth view. Multi-view clustering aims at clustering X i into thesecondstrategyisnotreallyagoodchoiceeither.Inthis
+it’s corresponding cluster y i , where the number of clusters paper,weproposethePVC(Partialmulti-ViewClustering)
+isusuallyprefixed.Notethatinmulti-viewclustering,each approach to handle such data, which works based on NMF
+viewisasetoffeatures,andthe‘featuregrouping’informa- bylearningalatentsubspacewheretheinstancesbelonging
+tion is exploited. This makes it significantly different from tothesameexampleareclosetoeachotherandsimilarin-
+multi-dimensionalclusteringwhereeachdimensionisasin- stancesfromthesameviewshouldbewellgrouped.Follow-
+glefeature. ing (Piyushetal.2010;Eaton,Desjardins,andJacob2010),
+A number of approaches have been proposed for multi- we focus on two-view data in this paper and experimental
+viewclustering.Roughlyspeaking,theycanbecategorized resultsvalidatetheadvantagesofourPVCapproach.
+∗ThisresearchwassupportedbyNSFC(61273301,61333014). Inthefollowingwestartwithabriefreviewofsomere-
+Copyright(cid:13)c 2014,AssociationfortheAdvancementofArtificial latedwork.Then,weproposeourPVCapproachandreport
+Intelligence(www.aaai.org).Allrightsreserved. theexperimentalresults.Finally,weconcludethepaper.
+1968
+========== PAGE 2 ==========
+RelatedWork Hardoon, Szedmak, and Shawe-taylor 2004). Factorizing
+Theexploitationofmultiplemodalitiesorinformationfrom each view as the linear combination of shared latent rep-
+multiplechannelshaveattractedmuchattention.Forexam- resentationandview-specificparts,severalapproacheshave
+ple,BlumandMitchell(1998)treatedthethewebpagecon- beenproposed.Salzmannetal.(2010)introducedanorthog-
+tentanditslinkageastwoinformationsourcesinwebpage onality constraint of view-private parts to penalize the re-
+classification.Lietal.(2009)regardedthevisualinformation dundantbetweenviews;Whiteetal.(2012)andGuo(2013)
+andsurroundingtextsofimagesastwoinformationsources formulated the subspace learning as a convex optimization
+in image retrieval. In speech recognition, the audio and vi- problem with a sparsity norm regularization. Being one
+sualsourcesareusedtogetherastwosources(Ngiametal. of the most effective techniques used in single-view latent
+2011;Potamianosetal.2004). subspace based clustering, non-negative matrix factoriza-
+Multi-view learning provides a natural formulation for tion(NMF)(LeeandSeung1999)wasrecentlyexploitedby
+learningwithsuchkindofmulti-sourcedata.Manystudies multi-view setting (Greene and Cunningham 2009; Akata,
+focused on the exploitation of the information compatibil- Thurau, and Bauckhage 2011; Liu et al. 2013) and show
+ity of different views for learning with unlabeled data. Co- goodperformance.
+training (Blum and Mitchell 1998) is possibly the most fa- All these previous studies on multi-view clustering as-
+mousrepresentativeofmulti-viewsemi-supervisedlearning. sumed that all examples present in all views. Piyush et
+Itconstructstwolearnerseachfromoneview,andthenlets al.(2010)proposedanapproachwhichusesoneview’sker-
+them to provide pseudo-labels for the other learner. Some nel matrix as the similarity matrix and complete the miss-
+studies (Wang and Zhou 2007; 2010b) disclose that such ing view’s kernel using Laplacian regularization. It is clear
+kindofdisagreement-basedapproaches(ZhouandLi2010) thatthisapproachrequiresthatthereexistsatleastoneview
+do not really need the existence of multiple views, and the containing all the examples. Eaton et al.(2010) considered
+diversityamongthelearnersaretherealessence.However, semi-supervisedmulti-viewclusteringwhereasetofmust-
+withsuitablemultipleviews,semi-supervisedlearningwith link and cannot-link constraints are provided, whereas our
+even a single labeled example has been shown to be pos- approach proposed in this paper can be extended to semi-
+sible (Zhou, Zhan, and Yang 2007). Moreover, the exis- supervisedsettingwithasimilarstrategy.
+tence of multiple views enables exponential sample com- Tothebestofourknowledge,wearepresentingthefirst
+plexity improvement for active learning in non-realizable multi-view clustering approach which is able to handle the
+case (Wang and Zhou 2010a). Utilizing information from case that each view suffers from missing information and
+multiple sources in many specific studies like active learn- therearemanypartialexamples.
+ing (Zhou, Chen, and Dai 2006), multi-task learning (He
+and Lawrence 2011), multi-instance learning (Zhang, He, OurProposedPVCApproach
+andLawrence2013),etal.hasalsobeenfoundveryuseful.
+Fortheconvenienceofdiscussion,assumethatwearehan-
+Expecting a better clustering result by exploiting infor-
+dling two-view data, i.e., given a data set of N instances
+mation from multiple views, various multi-view clustering
+D = {(X,y)} = {(X1,X2,y)} = {(X ,y ),i = 1,...,N},
+approaches have been proposed. Roughly, they can be cat- i i
+where X = (x1,x2) is the ith example of two views, and
+egorizedintospectralapproachesandsubspaceapproaches. i i i
+With the help of some similarity measure between exam-
+y
+i
+∈ Y is its cluster label. x1
+i
+∈ R1×d1(x2
+i
+∈ R1×d2) is
+the instance of the ith example in the first(second)view of
+ples, spectral clustering (von Luxburg 2007) has been ex-
+dimensiond (d ).Inthepartialviewsetting,apartialview
+tendedtomulti-viewdata.deSa(2005)constructsabipartite 1 2
+examplesetXˆ ={Xˆ(1,2),Xˆ(1),Xˆ(2))}insteadofXisgiven,
+similarity graph and propose their spectral clustering algo-
+where Xˆ(1,2), Xˆ(1), Xˆ(2) denotes the examples present and
+rithmbasedontheminimizing-disagreementidea.Zhouand
+only present in both views, the first view, and the second
+Burges (2007) define a mixture of Markov chains on simi-
+view,respectively.Thegoalofpartialviewclustering,same
+laritygraphofeachviewandgeneralizespectralclustering
+as normal multi-view clustering, is to cluster the examples
+to multiple views. Kumar and Daume(2011) propose a co-
+into their corresponding clusters. We assume that the num-
+training approach where the similarity matrix of one view
+berofclustersareprefixedbyusers.
+isconstrainedbythespectralembeddingoftheotherview.
+Kumar et al. (2011) further propose two co-regularization
+TheFormulation
+approachestoenforcetheclusteringhypothesesondifferent
+viewstoagreewitheachother. We assume that the number of examples present and only
+Assuming the multiple views are generated from one present in both views, the first view, and the second view
+common subspace, subspace approaches aim at learning is c,m and n, i.e., Xˆ(1,2)=[(x1,x2);...;(x1,x2)] ∈
+1 1 c c
+a latent intrinsic subspace where the representations of Rc×(d1+d2), Xˆ(1)=[x1 ;...;x1 ] ∈ Rm×d1, and
+c+1 c+m
+instances in each view are close for similar examples. Xˆ(2)=[x2 ;...;x2 ]∈Rn×d2 ,N =c+m+n.
+c+m+1 c+m+n
+By finding two projections of two set variables such that In the partial view setting, Xˆ(1,2),Xˆ(1),Xˆ(2) are rep-
+their correlations in the projected space are maximized, resented by heterogeneous features of dimension (d +
+1
+CCA (Hotelling 1936) is one of the earliest technique ap- d ),d ,d , which makes their clustering not so direct. But
+2 1 2
+plied on two view data. It was further generalized to ker- examining the problem from view perspective, in each in-
+nel variant Kernel CCA (Hardoon and Shawe-taylor 2009) dividual view, their instances are sharing the same feature
+anddatawithmorethantwoviews(Chaudhurietal.2009; space;andthetwodifferentviewsarebridgedbytheshared
+1969
+========== PAGE 3 ==========
+common examples. If we can learn a common latent sub- be applied on such representation. Note that Eq.3 is differ-
+spaceforthetwoviews,likeprevioussubspace-basedmulti- entfromprevioussubspacebasedmulti-viewclusteringap-
+view learning, where different instances belonging to the proaches,whicheitherrequiresP¯(1) andP¯(2) arethesame,
+same example are close, while at the same time for each or do not require P¯(1) and P¯(2) to share any common part.
+view,theclusterpropertythatsimilarinstancesaregrouped In Eq.3, P¯(1) and P¯(2) share one same part P and at the
+c
+iswellcapturedinthelatentsubspace,thenwecandirectly same time has their own individual part Pˆ(1), Pˆ(2). More-
+exploit any standard single view clustering method, like k- over, learned by using all available instances of each view,
+means,inthissubspace,anddonotneedtoconsiderwhether the individual basis matrix U(1) and U(2) are connected by
+tocompletethepartialviewexamples. thecommonP .LassoisusedforΩ(P)inthisworkasone
+c
+LetXˆ(1,2)=[X(1),X(2)]becomposedofinstancesX(1) ∈ ofthemostlyoftenusedregularizationfortextanalysis.
+c c c
+Rc×d1,X(
+c
+2)∈ Rc×d2 comingfromtwoviews.Wenowhave
+TheAlgorithm
+theinstancesofeachviewdenotedasX¯(1) =[X(1);Xˆ(1)]∈
+c
+w R( i c t + h m w )× e d b 1 p , ag X¯ e (2 c ) lu = ste [ r X in ( c g 2); ta Xˆ sk (2) i ] n ∈ the R( e c x + p n e )× ri d m 2. en A t, s f w or e s d u e c a h l T te o nt a r d e d p r r e e s s s e t n h t e ati o o p n t s im P i c z , a P t ˆ i ( o v n ) g in iv E en q. t 3 h , e w b h a i s c i h sm is a c tr o i n x v U ex (v i ) n a l n a d -
+textdata,non-negativematrixfactorization(NMF)(Leeand viceversa,butnotjointlyconvexinboth,weproposeanit-
+Seung1999)hasbeenanhighlyeffectivetechniqueusedin erativeupdateprocedureandproveitsconvergence.Firstly,
+single-viewclusteringtasks,whichactuallyassumesthatthe the basis matrices are initialized by the initialization step
+observedinstancesaregeneratedbyadditivecombinationof and then the following two steps are repeated until conver-
+anunderlyingsetofhiddenbasis.ThebestfitbetweenNMF gence:1)minimizingOoverP ,Pˆ(v)withfixedU(v);and2)
+c
+and our problem is that, the latent subspace(hidden basis), minimizingOoverU(v)withfixedP ,Pˆ(v).
+whatwearetryingtolearn,isjustexactlywhatNMFaimsat c
+Initialization:SincetheiterativeAOprocedure’sefficiency
+finding.IncorporatingtheNMFtechniqueintoourproblem,
+isgreatlyaffectedbytheinitializationstep,inthispaper,we
+foreachview,itslatentsubspacelearningcanbeformulated
+learntheinitialvalueofU(v)ratherthanrandomallocation:
+as:
+min (cid:107)X¯(1)−P¯(1)U(1)(cid:107)2 +λΩ(P¯(1)), (1) min O init ≡(cid:107)X( c 1)−P c U(1)(cid:107)2 F +(cid:107)X( c 2)−P c U(2)(cid:107)2 F
+U(1)≥0,P¯(1)≥0
+F U(1),U(2),Pc
++λ(cid:107)P (cid:107) (4)
+c 1
+min (cid:107)X¯(2)−P¯(2)U(2)(cid:107)2 F +λΩ(P¯(2)), (2) s.t. U(1) ≥0,U(2) ≥0,P ≥0.
+U(2)≥0,P¯(2)≥0 c
+where U(1) ∈ Rt×d1 and U(2) ∈ Rt×d2 are the basis ma- It can be seen that U(1),U(2) are essentially initialized by
+trix for each view’s latent space, and P¯(1) = [P(1);Pˆ(1)] ∈ applyingtraditionalNMFmulti-viewclusteringmethodson
+c
+R(c+m)×t,P¯(2) = [P(2);Pˆ(2)] ∈ R(c+n)×t arethelatentrep- examples without partial views. This initialization is also
+c solvedbyiterativeAOoptimization.Ateachiteration,O
+resentation of instances in the latent space. The same la- init
+isminimizedalternativelyoverP andU(v).FixingP ,U(1)
+tent space dimension t is shared between the two views. c c
+andU(2)canbeindependentlyoptimizedby:
+And λ is the tradeoff parameter for the regularization term
+Ω(P). By Eq.1 and Eq.2, the latent space basis U and cor- min O (U(1))≡(cid:107)X(1)−P U(1)(cid:107)2, (5)
+init c c F
+responding instance latent representation P are simultane- U(1)≥0
+ouslylearnedtominimizetheinstancereconstructionerror,
+min O (U(2))≡(cid:107)X(2)−P U(2)(cid:107)2. (6)
+whichenforcesallinstancesfromeachindividualviewtobe init c c F
+U(2)≥0
+smoothlygatheredinthelatentspace.
+FixingU(1),U(2),P isoptimizedby:
+Sofar,thelatentspacearelearnedindependentlyforeach c
+view.Forthepartialviewsetting,forexamplesavailablein
+both views X(1),X(2), their latent representation P(1),P(2) minO (P )≡ (cid:107)X(1)−P U(1)(cid:107)2 +(cid:107)X(2)−P U(2)(cid:107)2
+c c c c init c c c F c c F
+should also be close. Combining this idea and Eq.1, Eq.2, Pc≥0
+byenforcingP(1) =P(2) =P ,wehavethefollowingmini- +λ(cid:107)P c (cid:107) 1 . (7)
+c c c
+mizationproblem
+{U(v) m ,P¯ i ( n v)}2
+v=
+O
+1
+≡ (cid:13) (cid:13) (cid:13) (cid:13) (cid:20) X Xˆ ( c ( 1 1 ) ) (cid:21) − (cid:20) P Pˆ c (1) (cid:21) U(1) (cid:13) (cid:13) (cid:13) (cid:13) 2
+F
++λ(cid:107)P¯(1)(cid:107) 1 1 b d ) a o . s n i M s ot m in d a i e m t p ri e i x z n i U d ng ( o v n ) O f e o a o r c v h e e a r o c t h P h c e v , r i . P e ˆ T w (v h , ) e th r w e e i f t o c h o re m fi , x p E e u q d t . a 3 t U io r ( e v n d ) o u G f c i e P v s c e , t n o Pˆ : t ( h v e )
++ (cid:13) (cid:13) (cid:13) (cid:13) (cid:20) X Xˆ ( c ( 2 2 ) ) (cid:21) − (cid:20) Pˆ P ( c 2) (cid:21) U(2) (cid:13) (cid:13) (cid:13) (cid:13) 2 +λ(cid:107)P¯(2)(cid:107) 1 Pˆ m (1) in ≥0 O(Pˆ(1))≡(cid:107)Xˆ(1)−Pˆ(1)U(1)(cid:107)2 F +λ(cid:107)Pˆ(1)(cid:107) 1 , (8)
+F
+s.t. U(1) ≥0,U(2) ≥0, min O(Pˆ(2))≡(cid:107)Xˆ(2)−Pˆ(2)U(2)(cid:107)2 +λ(cid:107)Pˆ(2)(cid:107) , (9)
+F 1
+P¯(1) ≥0,P¯(2) ≥0, (3)
+Pˆ(2)≥0
+w
+re
+h
+se
+e
+n
+re
+ta
+P
+t
+¯
+io
+(1
+n
+) =
+of
+[
+i
+P
+n
+c
+s
+;
+t
+P
+a
+ˆ
+n
+(
+c
+1)
+e
+]
+s
+,P
+f
+¯
+o
+(
+r
+2)
+tw
+=
+o
+[P
+v
+c
+i
+;
+e
+P
+w
+ˆ(
+s
+2
+.
+)]
+N
+a
+o
+re
+w
+th
+w
+e
+e
+la
+c
+t
+a
+e
+n
+nt
+h
+r
+a
+e
+v
+p
+e
+- P m c≥ in 0 O(P c )≡ (cid:107)X( c 1)−P c U(1)(cid:107)2 F +(cid:107)X( c 2)−P c U(2)(cid:107)2 F
++λ(cid:107)P (cid:107) . (10)
+thehomogeneousfeaturerepresentationforallexamplesas c 1
+P = [P ;Pˆ(1);Pˆ(2)] ∈ R(c+m+n)×t, whether they are orig- NotingthesameformulationofEq.10asEq.7,soatthefirst
+c
+inally partial or not. Any standard clustering approach can iteration,P hasalreadybeenobtainedfrominitialization.
+c
+1970
+========== PAGE 4 ==========
+Algorithm1ThePVCApproach ZhangandHuan2012),whichcontainswebpagescollected
+Input:dataset{Xˆ(1,2),Xˆ(1),Xˆ(2)};parameters:{t,λ} fromfouruniversities:Cornell,Texas,WashingtonandWis-
+consin.Thewebpagesaredistributedoverfiveclasses:stu-
+Output:Basismatrices{U(1),U(2)};latentrepresentations
+dent,project,course,staff andfacultyanddescribedbytwo
+{P c ,Pˆ(1),Pˆ(2)} views:thecontentviewandthecitationview.Eachwebpage
+Algorithm: isdescribedby1703wordsinthecontentview,andthenum-
+1: InitializeU(1),U(2)byEq.4. berofcitationlinksbetweenotherpagesinthecitationview.
+2: repeat StatisticsofthedatasetsaresummarizedinTable1.
+3: FixingU(1),U(2),updatePˆ(1),Pˆ(2),P c byEq.8-10.
+4: FixingPˆ(1),Pˆ(2),P c ,updateU(1),U(2)byEq.11-12. Table1: Staticsoffourwebpagedatasets.#size,#view,#
+5: untilEq.3converges clusterdenotesthenumberofexamples,views,andclusters
+ofeachdataset.#featConand#featCitdenotesthenumber
+offeaturesinthecontentviewandcitationview.
+2). Minimizing O over U(v) with fixed P ,Pˆ(v) Given DataSet #size #view #cluster #featCon #featCit
+c
+P ,Pˆ(v),thelatentrepresentationsforinstancesofeachview Cornell 195 2 5 1703 195
+c
+can be obtained as P¯(1) = [P ;Pˆ(1)] and P¯(2) = [P ;Pˆ(2)], Texas 187 2 5 1703 187
+c c
+minimizingOoverU(v)nowindependentlyreducesto: Washington 230 2 5 1703 230
+Winsconsin 265 2 5 1703 265
+min O(U(1))≡(cid:107)X¯(1)−P¯(1)U(1)(cid:107)2, (11)
+F
+U(1)≥0
+min O(U(2))≡(cid:107)X¯(2)−P¯(2)U(2)(cid:107)2. (12) To simulate the partial view setting, we randomly select
+U(2)≥0 F afractionofwebpagestobepartialexamples,i.e.,theyare
+To solve the optimization problem in Eq. 5-Eq. 12, which describedbyeitherthecontent orthecitationview,butnot
+are (lasso regularized) NMF with one factor fixed, in this both,andtheremainingonesappearinboththecontentand
+paper, we employ the GCD(greedy coordinate descent) ap- thecitationview.Followingtheformulationsection,twodif-
+proach proposed by Hsieh and Dhillon (2011), which is ferentsettingsforthepartialexamplesareconsideredinthis
+about10timesfasterthancycliccoordinatedescentscheme paper, the first is: both m > 0 and n > 0, i.e., both views
+andprovedtoconverge.Togetastablesparsitytradeoffpa- sufferfrommissinginformationaboutwebpages;thesecond
+rameter for different data set, λ is normalized by the data is:eitherm = 0orn = 0,i.e.,atleastoneview,eitherthe
+size during the optimization, i.e., for Eq.8,9,10(7), λ is re- contentorthecitationview,doesnotsufferfromanymiss-
+spectivelytimedbycoefficient(d +d )/t,d /t,d /t.Al- inginformation,beingthe’completeview’.Notethesecond
+1 2 1 2
+gorithm1summarizesthePVCapproach. settingiswhatPiyushetal.(2010)haveconsidered,whichis
+ConvergencePropertyWeprovethatourPVCapproachin aspecialcaseofourpartialviewsetting.Tosimplifytheas-
+Algorithm1convergestoalocalminimasolution. signmentofpartialexamplestotheircorrespondingviewfor
+Theorem 1 The objective function value of Eq. 3 is nonin- thefirstsetting,weevenlydistributethemtothetwoviews
+creasingundertheoptimizationprocedureinAlgorithm1. intheexperiment.Andforthesecondsetting,twotasks,ei-
+Lemma 1 (Hsieh and Dhillon 2011) For least squares ther with the content or the citation view being the ’com-
+NMF,ifabasismatrix,latentrepresentationpairsequence plete view’ are conducted for each data set. Each time we
+{(U ,P )} is generated by GCD, then every limit point of randomly select 10% to 90% examples, with 20% as inter-
+j j
+thissequenceisastationarypoint. val, as partial examples. Such process is repeated 10 times
+Proof of Theorem 1: To prove Theorem 1, we only need andtheaverageandstandarddeviationresultsarerecorded.
+toprovethattheobjectivefunctionvalueofEq.3isnonin- BaselineAlgorithms:Twosubspacebasedmulti-viewclus-
+creasing after each step in line 3, 4. With fixed U(1),U(2), tering methods CCA, ConvexSub and four spectral multi-
+the objective function value of Eq. 3 with respect to
+viewclusteringmethodsareincludedasbaselines.2
+Pˆ(1),Pˆ(2),P equalsthesumoftheobjectivefunctionvalue CCA:WeusetheLSCCApackage3implementationofCCA
+c
+ofEq.8-10.WithfixedPˆ(1),Pˆ(2),P ,theobjectivevalueof andkernelCCAtofirstextractthelatentrepresentationand
+c thenperformk-means.Theclusteringresultsforwhichever
+Eq.3withrespecttoU(1),U(2)equalsthesumofEq.11-12.
+givesthebestperformanceisrecorded.
+By Lemma 1, the objective function value of Eq. 8-Eq. 12
+ConvexSub: The subspace-based multi-view clustering
+areguaranteedtoconvergetosomelocalminima.Sotheob-
+methoddevelopedby (Guo2013).
+jectivefunctionvalueofEq.3isguaranteedtononincrease
+MinDisSC: The multi-view spectral clustering method de-
+aftereachstepinline3,4.(cid:4)
+velopedby (deSa2005).
+CentroidSC: The centroid multi-view spectral method de-
+Experiment
+velopedby (Kumar,Rai,andDaume´ 2011).
+Inthissection,wecomparethePVCapproachwithsixbase- PairwiseSC: The pairwise multi-view spectral clustering
+linemethodsoverfourwebpagedatasets. methoddevelopedby (Kumar,Rai,andDaume´ 2011).
+DataSets:TheWebKBdataset1(BlumandMitchell1998)
+has been widely used in multi-view learning (Guo 2013; 2Except for CCA(Kernel CCA), we use the implementation
+codesforotherbaselinesprovidedbytheirauthors.
+1http://membres-liglab.imag.fr/grimal/data.html 3http://www.public.asu.edu/jye02/Software/CCA/index.html
+1971
+========== PAGE 5 ==========
+NMI(↑)
+1 PVC CCA ConvexSub MinDisSC CentroidSC PairwiseSC VconSC VcitSC
+0.5
+0.5
+0
+0.4 0 10 30 50 70 90
+PER(%)
+0.3
+0.2
+0.1
+0 0 10 30 50 70 90
+PER(%)
+IMN
+Cornell
+0.5
+0.4
+0.3
+0.2
+0.1
+0 0 10 30 50 70 90
+PER(%)
+IMN
+Texas
+0.5
+0.4
+0.3
+0.2
+0.1
+0 0 10 30 50 70 90
+PER(%)
+IMN
+Washington
+0.5
+0.4
+0.3
+0.2
+0.1
+0 0 10 30 50 70 90
+PER(%)
+IMN
+Winsconsin
+Figure1:TheNMI(thehigher,thebetter)resultsforthefourdatasetswhenbothviewsmissinformationaboutexamples.Partial
+examplesareevenlydistributedtothecontentandcitationviews.PER(partialexampleratio)istheratioofpartialexamples.
+SingleView:Regardingtheclusteringresultwithineachsin- i.e.,allexamplesaredescribedbyboththecontentandcita-
+gleviewwhenthepartialexampleratiobecomeszeros,i.e., tionview,arealsorecorded.
+allexamplesarecompleteexamples,asupperboundforpar- FromFigure1wecanseethat,forallfourdatasets,com-
+tialviewclustering,werunspectralclustering(vonLuxburg paring the two spectral clustering results on each complete
+2007) respectively on the content view and citation view, single view, VconSC always performs better than VcitSC,
+denotedasVconSCandVcitSC. whichcoincideswith ourexpectationthatthecontent view
+Notice that for the first partial example setting, the ap- ismoreinformativethanthecitationview.Whenthepartial
+proach of (Piyush et al. 2010) can’t be used to help the exampleratioPERis0%,thedatasetactuallycomestothe
+baselinestohandlepartialexamples,forafaircomparison, traditionalmulti-viewdatathateachexampleappearsinall
+inthisexperimentstheyarefacilitatedwiththeALM(Aug- views.Insuchcase,PVCisalsoabletoperformbetterthan
+mented Lagrange Multipliers)4 (Lin, Chen, and Ma 2010) mostbaselinesexceptforConvexSub,whichspecificallyde-
+matrixcompletionmethodbyfirstfillinginthemissingin- signedaconvexoptimizationalgorithmandwasvalidatedto
+formationofthepartialexamples.Forthesecondpartialex- getbetterperformancethandirectAOoptimizationbytheir
+amplesetting,theapproachof (Piyushetal.2010)isused experiment. As the partial example ratio PER varies from
+tofacilitatekernelCCAandthefourspectralmethods. 10% to 90%, our PVC approach always achieves the best
+ForkernelbasedmethodskernelCCAandthefourspec- performance among all methods. Although matrix comple-
+tralbaselines,Gaussiankernelisusedandthewidthparame- tion is powerful in recovering missing values for low rank
+terissetasthemedianpairwisedistancebetweeninstances. matrix,ALMseemslesseffectiveintheviewmissingcase;
+Parameters of baselines are well tuned to achieve the best which may be caused by that while the data are missing
+performance (consistent with the values recommended in block-wiseforthepartialviewdatasetting,matrixcomple-
+theircorrespondingpapers).ForPVC,thelatentdimension tionrequiresthemissinglocationstoberandom.
+t is set as the number of clusters, the default choice for
+Possibly the most inspiring thing about PVC we can get
+most subpace approaches. The sparsity tradeoff parameter from Figure 1 is that, even when PER equals 90%, i.e., as
+λ is fixed as 0.01 for all data sets. We run 20 rounds itera-
+large as 90% examples are partial, PVC is still able to get
+tionsforPVCintheexperiment,whichisempiricallyshown better performance than VcitSC on the single complete ci-
+enough to almost converge and achieve good enough clus- tation view. Moreover, for Cornell with 0% PER, out of
+tering performance. The parameter study and convergence
+expectation, the specifically designed multi-view methods
+process are later discussed. The k-means algorithm is per-
+evenperformworsethanthesingleviewapproachVconSC.
+formedonthelatentrepresentationofexamplestogetthefi-
+These two points may suggest an interesting problem of
+nalclusteringresultforourPVCapproachandCCA.Since
+viewselectionforexamplesinmultipleviewclustering.
+k-means might be sensitive to initializations, we run it for
+SimilarresultsforPVCandbaselinesforthesecondspe-
+20timesandrecordthemeanresult.
+cial partial example setting, i.e., either the citation or the
+The normalized mutual information(NMI) clustering
+contentview is ’complete’, are also obtained in Figure 2-3.
+evaluation measure (Kumar, Rai, and Daume´ 2011; Guo
+Astheapproachof (Piyushetal.2010)greatlydependson
+2013)isusedinthispaper.Resultsforthetwodifferentset-
+the similarity matrix constructed from the complete view,
+tingsareshowninFigure1andFigure2-3respectively.
+it would only be helpful when the complete view is infor-
+mativeenough,likeinFigure3,thecompletecontentview.
+Results
+Otherwise,theperformanceisnotsatisfiable.However,even
+Figure1summarizetheresults(theaverageandstandardde- the complete view is less informative, like in Figure 2 the
+viation)forthefistsetting,i.e.,boththecontentandcitation completecitationview,ourPVCstillperformsmuchbetter
+viewsufferfrommissinginformation,onthefourdatasets thanallbaselinesaslongasPERisnomorethan70%.
+for PER(partial example ratio) varying from 10% to 90% Parameter Study In the above, parameters are fixed for
+with20%asinterval.Takenastheupperboundofeachcom- PVC. Here we explore the effect of the sparsity trade
+parisonmethods,theresultsofallmethodswhenPERis0%, off parameter λ to clustering performance. Tuning λ from
+{10−6,10−5,...,10−1,1}forthreedifferentpartialexam-
+4http://perception.csl.illinois.edu/matrix-rank/home.html pleratios30%,50%and70%,weonlypresenttheresultsfor
+1972
+========== PAGE 6 ==========
+NMI(↑)
+1
+PVC CCA MinDisSC CentroidSC PairwiseSC VconSC VcitSC
+0.5
+0 0.5
+0 10 30 50 70 90
+0.4 PER(%)
+0.3
+0.2
+0.1
+0 0 10 30 50 70 90
+PER(%)
+IMN
+Cornell
+0.5
+0.4
+0.3
+0.2
+0.1
+0 0 10 30 50 70 90
+PER(%)
+IMN
+Texas
+0.5
+0.4
+0.3
+0.2
+0.1
+0 0 10 30 50 70 90
+PER(%)
+IMN
+Washington
+0.5
+0.4
+0.3
+0.2
+0.1
+0 0 10 30 50 70 90
+PER(%)
+IMN
+Winsconsin
+Figure2:TheNMI(thehigher,thebetter)resultsonthefourdatasetswhenthecitationviewiscompleteandonlythecontent
+viewmissesinformationaboutexamples.PER(partialexampleratio)istheratioofpartialexamples.
+0.5
+0.4
+0.3
+0.2
+0.1
+0 0 10 30 50 70 90
+PER(%)
+IMN
+Cornell
+0.5
+0.4
+0.3
+0.2
+0.1
+0 0 10 30 50 70 90
+PER(%)
+IMN
+Texas
+0.5
+0.4
+0.3
+0.2
+0.1
+0 0 10 30 50 70 90
+PER(%)
+IMN
+Washington
+0.5
+0.4
+0.3
+0.2
+0.1
+0 0 10 30 50 70 90
+PER(%)
+IMN
+Winsconsin
+Figure3:TheNMI(thehigher,thebetter)resultsonthefourdatasetswhenthecontentviewiscompleteandonlythecitation
+viewmissesinformationaboutexamples.PER(partialexampleratio)istheratioofpartialexamples.
+thefirstpartialexamplesetting,i.e.,bothviewssufferfrom
+missinginformation,inFigure4duetospacelimitation.
+0.5
+0.4
+0.3
+0.2
+0.11e−61e−51e−41e−31e−21e−1 1e0
+ value
+IMN
+Cornell
+0.5 PER = 30%
+PER = 50%
+PER = 70% 0.4
+0.3
+0.2
+0.11e−61e−51e−41e−31e−21e−1 1e0
+ value
+IMN
+Texas
+PER = 30%
+PER = 50%
+PER = 70%
+0.5
+0.4
+0.3
+0.2
+0.11e−61e−51e−41e−31e−21e−1 1e0
+ value
+IMN
+Washington
+0.5
+PER = 30%
+PER = 50%
+PER = 70% 0.4
+0.3
+0.2
+0.11e−61e−51e−41e−31e−21e−1 1e0
+ value
+IMN
+900
+800 700
+600 500
+400
+300
+200
+1000 10 20 30 40 50 60 70 80
+Winsconsin
+PER = 30%
+PER = 50%
+PER = 70%
+Figure 4: Influence of the sparsity parameter λ on the four
+datasetswiththreedifferentpartialexampleratioPER.
+FromFigure4wecanseethatPVCachievesstablygood
+performancewhenλisaround10−2,whichisthevaluewe
+usedintheexperiment.It’snotstrangethatalldatasetsshare
+thesamepreferenceforparameterλsincewehavenormal-
+izeoutthedatasetsizeineachoptimizationstep.
+Convergence Study We have proved in previous section
+thatthePVCobjectivefunctionisconvergent.Duetospace
+limitation, we here only show the convergence curve and
+corresponding NMI performance for the first partial exam-
+plesetting,i.e.,bothviewssufferfrommissinginformation,
+with partialexample ratios 70% in Figure5. It can be seen
+thattheobjectivefunctionvaluemonotonicallydecreasesas
+theiterationroundincreases.Thoughittakesalotofrounds
+to converge, the GCD in each iteration runs very fast and
+actually20roundisenoughtogetgoodclusteringresults.
+eulaV
+cnuF
+jbO
+Cornell 0.18
+0.16 0.14
+0.12 0.1
+0.08
+0.06
+0.04
+0 10 20 It30era4t0ion 5#0 60 70 800.02
+IMN
+1000
+800
+NMI 600 Obj
+400
+200
+00 10 20 30 40 50 60 70 80
+eulaV
+cnuF
+jbO
+Texas 0.25
+0.2
+0.15
+0.1
+0.05
+0 10 20 It30era4t0ion 5#0 60 70 800
+IMN NMI Obj
+2000
+1000
+00 10 20 30 40 50 60 70 80
+eulaV
+cnuF
+jbO
+Washington
+0.4
+0.2
+0 10 20 It30era4t0ion 5#0 60 70 800
+IMN
+2000
+NMI Obj 1000
+00 10 20 30 40 50 60 70 80
+eulaV
+cnuF
+jbO
+Winsconsin
+0.4
+0.2
+0 10 20 It30era4t0ion 5#0 60 70 800
+IMN NMI Obj
+Figure 5: Objective function value convergence curve and
+corresponding NMI performance curve vs number of itera-
+tionsofPVCwithpartialexampleratioPER=70%.
+Conclusion
+In this paper, we present possibly the first attempt to deal
+with multi-view clustering with partial views where each
+viewmaysufferfrommissingofsomedata.BasedonNMF,
+our proposed PVC approach establishes a latent subspace
+where the instances corresponding to the same example in
+different views are close to each other, and the instances
+(belongingtodifferentexamples)inthesameviewarewell
+grouped. Experimental results validate the effectiveness of
+PVC. In this paper we focus on two-view data. The num-
+berofviewsinrealtasksisoftensmallerthanfive,anditis
+notdifficulttoextendandapplyourapproach.Extendingto
+moreviews,however,willsufferfromcomputationalprob-
+lem.Inthefuturewewillstudyhowtoextendthissubspace
+based partial view learning idea to data with more views,
+andtononlinearlatentsubspacecases.
+1973
+========== PAGE 7 ==========
+References Ngiam,J.;Khosla,A.;Kim,M.;Nam,J.;Lee,H.;andNg,A.2011.
+Multimodaldeeplearning.InProceedingsofthe28thInternational
+Akata, Z.; Thurau, C.; and Bauckhage, C. 2011. Non-negative
+ConferenceonMachineLearning,689–696.
+matrixfactorizationinmultimodalitydataforsegmentationandla-
+belprediction. InProceedingsofthe16thComputerVisionWinter Piyush,R.;Anusua,T.;Daume´,H.;andScott,L. 2010. Multiview
+Workshop. clusteringwithincompleteviews.
+Blum,A.,andMitchell,T.1998.Combininglabeledandunlabeled Potamianos, G.; Neti, C.; Luettin, J.; and Matthews, I. 2004.
+datawithco-training. InProceedingsofthe11thAnnualConfer- Audio-visual automatic speech recognition: An overview. Issues
+enceonComputationalLearningTheory,92–100. inVisualandAudio-VisualSpeechProcessing22:23.
+Salzmann,M.;Ek,C.;Urtasun,R.;andDarrell,T.2010.Factorized
+Chaudhuri,K.;Kakade,S.;Livescu,K.;andSridharan,K. 2009.
+Multi-view clustering via canonical correlation analysis. In Pro- orthogonallatentspaces. InProceedingsofthe13thInternational
+ceedingsofthe26thInternationalConferenceonMachineLearn-
+ConferenceonArtificialIntelligenceandStatistics,701–708.
+ing,129–136. Shon,A.;Grochow,K.;Hertzmann,A.;andRao,R. 2006. Learn-
+ing shared latent structure for image synthesis and robotic imi-
+deSa,V.2005.Spectralclusteringwithtwoviews.InProceedings
+tation. In Advances in Neural Information Processing Systems,
+oftheInternationalConferenceonMachineLearningWorkshopon
+1233–1240.
+LearningwithMultipleViews.
+vonLuxburg,U. 2007. Atutorialonspectralclustering. Statistics
+Eaton,E.;Desjardins,M.;andJacob,S. 2010. Multi-viewclus-
+andComputing17(4):395–416.
+teringwithconstraintpropagationforlearningwithanincomplete
+mappingbetween views. In Proceedingsof the19th ACMInter- Wang, W., and Zhou, Z.-H. 2007. Analyzing co-training style
+nationalConferenceonInformationandKnowledgeManagement, algorithms. In Proceedings of the 18th European Conference on
+389–398. MachineLearning,454–465.
+Greene, D., and Cunningham, P. 2009. A matrix factorization Wang,W.,andZhou,Z.-H. 2010a. Multi-viewactivelearningin
+approachforintegratingmultipledataviews.InProceedingsofthe thenon-realizablecase. InAdvancesinNeuralInformationPro-
+2009EuropeanConferenceonMachineLearningandKnowledge cessingSystems,2388–2396.
+DiscoveryinDatabasesI,423–438. Wang,W.,andZhou,Z.-H. 2010b. Anewanalysisofco-training.
+Guo, Y. 2013. Convex subspace representation learning from In Proceedings of the 27th International Conference on Machine
+multi-viewdata. InProceedingsof27thAAAIConferenceonArti- Learning,1135–1142.
+ficialIntelligence,387–393. White,M.;Zhang,X.;Schuurmans,D.;andYu,Y. 2012. Convex
+multi-viewsubspacelearning. InAdvancesinNeuralInformation
+Hardoon,D.,andShawe-taylor,J. 2009. Convergenceanalysisof
+kernelcanonicalcorrelationanalysis:theoryandpractice.Machine
+ProcessingSystems,1682–1690.
+Learning74:23–38. Zhang,J.,andHuan,J. 2012. Inductivemulti-tasklearningwith
+multipleviewdata. InProceedingsofthe18thACMSIGKDDIn-
+Hardoon, D.; Szedmak, S.; and Shawe-taylor, J. 2004. Canoni-
+ternationalConferenceonKnowledgeDiscoveryandDataMining,
+cal correlation analysis: an overview with application to learning
+543–551.
+methods. NeuralComputation16(12):2639–2664.
+Zhang,D.;He,J.;andLawrence,R. 2013. Mi2ls:multi-instance
+He, J., and Lawrence, R. 2011. A graph-based framework for
+learningfrommultipleinformationsources. InProceedingsofthe
+multi-taskmulti-viewlearning. InProceedingsofthe28thInter-
+19thACMSIGKDDInternationalConferenceonKnowledgeDis-
+nationalConferenceonMachineLearning,25–32.
+coveryandDataMining,149–157.
+Hotelling, H. 1936. Relations between two sets of variates.
+Zhou, D., and Burges, C. 2007. Spectral clustering and trans-
+Biometrika28(3/4):321–377.
+ductivelearningwithmultipleviews. InProceedingsofthe24th
+Hsieh,C.,andDhillon,I. 2011. Fastcoordinatedescentmethods InternationalConferenceonMachineLearning,1159–1166.
+with variable selection for non-negative matrix factorization. In
+Zhou,Z.-H.,andLi,M. 2010. Semi-supervisedlearningbydis-
+Proceedingsofthe17thACMSIGKDDInternationalConference
+agreement. KnowledgeandInformationSystems24(3):415–439.
+onKnowledgeDiscoveryandDataMining,1064–1072.
+Zhou, Z.-H.; Chen, K.-J.; and Dai, H.-B. 2006. Enhancing rel-
+Kumar,A.,andDaume´,H.2011.Aco-trainingapproachformulti-
+evance feedback in image retrieval using unlabeled data. ACM
+viewspectralclustering. InProceedingsofthe28thInternational
+TransactionsonInformationSystems24(2):219–244.
+ConferenceonMachineLearning,393–400.
+Zhou, Z.-H.; Zhan, D.-C.; and Yang, Q. 2007. Semi-supervised
+Kumar,A.;Rai,P.;andDaume´,H. 2011. Co-regularizedmulti-
+learningwithveryfewlabeledtrainingexamples. InProceedings
+viewspectralclustering. InAdvancesinNeuralInformationPro-
+ofthe22ndAAAIConferenceonArtificialIntelligence,675–680.
+cessingSystems,1413–1421.
+Lee, D., and Seung, H. 1999. Learning the parts of objects by
+non-negativematrixfactorization. Nature401(6755):788–791.
+Li,M.;Xue,X.-B.;andZhou,Z.-H.2009.Exploitingmulti-modal
+interactions:aunifiedframework.InProceedingsofthe21stInter-
+nationalJointConferenceonArtificialIntelligence,1120–1125.
+Lin,Z.;Chen,M.;andMa,Y.2010.Theaugmentedlagrangemul-
+tipliermethodforexactrecoveryofcorruptedlow-rankmatrices.
+http://arxiv.org/abs/1009.5055.
+Liu,J.;Wang,C.;Gao,J.;andHan,J.2013.Multi-viewclustering
+via joint nonnegative matrix factorization. In Proceedings of the
+13thSIAMInternationalConferenceonDataMining,252–260.
+1974

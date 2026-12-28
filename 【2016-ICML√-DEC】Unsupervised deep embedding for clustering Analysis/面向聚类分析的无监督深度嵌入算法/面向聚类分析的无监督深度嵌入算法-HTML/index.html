@@ -1,0 +1,364 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>面向聚类分析的无监督深度嵌入算法</title>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="katex/katex.min.css">
+<style>
+.content{min-width:0;overflow-wrap:anywhere}
+.content img{max-width:100%;height:auto}
+.content .table-scroll{max-width:100%;overflow-x:auto}
+.content .katex-display{max-width:100%;overflow-x:auto;overflow-y:hidden;padding-bottom:.25em}
+.content h2{scroll-margin-top:54px}
+</style>
+<script defer src="katex/katex.min.js"></script>
+<script defer src="katex/contrib/auto-render.min.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  renderMathInElement(document.querySelector('main'), {
+    delimiters: [{left:'$$',right:'$$',display:true},{left:'\\(',right:'\\)',display:false}],
+    throwOnError: false
+  });
+  const button = document.getElementById('navtoggle');
+  const sidebar = document.getElementById('sidebar');
+  function setOpen(open) {
+    sidebar.classList.toggle('open',open);
+    button.setAttribute('aria-expanded',String(open));
+  }
+  button.addEventListener('click',()=>setOpen(!sidebar.classList.contains('open')));
+  sidebar.querySelectorAll('a').forEach(link=>link.addEventListener('click',()=>setOpen(false)));
+  document.addEventListener('keydown',event=>{if(event.key==='Escape')setOpen(false)});
+});
+</script>
+</head>
+<body>
+<button id="navtoggle" aria-controls="sidebar" aria-expanded="false">☰ 目录</button>
+<nav id="sidebar" aria-label="文章目录"><div class="brand">论文阅读笔记</div><ul><li><a href="#一-主要研究内容">一、主要研究内容</a></li><li><a href="#二-主要贡献">二、主要贡献</a></li><li><a href="#三-主要动机">三、主要动机</a></li><li><a href="#四-具体算法">四、具体算法</a></li><li><a href="#五-实验与结果分析">五、实验与结果分析</a></li><li><a href="#六-总结">六、总结</a></li><li><a href="#来源">来源</a></li></ul></nav>
+<main class="content"><h1>面向聚类分析的无监督深度嵌入算法</h1>
+<h2 id="一-主要研究内容">一、主要研究内容</h2>
+<p>本文提出 <strong>深度嵌入聚类（Deep Embedded Clustering, DEC）</strong>：一个把&quot;特征表示学习&quot;与&quot;聚类分配&quot;合并到同一个框架里联合优化的算法。</p>
+<ul>
+<li><strong>输入</strong>：原始数据样本 \(\{x_i\}_{i=1}^n\)（图像像素、HOG 特征、文本 tf-idf 等），以及预设的簇数 \(k\)。</li>
+<li><strong>核心动作</strong>：
+<ol>
+<li>用<strong>堆叠降噪自编码器</strong>预训练一个非线性映射 \(f_\theta: X\to Z\)，把高维原始数据 \(X\) 压成低维隐特征 \(Z\)；</li>
+<li>在隐空间用 K-Means 初始化 \(k\) 个簇中心 \(\{\mu_j\}_{j=1}^k\)；</li>
+<li>迭代执行两步：计算样本对中心的<strong>软分配</strong> \(Q\)，构造<strong>高置信目标分布</strong> \(P\)，最小化 \(\mathrm{KL}(P\|Q)\) 同时更新网络参数 \(\theta\) 与簇中心 \(\mu_j\)。</li>
+</ol>
+</li>
+<li><strong>输出</strong>：训练好的编码器 \(f_\theta\)（可复用的聚类友好表征）与每个样本的 hard 簇归属 \(\arg\max_j q_{ij}\)。</li>
+<li><strong>目标</strong>：在无任何真实标签的前提下，让学到的隐空间天然&quot;簇间分离、簇内紧凑&quot;，从而让 K-Means 式聚类在高维复杂数据上依然有效。</li>
+</ul>
+<hr />
+<h2 id="二-主要贡献">二、主要贡献</h2>
+<ol>
+<li><strong>联合框架</strong>：提出 DEC，打破传统&quot;先学特征、再跑聚类&quot;两步分离的范式，让特征表示与聚类分配在同一损失下互相优化。</li>
+<li><strong>自训练优化策略</strong>：设计基于软分配的目标分布 \(P\)（对 \(q_{ij}\) 平方后按簇频率归一化），用模型自身的高置信预测监督网络，放大高置信样本的损失权重、均衡各簇贡献，避免大簇主导特征学习。</li>
+<li><strong>线性复杂度、强鲁棒性</strong>：算法复杂度为 \(O(nk)\)（\(n\) 样本数、\(k\) 簇数），相比谱聚类的 \(O(n^2)\) 可处理大规模数据；在图像与文本数据集上精度与效率均达当时最优，且对超参数变化比谱聚类更鲁棒。</li>
+</ol>
+<hr />
+<h2 id="三-主要动机">三、主要动机</h2>
+<ul>
+<li><strong>距离度量依赖特征空间</strong>：K-Means 等算法本质是在给定特征空间里算距离；直接在原始像素上聚类几乎得不到有效划分，特征空间的选择对结果起决定性作用。</li>
+<li><strong>传统表征与聚类割裂</strong>：已有工作要么只在固定特征上聚类，要么用线性降维（如先 K-Means 再投影）适配高维，无法刻画图像等复杂非线性结构；谱聚类虽灵活但需构造完整拉普拉斯矩阵，时间与空间复杂度为 \(O(n^2)\)，难以扩展到大数据。</li>
+<li><strong>无标签如何训练网络</strong>：监督学习靠标签学高质量特征，而聚类没有标签。DEC 的回答是——<strong>用模型自己的高置信预测当作&quot;标签&quot;</strong>：先构造目标分布 \(P\)，再让软分配 \(Q\) 去逼近它，形成闭环自训练。这就是全文的关键机制。</li>
+</ul>
+<hr />
+<h2 id="四-具体算法">四、具体算法</h2>
+<h3 id="4-0-输入与输出">4.0 输入与输出</h3>
+<ul>
+<li><strong>输入</strong>：样本 \(\{x_i\}_{i=1}^n\)、簇数 \(k\)、隐层结构、收敛阈值 \(tol\)、自由度 \(\alpha\)（文中固定 \(\alpha=1\)）。</li>
+<li><strong>输出</strong>：编码器参数 \(\theta\)、簇中心 \(\{\mu_j\}_{j=1}^k\)、每个样本的簇标签 \(\arg\max_j q_{ij}\)。</li>
+</ul>
+<h3 id="4-1-模型总览">4.1 模型总览</h3>
+<p><img src="1.png" alt="DEC 网络结构：堆叠降噪自编码器预训练后只保留编码器，在隐空间 K-Means 初始化中心，再用 KL 损失端到端微调" /></p>
+<p>DEC 分两大阶段：</p>
+<ol>
+<li><strong>预训练阶段</strong>：逐层训练堆叠降噪自编码器，完成后丢弃解码器，仅保留编码器作为初始映射 \(f_\theta\)；在隐空间跑 K-Means 得到初始簇中心。</li>
+<li><strong>聚类优化阶段</strong>：交替计算软分配 \(Q\) 与目标分布 \(P\)，最小化 \(\mathrm{KL}(P\|Q)\) 更新 \(\theta\) 与 \(\{\mu_j\}\)，直到簇分配变化比例小于 \(tol\)。</li>
+</ol>
+<h3 id="4-2-核心符号与维度">4.2 核心符号与维度</h3>
+<div class="table-scroll"><table>
+<thead>
+<tr>
+<th>符号</th>
+<th>含义</th>
+<th>维度 / 说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>\(x_i\)</td>
+<td>第 \(i\) 个原始样本</td>
+<td>\(d\) 维（如 MNIST 为 784）</td>
+</tr>
+<tr>
+<td>\(f_\theta\)</td>
+<td>编码器映射</td>
+<td>\(X\to Z\)，\(\theta\) 为网络参数</td>
+</tr>
+<tr>
+<td>\(z_i=f_\theta(x_i)\)</td>
+<td>样本隐特征</td>
+<td>\(m\) 维（文中实验取 10）</td>
+</tr>
+<tr>
+<td>\(\mu_j\)</td>
+<td>第 \(j\) 个簇中心</td>
+<td>\(m\) 维，与 \(z_i\) 同空间</td>
+</tr>
+<tr>
+<td>\(q_{ij}\)</td>
+<td>样本 \(i\) 属于簇 \(j\) 的软分配概率</td>
+<td>\(\sum_j q_{ij}=1\)</td>
+</tr>
+<tr>
+<td>\(p_{ij}\)</td>
+<td>目标分布中对应概率</td>
+<td>\(\sum_j p_{ij}=1\)</td>
+</tr>
+<tr>
+<td>\(f_j=\sum_i q_{ij}\)</td>
+<td>簇 \(j\) 的软频率（样本数代理）</td>
+<td>标量，用于归一化</td>
+</tr>
+<tr>
+<td>\(\alpha\)</td>
+<td>学生 t 分布自由度</td>
+<td>文中固定为 1</td>
+</tr>
+<tr>
+<td>\(n,\ k\)</td>
+<td>样本数、簇数</td>
+<td>—</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="4-3-软分配-用学生-t-分布度量相似度">4.3 软分配：用学生 t 分布度量相似度</h3>
+<p>隐特征 \(z_i\) 与簇中心 \(\mu_j\) 的相似度用<strong>学生 t 分布</strong>作核，得到软分配概率：</p>
+<p>$$
+q_{ij}=\frac{\bigl(1+\|z_i-\mu_j\|^2/\alpha\bigr)^{-\frac{\alpha+1}{2}}}{\sum_{j&#x27;}\bigl(1+\|z_i-\mu_{j&#x27;}\|^2/\alpha\bigr)^{-\frac{\alpha+1}{2}}}
+\tag{1}
+$$</p>
+<blockquote>
+<p><strong>读法</strong>：分子是 \(z_i\) 与 \(\mu_j\) 的&quot;未归一化相似度&quot;，分母对全部簇求和做归一化，因此 \(q_{ij}\) 是概率。相比高斯核，t 分布的长尾让远离中心的样本仍保有非零（但较小）的归属概率，梯度更平滑。无监督场景无法交叉验证 \(\alpha\)，故全文固定 \(\alpha=1\)。</p>
+</blockquote>
+<h3 id="4-4-目标分布-把高置信预测-放大">4.4 目标分布：把高置信预测&quot;放大&quot;</h3>
+<p>构造辅助目标分布 \(P\)，希望它满足三点：① 强化高置信样本的预测；② 放大高置信样本的损失权重；③ 均衡各簇损失、避免大簇主导特征学习。做法是把软分配平方后按簇频率归一化：</p>
+<p>$$
+p_{ij}=\frac{q_{ij}^2/f_j}{\sum_{j&#x27;}q_{ij&#x27;}^2/f_{j&#x27;}},\qquad f_j=\sum_i q_{ij}
+\tag{2}
+$$</p>
+<blockquote>
+<p><strong>读法</strong>：平方 \(q_{ij}^2\) 会让 \(q=0.9\) 的样本相对 \(q=0.3\) 的样本被进一步放大——这就是&quot;强化高置信&quot;。除以 \(f_j\) 是让样本数多的簇不会因总量大而垄断梯度——这就是&quot;均衡各簇&quot;。\(P\) 完全由 \(Q\) 推出，不引入任何外部标签，是自训练闭环的核心。</p>
+</blockquote>
+<h3 id="4-5-KL-损失与梯度">4.5 KL 损失与梯度</h3>
+<p>优化目标为 \(Q\) 与 \(P\) 的 KL 散度：</p>
+<p>$$
+L=\mathrm{KL}(P\|Q)=\sum_i\sum_j p_{ij}\log\frac{p_{ij}}{q_{ij}}
+\tag{3}
+$$</p>
+<p>对隐特征 \(z_i\) 与簇中心 \(\mu_j\) 分别求梯度：</p>
+<p>$$
+\begin{aligned}
+\frac{\partial L}{\partial z_i}&amp;=\frac{\alpha+1}{\alpha}\sum_j\Bigl(1+\frac{\|z_i-\mu_j\|^2}{\alpha}\Bigr)^{-1}(p_{ij}-q_{ij})(z_i-\mu_j),\\[4pt]
+\frac{\partial L}{\partial \mu_j}&amp;=-\frac{\alpha+1}{\alpha}\sum_i\Bigl(1+\frac{\|z_i-\mu_j\|^2}{\alpha}\Bigr)^{-1}(p_{ij}-q_{ij})(z_i-\mu_j).
+\end{aligned}
+\tag{4}
+$$</p>
+<blockquote>
+<p><strong>读法</strong>：两个梯度只差一个负号——\(z_i\) 被往&quot;拉近目标簇&quot;的方向推，\(\mu_j\) 被往&quot;靠近样本&quot;的方向拉，二者协同收紧簇结构。因子 \((p_{ij}-q_{ij})\) 是驱动信号：当目标概率 \(p\) 高于当前软分配 \(q\) 时，\(z_i\) 被拉向 \(\mu_j\)。把 \(\partial L/\partial z_i\) 经链式法则反传进深度网络，用带动量的 SGD 同时更新 \(\theta\) 与 \(\mu_j\)。</p>
+</blockquote>
+<h3 id="4-6-网络初始化-堆叠降噪自编码器">4.6 网络初始化：堆叠降噪自编码器</h3>
+<ol>
+<li><strong>逐层预训练</strong>：对输入加随机丢弃（dropout）噪声，逐层以重构损失训练降噪自编码器。</li>
+<li><strong>整体微调</strong>：堆叠完成后整体微调得到完整深度自编码器。</li>
+<li><strong>丢弃解码器</strong>：只保留编码器作为初始 \(f_\theta\)。</li>
+<li><strong>隐空间 K-Means</strong>：全部样本前向传播得到初始 \(z_i\)，在 \(Z\) 空间跑 K-Means 得到初始簇中心 \(\{\mu_j\}\)。</li>
+</ol>
+<blockquote>
+<p><strong>为什么必须先预训练</strong>：若随机初始化编码器，隐空间是混乱的，K-Means 初始中心与软分配都没有意义；自编码器预训练保证隐空间先具备基本的重构结构，KL 微调才有可靠的起点。</p>
+</blockquote>
+<h3 id="4-7-求解步骤-完整流程">4.7 求解步骤（完整流程）</h3>
+<blockquote>
+<p><strong>输入</strong> \(\{x_i\}\)、\(k\)、\(tol\)；<strong>输出</strong> \(\theta,\{\mu_j\}\)、簇标签。</p>
+</blockquote>
+<ol>
+<li>逐层预训练堆叠降噪自编码器，丢弃解码器，得到初始编码器 \(f_\theta\)。</li>
+<li>前向传播得 \(\{z_i\}\)，在隐空间跑 K-Means 初始化 \(\{\mu_j\}\)。</li>
+<li><strong>repeat</strong>：
+a. 按式 (1) 计算全体软分配 \(q_{ij}\)；
+b. 按式 (2) 由 \(Q\) 构造目标分布 \(P\)；
+c. 按式 (3) 计算 \(L=\mathrm{KL}(P\|Q)\)，按式 (4) 求 \(\partial L/\partial z_i,\ \partial L/\partial\mu_j\)；
+d. 反向传播 \(\partial L/\partial z_i\) 更新网络参数 \(\theta\)，同时更新簇中心 \(\mu_j\)（带动量 SGD）；
+e. 计算相邻两次迭代样本簇归属发生变化比例 \(\Delta\)。</li>
+<li><strong>until</strong> \(\Delta&lt;tol\)（文中 \(tol=0.1\%\)）。</li>
+<li>输出最终 \(\theta,\{\mu_j\}\) 与 hard 标签 \(\arg\max_j q_{ij}\)。</li>
+</ol>
+<h3 id="4-8-复杂度">4.8 复杂度</h3>
+<p>每次迭代的主要开销是计算 \(n\) 个样本对 \(k\) 个中心的距离，为 \(O(nk)\)；相比需要完整图拉普拉斯的谱聚类 \(O(n^2)\) 与参数化 t-SNE 的 \(O(n^2)\)，DEC 可线性扩展到大规模数据。</p>
+<hr />
+<h2 id="五-实验与结果分析">五、实验与结果分析</h2>
+<h3 id="5-1-数据集">5.1 数据集</h3>
+<p><img src="note_images/table1.png" alt="表 1：数据集基础统计信息" /></p>
+<p><strong>表 1　数据集基础统计信息</strong>（MNIST / STL-10 / REUTERS-10K / REUTERS）</p>
+<ul>
+<li><strong>MNIST</strong>：7 万张 28×28 灰度手写数字，10 类。</li>
+<li><strong>STL-10</strong>：物体图像，融合 HOG 与色彩特征；13000 样本，10 类。</li>
+<li><strong>REUTERS</strong>：大型新闻文本，tf-idf 特征、4 类；另采样 1 万条构造 REUTERS-10K 子集。</li>
+<li>全部数据统一归一化，使单样本特征平方均值近似为 1。</li>
+</ul>
+<h3 id="5-2-评价指标与基线">5.2 评价指标与基线</h3>
+<ul>
+<li><strong>指标</strong>：聚类精度 ACC，用匈牙利算法匹配聚类标签与真实标签后计算最优匹配下的正确样本占比。</li>
+<li><strong>基线</strong>：K-Means、谱聚类改进算法 LDMGI、SEC；另设消融组 <strong>DEC w/o backprop</strong>（固定网络、仅更新聚类中心）验证端到端微调的作用。</li>
+<li><strong>实现</strong>：统一全连接结构 输入–500–500–2000–10 维隐层；自编码器逐层预训练 dropout=0.2（5 万次迭代），整体微调 10 万次、batch=256、初始学习率 0.1（每 2 万轮衰减 10 倍）；聚类阶段学习率 0.01、\(tol=0.1\%\)。所有基线多次重启取最优。</li>
+</ul>
+<h3 id="5-3-主结果">5.3 主结果</h3>
+<p><img src="note_images/table2.png" alt="表 2：各算法聚类精度对比（完整表头与数值）" /></p>
+<p><strong>表 2　各算法聚类精度对比（ACC，%）</strong></p>
+<div class="table-scroll"><table>
+<thead>
+<tr>
+<th>方法</th>
+<th>MNIST</th>
+<th>STL-HOG</th>
+<th>REUTERS-10K</th>
+<th>REUTERS</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>k-means</td>
+<td>53.49</td>
+<td>28.39</td>
+<td>52.42</td>
+<td>53.29</td>
+</tr>
+<tr>
+<td>LDMGI</td>
+<td>84.09</td>
+<td>33.08</td>
+<td>43.84</td>
+<td>N/A</td>
+</tr>
+<tr>
+<td>SEC</td>
+<td>80.37</td>
+<td>30.75</td>
+<td>60.08</td>
+<td>N/A</td>
+</tr>
+<tr>
+<td>DEC w/o backprop</td>
+<td>79.82</td>
+<td>34.06</td>
+<td>70.05</td>
+<td>69.62</td>
+</tr>
+<tr>
+<td><strong>DEC（本文）</strong></td>
+<td><strong>84.30</strong></td>
+<td><strong>35.90</strong></td>
+<td><strong>72.17</strong></td>
+<td><strong>75.63</strong></td>
+</tr>
+</tbody>
+</table></div>
+<blockquote>
+<p><strong>注</strong>：上表来自原论文，算法名记为 <strong>LDMGI</strong>。译文 tex 中写作 &quot;LDGMI&quot;（疑为拼写笔误），笔记按原论文统一采用 LDMGI。</p>
+</blockquote>
+<p>三点结论：</p>
+<ol>
+<li>DEC 在全部数据集上取得最优 ACC；K-Means 最差；谱聚类 LDMGI、SEC 因内存限制无法在大规模 REUTERS 上运行。</li>
+<li>消融组 DEC w/o backprop 明显低于完整 DEC，证明基于 KL 损失的反向微调确能学到聚类友好特征。</li>
+<li>图 2 超参数实验显示 DEC 曲线波动更小，比谱聚类对超参数更鲁棒，无标注场景下调参成本更低。</li>
+</ol>
+<p><img src="2.png" alt="图 2：四个数据集下不同超参数的聚类精度，DEC 波动更小" /></p>
+<h3 id="5-4-在自编码器特征上的结果">5.4 在自编码器特征上的结果</h3>
+<p><img src="note_images/table3.png" alt="表 3：基于自编码器（AE）特征的聚类精度对比" /></p>
+<p><strong>表 3　基于自编码器（AE）特征的聚类精度对比（ACC，%）</strong></p>
+<div class="table-scroll"><table>
+<thead>
+<tr>
+<th>方法</th>
+<th>MNIST</th>
+<th>STL-HOG</th>
+<th>REUTERS-10K</th>
+<th>REUTERS</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>AE+k-means</td>
+<td>81.84</td>
+<td>33.92</td>
+<td>66.59</td>
+<td>71.97</td>
+</tr>
+<tr>
+<td>AE+LDMGI</td>
+<td>83.98</td>
+<td>32.04</td>
+<td>42.92</td>
+<td>N/A</td>
+</tr>
+<tr>
+<td>AE+SEC</td>
+<td>81.56</td>
+<td>32.29</td>
+<td>61.86</td>
+<td>N/A</td>
+</tr>
+<tr>
+<td>DEC（本文）</td>
+<td>84.30</td>
+<td>35.90</td>
+<td>72.17</td>
+<td>75.63</td>
+</tr>
+</tbody>
+</table></div>
+<blockquote>
+<p>该表把&quot;仅用 AE 提特征再交给传统聚类&quot;的上限与 DEC 对比，DEC 仍全面领先，说明增益来自联合优化而非单纯的特征降维。</p>
+</blockquote>
+<h3 id="5-5-可视化与机制验证">5.5 可视化与机制验证</h3>
+<ul>
+<li>
+<p><strong>簇样本可视化</strong>（图 3）：每行一个簇，样本按与中心距离由近到远排序，DEC 能划分出语义一致的样本组。</p>
+<p><img src="3a.png" alt="图 3：MNIST 与 STL-10 聚类样本可视化" /></p>
+<p><img src="3b.png" alt="图 3b：STL-10 聚类样本" /></p>
+</li>
+<li>
+<p><strong>梯度分析</strong>（图 4）：梯度幅值随 \(q_{ij}\) 增大而增大，验证&quot;高置信样本贡献更大&quot;的目标分布设计合理。</p>
+<p><img src="4.png" alt="图 4：损失梯度幅值随软分配 q_ij 的变化" /></p>
+</li>
+<li>
+<p><strong>收敛过程</strong>（图 5）：随迭代增加，隐空间簇区分度持续提升，ACC 稳定上涨；在不均衡 MNIST 子集上，DEC 抗不平衡能力优于 K-Means 与 AE+K-Means。</p>
+<p><img src="5.png" alt="图 5：隐空间 t-SNE 与精度随迭代的收敛曲线" /></p>
+</li>
+</ul>
+<h3 id="5-6-簇数选取">5.6 簇数选取</h3>
+<ul>
+<li>
+<p>提出泛化性指标 \(G\) 结合 NMI 确定最优簇数：当簇数从 9 增至 10 时泛化性大幅下降，与数据集真实类别分布一致。</p>
+<p><img src="6.png" alt="图 6：不同簇数下 NMI 与泛化指标 G 的变化" /></p>
+</li>
+</ul>
+<hr />
+<h2 id="六-总结">六、总结</h2>
+<ul>
+<li><strong>做了什么</strong>：DEC 用堆叠自编码器预训练得到初始非线性映射，再以&quot;高置信目标分布 \(P\) 引导软分配 \(Q\)&quot;的 KL 自训练策略端到端联合优化特征表征与聚类中心，全程无需标签。</li>
+<li><strong>效果</strong>：在 MNIST、STL-10、REUTERS 上精度超过 K-Means、LDMGI、SEC 等基线，复杂度 \(O(nk)\) 线性可扩展，且对超参数更鲁棒，适合无验证集的纯无监督场景。</li>
+<li><strong>局限与未来方向</strong>：① 结合卷积、图等专用网络适配图像与图结构数据；② 引入自适应簇数判别，摆脱人工预设 \(k\)；③ 拓展到多视图、缺失数据等更复杂无监督场景。</li>
+</ul>
+<hr />
+<h2 id="来源">来源</h2>
+<p>Xie, J., Girshick, R., Farhadi, A. Unsupervised Deep Embedding for Clustering Analysis. <em>Proceedings of the 33rd International Conference on Machine Learning (ICML 2016)</em>, PMLR 48:478–487, 2016. 官方论文页：https://proceedings.mlr.press/v48/xieb16.html （DOI: 10.5555/3045390.3045442）</p>
+
+</main>
+</body>
+</html>

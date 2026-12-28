@@ -1,0 +1,285 @@
+% !TEX program = xelatex
+% 中文译文：Incomplete Multi-Modal Visual Data Grouping (IJCAI-16)
+% 原作者：Handong Zhao, Hongfu Liu, Yun Fu
+\documentclass[UTF8,twocolumn]{ctexart}
+\usepackage[a4paper,margin=2.5cm]{geometry}
+\usepackage{amsmath,amssymb,amsfonts,amsthm,mathtools}
+\usepackage{graphicx}
+\usepackage{adjustbox}
+\usepackage{booktabs,array,tabularx}
+\usepackage{float}
+\usepackage[hidelinks]{hyperref}
+
+\graphicspath{{images/}}
+
+\setlength\emergencystretch{6em}
+\newcommand{\fitmath}[1]{\adjustbox{max width=\linewidth,center}{$\displaystyle #1$}}
+\newcommand{\fitrow}[1]{\fitmath{\begin{aligned}#1\end{aligned}}}
+
+\newtheorem{remark}{注}
+
+\title{不完整多模态视觉数据分组}
+\author{Handong Zhao$^{\dagger}$\quad Hongfu Liu$^{\dagger}$\quad Yun Fu$^{\dagger\ddagger}$}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+随着技术的发展，如今多模态视觉数据已越来越容易获取。然而，新兴的多模态技术背后隐藏着一个根本性问题：若一个/多个模态的数据失效了该怎么办？受此问题驱动，我们提出一种无监督方法，通过将原始不完整数据映射到潜在空间中新的完备表示，良好地处理不完整多模态数据。与现有仅将各模态数据简单投影到公共子空间的工作不同，本文提出一种具有良好概率解释的新型图拉普拉斯项，用以耦合不完整多模态样本。如此一来，整个异构数据上的紧致全局结构得以保持，从而带来很强的分组判别能力。作为一项 nontrivial 贡献，我们给出了所提模型的优化求解方案。实验方面，我们在一个合成数据集、两个 RGB-D 视频数据集和两个图像数据集上广泛测试了本方法与对比方法。优异的结果验证了所提方法的收益，尤其在多模态数据遭受严重不完整时更为显著。
+\end{abstract}
+
+\section{引言}
+近年来，由于从多个传感器采集的多模态数据易于获取，人工智能领域涌现出大量相关技术（Cai 等 2013\cite{ref3}；Zhao 和 Fu 2015\cite{ref19}；Zhang 等 2015\cite{ref18}；Liu 等 2016\cite{ref12}）。以无监督方式工作的多模态分组（或聚类）提供了异构数据分组结构的总体视图，已受到广泛关注（Bickel 和 Scheffer 2004\cite{ref1}；Ding 和 Fu 2014\cite{ref6}；Blaschko 和 Lampert 2008\cite{ref2}；Chaudhuri 等 2009\cite{ref5}；Fred 和 Jain 2005\cite{ref7}；Singh 和 Gordon 2008\cite{ref16}；Cao 等 2015\cite{ref4}）。然而在多模态数据分组研究蓬勃发展的背后，存在一个潜在问题：当某个/某些模态的数据因传感器故障或其他原因不可获得时，上述大多数方法都不可避免地退化甚至失效。
+
+本文聚焦这一具有挑战性的问题，即\textbf{不完整多模态分组（Incomplete multi-modality Grouping, IMG）}问题。
+
+解决 IMG 问题的一个自然思路是通过修补不完整数据来复用现有技术。Li 等（2014）\cite{ref10}采用了两种策略以适配 IMG 问题：删除存在信息缺失的样本，或对不完整样本预处理以填补缺失信息。显然，第一种策略改变了样本数量，实质上违背原问题的目标；第二种策略经实验检验效果也不够理想（Shao 等 2015\cite{ref15}）。
+
+最近已有少量尝试求解 IMG 问题。Li 等（2014）\cite{ref10}提出开创性工作，通过非负矩阵分解（NMF）与 $\ell_1$ 稀疏正则化将部分数据投影到公共潜在子空间，以处理双模态不完整数据；沿此思路，Shao 等（2015）\cite{ref15}提出加权 NMF 与 $\ell_{2,1}$ 正则化的类似想法。然而这两种方法（Li 等 2014\cite{ref10}；Shao 等 2015\cite{ref15}）都忽略了全体数据样本上的全局结构。
+
+受此启发，我们提出一种将潜在子空间生成与紧致全局结构整合到统一框架中的新方法，如图\ref{fig:f1}所示。更具体地说，在潜在空间中引入一种耦合完整视觉数据样本的新型图拉普拉斯项，使得相似样本更可能被分到同一组。
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.95\linewidth]{fig1.png}
+\caption{所提方法的框架。以 RGB-D 视频序列为例，为解决 IMG 问题，我们将不完整 RGB-D 数据投影到潜在空间，同时保持紧致的全局结构。（原图内文字为英文。）}
+\label{fig:f1}
+\end{figure}
+
+与现有方法相比，本文贡献有三点：
+\begin{itemize}
+\item 我们提出一种新方法处理视觉数据的 IMG 问题，在低维潜在空间中同时考虑紧致全局结构。该做法通过在完整数据实例上构造拉普拉斯图实现，桥接了完整模态样本与部分模态样本。
+\item 我们 nontrivial 地给出了所提目标的优化求解方案，其中引入三个辅助变量，使不完整多模态设定下所提图拉普拉斯项的优化得以进行。
+\item 在六个数据集（一个合成数据集与四个视觉数据集）上的优异结果验证了所提方法的有效性。特别地，当数据遭受严重不完整时，我们使合成数据与真实世界视觉数据的 NMI 性能分别提升了 30\% 以上与 10\% 以上。
+\end{itemize}
+
+\section{方法}
+首先介绍文中用到的基本算子记号：$\mathrm{tr}(\cdot)$ 为矩阵求迹算子；$\langle A,B\rangle=\mathrm{tr}(A^TB)$ 为两矩阵的内积；$\|\cdot\|_2^2$ 为 Frobenius 范数；算子 $(A)_+$ 表示 $\max(0,A)$，使矩阵（或向量）非负。其余变量与参数符号将在后文引入。
+
+\subsection{不完整多模态分组}
+为便于讨论，以双模态情形说明。给定数据样本集 $X=[\mathbf{x}_1,\ldots,\mathbf{x}_i,\ldots,\mathbf{x}_N]$，$i=1,\ldots,N$，其中 $N$ 为样本总数；每个样本有两个模态，即 $\mathbf{x}_i=[\mathbf{x}_i^{(1)},\mathbf{x}_i^{(2)}]$。对于 IMG 问题，遵循 Li 等（2014）\cite{ref10}的设定，输入为不完整模态样本集 $\hat{X}=\{\hat{X}^{(1,2)},\hat{X}^{(1)},\hat{X}^{(2)}\}$ 而非完整多模态数据 $X$，其中 $\hat{X}^{(1,2)}$、$\hat{X}^{(1)}$、$\hat{X}^{(2)}$ 分别表示同时出现在两个模态、仅出现在模态 1、仅出现在模态 2 的数据样本。模态 1 与模态 2 的特征维数分别为 $d_1$ 与 $d_2$，共享样本数与模态 1、模态 2 独有样本数分别为 $c$、$m$、$n$。于是 $\hat{X}^{(1,2)}\in\mathbb{R}^{c\times(d_1+d_2)}$，$\hat{X}^{(1)}\in\mathbb{R}^{m\times d_1}$，$\hat{X}^{(2)}\in\mathbb{R}^{n\times d_2}$，且 $N=c+m+n$。与传统多视图聚类相同，IMG 的目标是将样本归入其对应的簇。
+
+以往方法如 MultiNMF（Liu 等 2013\cite{ref12}）与 PVC（Li 等 2014\cite{ref10}）通过非负矩阵分解（NMF）寻找公共潜在空间，使来自不同视图的样本能被良好分组。本文沿此思路为异构多模态视觉数据寻找潜在公共子空间，但不同之处在于：我们\textbf{去掉非负约束}以使优化更容易。此外，本文的主要贡献在于论证所提全局约束在 IMG 问题中的正确性与有效性。
+
+给定投影子空间的潜在维数 $k$，记 $P_c^{(1)}\in\mathbb{R}^{c\times k}$ 与 $P_c^{(2)}\in\mathbb{R}^{c\times k}$ 为 $\hat{X}^{(1,2)}=[X_c^{(1)};X_c^{(2)}]$ 在两个不同模态下的潜在表示。注意 $X_c^{(1)}$ 与 $X_c^{(2)}$ 是同时存在于两个模态中的样本，故期望 $P_c^{(1)}\to P_c^{(2)}$，即 $P_c^{(1)}\approx P_c^{(2)}\approx P_c$。由此得到不完整多模态分组的基本表述：
+\begin{equation}\label{eq:c1}
+\fitmath{\begin{aligned}
+\min_{P_c,\hat{P}^{(1)},\hat{P}^{(2)},U^{(1)},U^{(2)}}\quad&
+\left\|\begin{bmatrix}X_c^{(1)}\\ \hat{X}^{(1)}\end{bmatrix}-\begin{bmatrix}P_c\\ \hat{P}^{(1)}\end{bmatrix}U^{(1)}\right\|_2^2
++\left\|\begin{bmatrix}X_c^{(2)}\\ \hat{X}^{(2)}\end{bmatrix}-\begin{bmatrix}P_c\\ \hat{P}^{(2)}\end{bmatrix}U^{(2)}\right\|_2^2\\
+&+\lambda\left(\|U^{(1)}\|_2^2+\|U^{(2)}\|_2^2\right),
+\end{aligned}}
+\end{equation}
+其中 $\lambda$ 为权衡参数，$P_c$ 为来自 $X_c^{(1)}$ 与 $X_c^{(2)}$ 的共享潜在表示，$U^{(1)}\in\mathbb{R}^{k\times d_1}$、$U^{(2)}\in\mathbb{R}^{k\times d_2}$ 为矩阵分解中的基，$\hat{P}^{(1)}\in\mathbb{R}^{m\times k}$、$\hat{P}^{(2)}\in\mathbb{R}^{n\times k}$ 为对应于 $\hat{X}^{(1)}$、$\hat{X}^{(2)}$ 的缺失模态样本的潜在低维系数。正则项 $\|U^{(1)}\|_2^2$ 与 $\|U^{(2)}\|_2^2$ 用于防止平凡解。
+
+\subsection{完全图拉普拉斯}
+将潜在子空间中的投影系数拼接为 $P=[P_c;\hat{P}^{(1)};\hat{P}^{(2)}]\in\mathbb{R}^{N\times k}$ 后，可直接对 $P$ 应用聚类方法得到分组结果。然而应当注意到，学到的系数 $P$ 缺乏全局性质，而全局性质对子空间聚类至关重要。在传统多模态学习问题中，由于模态完备，全局约束易于纳入，例如 Ding 和 Fu（2014）\cite{ref6}的低秩约束；而在 IMG 问题中这并不容易实现。为此，我们提出在潜在空间中学习一个包含全部样本的拉普拉斯图。
+
+将图拉普拉斯思想与式\eqref{eq:c1}整合进统一目标，得到带\textbf{完全图拉普拉斯项}的表述：
+\begin{equation}\label{eq:c2}
+\fitmath{\begin{aligned}
+\min_{P_c,\hat{P}^{(1)},\hat{P}^{(2)},U^{(1)},U^{(2)},A}\quad&
+\left\|\begin{bmatrix}X_c^{(1)}\\ \hat{X}^{(1)}\end{bmatrix}-\begin{bmatrix}P_c\\ \hat{P}^{(1)}\end{bmatrix}U^{(1)}\right\|_2^2
++\left\|\begin{bmatrix}X_c^{(2)}\\ \hat{X}^{(2)}\end{bmatrix}-\begin{bmatrix}P_c\\ \hat{P}^{(2)}\end{bmatrix}U^{(2)}\right\|_2^2\\
+&+G(P,A)+R(U,A)\\
+\mathrm{s.t.}\quad &\ A_i^T\mathbf{1}=1,\quad A_i\ge 0,\quad \forall i,
+\end{aligned}}
+\end{equation}
+其中
+\begin{equation}\label{eq:c3}
+G(P,A)=\beta\,\mathrm{tr}(P^TL_AP),
+\end{equation}
+\begin{equation}\label{eq:c4}
+R(U,A)=\lambda\left(\|U^{(1)}\|_2^2+\|U^{(2)}\|_2^2\right)+\gamma\|A\|_2^2.
+\end{equation}
+这里 $L_A\in\mathbb{R}^{N\times N}$ 为相似矩阵 $A\in\mathbb{R}^{N\times N}$ 的拉普拉斯矩阵，定义为 $L_A=D-A$，其中度矩阵 $D$ 为对角阵，$D_{ii}=\sum_{j=1}^{N}A_{ij}$。下面作几点说明。
+
+\begin{remark}[注 1]
+借助图拉普拉斯项 $L_A$，我们桥接了完整模态样本与部分模态样本之间的联系。如此，对全部数据样本的全局约束被纳入目标函数，进而以全局结构影响低维空间中的投影系数。在完整数据集合上添加图项的做法，正是``完全图拉普拉斯''这一名称的由来。
+\end{remark}
+
+\begin{remark}[注 2]
+$A$ 为亲和图，其每个元素表示潜在子空间中两个数据样本之间的相似度。我们将每列归一化为元素之和等于 1 且所有元素非负，使 $A$ 具有概率解释。这自然提供了在优化后的 $A$ 上做谱聚类的机会，而现有部分多视图方法均不具备这一点。
+\end{remark}
+
+\begin{remark}[注 3]
+如式\eqref{eq:c4}所示，为简洁起见所加正则项均为 Frobenius 范数。依据 Lu 等（2012）\cite{ref13}，其他正则项如 $\ell_1$ 范数或迹（核）范数也是保持利于聚类性能的全局结构的好选择。
+\end{remark}
+
+\subsection{优化}
+由式\eqref{eq:c2}可见，为在统一框架中学到有意义的亲和矩阵，所提目标包含若干矩阵分解项、正则项与约束，显然关于所有变量并不联合凸。我们改用增广拉格朗日乘子法（ALM）结合交替方向最小化策略（Lin 等 2011\cite{ref11}），每次更新一个变量。
+
+然而，$P_c$、$\hat{P}^{(1)}$ 与 $\hat{P}^{(2)}$ 难以直接优化，原因有二：（1）拉普拉斯图 $L_A$ 是度量所有样本点间亲和度的图，必须作为整体更新；（2）无法将 $P_c$、$\hat{P}^{(1)}$、$\hat{P}^{(2)}$ 直接合并为 $P$ 优化，因为 $\hat{P}^{(1)}$ 与 $\hat{P}^{(2)}$ 不共享同一基，甚至两个模态的输入数据规模也不同（模态 1 为 $[X_c^{(1)};\hat{X}^{(1)}]\in\mathbb{R}^{(c+m)\times d_1}$，模态 2 为 $[X_c^{(2)};\hat{X}^{(2)}]\in\mathbb{R}^{(c+n)\times d_2}$）。这一困境使得 $P_c$、$\hat{P}^{(1)}$、$\hat{P}^{(2)}$ 既无法各自独立优化，也无法合为 $P$ 一并优化。为解决该难题，我们分别为其引入三个辅助变量 $Q_c\in\mathbb{R}^{c\times k}$、$\hat{Q}^{(1)}\in\mathbb{R}^{m\times k}$、$\hat{Q}^{(2)}\in\mathbb{R}^{n\times k}$。这样，借助桥梁 $P_c=Q_c$、$\hat{P}^{(1)}=\hat{Q}^{(1)}$、$\hat{P}^{(2)}=\hat{Q}^{(2)}$，可分别更新亲和矩阵 $A$（拉普拉斯 $L_A$）与矩阵分解部分。
+
+相应地，带三个辅助变量的式\eqref{eq:c2}增广拉格朗日函数为：
+\begin{equation}\label{eq:c5}
+\fitmath{\begin{aligned}
+\mathcal{L}=\quad&
+\left\|\begin{bmatrix}X_c^{(1)}\\ \hat{X}^{(1)}\end{bmatrix}-\begin{bmatrix}P_c\\ \hat{P}^{(1)}\end{bmatrix}U^{(1)}\right\|_2^2
++\left\|\begin{bmatrix}X_c^{(2)}\\ \hat{X}^{(2)}\end{bmatrix}-\begin{bmatrix}P_c\\ \hat{P}^{(2)}\end{bmatrix}U^{(2)}\right\|_2^2\\
+&+\lambda\left(\|U^{(1)}\|_2^2+\|U^{(2)}\|_2^2\right)+\beta\,\mathrm{tr}(Q^TL_AQ)+\gamma\|A\|_2^2\\
+&+\langle Y,P-Q\rangle+\frac{\mu}{2}\|P-Q\|_2^2,
+\end{aligned}}
+\end{equation}
+其中 $Y=[Y_c;\hat{Y}^{(1)};\hat{Y}^{(2)}]$ 为拉格朗日乘子，$\mu>0$ 为惩罚参数。具体而言，在第 $\tau+1$ 次迭代中按如下方式更新 $P,Q,U^{(1)},U^{(2)},A$：
+
+\textbf{1）更新 $U^{(1)}$ 与 $U^{(2)}$。}固定 $P,Q,A$ 后关于 $U^{(\tau+1),(1)}$ 的拉格朗日函数为
+\begin{equation}\label{eq:c6}
+\mathcal{C}(U^{(1)})=\|X_c^{(1)}-P_cU^{(1)}\|_2^2+\lambda\|U^{(1)}\|_2^2,
+\end{equation}
+这是带正则化的标准最小二乘问题，其解为
+\begin{equation}\label{eq:c7}
+U^{(\tau+1),(1)}=\left(P_c^{(\tau)T}P_c^{(\tau)}+\lambda I_k\right)^{-1}P_c^{(\tau)T}X_c^{(1)}.
+\end{equation}
+这里 $I_k$ 为 $k$ 维单位阵。类似地，更新 $U^{(\tau+1),(2)}$ 的函数为 $U^{(\tau+1),(2)}=\big(P_c^{(\tau)T}P_c^{(\tau)}+\lambda I_k\big)^{-1}P_c^{(\tau)T}X_c^{(2)}$，即
+\begin{equation}\label{eq:c8}
+U^{(\tau+1),(2)}=\left(P_c^{(\tau)T}P_c^{(\tau)}+\lambda I_k\right)^{-1}P_c^{(\tau)T}X_c^{(2)}.
+\end{equation}
+
+\textbf{2）更新 $P$。}该部分包含三个子问题，即更新 $P_c^{(\tau+1)}$、$\hat{P}^{(\tau+1),(1)}$ 与 $\hat{P}^{(\tau+1),(2)}$。对 $P_c^{(\tau+1)}$，固定其他变量后的拉格朗日函数为
+\begin{equation}\label{eq:c9}
+\fitrow{\mathcal{C}(P_c)=&\ \|X_c^{(1)}-P_cU^{(1)}\|_2^2+\|X_c^{(2)}-P_cU^{(2)}\|_2^2\\
+&+\langle Y_c,P_c-Q_c\rangle+\frac{\mu}{2}\|P_c-Q_c\|_2^2.}
+\end{equation}
+借助 KKT 条件 $\partial(\mathcal{C}(P_c))/\partial(P_c)=0$，得 $P_c^{(\tau+1)}$ 的求解器：
+\begin{equation}\label{eq:c10}
+\fitmath{P_c^{(\tau+1)}=\left(2X_c^{(1)}U^{(\tau+1),(1)T}+2X_c^{(2)}U^{(\tau+1),(2)T}-Y_c^{(\tau)}+\mu Q_c^{(\tau)}\right)R^{(\tau+1),-1},}
+\end{equation}
+其中 $R^{(\tau+1)}=2U^{(\tau+1),(1)}U^{(\tau+1),(1)T}+2U^{(\tau+1),(2)}U^{(\tau+1),(2)T}+\mu I_k$。类似地，$\hat{P}^{(\tau+1),(1)}$ 的解为
+\begin{equation}\label{eq:c11}
+\fitmath{\hat{P}^{(\tau+1),(1)}=\left(2\hat{X}^{(1)}U^{(\tau+1),(1)T}-\hat{Y}^{(1)(\tau)}+\mu\hat{Q}^{(1)(\tau)}\right)\left(2U^{(\tau+1),(1)}U^{(\tau+1),(1)T}+\mu I_k\right)^{-1},}
+\end{equation}
+$\hat{P}^{(\tau+1),(2)}$ 的解为
+\begin{equation}\label{eq:c12}
+\fitmath{\hat{P}^{(\tau+1),(2)}=\left(2\hat{X}^{(2)}U^{(\tau+1),(2)T}-\hat{Y}^{(2)(\tau)}+\mu\hat{Q}^{(2)(\tau)}\right)\left(2U^{(\tau+1),(2)}U^{(\tau+1),(2)T}+\mu I_k\right)^{-1}.}
+\end{equation}
+
+\textbf{3）更新 $Q$。}回顾引入辅助 $Q=[Q_c;\hat{Q}^{(1)};\hat{Q}^{(2)}]$ 的动机，是桥接不同模态下全部数据样本的全局表示。因此我们整体更新 $Q^{(\tau+1)}$，而非分别更新 $Q_c^{(\tau+1)}$、$\hat{Q}^{(1)(\tau+1)}$ 与 $\hat{Q}^{(2)(\tau+1)}$，其拉格朗日函数为
+\begin{equation}\label{eq:c13}
+\mathcal{C}(Q)=\beta\,\mathrm{tr}(Q^TL_AQ)+\langle Y,P-Q\rangle+\frac{\mu}{2}\|P-Q\|_2^2.
+\end{equation}
+相应地，由 KKT 条件得 $Q^{(\tau+1)}$ 的求解器：
+\begin{equation}\label{eq:c14}
+\fitmath{Q^{(\tau+1)}=\left(\beta\left(L_A^{(\tau)T}+L_A^{(\tau)}\right)+\mu I_N\right)^{-1}\left(Y^{(\tau)}+\mu P^{(\tau+1)}\right)}
+\end{equation}
+其中 $I_N$ 为 $N$ 维单位阵。
+
+\textbf{4）更新 $A$（$L_A$）。}固定其他变量后，关于图 $A$ 的问题为
+\begin{equation}\label{eq:c15}
+\fitmath{\min_A\ \beta\,\mathrm{tr}(Q^TL_AQ)+\gamma\|A\|_2^2,\quad \mathrm{s.t.}\ \forall i:\ A_i^T\mathbf{1}=1,\ A_i\ge 0.}
+\end{equation}
+如注 2 所述，$A$ 具有概率解释，每个元素视为两个数据样本间的相似概率。因此按样本索引 $i$ 将问题\eqref{eq:c15}分解为一系列子问题 $A_i^{(\tau+1)}$：
+\begin{equation}\label{eq:c16}
+\fitmath{A_i^{(\tau+1)}=\arg\min_{\alpha\ \mid\ \alpha^T\mathbf{1}=1,\ \alpha\ge 0}\left\|\alpha+S_i^{(\tau+1)}\right\|_2^2}
+\end{equation}
+其中 $S_i^{(\tau+1)}$ 为列向量，其第 $j$ 个元素定义为 $S_{ij}^{(\tau+1)}=\frac{\beta}{4\gamma}\|Q_i^{(\tau+1)}-Q_j^{(\tau+1)}\|_2^2$。详细推导见 Guo（2015）\cite{ref8}。
+
+综上，完整算法在 ALM 中按如下方式初始化变量与参数（迭代 $\#0$，记作“$*^{(0)}$”）：惩罚参数 $\mu^{(0)}=10^{-3}$，$\rho=1.1$，最大惩罚参数 $\mu_{\max}=10^6$，停止阈值 $\epsilon=10^{-6}$，$P^{(0)}=Q^{(0)}=Y^{(0)}=0\in\mathbb{R}^{N\times k}$，$P_c^{(0)}=Q_c^{(0)}=Y_c^{(0)}=\hat{P}^{(1)(0)}=\hat{Q}^{(1)(0)}=\hat{Y}^{(1)(0)}=0\in\mathbb{R}^{c\times k}$，$\hat{P}^{(2)(0)}=\hat{Q}^{(2)(0)}=\hat{Y}^{(2)(0)}=0\in\mathbb{R}^{n\times k}$，$U^{(1)(0)}=0\in\mathbb{R}^{k\times d_1}$，$U^{(2)(0)}=0\in\mathbb{R}^{k\times d_2}$，$A^{(0)}=L_A^{(0)}=0\in\mathbb{R}^{N\times N}$。随后按上述方式逐变量更新直至收敛。
+
+\subsection{复杂度分析}
+注意在不同部分样本比例下，$\hat{X}^{(1,2)}$、$\hat{X}^{(1)}$、$\hat{X}^{(2)}$ 的维数不同，即 $c,m,n$ 变化。为简化起见，考虑不存在不完整数据的极端情形，即完备（传统）多视图聚类情形，且各模态特征维数均为 $d$。
+
+算法中最耗时的部分为更新 $U^{(1)}$、$U^{(2)}$、$P$、$Q$、$A$ 时的矩阵乘法与求逆运算。每次迭代中，式\eqref{eq:c7}、\eqref{eq:c8}、\eqref{eq:c10}、\eqref{eq:c11}、\eqref{eq:c12}的求逆因矩阵规模为 $k\times k$ 而耗时 $O(k^3)$；而式\eqref{eq:c14}中图的求逆耗时 $O(N^3)$。通常 $k\ll N$，故求逆运算的渐近上界可写为 $O(N^3)$。更新 $U^{(1)}$、$U^{(2)}$、$P$、$Q$ 时乘法运算耗时 $O(dkN)$，更新 $A$ 耗时 $O(N^3)$。但需注意每次迭代中 $O(N^3)$ 量级的操作仅 2 次，主要计算为 $O(dkN)$ 阶。设 $M$ 为耗时 $O(dkN)$ 的操作次数，$L$ 为迭代次数，则总时间复杂度为 $O(MLdkN+2LN^3)$。
+
+\section{实验}
+\begin{itemize}
+\item \textbf{合成数据}由两个模态构成。先选定每个样本所属簇 $c_i$，再从两分量高斯混合模型分别生成两个模态 $\mathbf{x}_i^{(1)}$ 与 $\mathbf{x}_i^{(2)}$，组合为样本 $(\mathbf{x}_i^{(1)},\mathbf{x}_i^{(2)},c_i)$。每个模态各采样 100 个点。模态 1 的簇均值为 $\mu_1^{(1)}=(1\ 1)$、$\mu_2^{(1)}=(3\ 4)$，模态 2 的簇均值为 $\mu_1^{(2)}=(1\ 2)$、$\mu_2^{(2)}=(2\ 2)$；协方差为 $\Sigma_1^{(1)}=\begin{pmatrix}0.5&1.5\\1.5&0.5\end{pmatrix}$，$\Sigma_2^{(1)}=\begin{pmatrix}0.2&0.2\\0.6&0.3\end{pmatrix}$，$\Sigma_1^{(2)}=\begin{pmatrix}0&0.01\\0.01&0\end{pmatrix}$，$\Sigma_2^{(2)}=\begin{pmatrix}0.1&0.1\\0.5&0.6\end{pmatrix}$。
+\item \textbf{真实世界视觉数据}：（a）MSR Action Pairs 数据集（Oreifej 和 Liu 2013\cite{ref14}）为 RGB-D 动作数据集，包含 10 位受试者执行的 12 类活动，每位受试者每个模态提供 360 段视频。（b）MSR Daily Activity 数据集（Wang 等 2012\cite{ref17}）包含 10 位受试者执行的 16 类活动，每位受试者将每个动作重复两次，为 RGB 与深度通道各提供 320 段视频。对上述两个 RGB-D 视频序列，将每个视频片段在时间上归一化为 10 帧、空间分辨率 $120\times160$，从深度与 RGB 视频中提取方向梯度直方图特征，patch 大小为 $8\times8$，即每个视频共提取 3000 个 patch，特征维数为 31。（c）BUAA NirVis（Huang 等 2012\cite{ref9}）包含视觉光谱（VIS）与近红外（NIR）两类数据，取前 10 位受试者的 180 幅图像；为加速计算，将图像缩放至 $10\times10$ 并向量化。（d）UCI 手写数字\footnote{http://archive.ics.uci.edu/ml/datasets.html}为 0–9 手写数字数据，含 2000 个样本，模态 1 为 76 个傅里叶系数，模态 2 为 $2\times3$ 窗口的 240 个像素均值。
+\end{itemize}
+
+对比基线如下：（1）\textbf{BSV（Best Single View）}：由于每个模态均存在缺失样本，无法直接对各模态数据运行 $k$ 均值。遵循 Shao 等（2015）\cite{ref15}，先用各模态平均特征填补所有缺失数据，再分别在各模态上聚类并报告最好结果。（2）\textbf{Concat}：特征拼接是处理多模态数据的直接方式，作为第二个基线；与 BSV 相同，先用平均特征填补缺失，再将所有模态特征拼接为一个。（3）\textbf{MultiNMF}：多视图 NMF（Liu 等 2013\cite{ref12}）基于联合 NMF 寻找公共潜在子空间，可近似视为 PVC 的完备视图情形；对合成数据，因少数点含负值，作为预处理将输入数据化为非负以运行代码。（4）\textbf{PVC}：部分多视图聚类（Li 等 2014\cite{ref10}）是处理不完整多模态数据的最新工作之一，可视为本文模型去掉完全图拉普拉斯后的情形。正则参数 $\lambda$ 从网格 $\{1\mathrm{e}{-4},1\mathrm{e}{-3},1\mathrm{e}{-2},1\mathrm{e}{-1},1\mathrm{e}0,1\mathrm{e}1,1\mathrm{e}2\}$ 中选取，包含原文默认使用的 $1\mathrm{e}{-2}$。
+
+评价指标遵循 Li 等（2014）\cite{ref10}，采用归一化互信息（NMI），并同时报告聚类精度（Precision）以给出更全面的视角。与 Li 等（2014）\cite{ref10}相同，所有方法在不同部分/不完整样本比例（PER）下测试，PER 从 0.1 变化至 0.9，间隔 0.2。
+
+\subsection{实验结果}
+对每个数据集，从每个模态随机抽取样本作为缺失样本。注意本文方法不仅学习更好的低维表示，还迭代学习样本间的相似度矩阵，这自然带来两种聚类机会：在潜在表示 $P$ 上运行 $k$ 均值，或在学到的亲和图 $A$ 上运行谱聚类。为公平比较，报告的是 $P$ 上的 $k$ 均值结果。每次实验重复 10 次取平均，因观测到标准差通常很小，此处略去。
+
+表\ref{tab:t1}、表\ref{tab:t2}、表\ref{tab:t3}与图\ref{fig:f2}报告了不同 PER 设置下合成、视频与图像数据集上的 NMI 与 Precision 值（三张表采用从原 PDF 精确裁切的原表图像，未转录未核实单元格）。
+
+\begin{table*}[!t]
+\centering
+\includegraphics[width=0.95\linewidth]{../note_images/original-table-1.png}
+\caption{不同 PER 设置下合成数据上的 NMI/Precision 结果（原表图像）。}
+\label{tab:t1}
+\end{table*}
+
+\begin{table*}[!t]
+\centering
+\includegraphics[width=0.95\linewidth]{../note_images/original-table-2.png}
+\caption{不同 PER 设置下 MSR Action Pairs 数据集上的 NMI/Precision 结果（原表图像）。}
+\label{tab:t2}
+\end{table*}
+
+\begin{table*}[!t]
+\centering
+\includegraphics[width=0.95\linewidth]{../note_images/original-table-3.png}
+\caption{不同 PER 设置下 MSR Daily Activity 数据集上的 NMI/Precision 结果（原表图像）。}
+\label{tab:t3}
+\end{table*}
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.95\linewidth]{fig2.png}
+\caption{（a）BUAA-NirVis 数据集与（b）UCI 手写数字数据集上的 NMI/Precision 结果（原图，坐标轴与图例为英文）。}
+\label{fig:f2}
+\end{figure*}
+
+由这些表格与柱状图可得如下观察与讨论：
+\begin{itemize}
+\item 所提方法在几乎所有设置下均优于其他基线；尤其在颇具挑战性的合成数据上，NMI 性能提升了约 31.83\%。
+\item 随着缺失模态样本增多（PER 增大），所有方法的性能均下降。
+\item 缺失模态样本越多，本方法相较于当前最优基线的提升越大。具体而言，在五个真实世界视频/图像数据集上，NMI 提升从 PER=0.1 时的 4.58\% 增至 PER=0.9 时的 10.34\%。
+\item 对真实世界数据，随着 PER 增大，性能下降幅度小于合成数据。
+\end{itemize}
+
+\textbf{讨论：}第一条观察从实验上证明了所提完全图拉普拉斯项在合成与视频/图像多模态数据上均起作用，尤其在模态数据大面积缺失时。注意对矩阵分解部分，我们仅采用基矩阵上带 Frobenius 范数正则化的最简单方式；即便如此，借助完全图拉普拉斯项仍优于竞争者。若采用更好的矩阵分解技术，例如 Li 等（2014）\cite{ref10}的 NMF 或 Shao 等（2015）\cite{ref15}的加权 NMF，相信能取得更优性能。
+
+毫无疑问，共享样本越少问题越具挑战性。但人们可能会好奇为何本方法在合成数据上提升如此显著。可能的原因在于：相较于模态 1 数据，模态 2 数据更难分离；当模态 1 中的点缺失时，现有方法仅凭模态 2 数据即使在潜在空间中也难以取得好效果。而得益于在所有数据点上构建的亲和图，来自不同簇的数据点在全局约束影响下被迭代地拉向其对应簇中心。这启示我们：在真实世界多模态视觉数据中，若某一模态数据表现较差（例如人在视觉上融入背景），所提完全图拉普拉斯项能够从其他判别性模态数据（如人与背景之间判别性的深度信息）中加以补偿。
+
+人们可能还想知道为何本方法在数据严重不完整时有可观提升。我们认为，随着 PER 增大，当前最优方法 PVC 急剧退化，因为公共投影 $P_c$ 越来越难以仅由更少的共享多模态数据准确估计；而所提完全图拉普拉斯通过考虑潜在空间中不完整多模态数据的全局结构弥补了这一偏差，进而得到鲁棒的分群结构。
+
+\subsection{收敛性研究}
+为展示收敛性质，在合成数据上进行实验，PER 设为 0.3，参数 $\{\lambda,\beta,\gamma\}$ 设为 $\{1\mathrm{e}{-2},1\mathrm{e}2,1\mathrm{e}2\}$。每次迭代计算停止准则的相对误差 $\|P^\tau-Q^\tau\|_1$。图\ref{fig:f3}(a)中红色曲线绘出本模型的收敛曲线：可见在最初几次迭代的起伏之后，相对误差稳步下降，约在第 40 次迭代收敛。各次迭代的 NMI 值以黑色绘出，可见收敛前经历了三个阶段：第一阶段（第 1 至 4 次）NMI 急剧上升；第二阶段（第 5 至 40 次）NMI 在一定范围内波动但总体上升；最后阶段（第 41 次起）NMI 在收敛点达到最优。
+
+\subsection{参数研究}
+本方法有三个主要参数 $\lambda$、$\beta$ 与 $\gamma$。与收敛性研究相同，在 PER=0.3 的合成数据上进行参数分析实验。图\ref{fig:f3}(b)给出在两种设置（$[\beta=1\mathrm{e}2,\gamma=1\mathrm{e}0]$ 与 $[\beta=1\mathrm{e}2,\gamma=1\mathrm{e}2]$）下 NMI 随 $\lambda$ 的变化，$\lambda$ 在网格 $\{1\mathrm{e}{-3},1\mathrm{e}{-2},1\mathrm{e}{-1},1\mathrm{e}0,1\mathrm{e}1,1\mathrm{e}2,1\mathrm{e}3\}$ 中选取。可见 $\lambda\in[1\mathrm{e}{-3},1\mathrm{e}{-1}]$ 时方法性能相对较好，$\lambda$ 更大时性能下降。
+
+图\ref{fig:f3}(c,d)用于检验本模型对图拉普拉斯项权衡参数 $\beta$ 与 $\gamma$ 的鲁棒性。可见在不同设置下，$\beta\in\{1\mathrm{e}{-1},1\mathrm{e}0,1\mathrm{e}1\}$ 且 $\gamma=1\mathrm{e}2$ 时取得较好的 NMI。
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\linewidth]{fig3.png}
+\caption{合成数据上的收敛性与参数研究。(a) 为相对误差与 NMI 随迭代次数的变化；(b--d) 分别为 NMI 关于参数 $\lambda$、$\beta$、$\gamma$ 的变化，每组参数分析运行两种不同设置（红色圆圈与黑色叉号）。（原图内文字为英文。）}
+\label{fig:f3}
+\end{figure}
+
+\section{结论}
+本文提出一种处理不完整多模态视觉数据分组问题的方法，通过一种新颖的图拉普拉斯项考虑了紧致的全局结构。该做法在缺失样本数据的不同模态之间建立了连接。在合成数据与四个真实世界多模态视觉数据集上相较于若干基线的优异实验结果，验证了所提方法的有效性。
+
+\section*{致谢}
+本研究部分受 NSF CNS 资助项目 1314484、ONR 资助项目 N00014-12-1-1028、ONR 青年研究者奖 N00014-14-1-0484 以及美国陆军研究办公室青年研究者奖 W911NF-14-1-0218 支持。
+
+\begin{thebibliography}{99}
+\bibitem{ref1} Bickel, S., and Scheffer, T. 2004. Multi-view clustering. In IEEE International Conference on Data Mining (ICDM).
+\bibitem{ref2} Blaschko, M.B., and Lampert, C.H. 2008. Correlational spectral clustering. In IEEE Conference on Computer Vision and Pattern Recognition (CVPR).
+\bibitem{ref3} Cai, X.; Nie, F.; and Huang, H. 2013. Multi-view k-means clustering on big data. In International Joint Conference on Artificial Intelligence (IJCAI).
+\bibitem{ref4} Cao, X.; Zhang, C.; Fu, H.; Liu, S.; and Zhang, H. 2015. Diversity-induced multi-view subspace clustering. In IEEE Conference on Computer Vision and Pattern Recognition (CVPR), 586--594.
+\bibitem{ref5} Chaudhuri, K.; Kakade, S.M.; Livescu, K.; and Sridharan, K. 2009. Multi-view clustering via canonical correlation analysis. In International Conference on Machine Learning (ICML), 129--136.
+\bibitem{ref6} Ding, Z., and Fu, Y. 2014. Low-rank common subspace for multi-view learning. In 2014 IEEE International Conference on Data Mining (ICDM), 110--119. IEEE.
+\bibitem{ref7} Fred, A.L., and Jain, A.K. 2005. Combining multiple clusterings using evidence accumulation. IEEE Transactions on Pattern Analysis and Machine Intelligence (TPAMI) 27(6):835--850.
+\bibitem{ref8} Guo, X. 2015. Robust subspace segmentation by simultaneously learning data representations and their affinity matrix. In Proceedings of the Twenty-Fourth International Joint Conference on Artificial Intelligence (IJCAI), 3547--3553.
+\bibitem{ref9} Huang, D.; Sun, J.; and Wang, Y. 2012. The BUAA-VisNir face database instructions. IRIP-TR-12-FR-001.
+\bibitem{ref10} Li, S.-Y.; Jiang, Y.; and Zhou, Z.-H. 2014. Partial multi-view clustering. In AAAI Conference on Artificial Intelligence (AAAI), 1968--1974.
+\bibitem{ref11} Lin, Z.; Liu, R.; and Su, Z. 2011. Linearized alternating direction method with adaptive penalty for low-rank representation. In Neural Information Processing Systems (NIPS), 612--620.
+\bibitem{ref12} Liu, J.; Wang, C.; Gao, J.; and Han, J. 2013. Multi-view clustering via joint nonnegative matrix factorization. In SIAM International Conference on Data Mining (SDM), 252--260.
+\bibitem{ref13} Lu, C.-Y.; Min, H.; Zhao, Z.-Q.; Zhu, L.; Huang, D.-S.; and Yan, S. 2012. Robust and efficient subspace segmentation via least squares regression. In European Conference on Computer Vision (ECCV), 347--360.
+\bibitem{ref14} Oreifej, O., and Liu, Z. 2013. HON4D: Histogram of oriented 4D normals for activity recognition from depth sequences. In IEEE Conference on Computer Vision and Pattern Recognition (CVPR), 716--723.
+\bibitem{ref15} Shao, W.; He, L.; and Yu, P.S. 2015. Multiple incomplete views clustering via weighted nonnegative matrix factorization with $\ell_{2,1}$ regularization. In Machine Learning and Knowledge Discovery in Databases - European Conference, ECML PKDD, 318--334.
+\bibitem{ref16} Singh, A.P., and Gordon, G.J. 2008. Relational learning via collective matrix factorization. In ACM SIGKDD International Conference on Knowledge Discovery and Data Mining (KDD), 650--658.
+\bibitem{ref17} Wang, J.; Liu, Z.; Wu, Y.; and Yuan, J. 2012. Mining actionlet ensemble for action recognition with depth cameras. In IEEE Conference on Computer Vision and Pattern Recognition (CVPR), 1290--1297.
+\bibitem{ref18} Zhang, C.; Fu, H.; Liu, S.; Liu, G.; and Cao, X. 2015. Low-rank tensor constrained multiview subspace clustering. In 2015 IEEE International Conference on Computer Vision (ICCV), 1582--1590.
+\bibitem{ref19} Zhao, H., and Fu, Y. 2015. Dual-regularized multi-view outlier detection. In Proceedings of the Twenty-Fourth International Joint Conference on Artificial Intelligence (IJCAI), 4077--4083.
+\end{thebibliography}
+
+\end{document}

@@ -1,0 +1,1038 @@
+
+========== PAGE 1 ==========
+基于扩散模型的缺失视图生成及其在不完整多视图聚类中
+的应用
+Jie Wen1, Shijie Deng1, Waikeung Wong∗23, Guoqing Chao4,
+Chao Huang5, Lunke Fei6, Yong Xu1
+摘要 事件分类中，则同时考虑音频与时间信息（Liuet
+al., 2023b）。类似地，多视图数据在聚类任务中往
+作为聚类的一个分支，多视图聚类近年来受 往能带来更好的结果（Wang et al., 2023; Kang
+到了广泛关注。在实际应用中，一个常见现象是：et al., 2021; Zhu et al., 2020; Zhou et al., 2020;
+所采集的多视图数据中，某些样本的部分视图可 Liu et al., 2023a; Ren et al., 2020）。
+能缺失，这给多视图学习模型的设计以及互补信
+聚类是无监督学习中的一类经典问题（Liu
+息与一致信息的挖掘带来了严峻挑战。目前，大多
+et al., 2023c）。以往关于多视图聚类的研究工
+数不完整多视图聚类方法只关注对可用视图信息
+作，大多基于” 数据点的所有视图都被完整采集”
+的利用，而很少有工作研究不完整多视图学习中
+这一假设，关注如何挖掘多视图数据的互补信息
+的缺失视图恢复。为此，我们提出了一种新颖的
+与一致信息（Du et al., 2023; Ren & Sun, 2020;
+基于扩散模型的缺失视图生成（Diffusion-based
+Yang et al., 2023; Zhou & Du, 2023; Liang et al.,
+Missing-view Generation, DMVG）网络。此外，
+2020）。这些方法通常忽略视图缺失的情形，因而
+针对缺失率较高的场景，我们进一步提出了一种
+无法应用于不完整多视图聚类任务。考虑到视图
+不完整多视图数据增强策略，以提升缺失视图的
+缺失在实际应用中的普遍性（Wen et al., 2023b），
+恢复质量。大量实验结果表明，所提出的 DMVG
+本文研究不完整多视图聚类（incomplete multi-
+不仅能够准确预测缺失视图，而且与若干先进的
+view clustering, IMVC）。针对 IMVC，研究者也
+不完整多视图聚类方法相比，还能进一步提升后
+设计了多种方法（Zhang et al., 2021; Liu et al.,
+续聚类性能。
+2021; Li et al., 2022b; Zhang et al., 2024; Wang
+关键词：多视图聚类；不完整多视图学习；缺失
+et al., 2021）。一般而言，随着缺失视图率的升高
+视图生成；扩散模型；数据增强。
+或配对视图率的降低，几乎所有 IMVC 方法的聚
+类性能都会下降，有些甚至急剧下降。
+1 引言 基于” 先恢复缺失视图、再进行聚类有可能
+提升聚类性能并降低对缺失视图率的敏感性” 这
+近年来，多视图数据从不同视角刻画同一对 一思想，研究者提出了若干生成式 IMVC 方法，
+象，在机器学习与数据挖掘中发挥着重要作用 如 AIMC（Xu et al., 2021）、GP-MVC（Wang et
+（Wang et al., 2022; Wen et al., 2023a; Zhou et al., 2021）、COMPLETER（Lin et al., 2021）和
+al., 2023; Renetal., 2021）。例如，在人脸识别中，DCP（Lin et al., 2023）。然而，这些方法将缺失
+研究者设计了更为鲁棒的识别系统，它基于由不 视图恢复与聚类集成到单一框架中，可能导致更
+同传感器采集的多模态人脸图像，如可见光相机 大的不确定性，甚至在两项任务上都得到很差的
+与红外相机（Kortli et al., 2020）。在社交媒体分 结果。更好的做法是将不完整多视图学习分解为
+析中，已有研究表明，将文本、图像与用户行为 两个相互独立的子任务：缺失视图生成与多视图
+数据相结合，能够使模型更好地理解用户交互与 学习（multi-view learning, MVL）。这使得任意
+社会趋势（Chandrasekaranetal., 2021）。在声学 缺失视图生成方法都能很方便地与任意 MVL 方
+1
+========== PAGE 2 ==========
+2 预备知识 2
+法相结合。在已有工作中，两项具有代表性的缺 给定一个样本 x(0) ∼q(x)，逐步加噪如下：
+失视图生成研究是 VIGAN（Shang et al., 2017） √ √
+x(t) = α x(t−1)+ 1−α ε
+和CRA（Tranetal.,2017）。VIGAN只能对双视 t t
+(1)
+图数据执行互相生成，且模型由多个子网络构成、
+其中 t 表示加噪的步数，x(t) 表示加噪 t 次之后
+相对复杂，训练困难且容易模型坍塌。CRA 由
+的结果，ε∼N(0,1) 是来自标准高斯分布的随机
+多个重复的残差自编码器（residual autoencoder,
+噪声，α 控制第 t 步所加噪声的幅度。
+RA）构成，虽然在恢复缺失视图方面表现出灵活 t
+从 x(0) 到 x(t) 的加噪过程可由如下等价过
+性，但其训练过程复杂且不稳定。
+程有效实现：
+为解决上述问题，我们提出了一种新的基于
+√ √
+扩散模型的缺失视图生成（DMVG）网络。作为 x(t) = α¯ x(0)+ 1−α¯ ε
+t t
+一种无监督学习方法，DMVG 旨在学习视图之
+(2)
+Q
+间的内在联系，并利用这些联系从可用视图生成 其中 α¯ = t α 。带噪数据 x(t) 的后验分布遵
+t i=1 i
+缺失视图。随后，对于不完整多视图聚类任务，
+循如下公式（3）与（4）：
+我们可以在填补后的数据上执行已有的 MVC 方
+(cid:0) √ (cid:1)
+法。具体而言，DMVG 将待生成的视图视为目 p(x(t) |x(t−1))=N x(t); α
+t
+x(t−1),(1−α
+t
+)I
+标视图，其他视图视为条件视图；它逐步向目标 (3)
+(cid:0) √ (cid:1)
+视图加噪，一旦噪声足够大，目标视图即被编码 p(x(t) |x(0))=N x(t); α¯ x(0),(1−α¯ )I
+t t
+为标准高斯噪声；进一步地，通过利用来自条件 (4)
+视图的信息，模型从带噪的目标视图逐步恢复原 若 t → +∞，则 α¯ → 0，即 p(x(t) | x(0)) ∼
+t
+始数据。在本文中，为提升模型在高缺失率下的 N(0,1)。因此，逆向过程即从 x(T) ∼N(0,1) 逐
+恢复质量，我们设计了一种数据增强方法，称为 步去噪回到 x(0)。DDPM 表明，去噪过程同样服
+DA-DMVG。在缺失视图生成与后续 MVC 上的 从高斯分布，形式如下：
+实验表明，DMVG不仅在恢复缺失视图方面表现 (cid:0) (cid:1)
+p(x(t−1) |x(t))=N x(t−1);µ (x(t),t),σ2I
+优异，而且还能提升后续 MVC 的性能。本文主 t t
+(5)
+要贡献总结如下：
+其中 µ 与 σ 分别为该高斯分布的均值与标准
+（1）提出了一种新颖的基于扩散模型的缺失 t t
+差，如公式（6）与（7）所示：
+视图生成方法 DMVG。这是首个将扩散模型应
+(cid:18) (cid:19)
+1 1−α
+用于缺失视图生成任务的工作。与大多数只能对 µ (x(t),t)= √ x(t)− √ t ε (x(t),t)
+t α 1−α¯ θ
+双视图实现互相生成的模型不同，DMVG充分利 t t
+(6)
+r
+用所有可用视图的信息来指导缺失视图的生成。 1−α¯ √
+σ = t−1 1−α
+（2）针对缺失视图率较高的不完整多视图数 t 1−α¯ t
+t
+(7)
+据，提出了一种多视图数据增强方法。该方法能
+其中 ε 表示噪声预测模型，用于预测此前加入
+够增强 DMVG 学习条件视图与目标视图之间潜 θ
+的噪声 ε，θ 表示模型参数。ε 的损失函数是预
+在联系的能力，从而改善缺失视图的预测效果，尤 θ
+测噪声与所加噪声之间的均方误差，如公式（8）
+其适用于缺失视图率较高的情形。
+所示：
+2 预备知识 L=∥ε−ε (x(t),t)∥2
+θ F
+(8)
+2.1 扩散模型 因此，去噪过程通过从分布（5）中采样来实现，
+如下：
+扩散模型——去噪扩散概率模型（Denoising
+Diffusion Probabilistic Model, DDPM）（Ho et x(t−1) =µ (x(t),t)+σ ε
+t t
+al., 2020）——被定义为一系列加噪与去噪过程。 (9)
+========== PAGE 3 ==========
+3 基于扩散模型的缺失视图生成 3
+2.2 条件扩散模型 3.1 缺失视图生成的动机
+扩散模型生成随机样本，而缺失视图生成的 设 X = {X(1),X(2),...,X(l)} 表示具有
+目标是：基于可用视图预测缺失视图。这就要求 l 个视图的不完整多视图数据，其中 X(v) =
+所生成的视图应当与该样本的其他可用视图相匹 [x(
+1
+v),x(
+2
+v),...,x(
+n
+v)] ∈ Rdv ×n 表示第 v 个视图中
+配，而不是随机生成一个符合目标视图数据分布 的数据，n 表示样本数，d 表示第 v 个视图的特
+v
+的样本。为实现这一点，应当从条件扩散模型出 征维度。若样本i的第v个视图缺失，则x(v) =∅。
+i
+发（Ho & Salimans, 2021; Dhariwal & Nichol, 这里 ∅ 表示空数据，在训练过程中用一个无意义
+2021）。与扩散模型中 ε 仅与 x(t) 和 t 相关不 的特征编码（如零向量）来填补。缺失视图生成
+θ
+同，在条件扩散模型中，ε 还依赖于条件 c，即 的任务就是预测/恢复数据集中缺失的信息。由
+θ
+ε (x(t),t,c)。 于一个样本的不同视图描述的是同一样本，这些
+θ
+在条件扩散模型中，条件 c 可以采用多种形 视图之间存在一定的联系。一旦模型掌握了不同
+式，如文本、标签、图像及其他特征；它被融入到 视图之间的潜在关联，它就获得了从可用视图生
+模型的每一步中并影响整个生成过程。因此，条 成缺失视图的能力。
+件扩散模型的去噪过程服从如下高斯分布：
+3.2 模型结构与训练损失
+(cid:0) (cid:1)
+p(x(t−1) |x(t),c)=N x(t−1);µ (x(t),t,c),σ2I
+t t
+模型结构。我们的 DMVG 基于 UNet 架构
+(10)
+（Ronneberger et al., 2015），它包含级联的下采
+其中条件 c 用于在去噪过程中调整均值 µ 与标
+t
+样器与上采样器，以及用于高效信息流动的跳跃
+准差 σ ，使生成的数据不仅与去噪步数相关，还
+t
+连接。条件视图数据被拼接在下采样路径的最低
+与条件 c 相关。注意到由于标准差 σ 仅与预定
+t
+层，时间步 t 的嵌入则在下采样与上采样两个阶
+义的加噪方案 α 有关，条件 c 并不会改变去噪过
+段都被集成进来。
+程中的标准差。因此，条件扩散模型去噪过程的
+在我们的工作中，条件扩散模型适用于缺失
+均值 µ 可修改如下：
+t
+视图生成的任务。缺失视图被视为生成目标，其
+(cid:18) (cid:19)
+1 1−α
+µ (x(t),t,c)= √ x(t)− √ t ε (x(t),t,c) 他视图被设置为条件扩散模型的条件。对于包含
+t α 1−α¯ θ
+t t l 个视图的数据集 X，每个样本都可能存在某些
+(11)
+缺失实例。因此，所设计的扩散模型需要针对每
+以同样方式，条件扩散模型的损失函数可修改为：
+个视图分别训练，专门用于生成该视图。例如，如
+L =∥ε−ε (x(t),t,c)∥2 果我们需要预测第 v 个视图，即待生成的目标视
+cond θ F
+(12) 图为 x(v)，则相应的条件视图 c(v) = {x(j)} j̸=v 。
+我们定义用于生成视图 v 的模型记为 ε(v)。设
+θ
+x(v)(t) 为对样本第 v 个视图加噪 t 次的结果，如
+3 基于扩散模型的缺失视图生成
+公式（13）所示：
+√ √
+上一节中我们分析了：在给定条件下，条 x(v)(t) = α¯ x(v)(0)+ 1−α¯ ε
+t t
+件扩散模型更适合用于生成目标缺失视图。因 (13)
+(cid:0) (cid:1)
+此，我们尝试基于条件扩散模型来解决缺失视 在训练过程中，需要样本对 x(v),c(v) 作为
+图生成问题。本节将介绍我们所提出的创新方法 训练数据来监督模型生成真实数据。因此，该方
+——基于扩散模型的缺失视图生成（DMVG），法首先选取所有第 v 个视图不缺失的样本作为训
+并详细说明如何将条件扩散模型应用于预测缺 练数据，使模型能够掌握从条件视图 c(v) 到目标
+失视图。随后，我们将进一步提出一种立足于 视图 x(v) 的内在联系。训练完成后，模型即可预
+DMVG的数据增强方法，称为DA-DMVG（Data- 测第 v 个视图缺失的样本。
+Augmented DMVG），用于高缺失率下的缺失视 由于缺失视图是随机且不可控的，条件视图
+图生成。DMVG 与数据增强的框架如图 1 所示。 集合 c(v) = {x(j)} 本身也可能含有缺失视图。
+j̸=v
+========== PAGE 4 ==========
+3 基于扩散模型的缺失视图生成 4
+本文中，我们根据实际视图缺失情形，为条件c(v) 数据 x(v)(t) 由 UNet 的编码器编码为特征向量
+定义了三种场景：FullCondition（完整条件）、No- z(v)，与编码后的条件 c(v) 拼接，然后由带有跳
+Condition（无条件）与 PartialCondition（部分 跃连接与噪声步的解码器解码。
+条件）。对于上述三种情形，样本的第 v 个视图 训练损失。对应于第 v 个视图的模型 ε(v) 的
+θ
+都应当是可用的，以用于训练第 v 个视图的生成 损失函数 L(v) 设计如下：
+模型。 (cid:13) (cid:13) (cid:0) (cid:1) (cid:13) (cid:13)2
+L(v) =(cid:13)ε−ε(v) x(v)(t),t,c(v) (cid:13)
+FullCondition。存在一些视图被完整观测的 θ
+F
+(14)
+补充样本。在这种情况下，这些样本除目标视图
+v 之外的所有可用视图都被用作条件视图 c(v) 进
+3.3 模型训练与缺失视图生成
+行模型训练。
+NoCondition。对于某些样本，只有目标视图 参照公式 (14) 所示的损失函数，我们将
+v 可用，其他所有视图均缺失。对于这些样本，无 DMVG 的训练过程总结于算法 1 中。从训练过
+法学习从条件视图 c(v) = {x(j)} j̸=v = ∅ 到目标 程可以明显看出，DMVG 的核心思想是：通过公
+视图 x(v) 的映射。然而，Classifier-free Diffusion 式 (13) 向 x(v) 加噪，并基于带噪数据 x(v)(t)、噪
+Guidance（CFG）（Ho & Salimans, 2021）指出，声步 t 与条件信息 c(v) 预测此前加入的噪声。模
+用无条件样本训练扩散模型能够得到更低的损失 型的输出仅仅是一个预测噪声。
+与更好的生成效果，因为无条件训练使模型学习
+Algorithm 1 DMVG 的训练
+数据的基本分布，防止模型仅学习特定条件下的
+分布而产生偏置。这有助于模型更好地理解数据 1: 输入：不完整多视图数据 X ={X(v)}l v=1 ，步
+数 T，加噪方案 {α }T ，无条件训练概率 p。
+的整体结构与特征，提升其泛化性能，从而改善 t t=1
+条件生成任务中的表现。 2: while 未收敛 do
+3: 从 X 中随机采样一批 x。
+PartialCondition。不完整数据的另一种情形
+是：某些不完整样本至少有两个被观测的视图，且 4: 由 x 构造 x(v) 与 c(v) ={x(j)} j̸=v 。
+5: 以概率 p 将 c(v) 置为 ∅。
+包含第 v 个视图。对于缺失视图生成模型的训练
+6: 从 [1,2,...,T] 中采样 t。
+而言，这些样本是最为关键的。受无条件训练的
+7: 从 N(0,1) 中采样 ε。
+启发，我们认为用” 部分条件” 进行训练类似于
+8: 由公式 (13) 计算 x(v)(t)。
+用” 无” 条件进行训练，有助于模型学习部分条
+9: 由公式 (14) 计算 L。
+件下的分布。一方面，这与预测缺失视图的任务
+10: 计算梯度并更新模型权重 θ。
+相匹配；另一方面，它像无条件训练一样提升了
+11: end while
+模型的泛化能力。
+12: 输出：第 v 个视图的噪声预测器 ε(v)。
+为保证泛化能力，模型训练应当覆盖完整、 θ
+无、部分三种条件。事实上，在实际训练过程中无
+为预测缺失视图，需要基于预测噪声对x(v)(t)
+需刻意区分这三种类型（只需将条件视图 c(v) =
+{x(j)} 的缺失部分置为 ∅ 即可）。此外，考虑 逐步去噪。最简单的去噪方法如下：
+j̸=v
+(cid:0) (cid:1)
+到无条件训练作为一种正则化手段可以防止模型
+x(v)(t−1) =µ x(v)(t),t,c(v) +σ ε
+t t
+过度依赖条件，我们还额外地以一定概率 p 将条
+(15)
+件视图 c(v) 置为 ∅ 来训练模型。
+其中 σ 为公式（7）所示的标准差，µ 为如下计
+t t
+基于以上分析，我们设计了具有统一结构
+算的均值：
+的 DMVG 网络，如图 1 中”DMVG–Training”
+(cid:18) (cid:19)
+(cid:0) (cid:1) 1 1−α (cid:0) (cid:1)
+阶段所示，该图以生成样本第 v 个视图为 µ x(v)(t),t,c(v) = √ x(v)(t)−√ t ε(v) x(v)(t),t,c(v)
+t α 1−α¯ θ
+t t
+例。对于对应第 v 个视图的子网络，其输入为 (16)
+x(v)(t)、c(v) = {x(j)} 与 t，输出为预测噪声 为充分利用无条件训练在提升生成质量方面
+j̸=v
+ε(v)(x(v)(t),t,c(v))。模型的主体基于 UNet：带噪 的优势，遵循（Ho & Salimans, 2021），我们进一
+θ
+========== PAGE 5 ==========
+3 基于扩散模型的缺失视图生成 5
+图 1: DMVG 与数据增强方法的框架。在数据预处理阶段，我们最初选取目标视图不缺失的样本作
+为训练数据。随后，这些训练样本按第 3.4 节所述进行增强。在模型训练期间，向目标视图加入随
+机噪声，并将带噪目标视图与所有条件视图一同送入 DMVG 以拟合该噪声。在模型推理阶段，使
+用训练好的模型预测目标视图的缺失样本。详细生成过程见第 3.3 节。
+步引入一种从模型 ε(v) 中采样的方法如下：
+θ
+(cid:0) (cid:1) (cid:0) (cid:1) (cid:0) (cid:1)
+εˆ(v) x(v)(t),t,c(v) =(1+ω)ε(v) x(v)(t),t,c(v) −ωε(v) x(v)(t),t
+θ θ θ
+(17) Algorithm 2 DMVG 的生成
+其 中 ε( θ v)(x(v)(t),t,c(v)) 表 示 条 件 采 样， 1: 输入：第 v 个视图的噪声预测器 ε(v)，条件
+θ
+ε( θ v)(x(v)(t),t) 表示无条件采样，ω ≥ 0 为控制生 视图 c(v) = {x(j)} j̸=v ，步数 T，加噪方案
+成过程在多大程度上遵循无条件采样的超参数。 {α }T ，ω。
+t t=1
+通过调整 ω，可以调节生成结果与条件 c(v) 的匹 2: 从 N(0,1) 中采样 x(v)(T)。
+配程度以及生成质量。在我们的 DMVG 中，取
+3: for t=T to 1 do
+ω =1。 4: 从 N(0,1) 中采样 ε（若 t=1，ε=0）。
+(cid:0) (cid:1) (cid:0) (cid:1)
+因此，DMVG 去噪过程中的 µ 由公 5: 计算 ε(v) x(v)(t),c(v) 与 ε(v) x(v)(t) 。
+t θ θ
+式 (16) 修改为公式 (18)： 6: 由公式 (17) 合成噪声 εˆ(v)。
+θ
+7: 由公式 (18) 计算 µ t 。
+(cid:18) (cid:19)
+µ (cid:0) x(v)(t),t,c(v) (cid:1) = √ 1 x(v)(t)−√ 1−α t εˆ(v) (cid:0) x(v)(t),t,c(v) (cid:1) 8: 由公式（7）计算 σ t 。
+t α t 1−α¯ t θ 9: 由公式 (15) 计算 x(v)(t−1)。
+(18)
+10: end for
+综上，缺失视图生成过程如算法 2 所示。在
+11:
+输出：x(v) =x(v)(0)。
+通过算法 2 生成缺失视图之后，所有常规的多视
+图学习方法与不完整多视图学习方法，都可以在
+由恢复出的缺失视图与原始未缺失视图组成的新
+数据上实施。
+========== PAGE 6 ==========
+4 实验 6
+3.4 不完整多视图数据的数据增强 码器（autoencoder, AE），将数据压缩到 512 维。
+该 AE 的网络结构类似于 UNet，其主要区别在
+对于所提出的方法，缺失视图在训练过程中
+于：没有跳跃连接、没有时间步 t 的嵌入、且没
+被置为 ∅。然而，这种做法引入了新的挑战。当
+有在下采样底部拼接条件视图。Carl（Espinosa-
+我们使用模型生成第 v 个视图时，若缺失率较低，
+Duro et al., 2013）是一个多视图人脸数据集，包
+模型可能会识别出与第 v 个视图强相关的一个或
+含 2460 对图像，每对包括灰度、红外与热成像图
+少数几个视图，并将更多注意力集中于这些视图。
+像。同样地，我们训练了 3 个 AE 以分别获得其
+换言之，生成模型的性能可能高度依赖于这几个
+512 维特征。
+与目标视图强相关的、被过度关注的视图。因此，
+评价指标。对于缺失视图生成实验，遵循VI-
+对于缺失率较高的不完整多视图数据，当这几个
+GAN 与 CRA，我们选取均方根误差（RMSE）、
+与目标视图强相关且被过度关注的视图无法用于
+归一化均方误差（NMSE）与峰值信噪比（PSNR）
+生成其缺失视图时，模型可能难以取得良好结果。
+作为评价指标。对于聚类实验，我们遵循（Wang
+为应对上述挑战，我们进一步提出了一种创
+et al., 2019; Wen et al., 2019）中的流行实验设
+新性的数据增强策略，如图1中”DataAugmenta-
+置，选取准确率（ACC）、归一化互信息（NMI）
+tion” 部分所示，并将采用该策略的 DMVG 称为
+与纯度（PUR）作为评价指标。
+数据增强 DMVG（Data Augmentation DMVG,
+基线方法。对于缺失视图生成实验，我们将所
+DA-DMVG）。该策略的核心在于：从已有样本出
+提出的方法与两种流行的缺失视图生成方法（即
+发，构造具有更高缺失视图率的样本对，作为补
+VIGAN与CRA），以及一种将缺失视图生成与聚
+充训练数据。具体而言，若一个训练样本中有 m
+类相结合的方法DCP进行了比较。对于这些基线
+个可用视图，即条件视图中有 m−1 个可用视图，
+方法，我们力求尽可能接近原文献推荐的参数设
+则我们可以额外创建 2m−1−2 个训练样本。用这
+置。对于聚类实验，我们比较了四种MVC方法与
+些增强后的补充不完整数据训练模型，能够增强
+八种流行的 IMVC 方法。所比较的 MVC 方法包
+其预测缺失视图的能力，尤其是在缺失视图率较
+括：BestSingleView（BSV）（Zhaoetal., 2016）、
+高的情形下。该数据增强方法使模型能够从有限
+Concat（Zhao et al., 2016）、Multi-view Non-
+的条件信息中学习更多知识，确保在不同数据缺
+negativeMatrixFactorization（MultiNMF）（Liu
+失场景下都具有鲁棒的预测性能。该策略不仅增
+et al., 2013）与 Co-regularized Multi-view Spec-
+强了模型鲁棒性，也拓宽了其实际应用范围，尤
+tral Clustering（CCR-MVSC）（Kumar et al.,
+其是在条件信息严重缺乏的场景中。
+2011）。所比较的IMVC方法中，DoublyAligned
+IncompleteMulti-viewClustering（DAIMC）（Hu
+4 实验
+& Chen, 2018）与 One-Pass Incomplete Multi-
+View Clustering（OPIMC）（Hu & Chen, 2019）
+4.1 实验设置
+基于矩阵分解；Eﬀicient and Effective Incom-
+数据集。Caltech7（Lietal., 2022a; 2015）由 plete Multi-View Clustering（EEIMVC）（Liu et
+1474 幅图像组成，包含 7 类物体，每幅图像具有 al., 2019）与 One-Stage Late Fusion Incomplete
+6个特征视图，分别由Gabor、Waveletmoments、 Multi-viewClustering（OSLF-IMVC）（Zhanget
+CENTRIST、方向梯度直方图、GIST与局部二值 al., 2021）基于核方法；Perturbation-orientedIn-
+模式特征提取器产生。NH-face（Caoetal.,2015） complete multi-view Clustering（PIC）（Wang et
+源自电影《诺丁山》，包含 4660 幅人脸图像，具 al., 2019）、Self-representation Subspace Cluster-
+有3个视图，分别由灰度、Gabor与LBP特征表 ingforIncompleteMulti-view（IMSR）（Liuetal.,
+示。Multi-Modal CelebA-HQ（Xia et al., 2021） 2021）与 Simultaneous Representation Learning
+包含 30000 对人脸图像，包括 RGB 图像与草图 andClustering（SRLC）（Zhugeetal.,2019）基于
+图像。由于对原始图像应用扩散模型计算代价很 图学习；Projective Incomplete Multi-view Clus-
+高，我们为 RGB 与草图模态各训练了一个自编 tering（PIMVC）（Deng et al., 2023）是基于投
+========== PAGE 7 ==========
+4 实验 7
+影学习的代表性工作。
+参数设置。在 DMVG 中，我们设置 T =
+1000，并在 [1−10−6, 1−2×10−2] 范围内对 α
+t
+进行插值。批量大小根据数据集规模调整，学习
+率为 10−4。我们使用 Adam 优化器，学习率在
+1000个训练周期内线性衰减至零。在初始化方面，
+我们采用简单的随机初始化方法。DMVG 的代
+码已发布在：https://github.com/ckghostwj/
+DMVG/tree/main。
+4.2 缺失视图生成实验
+我们在 Multi-Modal CelebA-HQ、Carl 与
+NH-face 数据集上进行了缺失视图生成实验。
+4.2.1 实验结果
+实验 1：与 VIGAN 比较。我们在 Multi-
+ModalCelebA-HQ数据集上，在每个样本至少有
+一个视图的条件下，对每个视图设置 0.1 的缺失
+实例，将 DMVG 与 VIGAN 进行比较。若干缺
+失视图恢复结果如图 2 与图 3 所示，直观地表明 图 3: 在 Multi-Modal CelebA-HQ 上根据 RGB
+DMVG 成功恢复了缺失视图，而 VIGAN 因模 图像生成草图缺失图像。
+式坍塌而失败。表 1 给出了以 RMSE、NMSE 与
+PSNR 为指标的更多实验结果，表明 DMVG 在
+Multi-Modal CelebA-HQ 数据集上预测 RGB 与
+草图缺失图像方面显著优于 VIGAN。
+表 1: DCP、VIGAN 与 DMVG 在含 10% 缺
+失视图的 Multi-Modal CelebA-HQ 上的 RMSE、
+NMSE 与 PSNR。
+视图 方法 RMSE↓ NMSE↓ PSNR↑
+DCP 0.83 2.05 1.64
+3*RGB VIGAN 0.25 0.74 12.10
+图 2: 在 Multi-Modal CelebA-HQ 上根据草图图 DMVG 0.24 0.70 12.34
+像生成 RGB 缺失图像。 DCP 0.66 1.49 3.58
+3*SKETCH VIGAN 0.33 1.50 9.57
+实验 2：与 CRA 比较。我们在Carl与NH- DMVG 0.29 1.14 10.76
+face 数据集上，对每个视图分别设置 0.1、0.3 与
+0.5 的缺失视图率，将 DMVG 与 CRA 进行比
+较。其中图 4、图 5与图 6分别表示根据来自其
+他模态的相应可用图像恢复出的经典图像、红外
+========== PAGE 8 ==========
+4 实验 8
+图像与热成像图像的示例。我们可以观察到，尽 较表 1、表 2与表 3中所示的 DCP 与我们的实验
+管 DMVG 的结果略显模糊，但几乎所有重要信 结果，DCP 的生成质量较差。这可能归因于其设
+息都被恢复出来。重要的是，显然我们的恢复结 计只关注提升聚类准确率，而非精确恢复缺失视
+果在缺失图像上比 CRA 好得多。 图。
+更多缺失视图生成实验请参见附录 A 节。
+4.2.2 数据增强消融研究
+为验证所提出数据增强策略的有效性，我
+们比较了方法的三个变体，即 DA-DMVG 、
+500
+DMVG 与 DMVG ，在具有不同缺失率的
+500 1000
+NH-face数据集上进行测试。对于DA-DMVG ，
+500
+我们采用数据增强并训练模型 500 个周期；对于
+图 4: 在 Carl 数据集上根据红外与热成像图像 DMVG 500 与 DMVG 1000 ，不使用数据增强，模
+生成经典图像。(a) 经典缺失图像，(b) 红外，(c) 型分别训练 500 与 1000 个周期。由于在 DA-
+热成像，(d) 经 DMVG 生成的经典图像，(e) 经 DMVG 500 中采用了数据增强，训练样本数量增
+CRA 生成的经典图像。 加，导致在相同批量大小下模型参数更新更为频
+繁。为更公平地比较数据增强的效果，我们将DA-
+DMVG 与 DMVG 并列分析。以 RMSE、
+500 1000
+NMSE 与 PSNR 表示的定量结果见表 3 。我们
+可以观察到，DA-DMVG 始终优于 DMVG，这
+证实了所提出的数据增强策略对缺失视图生成的
+积极作用。此外，图 7 展示了在 0.3 缺失视图率
+下，从单一视图（即 LBP 或 GABOR）生成的
+若干灰度图像。结果表明 DA-DMVG 能够获得
+图 5: 在 Carl 数据集上根据经典与热成像图像生
+更清晰的结果，同样表明数据增强策略对提升缺
+成红外图像。(a) 经典图像，(b) 红外缺失图像，
+失视图恢复质量是有效的。
+(c) 热成像，(d) 经 DMVG 生成的红外图像，(e)
+经 CRA 生成的红外图像。
+图 7: NH-face 数据集上的消融实验。(a) 原始缺
+失图像，(b)、(c) 与 (d) 分别为经 DA-DMVG 、
+图 6: 在 Carl 数据集上根据经典与红外图像生成 500
+DMVG 与 DMVG 恢复的结果。
+热成像图像。(a) 经典图像，(b) 红外，(c) 热成 500 1000
+像缺失图像，(d) 经 DMVG 生成的热成像图像，
+(e) 经 CRA 生成的热成像图像。
+4.3 生成缺失视图后的 IMVC 实验
+实验 3：与 DCP 比较。DCP 是一种将缺失 为验证DA-DMVG是否有利于下游任务，我
+视图生成与聚类相结合的方法。然而，这限制了 们以 IMVC 任务为例，将聚类性能与若干先进
+它与其他 MVL 方法的结合应用。另一方面，比 IMVC 方法进行比较。具体而言，”DAD+” 表
+========== PAGE 9 ==========
+5 结论 9
+表 2: DCP、CRA 与 DMVG 在含 10%、30% 与 50% 缺失视图的 Carl 上的 RMSE、NMSE 与
+PSNR。
+RMSE↓ NMSE↓ PSNR↑
+视图 方法 0.1 0.3 0.5 0.1 0.3 0.5 0.1 0.3 0.5
+DCP 0.60 0.60 0.61 5.34 5.66 5.74 4.49 4.49 4.36
+3*CLASSIC CRA 0.16 0.17 0.18 0.36 0.47 0.53 16.18 15.30 14.68
+DMVG 0.11 0.13 0.17 0.18 0.30 0.44 19.28 17.24 15.53
+DCP 0.57 0.60 0.65 5.92 6.91 8.09 4.82 4.45 3.78
+3*INFRARED CRA 0.18 0.19 0.20 0.56 0.72 0.81 15.09 14.25 13.80
+DMVG 0.12 0.14 0.15 0.26 0.33 0.45 18.37 17.70 16.35
+DCP 0.62 0.66 0.67 5.62 6.48 6.71 4.17 3.57 3.42
+3*THERMAL CRA 0.14 0.15 0.17 0.27 0.32 0.41 17.35 16.60 15.53
+DMVG 0.08 0.09 0.11 0.10 0.13 0.19 21.48 20.65 18.95
+表 3: DCP、CRA、DMVG 、DMVG 与 DA-DMVG 在含 10%、30% 与 50% 缺失视图的
+500 1000 1000
+NH-face 上的 RMSE、NMSE 与 PSNR。
+RMSE↓ NMSE↓ PSNR↑
+视图 方法 0.1 0.3 0.5 0.1 0.3 0.5 0.1 0.3 0.5
+DCP 0.32 0.29 0.29 2.75 2.51 2.62 9.92 10.88 10.70
+CRA 0.18 0.18 0.22 1.02 1.03 1.34 13.04 14.78 14.77
+5*GREY DMVG 0.06 0.08 0.17 0.11 0.18 0.88 24.02 22.43 15.46
+500
+DMVG 0.06 0.08 0.12 0.10 0.20 0.44 24.51 21.87 18.45
+1000
+DA-DMVG 0.05 0.07 0.10 0.07 0.15 0.28 26.02 23.19 20.44
+500
+DCP 0.31 0.34 0.40 3.28 3.90 5.29 10.13 9.39 8.05
+CRA 0.19 0.19 0.20 1.21 1.24 1.36 13.93 14.49 14.37
+5*GABOR DMVG 0.04 0.06 0.08 0.06 0.13 0.19 27.87 24.30 22.40
+500
+DMVG 0.04 0.05 0.08 0.06 0.07 0.21 28.06 26.73 22.10
+1000
+DA-DMVG 0.03 0.04 0.08 0.04 0.07 0.19 29.30 27.01 22.40
+500
+DCP 0.10 0.22 0.19 0.81 3.73 2.92 19.88 13.21 14.30
+CRA 0.11 0.28 0.38 1.01 6.39 11.33 18.89 10.91 8.39
+5*LBP DMVG 0.07 0.08 0.08 0.39 0.44 0.52 23.05 22.46 21.83
+500
+DMVG 0.07 0.07 0.08 0.38 0.43 0.51 23.15 22.62 21.88
+1000
+DA-DMVG 0.07 0.07 0.08 0.40 0.41 0.48 22.97 22.79 22.16
+500
+示先用 DA-DMVG 填补缺失视图，再通过相应 5 结论
+聚类方法获得聚类结果的过程。在缺失视图率为
+0.1、0.3 与 0.5 的 Caltech7 数据集上，使用/不
+本文提出了DMVG，这是首个基于扩散模型
+使用 DA-DMVG 的流行 IMVC 方法的聚类结果
+的缺失视图生成工作。此外，我们还提出了一种
+见表 4 。我们可以发现，几乎所有聚类结果都因
+数据增强策略，以进一步提升 DMVG 对缺失视
+采用 DA-DMVG 作为填补缺失视图的预处理步
+图的生成质量，尤其是在缺失视图率较高的情形
+骤而得到进一步提升。更多实验比较与分析请参
+下。在 IMVC 任务上的实验结果表明，通过我们
+见附录 B 节。
+的方法生成并填补缺失视图之后，在大多数情况
+下都能获得更好的结果，尤其是在缺失视图率较
+========== PAGE 10 ==========
+参考文献 10
+表 4: 在含 10%、30% 与 50% 缺失视图的 Caltech7 上不同方法的 ACC(%)、NMI(%) 与 PUR(%)。
+ACC NMI PUR
+方法 0.1 0.3 0.5 0.1 0.3 0.5 0.1 0.3 0.5
+BSV 43.89 39.06 38.31 39.66 31.63 26.81 84.08 75.25 68.97
+DAD+BSV 50.05 50.65 49.06 46.53 45.59 42.13 87.67 84.53 85.60
+CONCAT 41.25 40.55 38.06 43.48 37.99 30.28 84.91 82.54 77.56
+DAD+CONCAT 44.76 44.60 43.72 46.43 44.77 43.58 86.05 85.18 84.97
+MULTINMF 46.39 40.61 37.92 30.16 28.52 28.88 79.80 78.43 78.03
+DAD+MULTINMF 50.80 51.64 45.69 35.77 34.10 32.48 81.28 80.30 78.09
+CCR-MVSC 38.47 38.16 37.35 35.53 34.18 31.52 78.33 77.89 76.21
+DAD+CCR-MVSC 41.33 38.91 40.01 36.08 34.60 35.32 78.48 77.98 78.79
+DAIMC 48.29 47.46 44.89 44.61 38.45 36.28 83.32 76.83 75.50
+DAD+DAIMC 48.97 45.06 44.44 43.05 42.08 43.12 83.88 84.03 84.59
+OPIMC 49.24 48.34 44.12 42.98 41.54 35.98 84.89 83.70 80.64
+DAD+OPIMC 57.41 54.15 56.36 49.26 45.03 46.09 84.21 83.93 83.64
+EEIMVC 41.02 42.35 40.69 35.34 33.23 28.92 80.62 78.89 76.47
+DAD+EEIMVC 44.11 45.02 43.08 36.55 35.92 34.38 81.41 79.92 80.03
+PIC 58.82 58.24 56.50 41.73 44.44 43.51 83.99 83.89 83.64
+DAD+PIC 65.70 63.74 62.74 51.94 50.29 48.66 86.07 86.28 85.09
+IMSR 55.13 38.81 24.60 44.16 27.96 9.12 82.58 74.02 62.75
+DAD+IMSR 69.20 69.20 69.20 58.37 58.37 58.37 88.26 88.26 88.26
+SRLC 54.21 51.74 48.09 38.99 42.56 32.78 83.22 83.56 80.27
+DAD+SRLC 57.38 56.61 54.75 47.36 43.89 41.37 85.32 83.65 83.36
+OSLF-IMVC 42.78 38.93 34.91 28.94 24.50 20.63 76.07 74.38 73.53
+DAD+OSLF-IMVC 46.36 46.08 44.91 32.82 32.64 31.80 76.07 78.26 78.06
+PIMVC 67.50 67.35 66.40 55.95 55.02 52.22 87.30 87.44 86.47
+DAD+PIMVC 67.88 68.40 66.81 56.31 55.92 53.73 87.76 88.33 87.39
+高时。然而，值得注意的是，由于生成数据所引 影响声明
+入的噪声，填补缺失视图并不总能提升聚类性能。
+因此，开发能够最小化数据噪声的更高效缺失视 本文所做工作旨在推动机器学习领域的发
+图生成模型，以及设计对含噪数据鲁棒的聚类方 展。我们的工作有许多潜在的社会影响，但我们
+法，将是未来研究的重要方向。 认为其中没有任何一项需要在此特别强调。
+参考文献
+致谢
+[1] Cao, X., Zhang, C., Zhou, C., Fu, H., and
+Foroosh, H. Constrained multi-view video
+本工作得到国家自然科学基金（批准号
+face clustering. IEEE Transactions on Im-
+62372136） 、深圳市高等教育稳定支持计划
+age Processing, 24(11):4381–4393, 2015.
+项目（批准号 GXWD20220811173317002） 、
+广东省基础与应用基础研究基金（批准号 [2] Chandrasekaran, G., Nguyen, T. N., and
+2024A1515030213）以及中国人工智能学会—华 Hemanth D, J. Multimodal sentimental
+为 MindSpore 开放基金（批准号 CAAIXSJLJJ- analysis for social media applications: A
+2022-011C）的资助。 comprehensive review. Wiley Interdisci-
+========== PAGE 11 ==========
+参考文献 11
+plinary Reviews: Data Mining and Knowl- AAAI Conference on Artificial Intelligence,
+edge Discovery, 11(5):e1415, 2021. pp. 3838–3845, 2019.
+[3] Deng, S., Wen, J., Liu, C., Yan, K., Xu, [12] Kang, Z., Lin, Z., Zhu, X., and Xu, W.
+G., and Xu, Y. Projective incomplete multi- Structured graph learning for scalable sub-
+viewclustering.IEEE Transactions on Neu- space clustering: From single view to mul-
+ral Networks and Learning Systems, 1(1):1– tiview. IEEE Transactions on Cybernetics,
+13, 2023. 52(9):8976–8986, 2021.
+[4] Dhariwal, P. and Nichol, A. Diffusion mod- [13] Kortli, Y., Jridi, M., Al Falou, A., and Atri,
+elsbeatgansonimagesynthesis.InProceed- M.Facerecognitionsystems: Asurvey.Sen-
+ings of the Advances in Neural Information sors, 20(2):342, 2020.
+Processing Systems, pp. 8780–8794, 2021.
+[14] Kumar, A., Rai, P., and Daume, H. Co-
+regularized multi-view spectral clustering.
+[5] Du, G., Zhou, L., Li, Z., Wang, L., and Lü,
+In Proceedings of the Advances in Neural
+K. Neighbor-aware deep multi-view cluster-
+Information Processing Systems, pp. 1–9,
+ing via graph convolutional network. Infor-
+2011.
+mation Fusion, 93:330–343, 2023.
+[15] Langley, P. Crafting papers on machine
+[6] Espinosa-Duro, V.,Faundez-Zanuy,M.,and
+learning. In Langley, P. (ed.), Proceedings
+Mekyska,J.Anewfacedatabasesimultane-
+of the 17th International Conference on Ma-
+ously acquired in visible, near-infrared and
+chine Learning (ICML 2000), pp. 1207–
+thermal spectrums. Cognitive Computation,
+1216, Stanford, CA, 2000. Morgan Kauf-
+5(1):119–135, 2013.
+mann.
+[7] Greene, D. and Cunningham, P. Practical
+[16] Li, F.-F., Andreeto, M., Ranzato, M., and
+solutions to the problem of diagonal domi-
+Perona, P. Caltech 101, 2022a. URL https:
+nanceinkerneldocumentclustering.InPro-
+//data.caltech.edu/records/20086.
+ceedings of the International Conference on
+Machine Learning, pp. 377–384, 2006. [17] Li, Y., Nie, F., Huang, H., and Huang,
+J. Large-scale multi-view spectral clustering
+[8] Ho, J. and Salimans, T. Classifier-free dif-
+via bipartite graph. In Proceedings of the
+fusion guidance. In Proceedings of the Ad-
+AAAI Conference on Artificial Intelligence,
+vances in Neural Information Processing
+pp. 2750–2756, 2015.
+Systems, pp. 1–8, 2021.
+[18] Li, Z., Tang, C., Zheng, X., Liu, X., Zhang,
+[9] Ho, J., Jain, A., and Abbeel, P. Denoising
+W., and Zhu, E. High-order correlation pre-
+diffusion probabilistic models. In Proceed-
+served incomplete multi-view subspace clus-
+ings of the Advances in Neural Information
+tering. IEEE Transactions on Image Pro-
+Processing Systems, pp. 6840–6851, 2020.
+cessing, 31(1):2067–2080, 2022b.
+[10] Hu, M. and Chen, S. Doubly aligned incom-
+[19] Liang, W., Zhou, S., Xiong, J., Liu, X.,
+plete multi-view clustering. In Proceedings
+Wang, S., Zhu, E., Cai, Z., and Xu, X.
+oftheInternationalJointConferenceonAr-
+Multi-view spectral clustering with high-
+tificial Intelligence, pp. 2262–2268, 2018.
+order optimal neighborhood laplacian ma-
+[11] Hu, M. and Chen, S. One-pass incomplete trix. IEEE Transactions on Knowledge and
+multi-view clustering. In Proceedings of the Data Engineering, 34(7):3418–3430, 2020.
+========== PAGE 12 ==========
+参考文献 12
+[20] Lin, Y., Gou, Y., Liu, Z., Li, B., Lv, J., and [27] Liu, X., Zhu, X., Li, M., Tang, C., Zhu,
+Peng, X. Completer: Incomplete multi-view E., Yin, J., and Gao, W. Eﬀicient and ef-
+clusteringviacontrastiveprediction.InPro- fective incomplete multi-view clustering. In
+ceedings of the IEEE/CVF Conference on Proceedings of the AAAI Conference on Ar-
+Computer Vision and Pattern Recognition, tificial Intelligence, pp. 4392–4399, 2019.
+pp. 11174–11183, 2021.
+[28] Newman, D. Uci machine learning
+[21] Lin, Y., Gou, Y., Liu, X., Bai, J., Lv, J.,
+repository. http://www.ics.uci.edu/
+andPeng,X.Dualcontrastivepredictionfor
+$\sim$mlearn/MLRepository.html, 2007.
+incomplete multi-view representation learn-
+ing.IEEE Transactions on Pattern Analysis [29] Ren, Z. and Sun, Q. Simultaneous global
+and Machine Intelligence, 45(4):4447–4461, andlocalgraphstructurepreservingformul-
+2023. doi: 10.1109/TPAMI.2022.3197238. tiple kernel clustering. IEEE transactions
+on neural networks and learning systems,
+[22] Liu, J., Wang, C., Gao, J., and Han, J.
+32(5):1839–1851, 2020.
+Multi-view clustering via joint nonnegative
+matrix factorization. In Proceedings of the [30] Ren, Z., Yang, S.X., Sun, Q., andWang, T.
+SIAM International Conference on Data Consensus aﬀinity graph learning for multi-
+Mining, pp. 252–260. SIAM, 2013. ple kernel clustering. IEEE Transactions on
+Cybernetics, 51(6):3273–3284, 2020.
+[23] Liu, J., Liu, X., Zhang, Y., Zhang, P., Tu,
+W., Wang, S., Zhou, S., Liang, W., Wang,
+[31] Ren, Z., Sun, Q., and Wei, D. Multiple ker-
+S., and Yang, Y. Self-representation sub-
+nel clustering with kernel k-means coupled
+space clustering for incomplete multi-view
+graph tensor learning. In Proceedings of the
+data. In Proceedings of the ACM Interna-
+AAAI conference on artificial intelligence,
+tional Conference on Multimedia, pp. 2726–
+volume 35, pp. 9411–9418, 2021.
+2734, 2021.
+[32] Ronneberger, O., Fischer, P., and Brox,
+[24] Liu, J., Liu, X., Yang, Y., Liao, Q.,
+T. U-net: Convolutional networks for
+and Xia, Y. Contrastive multi-view ker-
+biomedical image segmentation. In Medical
+nel learning. IEEE Trans. Pattern Anal.
+Image Computing and Computer-Assisted
+Mach. Intell., 45(8):9552–9566, 2023a. doi:
+Intervention–MICCAI 2015, pp. 234–241,
+10.1109/TPAMI.2023.3253211.
+Cham,2015.SpringerInternationalPublish-
+[25] Liu, M., Liang, K., Hu, D., Yu, H., Liu, Y., ing. ISBN 978-3-319-24574-4.
+Meng, L., Tu, W., Zhou, S., and Liu, X.
+[33] Shang, C., Palmer, A., Sun, J., Chen, K.-
+Tmac: Temporal multi-modal graph learn-
+S., Lu, J., and Bi, J. Vigan: Missing view
+ing for acoustic event classification. In Pro-
+imputation with generative adversarial net-
+ceedings of the 31st ACM International
+works. In Proceedings of the IEEE Interna-
+Conference on Multimedia, pp. 3365–3374,
+tional Conference on Big Data,pp.766–775.
+2023b.
+IEEE, 2017.
+[26] Liu, M., Liu, Y., Liang, K., Tu, W., Wang,
+S., Liu, X., et al. Deep temporal graph clus- [34] Tran, L., Liu, X., Zhou, J., and Jin, R.
+tering.InTheTwelfthInternationalConfer- Missing modalities imputation via cascaded
+ence on Learning Representations, 2023c. residual autoencoder. In Proceedings of the
+========== PAGE 13 ==========
+参考文献 13
+IEEE/CVF Conference on Computer Vi- actions on Systems, Man, and Cybernetics:
+sion and Pattern Recognition, pp. 1405– Systems, 53(2):1136–1149, 2023b.
+1414, 2017.
+[42] Xia, W., Yang, Y., Xue, J.-H., and Wu, B.
+[35] Wang, H., Zong, L., Liu, B., Yang, Y., and Towards open-world text-guided face image
+Zhou, W. Spectral perturbation meets in- generationandmanipulation.arXivpreprint
+complete multi-view data. In Proceedings of arXiv:2104.08910, 2021.
+the International Joint Conference on Arti-
+[43] Xu, C., Liu, H., Guan, Z., Wu, X., Tan, J.,
+ficial Intelligence, pp. 3677–3683, 2019.
+and Ling, B. Adversarial incomplete mul-
+[36] Wang, Q., Ding, Z., Tao, Z., Gao, Q., and tiview subspace clustering networks. IEEE
+Fu, Y. Generative partial multi-view clus- Transactions on Cybernetics, 52(10):10490–
+tering with adaptive fusion and cycle con- 10503, 2021.
+sistency. IEEE Transactions on Image Pro-
+[44] Yang,X.,Jiaqi,J.,Wang,S.,Liang,K.,Liu,
+cessing, 30(1):1771–1783, 2021.
+Y., Wen, Y., Liu, S., Zhou, S., Liu, X., and
+[37] Wang, Q., Tao, Z., Gao, Q., and
+Zhu, E. Dealmvc: Dual contrastive calibra-
+Jiao, L. Multi-view subspace cluster-
+tion for multi-view clustering. In Proceed-
+ing via structured multi-pathway net-
+ings of the 31st ACM International Confer-
+work. IEEE Transactions on Neural Net-
+ence on Multimedia, pp. 337–346, 2023.
+works and Learning Systems, 2022. doi:
+[45] Zhang, C., Han, Z., Fu, H., Zhou, J. T., Hu,
+10.1109/TNNLS.2022.3213374.
+Q., et al. Cpmnets: cross partial multi-view
+[38] Wang, Q., Tao, Z., Xia, W., Gao, Q.,
+networks. In Proceedings of the Advances in
+Cao, X., and Jiao, L. Adversarial multi-
+Neural Information Processing Systems, pp.
+view clustering networks with adaptive fu-
+559–569, 2019.
+sion. IEEE transactions on neural networks
+[46] Zhang, Q., Wei, Y., Han, Z., Fu, H.,
+and learning systems, 34:7635–7647, 2023.
+Peng, X., Deng, C., Hu, Q., Xu, C., Wen,
+doi: 10.1109/TNNLS.2022.3145048.
+J., Hu, D., et al. Multimodal fusion on
+[39] Wen, J., Zhang, Z., Xu, Y., Zhang, B., Fei,
+low-quality data: A comprehensive survey.
+L., and Liu, H. Unified embedding align-
+arXiv preprint arXiv:2404.18947, 2024.
+mentwithmissingviewsinferringforincom-
+plete multi-view clustering. In Proceedings [47] Zhang, Y., Liu, X., Wang, S., Liu, J., Dai,
+of the AAAI Conference on Artificial Intel- S., and Zhu, E. One-stage incomplete multi-
+ligence, volume 33, pp. 5393–5400, 2019. view clustering via late fusion. In Proceed-
+ings of the ACM International Conference
+[40] Wen, J., Liu, C., Deng, S., Liu, Y., Fei, L.,
+on Multimedia, pp. 2717–2725, 2021.
+Yan,K.,andXu,Y.Deepdoubleincomplete
+multi-view multi-label learning with incom- [48] Zhao, H., Liu, H., and Fu, Y. Incomplete
+plete labels and missing views. IEEE Trans- multi-modal visual data grouping. In Pro-
+actions on Neural Networks and Learning ceedings of the International Joint Confer-
+Systems, 2023a. ence on Artificial Intelligence, pp. 2392–
+2398, 2016.
+[41] Wen, J., Zhang, Z., Fei, L., Zhang, B., Xu,
+Y., Zhang, Z., and Li, J. A survey on in- [49] Zhou, P. and Du, L. Learnable graph filter
+completemultiviewclustering.IEEE Trans- for multi-view clustering. In Proceedings of
+========== PAGE 14 ==========
+A 更多缺失视图生成实验 14
+the 31st ACM International Conference on 由于 Animal 是双视图数据集，无法通过所
+Multimedia, pp. 3089–3098, 2023. 提出的数据增强策略增强更多数据。因此，我们
+在该数据集上以0.3、0.5与0.7的配对视图率，将
+[50] Zhou, P., Du, L., and Li, X. Adaptive con-
+DMVG 与 VIGAN 进行比较。以 RMSE、NMSE
+sensus clustering for multiple k-means via
+与 PSNR 表示的定量结果见表 8 ，表明 DMVG
+base results refining. IEEE Transactions on
+始终优于 VIGAN。
+Knowledge and Data Engineering, 2023.
+[51] Zhou, S., Liu, X., Liu, J., Guo, X., Zhao, B 生成缺失视图后更多 IMVC
+Y., Zhu, E., Zhai, Y., Yin, J., and Gao, W.
+实验
+Multi-view spectral clustering with optimal
+neighborhood laplacian matrix. In Proceed-
+这里给出生成缺失视图后关于 IMVC 的更
+ings of the AAAI conference on artificial in-
+多实验。具体而言，我们用DA-DMVG填补BBC-
+telligence, volume 34, pp. 6965–6972, 2020.
+Sport 与 Handwritten，用 DMVG 填补 Ani-
+[52] Zhu, X., Zhang, S., Zhu, Y., Zheng, W., mal（因为 Animal 是双视图数据集，无法进行
+andYang,Y.Self-weightedmulti-viewfuzzy 数据增强）。具体而言，”D”/”DAD+” 表示先用
+clustering. ACM transactions on knowledge DMVG/DA-DMVG 填补缺失视图，再通过相应
+discovery from data, 14(4):1–17, 2020. 聚类方法进行聚类的过程。使用/不使用我们所提
+出的DMVG/DA-DMVG方法时，流行IMVC方
+[53] Zhuge, W., Hou, C., Liu, X., Tao, H., and
+法在 BBCSports、Handwritten 与 Animal 上的
+Yi, D. Simultaneous representation learn-
+聚类结果分别见表9、表10与表11。结合表4中
+ingandclusteringforincompletemulti-view
+Caltech7 的结果，我们得到如下结论：
+data. In Proceedings of the International
+（1）DMVG 与 DA-DMVG 总体上提升聚类
+Joint Conference on Artificial Intelligence,
+性能，但对样本较少的数据集效果较弱。在所有实
+pp. 4482–4488, 2019.
+验中，DMVG或DA-DMVG在约76%的情形下
+提升了不完整多视图聚类性能，表明缺失视图生
+A 更多缺失视图生成实验 成对IMVC具有巨大潜力。具体而言，BBCSport
+上性能提升约46%，Handwritten上约70%，Cal-
+首先，我们在图 8 与图 9 中展示了在 Multi- tech7 上约 96%，Animal 上约 88%。然而，BBC-
+Modal CelebA-HQ 上的更多生成示例。 Sports 上的实验表明，缺失视图生成并不总能带
+其次，我们在若干常用于IMVC的数据集上，来收益，因为我们在 BBCSport 上只使用了少量
+将所提出的方法与 VIGAN 和 CRA 进行比较，样本，这可能阻碍 DA-DMVG 有效地从条件视
+即 BBCSports（Greene & Cunningham, 2006）、 图到目标视图学习内在关联。
+Handwritten（Newman, 2007）、Caltech7（Li et （2）诸如零填补与均值填补之类的经验性填
+al., 2015）与 Animal（Zhang et al., 2019）。由 补方法会对聚类产生负面影响。除 BBCSport 上
+于BBCSports、Handwritten与Caltech7的视图 的实验外，所有将缺失视图生成与 MVC 算法相
+数超过两个，我们在这些数据集上以 0.1、0.3 与 结合的实验都显示出改进的聚类性能，因为没有
+0.5 的缺失视图率，将 DA-DMVG 与 CRA 进行 与 DMVG 或 DA-DMVG 集成的 MVC 算法不
+比较。以 RMSE、NMSE 与 PSNR 表示的定量 得不依赖零填补或均值填补来处理 IMVC。零填
+结果分别见表 5、表 6与表 7 。显然，DA-DMVG 补与均值填补倾向于将缺失视图的样本聚集到一
+始终优于 CRA。此外，图 10 展示了在 0.1 缺失 起，显著影响聚类结果。相比之下，DMVG 与
+视图率下 Handwritten 数据集上的许多可视化结 DA-DMVG 能够准确预测缺失视图，在与 BSV
+果。DA-DMVG 几乎完美地恢复了缺失视图 1。 等方法结合时往往能显著提升性能，在不同数据
+========== PAGE 15 ==========
+B 生成缺失视图后更多 IMVC 实验 15
+图 8: 在 Multi-Modal CelebA-HQ 上根据草图图像生成 RGB 缺失图像。
+图 9: 在 Multi-Modal CelebA-HQ 上根据 RGB 图像生成草图缺失图像。
+集与缺失率下 ACC 提升超过 10%。 执行 IMVC，DMVG 或 DA-DMVG 往往能进一
+步提升其聚类性能。这表明现有 IMVC 方法并
+（3）现有 IMVC 方法往往未能充分利用可用 未充分利用来自可用视图的信息，即只关注视图
+视图中所含的信息。除 BBCSport 外，约 75% 将 间的一致信息而忽略了互补信息。相反，DMVG
+缺失视图生成与 IMVC 方法相结合的实验显示 与 DA-DMVG 利用可用视图的所有信息来尽可
+出改进的聚类性能。尽管 IMVC 方法能够独立
+========== PAGE 16 ==========
+B 生成缺失视图后更多 IMVC 实验 16
+表 5: CRA 与 DA-DMVG 在含 10%、30% 与 50% 缺失视图的 BBCSport 上的 RMSE、NMSE 与
+PSNR。
+RMSE↓ NMSE↓ PSNR↑
+视图 方法 0.1 0.3 0.5 0.1 0.3 0.5 0.1 0.3 0.5
+CRA 0.06 0.06 0.06 2.33 3.89 4.87 24.90 25.03 24.91
+2*1
+DA-DMVG 0.05 0.03 0.03 1.60 1.42 1.53 26.54 29.41 29.94
+CRA 0.06 0.06 0.05 4.21 4.74 3.88 24.79 24.93 25.96
+2*2
+DA-DMVG 0.03 0.03 0.04 1.16 1.26 1.99 30.39 30.70 28.85
+CRA 0.05 0.06 0.05 3.52 6.71 5.04 26.11 24.75 26.16
+2*3
+DA-DMVG 0.03 0.04 0.03 1.46 2.49 1.65 29.92 29.05 31.01
+CRA 0.06 0.05 0.06 2.17 10.16 11.74 24.59 25.59 24.89
+2*4
+DA-DMVG 0.04 0.02 0.02 1.10 2.30 1.85 27.51 32.05 32.91
+表 6: CRA 与 DA-DMVG 在含 10%、30% 与 50% 缺失视图的 Handwritten 上的 RMSE、NMSE
+与 PSNR。
+RMSE↓ NMSE↓ PSNR↑
+视图 方法 0.1 0.3 0.5 0.1 0.3 0.5 0.1 0.3 0.5
+CRA 0.45 0.46 0.50 1.00 1.02 1.22 6.86 6.78 5.99
+2*1
+DA-DMVG 0.25 0.22 0.29 0.31 0.22 0.41 11.91 13.25 10.72
+CRA 0.35 0.30 0.38 6.43 5.31 9.21 9.17 10.41 8.30
+2*2
+DA-DMVG 0.08 0.08 0.09 0.37 0.40 0.52 21.56 21.64 20.74
+CRA 0.06 0.06 0.06 0.05 0.05 0.05 24.22 24.90 24.91
+2*3
+DA-DMVG 0.02 0.02 0.05 0.00 0.01 0.03 35.27 32.36 26.62
+CRA 0.10 0.10 0.09 0.39 0.41 0.39 19.86 19.82 20.55
+2*4
+DA-DMVG 0.02 0.03 0.04 0.02 0.04 0.09 33.07 30.47 27.14
+CRA 0.11 0.15 0.17 2.07 3.61 4.25 18.80 16.48 15.56
+2*5
+DA-DMVG 0.03 0.04 0.06 0.13 0.26 0.54 30.67 27.85 24.53
+能准确地预测缺失视图。 跨视图共享的一致表示；另一方面，DMVG 或
+DA-DMVG 引入的噪声会降低聚类性能。当噪声
+（4）缺失视图生成显著降低了现有方法对缺
+的不利超过缺失视图生成的益处时，聚类性能就
+失视图率的敏感性。在将 DMVG 或 DA-DMVG
+可能下降。
+与现有聚类方法结合之后，模型对缺失视图率的
+敏感性大大降低。
+（5）缺失视图生成引入的噪声会对聚类产生
+负面影响。我们还观察到，在某些实验中（除
+BBCSport 上的实验外），DMVG 与 DA-DMVG
+不仅未能提升聚类性能，甚至降低了聚类性能，例
+如 DAIMC 与 PIC 在 Handwritten 上的实验结
+果。据推测，缺失视图生成对 IMVC 的影响是两
+方面的：一方面，缺失视图生成本质上是学习不
+同视图之间的关联，帮助聚类模型更容易地学习
+========== PAGE 17 ==========
+B 生成缺失视图后更多 IMVC 实验 17
+表 7: CRA 与 DA-DMVG 在含 10%、30% 与 50% 缺失视图的 Caltech7 上的 RMSE、NMSE 与
+PSNR。
+RMSE↓ NMSE↓ PSNR↑
+视图 方法 0.1 0.3 0.5 0.1 0.3 0.5 0.1 0.3 0.5
+CRA 0.20 0.22 0.14 9.90 10.82 6.00 13.80 13.15 17.22
+2*1
+DA-DMVG 0.05 0.06 0.03 0.62 0.89 0.34 25.39 23.99 29.67
+CRA 0.19 0.20 0.23 0.46 0.49 0.67 14.33 13.94 12.70
+2*2
+DA-DMVG 0.14 0.13 0.11 0.24 0.20 0.16 17.07 17.93 18.83
+CRA 0.10 0.13 0.14 5.05 9.59 10.78 20.02 17.80 17.36
+2*3
+DA-DMVG 0.03 0.03 0.02 0.45 0.21 0.16 30.56 34.46 35.74
+CRA 0.28 0.31 0.31 1.01 1.18 1.17 10.93 10.24 10.28
+2*4
+DA-DMVG 0.20 0.21 0.21 0.50 0.55 0.58 13.93 13.51 13.35
+CRA 0.25 0.34 0.34 5.38 12.40 11.92 12.16 9.26 9.48
+2*5
+DA-DMVG 0.08 0.06 0.07 0.54 0.42 0.52 22.15 23.93 23.07
+CRA 0.35 0.43 0.28 15.99 25.80 10.84 9.04 7.28 11.01
+2*6
+DA-DMVG 0.04 0.08 0.06 0.24 0.79 0.49 27.20 22.40 24.44
+表8: VIGAN与DMVG在含30%、50%与70%配对视图的Animal上的RMSE、NMSE与PSNR。
+RMSE↓ NMSE↓ PSNR↑
+视图 方法 0.3 0.5 0.7 0.3 0.5 0.7 0.3 0.5 0.7
+VIGAN 0.08 0.07 0.07 1.55 1.24 1.28 21.99 22.83 23.49
+2*1
+DMVG 0.07 0.07 0.06 1.15 1.18 1.15 23.28 23.08 23.93
+VIGAN 0.08 0.08 0.09 1.20 1.22 1.20 21.88 21.70 21.31
+2*2
+DMVG 0.07 0.08 0.08 0.88 1.16 1.01 23.22 21.92 22.06
+========== PAGE 18 ==========
+B 生成缺失视图后更多 IMVC 实验 18
+图 10: 在 10% 缺失视图率的 Handwritten 数据集上，根据其他可用视图生成缺失视图 1。(a) 原始
+缺失视图 1，(b) 经 DA-DMVG 恢复的视图 1，(c) 经 CRA 恢复的视图 1。
+========== PAGE 19 ==========
+B 生成缺失视图后更多 IMVC 实验 19
+表 9: 在含 10%、30%、50% 与 70% 缺失视图的 BBCSport 上不同方法的 ACC(%) 与 NMI(%)。
+ACC NMI
+方法 0.1 0.3 0.5 0.7 0.1 0.3 0.5 0.7
+BSV 58.62 51.31 44.03 36.43 43.73 31.03 21.40 12.05
+DAD+BSV 62.41 62.59 53.97 39.31 42.22 40.24 29.94 12.67
+CONCAT 70.62 58.72 33.21 35.95 61.69 38.92 18.61 8.58
+DAD+CONCAT 62.41 63.97 49.83 33.28 49.99 48.88 29.42 8.29
+MULTINMF 48.58 42.75 40.34 35.69 23.48 18.25 14.79 7.84
+DAD+MULTINMF 45.86 46.67 42.24 36.03 21.09 20.50 15.92 8.67
+CCR-MVSC 72.76 70.06 61.38 35.86 62.79 57.69 39.55 14.11
+DAD+CCR-MVSC 72.41 65.69 60.00 36.55 63.54 52.71 37.40 13.34
+DAIMC 68.62 63.45 56.89 39.59 56.62 50.17 37.89 17.16
+DAD+DAIMC 71.03 66.55 52.93 35.00 57.49 51.49 32.34 12.55
+OPIMC 54.14 52.93 45.69 44.34 35.66 31.56 21.75 14.65
+DAD+OPIMC 35.17 43.10 36.55 33.10 11.15 20.68 13.18 4.51
+EEIMVC 76.03 73.45 62.76 47.41 65.34 61.25 46.91 25.95
+DAD+EEIMVC 76.90 67.24 56.90 34.48 67.26 53.92 33.36 9.56
+PIC 75.52 74.48 69.48 31.89 70.94 64.18 53.91 9.99
+DAD+PIC 75.34 72.59 68.62 39.31 68.89 65.61 53.73 16.28
+IMSR 78.45 72.41 63.45 41.21 69.39 61.56 43.35 20.00
+DAD+IMSR 84.31 84.31 84.14 84.43 72.02 72.02 72.79 72.85
+SRLC 69.83 57.24 43.28 34.83 50.76 35.96 21.37 9.12
+DAD+SRLC 66.03 61.21 59.66 37.93 52.54 42.19 35.36 11.88
+OSLF-IMVC 75.86 75.34 61.21 45.52 67.17 67.30 44.73 21.47
+DAD+OSLF-IMVC 77.59 73.45 63.10 37.24 68.36 60.71 40.98 12.41
+PIMVC 79.66 75.17 73.97 52.07 71.12 64.22 60.81 29.32
+DAD+PIMVC 79.66 71.55 67.07 39.14 70.86 58.71 49.07 15.64
+========== PAGE 20 ==========
+B 生成缺失视图后更多 IMVC 实验 20
+表 10: 在含 10%、30%、50% 与 70% 缺失视图的 Handwritten 上不同方法的 ACC(%) 与 NMI(%)。
+ACC NMI
+方法 0.1 0.3 0.5 0.7 0.1 0.3 0.5 0.7
+BSV 68.27 51.49 38.24 27.15 62.82 47.01 32.21 19.48
+DAD+BSV 79.89 82.08 76.15 66.09 75.18 74.83 67.05 51.72
+CONCAT 75.06 55.48 42.19 28.31 73.08 51.66 38.24 23.50
+DAD+CONCAT 88.73 89.56 85.62 67.38 81.97 81.34 75.61 53.10
+MULTINMF 82.35 71.74 52.03 31.85 72.05 60.11 41.99 20.88
+DAD+MULTINMF 82.46 80.40 81.12 69.00 72.93 71.32 69.55 56.45
+CCR-MVSC 74.61 73.17 70.15 64.62 70.90 68.23 62.86 53.14
+DAD+CCR-MVSC 75.92 76.15 74.46 73.09 71.51 71.18 67.70 60.44
+DAIMC 88.86 86.73 81.92 60.44 79.78 76.65 68.77 47.10
+DAD+DAIMC 85.81 82.36 80.57 70.69 76.82 74.26 70.22 54.17
+OPIMC 80.20 76.45 69.50 56.66 77.26 73.74 66.57 51.86
+DAD+OPIMC 75.63 72.92 72.62 63.06 73.53 70.54 67.41 51.39
+EEIMVC 88.60 85.23 76.70 51.74 78.64 73.30 62.26 40.21
+DAD+EEIMVC 86.12 83.22 84.19 77.71 76.82 74.19 72.90 62.90
+PIC 84.20 83.90 83.24 80.97 85.41 84.79 82.25 77.56
+DAD+PIC 83.69 83.25 80.76 75.17 86.16 84.77 82.04 70.26
+IMSR 90.36 89.74 83.68 62.10 83.26 81.57 72.81 53.92
+DAD+IMSR 87.03 86.98 86.99 87.05 79.79 79.77 79.75 79.81
+SRLC 95.09 88.62 81.04 69.46 90.15 84.27 75.33 62.70
+DAD+SRLC 96.06 94.84 87.62 81.10 91.66 89.27 81.14 69.00
+OSLF-IMVC 75.04 70.21 55.17 35.79 67.16 60.98 44.70 27.07
+DAD+OSLF-IMVC 79.60 81.46 80.66 69.33 74.68 73.58 69.92 57.99
+PIMVC 94.88 93.79 91.23 88.61 89.74 87.71 83.88 79.56
+DAD+PIMVC 94.97 93.99 91.27 79.51 89.25 87.92 83.25 67.96
+========== PAGE 21 ==========
+B 生成缺失视图后更多 IMVC 实验 21
+表 11: 在含 30%、50% 与 70% 配对视图的 Animal 上不同方法的 ACC(%)、NMI(%) 与 PUR(%)。
+ACC NMI PUR
+方法 0.3 0.5 0.7 0.3 0.5 0.7 0.3 0.5 0.7
+BSV 42.05 48.63 56.22 48.16 55.91 63.99 45.20 52.26 60.31
+D+BSV 55.75 60.49 64.95 63.23 67.16 71.73 61.20 65.42 70.14
+CONCAT 42.79 49.34 53.99 55.46 59.31 63.88 48.12 53.24 59.26
+D+CONCAT 52.91 58.02 59.63 60.06 64.75 68.25 58.11 62.78 65.46
+CCR-MVSC 52.03 54.72 56.73 55.31 58.31 61.71 56.28 59.36 61.98
+D+CCR-MVSC 54.17 57.83 58.29 57.48 60.87 63.43 58.25 61.94 63.33
+DAIMC 50.18 53.87 56.42 55.03 59.36 62.76 54.82 59.51 62.12
+D+DAIMC 53.75 58.27 59.25 59.60 64.16 67.14 58.75 63.41 65.62
+OPIMC 46.33 53.14 53.88 52.34 58.51 62.04 49.49 56.23 57.91
+D+OPIMC 53.58 57.70 58.52 60.32 64.40 67.77 58.43 62.15 64.42
+EEIMVC 45.90 53.34 57.15 53.72 57.92 62.02 51.30 57.40 61.74
+D+EEIMVC 56.07 59.41 61.15 59.94 63.40 66.37 60.57 63.21 65.61
+PIC 55.94 56.84 57.67 62.35 64.37 65.82 63.07 64.75 65.42
+D+PIC 56.01 51.48 55.36 62.71 60.75 65.51 63.64 60.81 65.30
+IMSR 47.02 53.15 58.38 55.87 60.00 65.43 52.61 57.80 63.78
+D+IMSR 59.60 60.03 59.72 68.02 68.10 67.44 65.63 65.75 65.47
+SRLC 51.14 53.93 55.76 56.77 60.43 63.54 58.08 61.24 63.90
+D+SRLC 51.42 54.17 57.87 57.14 61.16 65.12 58.26 62.18 65.48
+OSLF-IMVC 40.53 48.24 55.07 50.53 54.23 58.51 45.31 51.68 56.93
+D+OSLF-IMVC 54.64 58.19 57.99 57.23 61.00 62.91 56.82 59.98 60.36
+PIMVC 55.56 57.47 59.24 61.54 63.92 65.84 60.45 63.04 64.75
+D+PIMVC 54.09 57.54 59.28 60.23 62.61 65.88 59.31 61.83 64.44

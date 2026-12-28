@@ -1,0 +1,10270 @@
+
+========== PAGE 1 ==========
+Neurocomputing 656 (2025) 131441
+ContentslistsavailableatScienceDirect
+Neurocomputing
+journalhomepage:www.elsevier.com/locate/neucom
+Anchor-aware representation learning for multi-view clustering
+Haotian Zhanga, Wei Guoe,b,∗, Ruiyin Liuc,d, Qiang Yange, Xuefei Xiaoe, Jilin Lia, Gang Leia,
+Gang ChenaiD
+a Institute of Carbon Dioxide Capture and Storage & Resource Utilization in Industrialized Cities, Yibin University, Yibin, 644000, China
+b Department of Computer Science, Nanjing University of Science and Technology, Nanjing, 210000, China
+c Guizhou Engineering Research Institute of Oil&Gas Exploration and Development, Guiyang, 550000, China
+d Key Laboratory of Unconventional Natural Gas Evaluation and Development in Complex Tectonic Areas, Ministry of Natural Resources, Guiyang, 550000, China
+e School of Computer Science and Technology, Yibin University, Yibin, 644000, China
+A R T I C L E I N F O A B S T R A C T
+CommunicatedbyC.Deng Anchor-based multi-view clustering has garnered considerable attention in recent years owing to its ability
+to reduce computational overhead and enable efficient processing of large-scale datasets. However, existing
+anchor-basedmulti-viewclusteringmodelsstillpresentlimitation:whileorthogonalityconstraintsareimposed
+Keywords:
+onanchorstoenhancetheirdiscriminativeproperties,theinherentrelationshipsamonganchorsareneglected.
+Multi-viewclustering
+Large-scale datasets To address this limitation, a novel Anchor-Aware Representation Learning for Multi-view Clustering (AARLMC)
+Self-representationlearning model is proposed. Specifically, anchor-wise self-representation learning is implemented, with orthogonality
+Orthogonalityconstraints constraintsappliedtotheanchorself-representationmatricestouncoverintrinsicrelationshipsamonganchors.
+Tensornuclearnorm Furthermore,enhancedanchorrepresentationsaregeneratedthroughthisprocess.Theanchorgraphsarestacked
+intoathird-ordertensorwithtensornuclearnormconstrainttoexplorethehigh-ordercorrelationsamongmulti-
+viewdata.Anchor-wiseself-representationlearning,enhancedanchorrepresentations,andtensorrepresentation
+areintegratedintoaunifiedframework.Anoptimizationalgorithmisdevelopedtosolvetheproposedmodel.
+Comparativeexperimentsontwelvebenchmarkdatasetsagainstthirteenstate-of-the-artmulti-viewclustering
+methodsdemonstratethattheproposedmodelachievessuperiorperformance.Thesourcecodeisavailableon
+https://github.com/guowei1314/AARLMC.
+1. Introduction methods can be fundamentally classified into three categories based
+on their approaches to construct similarity matrices, i.e., graph-based
+With the advancement of the Internet of Things (IoT), data is no
+methods,deeplearning-basedmethods,andsubspace-basedmethods.
+longerconfinedtosingle-viewrepresentationbutincreasinglyexhibits
+Graph-basedmethodsconstructsimilaritymatricesbasedonthedis-
+multi-viewcharacteristics.Forinstance,animagecanbedescribedby
+tanceamongsamplesandobtainaconsensusgraphthroughgraphfusion
+LocalBinaryPatterns(LBP),Scale-InvariantFeatureTransform(SIFT),
+mechanisms [3,4]. For example, Gu et al. [5] derive view-compatible
+andHistogramofOrientedGradients(HOG),therebyprovidingamore
+latentrepresentationsfromrawdataandconstructaconsensusgraph
+comprehensive characterization. Multi-view clustering aims to lever-
+throughconnectivityconstraint.Tomitigatetheadverseeffectscaused
+ageboththeconsistentandcomplementaryinformationacrossmultiple
+by inconsistent multi-view characteristics, Zhao et al. [6] propose a
+viewstopartitionsamplesintodistinctclusters,whereinter-clustersam-
+novel latent representation learning method with multi-graph fusion
+ples exhibit higher similarity while intra-cluster samples demonstrate
+moduletoacquiretheunifiedrepresentationfrommulti-viewfeatures.
+greaterdissimilarity.
+However,thesemethodsonlyconsiderthedirectrelationshipsbetween
+Multi-view clustering methods have attracted significant research
+sampleswhileneglectingthecomplexhigh-orderrelationshipsamong
+attentioninrecentyearsduetotheircapabilitytocomprehensivelyex-
+them.Therefore,toexplorehigh-ordersimilarityrelationshipsbetween
+plorestructuralinformationindata[1,2].Existingmulti-viewclustering
+samples,somehigh-ordergraph-basedmethodsareproposed[7,8].For
+∗ Corresponding author at: School of Computer Science and Technology, Yibin University, Yibin, 644000, China.
+Emailaddresses:2019116007@yibinu.edu.cn(H.Zhang),guowei8528@gmail.com(W.Guo),jacoblry@outlook.com(R.Liu),scyangqiang@163.com(Q.Yang),
+15388483912@163.com(X.Xiao),ljlgeology@163.com(J.Li),929584467@qq.com(G.Lei),2015116003@yibinu.edu.cn(G.Chen).
+https://doi.org/10.1016/j.neucom.2025.131441
+Received7April2025;Receivedinrevisedform14July2025;Accepted30August2025
+Available online 2 September 2025
+0925-2312/© 2025 Elsevier B.V. All rights are reserved, including those for text and data mining, AI training, and similar technologies.
+========== PAGE 2 ==========
+H.Zhang,W.Guo,R.Liuetal. Neurocomputing 656 (2025) 131441
+example,Xinetal.[9]integratetheselectionofmulti-ordergraphsand dataasreferenceanchorsandconstructrelationshipsbetweensamples
+thelearningoftheircorrespondingweightsintoaunifiedframeworkby andanchors,whichsignificantlyreducescomputationaloverheadwhile
+incorporatingthe𝑙 -norm.Topreservethelocalstructureofthedata, improving clustering efficiency [26–29]. For example, Wu et al. [30]
+1 ,2
+Zhanetal.[10]integratefirst-orderandsecond-ordersimilaritiesand employnon-negativematrixfactorization(NMF)todecomposethebi-
+deriveoptimalembeddingrepresentationsformulti-viewdatathrough partitegraphandutilizethelogpseudo-normtoenhancethesparsityof
+jointregularizations. embeddings.Jietal.[31]employself-pacedlearningtoprogressivelyin-
+Deep learning-based methods leverage the powerful nonlinear fit- tegrateanchorsofvaryingqualityintothelearningprocessandconstruct
+ting capability of deep neural networks to extract multi-level fea- ananchorgraph.However,theanchorgraphgenerationinthismethod
+tures from the data [11,12]. For example, Huang et al. [13] in- is decoupled from the clustering process. To integrate the clustering
+troduce a Transformer-based feature fusion contrastive module for procedureintotheoptimizationframework,someapproachesintroduce
+low-dimensional feature learning. Du et al. [14] design a consensus graphconnectivityconstraints[32,33].Forexample,Guoetal.[34]in-
+regularizationtolearnthecommonrepresentationandintroduceaclus- tegrate discriminative anchor learning and optimal structured anchor
+teringembeddinglayertojointlyoptimizerepresentationlearningand graphconstructionintoaunifiedframework.
+clusteringtasks.Thesedeeplearning-basedmethodseffectivelymodel Whilemostanchor-basedclusteringmethodsachievepromisingper-
+complex nonlinear relationships with efficient adaptability. However, formance,theystillhavethefollowingdeficiencies.Predefinedanchors
+they typically require large amounts of training data and often lack (e.g.,viak-means)lackadaptabilitytoglobalstructureofanchors.While
+interpretability. orthogonalityconstraintonanchormatrixensuresdiversityofanchors,
+Subspace-based methods partition samples into multiple clusters whichignoresthesimilarityofanchors.Tosolvetheabovelimitations,
+byidentifyingtheirinherentclusterstructuresacrossdifferentdimen- amodelnamedAnchor-AwareRepresentationLearningforMulti-view
+sions[15–21].Forexample,Luoetal.[22]introduceasetofrelaxed Clustering(AARLMC)isproposed.Specifically,inspiredbyLocalLinear
+consistencymatricestoenablecollaborativelearningbetweentheself- Embedding (LLE) algorithm [44], we enhance the latent relationships
+representation matrices and the global consistency matrices, while among anchors through anchor-wise self-representation learning, and
+employing double-sided orthogonal diversity to enhance the discrim- thegeneratedenhancedanchorsareusedtominethesimilarityinfor-
+inabilitybetweentherelaxedconsistencymatricesandspecificityma- mationofanchors.Toenhancetherepresentationcapabilityofanchor
+trices.Maetal.[23]proposeanautomaticneighbordiscoverystrategy graphs,theanchorgraphsarestackedasthethird-ordertensorandregu-
+thateliminatestheneedforadditionalhyperparameterswhiledirectly larizedbythetensornuclearnorm,whichexploitsthelow-rankproperty
+exploring the local structure of the consensus matrix. These methods andhigh-orderrelationshipsofmulti-viewdata.Furthermore, Table1
+effectively eliminate redundancy and noise while enhancing cluster- comparestheproposedmodelwithsomeexistingmulti-viewclustering
+ing performance. However, they typically require matrix inversion of methods.Itisobviousthatadvantagesoftheproposedmodeloverex-
+the self-representation matrix, incurring computational complexity of istingmodelsinclude:adaptiveview-weighting,tensorrepresentation,
+𝑂(𝑁 3 ) that severely limits their scalability to large-scale datasets. anchor similarity preservation, and near-linear computational complex-
+To address the high computational complexity of subspace-based ity.Notably,nopriormulti-viewclusteringframeworksimultaneously
+clustering methods, numerous anchor-based methods have been pro- addressesallthesecriticalaspects.TheframeworkofAARLMCispre-
+posedinrecentyears,whichreducecomputationalcomplexityto𝑂(𝑁) sentedinFig.1,andtheprimarycontributionsofthisworkareoutlined
+[24,25]. These methods select a subset of points from the original asfollows:
+Table1
+Somedifferencesbetweensomeexistingmodelsandtheproposedmodel.
+Category Models #1 #2 #3 #4 Remarks
+Subspace MSC-AS[35] × × × × (1)Adaptivedictionarylearningviasimilaritysearch
+(2)Extractlow-rankandcleanaffinitymatrices
+ELMSC[36] × × × × (1)Constructanenhanceddatamatrixtoenhancetherepresentation
+(2)Sparseregularizationforself-representationmatrix
+RLRMVSC[37]
+√
+× × × (1) High-o rderrankappr oxim ationforlow-rank repres entation
+(2)Adaptivenoisepenaltymatrixforrobustclustering
+Graph RJGMC [4] √ × √ √ (1) Employ𝑙 1 -norm to enh ance th eal gorithm ’s robustness
+(2)Introduceanoveladaptiveweightingscheme
+√ √
+LTBPL[38] × × (1)Employlow-ranktensorconstrainttorecovertheintrinsicstructure
+(2)Incorporateview-specificweights
+EGMVC[39]
+√
+× × × (1) Unifytheco nsensusgraph witha consensusdatarepresentation
+(2)Integratespectralembeddingandsoftclusteringintotheoptimization
+Deeplearning 3MC[11] × × × × (1)Performcontrastivelearningindependentlyondeepfeatures
+(2)Transformthefeaturesineachlayerintohigh-levelsemanticlabels
+√
+DMvCGSA[40] × × × (1)Captureview-specificfeaturesandlatentstructuralrelationships
+(2)Alignclustercentroidsacrossviewstoextracttask-beneficialconsensus
+DMSC-HDOC[41] × × × × (1)Resampletheoriginalfeaturesandlearndiversefeatures
+(2)Introduceafeature-to-featurecontrastiveloss
+Anchor DAGF[42] × × × √ (1) Construct v iew-specificbipart itegraphsw ithd iverseanchors
+(2)Samplealignmentandanchorfusionmechanism
+SAGL[32]
+√
+× ×
+√
+(1) Jointle arningofc onse nsusan chorsa ndanchorg raph
+(2)One-stageclusteringviarank-constrainedanchorgraph
+√ √
+SFOMVC-TR[43] × × (1)Privacy-preservingtrainingunderthecoordinationoftheserver
+(2) 𝐿 𝑝 ,𝑞sparse regularization to mitigate redundancy
+(1)Anchor-wiseself-representationexplorethesimilarityofanchors
+√ √ √ √
+Ours (2)Enhancedanchorrepresentationswithgeometricandglobalfusionfor
+samplereconstruction
+Conditions#1-#4respectivelyrepresent:(1)adaptiveview-weighting,(2)tensorrepresentation,(3)anchorsimilaritypreservation,and(4)near-linearcomputational
+complexity.
+2
+========== PAGE 3 ==========
+H.Zhang,W.Guo,R.Liuetal. Neurocomputing 656 (2025) 131441
+Fig.1.TheframeworkoftheproposedAARLMC.
+• Ananchor-wiseself-representationmechanismwithorthogonalcon- Table2
+straints is introduced to model latent anchor relationships while Thedescriptionsofnotations.
+enhancingdiscriminability.
+Notations Meanings
+•
+•
+A
+a
+T
+G w
+a
+a
+ta
+n
+n
+n
+h
+n
+e i
+t
+d
+d
+d
+t
+e
+n
+i
+c
+h
+o
+h
+e
+h
+a
+t
+l n
+r
+o
+e
+a
+e
+n
+i
+s
+a
+g
+a
+r
+n
+,
+t t
+-
+r
+h
+e
+s
+e e
+w
+n
+o
+w
+ffi
+-
+d n
+o
+e
+i
+r
+h
+s
+s
+d
+r
+c
+o a
+e
+r
+i
+d
+i
+c
+e
+n r
+e
+s
+e
+h
+s
+p
+n
+c
+e
+r
+n
+e
+r
+h
+l
+t
+l
+u
+f
+c
+e
+d
+o
+f
+-
+a
+o
+c
+s
+-
+r y
+r
+r
+l
+e
+l
+r
+e
+g
+n
+e
+e
+r
+n
+p
+g
+o
+p
+a
+a
+e
+t
+r
+r
+r
+r
+l
+m
+r
+a
+e
+a
+a
+i
+e
+t
+t
+s
+n p
+t
+i
+i
+s
+h
+e
+i
+c
+o
+o
+e
+h
+o
+n
+m
+a
+n
+n
+r s
+n
+t l
+m
+t
+l a
+s
+a
+a
+y
+i
+a
+t
+s
+r
+t
+o
+r
+i
+c
+e
+i
+o
+e
+d
+c
+f
+o
+o
+n a
+e
+n
+i
+n
+t
+i
+n
+h
+p
+s
+n
+,
+s
+e
+i
+t
+t
+e
+t t
+g
+n
+e
+u
+e
+r e
+n
+a
+g
+m
+a
+n
+r
+g
+e
+e
+i
+r
+b
+h
+r n
+u
+a
+d
+l
+a
+a
+t
+e
+l
+t
+t
+t
+n
+t
+e
+h
+t
+s
+e t
+i
+o
+d
+c
+-
+o
+e
+d
+e
+v
+e
+s
+n
+i
+i
+d
+e
+r
+o
+n
+i
+e
+h
+x n
+e
+w
+l
+t
+a
+p
+a
+v
+l
+t
+o
+a
+o
+n
+n
+e
+l
+d
+t
+o
+c
+a
+c i
+t
+a
+i a
+h
+o e
+h
+t
+t
+u
+d n
+o
+a
+e
+l t
+n
+r
+s
+o
+.
+h
+a h
+i
+p
+w i
+fi
+r
+n i
+r
+r
+e
+p
+e
+- d
+o
+c
+p
+r
+s
+d
+h
+p
+- a
+r
+o
+o
+o
+n
+e
+o
+f
+r
+r
+s
+r
+s
+k d
+f
+e
+a
+e
+r
+e
+d
+m
+n
+p
+a e
+r
+t
+r
+n p
+m
+e
+a
+o t
+r c
+w
+t
+e p
+e h
+o
+i
+n
+o
+s
+e
+o
+d
+o e
+s r
+n
+r
+r
+e
+o
+n
+t
+k
+s
+s
+l
+y r
+- .
+.
+,
+,
+|
+| |
+|
+|
+‖
+|
+|
+| |
+|
+|
+⋅
+⋅
+‖
+⋅
+⋅ ⋅
+⋅
+⋅
+|
+∞
+|
+| |
+|
+|
+|
+| |
+|
+|
+𝐹
+2 2
+∗
+⊛
+,1
+‖
+A
+𝑙 𝑙
+N
+N
+F
+2 2
+𝑨
+r
+,
+b
+u
+u
+- 1
+o
+n
+s
+-
+‖
+c
+c
+b
+n
+o
+o
+l
+l
+∞
+e
+e
+e
+o
+l
+r
+u
+n
+a
+a
+m r
+=
+t
+r
+r
+i
+m
+e
+u
+,
+n
+n
+m
+,
+s
+|
+v
+o
+o
+| |
+a
+𝒂
+n
+a
+|
+r
+r
+x
+𝑨
+l
+|
+o
+m
+m
+u
+|
+∑
+r
+2 |
+e
+m
+|
+o
+o
+2 =
+𝑖,
+,
+f
+f
+𝑗
+,
+1 √
+| | |
+t
+m
+|
+=
+𝑨
+e
+|𝑨
+n
+a
+∑
+𝑖
+∑
+𝑗
+t
+s
+|
+| | |
+r
+|
+o
+𝑗
+𝐹
+i
+𝑗
+r
+x
+𝑎 |
+,
+,
+=
+| 2 𝑗
+‖
+𝑨
+‖
+
+√
+𝑨
+(∶
+‖
+‖
+,
+∑
+⊛
+∗
+𝑗 )
+𝑖
+=
+,
+|
+=
+𝑗
+| 2
+𝑨
+∑
+∑
+2 𝑖 𝑗
+m 𝑗
+𝑘 𝑛
+=
+3 =
+in 1
+1
+(𝑛
+∑
+1 ,𝑛
+𝑗 m
+2
+=
+)
+i n 1
+𝜎
+(𝑛
+(
+1
+𝑨
+,𝑛
+)
+2 )𝜎 𝑗(𝑨 (𝑘) )
+𝑉 Thenumberofviews
+Extensiveexperimentsdemonstratesuperiorclusteringperformance
+of the pro posed mode l over thirte en baseli ne method s on twelve
+𝑑
+𝑁
+𝑣
+T
+T
+h
+h
+e
+e
+n
+fe
+u
+a
+m
+tu
+b
+r
+e
+e
+r
+d
+o
+i
+f
+m
+s
+e
+a
+n
+m
+si
+p
+o
+l
+n
+es
+of the 𝑣-th view
+datasets,withadditionalvalidationincancersubtypingtasks. 𝑐 Thenumberofclusters
+𝑚 The number of anchors
+Thestructureofthepaperisasfollows:Section2introducestheno-
+tationsandrelatedworks.Section3explainsthemethodologybehind
+theproposedmodel.Section4presentstheexperimentalresultsalong beformulatedasfollows:
+with their analysis. Finally, Section 5 provides the conclusion of the
+𝑉
+study. 𝒁 m 𝑣 , i 𝑺 n 𝑣 ∑
+𝑣=1
+‖𝑿 𝑣 − 𝑿 𝑣 𝑺 𝑣 ‖ 2 𝐹 + 𝜆𝑓 (𝑺 𝑣 ) (1)
+2. Notations and related works s.t. 𝑺 𝑣 ≥ 0,𝑺 𝑣 𝟏 = 𝟏,
+2.1. Notationsandtheirdescriptions
+bold
+W
+i
+e
+ta
+d
+li
+e
+c
+fi
+l
+n
+e
+e
+t t
+l
+e
+o
+r
+w
+s
+e
+( e
+rc
+.g
+a
+.
+s
+,
+e
+𝑨
+b
+)
+o
+a
+ld
+s
+i
+m
+ta
+a
+l
+t
+i
+r
+c
+i c
+le
+e
+t
+s
+t
+,
+e
+a
+rs
+n d
+(e
+u
+.g
+p
+.,
+p e
+𝒂
+r
+)
+c
+a
+a
+s
+s e
+ve
+b
+c
+o
+t
+l
+o
+d
+rs
+c
+,
+a
+u
+ll
+p
+ig
+p
+r
+e
+a
+r
+p
+ca
+h
+s
+i
+e
+c
+w
+R
+𝑓(
+𝑁
+h
+𝑺
+e
+×
+𝑣
+r
+𝑁
+)
+e
+r
+‖
+i
+e
+s
+⋅
+p
+‖
+t
+r
+𝐹
+h
+e
+e
+s
+d
+e
+e
+s
+n
+n
+e
+t
+l
+s
+o
+f
+t
+-
+t
+r
+e
+h
+e
+s
+e
+p
+F
+r
+f
+r
+e
+u
+o
+s
+n
+e
+b
+c
+n
+e
+t
+t
+n
+i
+a
+o
+i
+t
+u
+n
+i
+s
+o
+a
+n
+n
+p
+o
+m
+p
+r
+l
+m
+a
+ie
+t
+,
+d
+r i
+𝜆
+x
+t o
+i
+c
+s
+o
+𝑺
+a
+m
+𝑣
+t
+,
+p
+r
+o
+t
+a
+h
+s
+d
+e
+e
+e
+d
+r
+-
+e
+o
+b
+o
+ff
+y
+f
+p
+a
+b
+a
+l
+e
+l
+r
+t
+a
+t
+e
+m
+e
+l
+r
+e
+e
+m
+c
+te
+a
+e
+r
+p
+n
+,
+t
+t
+u
+𝑺
+s
+r
+𝑣
+i
+𝑠
+n
+𝑣
+𝑖
+∈
+𝑗
+g
+,
+o
+F
+it
+o
+f
+a
+u
+l
+t
+i
+h
+r
+c
+i
+e
+e
+l
+r
+r
+e
+e
+t
+t
+m
+e
+te
+n
+a
+r
+s
+s
+i
+o
+n
+r
+(
+i
+e
+n
+o
+.
+g
+f
+g
+
+.
+n
+,
+o
+,
+
+t
+a
+a
+n
+t
+d
+i
+∈
+o
+𝑨
+n
+R
+s
+𝑓
+( 𝑖)
+𝑛
+a
+1
+i
+r
+s
+×
+e
+𝑛
+t
+2
+h
+o
+×
+e
+u
+𝑛
+t
+3
+𝑖
+l
+-
+i
+t
+)
+n
+h
+e
+a
+f
+d
+r
+s
+o
+i
+n
+t
+n
+h
+ta
+i
+T
+r
+l
+a
+d
+s
+b
+-
+l
+o
+l
+i
+e
+c
+r
+e
+d
+2
+e
+o
+.
+r
+f 
+te
+𝑓
+n
+.
+s
+T
+or
+h
+s
+e
+,
+d
+
+efi
+𝑓
+n
+i
+i
+s
+t io
+th
+n
+e
+s
+s
+t
+t
+h
+h
+ig
+a
+e
+n
+t
+i
+i
+n
+t
+fi
+h
+t
+c
+r
+e
+a
+i n
+n
+e
+s
+c
+l
+i
+e
+e
+c
+m
+.
+s
+e
+tr
+n
+u
+t
+c
+s
+t
+o
+u
+f
+r e
+t h
+o
+e
+f
+s
+th
+el
+e
+f -
+d
+re
+a
+p
+ta
+r
+.
+e s
+T
+e
+h
+n
+e
+t a
+c
+t
+o
+io
+n
+n
+st r
+m
+ai
+a
+n
+t
+t
+r
+s
+ic
+a
+e
+r
+s
+e
+h
+a
+a
+p
+v
+p
+e
+l i
+p
+e
+r
+d
+o
+t
+b
+o
+a b
+en
+il
+s
+is
+u
+t
+r
+i
+e
+c
+Althoughclusteringmethodsbasedonmodel(1)achieveexcellent
+clustering performance, the matrix inversion involved in the solution
+2.2. Self-representationmulti-viewclustering
+process incurs a complexity of 𝑂(𝑁 3 ), making it unsuitable for handling
+Subspace clustering aims to partition high-dimensional data into large-scaledatasets.
+multiple subspaces. Its core principle lies in representing samples
+through linear combinations of samples within the dataset, thereby re- 2.3. Anchor-based multi-view clustering
+vealingtheinherentstructureofthedata.Giventhemulti-viewdataset
+{
+o
+n
+𝑿
+f
+a t
+s
+(
+i
+𝑣
+e
+o
+)
+l
+n
+}
+f
+𝑉 𝑣
+- r
+=
+o
+e
+1
+f
+p
+o
+w
+r e
+t
+i
+h
+s
+t
+e
+e
+h
+n
+r
+𝑁
+t
+s
+a
+a
+t
+m
+i
+s
+o
+a
+p
+n
+m
+l e
+i
+p
+s
+s
+l
+,
+e
+t
+i
+s
+o
+.
+,
+e
+e
+.
+e
+,
+x
+a
+𝒙
+p
+ch
+r
+𝑣 𝑖
+e
+≈
+s
+s
+s
+a m
+∑
+e a
+p
+𝑗 𝑁
+c
+≠
+l
+h
+e
+𝑖 𝑠
+i
+s
+𝑣 𝑗
+s
+a
+𝑖 𝒙
+m
+r
+𝑣 𝑗
+e
+p
+,
+p
+l
+w
+r
+e
+e
+h
+s
+𝒙
+e
+e
+𝑣 𝑖
+n
+r e
+t
+a
+e
+s
+𝑠
+d
+𝑣 𝑗 𝑖
+a
+a
+r
+s
+l
+e
+in
+p
+𝒙
+r
+e
+𝑖 𝑣
+e
+a
+,
+s
+r
+t
+e
+h
+n
+c
+e
+o
+t s
+m
+g
+t
+o
+b
+h
+a
+i
+e
+-
+l
+b
+i
+d
+c
+e
+i
+a
+c
+e
+n
+t
+S
+n
+i
+t
+o
+e
+p
+l
+n
+c
+f
+r
+o
+a
+-
+o
+r
+m
+r
+e
+p
+y
+p
+p
+o
+t
+r
+u
+s
+o
+e
+e
+t
+s
+a
+d
+g
+e
+t
+e
+n
+i
+i
+n
+o
+n
+t
+e
+a
+n
+r
+r
+t
+a
+i
+a
+e
+l
+o
+c
+t
+n
+e
+o
+e
+-
+v
+n
+s
+b
+e
+e
+t
+a
+r
+l
+y
+s
+f
+h
+-
+e
+e
+e
+r
+d
+a
+e
+a
+r
+p
+d
+c
+s
+r
+l
+.
+.
+u
+e
+T
+T
+s
+s
+e
+t
+h
+h
+e
+n
+e
+e
+r
+t
+r
+i
+a
+c
+e
+n
+t
+o
+f
+g
+i
+o
+r
+o
+e
+r
+m
+n
+e
+i
+e
+,
+m
+d
+t
+a
+e
+h
+a
+n
+a
+o
+t
+c
+r
+d
+i
+h
+i
+s
+s
+c
+o
+e
+r
+t
+r
+s
+o
+e
+-
+,
+c
+b
+s
+w
+o
+a
+e
+n
+s
+h
+l
+e
+e
+s
+i
+d
+t
+c
+c
+r
+t
+h
+u
+m
+o
+c
+in
+t
+e
+r
+t
+c
+a
+g
+h
+u
+e
+c
+o
+r
+n
+o
+d
+s
+e
+m
+s
+s
+r
+i
+a
+p
+h
+g
+t
+l
+a
+n
+e
+e
+v
+i
+t
+f
+a
+e
+e
+-
+contributionweightofthe𝑗-thsampletothelinearcombinationofthe subsetoflandmarks(i.e.,anchors)fromtheoriginalsamplesandthen
+𝑖-thsample.Therepresentationrelationshipsofallsamplescanbeex- construct relationship matrices between the anchors and the samples.
+pressed in matrix form, and by using the Frobenius norm to measure Anchorscanbeobtainedbyapplyingthe𝑘-meanstotheoriginaldata
+the representation error, self-representation multi-view clustering can orincorporatingtheanchorsintotheoptimizationprocessofthemodel.
+3
+========== PAGE 4 ==========
+H. Zhang, W. Guo, R. Liu et al. Neurocomputing 656 (2025) 131441
+Thus anchor-based multi-view clustering model can be formulated as 3.2. Enhanced anchor representations
+follows:
+Traditional anchor-based methods assume that anchors are mu-
+m  , i  n  ∑   = 1 ||   −     || 2  +  ∑   = 1  (   ) (2) t i s n u e g n a l t l s t y h e a i n n c d o i e n s p o c e e la n p t d t e e d o n f t p . L o L i H n E o t , w f o o e n r v e a r t n h , y e a a m n s a c in n h g i o f l r o e l d  a . 
+
+, n I c i n h t s o c r n o e n  i t g   r h a b s m t o , r e i r b n e y g l y a e n x r c t e e h p n o r d e rs - -
+s.t.     =  ,   ≥ 0,    =  , {    }  ∈ (  ) satisfy the approximate linear relationship via Eq. (4).
+In the anchor-wise self-representation, the neighbors of anchor  
+
+e
+t
+
+w h
+n
+(
+h
+
+e
+s
+e
+u
+a
+
+r
+r
+)
+n e
+e
+c
+i
+
+s
+h
+t h
+o 
+a
+a
+r ∈
+t
+c
+g
+o
+r R
+t
+n
+a
+h
+p
+s
+e
+
+t
+h ×
+r
+e
+
+a
+o
+l
+i
+e
+f
+n
+i s
+m
+t
+t
+h t
+e
+f
+h e
+u
+n
+e
+n
+
+t s
+-
+c
+a t
+t
+n h
+i
+i
+o
+n
+c v h
+n
+i o
+e
+e
+i
+a
+r w
+m
+c
+m ,
+h
+p
+a
+o
+c
+t
+s
+i r
+o
+e
+s i
+l
+d
+x
+u
+t h
+m
+o
+o
+e f
+n
+n
+n t h
+
+u
+o
+e m
+f
+,
+b
+t
+-
+
+h
+e th
+e
+r
+
+o v
+a
+≥
+f i
+n
+e a
+c
+w
+0
+n
+h
+c ,
+o
+a
+h 
+r
+n
+o
+d
+r
+g
+s
+r
+∈
+
+a
+( 
+p
+
+R
+h
+≪ 
+
+×
+h
+
+=
+
+a v
+i )
+e
+
+s ,  c
+t
+fo
+i
+o
+o
+r
+n
+n
+≠ s
+r
+i
+o
+e
+st
+p
+f
+.
+r
+o
+
+e
+f
+s
+
+E
+e
+’
+a
+s
+a
+n
+c l
+t
+h
+n
+l
+a
+e
+t
+a
+i
+i
+(
+o
+g
+n 
+n
+h
+c 
+.
+b
+h 
+o
+o
+T
+
+r
+r
+h
+s
+) s 
+,
+e
+e
+r
+c
+e
+x =
+a
+f
+c
+p
+o
+e
+t
+r
+p
+u
+e
+∑ t
+r
+,
+i
+
+n
+≠ 
+
+g
+
+
+,
+
+
+t
+
+h
+t 
+
+h
+e
+u
+c
+g
+s
+a
+r
+e
+e
+n
+o
+p
+m
+r
+b
+e ∈
+e
+e
+s
+t
+e
+r
+n
+y
+r
+
+e
+t s
+g
+s
+(
+t
+a
+
+r
+a
+r
+)
+u
+d
+c
+e
+i l
+t
+s i
+d
+u
+n
+r
+e e
+e
+a
+a q
+s
+r u
+o
+i
+f
+e
+v c
+n
+a o
+a
+h
+l m
+n
+e
+a
+c
+n b
+n
+h
+t i
+c
+n
+o
+e
+t a
+r
+d
+o
+s
+-
+probabilistic significance. Let  
+
+∈ R   ×1 denote the  -th anchor of   , anchor representations. By combining anchor-wise self-representation
+the orthogonality constraint     =  enforces  
+
+
+
+(  ≠  ) = 0.
+f
+a
+o
+n
+l
+d
+lo w
+en
+s
+h
+:
+anced anchor representations, problem (2) is reformulated as
+Geometrically, this constraint maximizes the minimal pairwise angle
+a
+h si
+m
+a m n
+o
+i c l
+n
+i a n
+g
+r g it
+a
+y t
+n
+h
+c
+e m
+h
+d a
+o
+i t
+r
+s r
+s
+c i
+,
+x r i
+i
+m
+.
+
+e
+i
+.
+n
+,
+a o
+
+b f
+m
+i
+i
+l s
+n
+i i t z y e
+=
+b  e
+m
+t w
+i
+×
+n
+e
+≠
+e 
+
+n ,
+a
+a
+r
+a n
+c
+n
+c
+c
+o
+c h h
+s
+o
+(
+o r
+
+s r
+
+. g C
+
+r o a
+
+m
+)
+p h p
+=
+a  re
+9
+d
+0 o
+o w
+,
+f i
+t
+t s
+h
+h iz
+e
+c e
+r
+o
+e
+m 
+by
+p × l
+e
+e 
+n
+te
+-
+,  m  , i  n  ,   ∑ 
+
+= 1 ||   −       || 2  +  ∑ 
+
+= 1 ||   −     −   || 2 
+(7)
+s
+lu
+ig
+ti
+n
+o
+i
+n
+fi c
+p
+a
+r
+n
+o
+t
+c
+l
+e
+y
+s s
+r e
+i
+d
+n
+u
+v
+c
+o
+e
+lv
+s
+e
+t
+s
+h
+a
+e
+c
+c
+o
+o
+m
+m
+p
+p
+u
+u
+t
+t
+a
+a
+t
+t
+i
+i
+o
+o
+n
+n
+a
+a
+l
+l
+c
+c
+o
+o
+m
+m
+p
+p
+l
+l
+e
+e
+x
+x
+i
+i
+t
+t
+y
+y .
+o f
+M
+
+o
+(
+r
+
+eo
+)
+v
+.
+e
+T
+r
+h
+,
+e
+t h
+li
+e
+n e
+s
+a
+o
+r
+-
++
+∑
+
+||   || 2,1 , s.t.     =  ,     =  ,   ≥ 0,    =  .
+complexity with respect to the number of samples enables anchor-based  =1
+multi-view clustering methods to efficiently handle large-scale dataset.
+3.3. Proposed model
+3. Formulation Considering the above situations, the proposed model is formulated
+as follows:
+3.1. Anchor-wise self-representation
+data T h p e o i L n o t c s a o l n L i a n e s a m r o E o m th b e m dd a i n n i g fo ( ld L L c E a ) n a l b g e o r r i e th co m n s [ t 4 ru 4 c ] t e e d st a t b h l r i o s u h g es h t l h in a - t   ,   m ,  i  n ,   ,   ∑   = 1  2  ||   −       ||  2 +  ||  || ⊛
+ear combinations of their local neighbors, which can be denoted as
+foll ows: +  ∑
+
+||   −     −   || 2  + ∑
+
+||   || 2,1 (8)
+=1  =1
+m  i  n  ∑ 
+
+=1 ||   −  ∈ ∑  (  )      || 2 2 , s.t. ∑ 
+
+=1    = 1, (3) s  .t . =  Θ  (    1 , =   2 , , …   ,     ) , =  ,   ≥ 0,    =  ,
+n
+w
+c
+t
+s
+h
+e
+o
+e
+h
+l
+e
+e
+i
+f
+e
+g
+ffi
+-
+l
+r
+r
+h
+o
+e
+e
+c
+b
+c
+p
+i
+||
+o
+a
+e
+r
+⋅
+l
+r
+e
+n
+||
+l
+h
+y
+s
+2
+t
+o
+e
+d
+l
+n
+
+o
+i
+e
+n
+t
+d
+
+a
+n
+e
+
+o
+t
+o
+a
+i
+q
+f
+t
+o
+r
+e
+u
+
+n
+r
+s
+a
+
+e
+.
+
+n
+m
+c
+2
+T
+t
+o
+-
+o
+i
+h
+n
+fi
+n
+d
+i
+o
+s
+s
+e
+u
+r
+t
+s
+f
+r
+l
+m
+u
+e
+u
+t
+.
+n
+,
+c
+h
+
+d
+F
+t
+e
+i
+a
+
+o
+o
+d
+m
+c
+r
+n
+o
+e
+e
+e
+n
+o
+n
+a
+n
+f
+t
+o
+c
+t
+r
+t
+d
+h
+a
+i
+e
+b
+l
+a
+s
+a
+u
+i
+t
+n
+t
+a
+n
+t
+h
+i
+s
+c
+o
+p
+e
+i
+h
+g
+n
+o
+
+o
+h
+-
+i
+r
+t
+n
+t
+o
+h
+t
+m
+f
+
+s
+
+
+
+n
+a
+o
+,
+
+e
+m
+t
+,
+w
+i
+i
+v
+a
+g
+p
+e
+a
+n
+h
+l e
+t
+d
+b
+g
+e
+v
+o
+e
+s
+
+e
+r
+n
+o
+i
+c
+e
+n
+u
+(
+t
+r
+
+o
+g
+r
+a
+)
+r
+a
+l
+d
+,
+p
+i
+n
+z
+t
+e
+o
+h
+c
+e
+n
+i
+h
+e
+n
+o
+c
+o
+t
+w
+o
+t
+r
+e
+n
+-
+
+e
+s
+w
+c
+i
+
+g
+t
+e
+i
+h
+h
+s
+p
+in
+e
+e
+t
+t
+h
+d
+i
+a
+w
+n
+r
+u
+i
+h
+t
+g
+e
+c
+o
+e
+h
+e
+t
+r
+r
+-
+s
+a
+e
+o
+a
+t
+d
+r
+t
+
+h
+d
+h
+e
+e
+
+e
+i
+-
+r
+o
+r
+r
+d
+i
+ff
+e
+s
+r
+-
+d
+e
+o
+p
+a
+l
+u
+r
+a
+n
+a
+d
+n
+t
+r
+e
+i
+d
+a
+a
+o
+r
+m
+d
+a
+n
+n
+a
+t
+s
+e
+e
+p
+t
+h
+t
+n
+t
+e
+i
+i
+i
+s
+n
+p
+r
+v
+o
+s
+f
+s
+e
+o
+r
+.
+.
+o
+
+r
+t
+m
+f
+||
+r a
+⋅
+t
+=
+a
+||
+h
+d
+t
+⊛
+e
+e
+Θ
+io
+-
+(
+m
+o
+d
+n
+
+ff
+e
+u
+i
+n
+1
+n
+l
+p
+,
+t
+o
+
+i
+a
+t
+t
+-
+h
+e
+v
+r
+2
+a
+s
+e
+i
+,
+e
+m
+…
+t
+a
+w
+e
+n
+e
+n
+t
+,
+c
+d
+s
+e
+
+h
+a
+o
+r
+o
+t
+r
+
+a
+o
+r
+)
+n
+.
+f
+g
+s
+u
+t
+r
+t
+c
+h
+a
+a
+l
+e
+p
+c
+e
+k
+h
+a
+
+s
+s
+r
+-
+a
+t
+a
+n
+h
+l
+n
+l
+o
+d
+a
+v
+rm
+n
+i
+e
+e
+c
+x
+,
+w
+h
+p
+w
+o
+,
+l
+r
+o
+h
+
+r
+g
+i
+e
+c
+a
+r
+h
+s
+a
+n
+p
+t
+d
+r
+h
+h
+e
+e
+
+s
+-
+of LLE to learn anchors relationships through
+After solving problem (8), the consensus anchor graph  is con-
+= ∑
+
+, (4) t
+s
+o
+tr u
+[4
+c
+5
+te
+]
+d
+, P
+v
+r
+i
+o
+a
+p
+
+os it
+=
+io
+∑
+n 1
+
+=
+i
+1
+s
+
+in
+
+t
+∕
+r
+
+o d
+.
+u
+T
+c
+o
+e d
+p
+a
+e
+s
+r f
+f
+o
+o
+r
+l
+m
+lo w
+cl
+s
+u
+:
+stering on  , ac cor ding
+
+≠ 
+
+Proposition 1. Given an anchor graph matrix  ∈ R  ×  with singu-
+w
+lin
+h
+e
+e
+a
+r
+r
+e
+c
+
+o
+
+
+
+m
+r
+b
+e
+i
+p
+n
+r
+a
+e
+t
+s
+i
+e
+o
+n
+n
+t s
+o f
+t h
+t
+e
+h e
+c o
+-
+n
+t
+t
+h
+r i
+a
+b
+n
+u
+c
+ti
+h
+o
+o
+n
+r ,
+w
+a
+e
+n
+i
+d
+g h
+i
+t
+n d
+o
+i
+f
+c
+t
+a
+h
+te
+e
+s
+
+g
+-t
+e
+h
+o m
+an
+e
+c
+tr
+h
+i
+o
+c
+r
+d
+t
+e
+o
+p
+t
+e
+h
+n
+e
+-
+l
+a
+a
+d
+r
+m
+v
+i
+a
+ts
+lu
+:
+e decomposition  =       , the similarity matrix  =  
+dencies between anchors   and   . The representation relationships of
+
+all anchors can be expressed in the matrix form as follows: 1. A spectral decomposition  = 
+
+2
+
+
+
+where:
+s
+
+.t
+
+.
+m , 
+
+i  n
+
+,  
+
+
+
+∑  
+=
+= 1
+
+||
+,
+
+
+
+
+−
+≥
+
+0
+
+,
+
+
+
+
+−
+
+
+=
+||
+
+2 
+,
++ ∑   = 1 ||   || 2,1 (5) 2. A
+c
+∙
+∙
+l
+n
+u
+
+C
+s
+o
+t
+o
+2 
+e
+p
+l
+r
+u
+t c
+i
+i
+m
+n
+o m
+g
+n
+n
+a
+,
+t
+s
+l a
+w
+o
+i 
+h
+n
+f
+-
+e
+s d
+
+r
+i t
+e
+m h  e
+
+e
+a
+n c
+is
+r
+s o
+e
+i r
+t
+o
+h
+r
+e
+n e
+e
+i
+a s
+g
+p
+n
+l
+e
+o
+u
+n
+e n
+m
+v
+m d
+e
+b
+b
+c
+in
+e
+t
+e
+o
+r
+g d
+r
+d
+o
+e
+s
+i
+f
+i n
+o
+g
+c
+e g
+f
+l
+n
+u
+
+v
+s
+.
+a
+t e
+l =
+r
+u
+s
+e
+.
+s .  [∶, 1 ∶  ] for spectral
+s
+w
+e
+h
+lf
+e
+-r
+r
+e
+e
+p r
+
+e s
+i
+e
+s
+n t
+a
+a t
+t
+i
+r
+o
+a
+n
+d e
+m
+-o
+a
+ff
+tr i
+p
+x
+ar
+o
+a
+f
+m
+t
+e
+h
+t
+e
+e r
+
+,
+-t
+
+h
+
+vi
+∈
+e w,
+R 
+
+×
+
+
+r
+i
+e
+s
+p r
+t
+e
+h
+s
+e
+e n
+a
+t
+n
+s
+c
+t
+h
+h
+o
+e
+r -w
+se
+i
+l
+s
+f
+e
+-
+T
+P
+h
+ar
+e
+t
+p
+1
+r
+.
+o
+A
+o
+c
+f
+c
+o
+o
+f
+r d
+P
+i
+r
+n
+o
+g
+p
+t
+o
+o
+s i
+
+ti o
+=
+n
+
+1 .
+, we have
+||
+l
+t
+r
+e
+o
+e
+
+a
+p
+
+
+r
+r
+n
+e
+
+−
+i
+s
+n
+e
+
+
+g
+n
+
+
+,
+t
+
+a
+a
+=
+t
+n
+
+i o
+
+d
+−
+n
+a
+f
+
+o
+n
+e
+r
+
+r
+d
+c
+r
+||
+e
+o
+
+2 
+s
+r
+
+t
+e
+o
+h
+x
+
+f
+e
+p
+t
+
+l
+e
+h
+i
+=
+r
+c
+e
+r
+i
+o
+t
+
+a
+l
+r
+y
+n
+,
+c
+
+w
+m
+h
+
+e
+o
+o
+r
+t
+c
+d
+o
+s
+a
+e
+,
+n
+l
+b
+||
+s
+e
+g
+⋅ ||
+e
+t
+s
+h
+2
+t
+p
+,
+e
+1
+a r
+d
+e
+s
+r
+e
+e
+r
+n
+o
+v
+o
+r
+i
+t
+a
+e
+o
+s
+
+f
+2
+
+,1
+s
+2 ,
+e
+-
+1
+n
+l
+-
+f
+o
+n
+-r
+r
+o
+e
+m
+r
+p
+m
+.
+r e
+,
+A
+s
+t
+c
+e
+h
+c
+n
+e
+o
+t
+r
+a
+t
+d
+t
+e
+i
+i
+r
+o
+n
+m
+n
+g
+
+=
+=
+=
+(
+
+
+
+
+
+(
+
+
+
+
+
+
+)
+
+
+
+
+) (
+
+
+
+
+
+
+
+
+
+) (9)
+(     ) (     )=         =     =  . (6)
+= 
+
+
+
+2 
+
+,
+Therefore,     =  enhances the discriminability between (     )
+
+.
+w
+
+h
+
+e
+a
+re
+r e
+
+t
+2
+
+h e
+i s
+e i
+d
+ge
+ia
+n
+g
+v
+o
+e
+n
+c
+a
+to
+l
+r
+s
+s
+i n
+o
+c
+f
+e
+
+
+a
+
+n d
+i s
+
+d
+2
+
+i a
+c
+g
+o
+o
+n
+n
+t
+a
+a
+l
+i
+.
+n
+T
+s
+h
+th
+is
+e
+c
+e
+o
+ig
+n
+e
+fi
+n
+r
+v
+m
+a
+s
+l u
+c
+e
+o
+s
+l u
+o
+m
+f 
+n
+.
+s of
+4
+========== PAGE 5 ==========
+H. Zhang, W. Guo, R. Liu et al. Neurocomputing 656 (2025) 131441
+Part 2. The constructed similarity matrix  =  T  admits the Step 1: By fixing all variables except for , problem (12) is transformed
+spectral decomposition: as follows:
+=
+=
+
+∑
+
+=
+
+1 
+2
+2 
+
+
+T 
+T  ,
+(10) m
+w
+ i
+h
+n
+e
+
+re
+|| 
+
+||
+=
+⊛ +
+ +
+
+2 ||
+
+
+.
+−  || 2  , (13)
+
+w
+c
+e
+o
+m
+h
+r
+b
+e
+r
+B
+e
+r
+e
+y
+e
+s
+d
+p
+t
+d
+
+h
+o
+i
+
+e
+n
+n
+i
+d
+s
+g
+K
+i
+t
+y
+m
+n
+h
+g
+F
+e
+a
+a
+t
+t
+
+n
+r
+o
+-
+i
+t
+’
+x
+h
+s
+t h
+t
+
+s
+h
+e
+i n
+e
+∈
+l
+o
+g
+a
+r
+u
+r
+R
+e
+g
+l
+m
+a
+
+e
+r
+s
+×
+[
+t
+v
+
+4
+:
+a
+
+6
+l
+2
+
+u
+]
+)
+,
+e
+a
+t
+o
+h
+r
+f
+e
+e
+
+
+e x
+T
+e
+t
+i
+r
+g
+a
+a
+n
+e
+c
+n
+d
+t
+v
+e
+
+e
+d
+
+c
+i
+t
+t
+s
+o
+o
+t
+r
+c
+h
+s
+o
+e
+o
+n
+f
+
+s
+-
+
+t
+t
+h
+r u
+( c
+c
+c
+o
+o
+t
+l
+l
+u
+t
+u
+h
+m
+m
+e
+n
+n
+s
+s
+p
+o
+o
+e
+f
+f
+c
+
+t
+
+r
+
+a
+
+l
+. T
+p
+m 
+r
+h
+i
+o
+n
+e
+b
+
+o
+le
+r
+||
+m
+e
+
+m
+i
+||
+s
+⊛
+1
+d e
+.
++
+fi
+[
+n
+5
+1 2
+e
+2
+||
+d
+]
+
+:
+G
+−
+iv e
+
+n a
+|| 2 
+t h
+,
+ird-order tensor  ∈ R  1 ×  2 ×  3 , the follow
+(1
+in
+4
+g
+)
+= [  1 ,  2 , … ,   ] ∈ R  ×  . (11) the solution of problem (14) is
+This embedding preserves the maximal variance in the spectral domain.
+ ⋆ = 
+3 
+() =  ∗ 
+3 
+() ∗  T , (15)
+Thus, applying kmeans to  yields the optimal spectral clustering results. where  =  ∗  ∗ T denotes tensor Singular Value Decomposition (t-
+teri
+A
+ng
+c c
+i
+o
+s
+r
+a
+d
+s
+i n
+fo
+g
+l l
+t
+o
+o
+w
+P
+s
+r
+:
+o position 1, the implementation procedure for clus- S
+th
+V
+e
+D
+
+)
+-t
+,
+h
+a
+f
+n
+r
+d
+o n
+
+t a  3 l  s
+(
+l
+
+ic
+)
+e
+=
+o f
+
+
+∗
+
+.
+
+E
+.
+a
+L
+c
+e
+h
+t
+d
+
+i a  g o
+b
+n
+e
+a
+t
+l
+h
+e
+e
+l e
+F
+m
+ou
+en
+ri
+t
+e r
+o f
+t e
+t
+n
+h
+s
+e
+o
+
+r
+- t
+o
+h
+f
+f
+
+ro
+,
+n
+a
+t
+n
+a
+d
+l s
+
+lic
+(
+e
+)
+o
+is
+f
+the f-diagonal tensor  in the Fourier domain is:
+1
+2 3
+.
+. .
+C
+E A x
+o
+p t
+m
+p r l a
+p
+y c
+u
+t k
+t
+e m
+e
+m
+S
+e b a
+V
+n e
+D
+d s
+:
+d t
+
+o in
+T
+g :
+→
+. 
+
+=
+
+
+, 
+
+
+[∶
+,
+,
+
+1
+T
+
+∶
+.
+].  (   )(  ,  ) = ⎛
+⎝
+⎜ ⎜ 1 −  (
+
+) 3 (   ,  ) ⎞ ⎟
+⎠
+⎟
++
+. (16)
+Remark 1. The tensor representation  ∈ R  ×  ×  provides fundamen- According to Theorem 1, problem(13) is solved as follows:
+tal improvements over conventional matrix-based approaches through
+its inherent multid imen sional structu re. During the tensor nucle ar norm  ⋆ =   ∗  
+
+(  ) ∗  T  , (17)
+minimization procedure, the following steps are implemented:
+where  =   ∗   ∗   T denotes t-SVD,  
+
+(  ) =   ∗   , each
+1. Tensor rotation: We first rotate  ∈ R  ×  ×  to ̃ ∈ R  ×  ×  to diagonal element of the  -th frontal slice of the f-diagonal tensor   in the
+align the sample dimension for joint analysis. Fourier domain is:
+2. F
+it
+r
+s
+o
+f
+n
+ro
+ta
+n
+l
+t a
+s
+l
+l i
+s
+c
+li
+e
+c e
+d e
+w
+c
+i
+o
+th
+m
+s
+p
+iz
+o
+e
+s i
+o
+t
+f
+i o
+
+n
+×
+: F
+
+o
+.
+r each sample, we apply SVD to
+(  ) (  ,  ) = ⎜
+⎝
+⎜ ⎛ 1 −  
+
+(
+
+) ∕ (   ,  ) ⎟ ⎞ ⎟
+⎠ +
+. (18)
+Thus, incorporating the third-order tensor with a tensor nuclear norm
+Theorem 2. [53] For the following problem:
+constraint facilitates the exploration of relationships between the 
+v
+m
+ie
+u
+w
+lti
+s
+- v
+a
+i
+n
+e
+d
+w
+
+da
+s
+t
+a
+a
+m
+.
+ples , the reby captur ing high-order co nnections in t he
+
+m
+T 
+ax
+= 
+(  T  ) , (19)
+the solution of  is
+Remark 2. Compared with existing anchor-based methods, the pro-
+posed model enjoys the following advantages:  ⋆ =   T , (20)
+• Existing anchor-based methods treat anchors as independent points, where  and  represent the left and right singular vectors, respectively, after
+neglecting their geometric relationships [47–51]. Inspired by LLE, the Singular Value Decomposition (SVD) of  .
+a novel an chor- wise self-r epresentation matrix   is desi gne d to Step 2: B y fixin g all variables e xcept f or   , problem (12) is transformed
+explicitly model linear dependencies among anchors via Eq. (5). as follows:
+• Through the co nstruc tion of     , we ge nerate v irtu al a nchors
+c  o  m  b  in d a e t fi io n n e s d o a f s  ( 
+
+’s   ne  i ) g  h = bo r ∑ s,  ≠ th  e  r    e  b   y , e w ff h e i c c t h i v a e r l y e e e n x h p a li n c c it i n l g in t e h a e r   m T  a  x =  tr[   T (  2      T   T +    (  −   )T )]. (21)
+relationships among anchors. According to Theorem 2,   ⋆ is obtained as follows:
+3.4. Optimization of the model   ⋆ = 
+
+T
+
+, (22)
+o
+W
+n
+e
+T
+A
+in
+o
+lt
+t
+e
+r
+s
+r
+o
+o
+n
+d
+lv
+a
+u
+e
+t
+c
+i n
+e
+t h
+g
+a
+e
+n
+D
+a
+i
+a
+b
+r
+u
+e
+o
+x
+c
+v
+i
+t
+e
+l
+i
+i
+o
+a
+m
+n
+r y
+u
+M
+l
+v
+t
+e
+a
+iv
+t
+r
+h
+a
+ia
+o
+r
+b
+i
+d
+a
+l e
+b
+o
+l
+
+f
+e
+,
+M
+p
+a
+r
+u
+n
+o
+l
+d
+b
+ti
+l
+p
+l
+e
+e
+l
+m
+t
+ie
+
+r
+(
+s
+8
+=
+)
+(
+,
+A
+
+a
+D
+.
+n
+M
+T
+a
+M
+h
+l
+e
+g
+)
+n
+o r
+i
+A
+s
+it
+u
+h
+d
+g
+m
+e
+m
+s i
+b
+e
+g
+a
+n
+n
+s
+t
+e
+e
+e
+d
+d
+d
+. t
+
+w
+i
+
+v
+h
+e
+e
+
+l
+r
+y
+(
+e
+
+, a
+−
+
+f t
+
+
+e r
+
+a
+)
+t
+T
+n
+h
+)
+d
+e
+.
+S
+
+i n
+
+g u
+r
+l
+e
+a
+p
+r
+r e
+V
+s
+a
+e
+l
+n
+u
+t
+e
+t
+D
+he
+e c
+l
+o
+e
+m
+ft
+p o
+a
+s
+n
+i
+d
+ti o
+r
+n
+ig
+(
+h
+S
+t
+V
+s
+D
+in
+)
+g u
+o
+l
+f
+a r
+( 
+v
+2
+
+e
+
+ct
+
+o
+
+rs ,
+T
+r
+
+es
+
+p
+T
+e c
++
+-
+Lagrange function of problem (8) is formulated as follows: Step 3: By fixing all variables except for   , problem (12) is transformed
+as follows:
+,   ,   m ,  i  n ,   ,,,  ∑ 
+
+= 1   2 ||   −       ||  2 +  ||  ||⊛   m T  ax  =  tr[   T (  2    T     T +    T (   −   ))]. (23)
++  ∑
+
+||   −     −   ||  2 + ∑
+
+||   ||2 ,1 (12) According to Theorem 2,   ⋆ is obtained as follows:
++  2  = || 1  −  || 2  + ⟨  − ,  ⟩ ,  =1 w  h  ⋆ e r = e       an   d T  ,  represent the left and right singular vectors, respectiv (2 el 4 y ) ,
+
+where ⟨⋅⟩ represents inner product operation,  is the penalty parameter, after the Singular Value Decomposition (SVD) of (  2
+
+T     T +    T (   −
+and  is the Lagrangian multiplier.   )).
+5
+========== PAGE 6 ==========
+H.Zhang,W.Guo,R.Liuetal. Neurocomputing 656 (2025) 131441
+Step 4: By fixing all variables except for 𝒁 𝑣 , problem (12) is transformed Step 6: By fixing all variables except for𝜔𝑣 ,problem (12) is transformed as
+asfollows: follows:
+m 𝒁 i 𝑣 n 𝜔2 𝑣 ‖𝑿 𝑣 − 𝑨 𝑣 𝑸𝑣 𝒁 𝑣 ‖ 2 𝐹 + 𝜇 2 ‖ ‖ ‖ ‖ 𝒁 𝑣 − 𝑮 𝑣 + 𝒀 𝜇 𝑣‖ ‖ ‖ ‖ 2 𝐹 , (25) m 𝜔 i 𝑣 n ∑
+𝑣
+𝑉
+=1
+𝜔𝑣 2 ‖𝑿 𝑣 − 𝑨 𝑣 𝑸 𝑣 𝒁 𝑣 ‖ 2 𝐹 . (35)
+s.t.𝒁𝑣 ≥0,𝒁𝑣⊤ 𝟏=𝟏.
+Let ℎ𝑣 = ‖𝑿 𝑣− 𝑨 𝑣 𝑸 𝑣 𝒁 𝑣 ‖𝐹 2, problem (35) is denoted as follows:
+Problem(25)canberewrittenasfollows:
+𝑉
+m 𝒁 i 𝑣 n 𝑡𝑟 [( 𝜔 𝑣 2+ 𝜇 2 ) 𝒁 𝑣 ⊤ 𝒁 𝑣 ] − 2𝑡𝑟 [ 𝒁 𝑣 ⊤ ( 𝜔 𝑣 2𝑸 𝑣 ⊤ 𝑨 𝑣⊤ 𝑿 𝑣 + 𝜇 2 𝑮 𝑣 − 𝒀 2 𝑣)] m 𝜔 i 𝑣 n ∑ 𝑣=1 𝜔𝑣 2 ℎ 𝑣 , s.t. 𝝎⊤ 𝟏 = 1, 𝝎 ≥ 0, (36)
+s.t. 𝒁 𝑣 ≥ 0,𝒁 𝑣⊤ 𝟏= 𝟏. According to Cauchy-Schwarz inequality, 𝜔𝑣 is updated as follows:
+(26)
+Denoting 𝒛𝑣 𝑗 as the 𝑗-th column vector of 𝒁 𝑣 , problem (26) can be rewritten 𝜔 𝑣⋆ = ∑𝑉 𝑣 1 = ∕ 1 ℎ 1 𝑣 ∕ℎ 𝑣 . (37)
+asfollows:
+Step7:Byfixingallvariablesexceptfor,problem(12)istransformedas
+m 𝒛 i 𝑣 n 2 1 ‖ ‖ ‖𝒛𝑣 𝑗 − 𝒍𝑣 𝑗 ‖ ‖ ‖ 𝐹 2 , s.t. 𝒛 𝑗 𝑣 ≥ 0,𝒛 𝑗 𝑣⊤1 = 1, (27) follow s:
+𝑗
+⋆ =+𝜇(−). (38)
+where𝒍𝑣 = [𝜔2 𝑣 𝑸𝑣 ⊤ 𝑨𝑣 ⊤ 𝑿 𝑣 + 𝜇 2 𝑮 𝑣 − 𝒀 2 𝑣 ] 𝑖𝑗.TheLagrangefunctionofproblem(27)
+is 𝑖𝑗 𝜔2 𝑣 + 𝜇 2 Step8:𝜇isupdatedasfollows:
+(𝒛 𝑗 𝑣,𝜌 𝑣 𝑗 ,𝛿 𝑗 𝑣) = 2 1 ‖ ‖ ‖𝒛 𝑗 𝑣− 𝒍 𝑗 𝑣 ‖ ‖ ‖ 𝐹 2 − 𝜌 𝑗 𝑣(𝒛 𝑗 𝑣⊤ 1 − 𝟏) − 𝛿 𝑗 𝑣 ⊤ 𝒛 𝑗 𝑣, (28) 𝜇 ⋆ = max(𝜇 𝑚𝑎𝑥 , 𝜂𝜇), (39)
+where𝜂isanonnegativeparameterusedtoaccelerateconvergence,and𝜇
+where 𝜌𝑣
+𝑗
+and 𝛿
+𝑗
+𝑣 are Lagrange multipliers. According to Karush-Kuhn-Tucker
+isthe m ax im umof𝜇.
+𝑚 𝑎𝑥
+(KKT)conditions,wehave
+Step9:Convergenceconditionissetasfollows:
+{
+𝒛
+𝛿
+𝑗
+𝑣
+𝑣
+𝑗 ⊙
+− 𝒍
+𝒛
+𝑣
+𝑗 𝑣
+𝑗
+−
+=
+𝜌
+0
+𝑣
+𝑗 .
+1 − 𝛿
+𝑗
+𝑣= 0,
+(29) ‖𝒁 𝑣 − 𝑮 𝑣 ‖ ∞ < 𝜉, (40)
+where𝜉istheconvergencethreshold.
+Thenwehave
+The algorithmic procedure for solving the proposed model is outlined in
+𝒛𝑣=max(𝒍𝑣+𝜌𝑣1,0), (30) Algorithm1.
+𝑗 𝑗 𝑗
+where𝜌𝑣=
+1+𝒍𝑣
+𝑗
+⊤ 𝟏
+.
+3.5. Convergence analysis
+as f
+S
+ol
+t
+l
+e
+o
+p
+w
+𝑗 5
+s:
+: By 𝑁 fi xin g all variables except for 𝑬 𝑣 , problem (12) is transformed
+sati
+T
+sfi
+h
+e
+e
+s
+s
+t
+e
+h
+q
+e
+ue
+fo
+n
+l
+c
+l
+e
+o w
+{𝑨
+in
+𝑣 𝑡
+g
+,𝑸
+fu
+𝑣 𝑡
+n
+,𝒁
+da
+𝑣 𝑡
+m
+,𝑬
+en
+𝑣 𝑡 ,
+ta
+
+l
+𝑡 ,
+p
+
+ro
+𝑡 }
+p e
+g
+r
+e
+t
+n
+ie
+e
+s
+r
+:
+ated from the Algorithm 1
+• Property1:Thesequence{𝑨𝑣,𝑸𝑣,𝒁𝑣,𝑬𝑣,, }remainsbounded.
+m 𝑬 i 𝑣 n ‖𝑬 𝑣 ‖2 ,1 + 𝛾 ‖𝑬 𝑣 − (𝑨 𝑣− 𝑨𝑣 𝑸𝑣 )‖ 2 𝐹 . (31) • P
+co
+r
+n
+o
+v
+p
+e
+e
+r
+r
+g
+t
+e
+y
+s
+2
+to
+:
+a
+E
+s
+v
+t
+e
+a
+r
+t
+y
+ion
+a
+a
+cc
+ry
+um
+K a
+u
+r
+la
+u
+𝑡 t
+s
+i
+h
+o
+-
+n 𝑡
+Ku
+p
+h
+o 𝑡
+n
+in
+-T
+t
+u
+𝑡 o
+ck
+f 𝑡
+e
+{
+r
+𝑨
+(
+𝑡
+K
+𝑡 𝑣 ,
+K
+𝑸
+T
+𝑡 𝑣
+)
+,
+p
+𝒁
+o
+𝑡 𝑣
+i
+,
+n
+𝑬
+t.
+𝑣 𝑡 , 𝑡 , 𝑡 }
+Lemma1. [54].Forthefollowingproblem:
+m
+th
+𝑬 i
+e
+n
+s
+𝜏
+o
+‖
+lu
+𝑬
+ti
+‖
+o
+2
+n
+,1
+o
++
+f p
+1 2
+r o
+‖
+b
+𝑬
+lem
+− 𝑴
+(32
+‖
+)
+2 𝐹
+i
+,
+s
+(32) A
+𝜉
+I
+I
+n
+n
+l
+=
+p
+i
+g
+t
+o u
+i
+1
+a
+r t
+0
+l
+: i
+−
+i
+t M
+z
+4
+h
+.
+e
+m u
+:
+l t
+𝜔
+1 i-
+(
+v
+𝑣
+T
+)
+i h e
+=
+e w p d
+1
+r a
+∕
+o t
+𝑉
+c a e
+,
+s { s
+𝜇
+𝑿 o ( f 𝑣
+=
+) s } o 𝑉
+𝑣
+0
+l
+=
+.
+v
+1
+1
+i
+,
+, n 𝛼
+𝜇
+g ,
+𝑚
+A 𝛽
+𝑎𝑥
+A , t R h
+=
+L e M
+1
+n C
+0
+u
+1
+. m
+0 ,
+b
+𝜂
+e r
+=
+o f
+2
+a
+,
+n
+𝐼
+ch
+𝑡𝑒
+o
+𝑟
+r
+𝑚
+s
+𝑎 𝑥
+𝑚 .
+= 100,
+For𝑣-thviewdo
+[ 𝑬 ⋆ ] ∶,𝑖 = ⎪ ⎧ ⎨ ‖ ‖ ‖ 𝑴 ‖ ‖ ‖ 𝑴 ∶, ∶ 𝑖‖ ‖ ‖ ,𝑖 2 ‖ ‖ ‖ − 2 𝜏 𝑴 ∶,𝑖 , if ‖ ‖ 𝑴 ∶,𝑖‖ ‖2 > 𝜏; (33) 1 2 . . U U p p d d a a t t e e  𝑨 𝑣 by b y E q E . q ( . 1 ( 7 2 ) 2 ; );
+⎪
+⎩
+0, otherwise. 3. Update 𝑸𝑣 by Eq. (24);
+4.Update𝒁𝑣 byEq.(30);
+AccordingtoLemma1,𝑬𝑣⋆
+isobtainedasfollows:
+5. Update 𝑬 𝑣 by Eq. (34);
+6.Update𝜔 byEq.(37);
+𝑣
+7.Update byEq.(38);
+[ 𝑬 ⋆ ] ∶,𝑖 = ⎧ ⎪ ⎨ ‖ ‖ ‖ 𝑲 ‖ ‖ ‖ 𝑣 ∶ 𝑲 ,𝑖 𝑣 ∶ ‖ ‖ ‖ , 2 𝑖 ‖ ‖ ‖ − 2 2 1 𝛾𝑲 𝑣 ∶,𝑖 , if ‖ ‖ ‖ 𝑲𝑣 ∶,𝑖 ‖ ‖ ‖ 2 > 2 1 𝛾 ; (34) 8 9 . . U Ch p e d c a k te t h 𝜇 e b c y o n E v q e . r ( g 3 e 9 n ) c ; e by Eq.(40).
+⎪0, otherwise. end
+⎩
+Output{𝒁 𝑣 }𝑉
+𝑣= 1
+.
+where𝑲𝑣 =𝑨𝑣−𝑨𝑣𝑸𝑣.
+6
+========== PAGE 7 ==========
+H.Zhang,W.Guo,R.Liuetal. Neurocomputing 656 (2025) 131441
+Proofofproperty1:Atthe(𝑡+1)-thiteration,byconsideringthe then
+first-orderconditionsof,wecanderivethefollowing:
+(𝑨𝑣 ,𝑸𝑣 ,𝒁𝑣 ,𝑬𝑣 , , ,𝜇 )
+𝛼
+Le
+𝜕
+t
+‖ ‖
+
+𝜕  
+𝑓
+𝑡+
+𝑡+ b
+1
+1 e
+‖ ‖ ⊛
+th
++
+e F
+𝜇
+o
+𝑡 (
+u
+
+r
+𝑡
+i
++
+e
+1
+r
+−
+te
+
+ns
+𝑡+
+o
+1
+r
+−
+of
+ 𝜇
+ 𝑡 ,
+𝑡 )
+f o
+=
+r
+0
+th
+.
+e 𝑘-th frontal slice 𝑮 ( 𝑓 𝑘), we h
+(
+a
+4
+v
+1
+e
+) ≤
+𝑡 +
++
+
+1
+(
+∑ 𝑙
+𝑨
+= 𝑡 0
+𝑣 0
+𝑡+
+,
+𝜇
+𝑸
+1
+𝑙+
+0 𝑣
+2 1
+,
+𝜇
+𝒁
+𝑡
++
++
+𝑙 2
+1
+𝑣 0
+𝜇
+,
+𝑙
+𝑬
+‖ ‖
+𝑡
+𝑣 0
++
+
+,
+1
+
+𝑙+
+0
+1
+,
+𝑡
+
++
+−
+1
+0
+
+,𝜇
+𝑙
+0
+‖ ‖
+𝑡+
+)
+2 𝐹
+1
++
+𝑡
+2
++
+𝜇
+1
+1 𝑡 +1 ‖ ‖  𝑡+1 ‖ ‖ 2 𝐹 − 2𝜇 1 0 ‖ ‖  0 ‖ ‖ 2 𝐹 .
+(49)
+𝜕‖ ‖ ‖ 𝑮( 𝑓 𝑘)‖ ‖ ‖ ∗ =𝑼(𝑘)𝑽(𝑘) ⊤ , (42)  Ac (𝑨 co 𝑣 r , d 𝑸 in 𝑣, g 𝒁 t 𝑣 o , 𝑬 [ 𝑣 5 , 5  ], ,  the ,𝜇 te ) r i m sb o ∑ un 𝑙 𝑡 = d 0 e 𝜇 d 𝑙 + 2 f 1 𝜇 o + 𝑙 2 r 𝜇 a 𝑙 n i y s in b i o ti u a n li d z e a d ti . on In .Th ad er d e i f t o io r n e, ,
+𝜕𝑮 (
+𝑓
+𝑘) 𝑓 𝑓
+Lagr
+0
+ang
+0
+ianf
+0
+unc
+0
+tion
+0
+(1
+0
+2 )a
+0
+t th e(𝑡+1)-th ite ratio nisfinite,the nwehave
+c
+w
+th le
+h
+e a
+e
+n r
+r e
+w n o e
+𝑮
+r h
+𝑓 (
+m
+𝑘
+a
+)
+v o
+=
+e f 𝑮
+𝑼
+( 𝑓
+𝑓 (
+𝑘
+𝑘
+)
+)
+.
+𝑶
+S
+𝑓 (
+i
+𝑘
+n
+)𝑽
+ce
+𝑓 ( 𝑘
+𝑮
+) ⊤
+( 𝑓 𝑘
+i
+)
+s
+∈
+th
+R
+e
+𝑚
+S
+×
+V
+𝑉
+D
+,𝑼
+o
+( 𝑓
+f
+𝑘 )
+𝑮
+⊤ 𝑼
+𝑓 (𝑘 )
+( 𝑓
+,
+𝑘 )
+a
+=
+nd
+𝑰
+‖ ‖ ‖
+,
+𝑮
+an
+( 𝑓 𝑘
+d
+) ‖ ‖ ‖
+𝑽
+∗
+( 𝑓
+d
+𝑘)
+e
+⊤
+n
+𝑽
+o
+( 𝑓
+t
+𝑘
+e
+)
+s
+=
+n u
+𝑰
+-
+,
+(𝑨
+=
+𝑣 𝑡+
+∑
+𝑣
+1
+𝑉
+=
+,
+1
+𝑸
+𝜔
+𝑣 𝑡
+𝑣
++
+𝑡 2
+1
++
+,
+1
+𝒁
+‖ ‖ ‖
+𝑣 𝑡
+𝑿
++1
+𝑣
+,
+−
+𝑬 𝑣 𝑡
+𝑨
++1
+𝑣 𝑡+
+,
+1
+
+𝑸
+𝑡 +
+𝑣 𝑡
+1
++
+,
+1
+
+𝒁
+𝑡 +
+𝑡 𝑣 +
+1
+1
+,
+‖ ‖ ‖
+𝜇
+2 𝐹
+𝑡+
++
+1 )
+𝛼‖ ‖  𝑡+1 ‖ ‖ ⊛
+‖ ‖ ‖ ‖ ‖ ‖ ‖
+T h
+𝜕
+u
+‖ ‖ ‖ 𝜕
+s
+𝑮 𝑮
+𝜕
+( 𝑓 ( 𝑓 𝑘
+‖ ‖ ‖
+𝑘
+𝜕
+)
+𝑮
+)
+𝑮
+‖ ‖ ‖
+( 𝑓 (
+∗
+𝑘 𝑘 ) )
+‖ ‖ ‖ ‖ ‖ ‖ ‖
+‖ ‖ ‖ ∗
+𝐹
+i
+=
+s b
+‖ ‖ ‖ ‖
+o
+𝑼
+u
+𝑓 (
+n
+𝑘)
+d
+𝑽
+e d
+𝑓 (𝑘
+.
+) ⊤
+F
+‖ ‖ ‖ ‖
+u
+𝐹
+rt
+≤
+he
+‖ ‖ ‖
+rm
+𝑼
+o
+𝑓 (𝑘
+r
+)
+e
+‖ ‖ ‖
+,
+𝐹
+w
+‖ ‖ ‖ ‖
+e
+𝑽
+h
+( 𝑓 𝑘
+a
+)⊤
+v
+‖ ‖ ‖ ‖
+e
+𝐹 = 𝑚. (43)
++
++ ∑ 𝑣
+𝜇
+𝑉 =
+𝑡 2
+1
++
+𝛾
+1
+‖ ‖ ‖
+‖
+‖ ‖ ‖ ‖
+𝑨
+
+𝑡 𝑣
+𝑡
++
++
+1
+1
+−
+−
+𝑨
+ 𝑡
+𝑡 𝑣
++
++
+1
+1 𝑸
++
+𝑣 𝑡 +
+
+𝜇
+1
+𝑡 𝑡 +
+−
++ 1 1
+𝑬
+‖
+‖ ‖ ‖ ‖
+𝑣 𝑡
+2
+𝐹
++1
+.
+‖ ‖ ‖ 𝐹 2 + ∑ 𝑣 𝑉 =1 ‖ ‖ ‖𝑬𝑣 𝑡+1 ‖ ‖ ‖2,1 (50)
+𝑓
+Therefore,eachtermontherightsideofproblem(50)remainsbounded.
+‖ ‖ ‖ ‖ ‖ 𝜕
+≤
+≤ ‖ ‖ 𝜕  𝑘
+𝑘 ∑
+∑ 
+𝑉
+𝑉 =
+=
+𝑡+ 𝑡+ 1
+1
+1 1 ‖ ‖ ‖
+‖ ‖ ‖ ‖ ‖
+‖ ‖
+‖ ‖
+‖ ‖ ‖ ‖ ⊛
+𝜕
+𝜕
+‖ ‖ ‖
+‖ ‖ ‖ ‖ ‖ ‖ ‖ ‖
+𝜕 (
+(
+(
+𝐹
+𝑮
+𝑮
+𝑮
+𝜕  =
+( 𝑓
+𝑓 (
+( 𝑓 𝑘
+𝑘
+𝑘
+𝑡
+)
+) +
+)
+‖ ‖ ‖ ‖ ‖ ‖ ‖
+)
+)
+)
+1
+𝑡
+𝑡
+𝑡 +
++ 𝜕
++ 1
+1 ∑
+1 ‖ ‖ ‖
+‖ ‖ ‖ 𝑉 𝑘
+∗
+∗ = ‖ ‖ ‖
+‖ ‖ ‖ ‖ ‖
+‖ ‖ ‖
+‖ ‖
+‖ 1 𝐹
+𝐹
+𝜕 ‖ ‖ ‖
+‖ ‖ ‖ ‖ ‖ ‖ ‖
+ = (𝑮 𝑡
+𝜕
++
+𝜕
+𝑘 ∑
+(
+( 𝑓 1 𝑉
+(
+= 𝑘
+𝑮 
+) 1 )
+( 𝑓 𝑓
+‖ ‖ ‖ ‖ ‖ ‖ ‖ 𝑡
+𝑘
++
+) )
+𝜕
+)
+1
+𝑡 + 𝑡
+‖ ‖ ‖
++
+‖ ‖ ‖ 𝜕
+1
+∗
+1
+( ( 𝑮 ‖ ‖ ‖ ‖ ‖ ‖ ‖ 𝑮
+‖ ‖ ‖ ‖ ‖ ‖ ‖
+𝐹
+𝐹
+𝑓 ( ( 𝑓 𝑘 𝑘 )
+‖ ‖ ‖
+= ) ) )
+𝚼
+𝑡
+̂
+𝑡 + + ‖ ‖ ‖ ‖ ‖ ‖ ‖
+𝑉
+1 1 𝑘 ∑ ‖ ‖ ‖ 𝑉
+‖ ‖ ‖
+= ∗ 1
+𝐹
+𝜕 𝜕 𝜕 ( ‖ ‖ ‖ ( 𝑮 (  𝑮 𝑓 ( 𝜕 𝑓 𝑘  ( 𝑓 ) ) 𝑘 ) 𝑡 𝑡 + ) 𝑡 + + ) 1 1 𝑡 1 + 1 𝜕 ‖ ‖ ‖ ( 𝜕 ∗   ‖ ‖ ‖ ‖ ‖ ‖ ‖ 𝑓 𝑡 𝐹 + ) 𝑡 1 +1 ‖ ‖ ‖ ‖ ‖ ‖ ‖ 𝐹
+i
+T g o
+i
+ S
+c s s l
+i u f h 𝑡
+u
+m +
+b b
+l  e
+d
+1 a
+o o
+i 𝑡
+e
+r b l +
+u u
+a a o 1 v
+n t n
+r n
+h
+u a
+d d
+i d t t
+a
+n l o
+e e
+s u
+t
+d
+d d
+e  e 
+𝑨
+e l
+, .
+s f 𝑡 d 𝑡
+a
+.
+T
++
+𝑡 𝑣
++ o
++
+n
+n
+1 F
+h
+1 f
+1
+e
+d
+u ,
+u
+ s a
+a
+𝜔 r
+s
+s
+𝑨
+r
+n
+𝑡 t + 𝑣 e h
+t
+o
+d 𝑣 𝑡
+2 𝑡 1
+h +
+e + f b
+e 1 𝑸
+r a 1 t
+,
+m o h r ‖ ‖ ‖
+s 𝑡 𝑣 a
+e u
++ e
+e 𝑿 o
+n 1
+n
+q
+b r t
+d
+𝑣
+u
+d e e
+a
+o ,
+e
+e − r
+r
+u
+𝑸
+m
+e n
+d s n 𝑨
+𝑣 𝑡
+i
+c
+,
++ b
+d n
+e
+‖ ‖
+1
+𝑡 𝑣
+o
+w e c +  e
+u {
+d
+a
+1 e 𝑡
+𝑨
+𝑸 ,
+n r
++ ‖ ‖ ‖ ‖
+e
+1 t
+d 𝑣
+c  𝑡 𝑣 h ‖ ‖ +
+, e
+a
+b
+e 𝑡 ⊛
+𝑸
+1
+d
+n
+o
++ r 𝒁
+.
+1
+u 𝑣
+e c c
+S , n
+b 𝑡 𝑣 − o + o
+𝒁 i
+y
+d
+n
+n
+1 n 
+e
+‖ ‖ ‖
+𝑣
+s
+c
+e c 𝑡
+d
+e
+,
+2 𝐹
+e
++ s l
+𝑬
+q
+,
+u t 1
+‖ ‖ ‖
+a i u
+w
+d
+𝑣
+s +
+𝑨
+b e
+,
+e
+e
+b l n
+ 𝑡 𝑣
+i
++
+ o 𝜇 s
+c
+t t
+1
+𝑡 l h
+,
+u h 𝑡
+a
++ + y
+
+1
+−
+a n i
+n
+1 n e t d ‖ ‖ ‖ ‖
+c
+g
+𝑨 }
+n 2 𝐹 e
+o
+ s d
+𝑡 𝑣
+t
+i n +
+u h
+s
+i 𝑡 , s +
+1 c
+r e s
+b 𝑸
+1
+l
+e b o
+u o
+b s o
+𝑡 𝑣 d
+i
+u +
+w o t s u
+e n 1
+h u e n
+d
+b a n
+− t
+d c
+h
+t o
+e
+d e a
+𝑬 a d
+u a e d n
+t .
+l n d
+𝑡 𝑣
+, l
++ 𝑬
+c d n a s
+1
+o e e i
+𝑣 𝑡 ‖ ‖ ‖
+n
++
+n n d s
+𝐹 2
+d
+1
+s - - .
+= 𝑚‖ ‖ ‖ 𝚼 ̂ 𝑉 ‖ ‖ ‖ 𝐹 𝑘 ∑ 𝑉 =1 ‖ ‖ ‖ ‖ ‖ ‖ ‖ 𝜕 𝜕 ( ( 𝑮  ( 𝑓 𝑓 𝑘 ) ) ) 𝑡 + 𝑡+ 1 1 ‖ ‖ ‖ ‖ ‖ ‖ ‖ 𝐹 , (44) t a h t e l o P e r r a e o s m t o , f o w n o e e f e a s c p t c a r u b o m l p is u e h r la t t y t h io a n t 2 : t p h o e B i y n se t q , c
+𝑡
+u d o e e m n n
+𝑡
+c b o e i t n e { i d
+𝑡
+𝑨 n g 𝑣 a , s
+𝑡
+𝑸 th { 𝑣 𝑨 e ,
+𝑡
+𝒁 𝑣 ∗ , B 𝑣 𝑸
+𝑡
+, o 𝑬 𝑣 ∗ l z , 𝑣 a 𝒁 , n  𝑣 ∗ o , , -  𝑬 W } 𝑣 ∗ e , c i  e o ∗ r n , s t t  a r a i ∗ n s } s s .
+For analytical simplicity, we consider the case where the sequence
+w
+w
+i
+h
+t
+e
+h
+re
+a
+𝚼
+s
+̂
+i z
+𝑉
+e
+=
+of 𝑉
+√ 1 𝑉
+×
+𝚼
+𝑉
+𝑉
+.
+,
+T
+a
+h
+n
+e
+d
+r e
+𝚼
+fo
+𝑉
+re
+i
+,
+s
+𝜕
+t
+‖ ‖
+h
+
+e
+𝑡+ 1
+d
+‖ ‖
+i
+⊛
+scr
+is
+et
+b
+e
+o
+F
+u
+o
+n
+u
+d
+r
+e
+i
+d
+e
+.
+r
+B
+tr
+y
+a
+c
+n
+o
+sf
+m
+or
+b
+m
+in i
+m
+ng
+at
+E
+r
+q
+ix
+.
+{𝑨𝑣
+A
+,𝑸
+cc
+𝑣
+o
+,
+r
+𝒁
+d i
+𝑣
+n
+,
+g
+𝑬
+t
+𝑣
+o
+, 
+t
+,
+h
+
+e
+}
+u p
+co
+d
+n
+a
+v
+t e
+e r
+r
+g
+u
+e
+le
+s t
+o
+o
+f
+{
+
+𝑨
+,
+𝑣 ∗
+w
+, 𝑸
+e
+𝑣 ∗
+h
+,
+a
+𝒁
+v e
+∗ 𝑣,𝑬 𝑣 ∗ , ∗ , ∗ }.
+𝜕
+𝑡 +1
+(38) and (41), we can get  ∗ −  ∗ = 𝑡 l → im ∞ { 𝑡 −  𝑡 } = 𝑡 l → im ∞ { 𝑡+1 −  𝑡 }∕𝜇 𝑡 = 0. (51)
+
+𝑡+1
+= 𝛼 𝜕‖ ‖
+𝜕
+
+
+𝑡+
+𝑡+
+1
+1
+‖ ‖⊛ . (45)
+w
+At
+e
+t
+h
+h
+a
+e
+v
+(
+e
+𝑡 + 1)-th iteration, according to the first-order optimality of 𝑨𝑣 ,
+Thu
+A
+s
+c
+
+co
+𝑡+
+r
+1
+d i
+i
+n
+s
+g
+bo
+to
+un
+L
+d
+ag
+ed
+ra
+.
+ngianfunction(12),wehave
+𝜕(𝑨𝑣
+𝑡+1
+,𝑸𝑣
+𝑡
+,𝒁𝑣
+𝑡
+,𝑬𝑣
+𝑡
+,
+𝑡
+,
+𝑡
+,𝜇
+𝑡
+)
+=0. (52)
+𝜕𝑨
+𝑡
+𝑣
++ 1
+(𝑨𝑣 ,𝑸𝑣 ,𝒁𝑣 ,𝑬𝑣 , , ,𝜇 )
+=
+𝑡 +
+
+1
+(𝑨𝑣 𝑡
+𝑡
++
++
+1
+1
+,𝑸𝑣 𝑡
+𝑡
++
++
+1
+1
+,𝒁𝑣 𝑡
+𝑡
++
++
+1
+1
+,𝑬
+𝑡
+𝑣 𝑡
++
++
+1
+1 , 𝑡
+𝑡
++
++
+1
+1
+, 
+𝑡
+𝑡
++
+,
+1
+𝜇 𝑡 ) c
+G
+o
+iv
+n
+e
+d
+n
+it io
+t
+n
+h e
+th
+a
+a
+ss
+t
+u m
+th
+p
+e
+ti on
+se
+s
+qu
+th
+en
+at
+c e
+lim
+{𝑨 𝑡 → 𝑣 ∞ ,𝑸
+{𝑨
+𝑣 , 𝑡
+𝑣
++ 𝒁 1 𝑣 ,
+−
+𝑬 𝑣
+𝑨
+,  𝑡
+𝑣 }
+,  }
+→
+con
+0
+v e
+a
+r
+n
+g
+d
+es
+th
+to
+e
+= +  (𝑨 𝜇 𝑡 2 𝑣 𝑡 + + 1 1 , ‖ ‖ ‖ ‖ ‖ 𝑸  𝑣 𝑡 𝑡 + + 1 1 , 𝒁 − 𝑣 𝑡  + 𝑡 1 + , 1 𝑬 + 𝑡 𝑣 + 1  𝜇 , 𝑡 𝑡  + + 1 𝑡 1 + ‖ ‖ ‖ ‖ ‖ 1 , 𝐹 2  − 𝑡 , 𝜇 𝜇 2 𝑡 𝑡 ) ‖ ‖ ‖ ‖  𝑡+1 −  𝑡+1 +  𝜇 𝑡 𝑡‖ ‖ ‖ ‖ 𝐹 2 (46) { 𝑡 l → 𝑨 im ∞ 𝑣 ∗ , 𝜕 𝑸  𝑣 ∗ ( , 𝑨 𝒁 𝑣 𝑡 + 𝑣 ∗ , 1 𝑬 ,𝑸 𝑣 ∗ , 𝑣 𝑡  , 𝜕 𝒁 ∗ 𝑨 , 𝑣 𝑡 𝑣
+𝑡
+
++
+,𝑬
+1
+∗ } 𝑣 𝑡 , , w  𝑡 e ,  co 𝑡 , n 𝜇 s 𝑡 e ) quently obtain:
++ 𝜇 𝑡+ 2 1 𝜇 + 𝑡 2 𝜇 𝑡 ‖ ‖  𝑡+1 −  𝑡‖ ‖ 2 𝐹 + 2𝜇 1 𝑡+1 ‖ ‖  𝑡+1 ‖ ‖ 2 𝐹 − 2 1 𝜇 𝑡 ‖ ‖  𝑡‖ ‖ 2 𝐹 , = 𝜕(𝜔 2 𝑣 ‖ ‖ 𝑿 𝑣 − 𝑨𝑣 ∗ 𝑸𝑣 𝑡 𝒁 𝑣 𝑡 ‖ ‖ 𝜕𝑨 + 𝑣 𝛾‖ ‖ 𝑨 𝑣 ∗ − 𝑨𝑣 ∗ 𝑸𝑣 𝑡 − 𝑬 𝑣 𝑡 ‖ ‖ ) (53)
+∗
+whichimplies: =0.
+(𝑨𝑣 ,𝑸𝑣 ,𝒁𝑣 ,𝑬𝑣 , , ,𝜇)≤(𝑨𝑣,𝑸𝑣,𝒁𝑣,𝑬𝑣,, ,𝜇). (47)
+𝑡+1 𝑡+1 𝑡+1 𝑡+1 𝑡+1 𝑡 𝑡 𝑡 𝑡 𝑡 𝑡 𝑡 𝑡 𝑡 Similarly, we have
+By combining Eq. (46) and (47), we can get
+lim
+𝜕(𝑨𝑣
+𝑡+1
+,𝑸𝑣
+𝑡+1
+,𝒁𝑣
+𝑡
+,𝑬
+𝑡
+𝑣,
+𝑡
+,
+𝑡
+,𝜇
+𝑡
+)
+(𝑨𝑣 𝑡+1 ,𝑸𝑣 𝑡+1 ,𝒁 𝑣 𝑡+1 ,𝑬𝑣 𝑡+1 , 𝑡 +1 , 𝑡+1 ,𝜇 𝑡+1 ) 𝑡→∞ 𝜕𝑸𝑣 𝑡+1
+≤
++
+(𝑨
+𝜇 𝑡
+𝑣 𝑡
++ 2
+,
+1
+𝑸
+𝜇 + 𝑡 2
+𝑣 𝑡 ,
+𝜇
+𝒁
+𝑡 ‖ ‖
+𝑡 𝑣,
+
+𝑬
+𝑡+
+𝑡 𝑣
+1
+, 
+−
+𝑡 ,
+
+
+𝑡
+𝑡
+‖ ‖
+,
+𝐹 2
+𝜇 𝑡
++
+)
+2𝜇 1 𝑡 +1 ‖ ‖  𝑡+1‖ ‖2 𝐹 − 2 1 𝜇 𝑡 ‖ ‖  𝑡‖ ‖ 𝐹 2 ,
+(48) =
+= 0
+𝜕
+.
+(𝜔 2 𝑣 ‖ ‖ 𝑿 𝑣 − 𝑨 𝑣 ∗ 𝑸 𝑣 ∗ 𝒁 𝑣 𝑡 ‖ ‖
+𝜕𝑸
++
+𝑣 ∗
+𝛾‖ ‖ 𝑨𝑣 ∗ − 𝑨 𝑣 ∗ 𝑸 𝑣 ∗ − 𝑬 𝑡 𝑣‖ ‖ ) (54)
+7
+========== PAGE 8 ==========
+H.Zhang,W.Guo,R.Liuetal. Neurocomputing 656 (2025) 131441
+Table3 Table4
+Timecomplexityandspacecomplexityofsubproblems,where𝑑isthemaximum Thesummaryofdatasets.
+numberoffeaturesformulti-viewdata.
+Datasets Samples Views Dimensions
+Subproblem Timecomplexity Spacecomplexity
+YaleA 165 3 9+512+50
+ 𝑂(𝑉𝑁log𝑁) 𝑂(𝑉𝑚𝑁) Yale 165 3 4096+3304+6750
+𝑨𝑣 𝑂(𝑉 𝑑𝑚𝑁 + 𝑉 𝑑 2 𝑚) 𝑂(𝑉𝑑𝑁+𝑉𝑚𝑁) Dermatology 358 2 12+22
+𝑸𝑣 𝑂(𝑉 𝑑𝑚𝑁 + 𝑉 𝑚 2𝑛 + 𝑉𝑚 3 ) 𝑂(𝑉𝑑𝑁+𝑉𝑚𝑁) NGs 500 3 2000+2000+2000
+𝒁 𝑣 𝑂(𝑉 𝑑𝑚𝑁) 𝑂(𝑉 𝑚 2 + 𝑉 𝑑𝑁) Prokaryotic 551 3 393+3+438
+𝑬 𝑣 𝑂(𝑉 𝑚) 𝑂(𝑉 𝑑𝑚 + 𝑉 𝑚 2 ) Wikipedia 693 2 128+10
+𝜔𝑣 𝑂(𝑉 2 𝑑𝑚𝑁) 𝑂(𝑉 𝑑𝑁 + 𝑉 𝑚𝑁) Pascal 900 2 4096+300
+ 𝑂(𝑉𝑚𝑁) 𝑂(𝑉𝑚𝑁) COIL20 1440 3 1024+3304+6750
+Total 𝑂(𝑉 𝑁 log 𝑁 + 𝑉 𝑑 2 𝑚 + 𝑉 𝑚 2 𝑁 + 𝑉 2 𝑑𝑚𝑁) 𝑂(𝑉 𝑚𝑁 + 𝑉 𝑑𝑁) 100leaves 1600 3 64+64+64
+ALOI 10800 4 77+13+64+125
+Cifar10 50000 3 512+2048+1024
+Cifar100 50000 3 512+2048+1024
+Atthe(𝑡+1)-thiteration,accordingtothefirst-orderoptimalityof𝒁𝑣 ,
+wehave
+𝜕(𝑨𝑣 ,𝑸𝑣 ,𝒁𝑣 ,𝑬𝑣,, ,𝜇)
+𝑡+1 𝑡+1
+𝜕𝒁
+𝑡
+𝑣
+𝑡
++
++
+1
+1
+𝑡 𝑡 𝑡 𝑡 = 0. (55) •
+p
+Y
+i
+a
+c
+l
+t
+e
+in
+A
+g
+a
+1
+n
+5
+d
+d
+Y
+is
+a
+ti
+l
+n
+e
+c
+1
+t
+a
+in
+re
+d i
+f
+v
+a
+i
+c
+d
+i
+u
+a
+a
+l
+ls
+d
+.
+a
+E
+ta
+a
+s
+c
+e
+h
+t s
+i n
+c
+d
+o
+i
+n
+v
+s
+id
+is
+u
+ti
+a
+n
+l
+g
+i s
+o
+r
+f
+e p
+1
+r
+6
+e
+5
+s e
+i
+n
+m
+te
+a
+d
+g e
+b
+s
+y
+d
+1
+e
+1
+-
+Then,accordingtothefirst-orderoptimalityof,wehave images, showcasing different facial expressions or configurations.
+Each image of YaleA is described by Color Moment, Global Image
+lim 𝜕(𝑨𝑣 𝑡+1 ,𝑸𝑣 𝑡+1 ,𝒁 𝑡 𝑣,𝑬 𝑡 𝑣, 𝑡 +1 , 𝑡 ,𝜇 𝑡 ) Struc ture (G IST ), and Lo cal Binary Pat tern (L BP). Each image of Yale
+𝑡→∞
+= lim { 𝛼 𝜕‖ ‖  𝑡 +
+𝜕
+1
+
+‖ ‖ ⊛
+𝑡+1
+− } •
+i
+f D
+s
+o e r
+d
+r m
+e
+m
+s
+a
+c
+a t
+r
+i t o
+i
+o
+b
+n l
+e
+o
+d
+f g o
+b
+y r
+y
+2 s i
+I
+c x
+n
+o
+t
+m t
+e
+y
+n
+p p
+s
+r e
+i
+i
+t
+s s
+y
+e o
+,
+s f
+L
+3
+B
+s 5 k
+P
+8 i
+,
+n s
+a
+a
+n
+d m
+d
+is p e
+G
+l a e
+a
+s s
+b
+e , s
+o
+e .
+r
+n
+.
+It co i m nc p lu a d ss e i s ng tw d o iag v n ie o w st s i : c t i h n e -
+𝑡→∞ 𝜕 𝑡+1 𝑡+1 (56) firstview desc rib esthe cli nical diagnosti ci nformati ono ftheca ses,
+=
+= 0
+𝛼
+.
+𝜕‖
+‖ 𝜕
+
+ ∗
+∗
+‖
+‖⊛ −  ∗
+•
+w
+t
+P
+h
+r
+h
+e
+o
+i
+k
+l
+c
+e
+a
+a
+s
+r
+t
+e
+h
+y
+s
+e
+o
+.
+t
+s
+i
+e
+c
+c
+3
+o
+i
+n
+n
+d
+c lu
+vi
+d
+e
+e
+w
+s 5
+d
+5
+e
+1
+ta
+p
+il
+r
+s
+o
+t
+k
+h
+a
+e
+r y
+h
+o
+i
+t
+s
+e
+t
+s
+o
+,
+p
+c
+a
+a
+t
+t
+h
+e
+o
+g
+l
+o
+o
+r
+g
+i
+i
+z
+c
+e
+a
+d
+l
+i
+i
+n
+n
+t
+f
+o
+o r
+4
+m
+c
+a
+l
+t
+u
+io
+st
+n
+e r
+o
+s
+f
+.
+Eachsampleisrepresentedbytextualdescriptions,genereports,and
+Th
+𝜕
+en
+(𝑨
+, w
+𝑣
+e
+,
+h
+𝑸
+a
+𝑣
+ve
+,𝒁𝑣 ,𝑬𝑣, , ,𝜇)
+•
+p
+W
+ro
+ik
+te
+ip
+o
+e
+m
+d
+e
+i a
+c
+4
+o m
+is
+p
+a
+f
+c
+e
+o
+a
+l
+t
+l
+u
+e
+r
+c
+e
+ti
+s
+o
+.
+n of articles selected from Wikipedia, com-
+𝑡
+l
+→
+im
+∞
+𝑡+1 𝑡+1
+𝜕𝒁
+𝑡+
+𝑣
+𝑡
+1
++ 1
+𝑡 𝑡+1 𝑡 𝑡
+i
+p
+s
+r i
+r
+s
+e
+i
+p
+n
+r
+g
+e s
+6
+e
+9
+n
+3
+t e
+d
+d
+o
+b
+cu
+y
+m
+tw
+en
+o
+t
+f
+s
+e
+c
+a
+a
+tu
+te
+r
+g
+e
+o
+d
+r
+e
+iz
+s
+e
+c
+d
+ri p
+in
+to
+to
+rs .
+10 classes. Each document
+= lim ⎧ ⎪ 𝜕𝜔2 𝑣 ‖ ‖ ‖ 𝑿 𝑣 − 𝑨 𝑣 𝑡+1 𝑸𝑣 𝑡+1 𝒁 𝑡 𝑣 +1 ‖ ‖ ‖ 2 𝐹 +𝒀𝑣 ⎫ ⎪
+• P
+pr
+a
+i
+s
+s
+c
+in
+a
+g
+l 5
+1
+i
+0
+s
+0
+s
+0
+e l
+i
+e
+m
+ct
+a
+e
+g
+d
+e s
+f
+,
+r o
+e
+m
+ac h
+t h
+a
+e
+c c
+2
+o
+0
+m
+0
+p
+8
+a n
+P
+i
+a
+e
+s
+d
+c a
+b
+l
+y
+d e
+te
+v
+x
+e
+t
+l o
+d
+p
+e
+m
+sc
+e
+r
+n
+ip
+t
+ti
+k
+o
+it
+n
+,
+s
+c
+o
+o
+f
+m
+5
+-
+𝑡→∞⎨
+⎪ ⎩
+𝜕𝒁 𝑣
+𝑡+ 1
+𝑡+1⎬
+⎪ ⎭ (57) • C
+se
+O
+n
+I
+t
+L
+en
+2
+c
+0
+e
+6
+s ,
+c
+w
+o
+i
+n
+t
+t
+h
+a i
+s
+n
+a
+s
+m p
+1
+l
+4
+e
+4
+s
+0
+c a
+i
+t
+m
+eg
+a
+o
+g
+r
+e
+i
+s
+z ed
+ac
+i
+r
+n
+o
+t
+s
+o
+s
+2
+2
+0
+0
+c l
+c
+a
+a
+ss
+te
+e
+g
+s.
+ories, and each
+=
+{ 𝜕𝜔 2
+𝑣
+‖
+‖
+𝑿 𝑣 −
+𝜕𝒁
+𝑨
+𝑣
+𝑣
+∗
+𝑸𝑣
+∗
+𝒁 𝑣
+∗
+‖
+‖
+2
+𝐹 + 𝒀 𝑣
+∗
+}
+•
+s
+N
+a
+G
+m
+s
+p
+7
+l e
+is
+i
+a
+s d
+n
+e
+e
+s
+w
+cr
+s
+i b
+d
+e
+a
+d
+ta
+b
+se
+y
+t
+I
+c
+n
+o
+t
+m
+en
+p
+s
+r
+i
+i
+t
+s
+y
+i
+,
+n
+L
+g
+B
+5
+P
+0
+a
+0
+n
+s
+d
+a m
+Ga
+p
+b
+le
+o
+s
+r
+a
+f
+c
+e
+r
+a
+o
+tu
+ss
+r e
+5
+s .
+categories,
+∗ witheachsampledescribedbythreeviews.
+= 0. • 100leaves 8 is an image dataset comprising 1600 samples across 100
+categories,witheachcategoryrepresentingadistinctplantspecies.
+Similar to Eq. (56), according to the first-order optimality of 𝑬 𝑣 , we have Each samp le is descr ibed by s hape descrip to rs, textu re his togram,
+𝑡
+l
+→
+im
+∞
+𝜕(𝑨𝑣
+𝑡+1
+,𝑸
+𝑡
+𝑣
++1
+,𝒁
+𝜕
+𝑣
+𝑡
+𝑬
++1
+𝑣 𝑡+
+,𝑬
+1
+𝑣
+𝑡+1
+,
+𝑡+1
+,
+𝑡
+,𝜇
+𝑡
+)
+(58)
+•
+d
+A
+an
+e
+L
+s
+d
+O
+c r
+fi
+I
+i
+9
+n
+b
+e
+e
+c
+-
+o
+d
+s
+n
+c
+b
+t
+a
+y
+a
+l
+i
+e
+c
+n
+o
+m
+s
+l o
+1
+a
+r
+r
+0
+g
+s
+8
+i
+i
+0
+m
+n
+0
+.
+i l
+i
+a
+m
+ri
+a
+ty
+ge
+m
+s
+e
+o
+t
+f
+r i
+1
+cs
+0
+,
+0
+H
+s
+a
+m
+ra
+a
+l
+l
+i
+l
+c k
+ob
+te
+je
+x
+c
+t
+t
+u
+s
+r
+.
+e
+E
+f
+a
+e
+c
+a
+h
+tu
+s
+r
+a
+e
+m
+s,
+p
+R
+l
+G
+e
+B
+is
+,
+=0. andHSV.
+K
+a
+Th
+K
+s
+e
+t
+T
+a
+r
+t
+e
+c
+i
+f
+o
+o
+o
+n
+n
+r
+d
+a
+e
+i
+,
+r
+t
+y
+i
+t
+o
+h
+p
+n
+e
+o
+s
+i
+a
+,
+n
+c
+c
+t
+c
+o
+u
+o
+n
+m
+f
+fi
+t
+r
+u
+h
+m
+l
+e
+a
+i
+t
+n
+o
+io
+p
+g
+n
+t
+t
+i
+h
+m
+p
+a
+o
+i
+t
+z
+i
+t
+a
+n
+h
+t
+t
+i
+e
+o
+{
+s
+n
+𝑨
+eq
+∗
+𝑣
+p
+,
+u
+r
+𝑸
+o
+e
+b
+n
+𝑣
+∗
+l
+,
+c
+e
+𝒁
+e
+m
+{
+𝑣
+∗
+𝑨
+,
+(
+𝑬
+1
+𝑣
+∗
+2
+,
+𝑣
+∗
+𝑸
+)
+,
+.
+
+∗
+𝑣
+∗
+,
+,
+𝒁
+
+∗
+𝑣
+∗
+,
+}
+𝑬
+s
+∗
+𝑣
+a
+,
+t
+
+is
+∗
+fi
+,
+es
+∗
+}
+th
+i
+e
+s
+•
+C
+a
+C
+g
+i
+i
+f
+f
+e
+a
+a
+s
+r
+r
+1
+d
+1
+0
+a
+0
+t
+0
+a
+a
+h
+s
+n
+e
+a
+d
+t
+s
+,
+C
+1
+c
+i
+0
+o
+f
+0
+a
+m
+r
+c
+p
+1
+l
+r
+a
+0
+i
+s
+s
+0
+s
+i
+1
+e
+n
+0
+s
+g
+.
+a
+E
+5
+r
+a
+0
+e
+c
+0
+l
+h
+a
+0
+b
+0
+s
+e
+a
+s
+l
+m
+e
+a
+d
+m
+p l
+s
+p
+e
+u
+l
+i
+b
+e
+s
+s
+s
+d
+.
+e
+e
+C
+ts
+s
+i
+c
+f
+o
+a
+r
+f
+i
+r
+b
+t
+1
+h
+e
+0
+e
+d
+h
+8
+b
+a
+0
+y
+s
+m
+L
+1
+B
+0
+il
+P
+l
+c
+,
+i o
+l
+H
+a
+n
+s
+i s
+s
+t
+t
+i
+e
+o
+n
+s
+g
+y
+,
+r
+a
+i
+a
+m
+n
+m
+d
+-
+ofOrientedGradient(HOG),GIST,andGabor.
+Throughtheaboveanalysis,wecanconcludethatAlgorithm1has
+The numerical descriptions of these datasets are outlined in
+theoreticallyguaranteedconvergenceproperties.
+Table4.
+3.6. Complexityanalysis
+Algorithm 1 primarily consists of seven subproblems, with the
+timecomplexityandspacecomplexityofeachsubproblemdetailedin 1 https://cvc.yale.edu/projects/yalefaces/yalefaces.html.
+Table 3. If the number of iterations is 𝑡, the total time complexity is 2 http://archive.ics.uci.edu/ml/datasets/Dermatology.
+𝑂
+th
+(
+e
+𝑡(
+c
+𝑉
+o
+𝑁
+m p
+l o
+le
+g
+x
+𝑁
+it y
++
+o
+𝑉
+f
+𝑑
+A
+2
+l g
+𝑚
+or
++
+it h
+𝑉
+m
+𝑚2
+1
+𝑁
+ap p
++
+r o
+𝑉
+a
+2
+c
+𝑑
+h
+𝑚
+es
+𝑁
+𝑂
+))
+(
+.
+𝑁
+If
+) .
+𝑁 is suffi ciently larg e, 3
+4
+h
+h
+t
+t
+t
+t
+p
+p
+s
+:/
+:/
+/
+/
+li
+g
+g
+i
+-
+t
+m
+hu
+e
+b
+m
+.c
+b
+o
+r
+m
+es
+/
+.i
+m
+m
+b
+a
+r
+g
+b
+.f
+i
+r
+c
+/
+/
+g
+M
+ri
+u
+m
+lt
+a
+i-
+l
+v
+/
+i
+d
+e
+a
+w
+ta
+-L
+.h
+R
+t
+S
+m
+S
+l
+C
+.
+/tree/master/datasets.
+5 https://vision.cs.uiuc.edu/pascal-sentences/.
+6 https://git-disl.github.io/GTDLBench/datasets/coil20/.
+4. Experiments
+7 http://lig-membres.imag.fr/grimal/data.html.
+4.1. Experimentalsetup 8 https://archive.ics.uci.edu/dataset/241/one+hundred+plant+species+
+leaves+data+set.
+Datasets: Twelve different datasets are used in experiments. The 9 http://staff.science.uva.nl/aloi/.
+specificdescriptionsareasfollows: 10 https://www.cs.toronto.edu/kriz/cifar.html.
+8
+========== PAGE 9 ==========
+H.Zhang,W.Guo,R.Liuetal. Neurocomputing 656 (2025) 131441
+Table5 • 3AMVC [63] adaptively selects an appropriate number of repre-
+Theparametersoftheproposedmethodforalldatasets. sentativeanchorsineachviewandproposesaninnovativeanchor
+alignment strategy to align anchors of varying quantities across
+Datasets 𝛼 𝛾 𝑚
+differentviews.
+YaleA 80 17 3𝑐
+• EOMSC-CA [64] integrates anchor learning and graph construc-
+Yale 20 5 7𝑐
+Dermatology 40 1 4𝑐 tion into a unified framework and imposes a graph connectivity
+NGs 60 13 5𝑐 constrainttodirectlyoutputclusteringlabels.
+Prokaryotic 90 13 4𝑐 • MVCC [65] integrates local manifold regularization into concept
+Wikipedia 50 3 4𝑐
+factorizationtopreservethelocalgeometricstructureofthedata.
+Pascal 20 13 6𝑐
+• MVCF [66] leverages data correlations between views by jointly
+COIL20 30 10 6𝑐
+100leaves 55 20 4𝑐 optimizing the graph matrix and employs an adaptive method to
+ALOI 70 10 3𝑐 associateaffinityweightsforeachview.
+Cifar10 75 20 3𝑐 • DDMvC [67] le arns dis crim inat ive projection dictionaries with
+Cifar100 0.1 30 4𝑐
+globalpriorinformationtoenhancethedistancebetweenclusters.
+• SEM [68]incorporatesa self-supervisedreconstructiontermtofa-
+cilitate contrastive learning in acquiring sufficient discriminative
+Comparative models: Thirteen different models are used in experi-
+informationfromthedata.
+ments.Thespecificdescriptionsareasfollows:
+• EMKMC [56] constructs an anchor graph for each view and inte-
+Evaluationmeasuresandexperimentalconditions:Sixevaluationmea-
+gratesthemwithenhanced𝑘-meanstoobtainclusteringresults.
+suresareutilizedtoevaluatetheclusteringperformance,i.e.,ACC,NMI,
+• LKMSC[57]integratesfeatureandstructuralinformationtocapture
+Purity,Fscore,Precision,andARI.Resultsareexpressedaspercentages,
+correspondencesbetweenlandmarks.
+and higher values of these metrics indicate better clustering perfor-
+• LMVC-MFCG[58]decomposestheconsensusgraphintoatransition
+mance. All experiments are conducted using MATLAB 2021 b (deep
+matrixandalow-dimensionalembeddingmatrix.
+learningmethodsareconductedusingPython3.8)withAppleM1pro-
+• MVSC-HFD[59]employshierarchicalfeaturedescentandprojects
+cessor.Fortheproposedmodel,theparametersettingsarespecifiedin
+thedataintoacommonsubspacetoaddressdiscrepanciesbetween
+Table 5, while for the comparative methods, the parameters are con-
+views.
+figuredwithintherecommendedrangesfromtheirrespectiveoriginal
+• LICGA[60]utilizesacross-viewanchormethodtoconstructsimilar-
+papers.
+itymatricesformulti-viewdataandemploysaone-stepmulti-view
+fuzzyclusteringapproachtodirectlygenerateclusteringresults.
+• RAMCSF[61]decomposestheanchorgraphthroughconceptfactor- 4.2. Primaryexperimentalresults
+izationandconstrainsthefactormatrixtobeorthogonaltoreduce
+All experiments are repeated ten times, and the mean values and
+thedegreesoffreedominthedecomposition.
+standarddeviationsarerecorded.Theexperimentalresultsofdifferent
+• UDBGL [62] integrates view-specific bipartite graph learning,
+models on 12 datasets are shown in Tables 6–11, where “-” denotes
+view-consistent bipartite graph learning, and discrete clustering
+eitherfailuretoobtainvalidexperimentalresultsorcomputationtimes
+structurelearningintoaunifiedframework.
+Table6
+ExperimentalresultsontheYaleAandYaledatasets.
+Datsets Models ACC NMI Purity Fscore Precision ARI
+YaleA EMKMC 41.03±4.58 48.40±3.34 42.91±4.21 24.58±4.15 22.99±4.02 19.31±4.47
+LKMSC 54.49±3.39 62.20±2.80 58.18±3.29 41.31±3.50 35.74±4.03 36.84±3.88
+LMVC-MFCG 72.12±0.00 77.31±0.00 73.33±0.00 62.57±0.00 56.76±0.00 59.87±0.00
+MVSC-HFD 50.30±0.00 54.20±0.00 51.52±0.00 32.13±0.00 24.33±0.00 26.18±0.00
+LICGA 45.46±2.82 53.29±2.28 48.67±2.46 30.84±2.26 27.68±2.55 25.79±2.51
+RAMCSF 66.79±3.60 74.85±2.91 67.58±3.39 60.14±4.38 49.64±4.76 56.94±4.80
+UDBGL 62.55±5.06 69.81±7.32 64.79±6.27 48.35±11.59 37.88±14.17 43.56±13.32
+3AMVC 44.85±0.00 50.98±0.00 47.88±0.00 31.13±0.00 27.09±0.00 25.94±0.00
+EOMSC-CA 43.64±0.00 48.91±0.00 44.85±0.00 27.74±0.00 19.22±0.00 20.77±0.00
+MVCC 35.52±3.30 39.50±4.49 35.88±3.69 25.17±2.15 15.29±1.60 16.79±2.58
+MVCF 71.21±4.41 76.66±3.07 73.03±4.04 60.84±4.30 55.44±4.78 58.03±4.64
+SEM 43.82±1.27 52.14±0.95 47.27±1.82 36.04±1.48 34.27±1.39 22.29±0.96
+DDMvC 28.48±0.00 37.72±0.00 28.48±0.00 29.10±0.00 20.09±0.00 12.24±0.00
+Ours 85.22±0.79 88.61±0.44 86.04±0.71 80.19±0.78 77.38±0.93 78.85±0.83
+Yale EMKMC 50.67±5.24 57.81±3.26 52.67±4.84 38.25±3.21 34.25±3.82 33.71±3.59
+LKMSC 36.61±2.30 41.74±2.78 38.18±2.79 24.07±1.71 19.15±1.77 17.75±1.97
+LMVC-MFCG 53.33±0.00 58.89±0.00 54.55±0.00 39.89±0.00 37.83±0.00 35.76±0.00
+MVSC-HFD 44.24±0.00 48.70±0.00 45.46±0.00 29.60±0.00 27.18±0.00 24.59±0.00
+LICGA 41.27±3.97 47.65±2.74 42.91±3.66 27.66±2.40 24.17±2.63 22.21±2.71
+RAMCSF 49.15±2.55 51.19±2.85 50.00±2.67 32.46±2.49 26.65±2.66 27.02±2.83
+UDBGL 46.97±3.37 52.26±5.89 48.61±3.66 31.60±7.32 23.58±8.72 25.00±9.06
+3AMVC 46.67±0.00 53.66±0.00 48.49±0.00 31.99±0.00 29.70±0.00 27.21±0.00
+EOMSC-CA 48.49±0.00 56.05±0.00 49.70±0.00 36.14±0.00 32.87±0.00 31.55±0.00
+MVCC 38.85±4.58 41.28±3.71 39.64±3.94 26.01±3.70 18.17±3.21 18.87±4.33
+MVCF 56.00±4.04 58.92±1.64 56.85±3.52 39.63±2.44 35.28±3.60 35.16±2.82
+SEM 37.33±2.54 42.35±2.15 40.30±2.73 29.55±1.69 30.40±2.57 13.47±1.15
+DDMvC 23.03±0.00 26.28±0.00 23.03±0.00 21.67±0.00 15.52±0.00 6.53±0.00
+Ours 65.38±1.01 68.44±0.52 66.72±0.79 51.49±0.84 49.17±1.07 48.18±0.91
+9
+========== PAGE 10 ==========
+H.Zhang,W.Guo,R.Liuetal. Neurocomputing 656 (2025) 131441
+Table7
+ExperimentalresultsontheDermatologyandNGsdatasets.
+Datsets Models ACC NMI Purity Fscore Precision ARI
+Dermatology EMKMC 70.48±3.67 65.63±2.93 73.49±3.23 65.54±4.75 67.63±4.91 57.24±5.88
+LKMSC 76.98±4.90 79.60±4.47 82.91±1.99 78.24±6.32 73.97±4.42 72.45±7.86
+LMVC-MFCG 87.15±0.00 83.34±0.00 89.11±0.00 87.56±0.00 86.42±0.00 84.40±0.00
+MVSC-HFD 87.71±0.00 79.59±0.00 87.71±0.00 81.98±0.00 84.88±0.00 77.66±0.00
+LICGA 57.07±4.52 57.04±3.19 68.99±3.52 54.04±3.65 53.68±5.95 42.30±4.92
+RAMCSF 40.67±6.14 20.67±8.24 44.27±6.63 36.26±3.15 27.38±4.58 12.52±6.80
+UDBGL 37.82±2.18 32.40±6.62 49.50±4.02 38.33±2.44 26.04±2.11 12.42±4.40
+3AMVC 69.50±3.52 55.60±2.00 70.48±3.10 64.44±4.91 63.56±4.08 55.40±5.94
+EOMSC-CA 89.94±0.00 80.16±0.00 89.94±0.00 84.99±0.00 86.82±0.00 81.33±0.00
+MVCC 85.36±0.26 87.69±0.00 86.59±0.00 88.05±0.38 81.07±0.12 84.73±0.47
+MVCF 74.64±0.27 86.01±0.24 86.26±0.11 76.90±0.11 77.46±0.06 71.16±0.12
+SEM 47.43±3.70 34.55±7.70 55.36±5.20 42.09±7.09 43.18±7.37 23.04±6.49
+DDMvC 89.11±0.00 81.61±0.00 89.11±0.00 82.52±0.00 82.95±0.00 78.16±0.00
+Ours 92.73±0.01 88.01±0.02 92.73±0.01 89.95±0.02 90.81±0.02 87.47±0.03
+NGs EMKMC 68.08±8.90 52.27±9.77 69.34±8.30 58.87±8.91 56.77±9.26 48.16±11.30
+LKMSC 56.48±4.21 34.83±3.97 57.98±4.18 45.29±3.55 41.53±3.36 30.16±4.25
+LMVC-MFCG 64.60±0.00 47.60±0.00 64.60±0.00 54.07±0.00 44.84±0.00 39.62±0.00
+MVSC-HFD 49.80±0.00 27.44±0.00 49.80±0.00 43.20±0.00 34.39±0.00 23.86±0.00
+LICGA 24.28±1.45 4.46±1.38 24.90±1.99 32.85±0.21 20.17±0.27 0.78±0.60
+RAMCSF 32.48±3.22 12.03±3.65 33.88±3.36 33.44±1.65 22.48±1.47 5.41±2.71
+UDBGL 37.24±3.28 12.57±2.05 38.02±3.18 33.80±1.66 25.37±1.61 9.88±2.18
+3AMVC 35.56±0.08 14.75±1.34 39.68±0.64 32.64±1.47 25.66±0.41 9.92±1.05
+EOMSC-CA 63.00±0.00 46.17±0.00 64.80±0.00 54.24±0.00 48.83±0.00 41.30±0.00
+MVCC 72.11±3.49 61.26±5.92 73.26±3.49 65.26±6.25 62.43±4.35 56.25±7.54
+MVCF 37.88±0.10 12.62±0.09 38.08±0.10 34.93±0.01 25.06±0.01 10.05±0.00
+SEM 91.90±0.10 78.68±0.35 91.90±0.10 84.98±0.22 84.92±0.20 81.02±0.26
+DDMvC 77.60±0.00 71.50±0.00 78.40±0.00 73.30±0.00 72.15±0.00 66.90±0.00
+Ours 85.47±0.02 65.95±0.08 85.47±0.02 74.14±0.04 73.97±0.04 67.72±0.05
+Table8
+ExperimentalresultsontheProkaryoticandWikipediadatasets.
+Datsets Models ACC NMI Purity Fscore Precision ARI
+Prokaryotic EMKMC 64.08±3.29 33.01±4.25 74.97±3.37 56.05±4.26 66.95±3.81 34.45±5.39
+LKMSC 52.03±6.13 27.68±5.63 65.97±5.60 46.59±5.64 52.52±4.07 18.09±6.30
+LMVC-MFCG 48.09±0.00 21.48±0.00 62.98±0.00 40.26±0.00 51.48±0.00 13.63±0.00
+MVSC-HFD 61.16±0.00 30.60±0.00 65.70±0.00 47.89±0.00 56.73±0.00 20.33±0.00
+LICGA 55.06±1.45 27.09±0.96 66.10±1.37 43.84±1.13 54.62±1.19 17.85±1.50
+RAMCSF 55.50±4.53 7.64±8.95 58.89±3.29 53.08±5.17 43.56±7.39 7.92±12.71
+UDBGL 52.81±6.22 19.33±8.44 62.70±4.93 48.24±6.93 47.93±5.85 12.50±8.43
+3AMVC 43.56±0.54 19.27±0.19 62.34±0.27 39.16±0.44 47.94±0.21 10.27±0.36
+EOMSC-CA 55.90±0.00 28.54±0.00 62.07±0.00 44.69±0.00 57.24±0.00 20.09±0.00
+MVCC – – – – – –
+MVCF – – – – – –
+SEM 46.55±0.09 21.51±0.16 58.99±0.37 42.94±0.10 49.55±0.13 11.25±0.03
+DDMvC 43.74±0.00 20.90±0.00 61.34±0.00 43.82±0.00 50.45±0.00 11.16±0.00
+Ours 67.33±0.00 35.18±0.00 74.05±0.00 55.27±0.00 68.00±0.00 34.18±0.00
+Wikipedia EMKMC 45.51±5.69 38.65±5.09 48.57±5.24 35.29±5.60 34.50±5.82 27.13±6.34
+LKMSC 41.96±3.17 40.30±2.07 49.78±2.58 33.99±2.46 34.26±2.23 25.97±2.68
+LMVC-MFCG 33.33±0.00 20.20±0.00 36.65±0.00 22.27±0.00 22.19±0.00 12.70±0.00
+MVSC-HFD 56.85±0.00 52.92±0.00 60.90±0.00 48.53±0.00 49.80±0.00 42.40±0.00
+LICGA 22.22±0.29 11.40±0.40 24.89±0.22 15.55±0.44 14.30±0.21 4.16±0.24
+RAMCSF 44.75±7.46 38.45±6.44 46.52±7.98 38.30±4.85 30.86±5.52 28.41±6.40
+UDBGL 49.38±4.36 39.79±9.03 52.64±5.23 39.62±7.23 38.18±5.62 31.98±7.86
+3AMVC 54.07±0.07 50.46±0.01 58.67±0.13 43.84±0.13 44.76±0.30 37.12±0.07
+EOMSC-CA 56.13±0.00 52.61±0.00 61.04±0.00 48.47±0.00 49.56±0.00 42.30±0.00
+MVCC 59.74±0.42 50.51±0.87 60.65±0.36 50.16±0.73 49.32±1.27 43.93±0.89
+MVCF 56.32±0.32 53.14±0.33 60.84±0.44 48.60±0.30 48.65±0.08 42.30±0.30
+SEM 52.06±0.29 47.94±1.15 56.70±0.64 44.38±0.62 46.34±0.65 36.79±0.23
+DDMvC 58.59±0.00 49.27±0.00 58.87±0.00 47.82±0.00 47.13±0.00 42.05±0.00
+Ours 59.23±0.27 54.54±0.20 62.54±0.05 51.74±0.56 53.08±0.65 45.99±0.64
+surpassingtwodays.Thebestresultsaremarkedinboldandthesecond- andMVCF),theproposedmodelachievesthebestresultsonthemajor-
+bestresultsareunderlined.Byanalyzingexperimentalresults,compared ityofdatasets.Forinstance,onthePascaldataset,theproposedmodel
+withothermodels,theproposedmodelachievesthebestclusteringper- outperforms MVCF by 9.55 %, 11.26 %, 20.62 %, 17.6 %, 24.82 %,
+formance on YaleA, Yale, Dermatology, Pascal, and COIL20 datasets. and19.04%intermsofACC,NMI,Purity,Fscore,Precision,andARI,
+For example, on the YaleA dataset, the proposed model outperforms respectively.
+LMVC-MFCGwithimprovementsof13.1%,11.3%,12.71%,17.62%, On large-scale datasets, the proposed model exhibits suboptimal
+20.62%,and18.98%inACC,NMI,Purity,F-score,Precision,andARI, performance on certain datasets. For example, on the ALOI dataset,
+respectively. Compared to matrix factorization-based models (MVCC our model demonstrates significantly inferior clustering performance
+10
+========== PAGE 11 ==========
+H.Zhang,W.Guo,R.Liuetal. Neurocomputing 656 (2025) 131441
+Table9
+ExperimentalresultsonthePascalandCOIL20datasets.
+Datsets Models ACC NMI Purity Fscore Precision ARI
+Pascal EMKMC 61.44±3.44 66.27±1.53 63.01±3.15 53.46±2.14 46.34±2.57 50.67±2.30
+LKMSC 43.76±2.44 53.64±1.48 46.70±2.06 33.82±2.25 29.27±2.98 29.83±2.50
+LMVC-MFCG 59.33±0.00 65.52±0.00 60.22±0.00 51.32±0.00 42.07±0.00 48.23±0.00
+MVSC-HFD 61.56±0.00 67.30±0.00 62.11±0.00 55.62±0.00 45.61±0.00 52.76±0.00
+LICGA 51.59±1.80 61.01±0.92 54.76±1.42 41.78±2.26 38.36±2.79 38.50±2.45
+RAMCSF 44.54±7.22 54.47±5.70 45.68±6.89 38.86±5.40 27.94±4.78 34.35±5.94
+UDBGL 60.43±4.28 65.24±2.05 63.59±4.00 49.16±2.29 42.97±3.38 46.13±2.53
+3AMVC 62.89±0.00 63.37±0.00 64.89±0.00 49.94±0.00 47.81±0.00 47.24±0.00
+EOMSC-CA 73.11±0.00 74.50±0.00 73.44±0.00 64.83±0.00 56.89±0.00 62.76±0.00
+MVCC 56.83±3.45 63.09±2.47 57.12±3.59 50.92±2.75 39.85±2.59 47.64±2.97
+MVCF 71.13±1.85 73.28±0.28 73.93±1.20 60.85±1.10 57.10±1.61 58.70±1.18
+SEM 39.80±0.90 12.78±0.75 62.81±1.31 39.65±0.75 48.70±0.97 6.95±0.42
+DDMvC 77.89±0.00 76.58±0.00 77.89±0.00 68.58±0.00 66.75±0.00 64.81±0.00
+Ours 80.68±0.17 76.78±0.16 80.84±0.23 68.92±0.28 66.89±0.29 67.27±0.29
+COIL20 EMKMC 29.10±2.96 36.95±3.49 31.97±3.12 21.16±2.96 19.60±2.81 16.72±3.14
+LKMSC 50.64±4.53 61.78±3.29 53.56±3.98 42.72±3.94 36.93±5.55 39.20±4.37
+LMVC-MFCG 56.39±0.00 75.23±0.00 62.08±0.00 54.74±0.00 45.69±0.00 51.89±0.00
+MVSC-HFD 62.71±0.00 73.82±0.00 64.65±0.00 56.53±0.00 50.08±0.00 53.90±0.00
+LICGA 49.90±3.54 65.05±1.33 54.67±2.84 46.22±1.82 40.93±2.07 43.04±1.95
+RAMCSF 50.04±4.60 61.62±4.64 51.54±4.75 42.65±4.23 31.74±4.57 38.53±4.72
+UDBGL 57.68±5.06 73.48±3.58 62.80±4.66 54.10±7.18 46.61±9.76 51.21±7.96
+3AMVC 46.60±0.00 57.40±0.00 52.57±0.00 28.64±0.00 20.42±0.00 23.33±0.00
+EOMSC-CA 57.50±0.00 70.49±0.00 59.51±0.00 50.67±0.00 42.59±0.00 47.60±0.00
+MVCC 65.07±4.79 76.04±2.68 67.10±4.52 60.04±4.05 53.88±5.08 57.70±4.36
+MVCF 63.66±1.60 76.25±0.08 70.14±2.06 56.26±0.97 47.60±0.67 53.55±1.02
+SEM 52.69±1.15 69.22±1.47 58.10±1.68 52.55±1.63 49.19±2.00 47.97±1.50
+DDMvC 53.96±0.00 67.99±0.00 55.63±0.00 56.84±0.00 48.89±0.00 31.00±0.00
+Ours 72.68±0.47 80.15±0.29 74.07±0.45 67.09±0.54 65.28±0.70 65.33±0.57
+Table10
+Experimentalresultsonthe100leavesandALOIdatasets.
+Datsets Models ACC NMI Purity Fscore Precision ARI
+100leaves EMKMC 29.80±1.35 59.00±0.69 31.94±1.25 15.85±0.96 14.84±0.98 15.00±0.98
+LKMSC 47.08±1.62 73.59±0.83 50.27±1.44 35.95±1.74 30.93±1.92 35.24±1.77
+LMVC-MFCG 36.06±0.00 64.42±0.00 39.13±0.00 19.18±0.00 10.95±0.00 17.83±0.00
+MVSC-HFD 39.56±0.00 67.74±0.00 42.00±0.00 27.38±0.00 17.88±0.00 26.32±0.00
+LICGA 52.18±0.79 76.31±0.21 55.92±0.58 40.61±0.58 37.21±0.80 39.99±0.59
+RAMCSF 23.01±0.67 50.89±0.58 25.22±0.77 11.30±0.52 7.99±0.38 10.11±0.53
+UDBGL 65.22±1.84 78.34±1.43 69.09±1.28 37.55±2.98 26.61±2.60 36.71±3.04
+3AMVC 65.19±2.29 82.76±0.76 68.73±1.98 54.49±2.25 50.08±2.42 54.02±2.27
+EOMSC-CA 32.75±0.00 62.80±0.00 35.94±0.00 20.84±0.00 12.09±0.00 19.54±0.00
+MVCC 33.78±4.22 59.03±3.54 34.18±4.33 23.94±3.38 16.56±2.83 22.89±3.50
+MVCF 53.28±1.11 74.59±0.83 57.23±0.73 33.98±3.58 25.14±3.84 33.13±3.67
+SEM 68.50±0.61 88.20±0.08 72.03±0.34 68.49±0.20 65.11±0.35 62.26±0.19
+DDMvC 26.44±0.00 60.83±0.00 28.00±0.00 27.08±0.00 19.68±0.00 15.01±0.00
+Ours 66.34±0.28 84.61±0.09 70.09±0.25 58.04±0.34 50.78±0.42 57.59±0.34
+ALOI EMKMC 5.77±0.36 16.81±1.06 6.53±0.47 1.89±0.15 1.83±0.14 0.88±0.15
+LKMSC – – – – – –
+LMVC-MFCG 35.10±0.00 57.73±0.00 37.01±0.00 15.95±0.00 9.09±0.00 14.46±0.00
+MVSC-HFD 35.43±0.00 59.38±0.00 37.88±0.00 18.74±0.00 11.50±0.00 17.41±0.00
+LICGA 52.11±1.07 71.79±0.34 55.30±0.76 42.26±0.76 37.80±1.00 41.61±0.77
+RAMCSF – – – – – –
+UDBGL 53.78±0.50 62.72±1.09 56.08±0.46 12.32±0.72 6.85±0.43 10.73±0.74
+3AMVC 63.57±1.10 78.77±0.54 66.31±0.82 54.21±0.71 49.58±0.45 53.71±0.72
+EOMSC-CA 21.36±0.00 42.42±0.00 22.47±0.00 8.97±0.00 4.76±0.00 7.24±0.00
+MVCC – – – – – –
+MVCF 34.57±3.16 54.53±2.46 38.13±3.12 21.02±2.47 16.08±2.28 19.98±2.53
+SEM 62.40±0.05 79.66±0.29 64.24±0.17 58.08±0.56 53.47±0.26 53.94±0.37
+DDMvC 10.91±0.00 34.60±0.00 11.42±0.00 15.56±0.00 8.64±0.00 1.48±0.00
+Ours 42.49±0.68 61.94±0.39 46.62±0.69 15.95±0.37 9.20±0.24 14.47±0.38
+compared to 3AMVC and SEM. This limitation primarily stems from Notably, our model consistently outperforms deep learning-based
+the inherent characteristics of ALOI—while containing a large num- methods(DDMvCandSEM)onmostsmall-scaledatasets,whileshowing
+berof samples(𝑁 = 10800), itsextremelylowfeaturedimensionality relativelyinferiorperformanceonlarge-scaledatasets.Thisdiscrepancy
+(𝑑 = 125) creates an excessively sparse feature space that severely may stem from deep learning’s requirement for substantial data vol-
+max
+limitsdiscriminativecapability.OntheCifar10andCifar100,although umestoadequatelycovertheunderlyingmanifoldandcapturetruedata
+ourmodeldoesnotachieveoptimalclusteringperformance,itremains structures.
+highlycompetitivecomparedtoothermodels.
+11
+========== PAGE 12 ==========
+H.Zhang,W.Guo,R.Liuetal. Neurocomputing 656 (2025) 131441
+Table11
+ExperimentalresultsontheCifar10andCifar100datasets.
+Datsets Models ACC NMI Purity Fscore Precision ARI
+Cifar10 EMKMC 69.71±5.41 63.18±3.04 70.60±5.00 62.58±4.29 56.51±5.50 57.89±4.95
+LKMSC 71.02±0.74 69.08±0.75 71.05±0.71 61.19±0.60 59.85±0.50 56.77±0.66
+LMVC-MFCG 98.99±0.00 97.31±0.00 98.99±0.00 98.01±0.00 98.01±0.00 97.79±0.00
+MVSC-HFD 99.09±0.00 97.51±0.00 99.09±0.00 98.20±0.00 98.20±0.00 98.00±0.00
+LICGA 76.33±5.96 70.65±1.86 77.69±4.60 67.17±3.03 65.17±4.44 63.38±3.48
+RAMCSF 51.38±3.03 49.02±2.93 52.10±2.84 44.70±4.22 34.72±3.51 36.52±4.90
+UDBGL 88.77±0.45 91.81±0.59 89.25±0.31 89.04±0.61 81.93±0.47 87.70±0.68
+3AMVC 99.08±0.08 97.57±0.29 99.08±0.08 98.19±0.17 98.18±0.17 97.99±0.19
+EOMSC-CA 99.09±0.00 97.52±0.00 99.09±0.00 98.21±0.00 98.20±0.00 98.01±0.00
+MVCC 86.57±0.00 73.02±0.00 86.57±0.00 75.79±0.00 75.63±0.00 73.09±0.00
+MVCF – – – – – –
+SEM 99.25±0.01 97.93±0.04 99.25±0.01 98.51±0.02 98.51±0.02 98.35±0.02
+DDMvC 99.13±0.00 97.55±0.00 99.13±0.00 98.28±0.00 98.28±0.00 98.09±0.00
+Ours 96.68±0.00 92.73±0.00 96.68±0.00 93.65±0.00 93.63±0.00 92.94±0.00
+Cifar100 EMKMC 48.40±2.21 72.06±1.13 51.08±1.90 41.54±2.07 35.38±2.12 40.85±2.10
+LKMSC 85.38±3.95 95.67±1.70 86.68±4.59 86.51±4.35 78.22±6.81 86.36±4.40
+LMVC-MFCG 81.82±0.00 94.55±0.00 82.03±0.00 84.50±0.00 73.43±0.00 84.32±0.00
+MVSC-HFD 69.34±0.00 86.02±0.00 70.14±0.00 49.45±0.00 33.28±0.00 48.69±0.00
+LICGA 39.28±0.63 58.74±0.04 41.91±0.63 25.87±0.51 24.91±0.43 25.09±0.51
+RAMCSF 53.42±1.26 77.99±0.42 55.65±1.41 48.43±1.87 37.02±2.41 47.75±1.91
+UDBGL 79.79±1.79 94.42±0.44 84.75±1.34 80.65±1.46 71.33±2.00 80.43±1.48
+3AMVC 86.61±0.91 96.49±0.64 89.87±1.10 86.53±2.21 79.65±3.01 86.38±2.23
+EOMSC-CA 85.89±0.00 95.61±0.00 85.91±0.00 87.37±0.00 77.82±0.00 87.22±0.00
+MVCC 89.24±1.91 96.52±0.57 91.75±1.27 89.29±2.02 85.10±2.21 89.17±2.04
+MVCF – – – – – –
+SEM 99.97±0.01 99.95±0.00 99.97±0.01 99.93±0.01 99.93±0.01 99.93±0.01
+DDMvC 97.60±0.00 99.49±0.00 97.60±0.00 98.42±0.00 97.40±0.00 97.36±0.00
+Ours 95.80±0.46 98.99±0.16 97.08±0.30 95.50±1.14 92.66±2.11 95.46±1.16
+Fig.2.Radarchartsofclusteringperformance.
+4.3. Statisticalanalysis clustering performance on the most datasets. While our model fails
+to attain optimal performance on some datasets, it demonstrates re-
+4.3.1. Radarchartanalysis
+markablecompetitivenessagainstthemajorityofcomparativemethods.
+Tocomprehensivelyvisualizetheperformanceacrossallmodelsand
+Collectively,theradarchartanalysisindicatesthat,comparedtomost
+datasets,wepresentradarchartssummarizingallexperimentalresults
+models,ourmethodhassuperiorclusteringperformance.
+inFig.2.Theanalysisrevealsthattheproposedmodelachievessuperior
+12
+========== PAGE 13 ==========
+H.Zhang,W.Guo,R.Liuetal. Neurocomputing 656 (2025) 131441
+Fig.3.SRDanalysesofallmethodsondatasets.
+Fig.4.t-SNEvisualizationofmodelsonDermatologydataset.
+4.3.2. SRDanalysis the results presented in Fig. 4. Points of the same color denote sam-
+TheSumofRankingDifferences(SRD)[69]tooliswidelyadopted plesfromthesamecluster.Asillustratedinthefigure,LICAG,RAMCSF,
+forcomparativeanalysisofdifferentmethods,andasmallerSRDvalue 3MVC, and SEM yield highly disordered clustering distributions, in-
+indicatesbetterperformance.TovalidatetheeffectivenessoftheSRDap- dicating their limited capability to effectively capture the underlying
+proach,theComparisonofRanksbyRandomNumbers(CRRN)method clusterstructureintheDermatologydataset.Incontrast,theproposed
+isemployed.CRRNgeneratesrandomnumberstoconstructatheoretical modeldemonstratescompetitiveclusteringdistributionscomparedwith
+SRDdistribution,whichisthenusedtoassessthedeviationbetweenac- themostmethods,exhibitingclusteringdistributionswithpronounced
+tualSRDrankingsandrandomrankings.WecalculateSRDvaluesbased intra-clustercompactnessandinter-clusterseparation.
+on six evaluation metrics, with results visualized in Fig. 3. The x-axis
+andlefty-axisrepresentSRDvalues,whiletherighty-axisdisplaysthe 4.5. Perturbationexperiments
+relative frequency of the theoretical SRD distribution function, where
+Toassesstheclusteringeffectivenessoftheproposedmodelacross
+XX1,Med,andXX19correspondto5%,50%,and95%respectively.
+variousinterferenceconditions,wedeliberatelyincorporatetwodistinct
+As evidenced by the figure, although the proposed model is not opti-
+formsofperturbations.
+malinallmetrics,itdemonstratescompetitiveperformancecompared
+tomostmethods.
+4.5.1. Viewsarenotcompletelycoupled
+Toevaluatetherobustnessofthemodelunderpartiallyview-coupled
+4.4. t-SNEvisualization
+conditions,ontheYaledataset,weintroducecross-viewinconsistencies
+To visually evaluate the clustering distributions of the models, we byrandomlyshufflingthecorrespondencesbetween10%ofsamplesin
+project the feature matrices and predicted labels generated by each thesecondandthirdviews.Fig.5presentstheclusteringperformanceof
+model on the Dermatology dataset into a 2D space using t-SNE, with differentmodelsontheYaledatasetunder10%uncoupledconditions.
+13
+========== PAGE 14 ==========
+H.Zhang,W.Guo,R.Liuetal. Neurocomputing 656 (2025) 131441
+Fig.5.ExperimentalresultsontheYaledatasetwith10%uncoupledsamples. Fig.7.ExperimentalresultsontherotatedYaledataset.
+Fig.8.Thesurvivalcurvesofsubtypesidentifiedbytheproposedmodelonthe
+LUSCdataset.
+withevaluationmetricssignificantlyoutperformingcomparativebase-
+linemethods.Theseresultsdemonstratethemodel’srobustnessagainst
+rotationalperturbations.
+4.6. Applicationincancersubtyping
+Cancersubtypingthroughmulti-omicclusteringcanbeformulated
+as a multi-viewclusteringtask,providingdeeper insightsinto disease
+mechanisms.Todemonstratethepracticalapplicationoftheproposed
+model, we apply it to multi-omic cancer subtyping using the Lung
+Squamous Cell Carcinoma (LUSC) 12 dataset from TCGA, which incorpo-
+rates337samplesandthreeomics,includinggeneexpression(20531d),
+methylation expression (5000 d), and miRNA expression (705 d). For
+clinicalvalidation,weassesssurvivaldifferencesbetweensubtypesus-
+ingtheCoxlog-rank𝑝-value[70].Ifthe𝑝-value<0.05,thedifferenceis
+statisticallysignificant,indicatinganotabledisparityinsurvivaltimes
+Fig. 6. Visualization of some samples from the Yale dataset with different
+amongdifferentsubtypes.Fig.8showsthesurvivalprobabilitycurves
+degreesofrotation.
+atdifferenttimepointsforthesubtypesidentifiedbyourmodel.Itis
+evidentthatthreesubtypesidentifiedbytheproposedmodelexhibitsig-
+nificantlydifferentsurvivalprobabilitiesovermosttimeperiods,with
+Althoughtheproposedmodeldoesnotachieveoptimalperformancein
+a𝑝-valuefarbelow0.05.Thisindicatesthatthesubtypesidentifiedby
+thisscenario,itdemonstratescompetitiveclusteringperformancecom-
+theproposedmodelhaveclinicalsignificance.
+pared to most methods. These results demonstrate that the proposed
+modelmaintainspromisingclusteringperformanceevenunderpartially
+4.7. Ablationstudy
+view-coupledconditions.
+Compared to existing models, the proposed model primarily in-
+s
+d
+4
+m
+i
+.
+e
+m
+5
+a
+g
+t
+.
+T
+u
+r
+2
+i
+e
+o
+o
+l
+.
+a
+e
+n
+t
+S
+s
+s
+f
+i
+u
+a
+n
+o
+o
+m
+r
+g
+f
+t
+f
+h
+p
+p
+r
+s
+l
+o
+e
+o
+a
+e
+r
+t
+s
+t
+m
+a
+e
+a
+v
+t
+n
+p
+i
+r
+a
+o
+t
+l
+e
+i
+l
+e
+n
+i
+a
+s
+r
+d
+l
+,
+o
+1
+a
+p
+t
+1
+t
+t
+a
+o
+h
+e
+t
+(
+s
+e
+e
+w
+e
+d
+t
+Y
+h
+v
+it
+e
+a
+a
+h
+l
+r
+e
+m
+i
+r
+a
+e
+d
+o
+t
+p
+i
+a
+d
+o
+r
+t
+e
+e
+n
+a
+l
+s
+s
+s
+’
+e
+s
+e
+t
+n
+t
+h
+r
+t
+a
+s
+o
+a
+a
+t
+b
+t
+m
+i
+m
+u
+v
+s
+p
+e
+a
+t
+l
+y
+n
+e
+e
+e
+o
+s
+x
+s
+c
+a
+a
+s
+c
+m
+r
+u
+t
+e
+p
+o
+r
+l
+s
+i
+e
+u
+n
+g
+s
+b
+e
+r
+s
+o
+j
+e
+e
+h
+m
+a
+c
+o
+l
+t
+-
+e
+w
+e
+w
+t
+d
+r
+n
+o
+i c
+r
+t
+i
+o
+l
+n
+d
+t r
+v
+F
+s
+a
+a
+c
+i
+n
+g
+r
+e
+s
+y
+.
+n
+f
+i
+o
+a
+6
+n
+r
+r
+)
+g
+-
+-
+, v
+t
+h
+m
+r
+a
+a
+o
+o
+r
+n
+d
+d
+i
+c
+a
+u
+e
+e
+n
+c
+l
+d
+s
+t
+e
+a
+s
+m
+a
+r
+n
+t
+e
+o
+h
+c
+d
+d
+h
+r
+e
+e
+e
+o
+l
+s
+e
+r
+s
+i g
+a
+r
+m
+n
+e
+r e
+e
+p
+o
+d
+d
+r
+d
+e
+u
+t
+e
+s
+o
+l
+s
+e
+e
+c
+n
+v
+s
+r
+a
+:
+t
+i
+a
+l
+b
+a
+i
+t
+e
+d
+i
+n
+o
+d
+a
+c
+n
+t
+h
+a
+e
+s
+o
+s
+,
+t
+r
+h
+f
+a
+-
+o
+w
+e
+n
+l
+d
+l
+e
+i
+o
+s
+ff
+e
+w
+𝑙
+e
+2 ,
+s
+c
+s
+1
+:
+t
+e
+-
+i
+n
+l
+v
+f
+o
+-
+e
+r
+r
+n
+e
+m
+e
+p
+s
+.
+r
+s
+e
+T
+o
+s
+h
+e
+f
+e
+n
+t
+r
+h
+t
+e
+a
+e
+f
+t
+s
+o
+i
+e
+o
+r e
+n
+m
+,
+o
+t
+le
+h
+d
+a
+r
+u
+r
+e
+l
+n
+e
+e
+i
+s
+n
+v
+.
+g
+a
+T
+,
+r
+h
+ia
+e
+re
+n
+n
+e
+-
+t
+ios.AsshowninFig.7,theexperimentalresultsonrotatedYaledatasets • Variant-1: To validate the effectiveness of anchor-wise self-
+demonstratethatourmodelachievessuperiorclusteringperformance, representationlearning,weset𝛾=0,andremovethefourthtermof
+model(8).
+11 https://vismod.media.mit.edu/vismod/classes/mas622-00/datasets/
+YALE/. 12 http://acgt.cs.tau.ac.il/multi_omic_benchmark/download.html.
+14
+========== PAGE 15 ==========
+H.Zhang,W.Guo,R.Liuetal. Neurocomputing 656 (2025) 131441
+Table12
+Ablationexperimentalresultsondatasets.
+Models Datasets ACC NMI Purity Fscore Precision ARI Datasets ACC NMI Purity Fscore Precision ARI
+Variant-1 YaleA 80.97 85.25 81.76 74.26 70.52 72.49 Pascal 79.67 76.57 79.90 68.17 66.00 66.47
+Variant-2 77.27 82.26 78.00 70.31 67.36 68.29 78.17 75.90 78.44 66.78 64.57 65.01
+AARLMC 85.22 88.61 86.04 80.19 77.38 78.85 80.68 76.78 80.84 68.92 66.89 67.27
+Variant-1 Yale 58.55 61.99 59.21 43.76 41.67 39.91 COIL20 68.90 78.05 70.23 63.71 61.16 61.74
+Variant-2 61.76 66.37 62.42 48.52 46.08 44.97 69.50 79.43 70.82 65.34 62.03 63.44
+AARLMC 65.38 68.44 66.72 51.49 49.17 48.18 72.68 80.15 74.07 67.09 65.28 65.33
+Variant-1 Dermatology 90.92 83.71 90.92 86.79 88.88 83.57 100leaves 39.98 65.91 43.41 26.12 22.08 25.29
+Variant-2 90.87 83.66 90.87 86.68 88.80 83.44 39.83 65.70 43.21 25.51 21.41 24.66
+AARLMC 92.73 88.01 92.73 89.95 90.81 87.47 66.34 84.61 70.09 58.04 50.78 57.59
+Variant-1 NGs 85.42 65.79 85.42 74.06 73.88 67.62 ALOI 35.46 52.92 39.61 9.45 5.18 7.77
+Variant-2 85.34 65.70 85.34 73.94 73.76 67.47 35.63 53.26 39.97 9.49 5.20 7.82
+AARLMC 85.47 65.95 85.47 74.14 73.97 67.72 42.49 61.94 46.62 15.95 9.20 14.47
+Variant-1 Prokaryotic 58.80 27.69 68.66 48.06 55.50 21.13 Cifar10 84.42 88.08 88.45 83.89 79.50 81.99
+Variant-2 58.51 27.60 68.71 47.95 55.33 20.94 96.43 92.41 96.43 93.22 93.21 92.47
+AARLMC 67.33 35.18 74.05 55.27 68.00 34.18 96.68 92.73 96.68 93.65 93.63 92.94
+Variant-1 Wikipedia 56.51 50.97 61.07 48.59 49.76 42.45 Cifar100 92.64 97.93 94.99 88.81 81.55 88.68
+Variant-2 56.57 51.15 61.20 48.72 49.83 42.59 94.13 98.46 95.98 92.40 87.44 92.32
+AARLMC 59.23 54.54 62.54 51.74 53.08 45.99 95.80 98.99 97.08 95.50 92.66 95.46
+Fig. 10. Experimental results on the Yale dataset with different densities of
+outliersnoise.
+proposedmodeloutperformsVariant-1withimprovementsof8.53%,
+7.49%,5.39%,7.21%,12.50%,and13.05%inACC,NMI,Purity,F-
+score,Precision,andARI,respectively.OntheYaledataset,theproposed
+model outperforms Variant-2 with improvements of 6.86 %, 8.68 %,
+6.65 %, 6.46 %, 4.00 % and 6.65 % in ACC, NMI, Purity, F-score,
+Precision, and ARI, respectively. Therefore, integrating both anchor-
+wiseself-representationandenhancedanchorrepresentationsintothe
+modelcaneffectivelyimproveclusteringperformance.
+TovalidatethesuperiorityoftheproposedmodeloverVariant-3,we
+add outlier noise to the Yale dataset (visual examples in Fig. 9) with
+increasingnoisedensities[0.02,0.05,0.1,0.2,0.3,0.4,0.5,0.6,0.7].
+Experimental results are demonstrated in Fig. 10, while both models
+Fig. 9. Visualization of some samples from the Yale dataset with different
+exhibit monotonically decreasing clustering performance (NMI) with
+densitiesofoutliersnoise.
+higher noise levels, and the proposed model consistently outperforms
+Variant-3 across all noise scenarios. This verifies that the 𝑙 -norm in
+2 ,1
+themodel(8) effectivelysuppressesnoiseinterferencethroughsparse
+• Variant-2: To validate the effectiveness of enhanced anchor rep-
+resentation s, w e fix 𝑸 𝑣 as the identity ma trix. Thus the com plex constraints, thereby maintaining more stable clustering performance.
+relationships between anchors are not taken into account in the
+model(8). 4.8. Parameteranalysis
+• Variant-3:Tovalidatetheeffectivenessof𝑙 -norm,wesetthepa-
+rameter of ‖𝑬 𝑣 ‖ 2,1 to 0 , w hich means th at th 2 , e 1 fourth term o f mo del 𝛼,𝛾 T a h n e d p t r h o e p n o u se m d b m er o o d f el a n in c c h o o r r p s o 𝑚 ra . t W es e t s h y r s e t e e m ad a j t u ic s a ta ll b y le in p v a e r s a ti m ga e t t e er t s h , e i. e e f . - ,
+(8)isremoved.
+fectsofthesethreeparametersonclusteringperformance.Specifically,
+TheexperimentalresultsofVariant-1,Variant-2,andtheproposed whilekeepingparameter𝑚fixed,𝛼and𝛾areadjustedwithintheranges
+model on datasets are shown in Table 12, where the best results are [10,20,30,40,50,60,70,80,90,100]and[1,3,5,10,13,15,17,20,
+markedinbold.Comparedwiththeproposedmodel,twovariantmodels 50,100],respectively.Theclusteringresultsoftheproposedmodelin
+exhibitvaryingdegreesofperformancedegradationinclusteringperfor- termsofNMIonalldatasetsarepresentedinFig.11.Notably,cluster-
+manceacrossalldatasets.Forinstance,ontheProkaryoticdataset,the ingperformanceexhibitsinsensitivitytovariationsinparameters𝛼and
+15
+========== PAGE 16 ==========
+H.Zhang,W.Guo,R.Liuetal. Neurocomputing 656 (2025) 131441
+Fig.11.Theparametersensitivityof𝛼and𝛾acrossalldatasets.
+Fig.12.Theparametersensitivityof𝑚acrossalldatasets.
+𝛾.However,ontheDermatologyandCOIL20datasets,clusteringperfor- parameter settings provide a fundamental guideline for the model’s
+manceissignificantlyaffectedwhen𝛼issettosmallervalues.𝛼and𝛾are applicationtootherdatasets.
+fixedwhile𝑚istunedwithintherange[1𝑐,2𝑐,3𝑐,4𝑐,5𝑐,6𝑐,7𝑐],where
+𝑐isthenumberofclusters.Theexperimentalresultsacrossdifferent𝑚in
+4.9. Runningtime
+termsofNMIonalldatasetsareillustratedinFig.12.Clusteringperfor-
+manceexhibitsinsensitivitytovariationsinparameter𝑚.However,on To compare the computational efficiency of different models, we
+theNGsdataset,clusteringperformancedecreasessignificantlywhen𝑚 recordtheruntimeofallmodelsacrossvariousdatasets,withtheresults
+islessthan3𝑐.Thisdeclinemaybeattributedtoaninsufficientnumber showninFig.13.Thetimeunitisseconds,andweuselog10(time+1)
+ofanchors,whichcouldhindertheaccuratereconstructionofsimilarity for representation. Compared to other models, the proposed model
+relationships.Empirically,themodeldemonstratespromisingclustering demonstratesmoderatecomputationalefficiency.However,itachieves
+performancewhilemaintainingcomputationalefficiencywhenthepa- superiorclusteringperformancewhilemaintainingsignificantlyhigher
+rameters are set as 30 < 𝛼 < 100, 10 < 𝛾 < 50, and 𝑚 = 4 𝑐. These computational efficiency than matrix factorization-based methods on
+16
+========== PAGE 17 ==========
+H.Zhang,W.Guo,R.Liuetal. Neurocomputing 656 (2025) 131441
+Fig.13.Executiontimeofallmodels.
+Fig.14.Convergenceresultsoftheproposedmodelondatasets.
+most datasets. Therefore, the proposed model exhibits near linear 5. Conclusion
+complexity with respect to the number of samples, and experimental
+In this work, a novel Anchor-Aware Representation Learning for
+resultsvalidateitsefficientapplicabilitytolarge-scaledatasets.
+Multi-viewClustering(AARLMC)modelisproposed.Themodelincorpo-
+ratesanchorself-representationlearningwithorthogonalityconstraint
+4.10. Convergenceinexperiments
+appliedtotheanchorself-representationmatrices,whicheffectivelyun-
+TovalidatetheconvergenceofAlgorithm1,werecorditsiterative covers intrinsic relationships among anchors and generates enhanced
+error ‖ 𝒁 𝑣 − 𝑮 𝑣 ‖∞ . Specifically, w e conduct con ver gence exp eriments anchor represen tations. The an chor gr aphs are subse quently st acked into
+on all datasets, with the results shown in Fig. 14. The figure demon- athird-ordertensorsubjecttothetensornuclearnormconstraint,en-
+stratesthattheiterativeerrordecreasesrapidlyafterseveraloscillations abling the exploitation of high-order correlations in multi-view data.
+andstabilizesafter30iterations,confirmingthatthealgorithmexhibits Extensive experimental results demonstrate the model’s outstanding
+excellentconvergenceproperties. clusteringperformance.
+17
+========== PAGE 18 ==========
+H.Zhang,W.Guo,R.Liuetal. Neurocomputing 656 (2025) 131441
+However,anchorsoftheproposedmodelaregeneratedthroughthe [21] Y.Wang,Y.Guo,Z.Wang,F.Wang,Jointlearningoflatentsubspaceandstructured
+optimization process, and future work will explore more flexible anchor
+[22] Y
+gr
+.
+a
+L
+p
+u
+h
+o
+f
+,
+o
+W
+r m
+.M
+ul
+a
+t
+,
+i-
+S
+v
+.
+ie
+L
+w
+iu
+c
+,
+l
+X
+u
+.
+st
+T
+e
+o
+ri
+n
+n
+g
+g
+,
+,
+X
+P
+.
+a
+D
+tte
+u
+r
+,
+n
+Z
+R
+.L
+ec
+iu
+o
+,
+g
+M
+ni
+.
+t.
+L
+1
+i,
+5
+H
+4
+.
+(2
+J
+0
+ia
+2
+n
+4
+g
+)
+,
+1
+M
+1
+u
+0
+l
+5
+ti
+9
+-
+2
+v
+.
+iewsubspace
+generationschemes.Furthermore,atheoreticalanalysisoftheconver-
+gencerate remainsc hallengingdue t othenon-c onvexpr ob lems ,which A
+cl
+p
+u
+p
+st
+l
+e
+.
+r
+(
+i
+2
+n
+0
+g
+2
+V
+5)
+IA
+1 2
+sl
+7
+a
+1
+c
+1
+k
+8
+c
+.
+onsistency and double-side orthogonal diversity, Expert Syst.
+weleaveforfuturework. [23] H.Ma,S.Wang,J.Zhang,S.Yu,S.Liu,X.Liu,K.He,Symmetricmulti-viewsub-
+spa cec lus teringw it hautom at icne ig hbor dis cove ry, IEE ETrans.Cir cuitsSyst.V ideo
+Technol.34(9)(2024)8766–8778.
+CRediT authorship contribution statement [24] Z. Zhao, F. Ni e, R. W ang, Z. Wang, X. Li, An balanced, and scalable graph-
+basedmultiviewclusteringmethod,IEEETrans.Knowl.DataEng.36(12)(2024)
+HaotianZhang:Writing–originaldraft,Methodology,Fundingac- 7643– 7656.
+quisition.WeiGuo:Writing–review&editing,Supervision.RuiyinLiu: [25] B.Yang,X.Zhang,J.Wu,F.Nie,Z.Lin,F.Wang,B.Chen,Fastmultiviewanchor-
+Supervisio n.Q iang Yang:S u pervisi on .Xuefe iXiao:Writi ng–rev iew gr aph clu ste ring, IE EE Tra ns. Neu ral Net w. Learn. Sy st. 36 ( 3) (2 025) 4947 –4958.
+[26] Y.Qin,C.Qin,X.Zhang,G.Feng,Dualconsensusanchorlearningforfastmulti-view
+& editing. Jilin Li: Supervision. Gang Lei: Supervision. Gang Chen: clu steri ng , IEE E T rans. Im a ge Pro cess. 33 (2024) 5298–5 311.
+Supervision. [27] W.Zhao,Q.Li,H.Xu,Q.Gao,Q.Wang,X.Gao,Anchorgraph-basedfeatureselection
+forone-stepmulti-viewclustering,IEEETrans.Multimed.26(2024)7413–7425.
+[28] S.Wang,X.Liu,Q.Liao,Y.Wen,E.Zhu,K.He,Scalablemulti-viewgraphclustering
+DeclarationofCompetingInterest
+with cross-view corresponding anchor alignment, IEEE Trans. Knowl. Data Eng. 37
+(5)(2025)2932–2945.
+The authors declare that they have no known competing financial
+[29] R. Zhang, S. Hang, Z. Sun, F. Nie, R. Wang, X. Li, Anchor-based fast spectral ensemble
+interestsorpersonalrelationshipsthatcouldhaveappearedtoinfluence clustering,Inf.Fusion113(2025)102587.
+theworkreportedinthispaper. [30] J. Wu, B. Yang, S. Yang, X. Zhang, B. Chen, Scalable sparse bipartite graph
+factorizationformulti-viewclustering,ExpertSyst.Appl.267(2025)126192.
+[31] X.Ji,X.Cheng,P.Zhou,Self-pacedlearningforanchor-basedmulti-viewclustering:
+Acknowledgments ap ro gre ssiveap pr oach, Neurocomp uting(2 025 )129921.
+[32] W.Guo,Z.Wang,W.Shao,Structureanchorgraphlearningformulti-viewcluster-
+ThisworkissupportedinpartbyKeyLaboratoryofUnconventional ing,PatternRecognit.(2025)111880.
+Natural Gas Evaluation and Development in Complex Tectonic Areas, [33]
+f
+S
+o
+.
+r
+L
+m
+iu
+u
+,
+l
+Q
+ti
+.
+- v
+L
+i
+i
+e
+a
+w
+o,
+c
+S
+l
+.
+u
+W
+st
+a
+e
+n
+ri
+g
+n
+,
+g
+X
+,
+.
+I E
+L
+E
+iu
+E
+, E
+T
+.
+r a
+Z
+n
+h
+s
+u
+.
+,
+K
+R
+n
+o
+o
+b
+w
+u
+l
+s
+.
+t
+D
+a
+a
+n
+t
+d
+a
+c
+E
+o
+n
+n
+g
+s
+.
+is
+3
+te
+6
+n
+(
+t
+8
+a
+)
+n
+(
+c
+2
+h
+0
+o
+2
+r
+4
+g
+)
+r
+4
+a
+2
+p
+0
+h
+7
+l
+–
+ea
+4
+r
+2
+n
+1
+i
+9
+n
+.
+g
+MinistryofNaturalResources(No.NRNG-202404),GuizhouProvincial
+Basic Re sea rch Pro gram (Na tural Science) MS [2 025] 029 , Sichuan
+[34] J
+ch
+. G
+or
+u
+g
+o
+r
+,
+a
+Y
+p
+.
+h
+Su
+co
+n
+l
+,
+l a
+X
+b
+.
+o
+M
+ra
+a
+t
+,
+i
+J
+v
+.
+e
+G
+le
+a
+a
+o
+r
+,
+n
+Y
+i
+.
+n
+H
+g
+u
+fr
+,
+a
+Y
+m
+.
+e
+W
+w
+a
+o
+n
+r
+g
+k
+,
+f
+B
+o
+.
+r
+Y
+fa
+in
+s
+,
+t
+G
+m
+l
+u
+o
+l
+b
+t
+a
+iv
+li
+i
+t
+e
+y
+w
+m
+s
+e
+u
+e
+b
+t
+s
+s
+p
+l
+a
+o
+c
+c
+e
+al
+c
+i
+l
+t
+u
+y
+s
+:
+t
+a
+e
+n
+ri
+a
+n
+n
+g
+-
+,
+Science and Technology Program (No. 2025YFHZ0021), and Prof. i
+h
+n
+t
+:
+t p
+I
+s
+E
+:
+E
+//
+E
+d
+T
+o
+r
+i.
+a
+o
+n
+r
+s
+g
+a
+/
+c
+1
+t
+0
+io
+.1
+n
+1
+s
+0
+o
+9
+n
+/ T
+N
+N
+e
+N
+ur
+L
+a
+S
+l
+. 2
+N
+0
+e
+2
+tw
+5.
+o
+3
+r
+5
+k
+4
+s
+5
+a
+4
+n
+3
+d
+5 .
+Learning Systems, 2025, pp. 1–15,
+OuyangMinggaoAcademicianWorkstation(No.POMAW-202416).
+[35] A.Dong,Z.Wu,H.Zhang,Multi-viewsubspaceclusteringbasedonadaptivesearch,
+Knowl.-BasedSyst.289(2024)111553.
+Dataavailability [36] L.Shi,L.Cao,J.Wang,B.Chen,Enhancedlatentmulti-viewsubspaceclustering,
+IE EET ran s.Cir cu itsSyst .V ideoT echnol.34 (12)(2 024)12480 –12495.
+Datawillbemadeavailableuponrequest. [37] X.Liu,W.Wu,M.Xie,Adaptiveweightednoiseconstraint-basedlow-rankrepre-
+sen tatio nl earni ng forr obustmul ti-viewsu bspac eclustering,App l.Intell.5 5(11)
+(2025)1–19.
+References [38] M.-S.C hen,C.-D.Wang,J.-H.Lai,Low-ranktensorbasedproximitylearningfor
+multi-viewclustering,IEEETrans.Knowl.DataEng.35(5)(2023)5076–5090.
+[1] Y.Gan,Y.You,J.Huang,S.Xiang,C.Tang,W.Hu,S.An,Multi-viewclustering
+[39] F.Dornaika,S.E.Hajjar,Anend-to-endapproachforgraph-basedmulti-viewdata
+viamulti-stagefusion,in:IEEETransactionsonMultimedia,2025,pp.1–13,https:
+clustering,IEEETrans.BigData10(5)(2024)644–654.
+//doi.org/10.1109/TMM.2025.3535360.
+[40] L.Fei,J.He,Q.Zhu,S.Zhao,J.Wen,Y.Xu,Deepmulti-viewcontrastiveclustering
+[2] Z.Wang,Y.Du,Y.Wang,R.Ning,L.Li,Deepincompletemulti-viewclusteringvia
+viagraphstructureawareness,IEEETrans.ImageProcess.34(2025)3805–3816.
+multi-levelimputationandcontrastivealignment,NeuralNetw.181(2025)106851.
+[41] S.Chen,L.Peng,X.Zhang,Y.Chen,E.Wang,Z.Ren,Deepmulti-viewsubspace
+[3] H.Yang,X.Li,Y.Chen,Neighborstructureawarebasedcross-viewconsensusgraph
+clusteringviahierarchicaldiversityoptimizationofconsensuslearning,Inf.Process.
+learningforincompletemulti-viewclustering,Neurocomputing(2025)129466.
+Manag.62(3)(2025)104081.
+[4] Y.He,U.K.Yusof,Robustjointgraphlearningformulti-viewclustering,IEEETrans.
+[42] H.Jiang,H.Tao,Z.Jiang,C.Hou,Unalignedmulti-viewclusteringviadiversified
+BigData11(2)(2025)722–734.
+anchorgraphfusion,PatternRecognit.(2025)111977.
+[5] Z.Gu,S.Feng,J.Yuan,X.Li,Consensusrepresentation-drivenstructuredgraph
+[43] W.Feng,D.Liu,Q.Wang,W.Liang,Z.Yan,Scalablefederatedone-stepmulti-view
+learningformulti-viewclustering,Appl.Intell.54(17)(2024)8545–8562.
+clusteringwithtensorizedregularization,in:ProceedingsoftheAAAIConferenceon
+[6] D. Zhao, J. Bian, H. Yin, Y. Huang, Y. Qin, Multi-view clustering via latent
+ArtificialIntelligence,vol.39,2025,pp.16586–16594.
+consistencymulti-graphfusion,Knowl.-BasedSyst.300(2024)112106.
+[44] J.Xue,B.Zhang,Q.Qiang,Locallinearembeddingwithadaptiveneighbors,Pattern
+[7] E.Pan,Z.Kang,High-ordermulti-viewclusteringforgenericdata,Inf.Fusion100
+Recognit.136(2023)109205.
+(2023)101947.
+[45] Z.Kang,W.Zhou,Z.Zhao,J.Shao,M.Han,Z.Xu,Large-scalemulti-viewsub-
+[8] Z.Wang,Q.Lin,Y.Ma,X.Ma,Localhigh-ordergraphlearningformulti-view
+spaceclusteringinlineartime,in:ProceedingsoftheAAAIConferenceonArtificial
+clustering,IEEETrans.BigData11(2)(2025)761–773.
+Intelligence,vol.34,2020,pp.4412–4419.
+[9] H.Xin,Z.Hao,Z.Sun,R.Wang,Z.Miao,F.Nie,Multi-viewandmulti-ordergraph
+[46] W.So,M.Robbiano,N.M.M.deAbreu,I.Gutman,Applicationsofatheorembyky
+clusteringviaconstrainedL1,2-norm,Inf.Fusion111(2024)102483.
+faninthetheoryofgraphenergy,LinearAlgebraAppl.432(9)(2010)2163–2169.
+[10] S.Zhan,H.Jiang,D.Shen,Co-regularizedoptimalhigh-ordergraphembeddingfor
+[47] Z.Chen,M.Zhu,H.Li,T.Xu,Anchorgraphlearningwithdoublenoiseremovalfor
+multi-viewclustering,PatternRecognit.157(2025)110892.
+multi-viewclustering,NeuralNetw.(2025)107779.
+[11] Z.Chen,X.-J.Wu,T.Xu,H.Li,J.Kittler,Multi-layermulti-levelcomprehensive
+[48] Q.Shen,Z.Guo,H.Wang,Y.Xu,Y.Chen,S.Wang,Y.Liang,Reliableentropy-
+learningfordeepmulti-viewclustering,Inf.Fusion116(2025)102785.
+inducedanchorlearningforincompletemulti-viewsubspaceclustering,IEEETrans.
+[12] J. Xu, M. Meng, J. Liu, J. Wu, Deep multi-view clustering with diverse and
+CircuitsSyst.VideoTechnol.35(6)(2025)5293–5306.
+discriminativefeaturelearning,PatternRecognit.161(2025)111322.
+[49] F.Wang,G.-F.Lu,Scalableone-passmulti-viewclusteringwithtensorizedmultiscale
+[13] X.Huang,R.Zhang,Y.Li,F.Yang,Z.Zhu,Z.Zhou,Mfc-acl:multi-viewfusion
+bipartitegraphsfusion,NeuralNetw.(2025)107669.
+clusteringwithattentivecontrastivelearning,NeuralNetw.184(2025)107055.
+[50] P.Song,J.Mu,Y.Cheng,Z.Liu,W.Zheng,Essentialanchorgraphlearningfor
+[14] G.Du,L.Zhou,Z.Li,L.Wang,K.Lu,Neighbor-awaredeepmulti-viewclusteringvia
+incompletemulti-viewclustering,Eng.Appl.Artif.Intell.145(2025)110194.
+graphconvolutionalnetwork,Inf.Fusion93(2023)330–343.
+[51] S.Yu,S.Wang,P.Zhang,M.Wang,Z.Wang,Z.Liu,L.Fang,E.Zhu,X.Liu,DVSAI:
+[15] J.Ji,S.Feng,Partition-levelfusioninducedmulti-viewsubspaceclusteringwith
+diverseview-sharedanchorsbasedincompletemulti-viewclustering,in:Proceedings
+tensorialgemanrank,NeuralNetw.182(2025)106849.
+oftheAAAIConferenceonArtificialIntelligence,vol.38,2024,pp.16568–16577.
+[16] X.Xiao,Y.Wu,Y.-J.Gong,Relativecomparison-basedconsensuslearningformulti-
+[52] X.-L.Li,M.-S.Chen,C.-D.Wang,J.-H.Lai,Refininggraphstructureforincom-
+viewsubspaceclustering,IEEETrans.CircuitsSyst.VideoTechnol.34(12)(2024)
+pletemulti-viewclustering,IEEETrans.NeuralNetw.Learn.Syst.35(2)(2024)
+12376–12387.
+2300–2313.
+[17] S.Lan,Q.Zheng,Y.Yu,Double-levelview-correlationmulti-viewsubspacecluster-
+[53] S.Wang,X.Liu,E.Zhu,C.Tang,J.Liu,J.Hu,J.Xia,J.Yin,Multi-ViewClustering
+ing,Knowl.-BasedSyst.284(2024)111271.
+viaLateFusionAlignmentMaximization.,IJCAI,in,2019,pp.3778–3784.
+[18] Y.Xu,S.Chen,J.Li,J.Yang,Asymptotics-awaremulti-viewsubspaceclustering,in:
+[54] G.Liu,Z.Lin,S.Yan,J.Sun,Y.Yu,Y.Ma,Robustrecoveryofsubspacestructures
+IEEETransactionsonMultimedia,2025,pp.1–14,https://doi.org/10.1109/TMM.
+bylow-rankrepresentation,IEEETrans.PatternAnal.Mach.Intell.35(1)(2013)
+2025.3535402.
+171–184.
+[19] G.-Y. Zhang, C.-B. Guan, D. Huang, Z. Wen, C.-D. Wang, L. Xiao, Scalable tri-
+[55] H. Yang, Q. Gao, W. Xia, M. Yang, X. Gao, Multiview spectral clustering with
+factorization guided multi-view subspace clustering, Knowl.-Based Syst. (2025)
+bipartitegraph,IEEETrans.ImageProcess.31(2022)3591–3605.
+113119.
+[56] B.Yang,X.Zhang,Z.Li,F.Nie,F.Wang,Efficientmulti-viewk-meansclusteringwith
+[20] C.Liu,H.Zhang,H.Fan,Y.Li,Tensorialmulti-viewsubspaceclusteringbasedon
+multipleanchorgraphs,IEEETrans.Knowl.DataEng.35(7)(2023)6887–6900.
+logarithmicn-orderpenalty,PatternRecognit.(2025)111384.
+18
+========== PAGE 19 ==========
+H.Zhang,W.Guo,R.Liuetal. Neurocomputing 656 (2025) 131441
+[57] Y.Fang,G.Yang,X.Chen,Z.Gong,Y.Yang,C.Chen,Z.Hao,Landmark-based QiangYangreceivedtheM.S.degreeincomputerapplication
+k-factorizationmulti-viewsubspaceclustering,Inf.Sci.667(2024)120480. technologyfromChengduUniversityofTechnology,Chengdu,
+[58] Z.Yang,Y.Tan,T.Yang,Large-scalemulti-viewclusteringVIAmatrixfactorization China, in 2007, and the Ph.D. degree from the School of
+ofconsensusgraph,PatternRecognit.155(2024)110716. Geophysics,ChengduUniversityofTechnology,in2015.Heis
+[59] Q. Ou, S. Wang, P. Zhang, S. Zhou, E. Zhu, Anchor-based multi-view subspace currentlyaProfessorwiththeSchoolofComputerandArtifcial
+clusteringwithhierarchicalfeaturedescent,Inf.Fusion106(2024)102225. Intelligence,YibinUniversity,Yibin,China,Hisresearchinter-
+[60] C.Zhang,L.Chen,Z.Shi,W.Ding,Latentinformation-guidedone-stepmulti-view estsincludeimageanalysisandfeatureextraction,andpattern
+fuzzyclusteringbasedoncross-viewanchorgraph,Inf.Fusion102(2024)102025. recognition.
+[61] B.Yang,J.Wu,X.Zhang,Z.Lin,F.Nie,B.Chen,Robustanchor-basedmulti-view
+clusteringviaSPECTRALEMBEDDEDCONCEPTFactorization,Neurocomputing528
+(2023)136–147.
+[
+[
+[
+6
+6
+6
+3
+4
+2
+]
+]
+]
+a
+L
+H
+S
+S
+c
+m
+3
+l
+l
+.
+.
+e
+2
+.
+u
+-
+i
+u
+a
+g
+G
+n
+L
+s
+M
+l
+r
+n
+d
+t
+t
+.
+i
+n
+i
+e
+u
+e
+a
+-
+.
+F
+A
+r
+v
+d
+,
+,
+i
+a
+S
+i
+C
+n
+S
+S
+e
+n
+y
+a
+g
+M
+.
+w
+.
+g
+s
+n
+t
+v
+W
+,
+c
+W
+.
+I
+s
+i
+h
+D
+n
+a
+3
+u
+a
+a
+o
+t
+5
+.
+b
+n
+u
+n
+e
+r
+s
+g
+n
+H
+r
+g
+(
+p
+l
+,
+n
+8
+i
+,
+e
+u
+a
+fi
+a
+)
+S
+a
+a
+c
+P
+e
+t
+.
+r
+(
+e
+n
+i
+d
+.
+n
+2
+o
+Y
+g
+c
+i
+0
+n
+a
+Z
+u
+,
+n
+l
+n
+2
+a
+u
+h
+,
+g
+X
+l
+d
+4
+s
+a
+S
+.
+t
+C
+)
+s
+n
+-
+d
+e
+.
+S
+t
+o
+g
+1
+r
+i
+r
+L
+.
+s
+i
+n
+,
+a
+1
+n
+i
+c
+C
+t
+f
+u
+4
+r
+K
+g
+e
+e
+a
+,
+e
+3
+r
+g
+.
+i
+w
+t
+6
+e
+J
+,
+y
+e
+X
+n
+.
+–
+i
+-
+C
+t
+b
+1
+c
+f
+u
+J
+h
+o
+.
+i
+e
+.
+1
+,
+-
+p
+r
+D
+c
+4
+H
+o
+a
+X
+o
+.
+m
+4
+n
+r
+u
+.
+n
+t
+7
+W
+a
+u
+i
+s
+M
+L
+.
+t
+n
+e
+l
+e
+a
+i
+t
+n
+u
+g
+u
+i
+n
+g
+-
+s
+,
+l
+,
+v
+g
+t
+r
+u
+i
+H
+a
+,
+i
+C
+m
+s
+e
+p
+.
+C
+.
+w
+a
+h
+e
+W
+.
+n
+d
+Z
+l
+c
+c
+H
+e
+i
+h
+u
+h
+a
+l
+a
+a
+e
+u
+,
+,
+o
+r
+n
+,
+s
+X
+2
+n
+r
+t
+g
+s
+Y
+0
+i
+.
+e
+,
+,
+n
+.
+r
+2
+L
+i
+g
+i
+F
+n
+4
+T
+i
+n
+,
+u
+.
+:
+,
+a
+g
+I
+,
+P
+E
+p
+n
+,
+G
+E
+r
+E
+p
+g
+i
+a
+o
+n
+.
+,
+.
+E
+o
+c
+:
+5
+Z
+E
+,
+T
+e
+0
+P
+h
+ffi
+e
+r
+E
+4
+u
+r
+d
+a
+o
+ffi
+c
+5
+n
+,
+i n
+c
+i
+–
+s
+A
+e
+c
+e
+g
+.
+5
+n
+i
+u
+e
+s
+N
+e
+0
+t
+d
+t
+n
+o
+5
+e
+o
+i
+m
+t
+f
+u
+n
+4
+m
+t
+r
+g
+.
+u
+o
+h
+a
+a
+s
+l
+n
+l
+t
+e
+t
+i
+i
+o
+e
+N
+c
+-
+A
+-
+f
+v
+e
+p
+A
+a
+i
+t
+t
+a
+e
+n
+h
+w
+A
+s
+w
+d
+e
+s
+I
+.
+X
+T
+h
+D
+D
+W
+le
+i
+e
+u
+a
+e
+a
+s
+o
+c
+v
+t
+e
+r
+r
+a
+h
+u
+n
+e
+f
+k
+n
+e
+n
+l
+i
+s
+T
+o
+n
+i
+o
+d
+t
+p
+e
+g
+a
+l
+e
+X
+o
+c
+m
+t
+,
+r
+i
+i
+h
+g
+g
+d
+o
+a
+e
+y
+n
+r
+e
+n
+o
+n
+a
+,
+o
+e
+.
+t
+d
+l
+p
+r
+Y
+o
+H
+e
+u
+i
+F
+g
+l
+c
+b
+a
+i
+e
+u
+y
+e
+s
+t
+i
+a
+n
+i
+e
+n
+v
+r
+c
+f
+d
+n
+r
+u
+s
+e
+U
+o
+t
+i
+d
+r
+n
+u
+n
+m
+r
+o
+g
+d
+e
+t
+i
+f
+v
+h
+n
+,
+i
+t
+e
+e
+e
+t
+a
+t
+h
+s
+r
+h
+n
+B
+e
+,
+s
+r
+e
+d
+i
+e
+.
+h
+t
+E
+S
+s
+y
+e
+i
+e
+c
+.
+A
+m
+,
+a
+h
+w
+d
+c
+Y
+r
+a
+o
+e
+a
+c
+a
+i
+g
+o
+g
+d
+b
+h
+s
+e
+l
+r
+e
+i
+e
+n
+a
+m
+i
+d
+o
+e
+n
+w
+,
+a
+f
+i
+t
+i
+C
+t
+c
+a
+e
+n
+C
+a
+i
+r
+r
+h
+a
+o
+d
+e
+D
+p
+i
+n
+m
+s
+n
+e
+r
+a
+t
+d
+a
+o
+s
+p
+t
+O
+,
+c
+a
+u
+t
+i
+e
+i
+h
+u
+n
+t
+S
+n
+s
+e
+e
+y
+c
+s
+c
+r
+a
+l
+i
+i
+2
+u
+Y
+n
+e
+n
+0
+S
+d
+g
+n
+o
+g
+c
+2
+e
+.
+u
+c
+i
+5
+e
+e
+t
+M
+m
+.
+h
+n
+a
+D
+c
+i
+a
+n
+T
+n
+e
+c
+u
+d
+a
+g
+h
+r
+l
+a
+g
+B
+i
+e
+i
+n
+n
+n
+a
+n
+i
+d
+o
+g
+g
+e
+t
+ConferenceonArtificialIntelligence,vol.36,2022,pp.7576–7584.
+[65] H.Wang,Y.Yang,T.Li,Multi-viewclusteringviaconceptfactorizationwithlo-
+calmanifoldregularization,in:2016IEEE16thInternationalConferenceonData
+Mining(ICDM),IEEE,2016,pp.1245–1250. JilinLireceivedthedoctor’sdegreeinGeologicalResources
+[66] K.Zhan,J.Shi,J.Wang,H.Wang,Y.Xie,Adaptivestructureconceptfactorization and Geological Engineering in Southwest Petroleum
+formultiviewclustering,NeuralComput.30(4)(2018)1080–1103. University in China in 2020. Currently working at the
+[67] Z.Chen,X.-J.Wu,T.Xu,H.Li,J.Kittler,DeepDiscriminativeMulti-ViewClustering, InstituteofCarbonDioxideCaptureandStorage&Resource
+IEEETransactionsonCircuitsandSystemsforVideoTechnology,2025,p.1.https: Utilization in Industrialized Cities of Yibin University in
+//doi.org/10.1109/TCSVT.2025.3541928. China. The current research directions include intelligent
+[68] J.Xu,S.Chen,Y.Ren,X.Shi,H.Shen,G.Niu,X.Zhu,Self-weightedcontrastivelearn- geology,smartenergy,andcomprehensiveevaluationoffluid
+ingamongmultipleviewsformitigatingrepresentationdegeneration,Adv.Neural geology.
+Inf.Process.Syst.36(2023)1119–1131.
+[69] K.Héberger,K.Kollár-Hunek,Sumofrankingdifferencesformethoddiscrimination
+anditsvalidation:comparisonofrankswithrandomnumbers,J.Chemom.25(4)
+[70]
+(
+P
+th
+2
+.
+e
+0
+S
+1
+t
+c
+o
+1
+h
+r
+)
+o
+t
+1
+o
+b
+i
+5
+e
+s
+r
+1
+e
+,
+–
+a
+T
+1
+n
+.
+5
+R
+d
+8
+.
+.
+t
+V
+h e
+e t
+h
+te
+a
+r
+r
+,
+e
+S
+,
+u
+A
+r
+n
+v
+e
+iv
+s t
+a
+h
+l
+.
+a
+A
+n
+n
+a
+a
+ly
+lg
+s i
+.
+s
+1
+a
+2
+n
+7
+d
+( 3
+in
+)
+t
+(
+e
+2
+r
+0
+p
+1
+r e
+8
+t
+)
+a t
+7
+i
+9
+o
+2
+n
+–
+o
+7
+f
+9
+t
+8
+i
+.
+m e-to-even t d ata: N
+g
+G
+g
+a
+e
+a
+o
+o
+g
+r
+n
+e
+l
+t
+o
+g
+h
+d
+g
+e
+i
+i
+L
+a
+n
+c
+s
+e
+a
+r
+t
+i
+l
+e
+e
+h
+s
+r
+r
+e
+n
+a
+e
+a
+z
+c
+U
+r
+a
+e
+c
+r
+n
+i
+h
+d
+v
+i v
+e
+a
+a
+d
+e
+n
+s
+r
+s
+d
+s
+e
+h
+i
+t
+s
+t
+i
+e
+s
+y
+s
+a
+m
+i
+c
+P
+n
+e
+h
+h
+n
+i
+2
+.
+n
+t
+D
+0
+g
+a
+.
+2
+n
+a
+0
+d
+t
+i
+.
+n
+Y
+m
+S
+i
+i
+M
+b
+i
+n
+n
+i
+c
+i
+n
+e
+n
+e
+s
+U
+i
+l
+n
+t
+o
+n
+h
+g
+p
+i
+e
+v
+e
+n
+E
+e
+,
+s
+r
+n
+t
+s
+h
+g
+a
+i
+e
+t
+b
+i
+y
+n
+i
+h
+,
+l
+e
+i
+a
+f
+e
+t
+o
+s
+y
+r
+c
+i
+b
+a
+n
+u
+n
+e
+g
+s
+e
+a
+i n
+n
+l
+f
+y
+g
+r o
+s
+e
+o
+i
+n
+m
+s
+n
+-
+.
+Hiscurrentresearchcentersonintelligentfaultidentification
+Authorbiography
+and landslide prediction in the earthquake-prone region of
+Haotian Zhang received his B.S. degree in Petroleum southern Sichuan.
+Engineering (Software Engineering Track) from Chengdu
+University of Technology, Chengdu, China, in 2010, and
+the Ph.D. degree in Geological Resources and Geological
+Engineeringfromthesameuniversityin2019.Since2020,he
+Gang Chen received the B.S. degree in resource prospect-
+hasbeenteachingProgrammingandGeomechanicsinYibin
+ing engineering and the M.S. degree in mineral resource
+University.Hiscurrentresearchcentersonintelligentidenti-
+prospectingandexplorationfromtheChengduUniversityof
+ficationandcharacterizationofmulti-scaleporesandnatural
+Technology(CDUT),Chengdu,China,in2006and2011,re-
+fracturesinoilandgas.
+spectively,thePh.D.degreeinGeologyfromChinaUniversity
+ofPetroleum,Beijing,China,in2015.HehasbeenwithYibin
+WeiGuoreceivedhisBachelor’sdegreefromYibinUniversity University,Yibin,China,since2015,whereheiscurrently
+in 2022 and Master’s degree from Southwest Universityin an Assistant Professor of resources prospecting and stan-
+2025.HeiscurrentlypursuinghisdoctoraldegreeatNanjing dardizationofenergygeology.Hisresearchinterestsinclude
+UniversityofScienceandTechnology.Hisresearchinterests structuralandreservoirintelligentrecognition.
+includemulti-viewclustering.
+Ruiyin Liu received his Ph.D. degree from the College of
+Energy, Chengdu University of Technology in 2023. Since
+2024,hehasbeenworkingasaseniorengineeratGuizhou
+EngineeringResearchInstituteOfOil&GasExplorationAnd
+Development,engagingingeologicalexplorationresearchand
+intelligenttechnologyresearchofcoalbedmethaneandshale
+gas.
+19

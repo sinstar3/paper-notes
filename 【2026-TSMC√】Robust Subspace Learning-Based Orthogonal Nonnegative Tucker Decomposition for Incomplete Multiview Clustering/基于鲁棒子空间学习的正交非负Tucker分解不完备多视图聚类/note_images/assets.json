@@ -1,0 +1,113 @@
+{
+  "source_pdf": "Robust_Subspace_Learning-Based_Orthogonal_Nonnegative_Tucker_Decomposition_for_Incomplete_Multiview_Clustering.pdf",
+  "source_sha256": "037aebb2b91b23cf862b73ee6c29b7af677f7c5ea2203c3a675b785d5d89d004",
+  "coordinate_system": "displayed-page PDF points, one-based page numbers",
+  "scale": 3.0,
+  "assets": [
+    {
+      "file": "table1.png",
+      "page": 8,
+      "bbox": [
+        45,
+        55,
+        305,
+        175
+      ],
+      "label": "TABLE I",
+      "description": "不同数据集汇总（含表号表头）",
+      "width": 780,
+      "height": 360,
+      "sha256": "c08c770e82b61256e13e2157451deed586f7467b1453e612059fa2fbdd701fb2"
+    },
+    {
+      "file": "table2.png",
+      "page": 8,
+      "bbox": [
+        308,
+        55,
+        566,
+        228
+      ],
+      "label": "TABLE II",
+      "description": "不同IMVC方法能力比较（含表号表头）",
+      "width": 774,
+      "height": 519,
+      "sha256": "312c483e6bbaed0019f2a0b3737f8215b03810c42a80060e31814f130e607847"
+    },
+    {
+      "file": "table3.png",
+      "page": 9,
+      "bbox": [
+        45,
+        55,
+        566,
+        365
+      ],
+      "label": "TABLE III",
+      "description": "MSRC-v6不同缺失率聚类性能（含表号表头）",
+      "width": 1563,
+      "height": 930,
+      "sha256": "3af06058db26c807fa35d33bc4ce9f130dc1a7ffc3be31602ff583163232b0c2"
+    },
+    {
+      "file": "table4.png",
+      "page": 9,
+      "bbox": [
+        45,
+        362,
+        305,
+        635
+      ],
+      "label": "TABLE IV",
+      "description": "YaleA聚类结果（含表号表头）",
+      "width": 780,
+      "height": 819,
+      "sha256": "d9879d2c47e5f4d21e2907aca43cb7643d349e92bd2dc1030847c7498cd8d283"
+    },
+    {
+      "file": "table5.png",
+      "page": 9,
+      "bbox": [
+        308,
+        363,
+        566,
+        636
+      ],
+      "label": "TABLE V",
+      "description": "MSRC-v1聚类结果（含表号表头）",
+      "width": 774,
+      "height": 819,
+      "sha256": "7b3ff0011ae20c2347bf9748f9997b1a1c6b177bb47f985e44ed4d6eabd15682"
+    },
+    {
+      "file": "table6.png",
+      "page": 10,
+      "bbox": [
+        45,
+        55,
+        566,
+        360
+      ],
+      "label": "TABLE VI",
+      "description": "COIL20不同缺失率聚类结果（含表号表头）",
+      "width": 1563,
+      "height": 915,
+      "sha256": "4deaa11986b448e49fad1494966cda416a78cfc5defbb54f4221a0ba0227b581"
+    },
+    {
+      "file": "table7.png",
+      "page": 10,
+      "bbox": [
+        45,
+        358,
+        566,
+        665
+      ],
+      "label": "TABLE VII",
+      "description": "100Leaves不同缺失率聚类结果（含表号表头）",
+      "width": 1563,
+      "height": 921,
+      "sha256": "d5ef2ada5fc1b9fe78dcf7c7b38233134645c9bd0473f65583c6edade2f3a7c8"
+    }
+  ]
+}

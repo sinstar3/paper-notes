@@ -1,0 +1,517 @@
+% !TEX program = xelatex
+% 中文译文：面向不完整多视图聚类的跨视图锚图学习与分解
+% 原文：Cross-view Anchor Graph Learning and Factorization for Incomplete Multi-view Clustering
+% 来源：AAAI 2026 (AAAI-26), DOI 10.1609/aaai.v40i31.39865
+\documentclass[UTF8,twocolumn]{ctexart}
+\usepackage[a4paper,margin=2.5cm]{geometry}
+\usepackage{amsmath,amssymb,amsfonts,amsthm,mathtools}
+\usepackage{graphicx}
+\usepackage{booktabs,array,multirow,tabularx}
+\usepackage{algorithm}
+\usepackage{algorithmicx}
+\usepackage{algpseudocode}
+\usepackage[normalem]{ulem}
+\usepackage{float}
+\usepackage{rotating}
+\usepackage[hidelinks]{hyperref}
+
+\graphicspath{{images/}}
+
+\newtheorem{definition}{定义}
+\newtheorem{theorem}{定理}
+\newtheorem{proposition}{命题}
+\newtheorem{corollary}{推论}
+\newtheorem{lemma}{引理}
+\newtheorem{assumption}{假设}
+\theoremstyle{remark}
+\newtheorem*{remark}{注}
+
+% 论文专用算子
+\DeclareMathOperator*{\minop}{min}
+\DeclareMathOperator{\tr}{tr}
+\DeclareMathOperator{\fft}{fft}
+\DeclareMathOperator{\ifft}{ifft}
+\DeclareMathOperator{\diag}{diag}
+
+\title{面向不完整多视图聚类的跨视图锚图学习与分解}
+\author{Xinxin Wang$^{1,3}$，Yongshan Zhang$^{2*}$，Xiaochen Yuan$^{4}$，Yicong Zhou$^{5}$}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+基于图的不完整多视图聚类算法因其出色的聚类性能而受到广泛关注。然而，现有方法主要利用来自已观测视图的视图内相关性，而忽略了对不同视图之间显式补偿关系的探索。此外，这些方法需要后处理才能获得标签，且分离的步骤之间缺乏协商，可能导致次优解。为解决这些问题，我们提出了一种跨视图锚图学习与分解（Cross-view Anchor Graph Learning and Factorization，AGLF）方法。AGLF 提出了一种锚图补全（Anchor Graph Completion，AGC）框架，显式地学习缺失的子图结构。AGC 无需后处理，而是直接产生软标签。通过建立软标签的三阶张量，它采用张量 Schatten $p$-范数来增强锚图学习与分解。为显著提高子图学习的质量，AGLF 将来自补充视图的补偿子图纳入 AGC 框架，从而能够构建更好的锚图用于标签学习。我们设计了一种优化算法来求解目标函数。在多个数据集上的实验结果表明了我们方法的有效性。
+\end{abstract}
+
+\noindent\textbf{关键词：}不完整多视图聚类，锚图学习，张量 Schatten $p$-范数，跨视图补偿，软标签。
+
+\section{引言}
+\label{sec:intro}
+
+多视图聚类利用视图之间的一致性与互补信息来提升聚类性能，已被广泛部署在没有标签信息的应用中（Hu、Shi 与 Ye 2022\cite{ref5}；Qin 等 2025\cite{ref24}）。例如，它们利用高光谱与多光谱图像来识别对地观测中的土地覆盖（Wang、Zhang 与 Zhou 2025c\cite{ref31}；Zhang 等 2025b\cite{ref42}），以及利用文本信息、点击记录和用户行为日志来推荐新闻文章（Wang 等 2021\cite{ref26}）。然而，现有的多视图聚类方法假定样本的所有视图都是完整的。由于数据损坏和设备故障，这一假设在现实场景中很容易被打破（Wen 等 2023b\cite{ref34}；Liu 等 2023\cite{ref17}）。因此，当多视图聚类方法直接应用于不完整多视图数据时，它们往往会遭遇显著的性能下降，甚至完全失效。因此，不完整多视图聚类（Incomplete Multi-view Clustering，IMVC）已成为一项重要挑战。
+
+为解决这一问题，文献中已提出多种解决方案（Li 等 2025\cite{ref10}；Qin 与 Qian 2024\cite{ref23}；Qin、Feng 与 Zhang 2025\cite{ref24}）。这些现有的不完整聚类方法可分为三类：基于表示的方法、基于核的方法和基于图的方法。基于表示的 IMVC 方法通常将不完整多视图特征转换为统一表示。（Wen 等 2020b\cite{ref37}）的工作利用增强矩阵分解获得统一的潜在嵌入，并在其上应用 K-means 产生最终聚类结果。（Lin 等 2021\cite{ref16}）的工作应用对比学习获得判别性表示和聚类预测。随着核技术的发展，许多研究者开发了基于核学习的 IMVC 方法（Liu 等 2019\cite{ref20}；Li 等 2022a\cite{ref12}；Zhang 等 2025a\cite{ref41}）。这些方法将所有视图映射到核空间，然后对不完整的核进行插补以用于聚类。第三类 IMVC 方法涉及应用基于图的信息来获得聚类结果（Cui 等 2022\cite{ref2}；Li 等 2022b, 2024c\cite{ref15,ref11}；Xia 等 2022\cite{ref39}）。这些方法融合多个图以创建共识图，并在其上应用谱聚类技术获得最终聚类结果。例如，Wen 等人提出了一种子空间学习框架，利用张量技术约束图学习（Wen 等 2021\cite{ref38}）。（Wang、Zhang 与 Zhou 2025a\cite{ref29}；Wen 等 2023a\cite{ref33}）的工作探索来自每个视点图的高置信度信息，以指导共识图的学习。
+
+上述这些方法在 IMVC 中取得了广泛的成功。然而，我们观察到，不完整数据中的互补信息并未得到充分利用。此外，基于图的方法仅利用来自已观测视图的样本视图内相关性，忽略了缺失视图的潜在结构信息。另外，大多数方法需要单独的后处理来产生最终聚类结果，这可能导致次优结果。为解决这些问题，本文提出了一种跨视图锚图学习与分解（AGLF）方法，将跨视图插补与聚类划分统一到单个优化过程中，并引入低秩张量约束以捕获互补信息，从而改善划分。具体而言，由于与全图相比，锚图可以降低计算和存储负担，我们首先为每个视图构建一个锚图，对不完整视图中缺失的元素填充零值。然后，受非负矩阵分解的聚类效率启发（Wang 等 2025\cite{ref28}），我们引入一个显式子图矩阵来填充锚图中缺失的元素，并将其分解以导出聚类指示。同时，对由指示矩阵构建的三阶张量施加张量 Schatten $p$-范数，以探索互补信息。最后，受来自补充视图的潜在信息补偿的启发，我们为每个视图构建补充视图数据，并用它进一步增强子图学习。主要贡献总结如下：
+
+\begin{itemize}
+  \item 我们提出了一种锚图补全（AGC）框架，将缺失子图学习与图分解统一在一个模型中，并在指示张量上引入张量 Schatten $p$-范数以增强这些过程。
+  \item 我们构建补充视图数据矩阵，并利用动态锚学习缺失子图，有效探索缺失视图与跨视图已观测数据之间的补偿关系。
+  \item 我们提出了一种有效的优化算法来求解目标函数，其随数据规模具有良好的可扩展性。
+\end{itemize}
+
+全面的实验结果清楚地表明了我们所提出的 AGLF 方法的有效性。
+
+\section{相关工作}
+
+基于图的不完整多视图聚类方法利用图结构技术，将聚类应用到融合后的共识图上以导出最终聚类结果（Wen 等 2020a\cite{ref35}）。然而，从整个原始数据集构建全图可能导致冗余信息和资源浪费（Zhang 等 2024\cite{ref43}）。锚方法作为一种替代方案出现，并日益受到关注（Liu 等 2024\cite{ref18}）。它首先从整个数据 $X^{(v)} \in \mathbb{R}^{d_v \times n}$ 中生成 $m$ 个代表性数据点 $P^{(v)} \in \mathbb{R}^{d_v \times m}$ 作为锚点。然后，它构建锚图 $E^{(v)} \in \mathbb{R}^{m \times n}$，刻画 $m$ 个锚点与 $n$ 个原始数据点之间的关系。由于 $m \ll n$，与全图相比，这显著降低了计算和存储开销。受此启发，Wang 等人提出了一种基于锚图的 IMVC 方法 IMVC-CBG（Wang 等 2022\cite{ref27}）。为充分探索视图信息多样性，Liu 等人提出了 FIMVC-VIA，利用视图无关的锚学习共识锚图（Liu 等 2022\cite{ref19}）。Li 等人开发了一种参数化方法 PSIMVC-PG，利用随机游走和动态锚学习来提高模型稳定性（Li 等 2024b\cite{ref9}）。为解决跨视图锚不对齐问题，（Li 等 2023\cite{ref13}）引入了一个预定义的锚级引导图，在学习过程中对齐动态锚。RISE 工作（Wang、Zhang 与 Zhou 2025b\cite{ref30}）解决了不完整锚图谱嵌入过程中旋转失配的问题。依托神经网络出色的表示学习能力，CPSCAN 利用锚的分布校准能力来增强潜在嵌入对齐与插补（Jin 等 2023\cite{ref6}）。PMIMC 工作应用对比学习来强化用于插补缺失数据的锚（Yuan 等 2025\cite{ref40}）。这些方法已显示出显著的成功，凸显了锚的巨大潜力。然而，它们主要关注利用来自已观测视图的样本视图内相关性，而忽略了对不同视图之间补偿关系的探索。
+
+\section{方法}
+
+\subsection{符号说明}
+
+本节介绍全文使用的符号。我们用粗体花体字母表示三阶张量 $\mathcal{F} \in \mathbb{R}^{n_1 \times n_2 \times n_3}$，用粗体大写字母表示矩阵 $\mathbf{F}$，用粗体小写字母表示向量 $\mathbf{f}$，用小写字母（如 $f_{i,j}$）表示 $\mathbf{F}$ 中的元素。我们用 $\mathbf{F}^{(i)}$ 表示 $\mathbf{F}$ 的第 $i$ 个正面切片。$\bar{\mathbf{F}} = \fft(\mathbf{F}, [], 3)$ 与 $\mathbf{F} = \ifft(\bar{\mathbf{F}}, [], 3)$ 分别是 $\mathbf{F}$ 沿第三维的离散傅里叶变换（DFT）及其逆运算。此外，$\tr(\mathbf{F})$ 与 $\mathbf{F}^{T}$ 分别表示矩阵 $\mathbf{F}$ 的迹与转置。$\mathbf{F}$ 的 F-范数记为 $\|\mathbf{F}\|_F$。为节省篇幅，我们仅给出张量 Schatten $p$-范数的定义；更多定义可参见（Kilmer 与 Martin 2011\cite{ref7}）。
+
+\begin{definition}[（Gao 等 2021\cite{ref4}）]
+给定一个三阶张量 $\mathcal{F} \in \mathbb{R}^{n_1 \times n_2 \times n_3}$，$\mathcal{F}$ 的张量 Schatten $p$ 次范数定义为
+\begin{equation}
+\label{eq:c1}
+\resizebox{0.94\linewidth}{!}{\(
+\|\mathcal{F}\|^{\circledast_p}_p = \left(\sum_{i=1}^{n_3} \left\|\bar{\mathbf{F}}^{(i)}\right\|_p^p\right)^{\frac{1}{p}} = \left(\sum_{i=1}^{n_3} \sum_{j=1}^{\min(n_1,n_2)} \sigma_j\!\left(\bar{\mathbf{F}}^{(i)}\right)^p\right)^{\frac{1}{p}},
+\)}
+\end{equation}
+其中 $\sigma_j(\bar{\mathbf{F}}^{(i)})$ 是矩阵 $\bar{\mathbf{F}}^{(i)}$ 的第 $j$ 个奇异值，$0 < p \leq 1$。近期研究表明，当 $p$ 选择恰当时，Schatten $p$-范数为寻求秩函数的更紧近似提供了有效的改进（Li 等 2024a\cite{ref8}）。
+\end{definition}
+
+\subsection{所提公式}
+
+我们首先从每个视图的已观测特征构建局部锚图，以降低计算和存储开销。接下来，我们旨在显式填充与缺失视图对应的缺失元素，并分解组合后的锚图以获得最终聚类结果。我们将此过程表述为锚图补全（AGC）框架：
+\begin{equation}
+\label{eq:c2}
+\resizebox{0.94\linewidth}{!}{\(
+\begin{aligned}
+\min_{\Omega}\ & \sum_{v=1}^{V} a_v^2 \left\|\mathbf{E}^{(v)} + \mathbf{M}^{(v)} \mathbf{P}^{(v)} - \mathbf{G}^{(v)} \mathbf{F}^{T}\right\|_F^2 + \lambda_1 \|\mathcal{F}\|^{\circledast_p}_p, \\
+\mathrm{s.t.}\ & (\mathbf{M}^{(v)})^T \mathbf{1} = \mathbf{1},\ \mathbf{M}^{(v)} \geq 0,\ (\mathbf{G}^{(v)})^T \mathbf{G}^{(v)} = \mathbf{I},\ \mathbf{F}^{(v)} \geq 0, \\
+& \mathbf{a}^T \mathbf{1} = 1,\ \mathbf{a} \geq 0,
+\end{aligned}
+\)}
+\end{equation}
+其中 $\mathbf{E}^{(v)} \in \mathbb{R}^{m \times n}$ 是在不完整数据上构建的锚图，其缺失元素以零值填充。$\mathbf{M}^{(v)} \in \mathbb{R}^{m \times n_v}$ 将缺失信息表示为子图，并应用列归一化以避免平凡解。$\mathbf{P}^{(v)} \in \{0,1\}^{n_v \times n}$ 是一个索引矩阵，用于将 $\mathbf{M}^{(v)}$ 的相似性元素放置到缺失位置。$\mathbf{G}^{(v)} \in \mathbb{R}^{m \times k}$ 是基矩阵，施加正交约束以增强基的判别性。$\mathbf{F} \in \mathbb{R}^{n \times k}$ 是指示矩阵。$a_v$ 是用于平衡不同视图贡献的视图权重，$\lambda_1$ 是三阶参数。更具体地说，我们在 $\mathbf{F}$ 上引入张量 Schatten $p$-范数最小化约束。该操作确保每个样本的指示具有跨视图空间低秩结构，有效捕获来自不同视图的互补信息。
+
+在模型 \eqref{eq:c2} 中，跨视图互补信息仅通过张量学习在指示上探索，而子图信息则通过在视图内最小化数据重构损失来推断。然而，当缺失比例较大时，不完整锚图 $\mathbf{E}^{(v)}$ 中有限的已观测信息可能无法有效恢复缺失数据，导致显著的性能下降。为解决这一问题，我们提出显式利用来自数据的互补信息如下：
+\begin{equation}
+\label{eq:c3}
+\resizebox{0.94\linewidth}{!}{\(
+\begin{aligned}
+\min_{\Omega}\ & \sum_{v=1}^{V} a_v^2 \left\|\mathbf{E}^{(v)} + \mathbf{M}^{(v)} \mathbf{P}^{(v)} - \mathbf{G}^{(v)} \mathbf{F}^{T}\right\|_F^2 + \lambda_1 \|\mathcal{F}\|^{\circledast_p}_p + \lambda_2 \left\|\mathbf{W}^{(v)} \mathbf{X}^{(v)} - \mathbf{A}^{(v)} \mathbf{M}^{(v)}\right\|_F^2, \\
+\mathrm{s.t.}\ & (\mathbf{M}^{(v)})^T \mathbf{1} = \mathbf{1},\ \mathbf{M}^{(v)} \geq 0,\ (\mathbf{G}^{(v)})^T \mathbf{G}^{(v)} = \mathbf{I},\ \mathbf{F}^{(v)} \geq 0, \\
+& \mathbf{a}^T \mathbf{1} = 1,\ \mathbf{a} \geq 0,\ (\mathbf{W}^{(v)})^T \mathbf{W}^{(v)} = \mathbf{I},\ (\mathbf{A}^{(v)})^T \mathbf{A}^{(v)} = \mathbf{I},
+\end{aligned}
+\)}
+\end{equation}
+其中 $\Omega = \{\mathbf{a}^{(v)}, \mathbf{M}^{(v)}, \mathbf{G}^{(v)}, \mathbf{F}^{(v)}, \mathbf{W}^{(v)}, \mathbf{A}^{(v)}\}$ 是一组变量。$\bar{v}$ 表示第 $v$ 个视图的补充视图。$\mathbf{X}^{(v)} \in \mathbb{R}^{d_{\bar{v}} \times n_v}$ 表示第 $v$ 个视图的补充矩阵，它沿列维度拼接补充视图。$\mathbf{W}^{(v)} \in \mathbb{R}^{h \times d_{\bar{v}}}$ 是增强特征判别性的投影矩阵。$\mathbf{A}^{(v)} \in \mathbb{R}^{h \times m}$ 由动态锚构成，用于从互补数据中揭示聚类结构。$\lambda_2$ 是一个权衡参数。所提出的第三项利用跨视图的补充数据，通过基于动态锚的图学习来识别缺失信息的替代方案。它通过强调视图间信息交互，有效扩展了已观测数据的利用。
+
+\subsection{优化}
+
+受增广拉格朗日乘子法（ALM）的启发，我们引入一个辅助变量 $\mathbf{J}$，并令 $\mathbf{J} = \mathbf{F}$。然后将目标函数重写为如下可分离的增广拉格朗日函数：
+\begin{equation}
+\label{eq:c4}
+\resizebox{0.94\linewidth}{!}{\(
+\begin{aligned}
+\min_{\Omega}\ & \sum_{v=1}^{V} a_v^2 \left\|\mathbf{E}^{(v)} + \mathbf{M}^{(v)} \mathbf{P}^{(v)} - \mathbf{G}^{(v)} \mathbf{F}^{T}\right\|_F^2 + \lambda_1 \|\mathbf{J}\|^{\circledast_p}_p + \lambda_2 \left\|\mathbf{W}^{(v)} \mathbf{X}^{(v)} - \mathbf{A}^{(v)} \mathbf{M}^{(v)}\right\|_F^2 + \frac{\rho}{2} \|\mathbf{F} - \mathbf{J}\|_F^2 \\
+& + \langle \mathbf{Y}, \mathbf{F} - \mathbf{J} \rangle, \\
+\mathrm{s.t.}\ & (\mathbf{M}^{(v)})^T \mathbf{1} = \mathbf{1},\ \mathbf{M}^{(v)} \geq 0,\ (\mathbf{G}^{(v)})^T \mathbf{G}^{(v)} = \mathbf{I},\ \mathbf{F}^{(v)} \geq 0, \\
+& \mathbf{a}^T \mathbf{1} = 1,\ \mathbf{a} \geq 0,\ (\mathbf{W}^{(v)})^T \mathbf{W}^{(v)} = \mathbf{I},\ (\mathbf{A}^{(v)})^T \mathbf{A}^{(v)} = \mathbf{I},
+\end{aligned}
+\)}
+\end{equation}
+其中 $\Omega = \{\mathbf{a}^{(v)}, \mathbf{M}^{(v)}, \mathbf{G}^{(v)}, \mathbf{F}^{(v)}, \mathbf{J}, \mathbf{W}^{(v)}, \mathbf{A}^{(v)}\}$ 为待求解的变量。$\mathbf{Y}$ 是拉格朗日乘子，$\rho > 0$ 是惩罚参数。然后我们可以在固定其他变量的情况下分别求解每个变量。
+
+\textbf{固定 $\{\mathbf{a}^{(v)}, \mathbf{M}^{(v)}, \mathbf{F}^{(v)}, \mathbf{J}, \mathbf{W}^{(v)}, \mathbf{A}^{(v)}\}$ 更新 $\mathbf{G}^{(v)}$}，式 \eqref{eq:c4} 变为：
+\begin{equation}
+\label{eq:c5}
+\min_{(\mathbf{G}^{(v)})^T \mathbf{G}^{(v)} = \mathbf{I}} \left\|\mathbf{E}^{(v)} + \mathbf{M}^{(v)} \mathbf{P}^{(v)} - \mathbf{G}^{(v)} \mathbf{F}^{T}\right\|_F^2,
+\end{equation}
+可显然地写为：
+\begin{equation}
+\label{eq:c6}
+\max_{(\mathbf{G}^{(v)})^T \mathbf{G}^{(v)} = \mathbf{I}} \tr\!\left((\mathbf{G}^{(v)})^T (\mathbf{E}^{(v)} + \mathbf{M}^{(v)} \mathbf{P}^{(v)}) \mathbf{F}\right).
+\end{equation}
+为求解式 \eqref{eq:c6}，我们引入如下定理 1。
+
+\begin{theorem}
+对于以下优化问题，
+\begin{equation}
+\label{eq:c7}
+\max_{\mathbf{G}}\ \tr(\mathbf{G}^T \mathbf{B}) \quad \mathrm{s.t.}\ \mathbf{G}^T \mathbf{G} = \mathbf{I},
+\end{equation}
+其最优解为 $\mathbf{G} = \mathbf{U}[\mathbf{I}, 0]\mathbf{V}^T$，其中 $\mathbf{U}$ 和 $\mathbf{V}$ 分别是对 $\mathbf{B}$ 进行奇异值分解（SVD）得到的左奇异向量和右奇异向量。
+\end{theorem}
+
+\begin{proof}
+由 SVD 解 $\mathbf{B} = \mathbf{U}\mathbf{\Sigma}\mathbf{V}^T$ 并结合式 \eqref{eq:c7}，显然有
+\begin{equation}
+\label{eq:c8}
+\resizebox{0.94\linewidth}{!}{\(
+\tr(\mathbf{G}^T \mathbf{B}) = \tr(\mathbf{G}^T \mathbf{U}\mathbf{\Sigma}\mathbf{V}^T) = \tr(\mathbf{\Sigma}\mathbf{V}^T \mathbf{G}^T \mathbf{U}) = \tr(\mathbf{\Sigma}\mathbf{H}),
+\)}
+\end{equation}
+其中 $\mathbf{H} = \mathbf{V}^T \mathbf{G}^T \mathbf{U}$，$\Sigma_{i,i}$ 与 $H_{i,i}$ 分别是 $\mathbf{\Sigma}$ 与 $\mathbf{H}$ 的第 $i$ 行第 $i$ 列元素。我们可以简单验证 $\mathbf{H}\mathbf{H}^T = \mathbf{I}$，其中 $\mathbf{I}$ 为单位矩阵。因此，$\Sigma_{i,i} \geq 0$ 且 $-1 \leq H_{i,i} \leq 1$。于是我们有：
+\begin{equation}
+\label{eq:c9}
+\tr(\mathbf{G}^T \mathbf{B}) = \sum_i \Sigma_{i,i} H_{i,i} \leq \sum_i H_{i,i}.
+\end{equation}
+当 $\mathbf{H}$ 为单位矩阵时等号成立。因此，当 $\mathbf{H} = [\mathbf{I}, 0]$ 时，$\tr(\mathbf{G}^T \mathbf{B})$ 达到最大值。于是，我们得到式 \eqref{eq:c6} 的解为：$\mathbf{G} = \mathbf{U}[\mathbf{I}, 0]\mathbf{V}^T$。
+\end{proof}
+
+\textbf{固定 $\{\mathbf{a}^{(v)}, \mathbf{M}^{(v)}, \mathbf{G}^{(v)}, \mathbf{J}, \mathbf{W}^{(v)}, \mathbf{A}^{(v)}\}$ 更新 $\mathbf{F}$}，式 \eqref{eq:c4} 变为：
+\begin{equation}
+\label{eq:c10}
+\resizebox{0.94\linewidth}{!}{\(
+\begin{aligned}
+\min_{\mathbf{F}^{(v)} \geq 0}\ & \sum_{v=1}^{V} a_v^2 \left\|\mathbf{E}^{(v)} + \mathbf{M}^{(v)} \mathbf{P}^{(v)} - \mathbf{G}^{(v)} \mathbf{F}^{T}\right\|_F^2 + \frac{\rho}{2} \left\|\mathbf{F}^{(v)} - \mathbf{J}^{(v)} + \frac{\mathbf{Y}^{(v)}}{\rho}\right\|_F^2,
+\end{aligned}
+\)}
+\end{equation}
+且最小化式 \eqref{eq:c10} 等价于
+\begin{equation}
+\label{eq:c11}
+\resizebox{0.94\linewidth}{!}{\(
+\min_{\mathbf{F}^{(v)} \geq 0} \left\|\mathbf{F}^{(v)} - \frac{a_v^2 (\mathbf{E}^{(v)} + \mathbf{M}^{(v)} \mathbf{P}^{(v)})^T \mathbf{G}^{(v)} + \frac{\rho}{2} (\mathbf{J}^{(v)} - \frac{\mathbf{Y}^{(v)}}{\rho})}{\frac{a_v^2}{2} + \frac{\rho}{2}}\right\|_F^2.
+\)}
+\end{equation}
+式 \eqref{eq:c11} 的解为：
+\begin{equation}
+\label{eq:c12}
+\resizebox{0.94\linewidth}{!}{\(
+\mathbf{F}^{(v)} = \left(\frac{a_v^2 (\mathbf{E}^{(v)} + \mathbf{M}^{(v)} \mathbf{P}^{(v)})^T \mathbf{G}^{(v)} + \frac{\rho}{2} (\mathbf{J}^{(v)} - \frac{\mathbf{Y}^{(v)}}{\rho})}{\frac{a_v^2}{2} + \frac{\rho}{2}} \right)_+.
+\)}
+\end{equation}
+
+\textbf{固定 $\{\mathbf{a}^{(v)}, \mathbf{G}^{(v)}, \mathbf{F}^{(v)}, \mathbf{J}, \mathbf{W}^{(v)}, \mathbf{A}^{(v)}\}$ 更新 $\mathbf{M}^{(v)}$}，式 \eqref{eq:c4} 变为：
+\begin{equation}
+\label{eq:c13}
+\resizebox{0.94\linewidth}{!}{\(
+\begin{aligned}
+\min_{\mathbf{M}^{(v)}}\ & a_v^2 \|\mathbf{Q}^{(v)} + \mathbf{M}^{(v)} \mathbf{P}^{(v)}\|_F^2 + \lambda_2 \|\mathbf{W}^{(v)} \mathbf{X}^{(v)} - \mathbf{A}^{(v)} \mathbf{M}^{(v)}\|_F^2, \\
+\mathrm{s.t.}\ & (\mathbf{M}^{(v)})^T \mathbf{1} = \mathbf{1},\ \mathbf{M}^{(v)} \geq 0,\ (\mathbf{W}^{(v)})^T \mathbf{W}^{(v)} = \mathbf{I},\ (\mathbf{A}^{(v)})^T \mathbf{A}^{(v)} = \mathbf{I},
+\end{aligned}
+\)}
+\end{equation}
+其中 $\mathbf{Q}^{(v)} = \mathbf{E}^{(v)} - \mathbf{G}^{(v)} \mathbf{F}^{T}$。式 \eqref{eq:c13} 可转化为如下等价问题：
+\begin{equation}
+\label{eq:c14}
+\resizebox{0.94\linewidth}{!}{\(
+\min_{\substack{(\mathbf{M}^{(v)})^T \mathbf{1} = \frac{1}{m} \mathbf{1} \\ \mathbf{M}^{(v)} \geq 0}} \left\|\mathbf{M}^{(v)} - \frac{-a_v^2 \mathbf{Q}^{(v)} (\mathbf{P}^{(v)})^T + \lambda_2 (\mathbf{A}^{(v)})^T \mathbf{W}^{(v)} \mathbf{X}^{(v)}}{a_v^2 + \lambda_2}\right\|_F^2.
+\)}
+\end{equation}
+式 \eqref{eq:c14} 是单纯形空间上的欧几里得投影问题，具有闭式解（Wang、Zhang 与 Zhou 2025d\cite{ref32}）。
+
+\textbf{固定 $\{\mathbf{a}^{(v)}, \mathbf{M}^{(v)}, \mathbf{G}^{(v)}, \mathbf{F}^{(v)}, \mathbf{W}^{(v)}, \mathbf{A}^{(v)}\}$ 更新 $\mathbf{J}$}，式 \eqref{eq:c4} 变为：
+\begin{equation}
+\label{eq:c15}
+\min_{\mathbf{J}} \lambda_1 \|\mathbf{J}\|^{\circledast_p}_p + \frac{\rho}{2} \left\|\mathbf{F} - \mathbf{J} + \frac{\mathbf{Y}}{\rho}\right\|_F^2,
+\end{equation}
+其闭式解由引理 1 给出（Gao 等 2021\cite{ref4}）。
+
+\begin{lemma}
+给定一个三阶张量 $\mathcal{C} \in \mathbb{R}^{n_1 \times n_2 \times n_3}$ 及其张量奇异值分解 $\mathcal{C} = \mathcal{U} * \mathcal{\Sigma} * \mathcal{V}^T$。下式的最优解为
+\begin{equation}
+\label{eq:c16}
+\min_{\mathcal{J}}\ \beta \|\mathcal{J}\|^{\circledast_p}_p + \frac{1}{2} \|\mathcal{J} - \mathcal{C}\|_F^2,
+\end{equation}
+即 $\mathcal{J}^* = \mathcal{S}_{\tau}(\mathcal{C}) = \mathcal{U} * \ifft(\Gamma_{\tau}(\mathcal{\Sigma})) * \mathcal{V}^T$，其中 $\Gamma_{\tau}(\mathcal{\Sigma})$ 是傅里叶域中的 f-对角张量，其对角元素可通过使用（Gao 等 2021\cite{ref4}）中引入的 GST 算法获得。
+\end{lemma}
+
+利用引理 1，式 \eqref{eq:c15} 中 $\mathbf{J}$ 的解为：
+\begin{equation}
+\label{eq:c17}
+\mathbf{J} = \mathcal{S}_{\frac{\lambda_1}{\rho}}\!\left(\mathbf{F} + \frac{\mathbf{Y}}{\rho}\right).
+\end{equation}
+
+\textbf{固定 $\{\mathbf{a}^{(v)}, \mathbf{M}^{(v)}, \mathbf{G}^{(v)}, \mathbf{F}^{(v)}, \mathbf{J}, \mathbf{W}^{(v)}\}$ 更新 $\mathbf{A}^{(v)}$}，式 \eqref{eq:c4} 变为：
+\begin{equation}
+\label{eq:c18}
+\min_{(\mathbf{A}^{(v)})^T \mathbf{A}^{(v)} = \mathbf{I}} \|\mathbf{W}^{(v)} \mathbf{X}^{(v)} - \mathbf{A}^{(v)} \mathbf{M}^{(v)}\|_F^2,
+\end{equation}
+等价于：
+\begin{equation}
+\label{eq:c19}
+\max_{(\mathbf{A}^{(v)})^T \mathbf{A}^{(v)} = \mathbf{I}} \tr\!\left((\mathbf{A}^{(v)})^T \mathbf{W}^{(v)} \mathbf{X}^{(v)} (\mathbf{M}^{(v)})^T\right).
+\end{equation}
+根据定理 1，我们得到闭式解。
+
+\textbf{固定 $\{\mathbf{a}^{(v)}, \mathbf{M}^{(v)}, \mathbf{G}^{(v)}, \mathbf{F}^{(v)}, \mathbf{J}, \mathbf{A}^{(v)}\}$ 更新 $\mathbf{W}^{(v)}$}，式 \eqref{eq:c4} 变为：
+\begin{equation}
+\label{eq:c20}
+\min_{(\mathbf{W}^{(v)})^T \mathbf{W}^{(v)} = \mathbf{I}} \|\mathbf{W}^{(v)} \mathbf{X}^{(v)} - \mathbf{A}^{(v)} \mathbf{M}^{(v)}\|_F^2,
+\end{equation}
+可写为：
+\begin{equation}
+\label{eq:c21}
+\max_{(\mathbf{W}^{(v)})^T \mathbf{W}^{(v)} = \mathbf{I}} \tr\!\left((\mathbf{W}^{(v)})^T \mathbf{A}^{(v)} \mathbf{M}^{(v)} (\mathbf{X}^{(v)})^T\right).
+\end{equation}
+
+类似地，式 \eqref{eq:c21} 具有与式 \eqref{eq:c19} 相同的闭式解形式。
+
+\textbf{固定 $\{\mathbf{M}^{(v)}, \mathbf{G}^{(v)}, \mathbf{F}^{(v)}, \mathbf{J}, \mathbf{W}^{(v)}, \mathbf{A}^{(v)}\}$ 更新 $a_v$}，式 \eqref{eq:c4} 变为：
+\begin{equation}
+\label{eq:c22}
+\begin{aligned}
+\min_{\mathbf{a}}\ & \sum_{v=1}^{V} a_v^2 r_v, \\
+\mathrm{s.t.}\ & a_v \geq 0,\ \mathbf{a}^T \mathbf{1} = 1,
+\end{aligned}
+\end{equation}
+其中 $r_v = \|\mathbf{E}^{(v)} + \mathbf{M}^{(v)} \mathbf{P}^{(v)} - \mathbf{G}^{(v)} \mathbf{F}^T\|_F^2$。根据 Cauchy-Schwarz 不等式，可得到 $a_v$ 的最优解为
+\begin{equation}
+\label{eq:c23}
+a_v = \frac{1/r_v}{\sum_{k=1}^{V} 1/r_k}.
+\end{equation}
+
+最后，式 \eqref{eq:c4} 的整个优化过程列于算法 1 中。代码可在 https://github.com/W-Xinxin/AGLF 获取。
+
+\begin{algorithm}[!htbp]
+\caption{AGLF}
+\label{alg:a1}
+\begin{algorithmic}[1]
+\State \textbf{输入：}数据矩阵 $\{\mathbf{X}^{(v)}\}_{v=1}^{V} \in \mathbb{R}^{d_v \times (n - n_v)}$，锚点数量 $m$，$\lambda_1$，$\lambda_2$。
+\State \textbf{输出：}聚类标签、数据点的聚类数 $k$。
+\State 初始化 $\mathbf{M}^{(v)} = 0$，$\mathbf{G}^{(v)} = 0$，$\mathbf{F}^{(v)} = \mathbf{J}^{(v)} = 0$，$\mathbf{Y} = 0$，$\mathbf{W}^{(v)} = 0$，$\mathbf{A}^{(v)} = 0$，$a_v = \frac{1}{V}$，$\rho = 10^{-4}$。
+\State 为每个视图计算图 $\mathbf{E}^{(v)}$ 并构建 $\mathbf{X}^{(v)}$。
+\While{未收敛}
+  \State 通过求解式 \eqref{eq:c6} 更新 $\mathbf{G}^{(v)}$；
+  \State 通过求解式 \eqref{eq:c12} 更新 $\mathbf{F}^{(v)}$；
+  \State 通过求解式 \eqref{eq:c17} 更新 $\mathbf{J}$；
+  \State 通过求解式 \eqref{eq:c14} 更新 $\mathbf{M}^{(v)}$；
+  \State 通过求解式 \eqref{eq:c19} 更新 $\mathbf{A}^{(v)}$；
+  \State 通过求解式 \eqref{eq:c21} 更新 $\mathbf{W}^{(v)}$；
+  \State 通过式 \eqref{eq:c23} 更新 $a_v$；
+  \State 更新 $\mathbf{Y}$ 与 $\rho$：$\mathbf{Y} = \mathbf{Y} + \rho(\mathbf{F} - \mathbf{J})$，$\rho = \min(\mu \rho, 10^{12})$；
+\EndWhile
+\State 通过使用 $\sum_{v=1}^{V} a_v^2 \mathbf{F}^{(v)} / \sum_{v=1}^{V} a_v^2$ 计算结果，返回聚类结果。
+\end{algorithmic}
+\end{algorithm}
+
+\subsection{收敛性分析}
+
+我们的目标函数 \eqref{eq:c4} 是有界的，因为它是若干具有正范数的项之和。优化算法将优化问题划分为六个子过程，每个子过程在固定其他变量的情况下求解一个变量。每个子问题都是单调递减的，使我们的方法能够收敛到局部最优，正如（Rudin 1976）中的收敛定理所支持的那样。实验部分给出的经验结果证明了这一点在实践中成立。
+
+\subsection{复杂度分析}
+
+我们的方法包括两个阶段：1）构建 $\mathbf{E}^{(v)}$；2）使用算法 1 求解式 \eqref{eq:c4}。第一阶段花费 $O(Vnmd + Vnm\log(m))$，其中 $d$ 是各视图特征维度之和。第二阶段专注于求解 $\{\mathbf{M}^{(v)}, \mathbf{F}^{(v)}, \mathbf{G}^{(v)}, \mathbf{J}, \mathbf{W}^{(v)}, \mathbf{A}^{(v)}\}$。迭代更新这些变量的复杂度分别为 $O(Vnmk + \sum_{v=1}^{V} h_v m n_v d_v + \sum_{v=1}^{V} m n_v)$、$O(Vnmk)$、$O(Vnmk + Vmk^2)$、$O(2Vnk\log(Vk) + V^2kn)$、$O(\sum_{v=1}^{V} h_v m n_v d_v + d_v h^2)$ 和 $O(\sum_{v=1}^{V} h_v m n_v d_v + mh^2)$。由于 $m \ll n$，且 $k$、$V$ 是小常数，求解 \eqref{eq:c4} 的主要计算复杂度为 $O(Vnmk + \sum_{v=1}^{V} h_v m n_v d_v)$。因此，总计算复杂度为 $O(Vnmd + \sum_{v=1}^{V} h_v m n_v d_v)$，突显了我们的方法随数据规模具有良好的可扩展性。
+\section{实验}
+
+\subsection{数据集与基线方法}
+
+我们在六个广泛使用的多视图数据集上评估算法性能：MSRCv1、BDGP、Caltech101-7、CCV、Animal 和 FMNIST。这些数据集的详细信息如表 \ref{tab:t1} 所示。
+
+\begin{table}[!htbp]
+\centering
+\caption{所用多视图数据集的描述}
+\label{tab:t1}
+\begin{tabularx}{\linewidth}{lcccc}
+\toprule
+数据集 & 样本数 & 聚类数 & 视图数 \\
+\midrule
+MSRCv1     & 210   & 7  & 5 \\
+Caltech101-7 & 1474 & 7  & 6 \\
+BDGP       & 2500  & 5  & 3 \\
+CCV        & 6773  & 20 & 3 \\
+Animal     & 11673 & 20 & 4 \\
+FMNIST     & 60000 & 10 & 3 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+按照（Wang、Zhang 与 Zhou 2025b\cite{ref30}；Wang 等 2022\cite{ref27}）中的通用做法，我们设定 9 个缺失比例 $\omega = [0.1 : 0.1 : 0.9]$，表示具有不完整视图的样本百分比。当 $\omega = 0.1$ 时，我们随机选择 10\% 的样本丢弃部分视图，确保至少保留一个视图。
+
+我们的算法与以下不完整多视图聚类方法进行了比较：UEAF（Wen 等 2019\cite{ref36}）、IMVC-CBG（Wang 等 2022\cite{ref27}）、FIMVC-VIA（Liu 等 2022\cite{ref19}）、PIMVC（Deng 等 2023\cite{ref3}）、CPSCAN（Jin 等 2023\cite{ref6}）、PSIMVC-PG（Li 等 2024b\cite{ref9}）、DIVIDE（Lu 等 2024\cite{ref21}）、PMIMC（Yuan 等 2025\cite{ref40}）和 RISE（Wang、Zhang 与 Zhou 2025b\cite{ref30}）。它们已在相关工作部分介绍。
+
+\subsection{实现细节}
+
+为公平起见，上述方法的超参数设置为其原始论文中指定的推荐值。对于我们的模型，参数 $\lambda_1$ 在 $[10^{-2}, 10^{-1}, \ldots, 10^{2}]$ 中搜索，参数 $\lambda_2$ 在 $[10^{-5}, 10^{-4}, \ldots, 10^{5}]$ 中调整。传统模型：UEAF、IMVC-CBG、FIMVC-VIA、PIMVC、PSIMVC-PG 和 RISE 在一台配备 3.5GHz AMD Ryzen 9 3950x CPU 和 64GB 内存的计算机上运行，使用 MATLAB 2022b（64 位），而深度学习模型：CPSCAN、DIVIDE 和 PMIMC 在配有 NVIDIA TITAN RTX GPU 的 Ubuntu 系统上运行。
+
+为评估性能，我们采用了三种广泛使用的聚类指标：准确率（ACC）、归一化互信息（NMI）和纯度（Purity）。这些指标的值越高，聚类性能越好。为减轻若干方法中使用的 K-means 初始化敏感性，我们将实验重复 10 次并报告平均结果。
+
+\subsection{锚点选择与图构建}
+
+我们的方法采用 K-means 从每个视图中选择锚点，并使用一种无参数且有效的二分图构建策略构建锚图 $\mathbf{E}^{(v)}$（Li 等 2020\cite{ref14}）。更多细节见附录。
+
+\subsection{性能比较}
+
+我们汇总了所有缺失比例下的结果并报告平均值，其中最佳和次佳结果在表 \ref{tab:t2} 中标记。我们可以得出以下观察结论：
+
+\begin{enumerate}
+  \item 在大多数情况下，我们提出的方法在三个指标上始终优于所有比较方法。例如，就 ACC 指标而言，当缺失比例从 0.1 变化到 0.9 时，它在六个数据集上相对于当前最先进方法分别取得了平均 11.65\%、18.04\%、35.61\%、14.37\%、25.16\%、8.42\% 的提升。在其他准则上观察到的优势类似，进一步证明了它在所有数据集上的卓越性能。
+  \item 数据多样性可能表现出不同的聚类模式，导致不同算法在各种数据集上表现不同。例如，PIMVC 在 MSRCv1、CCV 和 Animal 数据集上取得了可观的结果，而 PMIMC 在 Caltech101-7 和 BDGP 数据集上表现出色。此外，RISE 在 FMNIST 数据集上表现出强劲的性能。相比之下，我们提出的方法在所有数据集上始终表现出最佳性能，表明了锚图学习的有效性。
+  \item 通过将我们的方法与各种不依赖锚点的方法（如 UEAF 和 PIMVC）进行比较，我们观察到，我们提出的方法不仅实现了更优的性能，而且能有效处理大规模数据集，如 FMNIST。此外，我们的方法优于深度学习方法，突显了其在实际应用中的潜力。
+\end{enumerate}
+
+\begin{table*}[!htbp]
+\centering
+\caption{各方法在六个数据集上的平均聚类性能（OM：内存不足）。最佳/次佳结果以粗体和下划线标记。}
+\label{tab:t2}
+\footnotesize
+\setlength{\tabcolsep}{1pt}
+\begin{tabular}{ll*{10}{c}}
+\toprule
+数据集 & 指标 & UEAF & IMVC-CBG & FIMVC-VIA & PIMVC & CPSCAN & PSIMVC-PG & DIVIDE & PMIMC & RISE & Ours \\
+       &      & AAAI'19 & CVPR'22 & TNNLS'22 & TNNLS'23 & CVPR'23 & TNNLS'24 & AAAI'24 & TIP'25 & AAAI'25 & \\
+\midrule
+MSRCv1 & ACC   & 56.23 & 60.93 & 74.28 & 79.56 & 74.13 & 60.27 & 53.50 & 70.42 & 71.66 & \textbf{91.21} \\
+       & NMI   & 45.22 & 51.20 & 62.43 & 69.54 & 65.60 & 50.53 & 42.35 & 61.26 & 58.85 & \textbf{86.96} \\
+       & Purity& 57.21 & 61.80 & 74.33 & 80.49 & 75.50 & 61.34 & 55.84 & 72.91 & 75.47 & \textbf{91.21} \\
+\midrule
+Caltech101-7 & ACC & 37.27 & 59.88 & 48.60 & 66.89 & 54.92 & 48.52 & 35.92 & 47.70 & 70.72 & \textbf{88.76} \\
+       & NMI   & 27.89 & 43.13 & 44.94 & 54.09 & 56.04 & 42.80 & 37.59 & 59.65 & 53.35 & \textbf{82.41} \\
+       & Purity& 77.57 & 81.03 & 80.61 & 86.94 & 86.76 & 80.61 & 76.16 & 87.36 & 80.15 & \textbf{92.58} \\
+\midrule
+BDGP & ACC   & 44.37 & 36.06 & 41.25 & 30.83 & 39.96 & 40.97 & 33.87 & 50.85 & 44.85 & \textbf{86.46} \\
+     & NMI   & 21.80 & 14.44 & 16.87 & 8.46  & 15.70 & 18.33 & 11.01 & 28.90 & 19.22 & \textbf{83.25} \\
+     & Purity& 45.41 & 37.22 & 41.67 & 31.97 & 40.75 & 43.64 & 35.68 & 51.88 & 61.41 & \textbf{86.64} \\
+\midrule
+CCV  & ACC   & 14.75 & 16.77 & 12.97 & 20.81 & 17.23 & 16.66 & 18.77 & 16.06 & 17.61 & \textbf{35.18} \\
+     & NMI   & 10.55 & 13.40 & 14.90 & 18.25 & 14.28 & 11.76 & 15.02 & 13.03 & 12.30 & \textbf{49.65} \\
+     & Purity& 18.75 & 20.15 & 22.84 & 25.27 & 21.11 & 19.97 & 22.01 & 20.10 & 29.36 & \textbf{36.14} \\
+\midrule
+Animal & ACC  & 17.40 & 15.51 & 16.07 & 19.73 & 13.04 & 14.90 & 15.91 & 16.01 & 15.95 & \textbf{44.89} \\
+       & NMI  & 13.94 & 11.25 & 11.31 & 15.62 & 8.68  & 10.65 & 11.56 & 15.16 & 9.77  & \textbf{59.05} \\
+       & Purity& 20.83 & 18.90 & 19.47 & 22.21 & 15.52 & 18.34 & 19.24 & 20.08 & 32.14 & \textbf{45.80} \\
+\midrule
+FMNIST & ACC  & OM & 22.74 & 20.60 & OM & 14.77 & 22.20 & 10.52 & 25.13 & 51.24 & \textbf{59.66} \\
+       & NMI  & OM & 6.01  & 4.04  & OM & 3.42  & 3.11  & 3.11  & 22.70 & 38.08 & \textbf{49.12} \\
+       & Purity& OM & 22.80 & 21.05 & OM & 15.78 & 22.20 & 10.58 & 25.23 & 59.51 & \textbf{60.62} \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+为进一步评估我们的模型在变化缺失比例下的稳定性，我们绘制了缺失比例在 $[0.1 : 0.1 : 0.9]$ 范围内变化的结果曲线。如图 \ref{fig:f1} 所示，这种可视化使我们能够观察性能随缺失比例增加的变化。当不完整样本的比例增加时，大多数方法的性能下降，而我们的方法表现出更稳定的响应。此外，我们的方法在 Caltech101-7 和 BDGP 数据集上，随着缺失比例的增加，在某些阶段表现出性能上升的趋势。这表明了结合来自补充视图的补偿子图的优势。
+
+\begin{figure*}[!htbp]
+\centering
+\includegraphics[width=0.95\textwidth]{fig1.png}
+\caption{不同缺失比例下的 ACC、NMI 和 Purity 曲线。}
+\label{fig:f1}
+\end{figure*}
+
+\subsection{参数研究}
+
+我们的方法涉及四个需要适当调整的参数，即权衡参数 $\lambda_1$ 和 $\lambda_2$、张量低秩系数 $p$，以及用于构建锚图的锚点数量。我们首先在缺失比例为 0.1 的 MSRCv1 数据集上进行实验，分析 $\lambda_1$ 和 $\lambda_2$ 的敏感性。如图 \ref{fig:f2} 所示，我们观察到，我们的方法在较宽的 $\lambda_1$ 和 $\lambda_2$ 范围内都能取得令人满意的性能。为说明缺失比例对模型敏感性的影响，我们在缺失比例为 0.5 时重复该实验。结果表明，我们的模型对缺失比例的变化保持相对稳定。
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\linewidth]{fig2.png}
+\caption{在缺失比例不同的情况下，MSRCv1 数据集上 ACC 值随 $\lambda_1$ 和 $\lambda_2$ 的变化。}
+\label{fig:f2}
+\end{figure}
+
+图 \ref{fig:f3} 展示了参数 $p$ 的影响，其在 $p \in \{0.1 : 0.1 : 1\}$ 范围内调整。$p$ 的不同取值会影响模型性能，适当的设置会带来更好的结果。在不同缺失比例下，性能波动很小，证明了模型的稳定性。
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\linewidth]{fig3.png}
+\caption{在缺失比例不同的情况下，两个数据集上 ACC 值随系数 $p$ 的变化。}
+\label{fig:f3}
+\end{figure}
+
+图 \ref{fig:f4} 展示了锚点数量的影响。我们观察到，无论缺失比例如何，只需少量锚点并进行轻微调整，即可获得有前景的性能。
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\linewidth]{fig4.png}
+\caption{在缺失比例不同的情况下，两个数据集上 ACC 值随不同锚点数量的变化。}
+\label{fig:f4}
+\end{figure}
+
+\subsection{消融研究}
+
+补偿子图学习是我们模型的主要贡献，张量 Schatten $p$-范数也是一项关键约束。为评估这两项技术的效果，我们设计了两个退化模型：“AGLF w/o CSL”表示移除补偿子图学习，“AGLF w/o TS”表示将张量 Schatten $p$-范数替换为 F-范数。性能比较如表 \ref{tab:t3} 所示。我们观察到，在不同缺失比例下，AGLF 始终优于退化模型。这表明这些组件对我们模型而言是必要且有效的。
+
+\begin{table}[!htbp]
+\centering
+\caption{在 MSRCv1 数据集上的消融研究}
+\label{tab:t3}
+\resizebox{\linewidth}{!}{
+\begin{tabular}{lccc}
+\toprule
+模型 & \multicolumn{3}{c}{ACC（缺失比例）} \\
+\cmidrule(lr){2-4}
+     & 0.3 & 0.5 & 0.7 \\
+\midrule
+AGLF w/o CSL & 61.43($\downarrow$33.33) & 53.33($\downarrow$39.53) & 50.00($\downarrow$37.62) \\
+AGLF w/o TS  & 90.47($\downarrow$4.29)  & 84.28($\downarrow$8.58)  & 80.95($\downarrow$6.67)  \\
+AGLF         & \textbf{94.76} & \textbf{92.86} & \textbf{87.62} \\
+\bottomrule
+\end{tabular}}
+
+\end{table}
+
+\subsection{收敛性研究}
+
+所提出的算法通过引入辅助变量 $\mathbf{J}$ 迭代优化目标函数。我们算法的收敛性通过检查 $\mathbf{J} = \mathbf{F}$ 之间的差异来判定。如图 \ref{fig:f5} 所示，该差异在少于 20 次迭代内减小到接近零，同时三个指标稳定在较高值，证明了我们优化算法的有效性和实用性。
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\linewidth]{fig5.png}
+\caption{AGLF 在两个数据集上的收敛曲线。}
+\label{fig:f5}
+\end{figure}
+
+\section{结论}
+
+本文聚焦于探索不完整多视图数据的跨视图信息补偿，进一步研究视图之间的互补信息。所提出的跨视图锚图学习与分解（AGLF）方法基于补充视图数据实现跨视图结构插补，并直接导出软聚类指示，无需后处理。为求解所提出的目标函数，我们设计了一种基于增广拉格朗日乘子法的优化算法。在六个数据集上进行的大量实验证明了我们方法的有效性。
+
+\section*{致谢}
+
+本工作部分得到深圳大学青年学者科学基金（文件号 868-000001033519）、粤港澳科技创新联合基金（批准号 2024A0505090003）、广东省重点实验室（批准号 2023B1212060076）以及澳门特别行政区科学技术发展基金（文件号 0050/2024/AGJ、0049/2022/A1）的资助。
+
+\begin{thebibliography}{99}
+
+\bibitem{ref1} Chen, Y.; Zhao, X.; Zhang, Z.; Liu, Y.; Su, J.; and Zhou, Y. 2023. Tensor learning meets dynamic anchor learning: From complete to incomplete multiview clustering. IEEE Transactions on Neural Networks and Learning Systems, 35(11): 15332--15345.
+\bibitem{ref2} Cui, J.; Fu, Y.; Huang, C.; and Wen, J. 2022. Low-rank graph completion-based incomplete multiview clustering. IEEE Transactions on Neural Networks and Learning Systems, 35(6): 8064--8074.
+\bibitem{ref3} Deng, S.; Wen, J.; Liu, C.; Yan, K.; Xu, G.; and Xu, Y. 2023. Projective incomplete multi-view clustering. IEEE Transactions on Neural Networks and Learning Systems, 35(8): 10539--10551.
+\bibitem{ref4} Gao, Q.; Zhang, P.; Xia, W.; Xie, D.; Gao, X.; and Tao, D. 2021. Enhanced tensor RPCA and its application. IEEE Transactions on Pattern Analysis and Machine Intelligence, 43(6): 2133--2140.
+\bibitem{ref5} Hu, S.; Shi, Z.; and Ye, Y. 2022. DMIB: Dual-Correlated Multivariate Information Bottleneck for Multiview Clustering. IEEE Trans. Cybern., 52(6): 4260--4274.
+\bibitem{ref6} Jin, J.; Wang, S.; Dong, Z.; Liu, X.; and Zhu, E. 2023. Deep incomplete multi-view clustering with cross-view partial sample and prototype alignment. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition, 11600--11609.
+\bibitem{ref7} Kilmer, M. E.; and Martin, C. D. 2011. Factorization strategies for third-order tensors. Linear Algebra and its Applications, 435(3): 641--658.
+\bibitem{ref8} Li, J.; Gao, Q.; Wang, Q.; and Xia, W. 2024a. Tensorized label learning on anchor graph. In Proceedings of the AAAI Conference on Artificial Intelligence, volume 38, 13537--13544.
+\bibitem{ref9} Li, M.; Wang, S.; Liu, X.; and Liu, S. 2024b. Parameter-free and scalable incomplete multiview clustering with prototype graph. IEEE Transactions on Neural Networks and Learning Systems, 35(1): 300--310.
+\bibitem{ref10} Li, X.; Pan, Y. P.; Sun, Y.; Sun, Q.; Sun, Y.; Tsang, I. W.; and Ren, Z. 2025. Incomplete Multi-view Clustering with Paired and Balanced Dynamic Anchor Learning. IEEE Transactions on Multimedia, 27: 1486--1497.
+\bibitem{ref11} Li, X.; Pan, Y. P.; Sun, Y.; Sun, Q. S.; Tsang, I. W.; and Ren, Z. 2024c. Fast Unpaired Multi-view Clustering. 4488--4496.
+\bibitem{ref12} Li, X.; Sun, Y.; Sun, Q.; and Ren, Z. 2022a. Consensus cluster center guided latent multi-kernel clustering. IEEE Transactions on Circuits and Systems for Video Technology, 33(6): 2864--2876.
+\bibitem{ref13} Li, X.; Sun, Y.; Sun, Q.; Ren, Z.; and Sun, Y. 2023. Cross-view graph matching guided anchor alignment for incomplete multi-view clustering. Information Fusion, 100: 101941.
+\bibitem{ref14} Li, X.; Zhang, H.; Wang, R.; and Nie, F. 2020. Multiview clustering: A scalable and parameter-free bipartite graph fusion method. IEEE Transactions on Pattern Analysis and Machine Intelligence, 44(1): 330--344.
+\bibitem{ref15} Li, X.-L.; Chen, M.-S.; Wang, C.-D.; and Lai, J.-H. 2022b. Refining graph structure for incomplete multi-view clustering. IEEE Transactions on Neural Networks and Learning Systems, 35(2): 2300--2313.
+\bibitem{ref16} Lin, Y.; Gou, Y.; Liu, Z.; Li, B.; Lv, J.; and Peng, X. 2021. Completer: Incomplete multi-view clustering via contrastive prediction. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition, 11174--11183.
+\bibitem{ref17} Liu, C.; Wen, J.; Wu, Z.; Luo, X.; Huang, C.; and Xu, Y. 2023. Information recovery-driven deep incomplete multi-view clustering network. IEEE Transactions on Neural Networks and Learning Systems, 35(11): 15442--15452.
+\bibitem{ref18} Liu, S.; Liang, K.; Dong, Z.; Wang, S.; Yang, X.; Zhou, S.; Zhu, E.; and Liu, X. 2024. Learn from view correlation: An anchor enhancement strategy for multi-view clustering. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition, 26151--26161.
+\bibitem{ref19} Liu, S.; Liu, X.; Wang, S.; Niu, X.; and Zhu, E. 2022. Fast incomplete multi-view clustering with view-independent anchors. IEEE Transactions on Neural Networks and Learning Systems, 35(6): 7740--7751.
+\bibitem{ref20} Liu, X.; Zhu, X.; Li, M.; Tang, C.; Zhu, E.; Yin, J.; and Gao, W. 2019. Efficient and effective incomplete multi-view clustering. In Proceedings of the AAAI Conference on Artificial Intelligence, volume 33, 4392--4399.
+\bibitem{ref21} Lu, Y.; Lin, Y.; Yang, M.; Peng, D.; Hu, P.; and Peng, X. 2024. Decoupled contrastive multi-view clustering with high-order random walks. In Proceedings of the AAAI Conference on Artificial Intelligence, volume 38, 14193--14201.
+\bibitem{ref22} Qin, Y.; Feng, G.; and Zhang, X. 2025. Scalable One-Pass Incomplete Multi-View Clustering by Aligning Anchors. Proceedings of the AAAI Conference on Artificial Intelligence, 39(19): 20042--20050.
+\bibitem{ref23} Qin, Y.; and Qian, L. 2024. Fast Elastic-Net Multi-view Clustering: A Geometric Interpretation Perspective. In Proceedings of the 32nd ACM International Conference on Multimedia, 10164--10172.
+\bibitem{ref24} Qin, Y.; Zhang, X.; Yu, S.; and Feng, G. 2025. A survey on representation learning for multi-view data. Neural Networks, 181: 106842.
+\bibitem{ref25} Rudin, W. 1976. Principles of Mathematical Analysis. 3rd ed.
+\bibitem{ref26} Wang, J.; Chen, Y.; Wang, Z.; and Zhao, W. 2021. Popularity-enhanced news recommendation with multi-view interest representation. In Proceedings of the 30th ACM International Conference on Information \& Knowledge Management, 1949--1958.
+\bibitem{ref27} Wang, S.; Liu, X.; Liu, L.; Tu, W.; Zhu, X.; Liu, J.; Zhou, S.; and Zhu, E. 2022. Highly-efficient incomplete large-scale multi-view clustering with consensus bipartite graph. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition, 9776--9785.
+\bibitem{ref28} Wang, X.; Zhang, Y.; Zhang, J.; and Zhou, Y. 2025. Incomplete Multiview Clustering using Discriminative Feature Recovery and Tensorized Matrix Factorization. IEEE Transactions on Circuits and Systems for Video Technology, 35: 10716--10727.
+\bibitem{ref29} Wang, X.; Zhang, Y.; and Zhou, Y. 2025a. Bidirectional Probabilistic Multi-graph Learning and Decomposition for Multi-view Clustering. IEEE Transactions on Image Processing, 34: 3609--3621.
+\bibitem{ref30} Wang, X.; Zhang, Y.; and Zhou, Y. 2025b. Highly efficient rotation-invariant spectral embedding for scalable incomplete multi-view clustering. In Proceedings of the AAAI Conference on Artificial Intelligence, volume 39, 21312--21320.
+\bibitem{ref31} Wang, X.; Zhang, Y.; and Zhou, Y. 2025c. Multimodal Remote Sensing Image Clustering with Multi-scale Spectral-Spatial Anchor Graphs. IEEE Transactions on Geoscience and Remote Sensing, 63: 1--12.
+\bibitem{ref32} Wang, X.; Zhang, Y.; and Zhou, Y. 2025d. Pseudo-Supervision Affinity Propagation for Efficient and Scalable Multiview Clustering. IEEE Transactions on Neural Networks and Learning Systems, 36: 15282--15293.
+\bibitem{ref33} Wen, J.; Liu, C.; Xu, G.; Wu, Z.; Huang, C.; Fei, L.; and Xu, Y. 2023a. Highly confident local structure based consensus graph learning for incomplete multi-view clustering. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition, 15712--15721.
+\bibitem{ref34} Wen, J.; Xu, G.; Tang, Z.; Wang, W.; Fei, L.; and Xu, Y. 2023b. Graph regularized and feature aware matrix factorization for robust incomplete multi-view clustering. IEEE Transactions on Circuits and Systems for Video Technology, 34(5): 3728--3741.
+\bibitem{ref35} Wen, J.; Yan, K.; Zhang, Z.; Xu, Y.; Wang, J.; Fei, L.; and Zhang, B. 2020a. Adaptive graph completion based incomplete multi-view clustering. IEEE Transactions on Multimedia, 23: 2493--2504.
+\bibitem{ref36} Wen, J.; Zhang, Z.; Xu, Y.; Zhang, B.; Fei, L.; and Liu, H. 2019. Unified embedding alignment with missing views inferring for incomplete multi-view clustering. In Proceedings of the AAAI Conference on Artificial Intelligence, volume 33, 5393--5400.
+\bibitem{ref37} Wen, J.; Zhang, Z.; Zhang, Z.; Fei, L.; and Wang, M. 2020b. Generalized incomplete multiview clustering with flexible locality structure diffusion. IEEE Transactions on Cybernetics, 51(1): 101--114.
+\bibitem{ref38} Wen, J.; Zhang, Z.; Zhang, Z.; Zhu, L.; Fei, L.; Zhang, B.; and Xu, Y. 2021. Unified tensor framework for incomplete multi-view clustering and missing-view inferring. In Proceedings of the AAAI Conference on Artificial Intelligence, 10273--10281.
+\bibitem{ref39} Xia, W.; Gao, Q.; Wang, Q.; and Gao, X. 2022. Tensor completion-based incomplete multiview clustering. IEEE Transactions on Cybernetics, 52(12): 13635--13644.
+\bibitem{ref40} Yuan, H.; Sun, Y.; Zhou, F.; Wen, J.; Yuan, S.; You, X.; and Ren, Z. 2025. Prototype matching learning for incomplete multi-view clustering. IEEE Transactions on Image Processing, 34: 828--841.
+\bibitem{ref41} Zhang, Y.; Wang, S.; Liu, J.; Yu, S.; Dong, Z.; Liu, S.; Liu, X.; and Zhu, E. 2025a. DLEFT-MKC: Dynamic Late Fusion Multiple Kernel Clustering with Robust Tensor Learning via Min-Max Optimization. In The Thirteenth International Conference on Learning Representations.
+\bibitem{ref42} Zhang, Y.; Wang, X.; Jiang, X.; Zhang, L.; and Du, B. 2025b. Elastic Graph Fusion Subspace Clustering for Large Hyperspectral Image. IEEE Transactions on Circuits and Systems for Video Technology, 35: 6300--6312.
+\bibitem{ref43} Zhang, Y.; Yan, S.; Zhang, L.; and Du, B. 2024. Fast projected fuzzy clustering with anchor guidance for multimodal remote sensing imagery. IEEE Transactions on Image Processing, 33: 4640--4653.
+
+\end{thebibliography}
+
+\end{document}

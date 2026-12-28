@@ -1,0 +1,17 @@
+metadata_version: 1
+name: One-step Adaptive Graph Learning for Incomplete Multiview Subspace Clustering
+description: Incomplete multiview clustering (IMVC) optimally integrates complementary
+  information within incomplete multiview data to improve clustering performance.
+  We present a one-step adaptive graph learning (OAGL) method that adaptively performs
+  spectral embedding fusion to achieve the clustering assignments at the clustering
+  indicator level.
+authors:
+- name: Jie Chen
+  affiliations:
+  - name: Sichuan University
+- name: Hua Mao
+  affiliations:
+  - name: Northumbria University
+corresponding_contributor:
+  name: Zhu Wang
+  email: wangzhu@scu.edu.cn

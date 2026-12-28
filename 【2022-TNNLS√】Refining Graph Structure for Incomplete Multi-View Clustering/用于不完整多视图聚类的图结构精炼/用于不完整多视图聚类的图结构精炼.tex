@@ -1,0 +1,910 @@
+% !TEX program = xelatex
+% Complete Chinese translation of:
+% "Refining Graph Structure for Incomplete Multi-View Clustering"
+% IEEE Trans. Neural Netw. Learn. Syst., vol.35, no.2, pp.2300-2313, Feb. 2024.
+% DOI: 10.1109/TNNLS.2022.3189763
+\documentclass[UTF8,twocolumn]{ctexart}
+\usepackage[a4paper,margin=2.5cm]{geometry}
+\usepackage{amsmath,amssymb,amsfonts,amsthm,mathtools}
+\usepackage{graphicx}
+\usepackage{adjustbox}
+\usepackage{booktabs,array,multirow,tabularx}
+\usepackage{algorithm}
+\usepackage{algorithmicx}
+\usepackage{algpseudocode}
+\usepackage[normalem]{ulem}
+\usepackage{float}
+\usepackage{rotating}
+\usepackage[hidelinks]{hyperref}
+
+\graphicspath{{images/}}
+
+% ------- paper-specific macros -------
+\newcommand{\T}{\mathcal{T}}
+\newcommand{\Ss}{\mathcal{S}}
+\newcommand{\Z}{\mathcal{Z}}
+\newcommand{\E}{\mathcal{E}}
+\newcommand{\B}{\mathcal{B}}
+\newcommand{\C}{\mathcal{C}}
+\newcommand{\Q}{\mathcal{Q}}
+\newcommand{\Rr}{\mathcal{R}}
+\newcommand{\A}{\mathcal{A}}
+\newcommand{\I}{\mathcal{I}}
+\newcommand{\Jm}{\mathcal{J}}
+\newcommand{\U}{\mathcal{U}}
+\newcommand{\Vv}{\mathcal{V}}
+\newcommand{\K}{\mathcal{K}}
+\newcommand{\bub}{\mathbf{1}}
+\newcommand{\R}[1]{\mathbb{R}^{#1}}
+\newcommand{\X}{\mathbf{X}}
+\newcommand{\V}{\mathbf{V}}
+\newcommand{\D}{\mathbf{D}}
+\newcommand{\F}{\mathbf{F}}
+\newcommand{\M}{\mathbf{M}}
+
+\newtheorem{definition}{定义}
+\newtheorem{theorem}{定理}
+\newtheorem{proposition}{命题}
+\newtheorem{corollary}{推论}
+\newtheorem{lemma}{引理}
+\newtheorem{assumption}{假设}
+\theoremstyle{remark}
+\newtheorem*{remark}{注}
+
+\title{用于不完整多视图聚类的图结构精炼}
+\author{\scriptsize Xiang-Long Li（李祥龙），Man-Sheng Chen（陈曼生），Chang-Dong Wang（王昌栋），IEEE 会员，\quad Jian-Huang Lai（赖剑煌），IEEE 高级会员}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+不完整多视图聚类（incomplete multi-view clustering, IMC）作为一项富有挑战性的问题，近年来受到了广泛关注。为获得不完整多视图数据集的聚类结果，现有大多数方法都不可避免地包含特征恢复（feature recovering）步骤。在原始数据空间或公共子空间中恢复缺失特征这一额外目标，对于无监督聚类任务而言十分困难，且可能在优化过程中累积错误。此外，以往基于图的方法并未考虑偏置误差（biased error）。偏置误差表示不完整图结构发生的意外变化，例如类内关系密度增加、边界样本的局部图结构缺失等。这些图结构的变化会严重降低现有方法的性能。为克服上述问题，本文提出一种新的基于图的 IMC 方法，称为图结构精炼不完整多视图聚类（Graph Structure Refining for IMC, GSRIMC）。GSRIMC 避免了特征恢复步骤，仅充分挖掘每个视图已有的子图以产生更优的聚类结果。为处理偏置误差，偏置误差分离是 GSRIMC 的核心步骤。具体而言，GSRIMC 首先从每个视图预先计算的子图中提取基本信息，然后借助张量核范数（tensor nuclear norm, TNN）将精炼后的图结构从偏置误差中分离出来。此外，本文提出跨视图图学习（cross-view graph learning），以捕获缺失的局部图结构，并基于互补性原理补全精炼后的图结构。在五个数据集上的大量实验表明，所提出的 GSRIMC 相较于当前先进方法具有有效性与优势。
+\end{abstract}
+
+\noindent\textbf{关键词（Index Terms）：}不完整多视图聚类，偏置误差，图结构恢复，张量核范数（TNN）。
+
+% ============================================================
+\section{引言}
+\label{sec:intro}
+
+作为机器学习研究的一个不断发展的领域，多视图聚类（multi-view clustering, MVC）旨在依据一致性与互补性原则，将来自多视图数据集的数据点分组，近年来受到越来越多的关注\cite{ref1,ref2,ref3,ref4,ref5,ref6,ref7,ref8,ref9,ref10,ref11,ref12,ref13,ref14}。然而，现有的 MVC 算法几乎都假设每个视图的数据是完整的，这导致在某些任务中 MVC 技术与实际应用之间存在差距。例如，在跨语言学习任务中，文档可能缺少某些语言版本。完整性这一严格假设使这些方法难以应用于不完整情形。为探索不完整多视图数据集，近年来已有一些不完整多视图聚类（IMC）算法被提出。
+
+处理不完整多视图数据集的关键在于解决某些视图中缺失实例的问题。许多方法试图为缺失实例填充合适的特征向量。在早期工作\cite{ref15,ref16}中，用零或现有视图特定实例的平均值填充缺失实例是最直观的方法。然而，这些朴素的填充策略限制了最终的聚类性能，容易被采用更灵活恢复方法的新算法超越。根据恢复缺失实例的方式，我们大致将这些近期的基于恢复的方法分为两类。一些 IMC 方法在原始数据空间中恢复缺失实例\cite{ref17,ref18}，这些方法在原始数据空间中推断缺失实例，进而获得各视图间一致的聚类结果。另一些方法则将不完整多视图数据投影到公共子空间，并在公共子空间中推断缺失实例\cite{ref19,ref20}。然而，这两类基于恢复的方法都面临在原始数据空间或公共子空间中找到合适特征的挑战。为缺失点寻找准确的特征表示，或在其中找到合适的公共子空间嵌入是困难的，特征恢复步骤中累积的错误可能影响其有效性。
+
+许多基于图的 IMC（graph-based IMC, GIMC）方法利用来自每个视图的底层不完整图结构来补全图结构，并为缺失实例产生子空间嵌入\cite{ref21,ref22,ref23,ref24,ref25,ref26}。一些基于核的方法交替进行核精炼与嵌入更新\cite{ref21,ref22}。一些基于图划分定理\cite{ref27}的方法交替优化相似度矩阵与划分向量\cite{ref25,ref26}，后者可视为一种嵌入向量。一些方法补全不完整的图结构并将其融合为一个一致性图\cite{ref23,ref24}。这些基于图的方法从不完整多视图数据中探索底层图结构，能够提供一个完整的图结构。然而，现有基于图的方法存在以下两个缺点。
+
+一方面，图结构中的意外变化被忽略。在 IMC 任务中，每个视图只有整体样本的一个子集，只有整体图结构的一个子图，这可能严重影响最终的聚类性能。更具体地说，我们在图 1 中给出一个例子。显然，当样本点缺失时，同一类中的边变得更稀疏，而类之间的边变得更稠密。此外，对于徘徊在边界上的缺失样本点，由于其局部图结构缺失，更难对其进行划分。每个不完整视图中的这些变化——在本文其余部分我们称之为偏置误差——对执行聚类具有误导性且有害。另一方面，许多基于图的方法推断公共子空间表示以调整图结构，这可能降低图的质量并限制其性能，因为为缺失点寻找特征表示这一额外任务带来了额外障碍。
+
+为解决这些问题，我们将证明，仅探索每个不完整视图的子图结构就足以产生优良的 IMC 结果。我们提出一种新的 IMC 方法，称为图结构精炼不完整多视图聚类（GSRIMC）。GSRIMC 从基于原始不完整数据视图的偏置子图出发，进而专注于恢复完整的图结构。GSRIMC 不采用特征恢复，而是关注探索图在视图间的高阶一致性，避免特征恢复步骤中累积的额外错误。此外，为处理由数据集不完整性引起的偏置误差，我们执行偏置误差分离步骤以获得精炼的图结构。具体地，GSRIMC 首先从偏置子图中提取有用信息；然后引入张量核范数（TNN）——它被广泛应用于 MVC 任务以探索视图间的高阶信息——将精炼的图结构从偏置误差中分离出来。此外，提出跨视图关系学习以捕获缺失的局部图结构，并基于互补性原理补全精炼的图结构。本文贡献总结如下。
+
+\begin{enumerate}
+\item 我们提出了一种新的 GIMC 方法，称为 GSRIMC，它避免了复杂的特征恢复步骤，仅充分挖掘每个不完整视图的子图结构以产生优良的 IMC 结果。
+\item 首次正式描述了由每个不完整视图的子图引起的偏置误差，并提供了一种将其与精炼图结构有效分离的方法。
+\item 实验表明，相较于当前先进方法，所提出的 GSRIMC 具有有效性与优势。
+\end{enumerate}
+
+本文其余部分组织如下。在第二节中，我们介绍 MVC 和 IMC 任务中的一些相关工作。在第三节中，我们给出将在第六节中使用的关于张量和 TNN 的基本符号与定理。在第四节中，我们给出所提出方法的整体框架，其优化过程在第五节中给出。在第六节中，我们展示实验结果与分析。最后，我们在第七节中总结全文。
+
+% ============================================================
+\section{相关工作}
+\label{sec:related}
+
+在本节中，我们简要回顾与本方法相关的一些基于张量的 MVC 方法和 IMC 方法。
+
+\subsection{基于张量的多视图聚类}
+
+基于张量的 MVC 因其在该任务中惊人的性能近年来受到大量关注\cite{ref28,ref29,ref30,ref31,ref32,ref33}。基于张量的 MVC 方法利用 TNN 与张量奇异值分解（tensor Singular Value Decomposition, t-SVD）来保持张量的低秩性质\cite{ref34}，并从多个视图中捕获主要信息。基于张量 SVD 的多视图子空间聚类（t-SVD-MSC）\cite{ref28}对子空间自表示张量施加张量低秩约束，以探索视图间的高阶信息。可靠多视图亲和性学习（RMVAL）\cite{ref30}采用全局结构约束以保证高阶跨视图相关性，并通过同时优化连通性与稀疏性性质来增强亲和矩阵的可靠性。在基于张量的 MVC 方法中，用于多视图谱聚类的本质张量学习\cite{ref29}是一个典型的基于张量的 MVC 方法，它仅探索马尔可夫链的多视图转移概率矩阵即可获得突出性能。这强烈促使我们在 IMC 任务中避免复杂的特征恢复步骤，转而专注于从多个视图的偏置子图中提取与学习有用信息。
+
+\subsection{不完整多视图聚类}
+
+为分析不完整多视图数据集，近年来已有 IMC 算法被提出。最早的工作之一是部分 MVC（partial MVC, PMVC）\cite{ref35}，它为配对数据点学习低维一致性表示，并将不完整视图中未配对数据点的表示分离开来。PMVC 要求某些数据点必须在所有视图中都被观测到，无法处理更复杂的不完整结构。多不完整视图聚类（MIC）\cite{ref15}与在线 MVC（OMVC）\cite{ref16}首先用相应视图中可用实例的平均值填充缺失实例，然后通过基于加权非负矩阵分解（NMF）的模型学习低维表示。尽管这些灵活的算法能够处理更复杂的不完整数据结构，但朴素的填充策略限制了其最终性能。最近，一种新的填充缺失实例策略是在原始数据空间中恢复缺失视图。文献\cite{ref17}提出了一种统一嵌入对齐框架（UEAF），通过缺失视图推断实现 IMC，由于对缺失视图的自适应恢复而有效。然而，这些方法专注于在原始数据空间中恢复缺失实例，或在公共子空间中推断其嵌入。这种额外的推断任务为获得聚类结果带来了额外障碍。恢复缺失实例准确的原始数据特征很困难，而从不完整数据获得的公共子空间特征在优化过程中通常不准确。特征表示的错误分配会严重降低这些 IMC 方法的性能。
+
+此外，基于图的方法\cite{ref36,ref37,ref38,ref39}在处理多视图数据方面也具有巨大潜力，并在 IMC 问题中发挥不可或缺的作用。含不完整视图的多视图聚类（MCIV）\cite{ref40}专注于基于核典型相关分析补全核矩阵。不完整多模态分组（IMG）\cite{ref41}从低维表示中构建一致性图。然而，这两种方法都要求至少一个视图是完整的。具有互核补全的不完整多核 K 均值（IMKKM-IK-MKC）\cite{ref21}是一个联合框架，用于处理任意不完整数据结构下的核插补与聚类。它也有一个特征恢复步骤来指导图构建并输出最终聚类结果，这会限制其性能。GIMC\cite{ref23}为每个视图学习完整的图并将其融合为一个一致性图。面向扰动的 IMC（PIC）\cite{ref24}生成每个视图的相似度矩阵，并基于其他视图中的现有结构对其进行补全。基于这些相似度矩阵，PIC 通过扰动理论对其拉普拉斯矩阵重新加权，输出一个一致性拉普拉斯矩阵。这两种方法避免了特征恢复步骤并获得更好的结果。尽管如此，所有这些基于图的方法都忽略了由数据集不完整性引起的偏置误差，会被不完整图结构的意外变化所误导。
+
+\subsection{基于张量的不完整多视图聚类}
+
+受 TNN 在 MVC 任务中优越性的启发，近年来已有一些基于张量的方法被提出。具有低秩张量的不完整 MSC（IMSCLT）\cite{ref42}在低秩张量约束下探索子空间表示，并为视图特定与公共子空间表示学习一个判别性相似度图。基于张量补全的 IMC（TCBIMC）\cite{ref43}利用一种基于张量 Schatten $p$ 范数的补全技术来构建包含缺失视图的整个数据的图。具有缺失视图推断的多视图张量谱聚类（IMVTSC-MVI）\cite{ref18}是一个用于恢复缺失实例与聚类的统一框架，它通过张量 SVD 技术学习视图间的高阶信息。用于不完整多视图数据聚类的基于张量的多视图块对角结构扩散（TBMSD）\cite{ref26}在多个谱嵌入矩阵中保持全局块对角结构，利用基于张量的视图一致性在视图间扩散块对角结构，并恢复一个完整的底层簇归属。尽管这些模型取得了优异进展，但图偏置误差与特征恢复步骤仍然存在于这些方法中，限制了它们逼近真实聚类结构的能力。
+
+% ============================================================
+\section{预备知识}
+\label{sec:prelim}
+
+在本节中，简要介绍 t-SVD 与 TNN 的概念。采用这些技术是为了有效探索高阶关系并在所有视图间传播互补信息。为方便起见，本文的主要符号总结在"符号说明"中。术语"张量"表示三阶矩阵 $\T\in\R{n_1\times n_2\times n_3}$。对于张量 $\T$，首先介绍一些运算。
+
+\begin{definition}
+由张量 $\T\in\R{n_1\times n_2\times n_3}$ 的切片构造分块循环矩阵的操作如下：
+\begin{equation}
+\label{eq:c1}
+\mathrm{circ}(\T)=
+\begin{bmatrix}
+\T_1 & \T_{n_3} & \T_{n_3-1} & \cdots & \T_2\\
+\T_2 & \T_1 & \T_{n_3} & \cdots & \T_3\\
+\vdots & \vdots & \ddots & \ddots & \vdots\\
+\T_{n_3} & \T_{n_3-1} & \cdots & \T_2 & \T_1
+\end{bmatrix}
+\end{equation}
+其中 $\T_i=\T(:,:,i)$ 是张量 $\T$ 的第 $i$ 个正面切片。
+\end{definition}
+
+\begin{definition}
+由 $\T\in\R{n_1\times n_2\times n_3}$ 的切片构造向量矩阵的操作及其逆操作为
+\begin{equation}
+\label{eq:c2}
+\adjustbox{max width=\linewidth}{\(\displaystyle
+\mathrm{MatVec}(\T)=
+\begin{bmatrix}
+\T_1\\
+\T_2\\
+\vdots\\
+\T_{n_3}
+\end{bmatrix},\qquad
+\mathrm{fold}(\mathrm{MatVec}(\T))=\T.
+\)}
+\end{equation}
+\end{definition}
+
+利用这些运算，t-乘积可表示如下。
+
+\begin{definition}
+设 $\A\in\R{n_1\times n_2\times n_3}$、$\B\in\R{n_2\times l\times n_3}$。$\A$ 与 $\B$ 的 t-乘积记为 $\T\in\R{n_1\times l\times n_3}$。有
+\begin{equation}
+\label{eq:c3}
+\T=\A*\B=\mathrm{fold}(\mathrm{circ}(\A)\cdot\mathrm{MatVec}(\B)).
+\end{equation}
+\end{definition}
+
+t-乘积引人注目的性质是，借助快速傅里叶变换（FFT）与逆快速傅里叶变换（IFFT），它可以通过矩阵乘法计算。原始域中的 t-乘积对应于傅里叶域中正面切片的矩阵乘法。
+
+\begin{theorem}
+设 $\A\in\R{n_1\times n_2\times n_3}$、$\B\in\R{n_2\times l\times n_3}$。张量 $\A$ 与 $\B$ 的 t-乘积记为 $\T\in\R{n_1\times l\times n_3}$。则沿第三维对 $\T$ 作 FFT 得到的 $\tilde{\T}$ 可由 $\tilde{\A}$、$\tilde{\B}$（$\A$、$\B$ 沿第三维的 FFT）计算得到
+\begin{equation}
+\label{eq:c4}
+\tilde{\T}_i=\tilde{\A}_i\tilde{\B}_i
+\end{equation}
+其中 $\tilde{\T}_i$、$\tilde{\A}_i$ 与 $\tilde{\B}_i$ 分别是张量 $\tilde{\T}$、$\tilde{\A}$ 与 $\tilde{\B}$ 的第 $i$ 个正面切片。
+\end{theorem}
+
+在 t-乘积的定义下，张量的 SVD 型分解可表示如下\cite{ref44}。
+
+\begin{definition}
+张量 $\T\in\R{n_1\times n_2\times n_3}$ 的转置为 $\T^{\mathrm{T}}\in\R{n_2\times n_1\times n_3}$。
+\end{definition}
+
+\begin{definition}
+若张量 $\Vv\in\R{n\times n\times n_3}$ 满足
+\begin{equation}
+\label{eq:c5}
+\Vv^{\mathrm{T}}*\Vv=\Vv*\Vv^{\mathrm{T}}=\I
+\end{equation}
+则称其为正交张量，其中 $\I\in\R{n\times n\times n_3}$ 是单位张量，其第一个正面切片为单位矩阵。
+\end{definition}
+
+\begin{definition}
+张量 $\T\in\R{n_1\times n_2\times n_3}$ 的奇异值分解（t-SVD）表示为
+\begin{equation}
+\label{eq:c6}
+\T=\U*\Jm*\Vv^{\mathrm{T}}
+\end{equation}
+其中 $\U\in\R{n_1\times n_1\times n_3}$、$\Vv\in\R{n_2\times n_2\times n_3}$ 是两个正交张量，$\Jm\in\R{n_1\times n_2\times n_3}$ 是一个 f-对角张量，其所有正面切片均为对角矩阵。
+\end{definition}
+
+注意到我们可以在傅里叶域中实现 t-SVD，如下定理 1 所示：
+\begin{equation}
+\label{eq:c7}
+\tilde{\T}_i=\tilde{\U}_i\tilde{\Jm}_i\tilde{\Vv}_i^{\mathrm{T}}.
+\end{equation}
+显然，(7) 式是 $\tilde{\T}_i$ 的矩阵 SVD。基于此观察，一个强有力的基于 TNN 的 t-SVD\cite{ref44,ref45}给出如下。
+
+\begin{theorem}
+张量 $\T\in\R{n_1\times n_2\times n_3}$ 的 TNN 为
+\begin{equation}
+\label{eq:c8}
+\begin{aligned}
+\|\T\|_*&=\frac{1}{n_3}\sum_{k=1}^{n_3}\|\tilde{\T}_k\|_*\\
+&=\sum_{i=1}^{\min(n_1,n_2)}\sum_{k=1}^{n_3}\tilde{J}_k(i,i)
+\end{aligned}
+\end{equation}
+其中 $\|\cdot\|_*$ 表示矩阵的核范数，$\tilde{\T}_k$ 是张量 $\tilde{\T}$ 的第 $k$ 个正面切片，$\tilde{J}_k(i,i)$ 是 $\tilde{\T}_k$ 的第 $i$ 个奇异值。
+\end{theorem}
+
+% ============================================================
+\section{所提出的 GSRIMC 方法}
+\label{sec:method}
+
+不完整多视图中的聚类问题给完整图的恢复带来了挑战。一些方法试图恢复公共空间或原始空间的特征表达，在更新过程中难以推断准确的特征，会降低最终聚类结果。相反，所提出的 GSRIMC 方法专注于恢复完整的高阶图结构，避免特征恢复步骤中累积的额外错误。
+
+GSRIMC 的核心思想是充分挖掘每个视图的偏置子图结构，并将精炼的图结构从偏置误差中分离出来。具体地，首先从偏置图中提取基本信息；然后，采用 TNN 的偏置误差分离学习将精炼的图结构从偏置误差中分离；此外，提出跨视图图学习以捕获缺失的局部图结构，并基于互补性原理补全精炼的图结构。整个方法的流程图如图 2 所示。
+
+\subsection{从偏置图中提取信息}
+
+假设有 $V$ 个视图，实例数为 $N$。令 $\X^v\in\R{d_v\times n_v}$ 表示第 $v$ 个视图中的不完整数据矩阵，其中 $d_v$ 与 $n_v$ 分别是第 $v$ 个视图中可用实例的维数和数目。由不完整数据矩阵 $\X^v\in\R{d_v\times n_v}$，可以预先计算偏置加权图邻接矩阵 $\B^v\in\R{N\times N}$，其中每个元素 $b^v_{i,j}$ 表示第 $v$ 个视图中可用实例 $i$ 与 $j$ 之间的边权；若实例 $i$ 或 $j$ 在第 $v$ 个视图中缺失，则该元素为零：
+
+\begin{equation}
+\label{eq:c9}
+\adjustbox{max width=\linewidth}{\(\displaystyle
+b^v_{i,j}=
+\begin{cases}
+\varphi\!\left(\X^v_{:,i},\X^v_{:,j}\right),&
+\begin{array}{l}
+\text{第 }i\text{ 与 }j\text{ 个实例在第 }v\text{ 个视图中可用}\\[-2pt]
+\end{array}\\
+0,&\text{否则}
+\end{cases}
+\)}
+\end{equation}
+其中 $\X^v_{:,i}$ 与 $\X^v_{:,j}$ 是第 $v$ 个视图中第 $i$ 与第 $j$ 个可用实例，$\varphi(\cdot)$ 表示两个实例之间的边权函数。
+
+来自 $\X^v$ 的原始高阶图信息被汇总在偏置加权图邻接矩阵 $\B^v$ 中。这一预计算步骤有助于聚焦于数据的高阶图结构，而非具体的特征信息。然而，由于数据集不完整，$\B^v$ 包含偏置误差，零填充策略会降低性能。我们不直接输入 $\B^v$，而是利用另一个图张量 $\Ss$（称为未精炼图张量）来学习基本图结构：
+\begin{equation}
+\label{eq:c10}
+\begin{aligned}
+\min_{\Ss}\;&\sum_{v=1}^{V}\left\|\left(\Ss^v-\B^v\right)\circ\C^v\right\|_F^2\\
+\mathrm{s.t.}\;&\Ss^v_i\bub=1,\quad s^v_{i,j}\geq 0
+\end{aligned}
+\end{equation}
+其中 $\Ss\in\R{N\times N\times V}$ 是未精炼图张量，$\Ss^v=\Ss(:,:,v)$ 是张量 $\Ss$ 的第 $v$ 个正面切片。未精炼图张量 $\Ss$ 拟合预计算偏置加权图中已有的图结构。同时，它受到以下偏置误差分离步骤的约束，迫使 $\Ss$ 为学习与优化提供更合适的结构。指示矩阵 $\C^v$ 记录第 $v$ 个视图中的可用实例，其中元素 $c^v_{i,j}\in\{0,1\}$ 定义为
+\begin{equation}
+\label{eq:c11}
+c^v_{i,j}=
+\begin{cases}
+1,&\text{第 }i\text{ 与 }j\text{ 个实例在第 }v\text{ 个视图中可用}\\
+0,&\text{否则}.
+\end{cases}
+\end{equation}
+由于簇的数目远小于样本数目，$\Z$ 自然满足低秩约束。此外，现实世界中不同视图的特征由同一样本集构建，视图间学习到的关系应当足够相似。
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.85\linewidth]{fig2.png}
+\caption{所提出的 GSRIMC 方法流程图。(a) 不完整数据集。(b) 从偏置图中学习。(c) 偏置误差分离。(d) 跨视图图学习。}
+\label{fig:f2}
+\end{figure}
+
+\subsection{图结构恢复}
+
+在本节中，精炼图张量 $\Z$ 将由 $\Ss$ 通过两个操作精炼得到，即偏置误差分离与跨视图关系学习。
+
+偏置误差分离将未精炼图张量 $\Ss$ 分为精炼图张量 $\Z$ 与偏置张量 $\E$。在分离过程中，对 $\Z$ 与 $\E$ 分别采用 TNN 与 $\ell_{2,1}$ 范数：
+\begin{equation}
+\label{eq:c12}
+\Ss=\Z+\E
+\end{equation}
+其中 $\Z$ 是包含有用信息的精炼图张量，偏置张量 $\E$ 消除偏置误差。然而，若无约束，这种分离会导致任意形状，无法满足我们的预期。聚类任务寻求不同簇之间清晰的边界，理想的结构是同一簇内的样本相连，而不同簇的样本不连。若无指示矩阵，未精炼图张量 $\Ss$ 会将缺失结构中的边视为不连通。这些指示矩阵 $\{\C^v\}$ 可以避免 (9) 式中零填充策略带来的零约束。
+
+\subsubsection{偏置误差分离}
+
+未精炼图张量 $\Ss$ 与真实完整图结构之间存在差距。偏置误差极大影响完整图的质量。因此，有用信息与偏置误差的分离是必要的，构造如下：
+\begin{equation}
+\label{eq:c13}
+\min_{\Z,\E}\ \|\Z\|_*\quad
+\mathrm{s.t.}\ \Ss=\Z+\E.
+\end{equation}
+TNN 有助于 $\Z$ 保留未精炼图张量中的有用信息，并获得视图间更好的一致性。由于不完整情形在不同视图间各不相同，偏置误差也因视图而异。因此，偏置误差在视图间是不一致且稀疏的。采用 $\ell_{2,1}$ 范数迫使偏置张量 $\E$ 捕获视图间的稀疏偏置误差：
+\begin{equation}
+\label{eq:c14}
+\min_{\Z,\E}\ \|\Z\|_*+\lambda_1\|\E\|_{2,1}\quad
+\mathrm{s.t.}\ \Ss=\Z+\E.
+\end{equation}
+
+\subsubsection{跨视图图学习}
+
+对不完整数据集的观察表明，视图补全至关重要。确定缺失样本（尤其是位于簇边界附近的样本）的簇归属非常令人困惑。跨视图图学习试图基于其他视图中已有的图结构补全缺失样本的局部图结构：
+\begin{equation}
+\label{eq:c15}
+\min_{\Z}\ \sum_{v=1}^{V}\left\|\Z^v-\frac{1}{V-1}\sum_{l=1,l\neq v}^{V}\Z^l\right\|_F^2
+\end{equation}
+其中 $\Z^v$ 是精炼图张量 $\Z$ 的第 $v$ 个正面切片。
+
+\subsection{整体目标函数}
+
+综合上述三部分，得到如下最终目标函数：
+\begin{equation}
+\label{eq:c16}
+\adjustbox{max width=\linewidth}{\(\displaystyle
+\begin{aligned}
+\min_{\Z,\E,\Ss}\ &\|\Z\|_*+\lambda_1\|\E\|_{2,1}
++\lambda_2\sum_{v=1}^{V}\left\|\left(\Ss^v-\B^v\right)\circ\C^v\right\|_F^2\\
+&+\lambda_3\sum_{v=1}^{V}\left\|\Z^v-\frac{1}{V-1}\sum_{l=1,l\neq v}^{V}\Z^l\right\|_F^2\\
+\mathrm{s.t.}\ &\Ss=\Z+\E,\quad \Ss^v_i\bub=1,\quad s^v_{i,j}\geq 0.
+\end{aligned}
+\)}
+\end{equation}
+
+一旦获得最优的精炼图张量 $\Z$，每个视图中的完整图结构应达到高度一致，聚类结果通过对精炼图张量 $\Z$ 的平均图应用单视图谱聚类\cite{ref46}产生。平均图计算如下：
+\begin{equation}
+\label{eq:c17}
+\frac{1}{V}\sum_{v=1}^{V}\left(\Z^v+\Z^{v\mathrm{T}}\right).
+\end{equation}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.75\linewidth]{fig1.png}
+\caption{完整图与不完整图基于由三环、每环 500 个样本构成的人工数据集构建。每一环被视为一个类别。完整图包含三环中的所有样本点，而不完整图仅随机包含其中一半。我们描绘 $k=15$ 的 KNN 图结构。在不完整图中，缺失点以圆圈绘制且无边相连。与完整图结构相比，不完整图具有更稠密的跨类关系和更稀疏的类内关系。更重要的是，用红色矩形标记的缺失样本点徘徊在边界上，更难确定其所属类别。}
+\label{fig:f1}
+\end{figure}
+
+% ============================================================
+\section{优化与算法总结}
+\label{sec:opt}
+
+(16) 式中的问题可通过交替方向乘子法（alternating direction method of multipliers, ADMM）\cite{ref47}求解，该方法常用于优化非凸问题。(16) 式的增广拉格朗日函数可表示为
+\begin{equation}
+\label{eq:c18}
+\adjustbox{max width=\linewidth}{\(\displaystyle
+\begin{aligned}
+L(\Z,\E,\Ss)=&\ \|\Z\|_*+\frac{\mu}{2}\left\|\Ss-\Z-\E+\frac{\A}{\mu}\right\|_F^2+\lambda_1\|\E\|_{2,1}\\
+&+\lambda_2\sum_{v=1}^{V}\left\|\left(\Ss^v-\B^v\right)\circ\C^v\right\|_F^2\\
+&+\lambda_3\sum_{v=1}^{V}\left\|\Z^v-\frac{1}{V-1}\sum_{l=1,l\neq v}^{V}\Z^l\right\|_F^2\\
+\mathrm{s.t.}\ &\Ss^v_i\bub=1,\quad s^v_{i,j}\geq 0
+\end{aligned}
+\)}
+\end{equation}
+其中 $\mu>0$ 是惩罚参数，$\A$ 是拉格朗日乘子。然后，(18) 式被分解为三个子问题。
+
+\subsection{S 子问题}
+
+$\Ss$ 的增广拉格朗日函数为
+\begin{equation}
+\label{eq:c19}
+\adjustbox{max width=\linewidth}{\(\displaystyle
+\begin{aligned}
+L(\Ss)=&\ \frac{\mu}{2}\left\|\Ss-\Z-\E+\frac{\A}{\mu}\right\|_F^2
++\lambda_2\sum_{v=1}^{V}\left\|\left(\Ss^v-\B^v\right)\circ\C^v\right\|_F^2\\
+\mathrm{s.t.}\ &\Ss^v_i\bub=1,\quad s^v_{i,j}\geq 0.
+\end{aligned}
+\)}
+\end{equation}
+由于归一化条件 $\Ss^v_i\bub=1$、$s^v_{i,j}\geq 0$ 难以直接求得最优结果，考虑效率，引入辅助变量 $\hat{\Ss}$。去除归一化条件后，$\hat{\Ss}$ 的增广拉格朗日函数为
+\begin{equation}
+\label{eq:c20}
+\adjustbox{max width=\linewidth}{\(\displaystyle
+L(\hat{\Ss})=\frac{\mu}{2}\left\|\hat{\Ss}-\Z-\E+\frac{\A}{\mu}\right\|_F^2
++\lambda_2\sum_{v=1}^{V}\left\|\left(\hat{\Ss}^v-\B^v\right)\circ\C^v\right\|_F^2.
+\)}
+\end{equation}
+可以逐个更新 $\hat{\Ss}^v$（$\hat{\Ss}$ 的正面切片）。$\Ss^v$ 的目标函数为
+\begin{equation}
+\label{eq:c21}
+\adjustbox{max width=\linewidth}{\(\displaystyle
+L(\hat{\Ss}^v)=\frac{\mu}{2}\left\|\hat{\Ss}^v-\Z^v-\E^v+\frac{\A^v}{\mu}\right\|_F^2
++\lambda_2\left\|\left(\hat{\Ss}^v-\B^v\right)\circ\C^v\right\|_F^2.
+\)}
+\end{equation}
+令 $\partial L(\hat{\Ss}^v)/\partial \hat{\Ss}^v=0$，(21) 式的最优解为
+\begin{equation}
+\label{eq:c22}
+\hat{s}^v_{i,j}=
+\begin{cases}
+z^v_{i,j}+e^v_{i,j}-\dfrac{a^v_{i,j}}{\mu},& c^v_{i,j}=0\\[8pt]
+\dfrac{\mu\left(z^v_{i,j}+e^v_{i,j}\right)-a^v_{i,j}+2\lambda_2 b^v_{i,j}}{\mu+2\lambda_2},& c^v_{i,j}=1.
+\end{cases}
+\end{equation}
+
+得到 $\hat{\Ss}$ 的解后，通过求解以下问题获得最优的 $\Ss$：
+\begin{equation}
+\label{eq:c23}
+\adjustbox{max width=\linewidth}{\(\displaystyle
+\Ss^v=\arg\min_{\Ss^v}\ \left\|\Ss^v-\hat{\Ss}^v\right\|_F^2,\quad
+\mathrm{s.t.}\ \Ss^v_i\bub=1,\ s^v_{i,j}\geq 0
+\)}
+\end{equation}
+该问题可通过 Karush--Kuhn--Tucker（KKT）条件轻松求解。对 $\Ss^v$ 与 $\hat{\Ss}^v$ 的每一行，有
+\begin{equation}
+\label{eq:c24}
+\adjustbox{max width=\linewidth}{\(\displaystyle
+\Ss^v_i=\arg\min_{\Ss^v_i}\ \left\|\Ss^v_i-\hat{\Ss}^v_i\right\|_2^2,\quad
+\mathrm{s.t.}\ \Ss^v_i\bub=1,\ s^v_{i,j}\geq 0.
+\)}
+\end{equation}
+(24) 式的拉格朗日函数为
+\begin{equation}
+\label{eq:c25}
+L\!\left(\Ss^v_i,\alpha,\phi\right)=\frac{1}{2}\left\|\Ss^v_i-\hat{\Ss}^v_i\right\|_F^2
+-\alpha\left(\Ss^v_i\bub-1\right)-\Ss^v_i\phi
+\end{equation}
+其中 $\alpha$ 是标量，$\phi$ 是拉格朗日系数向量。根据 KKT 条件，有如下方程：
+\begin{equation}
+\label{eq:c26}
+\begin{cases}
+\forall j,\ s^v_{ij}-\hat{s}^v_{ij}-\alpha-\phi_j=0\\
+\forall j,\ s^v_{ij}\geq 0\\
+\forall j,\ \phi_j\geq 0\\
+\forall j,\ s^v_{ij}\phi_j=0.
+\end{cases}
+\end{equation}
+因此，$\Ss^v_i$ 的解为
+\begin{equation}
+\label{eq:c27}
+\forall j,\quad s^v_{i,j}=\left(\hat{s}^v_{i,j}+\alpha\right)_+ .
+\end{equation}
+定义关于 $\alpha$ 的如下函数：
+\begin{equation}
+\label{eq:c28}
+f(\alpha)=\sum_j\left(\hat{s}^v_{i,j}+\alpha\right)_+-1.
+\end{equation}
+由于约束 $\Ss^v_i\bub=1$，最优 $\alpha$ 是 $f(\alpha)$ 的根，可通过牛顿法轻松求解。
+
+\subsection{Z 子问题}
+
+$\Z$ 的增广拉格朗日函数如下：
+\begin{equation}
+\label{eq:c29}
+\adjustbox{max width=\linewidth}{\(\displaystyle
+L(\Z)=\|\Z\|_*+\frac{\mu}{2}\left\|\Ss-\Z-\E+\frac{\A}{\mu}\right\|_F^2
++\lambda_3\sum_{v=1}^{V}\left\|\Z^v-\frac{1}{V-1}\sum_{l=1,l\neq v}^{V}\Z^l\right\|_F^2.
+\)}
+\end{equation}
+注意到在 TNN 约束与跨视图学习要求下同时优化 $\Z$ 是困难的。采用一种松弛策略，让 $\Z^v$ 从上一次迭代中学习跨视图信息。定义存储上一次迭代精炼图结构的张量 $\Q$，其正面切片 $\Q^v$ 为
+\begin{equation}
+\label{eq:c30}
+\Q^v=\sum_{l=1,l\neq v}^{V}\Z^l .
+\end{equation}
+此外，令张量 $\Rr=\Ss-\E+\A/\mu$，增广函数转化为
+\begin{equation}
+\label{eq:c31}
+\adjustbox{max width=\linewidth}{\(\displaystyle
+\begin{aligned}
+L(\Z)&=\|\Z\|_*+\frac{\mu}{2}\|\Z-\Rr\|_F^2
++\frac{\lambda_3}{2}\left\|\Z-\frac{1}{V-1}\Q\right\|_F^2\\
+&=\|\Z\|_*+\frac{\mu+\lambda_3}{2}
+\left\|\Z-\frac{\mu\Rr+\frac{\lambda_3}{V-1}\Q}{\mu+\lambda_3}\right\|_F^2+\mathrm{const}.
+\end{aligned}
+\)}
+\end{equation}
+注意 (31) 式是一个 TNN 最小化问题，可由如下定理\cite{ref28}求解。
+
+\begin{theorem}
+对任意 $\tau>0$ 与 $\Z,\F\in\R{n_1\times n_2\times n_3}$，以下问题的最优全局解为
+\begin{equation}
+\label{eq:c32}
+\min_{\Z}\ \tau\|\Z\|_*+\frac{1}{2}\|\Z-\F\|_F^2 .
+\end{equation}
+\end{theorem}
+上式由张量 tubal-shrinkage 给出。令 $\tilde{\F}=\tilde{\U}*\tilde{\K}*\tilde{\V}^{\mathrm{T}}$，其中 $\tilde{\K}=\mathrm{diag}(\tilde{\K}_1,\ldots,\tilde{\K}_{n_3})$，$\tilde{\K}_f$ 的元素为
+\begin{equation}
+\label{eq:c33}
+\adjustbox{max width=\linewidth}{\(\displaystyle
+\tilde{K}_f(i,i,j)=\max\!\left(1-\frac{\tau}{\tilde{J}_f(i,i,j)},\,0\right)\tilde{J}_f(i,i,j)
+=\max\!\left(\tilde{J}_f(i,i,j)-\tau,\,0\right).
+\)}
+\end{equation}
+此外，在更新 $\Z$ 时采用张量旋转算子。如图 3 所示，更新前旋转 $\Z$，更新完成后再旋转回来。在旋转后的张量中，旋转张量的正面切片包含来自所有视图的局部图结构。这迫使 $\Z$ 聚焦于视图间的一致信息，其探索高阶关系的效率已在文献\cite{ref28,ref29}中得到广泛证明。
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.75\linewidth]{fig3.png}
+\caption{张量旋转算子旋转原始张量并沿第三维呈现其正面切片。在 MATLAB 中可通过 shiftdim 函数实现。}
+\label{fig:f3}
+\end{figure}
+
+\subsection{E 子问题}
+
+$\E$ 的目标函数如下：
+\begin{equation}
+\label{eq:c34}
+L(\E)=\frac{\mu}{2}\left\|\Ss-\Z-\E+\frac{\A}{\mu}\right\|_F^2+\lambda_1\|\E\|_{2,1}.
+\end{equation}
+通过 mode-3 矩阵化将张量转化为矩阵：
+\begin{equation}
+\label{eq:c35}
+\adjustbox{max width=\linewidth}{\(\displaystyle
+L(\E)=\frac{\mu}{2}\left\|\E_{(3)}-\left(\Ss_{(3)}-\Z_{(3)}+\frac{\A_{(3)}}{\mu}\right)\right\|_F^2
++\lambda_1\|\E_{(3)}\|_{2,1}.
+\)}
+\end{equation}
+上述目标函数有如下闭式解：
+\begin{equation}
+\label{eq:c36}
+\adjustbox{max width=\linewidth}{\(\displaystyle
+\E_{(3)}[:,i]=
+\begin{cases}
+\dfrac{\D_{:,i}}{\|\D_{:,i}\|_2}\max\!\left(\|\D_{:,i}\|_2-\dfrac{\lambda_1}{\mu},\,0\right),&
+\text{若 }\|\D_{:,i}\|_2>\dfrac{\lambda_1}{\mu}\\[8pt]
+0,&\text{否则}
+\end{cases}
+\)}
+\end{equation}
+其中 $\D=\Ss_{(3)}-\Z_{(3)}+\A_{(3)}/\mu$。
+
+\subsection{惩罚参数 $\mu$ 与拉格朗日乘子 $\A$}
+
+除上述三个子问题外，乘子 $\A$ 与惩罚参数 $\mu$ 更新为
+\begin{equation}
+\label{eq:c37}
+\begin{aligned}
+\A&=\A+\mu(\Ss-\Z-\E)\\
+\mu&=\min(\beta\mu,\mu_0)
+\end{aligned}
+\end{equation}
+其中 $\beta$ 与 $\mu_0$ 为常数。
+
+为加速算法，偏置加权图邻接矩阵 $\{\B^v\}$ 与指示矩阵 $\{\C^v\}$ 按上述方式预先计算；张量 $\Ss,\Z,\E$ 与 $\A$ 设为零张量；参数 $\mu,\beta,\mu_0$ 分别设为 $2$、$1.2$ 与 $10^{10}$。迭代过程持续进行直至
+\begin{equation}
+\label{eq:c38}
+\max\!\left(\left\|\Z^t-\Z^{t-1}\right\|_\infty,\ \left\|\Ss^t-\Z^t-\E^t\right\|_\infty\right)<\epsilon
+\end{equation}
+其中 $\Z^t,\Ss^t,\E^t$ 分别是 $\Z,\Ss,\E$ 的第 $t$ 次迭代结果。最后，我们方法的整个过程在算法 1 中简要总结。
+
+\begin{algorithm}[!htbp]
+\caption{GSRIMC}
+\label{alg:a1}
+\begin{algorithmic}[1]
+\State \textbf{输入：}不完整数据矩阵 $\{\X^v\}$，边权函数 $\varphi$，簇数 $K$，权衡参数 $\lambda_1,\lambda_2,\lambda_3$。
+\State 按 (9) 式计算偏置加权图邻接矩阵 $\{\B^v\}$。
+\State 按 (11) 式计算指示矩阵 $\{\C^v\}$。
+\State 初始化 $\Ss=\Z=\E=\A=0$，$\mu=2$，$\beta=1.2$，$\mu_0=10^{10}$。
+\While{未收敛}
+  \State 按 (23) 式更新 $\Ss$。
+  \State 按定理 3 更新 $\Z$。
+  \State 按 (36) 式更新 $\E$。
+  \State 按 (37) 式更新 $\A$ 与 $\mu$。
+\EndWhile
+\State \textbf{输出：}精炼图张量 $\Z$。
+\end{algorithmic}
+\end{algorithm}
+
+\subsection{收敛性与计算复杂度分析}
+
+\subsubsection{GSRIMC 的收敛性}
+
+GSRIMC 通过 ADMM 框架优化，该框架由关于 $\Ss,\Z,\E$ 的三个子问题（块）组成。遗憾的是，对于多块优化的 ADMM，很难给出证明其收敛性的理论方法\cite{ref48}。然而，按照类似流程\cite{ref31}，当 (18) 式中的拉格朗日函数 Lipschitz 可微且所有子问题强凸时，可以保证收敛性。此外，第六节中进行了收敛性分析实验以展示其收敛性质。
+
+\subsubsection{GSRIMC 的复杂度}
+
+就空间复杂度而言，GSRIMC 占用 $O(N^2V)$ 来存储 $\Ss,\Z,\E,\A$ 及其他辅助变量。每次迭代的计算复杂度方面，GSRIMC 求解 $\Ss$ 问题需要 $O(VN^2)$。更新 $\Z$ 时，对一个 $N\times V\times N$ 的旋转张量沿第三维计算 FFT 与逆 FFT 需要 $O(VN^2\log(N))$，在傅里叶域执行 SVD 操作需要 $O(V^2N^2)$。更新 $\E$ 需要 $O(VN^2)$。总之，GSRIMC 求解 IMC 问题的空间复杂度为 $O(N^2V)$，计算复杂度为 $O(tVN^2(V+\log(N)))$，其中 $t$ 为迭代次数。
+
+% ============================================================
+\section{实验}
+\label{sec:exp}
+
+在本节中，进行了大量实验以确认所提出方法的有效性。
+
+\subsection{实验设置}
+
+\subsubsection{数据集}
+
+采用五个完整的多视图数据集来生成不完整多视图数据集，包括 100leaves\cite{ref49}、NUSwide\cite{ref50}、Caltech101-7\cite{ref18}、COIL20\cite{ref36} 和 Scene-15\cite{ref30}。这些数据集的统计信息如表 I 所示。
+
+\begin{table}[!htbp]
+\centering
+\caption{数据集汇总}
+\label{tab:t1}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lcccc}
+\toprule
+数据集 & 视图数 & 簇数 & 规模 & 维数\\
+\midrule
+100leaves & 3 & 100 & 1600 & 64, 64, 64\\
+NUSwide & 6 & 12 & 2400 & 64, 144, 73, 128, 225, 500\\
+Caltech101-7 & 6 & 7 & 1474 & 48, 40, 254, 1984, 512, 928\\
+COIL20 & 3 & 20 & 1440 & 1024, 3304, 6750\\
+Scene-15 & 3 & 15 & 4485 & 20, 59, 40\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+不完整数据集由上述完整数据集通过随机移除每个视图 $p=[10\%,30\%,50\%]$ 的实例构建，满足条件：每个样本至少出现在一个视图中。对每个移除比例，随机生成 30 个案例来评估我们的方法与基线方法。每个指标的均值在第六节 B 部分给出。
+
+\subsubsection{对比方法与实现细节}
+
+采用八种当前先进的 IMC 方法作为基线，包括 MIC\cite{ref15}、OMVC\cite{ref16}、IMKKM-IK-MKC\cite{ref21}、UEAF\cite{ref17}、PIC\cite{ref24}、IMVTSC-MVI\cite{ref18} 和 TMBSD\cite{ref26}。此外，还采用两个简单基线，即最佳单视图（BSV）与特征拼接（Concat）\cite{ref41}。BSV 报告视图间最佳的 BSV Kmeans 聚类结果，Concat 将来自所有视图的特征拼接后执行 Kmeans 算法。
+
+对所有基线，我们从原始作者主页下载源代码，并遵循原文中介绍的设置获得实验结果。对于某些基线中的超参数，即 UEAF、TMBSD 和 IMVTSC-MVI，通过在 $[10^{-4},10^{-3},10^{-2},10^{-1},1,10,10^2,10^3]$ 范围内网格搜索进行调优。对于我们的 GSRIMC，经验性地选择高斯核加权函数\cite{ref51}来构建 $k=20$ 的 KNN 图。权衡参数 $\lambda_1,\lambda_2,\lambda_3$ 通过与基线相同范围的网格搜索确定。
+
+\subsubsection{评价指标}
+
+采用四个广泛使用的聚类评价指标评估所有方法的性能，包括准确率（accuracy, ACC）\cite{ref26}、调整兰德指数（adjusted rand index, ARI）\cite{ref52}、归一化互信息（normalized mutual information, NMI）\cite{ref26} 和纯度（purity）\cite{ref18}。对所有指标，值越大表示聚类性能越好。
+
+\subsection{对比结果}
+
+对比实验结果如表 II 所示。粗体值表示最佳性能。由结果可观察到以下几点。
+
+1) 与基线相比，GSRIMC 在五个数据集（即 100leaves、NUSwide、Caltech101-7、COIL20 和 Scene-15）上、三种缺失比例下均获得最佳性能。在大多数情况下，GSRIMC 在四项指标上均获得第一名。以 ACC 为例，与第二佳方法相比，GSRIMC 在五个数据集、30\% 缺失比例下分别取得约 3.8\%、49.6\%、2.4\%、13.2\% 和 8.5\% 的提升。
+
+2) 与第二佳方法相比，GSRIMC 在两个数据集（即 COIL20 和 NUSwide）上实现显著跃升。例如，在 ACC 方面，GSRIMC 在 COIL20 上三种缺失比例下平均提升 11.8\%；在 NMI 方面，在 NUSwide 上三种缺失比例下平均提升 36.71\%。
+
+3) 所有基于图的方法，即 IMKKM-IK-MKC、UEAF、PIC、TMBSD 和 IMVTSC-MVI，都忽略了不完整数据集中存在的偏置误差，这严重降低了其性能。
+
+4) 除 PIC 外，所有基线都有缺失特征恢复步骤。四个基线 BSV、Concat、MIC 和 OMVC 用各视图的平均值填充缺失特征，这种朴素的缺失特征恢复策略严重损害了其聚类性能。IMKKM-IK-MKC、UEAF、TMBSD 和 IMVTSC-MVI 方法对缺失样本进行自适应恢复，它们交替执行缺失特征恢复与图结构构建。然而，更新过程中不合适的特征会误导图结构构建步骤，导致其陷入次优。相反，所提出的 GSRIMC 方法避免了在特征恢复过程中累积错误，从而优于这些基线。
+
+\begin{table*}[!t]
+\centering
+\tiny
+\setlength{\tabcolsep}{2.2pt}
+\caption{五种数据集上不同方法的平均 ACC(\%)、ARI(\%)、NMI(\%) 与纯度(\%)。NA 表示该方法未能获得聚类结果。}
+\label{tab:t2}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{ll|ccc|ccc|ccc|ccc}
+\toprule
+\multirow{2}{*}{数据集}&\multirow{2}{*}{方法}&\multicolumn{3}{c|}{ACC(\%)}&\multicolumn{3}{c|}{ARI(\%)}&\multicolumn{3}{c|}{NMI(\%)}&\multicolumn{3}{c}{Purity(\%)}\\
+&&10\%&30\%&50\%&10\%&30\%&50\%&10\%&30\%&50\%&10\%&30\%&50\%\\
+\midrule
+\multirow{10}{*}{100leaves}
+&BSV&57.24&42.68&28.20&32.07&04.92&00.90&73.92&57.58&41.00&61.02&49.55&52.68\\
+&Concat&59.60&39.31&28.41&43.58&17.86&08.73&77.53&63.57&55.07&62.01&41.90&30.94\\
+&MIC&51.24&31.56&16.66&29.70&11.71&03.51&71.10&55.15&44.00&54.76&33.80&17.91\\
+&OMVC&36.40&26.21&19.55&19.70&09.63&05.29&60.04&50.85&45.18&44.67&32.65&25.32\\
+&IMKKM-IK-MKC&60.81&54.77&41.86&44.20&35.33&20.59&64.20&57.92&47.60&60.93&55.50&43.47\\
+&UEAF&68.90&45.66&30.83&55.62&23.89&11.58&83.20&67.13&56.95&71.52&48.40&33.36\\
+&PIC&81.85&80.80&75.54&75.54&72.20&64.43&90.88&89.40&85.88&83.83&82.41&77.27\\
+&TMBSD&90.34&89.29&87.90&88.58&87.39&85.25&96.95&96.24&94.57&96.77&95.20&92.30\\
+&IMVTSC-MVI&94.18&91.37&85.73&94.15&88.59&84.49&98.49&96.26&92.98&95.54&92.40&88.66\\
+&\textbf{GSRIMC}&\textbf{97.44}&\textbf{94.86}&\textbf{89.29}&\textbf{97.07}&\textbf{93.66}&\textbf{86.29}&\textbf{99.17}&\textbf{98.09}&\textbf{95.41}&\textbf{97.73}&\textbf{95.59}&\textbf{90.92}\\
+\midrule
+\multirow{10}{*}{NUSwide}
+&BSV&24.19&20.66&17.55&05.74&02.77&00.97&10.87&08.73&06.90&26.87&32.96&51.20\\
+&Concat&23.38&22.96&22.54&06.60&05.96&05.70&12.70&11.96&11.59&26.21&25.32&24.70\\
+&MIC&NA&NA&NA&NA&NA&NA&NA&NA&NA&NA&NA&NA\\
+&OMVC&17.03&16.11&14.92&02.39&01.62&00.97&06.87&05.66&04.51&27.97&31.53&37.85\\
+&IMKKM-IK-MKC&25.03&24.75&24.60&06.78&06.67&06.47&11.66&12.06&11.59&25.96&25.53&25.23\\
+&UEAF&25.52&24.15&22.91&07.79&06.57&05.45&14.79&13.25&11.00&28.78&27.11&24.64\\
+&PIC&31.23&30.65&29.60&10.79&10.22&09.46&17.18&16.70&15.70&33.29&32.73&31.63\\
+&TMBSD&32.15&32.11&28.48&12.09&12.60&09.39&18.26&18.68&14.48&33.54&33.48&29.55\\
+&IMVTSC-MVI&55.81&53.85&51.24&34.10&33.52&33.04&41.66&40.63&42.07&56.20&54.92&52.65\\
+&\textbf{GSRIMC}&\textbf{89.80}&\textbf{80.56}&\textbf{75.05}&\textbf{81.12}&\textbf{69.46}&\textbf{63.70}&\textbf{83.55}&\textbf{76.39}&\textbf{74.56}&\textbf{89.95}&\textbf{82.11}&\textbf{75.37}\\
+\midrule
+\multirow{10}{*}{Caltech101-7}
+&BSV&45.06&42.66&45.93&32.44&21.90&12.13&41.79&34.67&29.20&85.26&77.88&71.19\\
+&Concat&45.21&44.72&39.11&37.64&33.52&23.73&46.49&41.02&30.68&86.37&84.24&78.64\\
+&MIC&42.42&34.92&33.87&29.52&21.79&08.92&38.80&29.92&11.12&83.31&78.51&67.75\\
+&OMVC&39.45&39.53&39.91&24.44&22.13&19.75&28.71&26.71&23.29&42.25&42.73&42.86\\
+&IMKKM-IK-MKC&50.71&47.92&43.53&30.64&24.80&18.41&30.77&26.14&19.89&78.43&76.15&72.09\\
+&UEAF&45.96&41.74&37.47&37.38&31.09&26.57&44.40&39.29&32.89&85.59&83.66&81.05\\
+&PIC&65.12&64.31&63.28&50.52&49.98&49.31&52.59&52.08&51.78&85.75&85.54&85.03\\
+&TMBSD&37.50&39.89&37.82&31.52&28.83&30.02&46.58&37.03&43.48&47.04&47.00&46.99\\
+&IMVTSC-MVI&65.71&64.51&64.40&52.65&51.59&52.49&56.26&55.87&56.84&87.07&89.31&90.64\\
+&\textbf{GSRIMC}&\textbf{69.18}&\textbf{66.07}&\textbf{65.09}&\textbf{57.30}&\textbf{54.31}&\textbf{50.54}&\textbf{61.23}&\textbf{60.24}&\textbf{57.02}&\textbf{90.50}&\textbf{89.88}&\textbf{89.30}\\
+\midrule
+\multirow{10}{*}{COIL20}
+&BSV&62.90&49.55&36.53&49.47&20.10&05.56&71.04&55.21&38.98&66.11&52.23&38.25\\
+&Concat&64.51&49.27&36.30&54.71&29.55&19.51&74.01&57.83&48.83&67.07&51.44&39.14\\
+&MIC&63.44&47.43&23.13&52.11&28.65&07.13&71.12&55.04&30.24&65.95&48.33&25.00\\
+&OMVC&56.74&43.27&34.29&44.59&26.82&18.08&65.86&52.33&43.38&63.30&49.13&39.80\\
+&IMKKM-IK-MKC&73.26&73.05&72.08&69.54&68.64&66.57&83.70&82.82&81.21&75.80&75.46&74.37\\
+&UEAF&70.94&70.70&68.23&64.33&64.09&60.10&79.16&78.98&76.63&72.55&72.58&70.56\\
+&PIC&80.68&80.54&80.96&78.78&78.66&79.31&90.09&90.04&90.26&84.15&84.02&84.13\\
+&TMBSD&88.41&86.87&85.86&84.38&84.28&83.21&91.82&91.52&91.34&89.02&87.22&86.58\\
+&IMVTSC-MVI&84.49&78.36&73.58&83.36&78.22&68.99&91.79&91.97&84.33&85.70&85.01&76.99\\
+&\textbf{GSRIMC}&\textbf{99.86}&\textbf{98.37}&\textbf{98.39}&\textbf{99.70}&\textbf{97.92}&\textbf{97.54}&\textbf{99.76}&\textbf{98.96}&\textbf{98.57}&\textbf{99.86}&\textbf{98.58}&\textbf{98.60}\\
+\midrule
+\multirow{10}{*}{Scene-15}
+&BSV&31.96&26.09&20.89&14.02&05.86&01.83&32.01&24.76&17.77&36.85&29.50&23.34\\
+&Concat&32.32&27.34&22.48&14.87&10.47&07.73&30.02&24.76&21.13&35.91&30.70&26.28\\
+&MIC&29.58&21.69&14.42&12.96&06.54&02.33&27.87&17.02&07.06&32.94&23.88&16.12\\
+&OMVC&27.66&25.20&20.43&11.61&09.41&06.17&24.38&20.91&15.32&31.08&29.17&25.02\\
+&IMKKM-IK-MKC&20.27&17.86&15.51&07.22&04.66&03.13&16.59&10.37&07.23&22.00&19.44&17.28\\
+&UEAF&35.70&32.07&28.22&18.85&15.51&12.54&35.06&30.16&25.74&39.32&35.57&31.03\\
+&PIC&44.02&44.20&43.98&26.51&26.29&25.75&40.70&39.95&39.03&48.51&48.27&47.78\\
+&TMBSD&50.64&49.21&39.79&34.18&30.42&20.85&48.78&44.12&33.55&51.67&50.70&41.63\\
+&IMVTSC-MVI&91.73&86.43&87.29&85.61&81.52&82.19&87.20&84.15&85.55&91.73&87.31&88.12\\
+&\textbf{GSRIMC}&\textbf{95.40}&\textbf{93.78}&\textbf{86.94}&\textbf{91.17}&\textbf{88.42}&\textbf{83.63}&\textbf{91.56}&\textbf{89.59}&\textbf{87.91}&\textbf{95.40}&\textbf{93.78}&\textbf{90.60}\\
+\bottomrule
+\end{tabular}}
+\end{table*}
+
+\subsection{图可视化}
+
+为深入分析 GSRIMC，我们以 $p=30\%$ 的 Caltech101-7 与 COIL20 为例，给出四种状态的图结构可视化，如图 4 与图 5 所示。
+
+四种图状态分别为完整图状态、不完整图状态、未精炼图状态和精炼图状态。其构建方式如下。
+
+1) 完整图状态由完整数据集计算得到。具体地，首先计算视图特定的相似图，然后通过 (17) 式获得它们的平均图。
+
+2) 不完整图状态由不完整数据集（$p=30\%$）构建。我们以与完整图状态相同的方式计算每个视图的补全值。
+
+3) 未精炼图状态是未精炼图张量 $\Ss$ 的平均图。
+
+4) 精炼图状态是精炼图张量 $\Z$ 的平均图。
+
+两种可视化方式如下：1) 图 4 与图 5 的上排由 t-SNE 算法\cite{ref53}生成，其中平均图矩阵的每一行被视为样本的高维嵌入；2) 图 4 与图 5 的下排通过规则多边形展示簇间的跨簇关系。同一簇中的样本以等间隔排列在规则多边形的同一条边上。同一簇内的关系隐藏在多边形的边上，而不同簇之间的关系被可视化出来。
+
+\begin{figure*}[!htbp]
+\centering
+\includegraphics[width=0.85\textwidth]{fig4.png}
+\caption{Caltech101-7 上 $p=30\%$ 时四种状态的图可视化。四种图状态分别为 (a) 与 (e) 完整图状态、(b) 与 (f) 不完整图状态、(c) 与 (g) 未精炼图状态、(d) 与 (h) 精炼图状态。上排为 t-SNE 可视化，下排为多边形图可视化。对于多边形图可视化，我们选择正七边形表示七个类别，并基于平均图描绘 $k=20$ 的 KNN 图，以展示每个样本最重要的边。}
+\label{fig:f4}
+\end{figure*}
+
+\begin{figure*}[!htbp]
+\centering
+\includegraphics[width=0.85\textwidth]{fig5.png}
+\caption{COIL20 上 $p=30\%$ 时四种状态的图可视化。四种图状态分别为 (a) 与 (e) 完整图状态、(b) 与 (f) 不完整图状态、(c) 与 (g) 未精炼图状态、(d) 与 (h) 精炼图状态。上排为 t-SNE 可视化，下排为多边形图可视化。对于多边形图可视化，我们选择正二十边形表示 20 个类别，并基于平均图描绘 $k=20$ 的 KNN 图，以展示每个样本最重要的边。}
+\label{fig:f5}
+\end{figure*}
+
+由图 4 与图 5 的可视化可得如下结论。
+
+1) 与完整图相比，不完整图显示出不同簇之间更稠密、更复杂的关系。这种现象在第五节中称为偏置误差，给分离带来困难。
+
+2) 与不完整图和未精炼图相比，精炼图显著降低了跨簇关系的密度，更清晰地区分了不同簇。具有较少误导性关系的精炼图结构有助于最终结果的生成。
+
+\subsection{消融分析}
+
+为评估 GSRIMC 如何提升聚类性能，我们提供 GSRIMC 的两个变体如下。
+
+1) GSRIMC-S：最终聚类结果仅由未精炼图张量 $\Ss$ 的平均图生成。
+
+2) GSRIMC-UC：通过设置 $\lambda_3=0$ 去除跨视图关系学习。
+
+评估实验在五个数据集上以 $p=30\%$ 进行，重复 30 个随机案例。采用 ACC、ARI、NMI 和纯度进行度量。如图 6 所示，GSRIMC 在所有数据集上均获得最佳性能。与 GSRIMC-S 相比，GSRIMC 在各项指标的聚类结果质量上存在巨大差距，表明偏置误差会严重降低性能。与 GSRIMC-UC 相比，GSRIMC 在五个数据集上均有稳定提升。通过跨视图学习，GSRIMC 在缺失点上达到一致性，并在精炼图中补全其局部图结构，从而获得更好的聚类性能。
+
+\begin{figure*}[!htbp]
+\centering
+\includegraphics[width=0.85\textwidth]{fig6.png}
+\caption{五个数据集上 $p=30\%$ 时的模态评估结果。我们的方法与其两个变体（即 GSRIMC-S 与 GSRIMC-UC）进行比较。(a) 100leaves。(b) NUSwide。(c) Caltech101-7。(d) COIL20。(e) Scene-15。}
+\label{fig:f6}
+\end{figure*}
+
+\subsection{参数分析}
+
+在本节中，我们分析权衡参数 $\lambda_1,\lambda_2,\lambda_3$ 如何影响所提出的 GSRIMC 方法。我们在缺失比例为 $p=[10\%,30\%,50\%]$ 的 COIL20 上进行实验。所有参数均在 $[10^{-4},10^{-3},10^{-2},10^{-1},1,10,10^2,10^3]$ 范围内搜索，ACC 结果分别报告于图 7--9 中。结果表明 GSRIMC 对 $\lambda_1$ 不敏感。事实上，$\lambda_1\in[10^{-4},10^{-3},10^{-2}]$ 时 GSRIMC 在所有数据集上获得最佳性能。对于 $\lambda_2$ 与 $\lambda_3$，GSRIMC 在某种程度上获得稳定性能，具体取决于数据集的特性。
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.75\linewidth]{fig7.png}
+\caption{COIL20 上 $p=10\%$ 时的参数分析。(a) 固定 $\lambda_3=10$，改变 $\lambda_1$ 与 $\lambda_2$。(b) 固定 $\lambda_1=10^{-4}$、$\lambda_2=10$，改变 $\lambda_3$。}
+\label{fig:f7}
+\end{figure}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.75\linewidth]{fig8.png}
+\caption{COIL20 上 $p=30\%$ 时的参数分析。(a) 固定 $\lambda_3=10$，改变 $\lambda_1$ 与 $\lambda_2$。(b) 固定 $\lambda_1=10^{-4}$、$\lambda_2=10$，改变 $\lambda_3$。}
+\label{fig:f8}
+\end{figure}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.85\linewidth]{fig9.png}
+\caption{COIL20 上 $p=50\%$ 时的参数分析。(a) 固定 $\lambda_3=10$，改变 $\lambda_1$ 与 $\lambda_2$。(b) 固定 $\lambda_1=10^{-4}$、$\lambda_2=10$，改变 $\lambda_3$。}
+\label{fig:f9}
+\end{figure}
+
+\subsection{初始图分析}
+
+在本节中，我们分析 KNN 图的构建。我们选择三种不同的构建方式，即余弦（cosine）、二值（binary）与高斯核（Gaussian kernel）。这些方法表示计算边权的不同方式：余弦通过余弦相似度计算边权，高斯核通过高斯核函数计算边权，二值仅记录边是否存在（1 或 0）。我们在缺失比例 $p=[10\%,30\%]$ 的 NUSwide 数据集上评估它们，并搜索 $k\in[10,20,30,40,50,60,70]$。NMI 结果报告于图 10 与图 11 中。
+
+如图 10 与图 11 所示，不同的 KNN 图构建方式会影响最终聚类性能。三种构建方式均在 $k=10$ 或 $20$ 时获得最佳性能。高斯核构建在两种缺失情形下都获得稳定性能。基于这些观察，本文所有实验均选择 $k=20$ 的高斯核构建。
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.65\linewidth]{fig10.png}
+\caption{NUSwide 上 $p=10\%$ 时三种不同的 KNN 图构建，即余弦、二值与高斯核。}
+\label{fig:f10}
+\end{figure}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.75\linewidth]{fig11.png}
+\caption{NUSwide 上 $p=30\%$ 时三种不同的 KNN 图构建，即余弦、二值与高斯核。}
+\label{fig:f11}
+\end{figure}
+
+\subsection{收敛性分析}
+
+在本节中，我们给出方法的经验收敛性。具体地，我们为每个数据集选取一个 $p=30\%$ 的案例，基于 (38) 式绘制收敛曲线。如图 12 所示，所提出的 GSRIMC 方法在 20 次迭代内快速收敛，并在后续迭代中继续稳定下降。此外，实验中来自五个数据集、每种缺失比例的 30 个案例均出现理想的收敛。
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.75\linewidth]{fig12.png}
+\caption{五个数据集上 $p=30\%$ 时的收敛曲线。(a) 100leaves 的曲线。(b) NUSwide 的曲线。(c) Caltech101-7 的曲线。(d) COIL20 的曲线。(e) Scene-15 的曲线。}
+\label{fig:f12}
+\end{figure}
+
+% ============================================================
+\section{结论}
+
+本文提出了一种新的基于图的方法，称为 GSRIMC，用于解决 IMC 问题。GSRIMC 避免了复杂的特征恢复任务，专注于挖掘子图结构背后的有用信息。GSRIMC 将偏置误差纳入考虑，以消除子图中意外变化带来的误差。具体而言，GSRIMC 首先从偏置图中提取基本信息，然后引入偏置误差分离学习，将精炼的图结构从偏置误差中分离出来。同时，提出跨视图图学习，基于互补性原理补全精炼的图结构。基于精炼图结构，可产生高质量的不完整数据集聚类结果。GSRIMC 在大量实验中的性能证实了其优越性与有效性。
+
+在未来工作中，我们将关注算法的可扩展性。基于张量的算法的主要缺点是其高计算复杂度，导致在大规模数据集上运行成本难以承受。二部图构建\cite{ref54,ref55,ref56}可能是降低 GSRIMC 复杂度、使其更易处理大规模数据集的有效途径之一。
+
+% ============================================================
+\section*{符号说明}
+\addcontentsline{toc}{section}{符号说明}
+
+\begin{description}
+\item[$v\in\R{}$.] 标量。
+\item[$\M\in\R{n_1\times n_2}$.] 矩阵。
+\item[$\I\in\R{n\times n\times n_3}$.] 单位张量。
+\item[$v_i$.] 向量 $\mathbf{v}$ 的第 $i$ 个元素。
+\item[$t_{i,j,k}$.] 张量 $\T$ 的第 $(i,j,k)$ 个元素。
+\item[$\T_i=\T(:,:,i)$.] 张量 $\T$ 的第 $i$ 个正面切片。
+\item[$\A\circ\B$.] 矩阵逐元素乘积。
+\item[$\|\mathbf{v}\|_2=\sqrt{\sum_i(v_i)^2}$.] 向量的 $\ell_2$ 范数。
+\item[$\|\M\|_F=\sqrt{\sum_{i,j}(m_{i,j})^2}$.] 矩阵 $\M$ 的 Frobenius 范数。
+\item[$\|\T\|_F=\sqrt{\sum_{i,j,k}(t_{i,j,k})^2}$.] 张量 $\T$ 的 Frobenius 范数。
+\item[$\|\T\|_*$.] 张量 $\T$ 的张量核范数。
+\item[{$\tilde{\T}=\mathrm{fft}(\T,[],3)$}.] 张量 $\T$ 的 FFT。
+\item[$m_{i,j}$.] 矩阵 $\M$ 的第 $(i,j)$ 个元素。
+\item[$\T_{(3)}$.] $\T$ 的 mode-3 矩阵化。
+\item[$\|\M\|_{2,1}=\sum_j\sqrt{\sum_i|m_{i,j}|^2}$.] 矩阵 $\M$ 的 $\ell_{2,1}$ 范数。
+\item[$\|\T\|_\infty=\max_{(i,j,k)}(|t_{i,j,k}|)$.] 张量 $\T$ 的无穷范数。
+\item[$\|\T\|_{2,1}=\sum_{i,j}\sqrt{\sum_k|t_{i,j,k}|^2}$.] 张量 $\T$ 的 $\ell_{2,1}$ 范数。
+\item[$\T^{\mathrm{T}}\in\R{n_2\times n_1\times n_3}$.] 张量 $\T\in\R{n_1\times n_2\times n_3}$ 的转置张量。
+\item[$\T=\U*\Jm*\Vv^{\mathrm{T}}$.] t-SVD。
+\item[$\T_i,\tilde{\T}_i$.] 张量 $\T$、$\tilde{\T}$ 的第 $i$ 个正面切片。
+\item[$\Z$.] 精炼图张量。
+\item[$\E$.] 偏置张量。
+\item[$\mathbf{v},\T$.] 向量 $\in\R{n_1}$，张量 $\in\R{n_1\times n_2\times n_3}$。
+\item[$\mathbf{1}$.] 元素全为 1 的向量。
+\item[$\Ss$.] 未精炼图张量。
+\item[$\C^v$.] 第 $v$ 个视图的指示矩阵。
+\end{description}
+
+% ============================================================
+\section*{参考文献}
+\addcontentsline{toc}{section}{参考文献}
+\begin{thebibliography}{99}
+\bibitem{ref1} G. Liu, Z. Lin, S. Yan, J. Sun, Y. Yu, and Y. Ma, ``Robust recovery of subspace structures by low-rank representation,'' \textit{IEEE Trans. Pattern Anal. Mach. Intell.}, vol. 35, no. 1, pp. 171--184, Jan. 2013.
+\bibitem{ref2} R. Xia, Y. Pan, L. Du, and J. Yin, ``Robust multi-view spectral clustering via low-rank and sparse decomposition,'' in \textit{Proc. 28th AAAI Conf. Artif. Intell.}, 2014, pp. 2149--2155.
+\bibitem{ref3} Y. Li, F. Nie, H. Huang, and J. Huang, ``Large-scale multi-view spectral clustering via bipartite graph,'' in \textit{Proc. 29th AAAI Conf. Artif. Intell.}, 2015, pp. 2750--2756.
+\bibitem{ref4} F. Nie, G. Cai, J. Li, and X. Li, ``Auto-weighted multi-view learning for image clustering and semi-supervised classification,'' \textit{IEEE Trans. Image Process.}, vol. 27, no. 3, pp. 1501--1511, Sep. 2017.
+\bibitem{ref5} Y. Xie, W. Zhang, Y. Qu, L. Dai, and D. Tao, ``Hyper-Laplacian regularized multilinear multiview self-representations for clustering and semi-supervised learning,'' \textit{IEEE Trans. Cybern.}, vol. 50, no. 2, pp. 572--586, Feb. 2020.
+\bibitem{ref6} S. Luo, C. Zhang, W. Zhang, and X. Cao, ``Consistent and specific multi-view subspace clustering,'' in \textit{Proc. 32nd AAAI Conf. Artif. Intell.}, 2018, pp. 3730--3737.
+\bibitem{ref7} B. Liu, L. Huang, C. Wang, S. Fan, and P. S. Yu, ``Adaptively weighted multiview proximity learning for clustering,'' \textit{IEEE Trans. Cybern.}, vol. 51, no. 3, pp. 1571--1585, Mar. 2021.
+\bibitem{ref8} Z. Tao, H. Liu, S. Li, Z. Ding, and Y. Fu, ``Marginalized multiview ensemble clustering,'' \textit{IEEE Trans. Neural Netw. Learn. Syst.}, vol. 31, no. 2, pp. 600--611, Feb. 2020.
+\bibitem{ref9} C.-D. Wang, M.-S. Chen, L. Huang, J.-H. Lai, and P. S. Yu, ``Smoothness regularized multiview subspace clustering with kernel learning,'' \textit{IEEE Trans. Neural Netw. Learn. Syst.}, vol. 32, no. 11, pp. 5047--5060, Nov. 2021.
+\bibitem{ref10} J. Li, H. Yong, F. Wu, and M. Li, ``Online multi-view subspace learning with mixed noise,'' in \textit{Proc. 28th ACM Int. Conf. Multimedia}, Oct. 2020, pp. 3838--3846.
+\bibitem{ref11} Y. Xie \textit{et al.}, ``Robust kernelized multiview self-representation for subspace clustering,'' \textit{IEEE Trans. Neural Netw. Learn. Syst.}, vol. 32, no. 2, pp. 868--881, Feb. 2021.
+\bibitem{ref12} X. Yang, C. Deng, Z. Dang, and D. Tao, ``Deep multiview collaborative clustering,'' \textit{IEEE Trans. Neural Netw. Learn. Syst.}, early access, Aug. 9, 2021, doi: 10.1109/TNNLS.2021.3097748.
+\bibitem{ref13} W. Xia, Q. Wang, Q. Gao, X. Zhang, and X. Gao, ``Self-supervised graph convolutional network for multi-view clustering,'' \textit{IEEE Trans. Multimedia}, early access, Jul. 2, 2021, doi: 10.1109/TMM.2021.3094296.
+\bibitem{ref14} W. Xia, X. Zhang, Q. Gao, X. Shu, J. Han, and X. Gao, ``Multiview subspace clustering by an enhanced tensor nuclear norm,'' \textit{IEEE Trans. Cybern.}, early access, Feb. 26, 2021, doi: 10.1109/TCYB.2021.3052352.
+\bibitem{ref15} W. Shao, L. He, and P. S. Yu, ``Multiple incomplete views clustering via weighted nonnegative matrix factorization with $L(2,1)$ regularization,'' in \textit{Mach. Learn. Knowl. Discovery Databases}, vol. 9284, 2015, pp. 318--334.
+\bibitem{ref16} W. Shao, L. He, C.-T. Lu, and P. S. Yu, ``Online multi-view clustering with incomplete views,'' in \textit{Proc. IEEE Int. Conf. Big Data (BigData)}, Dec. 2016, pp. 1012--1017.
+\bibitem{ref17} J. Wen, Z. Zhang, Y. Xu, B. Zhang, L. Fei, and H. Liu, ``Unified embedding alignment with missing views inferring for incomplete multi-view clustering,'' in \textit{Proc. 33rd AAAI Conf. Artif. Intell.}, 2019, pp. 5393--5400.
+\bibitem{ref18} J. Wen \textit{et al.}, ``Unified tensor framework for incomplete multi-view clustering and missing-view inferring,'' in \textit{Proc. 35th AAAI Conf. Artif. Intell.}, 2021, pp. 10273--10281.
+\bibitem{ref19} M. Hu and S. Chen, ``Doubly aligned incomplete multi-view clustering,'' in \textit{Proc. 27th Int. Joint Conf. Artif. Intell.}, Jul. 2018, pp. 2262--2268.
+\bibitem{ref20} M. Hu and S. Chen, ``One-pass incomplete multi-view clustering,'' in \textit{Proc. 33rd AAAI Conf. Artif. Intell.}, 2019, pp. 3838--3845.
+\bibitem{ref21} X. Liu \textit{et al.}, ``Multiple kernel K-means with incomplete kernels,'' \textit{IEEE Trans. Pattern Anal. Mach. Intell.}, vol. 42, no. 5, pp. 1191--1204, Feb. 2020.
+\bibitem{ref22} X. Liu \textit{et al.}, ``Efficient and effective incomplete multi-view clustering,'' in \textit{Proc. 33rd AAAI Conf. Artif. Intell.}, 2019, pp. 4392--4399.
+\bibitem{ref23} W. Zhou, H. Wang, and Y. Yang, ``Consensus graph learning for incomplete multi-view clustering,'' in \textit{Proc. Adv. Knowl. Discovery Data Mining 23rd Pacific--Asia Conf.}, vol. 11439, 2019, pp. 529--540.
+\bibitem{ref24} H. Wang, L. Zong, B. Liu, Y. Yang, and W. Zhou, ``Spectral perturbation meets incomplete multi-view data,'' in \textit{Proc. 28th Int. Joint Conf. Artif. Intell.}, Aug. 2019, pp. 3677--3683.
+\bibitem{ref25} L. Li, Z. Wan, and H. He, ``Incomplete multi-view clustering with joint partition and graph learning,'' \textit{IEEE Trans. Knowl. Data Eng.}, early access, May 20, 2021, doi: 10.1109/TKDE.2021.3082470.
+\bibitem{ref26} Z. Li, C. Tang, X. Liu, X. Zheng, W. Zhang, and E. Zhu, ``Tensor-based multi-view block-diagonal structure diffusion for clustering incomplete multi-view data,'' in \textit{Proc. IEEE Int. Conf. Multimedia Expo. (ICME)}, Jul. 2021, pp. 1--6.
+\bibitem{ref27} K. Fan, ``On a theorem of Weyl concerning eigenvalues of linear transformations I,'' \textit{Proc. Nat. Acad. Sci. USA}, vol. 35, no. 11, pp. 652--655, Nov. 1949.
+\bibitem{ref28} Y. Xie, D. Tao, W. Zhang, L. Zhang, and Y. Qu, ``On unifying multi-view self-representations for clustering by tensor multi-rank minimization,'' \textit{Int. J. Comput. Vis.}, vol. 126, no. 11, pp. 1157--1179, 2018.
+\bibitem{ref29} J. Wu, Z. Lin, and H. Zha, ``Essential tensor learning for multi-view spectral clustering,'' \textit{IEEE Trans. Image Process.}, vol. 28, no. 12, pp. 5910--5922, Dec. 2019.
+\bibitem{ref30} X. Xiao, Y.-J. Gong, Z. Hua, and W.-N. Chen, ``On reliable multi-view affinity learning for subspace clustering,'' \textit{IEEE Trans. Multimedia}, vol. 23, pp. 4555--4566, 2021.
+\bibitem{ref31} J. Wu, X. Xie, L. Nie, Z. Lin, and H. Zha, ``Unified graph and low-rank tensor learning for multi-view clustering,'' in \textit{Proc. 34th AAAI Conf. Artif. Intell.}, 2020, pp. 6388--6395.
+\bibitem{ref32} Q. Gao, W. Xia, Z. Wan, D.-Y. Xie, and P. Zhang, ``Tensor-svd based graph learning for multi-view subspace clustering,'' in \textit{Proc. 34th AAAI Conf. Artif. Intell.}, 2020, pp. 3930--3937.
+\bibitem{ref33} Z. Ren, Q. Sun, and D. Wei, ``Multiple kernel clustering with kernel k-means coupled graph tensor learning,'' in \textit{Proc. 35th AAAI Conf. Artif. Intell.}, 2021, pp. 9411--9418.
+\bibitem{ref34} Z. Zhang, G. Ely, S. Aeron, N. Hao, and M. Kilmer, ``Novel methods for multilinear data completion and de-noising based on tensor-SVD,'' in \textit{Proc. IEEE Conf. Comput. Vis. Pattern Recognit.}, Jun. 2014, pp. 3842--3849.
+\bibitem{ref35} S.-Y. Li, Y. Jiang, and Z.-H. Zhou, ``Partial multi-view clustering,'' in \textit{Proc. 28th AAAI Conf. Artif. Intell.}, 2014, pp. 1968--1974.
+\bibitem{ref36} K. Zhan, C. Zhang, J. Guan, and J. Wang, ``Graph learning for multiview clustering,'' \textit{IEEE Trans. Cybern.}, vol. 48, no. 10, pp. 2887--2895, Oct. 2018.
+\bibitem{ref37} X. Yang, C. Deng, T. Liu, and D. Tao, ``Heterogeneous graph attention network for unsupervised multiple-target domain adaptation,'' \textit{IEEE Trans. Pattern Anal. Mach. Intell.}, vol. 44, no. 4, pp. 1992--2003, Apr. 2022.
+\bibitem{ref38} E. Pan and Z. Kang, ``Multi-view contrastive graph clustering,'' in \textit{Proc. Adv. Neural Inf. Process. Syst.}, vol. 2021, pp. 2148--2159.
+\bibitem{ref39} P. Zhu \textit{et al.}, ``Latent heterogeneous graph network for incomplete multi-view learning,'' \textit{IEEE Trans. Multimedia}, early access, Feb. 25, 2022, doi: 10.1109/TMM.2022.3154592.
+\bibitem{ref40} P. Rai, A. Trivedi, H. Daum\'{e} III, and S. L. DuVall, ``Multiview clustering with incomplete views,'' in \textit{Proc. NIPS Workshop Mach. Learn. Social Comput.}, 2010, pp. 1--7.
+\bibitem{ref41} H. Zhao, H. Liu, and Y. Fu, ``Incomplete multi-modal visual data grouping,'' in \textit{The Twenty-Fifth International Joint Conference on Artificial Intelligence}, 2016, pp. 2392--2398.
+\bibitem{ref42} J. Liu, S. Teng, W. Zhang, X. Fang, L. Fei, and Z. Zhang, ``Incomplete multi-view subspace clustering with low-rank tensor,'' in \textit{Proc. IEEE Int. Conf. Acoust., Speech Signal Process. (ICASSP)}, Jun. 2021, pp. 3180--3184.
+\bibitem{ref43} W. Xia, Q. Gao, Q. Wang, and X. Gao, ``Tensor completion-based incomplete multiview clustering,'' \textit{IEEE Trans. Cybern.}, early access, Jan. 25, 2022, doi: 10.1109/TCYB.2021.3140068.
+\bibitem{ref44} M. E. Kilmer, K. Braman, N. Hao, and R. C. Hoover, ``Third-order tensors as operators on matrices: A theoretical and computational framework with applications in imaging,'' \textit{SIAM J. Matrix Anal. Appl.}, vol. 34, no. 1, pp. 148--172, 2013.
+\bibitem{ref45} O. Semerci, N. Hao, M. E. Kilmer, and E. L. Miller, ``Tensor-based formulation and nuclear norm regularization for multienergy computed tomography,'' \textit{IEEE Trans. Image Process.}, vol. 23, no. 4, pp. 1678--1693, Apr. 2014.
+\bibitem{ref46} U. Von Luxburg, ``A tutorial on spectral clustering,'' \textit{Statist. Comput.}, vol. 17, no. 4, pp. 395--416, 2007.
+\bibitem{ref47} Z. Lin, R. Liu, and Z. Su, ``Linearized alternating direction method with adaptive penalty for low-rank representation,'' in \textit{Proc. Adv. Neural Inf. Process. Syst.}, 2011, pp. 612--620.
+\bibitem{ref48} C. Chen, B. He, Y. Ye, and X. Yuan, ``The direct extension of ADMM for multi-block convex minimization problems is not necessarily convergent,'' \textit{Math. Program.}, vol. 155, no. 1, pp. 57--79, 2014.
+\bibitem{ref49} H. Wang, Y. Yang, and B. Liu, ``GMC: Graph-based multi-view clustering,'' \textit{IEEE Trans. Knowl. Data Eng.}, vol. 32, no. 6, pp. 1116--1129, May 2019.
+\bibitem{ref50} F. Nie, L. Tian, and X. Li, ``Multiview clustering via adaptively weighted procrustes,'' in \textit{Proc. 24th ACM SIGKDD Int. Conf. Knowl. Discovery Data Mining}, Jul. 2018, pp. 2022--2030.
+\bibitem{ref51} D. Cai, X. He, and J. Han, ``Document clustering using locality preserving indexing,'' \textit{IEEE Trans. Knowl. Data Eng.}, vol. 17, no. 12, pp. 1624--1637, Dec. 2005.
+\bibitem{ref52} H. Sch\"{u}tze, C. D. Manning, and P. Raghavan, \textit{Introduction to Information Retrieval}, vol. 39. Cambridge, U.K.: Cambridge Univ. Press, 2008.
+\bibitem{ref53} L. van der Maaten and G. Hinton, ``Visualizing data using t-SNE,'' \textit{J. Mach. Learn. Res.}, vol. 9, no. 11, pp. 1--27, 2008.
+\bibitem{ref54} J. Guo and J. Ye, ``Anchors bring ease: An embarrassingly simple approach to partial multi-view clustering,'' in \textit{Proc. 33rd AAAI Conf. Artif. Intell.}, 2019, pp. 118--125.
+\bibitem{ref55} S. Wang \textit{et al.}, ``Highly-efficient incomplete large-scale multi-view clustering with consensus bipartite graph,'' in \textit{Proc. IEEE/CVF Conf. Comput. Vis. Pattern Recognit. (CVPR)}, Jun. 2022, pp. 9776--9785.
+\bibitem{ref56} X. Li, H. Zhang, R. Wang, and F. Nie, ``Multiview clustering: A scalable and parameter-free bipartite graph fusion method,'' \textit{IEEE Trans. Pattern Anal. Mach. Intell.}, vol. 44, no. 1, pp. 330--344, Jan. 2022.
+\end{thebibliography}
+
+% ============================================================
+\section*{作者简介}
+\addcontentsline{toc}{section}{作者简介}
+
+\noindent\textbf{Xiang-Long Li（李祥龙）}于 2021 年获得中山大学信息计算科学学士学位，目前正在中山大学计算机学院攻读计算机科学硕士学位。研究兴趣为数据挖掘。
+
+\noindent\textbf{Man-Sheng Chen（陈曼生）}于 2018 年获得华南农业大学计算机科学学士学位，2021 年获得中山大学计算机科学硕士学位，目前将在中山大学攻读计算机科学博士学位。她在国际期刊与会议上发表多篇论文，如 IEEE TKDE、IEEE TNNLS、IEEE TCYB、Information Fusion、KDD、AAAI、ACM MM 和 DASFAA。研究兴趣为多视图聚类。
+
+\noindent\textbf{Chang-Dong Wang（王昌栋），IEEE 会员，}于 2013 年获得中山大学计算机科学博士学位。2013 年加入中山大学，现任计算机学院副教授。当前研究兴趣包括机器学习与数据挖掘。他在国际期刊与会议上发表 80 余篇科学论文，如 IEEE TPAMI、IEEE TKDE、IEEE TCYB、IEEE TNNLS、KDD、AAAI、IJCAI、CVPR、ICDM、CIKM 和 SDM。王博士的 ICDM 2010 论文荣获最佳研究论文荣誉提名奖，2012 年获微软研究院奖学金提名奖，2015 年获中国人工智能学会（CAAI）优秀学位论文奖，并担任《人工智能研究杂志》（JAIR）副编辑。
+
+\noindent\textbf{Jian-Huang Lai（赖剑煌），IEEE 高级会员，}分别于 1989 年和 1999 年获得中山大学应用数学硕士学位和数学博士学位。1989 年加入中山大学任助教，现任计算机学院教授。他在图像处理与模式识别领域的国际期刊与会议上发表 200 余篇科学论文，如 IEEE TPAMI、IEEE TKDE、IEEE TNNLS、IEEE TIP、IEEE TSMC-B、Pattern Recognition、ICCV、CVPR、IJCAI、ICDM 和 SDM。当前研究兴趣包括数字图像处理、模式识别、多媒体通信、小波及其应用。赖教授还担任中国图像图形学会常务理事、广东省图像图形学会常务理事。
+
+\end{document}

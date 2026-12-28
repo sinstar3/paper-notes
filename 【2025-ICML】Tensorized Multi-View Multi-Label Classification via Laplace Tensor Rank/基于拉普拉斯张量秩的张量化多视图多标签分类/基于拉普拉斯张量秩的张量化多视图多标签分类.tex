@@ -1,0 +1,407 @@
+\documentclass[UTF8]{ctexart}
+\usepackage{amsmath, amssymb, amsfonts}
+\usepackage{graphicx}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{geometry}
+\usepackage{amsthm}
+\usepackage{algorithm}
+\usepackage{algorithmicx}
+\usepackage{algpseudocode}
+\usepackage{ulem}
+\usepackage{array}
+\usepackage{multirow}
+\usepackage{float}      % 若使用 [H] 表格位置参数
+\usepackage{rotating}   % 若使用 sidewaystable 环境（可选）
+
+\newtheorem{definition}{定义}[section]  	% 定义环境 “定义”
+\newtheorem{theorem}{定理}[section]   	% 声明定理环境
+\geometry{a4paper, margin=2.5cm}
+\DeclareMathOperator{\fold}{fold}
+\DeclareMathOperator{\bcirc}{bcirc}
+\DeclareMathOperator{\unfold}{unfold}
+\title{基于拉普拉斯张量秩的张量化多视图多标签分类}
+\author{}
+\date{}
+
+\begin{document}
+	
+	\maketitle
+	
+	\begin{abstract}
+		在多视图多标签分类（MVML）中，每个对象具有多个异构视图，并被标注多个标签。处理此类问题的关键在于如何捕捉跨视图一致相关性，同时挖掘多标签语义关系。现有MVML方法通常采用两个独立的组件分别处理这两者，而忽略了它们之间的潜在交互关系。为解决该问题，我们提出了一种新的张量化MVML方法，命名为TMvML，该方法构建了一个MVML张量分类器，以挖掘全面的跨视图特征相关性，同时刻画完整的多标签语义关系。具体地，我们首先将MVML映射矩阵重构为一个MVML张量分类器。然后，我们旋转该张量分类器，并引入低秩张量约束，以同时确保视图级特征一致性和标签级语义共现性。为了更好地刻画低秩张量结构，我们设计了一种新的拉普拉斯张量秩（LTR），它作为张量秩的更紧替代，能够捕捉张量空间内的高阶纤维相关性。通过上述操作，我们的方法能够通过一个简洁的LTR张量分类器轻松应对MVML中的两个关键挑战，并同时实现跨视图一致相关性和多标签语义关系的提取。大量实验表明，TMvML显著优于现有最先进方法。
+	\end{abstract}
+	
+	\textbf{关键词：} 多视图多标签分类；张量低秩；拉普拉斯张量秩；跨视图一致性；标签语义关系
+	
+	\section{引言}
+	多视图多标签学习（MVML）旨在从训练数据中学习，其中每个样本由多个异构特征表示，同时关联多个语义标签（Lyu等，2024）。与单视图多标签数据不同，MVML数据融合了来自不同视图的互补信息，从而为目标对象提供更全面的描述。这种特性自然使其在许多复杂数据分析任务中得到广泛应用（Liu等，2024d；Fu等，2024）。例如，在新闻网页分类（图1）中，一条新闻网页可由文本、图像和视频特征表征，并标注多个类别标签，如“Wukong”、“Sales”和“Steam”。MVML提供了一个有效的框架来学习所需的多标签分类器，以桥接异构特征及其对应标签，并对新网页做出正确预测。
+	
+	\begin{figure}[H]
+		\centering
+		\includegraphics[width=0.8\textwidth]{1.png}
+		\caption{新闻网页分类示例：一条新闻网页可由文本、图像和视频特征表征，并标注多个类别标签（如 Wukong、Sales、Steam）。}
+		\label{fig:example}
+	\end{figure}
+
+	从MVML数据中学习的关键在于如何高效整合异构特征，同时全面刻画所有相关标签。例如，Zhao等（2023）提出了一种名为LVSL的MVML方法，该方法通过学习不同视图的贡献权重并施加低秩约束的标签相关矩阵，来寻求跨视图相关性和多标签关系。Zhong等（2024）引入了一种基于非负矩阵分解的MVML方法GNAM，该方法学习不同视图的个体信息和公共信息，并利用动态标签相关矩阵提升识别性能。尽管这些MVML方法取得了有竞争力的性能提升，它们仍然面临两个主要挑战：（1）一方面，这些方法基于矩阵理论构建，仅关注捕捉每对视图之间的一阶或二阶关系，无法探索整个视图空间内的高阶相关性；（2）另一方面，它们将跨视图一致相关性的提取与多标签语义刻画分离开来，忽略了特征表示与语义表达之间的潜在交互，不可避免地导致次优结果。
+	
+	为解决上述问题，我们提出了一种新的基于拉普拉斯张量秩的张量化多视图多标签分类方法（TMvML），这是首次尝试利用张量化MVML分类器同时实现高阶特征相关性提取和多标签语义关系刻画。具体地，我们首先将多视图多标签映射矩阵重构为一个统一的MVML张量分类器，以刻画多维数据的结构。然后，我们旋转该张量分类器并引入低秩张量约束，通过沿第三维度（特征特定）比较每个正面切片的每一行（标签特定）和每一列（视图特定），来捕捉映射张量中嵌入的高阶信息。为了更好地刻画低秩张量结构，我们设计了一种新的张量秩近似，称为拉普拉斯张量秩（LTR），它保留较大的奇异值并丢弃较小的奇异值（去除噪声信息），从而获得准确的低秩张量表示。大量实验结果表明，我们提出的TMvML显著优于其他现有最先进方法。本文的主要贡献总结如下：
+	
+	\begin{itemize}
+		\item 我们提出了一种新的张量化MVML分类方法TMvML，这是首次尝试设计一个简洁的低秩MVML张量分类器，以同时挖掘跨视图特征相关性和刻画多标签语义关系。
+		\item 为了更好地刻画低秩张量结构，我们设计了一种新的张量秩近似，称为拉普拉斯张量秩（LTR），它保留较大的奇异值并丢弃较小的奇异值，从而获得准确的低秩张量表示。
+		\item 大量可比较的结果和详细的实验分析表明，我们提出的TMvML方法能够显著优于其他现有最先进方法。
+	\end{itemize}
+
+	\section{相关工作}
+	
+	\subsection{多标签学习（MLL）}
+	\text{[[87, 860, 473, 904], [498, 85, 884, 293]]}
+	MLL专注于从具有多个标签的数据中学习，其挑战在于如何完整刻画多标签语义关系（Liu等，2024a；Zhang和Zhang，2024）。现有研究主要采用不同策略来探索标签相关性以增强语义表达。例如，Xie和Huang（2022）提出了一种部分多标签学习方法PML-NI，通过具有低秩性质的迹范数来捕捉多标签分类器的线性相关性。Sun等（2022）提出了一种称为全局-局部标签相关性（GLC）的方法，引入标签系数矩阵来挖掘多个子空间上的全局标签结构，并利用标签流形正则项来捕捉局部标签相关性。Si等（2023）提出了一种高秩高阶方法HOMI，使用自表示保持标签矩阵的秩不变，并明确指示标签之间的高阶相关性。
+	
+	\subsection{多视图学习（MVL）}
+	MVL通过探索不同视图中隐藏的一致性和互补信息来处理具有多个异构视图特征的数据（Jiang等，2021；Zhang等，2024；Xu等，2024；2023a；b）。现有MVL方法根据是否探索多视图表示之间的高阶相关性，大致可分为两类，包括非张量方法和基于张量的方法。非张量方法采用矩阵级约束来探索单个视图内或每对视图之间的点对点关系。例如，Cao等（2015）使用希尔伯特-施密特独立性准则（HSIC）在成对亲和矩阵上多样化模型结构。Jiang等（2024）融合特征投影和相似图，同时选择特征并学习统一图。基于张量的方法则天生用于利用视图间的高阶相关性。Xie等（2018）通过最小化张量核范数（TNN）将低秩约束从矩阵级扩展到张量级，以捕捉高阶一致性。为进一步增强低秩张量的刻画能力，Ji和Feng（2025）引入了一种新的张量秩近似，称为增强张量秩（ETR），它在探索不同视图间高阶一致性方面更具噪声鲁棒性。
+	
+	\subsection{多视图多标签学习（MVML）}
+	MVML可以看作是MVL和MLL的集成，需要同时处理MVL和MLL的问题（Lu等，2023；Liu等，2024c；Wei等，2025）。例如，Tan等（2021）提出了一种MVML方法ICM2L，通过公共子空间捕捉共享模式，通过个体分类器捕捉视图特定特征，并引入标签相关矩阵来增强识别性能。Lyu等（2024）提出了一种标签驱动的视图特定融合方法，直接编码个体视图特征以构建统一的多标签分类器，并使用基于Transformer的语义感知标签图捕捉标签相关性。Liu等（2024b）提出了一种注意力引导的MVML方法，通过联合注意力产生的置信度对特征进行加权，并利用弱标签相关矩阵和图注意力网络指导分类。
+	
+	\section{提出的方法}
+	
+	\subsection{符号说明}
+	形式上，我们用粗体大写字母 \(\mathbf{X}\) 表示矩阵，粗体小写字母 \(\mathbf{x}\) 表示向量，花体字母表示张量 \(\mathcal{X}\in \mathbb{R}^{n_1\times n_2\times n_3}\)。对于三阶张量 \(\mathcal{X}\)，\(\mathcal{X}^k\) 表示第 \(k\) 个正面切片；\(\mathcal{X}(:,i,j)\)、\(\mathcal{X}(i,:,j)\) 和 \(\mathcal{X}(i,j,:)\) 分别表示模式-1、模式-2、模式-3 纤维；\(\mathcal{X}_f = \mathrm{fft}(\mathcal{X},[],3)\) 表示沿张量 \(\mathcal{X}\) 的第三维进行快速傅里叶变换（FFT）。给定一个 MVML 数据集 \(\mathcal{D} = \{(X^{v},Y)|1\leq v\leq V\}\)，每个 \(\mathbf{X}^{v} = [\mathbf{x}_{1}^{v},\mathbf{x}_{2}^{v},\ldots,\mathbf{x}_{n}^{v}]^{\top}\in\mathbb{R}^{n\times d_v}\) 表示 \(n\) 个实例在第 \(v\) 个视图下的特征向量，\(\mathbf{Y}\in\{0,1\}^{n\times q}\) 是标签矩阵。
+	
+	\subsection{问题表述}
+	本文提出了一种张量化 MVML 方法 TMvML，它构建了一个低秩 MVML 张量分类器，以同时提取全面的跨视图特征相关性并建模完整的多标签语义关系。为了更好地刻画低秩张量结构，我们开发了一种新的拉普拉斯张量秩（LTR），作为张量秩的更精确替代，能够全面挖掘多视图和多标签信息以提升模型性能。
+	
+	\subsubsection{MVML 张量分类器}
+	在传统多视图多标签学习任务中，标签矩阵 \(\mathbf{Y}\) 通常通过从特征空间 \(\mathbf{X}^v\) 到标签空间的线性映射 \(\mathbf{W}^v\) 来近似：
+	\[\min_{\mathbf{W}^v}\sum_{v = 1}^V\| \mathbf{Y} - \mathbf{X}^v\mathbf{W}^v\| _F^2 +\sum_{v = 1}^V\mathcal{R}(\mathbf{W}^v), \quad (1)\]
+	其中 \(\mathbf{W}^v = [\mathbf{w}_1^v,\mathbf{w}_2^v,\ldots,\mathbf{w}_{d_v}^v]^\top\) 是第 \(v\) 个视图的映射矩阵。标签共现性在多标签空间中广泛存在（Read等，2011），这导致特征映射矩阵 \(\mathbf{W}^v\) 具有线性依赖性。因此，研究者通常将 \(\mathcal{R}(\cdot)\) 设为低秩约束项以捕捉这一内在性质。
+	
+	然而，尽管式（1）可能探索了多标签语义关系，它仍然独立处理每个视图，忽略了不同视图间的特征相关性。为克服这一局限，我们不仅需要对每个 \(\mathbf{W}^v\) 施加低秩约束，还需要通过对所有视图施加低秩来进一步确保一致性原则。受张量能够刻画多维数据低秩结构的启发，我们将其融入式（1），得到张量化的 MVML 目标函数：
+	\[\begin{array}{rl} & {\min_{\mathbf{W}^v,\mathbf{E},\mathbf{A}^v,\mathbf{Z}^v}\sum_{v = 1}^V\| \mathbf{Y} - \mathbf{Z}^v\mathbf{W}^v\| _F^2 +\mathcal{T}(\mathcal{W}) + \| \mathbf{E}\|_{2,1}}\\ & {\qquad s.t.\forall v,\mathbf{X}^v = \mathbf{Z}^v\mathbf{A}^v +\mathbf{E}^v,\mathbf{A}^v (\mathbf{A}^v)^T = \mathbf{I},}\\ & {\qquad \mathcal{W} = \Phi (\mathbf{W}^1,\ldots ,\mathbf{W}^V),} \end{array} \quad (2)\]
+	其中第 \(v\) 个视图的低维表示矩阵 \(\mathbf{Z}^v\in \mathbb{R}^{n\times k}\) 和基矩阵 \(\mathbf{A}^v\in \mathbb{R}^{k\times d_v}\) 通过矩阵分解获得。\(\mathcal{T}(\cdot)\) 为张量秩或其近似。\(\mathbf{E}^v\in \mathbb{R}^{n\times d_v}\) 表示重构误差。\(\Phi(\cdot)\) 通过合并不同分类器 \(\mathbf{W}^v\in\mathbb{R}^{k\times q}\) 构建三阶张量分类器 \(\mathcal{W}\)，然后将其维度旋转为 \(q\times V\times k\)，如图2所示。
+	
+	\begin{figure}[H]
+		\centering
+		\includegraphics[width=0.7\textwidth]{2.png}
+		\caption{本文方法中旋转后的系数张量。将系数张量 $\mathcal{W}\in\mathbb{R}^{k\times q\times V}$ 旋转为 $\mathcal{W}\in\mathbb{R}^{q\times V\times k}$，使 $q\times V$ 平面作为正面切片，以探索视图与标签之间的交互。}
+		\label{fig:rotation}
+	\end{figure}
+\begin{table}[H]
+	\centering
+	\caption{五种张量秩函数的比较}
+	\label{tab:rank_compare}
+	\begin{tabular}{|c|c|c|c|c|}
+		\hline
+		\textbf{方法} & \textbf{惩罚函数 \(f(x)\)} & \textbf{参数} & \textbf{特点} & \textbf{适用场景} \\
+		\hline
+		真实秩 & \(f(x)=0\ (x=0)\); \(f(x)=1\ (x>0)\) & 无 & 理想但NP-hard & 仅作理论基准 \\
+		\hline
+		TNN & \(f(x)=x\) & 无 & 凸，求解快 & 基线模型、干净数据 \\
+		\hline
+		LTSpN & \(f(x)=\log(1+x^p)\) & \(p\in(0,1]\) & 非凸，中等逼近 & 中等噪声 \\
+		\hline
+		ETR & \(f(x)=\dfrac{e^{\delta^2}x}{\delta+x}\) & \(\delta>0\) & 非凸，有理分式 & 通用高性能 \\
+		\hline
+		LTR（本文） & \(f(x)=1-\exp\left(-\dfrac{e^\delta x}{\delta}\right)\) & \(0<\delta\le1\) & 非凸，拉普拉斯指数 & 高噪声，追求SOTA \\
+		\hline
+	\end{tabular}
+\end{table}
+	\textbf{注1（\(\Phi(\cdot)\) 的优势）：} 直接施加张量低秩约束仍不够有效。为了更好地在张量空间中同时建模标签级和视图级的低秩约束，我们对系数张量 \(\mathcal{W}\in\mathbb{R}^{k\times q\times V}\) 执行旋转操作，将其变换为 \(\mathcal{W}\in\mathbb{R}^{q\times V\times k}\)，如图2所示。该旋转将 \(q\times V\) 平面重新定位为正面切片，通过比较该平面的每一行（标签特定）和每一列（视图特定），使得能够探索不同视图和标签之间的交互。通过约束张量的所有正面切片，旋转后的张量提供了更深入的洞察，增强了对视图和标签高阶相关性的探索。
+	
+	\subsubsection{拉普拉斯张量秩}
+	为了更好地刻画低秩张量结构，我们设计了一种新的拉普拉斯张量秩（LTR），定义如下：
+	\begin{figure}[H]
+		\centering
+		\includegraphics[width=0.7\textwidth]{3.png}
+		\caption{不同方法随奇异值增大对真实秩函数的近似效果比较。LTR（拉普拉斯张量秩）对秩的近似最佳，尤其对于较大和接近零的奇异值。}
+		\label{fig:rank_compare}
+	\end{figure}
+	\textbf{定义 1.} 给定张量 \(\mathcal{W}\in \mathbb{R}^{n_1\times n_2\times n_3}\)，则拉普拉斯张量秩（LTR）定义为：
+	\[\begin{array}{rl} & {\| \mathcal{W}\|_{\mathrm{LTR}} = \frac{1}{n_3}\sum_{k = 1}^{n_3}\| \mathcal{W}_f^k\|_{\mathrm{LTR}}}\\ & {\qquad = \frac{1}{n_3}\sum_{k = 1}^{n_3}\sum_{i = 1}^{h}\left(1 - \exp \left(-\frac{e^{\delta}\mathcal{S}_f^k(i,\delta)}{\delta}\right)\right),} \end{array} \quad (3)\]
+	其中 \(0< \delta \leq 1\)，\(h = \min (n_1,n_2)\)，\(\mathcal{S}_f\) 由傅里叶域中 \(\mathcal{W}_f = \mathcal{U}_f\mathcal{S}_f\mathcal{V}_f^\top\) 的 t-SVD 分解得到。
+	
+	\textbf{注2（LTR 的优势）：} LTR 使用的近似函数为 \(f_{LTR}(x) = 1 - \exp \left(-\frac{e^{\delta}x}{\delta}\right)\)，其灵感来源于拉普拉斯函数（Lu等，2015）。该函数满足 \(f_{LTR}(0) = 0\)，与真实秩函数一致。我们将 LTR 与其他现有方法（即 TNN（Xie等，2018）、\(LTS_{p}N\)（Guo等，2022）和 ETR（Ji和Feng，2025））进行了比较。图3显示 LTR 对秩的近似效果最佳，尤其对于较大和接近零的奇异值。当 \(x \rightarrow +\infty\) 时，\(f_{LTR}(x) \rightarrow 1\)，这比 TNN、\(LTS_{p}N\) 和 ETR 更能替代真实秩函数。若 \(x \rightarrow 0\)，易于证明 \(f_{LTR}(x) \approx \frac{e^{\delta^2}x}{\delta + x} \gg \log (1 + x^{p}) \gg x\)，这意味着 LTR 对接近零的奇异值施加了更强的惩罚。这表明 \(\| \mathcal{W}\|_{LTR}\) 能够鲁棒地惩罚与噪声相关的小奇异值，同时保留有价值的大奇异值，并确保 \(\mathcal{W}\) 具有空间低秩结构以捕捉高阶纤维相关性。
+	
+	\subsubsection{TMvML 的最终目标函数}
+	通过整合式（2）和式（3），我们提出的 TMvML 可表述如下：
+	\[\begin{array}{rl} & {\min_{\mathcal{W},\mathbf{E},\mathbf{A}^v,\mathbf{Z}^v}\sum_{v = 1}^V\| \mathbf{S}(\mathbf{Y} - \mathbf{Z}^v\mathbf{W}^v)\| _F^2 +\alpha \| \mathbf{E}\|_{2,1} + \beta \| \mathcal{W}\|_{LTR}}\\ & {\qquad s.t.\forall v,\mathbf{X}^v = \mathbf{Z}^v\mathbf{A}^v +\mathbf{E}^v,\mathbf{A}^v (\mathbf{A}^v)^T = \mathbf{I},}\\ & {\qquad \mathcal{W} = \Phi (\mathbf{W}^1,\dots ,\mathbf{W}^V),\mathbf{E} = [\mathbf{E}^1,\dots ,\mathbf{E}^V],} \end{array} \quad (4)\]
+	其中 \(\alpha\) 和 \(\beta\) 是两个权衡参数。误差矩阵沿列方向垂直拼接，即 \(\mathbf{E} = [\mathbf{E}^1;\mathbf{E}^2 ;\dots ;\mathbf{E}^V ]\)，可以强制每个视图中 \(\mathbf{E}^v\) 的各列具有一致的幅度值（Liu等，2012）。为确保多视图表示对已知标签具有预测能力，我们设计了过滤矩阵 \(\mathbf{S} \in \mathbb{R}^{n \times n}\) 来选择已标注样本，若第 \(i\) 个样本有标签则 \(S_{ii} = 1\)，否则 \(S_{ii} = 0\)。
+	
+	\subsection{优化}
+	利用交替方向乘子法（ADMM）（Lin等，2011）的原理，我们引入一个可分变量 \(\mathcal{G}\)，将式（4）转化为无约束拉格朗日优化问题：
+	\[\begin{array}{rl} & {\mathcal{L}(\{\mathbf{W}^v\}_{v = 1}^V,\mathbf{E}^v,\{\mathbf{A}^v\}_{v = 1}^V,\mathcal{G},\{\mathbf{Z}^v\}_{v = 1}^V,\mathbf{B}^v,\mathcal{C})}\\ & {= \sum_{v = 1}^V\| \mathbf{S}(\mathbf{Y} - \mathbf{Z}^v\mathbf{W}^v)\| _F^2 +\alpha \| \mathbf{E}\|_{2,1} + \beta \| \mathcal{G}\|_{LTR}}\\ & {+\frac{\rho}{2}\| \mathcal{W} - \mathcal{G}\| _F^2 +\sum_{v = 1}^V\left(\langle \mathbf{B}^v,\mathbf{X}^v - \mathbf{Z}^v\mathbf{A}^v - \mathbf{E}^v\rangle\right.}\\ & {\left. + \frac{\mu}{2}\| \mathbf{X}^v - \mathbf{Z}^v\mathbf{A}^v - \mathbf{E}^v\| _F^2\right) + \langle \mathcal{C},\mathcal{W} - \mathcal{G}\rangle ,} \end{array} \quad (5)\]
+	其中张量 \(\mathcal{C}\) 和矩阵 \(\mathbf{B}^v\) 是两个拉格朗日乘子，\(\mu\) 和 \(\rho\) 是惩罚参数。随后，我们通过以下五个子问题求解式（5）中的变量。
+	
+	\(\mathbf{Z}^{v}\)-\textbf{子问题}：我们利用 \(\mathbf{S}\) 的对角特性，将已标注和未标注部分分开求解。对于已标注部分，固定其他变量，令式（5）对 \(\mathbf{Z}^v\) 的导数为零，可得：
+	\[\begin{array}{rl} & {2Y_{l}(\mathbf{W}^{v})^{\top} - 2Z_{l}^{v}\mathbf{W}^{v}(\mathbf{W}^{v})^{\top} + \mathbf{B}_{l}\mathbf{A}^{\top}}\\ & {+\mu (\mathbf{X}_{l}^{v}\mathbf{A}^{\top} - \mathbf{Z}_{l}^{v}\mathbf{A}\mathbf{A}^{\top} - \mathbf{E}_{l}^{v}\mathbf{A}^{\top}) = 0,} \end{array} \quad (6)\]
+	其中下标 \(l\) 和 \(u\) 分别表示对应于已标注和未标注数据的变量。我们得到 \(\mathbf{Z}_{l}^{v}\) 的更新规则为：
+	\[\mathbf{Z}_l^v = \frac{2Y_l(\mathbf{W}^v)^\top + \mathbf{B}_l\mathbf{A}^v + \mu\mathbf{X}_l^v\mathbf{A}^v - \mu\mathbf{E}_l^v\mathbf{A}^v}{2\mathbf{W}^v(\mathbf{W}^v)^\top + \mu\mathbf{I}}. \quad (7)\]
+	相应地，对于未标注部分，我们按如下方式更新 \(\mathbf{Z}_u^v\)：
+	\[\mathbf{Z}_u^v = \frac{\mathbf{B}_u\mathbf{A}^v + \mu\mathbf{X}_u^v\mathbf{A}^v - \mu\mathbf{E}_u^v\mathbf{A}^v}{\mu\mathbf{I}}. \quad (8)\]
+	获得 \(\mathbf{Z}_l^v\) 和 \(\mathbf{Z}_u^v\) 后，所有数据对应的公共表示 \(\mathbf{Z}^v\) 为 \(\mathbf{Z}^v = [\mathbf{Z}_l^v,\mathbf{Z}_u^v]\)。
+	
+	\(\mathbf{E}^{v}\)-\textbf{子问题}：固定其他变量，\(\mathbf{E}^v\) 的子问题可表示为
+	\[\min_{\mathbf{E}}\frac{\alpha}{\mu}\| \mathbf{E}\|_{2,1} + \frac{1}{2}\| \mathbf{E} - \hat{\mathbf{E}}\|_{F}^{2}, \quad (9)\]
+	其中 \(\hat{\mathbf{E}}\) 由矩阵 \(\mathbf{X}^v - \mathbf{Z}^v\mathbf{A}^v + \frac{1}{\mu}\mathbf{B}^v\) 沿列方向水平拼接而成。根据（Liu等，2019），可通过 \(\ell_{2,1}\) 最小化阈值算子获得其解：
+	\[\mathbf{E}_{i,i}^{v} = \left\{ \begin{array}{ll}\frac{|\hat{\mathbf{E}}_{i,i}|_{2} - \frac{\alpha}{\mu}}{\|\hat{\mathbf{E}}_{i,i}\|_{2}} \hat{\mathbf{E}}_{i,i}, & \| \hat{\mathbf{E}}_{i,i}\|_{2} > \frac{\alpha}{\mu} \\ 0 & \mathrm{otherwise.} \end{array} \right. \quad (10)\]
+	其中 \(\hat{\mathbf{E}}_{i,i}\) 表示 \(\hat{\mathbf{E}}\) 的第 \(i\) 列。
+	
+	\(\mathcal{G}\)-\textbf{子问题}：固定其他变量，\(\mathcal{G}\) 的子问题可表示为
+	\[\min_{\mathcal{G}}\beta \| \mathcal{G}\|_{LTR} + \frac{\rho}{2}\left\| \mathcal{G} - (\mathcal{W} + \frac{\mathcal{C}}{\rho})\right\| _F^2. \quad (11)\]
+	
+	\textbf{定理 3.1.} 设 \(\mathcal{A}\in \mathbb{R}^{n_1\times n_2\times n_3}\) 的 \(t\)-SVD 为 \(\mathcal{A} = \mathcal{U}*\mathcal{S}*\mathcal{V}^{T}\)，且 \(\gamma >0\)。拉普拉斯张量秩最小化问题可描述为：
+	\[\min_{\mathcal{G}}\gamma \| \mathcal{G}\|_{LTR} + \frac{1}{2}\| \mathcal{G} - \mathcal{A}\|_{F}^{2}. \quad (12)\]
+	则该问题的最优解 \(\mathcal{G}^*\) 为：
+	\[\mathcal{G}^{*} = \mathcal{U}*\mathrm{iff}(Prox_{f,\gamma}(\mathcal{S}_{f}),[],3)*\mathcal{V}^{\top}, \quad (13)\]
+	其中 \(\mathrm{iff}(Prox_{f,\gamma}(\mathcal{S}_f),[],3)\in \mathbb{R}^{n_1\times n_2\times n_3}\) 是一个 \(f\)-对角张量，且 \(Prox_{f,\gamma}(\mathcal{S}_f^k (i,i))\) 满足：
+	\[\arg \min_{x\geq 0}\frac{1}{2} (x - \mathcal{S}_f^k (i,i))^2 +\gamma f(x), \quad (14)\]
+	其中 \(f(x) = 1 - \exp \left(-\frac{e^{\delta}x}{\delta}\right)\)。
+	
+	\textbf{证明：} 在傅里叶域中，根据 FFT 的线性性质以及 \(\| \mathcal{G}\| _F^2 = \frac{1}{n_3}\| \mathcal{G}_f\| _F^2\)，目标函数 \(\frac{1}{2}\| \mathcal{G} - \mathcal{A}\| ^2 +\gamma \| \mathcal{G}\|_{LTR}\) 可重写为：
+	\[\begin{array}{l}{\frac{1}{2}\| \mathcal{G} - \mathcal{A}\| _F^2 +\gamma \| \mathcal{G}\|_{LTR}}\\ {= \frac{1}{2n_3}\| \mathcal{G}_f - \mathcal{A}_f\| _F^2 +\frac{\gamma}{n_3}\sum_{k = 1}^{n_3}\| \mathcal{G}_f^k\|_{LTR}}\\ {= \frac{1}{n_3}\sum_{k = 1}^{n_3}\left(\frac{1}{2}\| \mathcal{G}_f^k - \mathcal{A}_f^k\| _F^2 +\gamma \| \mathcal{G}_f^k\|_{LTR}\right).} \end{array} \quad (15)\]
+	因此，原始张量优化问题可分解为 \(n_3\) 个独立的矩阵优化问题：
+	\[\arg \min_{\mathcal{G}_f^k}\frac{1}{2}\| \mathcal{G}_f^k - \mathcal{A}_f^k\| _F^2 +\gamma \| \mathcal{G}_f^k\|_{LTR}. \quad (16)\]
+	这里 \(1\leq k\leq n_3\)，\(\mathcal{A}^k\) 的 SVD 为 \(\mathcal{U}_f^k \mathcal{S}_f^k (\mathcal{V}_f^k)^H\)。由于酉变换不改变奇异值，作用于奇异值的 LTR 函数显然是酉不变函数。根据（Kang等，2015），式（16）的最优解为：
+	\[\mathcal{G}_f^{*k} = \mathcal{U}_f^k Prox_{f,\gamma}(\mathcal{S}_f^k)(\mathcal{V}_f^k)^H, \quad (17)\]
+	其中 \(Prox_{f,\gamma}(\mathcal{S}_f^k (i,i)) = \arg \min_{x\geq 0}\frac{1}{2} (x - \mathcal{S}_f^k (i,i))^2 +\gamma f(x)\)，且 \(f(x) = 1 - \exp \left(-\frac{e^{\delta}x}{\delta}\right)\)。
+	
+	由于式（14）是凹函数与凸函数的组合，我们可以利用 DC 规划（Tao和An，1997）推导出其闭式解：
+	\[\tau^{iter + 1} = \left(\mathcal{S}_f^k (i,i) - \frac{\beta\cdot\partial f(\tau^{iter})}{\rho}\right)_+, \quad (18)\]
+	其中 \(\tau = Prox_{f,\gamma}(\mathcal{S}_f^k (i,i))\)，iter 为迭代次数。
+	
+	\(\mathbf{W}^{v}\)-\textbf{子问题}：固定其他变量，令式（5）对 \(\mathbf{W}^{v}\) 的导数为零，可得：
+	\[\begin{array}{r}\mathbf{W}^{v} = (2(\mathbf{Z}^{v})^{\top}\mathbf{S}^{\top}\mathbf{S}\mathbf{Z}^{v} + \rho \mathbf{I})^{-1}(-\mathbf{C}^{v}\\ +2(\mathbf{Z}^{v})^{\top}\mathbf{S}^{\top}\mathbf{S}\mathbf{Y} + \rho \mathbf{G}^{v}). \end{array} \quad (19)\]
+	
+	\(\mathbf{A}^{v}\)-\textbf{子问题}：固定其他变量，\(\mathbf{A}^{v}\) 的子问题可表示为：
+	\[\mathbf{A}^{v*} = \underset {\mathbf{A}^{v}(\mathbf{A}^{v})^{\top} = \mathbf{I}}{\arg \min}\mathrm{Tr}((\mathbf{A}^{v})^{\top}\mathbf{M}^{v}), \quad (20)\]
+	其中 \(\mathbf{M}^{v} = (\mathbf{Z}^{v})^{\top}(\mu \mathbf{X}^{v} + \mathbf{B}^{v} - \mu \mathbf{E}^{v})\)。\(\mathbf{A}^{v}\) 的最优解为 \(\mathbf{U}^{v}(\mathbf{V}^{v})^{\top}\)，其中 \(\mathbf{U}^{v}\) 和 \(\mathbf{V}^{v}\) 分别为 \(\mathbf{M}^{v}\) 的左、右奇异矩阵。最后，拉格朗日乘子和惩罚参数按如下方式更新：
+	\[\left\{ \begin{array}{ll}\mathbf{B}^{v} = \mathbf{B}^{v} + \mu (\mathbf{X}^{v} - \mathbf{Z}^{v}\mathbf{A}^{v} - \mathbf{E}^{v}),\\ \mathcal{C} = \mathcal{C} + \rho (\mathcal{W} - \mathcal{G}),\\ \mu = \eta_{\mu}\mu ,\rho = \eta_{\rho}\rho , \end{array} \right. \quad (21)\]
+	其中 \(\eta_{\mu},\eta_{\rho} > 1\) 用于加速收敛。
+	
+	在整个模型训练过程中，我们首先初始化所需变量，然后重复上述步骤直至算法收敛或达到最大迭代次数。最终，根据 \(\hat{\mathbf{Y}} = \frac{1}{V}\sum_{v = 1}^{V}\mathbf{Z}_u^v \mathbf{W}^v\) 对未见实例进行预测。算法 1 总结了所提出的 TMvML 方法的完整流程。
+	
+	\begin{algorithm}[H]
+		\caption{TMvML 的训练过程}
+		\label{alg:tmvml}
+		\textbf{输入:} 多视图训练数据 $\{\mathbf{X}^v\}_{v=1}^V$，标签矩阵 $\mathbf{Y}$，权衡参数 $\alpha$ 和 $\beta$，最大迭代次数 $t$，收敛阈值 $\varepsilon$。\\
+		\begin{algorithmic}[1]
+			\State 初始化 $\mathbf{W}^v,\mathbf{E}^v,\mathbf{A}^v,\mathbf{Z}^v,\mathbf{B}^v,\mathcal{G},\mathcal{C},\mu$ 和 $\rho$；
+			\State 根据式(4)计算初始损失 $\mathcal{L}_0$；
+			\For{$i = 1$ \textbf{to} $t$}
+			\For{$v = 1$ \textbf{to} $V$}
+			\State 根据式(7)和式(8)更新 $\mathbf{Z}^v$；
+			\State 根据式(10)更新 $\mathbf{E}^v$；
+			\State 根据式(19)更新 $\mathbf{W}^v$；
+			\State 根据式(20)更新 $\mathbf{A}^v$；
+			\State 根据式(21)更新 $\mathbf{B}^v$；
+			\EndFor
+			\State 根据式(18)更新 $\mathcal{G}$；
+			\State 根据式(21)更新 $\mathcal{C},\mu,\rho$；
+			\State 根据式(4)计算当前损失 $\mathcal{L}_i$；
+			\If{$|\mathcal{L}_i - \mathcal{L}_{i-1}| \leq \varepsilon$}
+			\State \textbf{break}；
+			\EndIf
+			\EndFor
+			\State 对未见样本进行预测：$\hat{\mathbf{Y}} = \frac{1}{V}\sum_{v=1}^{V}\mathbf{Z}_u^v \mathbf{W}^v$；
+		\end{algorithmic}
+		\textbf{输出:} 预测标签矩阵 $\hat{\mathbf{Y}}$
+	\end{algorithm}
+	
+	\subsection{计算复杂度分析}
+	TMvML 的计算复杂度主要由第 3.3 节中五个子问题的求解决定，其中 \(\{Z^{v}, E^{v}, \mathcal{G}, A^{v}, W^{v}\}\) 的时间复杂度分别为 \(\mathcal{O}(nk^{2} + nkd + nqk)\)、\(\mathcal{O}(nd)\)、\(\mathcal{O}(dqV \log (Vd) + qV^{2}d)\)、\(\mathcal{O}(nk^{2} + nkq)\)、\(\mathcal{O}(k^{2}(d)^{2})\)，其中 \(d\) 为多视图数据的最大维度。在我们的实验中，由于 \(n \gg q\)，\(n \gg k\)，\(n \gg d_{\max}\)，TMvML 的总计算复杂度为 \(\mathcal{O}(tnk^{2})\)，其中 \(t\) 为迭代次数，在所有数据集上通常不超过 50。
+	
+	\section{实验}
+	
+	\subsection{实验设置}
+	
+	为验证 TMvML 的有效性，我们在六个广泛使用的 MVML 数据集上进行了深入的实验分析，包括 Emotions、Yeast、Corel5k、Plant、Human 和 Espgame，这些数据集可从 Mulan 网站下载：\url{http://mulan.sourceforge.net/datasets-mlc.html}。表 1 总结了这些数据集的详细特征。
+	
+	\begin{table}[H]
+		\centering
+		\caption{所采用数据集的统计特征：样本数 $(n)$、视图数 $(v)$、类别数 $(q)$ 以及所有视图的最大/最小维度 $(d_{\max}, d_{\min})$}
+		\begin{tabular}{c|c|c|c|c|c}
+			\hline
+			数据集 & $n$ & $v$ & $q$ & $d_{\max}$ & $d_{\min}$ \\
+			\hline
+			Emotions & 593 & 2 & 6 & 64 & 8 \\
+			Plant & 978 & 2 & 12 & 400 & 40 \\
+			Yeast & 2417 & 2 & 14 & 79 & 24 \\
+			Human & 3106 & 2 & 14 & 400 & 40 \\
+			Corel5k & 4999 & 2 & 60 & 4096 & 100 \\
+			Espgame & 20770 & 2 & 68 & 4096 & 100 \\
+			\hline
+		\end{tabular}
+	\end{table}
+	
+	在对比研究中，我们采用了六种最先进的 MVML 方法，包括 LrMMC（Liu等，2015）、SIMM（Wu等，2019）、FIMAN（Wu等，2020）、ICM2L（Tan等，2021）、ML-BVAE（Fu等，2024）和 IMvMLC（Wen等，2024），并按各自文献中的推荐配置其参数。
+	
+	此外，我们采用多标签学习中五种广泛使用的评价指标来衡量算法性能，包括平均精度（AP）、汉明损失（HL）、单错误（OE）、排序损失（RL）和覆盖率（COV），这些指标的正式定义可在（Gibaja和Ventura，2015）中找到。对于每个数据集，我们随机选择 70\% 的数据用于训练，10\% 用于验证，20\% 用于测试。
+	
+	\subsection{实验结果}
+	
+	为确保比较的可靠性，我们对每种算法运行五次，并记录平均指标结果和标准差，如表 2 所示，最佳性能以粗体标出。从 180 次比较（6 个数据集 × 6 种比较方法 × 5 个指标）中，我们可以观察到：
+	
+	在六个数据集中，TMvML 在 Emotions、Yeast、Plant 和 Human 数据集上优于所有比较方法。在 Espgame 和 Corel5k 数据集上，TMvML 也分别在 86.67\% 和 96.67\% 的情况下优于其他方法。在五个评价指标中，TMvML 在所有情况下均在平均精度、单错误和覆盖率指标上取得最佳性能。在排序损失和汉明损失指标上，它也分别在 94.44\% 和 91.67\% 的情况下优于其他方法。与非张量方法（如 ICM2L）相比，TMvML 在所有数据集上都表现显著优越，这归功于其采用的张量架构能够利用低秩张量属性捕捉跨视图和标签的高阶相关性。与采用独立组件挖掘视图和标签关系的方法相比，TMvML 在所有数据集上均表现出优异的性能。我们将此成功归因于所设计的张量分类器，它可以同时挖掘跨视图高阶相关性和刻画多标签语义关系。
+	
+	为全面评估 TMvML 的优越性，我们采用 Friedman 检验（Demsar，2006）作为统计检验，以判断多种算法是否具有相同的性能。表 3 显示了每个评价指标的 Friedman 统计量 \(\tau_{F}\) 值及临界值。根据表 3，所有评价指标在 0.05 显著性水平下均拒绝了“所有算法性能相同”的原假设。因此，我们选择后验 检验（Demsar，2006）来进一步说明这些方法之间的差异。图 4 展示了每个评价指标的 CD 图，其中每种算法的平均秩沿坐标轴标注。根据图 4，可以清晰地观察到，我们提出的 TMvML 在所有评价指标中均一致排名第一。
+	\begin{table}[H]
+		\centering
+		\footnotesize
+		\setlength{\tabcolsep}{4pt} 
+		\caption{实验结果（平均值 $\pm$ 标准差）。$\uparrow$ 表示越高越好；$\downarrow$ 表示越低越好。}
+		\label{tab:results}
+		\begin{tabular}{c|c|c|c|c|c|c|c|c}
+			\hline
+			数据集 & 指标 & LrMMC & SIMM & FIMAN & ML-BVAE & IMvMLC & ICM2L & TMvML \\
+			\hline
+			\multirow{5}{*}{Emotions} & AP $\uparrow$ & $0.763\pm0.020$ & $0.634\pm0.043$ & $0.806\pm0.027$ & $0.572\pm0.022$ & $0.782\pm0.021$ & $0.567\pm0.004$ & $\mathbf{0.811\pm0.020}$ \\
+			& HL $\downarrow$ & $0.216\pm0.011$ & $0.307\pm0.004$ & $0.231\pm0.013$ & $0.317\pm0.012$ & $0.330\pm0.021$ & $0.342\pm0.007$ & $\mathbf{0.210\pm0.016}$ \\
+			& OE $\downarrow$ & $0.338\pm0.032$ & $0.501\pm0.092$ & $0.258\pm0.042$ & $0.568\pm0.029$ & $0.303\pm0.032$ & $0.578\pm0.016$ & $\mathbf{0.248\pm0.041}$ \\
+			& RL $\downarrow$ & $0.161\pm0.016$ & $0.344\pm0.047$ & $0.161\pm0.026$ & $0.423\pm0.035$ & $0.183\pm0.019$ & $0.432\pm0.004$ & $\mathbf{0.160\pm0.016}$ \\
+			& COV $\downarrow$ & $2.198\pm0.094$ & $0.457\pm0.051$ & $7.796\pm0.189$ & $3.163\pm0.242$ & $1.873\pm0.037$ & $3.091\pm0.027$ & $\mathbf{0.300\pm0.070}$ \\
+			\hline
+			\multirow{5}{*}{Yeast} & AP $\uparrow$ & $0.610\pm0.013$ & $0.712\pm0.014$ & $0.740\pm0.007$ & $0.712\pm0.007$ & $0.738\pm0.006$ & $0.695\pm0.001$ & $\mathbf{0.771\pm0.008}$ \\
+			& HL $\downarrow$ & $0.255\pm0.020$ & $0.241\pm0.011$ & $0.216\pm0.004$ & $0.232\pm0.004$ & $0.313\pm0.007$ & $0.231\pm0.001$ & $\mathbf{0.208\pm0.005}$ \\
+			& OE $\downarrow$ & $0.309\pm0.028$ & $0.253\pm0.021$ & $0.257\pm0.013$ & $0.253\pm0.012$ & $0.248\pm0.009$ & $0.264\pm0.001$ & $\mathbf{0.215\pm0.007}$ \\
+			& RL $\downarrow$ & $0.275\pm0.011$ & $0.218\pm0.018$ & $0.187\pm0.005$ & $0.204\pm0.007$ & $0.180\pm0.005$ & $0.213\pm0.001$ & $\mathbf{0.167\pm0.007}$ \\
+			& COV $\downarrow$ & $10.32\pm0.195$ & $7.368\pm0.293$ & $6.673\pm0.074$ & $6.706\pm0.094$ & $6.538\pm0.094$ & $6.687\pm0.031$ & $\mathbf{0.470\pm0.002}$ \\
+			\hline
+			\multirow{5}{*}{Corel5k} & AP $\uparrow$ & $0.215\pm0.010$ & $0.292\pm0.004$ & $0.430\pm0.007$ & $0.286\pm0.000$ & $0.333\pm0.008$ & $0.210\pm0.000$ & $\mathbf{0.440\pm0.008}$ \\
+			& HL $\downarrow$ & $0.013\pm0.000$ & $0.013\pm0.018$ & $0.018\pm0.000$ & $0.013\pm0.000$ & $0.158\pm0.008$ & $0.020\pm0.000$ & $\mathbf{0.013\pm0.000}$ \\
+			& OE $\downarrow$ & $0.776\pm0.015$ & $0.614\pm0.012$ & $0.489\pm0.017$ & $0.626\pm0.008$ & $0.613\pm0.019$ & $0.797\pm0.000$ & $\mathbf{0.476\pm0.013}$ \\
+			& RL $\downarrow$ & $0.173\pm0.004$ & $0.160\pm0.005$ & $0.085\pm0.000$ & $0.188\pm0.008$ & $0.114\pm0.003$ & $0.174\pm0.001$ & $\mathbf{0.108\pm0.003}$ \\
+			& COV $\downarrow$ & $96.72\pm1.300$ & $95.99\pm3.146$ & $53.94\pm0.790$ & $108.7\pm4.792$ & $70.80\pm2.256$ & $98.383\pm0.283$ & $\mathbf{0.266\pm0.006}$ \\
+			\hline
+			\multirow{5}{*}{Plant} & AP $\uparrow$ & $0.464\pm0.016$ & $0.369\pm0.029$ & $0.492\pm0.030$ & $0.505\pm0.020$ & $0.544\pm0.017$ & $0.587\pm0.047$ & $\mathbf{0.608\pm0.007}$ \\
+			& HL $\downarrow$ & $0.115\pm0.002$ & $0.090\pm0.001$ & $0.238\pm0.011$ & $0.090\pm0.001$ & $0.202\pm0.038$ & $0.920\pm0.006$ & $\mathbf{0.087\pm0.004}$ \\
+			& OE $\downarrow$ & $0.668\pm0.018$ & $0.809\pm0.037$ & $0.696\pm0.031$ & $0.705\pm0.032$ & $0.652\pm0.027$ & $0.637\pm0.064$ & $\mathbf{0.570\pm0.006}$ \\
+			& RL $\downarrow$ & $0.371\pm0.014$ & $0.378\pm0.025$ & $0.277\pm0.028$ & $0.238\pm0.012$ & $0.210\pm0.015$ & $0.853\pm0.027$ & $\mathbf{0.168\pm0.015}$ \\
+			& COV $\downarrow$ & $4.256\pm0.147$ & $4.325\pm0.270$ & $3.216\pm0.350$ & $2.749\pm0.141$ & $2.461\pm0.171$ & $1.715\pm0.317$ & $\mathbf{0.169\pm0.013}$ \\
+			\hline
+			\multirow{5}{*}{Espgame} & AP $\uparrow$ & $0.170\pm0.003$ & $0.304\pm0.002$ & $0.284\pm0.002$ & $0.257\pm0.001$ & $0.273\pm0.001$ & $0.226\pm0.000$ & $\mathbf{0.306\pm0.001}$ \\
+			& HL $\downarrow$ & $0.028\pm0.000$ & $0.017\pm0.000$ & $0.028\pm0.000$ & $0.017\pm0.000$ & $1.021\pm0.002$ & $0.027\pm0.000$ & $\mathbf{0.026\pm0.000}$ \\
+			& OE $\downarrow$ & $0.992\pm0.001$ & $0.536\pm0.004$ & $0.628\pm0.004$ & $0.615\pm0.010$ & $0.615\pm0.013$ & $0.692\pm0.000$ & $\mathbf{0.506\pm0.002}$ \\
+			& RL $\downarrow$ & $0.410\pm0.003$ & $0.164\pm0.003$ & $0.154\pm0.002$ & $0.211\pm0.002$ & $0.141\pm0.000$ & $0.207\pm0.000$ & $\mathbf{0.141\pm0.002}$ \\
+			& COV $\downarrow$ & $210.9\pm1.020$ & $110.1\pm1.260$ & $102.8\pm1.183$ & $136.5\pm1.681$ & $92.21\pm0.113$ & $143.124\pm0.012$ & $\mathbf{0.409\pm0.008}$ \\
+			\hline
+			\multirow{5}{*}{Human} & AP $\uparrow$ & $0.480\pm0.006$ & $0.495\pm0.042$ & $0.583\pm0.015$ & $0.536\pm0.010$ & $0.600\pm0.010$ & $0.603\pm0.034$ & $\mathbf{0.631\pm0.010}$ \\
+			& HL $\downarrow$ & $0.096\pm0.002$ & $0.085\pm0.001$ & $0.151\pm0.002$ & $0.085\pm0.001$ & $0.112\pm0.006$ & $0.920\pm0.002$ & $\mathbf{0.083\pm0.003}$ \\
+			& OE $\downarrow$ & $0.673\pm0.009$ & $0.663\pm0.034$ & $0.585\pm0.020$ & $0.659\pm0.014$ & $0.578\pm0.015$ & $0.595\pm0.054$ & $\mathbf{0.542\pm0.016}$ \\
+			& RL $\downarrow$ & $0.358\pm0.006$ & $0.261\pm0.046$ & $0.186\pm0.011$ & $0.181\pm0.008$ & $0.149\pm0.007$ & $0.879\pm0.016$ & $\mathbf{0.136\pm0.004}$ \\
+			& COV $\downarrow$ & $5.281\pm0.072$ & $3.797\pm0.640$ & $2.817\pm0.095$ & $2.666\pm0.112$ & $2.271\pm0.099$ & $1.832\pm0.211$ & $\mathbf{0.150\pm0.003}$ \\
+			\hline
+		\end{tabular}
+	\end{table}
+
+	\begin{table}[H]
+		\centering
+		\caption{各评价指标的 Friedman 统计量 \(\tau_{F}\)}
+		\begin{tabular}{c|c|c}
+			\hline
+			评价指标 & \(\tau_{F}\) & 临界值（\(\alpha=0.05\)） \\
+			\hline
+			平均精度（AP） & 8.696 & \\
+			汉明损失（HL） & 4.805 & 2.421 \\
+			单错误（OE） & 7.714 & \\
+			排序损失（RL） & 13.129 & \\
+			覆盖率（COV） & 7.600 & \\
+			\hline
+			\multicolumn{3}{c}{方法数：7，数据集数：6} \\
+		\end{tabular}
+	\end{table}
+	
+	\begin{figure}[H]
+		\centering
+		\includegraphics[width=\textwidth]{4.png}
+		\caption{在 Bonferroni-Dunn 检验下，我们提出的 TMvML 方法与所有其他比较算法在五个评价指标上的实验比较（CD = 3.213，显著性水平 0.05）。}
+		\label{fig:cd}
+	\end{figure}
+	
+	\section{进一步分析}
+	
+	\subsection{消融研究}
+	
+	为评估我们提出的拉普拉斯张量秩（LTR）的贡献，我们进行了额外的消融实验。具体地，我们将所提出的 TMvML 与两个变体进行比较，其中式（4）中的 LTR 分别替换为最先进的增强张量秩（ETR）（Ji和Feng，2025）和传统的张量核范数（TNN）（Xie等，2018），分别记为 TMvML-ETR 和 TMvML-TNN。如图 5 所示，当参数 \(\delta\) 在搜索范围 \(\{10^{-4},\dots,1\}\) 内变化时，我们的 TMvML 方法在大多数情况下始终优于 TMvML-ETR 和 TMvML-TNN，并在最优设置下取得最佳分类性能。这一现象归因于这些方法处理奇异值的不同方式。LTR 和 ETR 对个体奇异值施加不同的惩罚，而 TNN 则统一缩放所有奇异值，因此忽略了张量数据中大小奇异值之间的差异化信息。值得注意的是，与 ETR 相比，LTR 将较大的奇异值保持为 1，从而有效刻画了低秩张量结构。此外，由于参数 \(\delta\) 以不同方式影响不同约束，TMvML-ETR 在少数情况下可能优于 TMvML。
+	
+	\begin{table}[H]
+		\centering
+		\caption{TMvML 与 TMvML-TNN 的性能对比}
+		\label{tab:ablation_ltr}
+		\begin{tabular}{c|c|c|c|c|c|c|c}
+			\hline
+			& 指标 & Emotions & Yeast & Corel5k & Plant & Espgame & Human \\
+			\hline
+			\multirow{2}{*}{TMvML} & AP & 0.811 & 0.771 & 0.440 & 0.608 & 0.306 & 0.631 \\
+			& COV & 0.300 & 0.460 & 0.266 & 0.169 & 0.409 & 0.150 \\
+			\hline
+			\multirow{2}{*}{TMvML-TNN} & AP & 0.738 & 0.747 & 0.382 & 0.601 & 0.270 & 0.621 \\
+			& COV & 0.344 & 0.467 & 0.279 & 0.171 & 0.452 & 0.162 \\
+			\hline
+		\end{tabular}
+	\end{table}
+
+	\begin{table}[H]
+		\centering
+		\caption{TMvML 与 TMvML-NoRot 的性能对比}
+		\label{tab:ablation_rot}
+		\begin{tabular}{c|c|c|c|c|c|c|c}
+			\hline
+			& 指标 & Emotions & Yeast & Corel5k & Plant & Espgame & Human \\
+			\hline
+			\multirow{2}{*}{TMvML} & AP & 0.811 & 0.771 & 0.440 & 0.608 & 0.306 & 0.631 \\
+			& COV & 0.300 & 0.470 & 0.266 & 0.169 & 0.409 & 0.150 \\
+			\hline
+			\multirow{2}{*}{TMvML-NoRot} & AP & 0.628 & 0.733 & 0.231 & 0.511 & 0.191 & 0.532 \\
+			& COV & 0.473 & 0.485 & 0.350 & 0.210 & 0.498 & 0.185 \\
+			\hline
+		\end{tabular}
+	\end{table}
+
+	此外，我们进一步分析了参数 \(\delta\) 对分类结果的影响。如图 5 所示，我们可以观察到 \(\delta\) 具有显著影响。Emotions 数据集的最佳分类结果在 \(\delta = 10^{-4}\) 时取得，而 Corel5k 在 \(\delta = 10^{-1}\) 时达到峰值。造成这一现象的主要原因是，由于 \(\delta\) 决定了奇异值惩罚的强度，而不同数据集的奇异值分布各不相同，因此每个数据集需要适当的参数来为学得的低秩表示张量提供更好的判别能力。
+	
+	\begin{figure}[H]
+		\centering
+		\includegraphics[width=0.8\textwidth]{5.png}
+		\caption{TMvML 和 TMvML-ETR 在 Emotions 和 Corel5k 数据集上随 \(\delta\) 变化的平均精度。}
+		\label{fig:delta}
+	\end{figure}
+	
+	\subsection{参数敏感性}
+	
+	我们研究了我们提出的 TMvML 对其两个关键超参数 \(\alpha\) 和 \(\beta\) 的敏感性分析。我们将 \(\alpha\) 的值在集合 \(\{10^{-1}, 10^{0}, \ldots, 10^{5}\}\) 中变化，\(\beta\) 在集合 \(\{10^{-5}, 10^{-4}, \ldots, 10^{0}\}\) 中变化。根据图 6，当超参数 \(\alpha\) 在 \(10^{2}\) 到 \(10^{5}\) 附近，超参数 \(\beta\) 在 \(10^{-5}\) 到 \(10^{0}\) 附近时，TMvML 的性能稳定。这一现象表明，我们提出的 TMvML 在较宽参数范围内性能稳定，这也从实验上证明了其效率和鲁棒性。
+	
+	\begin{figure}[H]
+		\centering
+		\includegraphics[width=0.8\textwidth]{6.png}
+		\caption{TMvML 在不同 \(\alpha\) 和 \(\beta\) 配置下在 Yeast 和 Corel5k 数据集上的参数敏感性分析。}
+		\label{fig:sensitivity}
+	\end{figure}
+	
+	\subsection{收敛性分析}
+	
+	我们进一步分析了所提出的 TMvML 的收敛性。图 7 显示了 TMvML 方法在 Emotions 和 Corel5k 数据集上的收敛曲线。根据图 7，目标函数值在迭代初期急剧下降，并随着迭代次数的增加逐渐趋于稳定。在其他数据集上也观察到类似的收敛结果，这从实验上验证了 TMvML 的收敛性。
+	
+	\begin{figure}[H]
+		\centering
+		\includegraphics[width=0.8\textwidth]{7.png}
+		\caption{TMvML 在 Emotions 和 Corel5k 数据集上的收敛性分析。}
+		\label{fig:convergence}
+	\end{figure}
+
+	
+	\section{结论}
+	
+	本文提出了一种基于拉普拉斯张量秩的张量化多视图多标签分类方法（TMvML），这是首次尝试利用张量化的低秩MVML分类器同时实现高阶特征相关性提取和多标签语义相关性刻画。为了更好地刻画张量低秩结构，我们设计了一种新的拉普拉斯张量秩（LTR），它作为张量秩的更紧替代，能够有效捕捉高阶纤维相关性。大量实验结果表明，我们提出的TMvML显著优于其他现有最先进方法。
+	
+	\section*{影响声明}
+	
+	本文所呈现的工作旨在推动机器学习领域的发展。我们的工作可能产生许多潜在的社会影响，但我们认为此处无需特别强调其中任何一项。
+	
+	\section*{致谢}
+	
+	本工作得到了国家自然科学基金（No. 62306020）、北京市科学技术协会青年人才托举工程（No. BYESS2024199）、北京市自然科学基金（No. L244009）、北京工业大学国家级大学生创新创业训练计划（No. GJDC2025-01-32）、国家社会科学基金重大项目（No. 22\&ZD147）以及国家重点研发计划（No. 2023YFB3107100）的支持。
+	
+\end{document}

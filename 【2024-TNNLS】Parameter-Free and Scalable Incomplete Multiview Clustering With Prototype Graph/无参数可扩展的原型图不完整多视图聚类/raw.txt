@@ -1,0 +1,835 @@
+
+========== PAGE 1 ==========
+300 IEEETRANSACTIONSONNEURALNETWORKSANDLEARNINGSYSTEMS,VOL.35,NO.1,JANUARY2024
+Parameter-Free and Scalable Incomplete Multiview
+Clustering With Prototype Graph
+Miaomiao Li , Siwei Wang , Xinwang Liu , Senior Member, IEEE, and Suyuan Liu
+Abstract—Multiview clustering (MVC) seamlessly combines d
+i
+D(cid:2)imension for the ith view.
+homogeneous information and allocates data samples into dif- d v d .
+ferent communities, which has shown significant effectiveness X(i) ∈Rdi ×n Da i t = a 1 m i atrix for the ith view.
+for unsupervised tasks in recent years. However, some views of
+samples may be incomplete due to unfinished data collection
+G(i) ∈Rn×ni Missing index for ith view.
+or storage failure in reality, which refers to the so-called W(i) ∈Rdi ×k Projection matrix for the ith view.
+incomplete multiview clustering (IMVC). Despite many IMVC C∈Rk×k Prototype representation matrix.
+pioneer frameworks have been introduced, the majority of Z∈Rk×n Prototype graph.
+their approaches are limited by the cubic time complexity
+and quadratic space complexity which heavily prevent them
+from being employed in large-scale IMVC tasks. Moreover, the
+massively introduced hyper-parameters in existing methods are
+I. INTRODUCTION
+notpracticalinrealapplications.Inspiredbyrecentunsupervised
+multiviewprototypeprogress,weproposeanovelparameter-free MULTI-VIEW clustering (MVC) optimally fuses multi-
+and scalable incomplete multiview clustering framework with
+plesourceinformationintocomprehensivedescriptions
+the prototype graph termed PSIMVC-PG to solve the afore-
+and allocates instances with high similarities into the same
+mentioned issues. Different from existing full pair-wise graph
+studying,weconstructanincompleteprototypegraphtoflexibly clusters [1]–[19]. During the past few years, plenty of MVC
+capturetherelationsbetweenexistinginstancesanddiscriminate approaches have been proposed in data mining and machine
+prototypes. Moreover, PSIMVC-PG can directly obtain the pro- learning communities which can be roughly summarized into
+totypegraphwithoutpre-processofsearchinghyper-parameters.
+thefollowingfouraspects:co-trainingstrategy,multiplekernel
+We conduct massive experiments on various incomplete multi-
+clustering(MKC),NMFandgraphclustering.Theco-training
+view tasks, and the performances show clear advantages over
+existing methods. The code of PSIMVC-PG can be publicly approaches iteratively obtain diverse clustering results for
+downloaded at https://github.com/wangsiwei2010/PSIMVC-PG. each view which guide for other views [20]. In this way,
+the final clustering result can reach a maximum agreement
+Index Terms—Incomplete multiview learning, multiple graph
+clustering, prototype graph clustering. among multiple views. Following the widely-appliedmultiple
+kernellearningframework,MKCmethodsoptimizethekernel
+coefficientsfromagroupofgivenkernelmatricesandperform
+NOMENCLATURE
+kernelk-meansontheoptimalkernel[9],[10],[14],[21]–[25].
+Notation Meaning
+Besides, NMF introducesmatrix factorizationtechnologyinto
+IMVC Incomplete multiview clustering.
+MVCwhichseekstheconsensuslatentlow-dimensionalspace
+NMF Non-negative matrix factorization.
+and multiview graph clustering approaches construct graph
+n Number of instances.
+structure to represent pair-wise similarities for multisource
+n Number of existing instances on ith view.
+i
+v Number of views. data [25]–[35]. Khan and Maji [36] proposes to approximate
+multiple noise-free similarity graphs and integrate them into
+k Number of clusters/prototypes.
+β ∈Rv×1 View coefficient vector. the optimal graph. Wang et al. [37] unifies individual graph
+enhancement,graphfusion,andpost-clusteringintothewhole
+Manuscript received 3 December 2021; revised 8 April 2022; accepted procedure and directly outputs the clustering labels. In [38],
+28 April 2022. Date of publication 18 May 2022; date of current version amultimanifoldoptimizationalgorithmisproposedtoaddress
+5January2024.ThisworkwassupportedinpartbytheNationalKeyResearch
+MVC. Moreover, deep multiview clustering (DMVC) has
+and Development Program of China under Project 2020AAA0107100 and
+in part by the National Natural Science Foundation of China under Project also been intensively studied in recent years to fully exploit
+61922088andProject61906020. (Miaomiao LiandSiwei Wangcontributed advancedrepresentationwith deep neuralnetworks[39]–[43].
+equally tothiswork.)(Correspondingauthor:XinwangLiu.)
+Despite various algorithms have been designed to improve
+Miaomiao Li is with the College of Electronic Information and Elec-
+trical Engineering, Changsha University, Changsha 410073, China (e-mail: MVC from different aspects, the majority of them are under
+miaomiaolinudt@gmail.com). the setting that all instances among each view are complete.
+Siwei Wang, Xinwang Liu, and Suyuan Liu are with the School of Com-
+However, in real applications, the collected multimodal data
+puter, National University of Defense Technology, Changsha 410073, China
+(e-mail: wangsiwei13@nudt.edu.cn; xinwangliu@nudt.edu.cn; suyuanliu@ often suffer from some missing samples among views. For
+nudt.edu.cn). example, patients may not choose to examine all the medical
+Color versions of one or more figures in this article are available at
+tests due to limited financial support which leads to instances
+https://doi.org/10.1109/TNNLS.2022.3173742.
+Digital ObjectIdentifier 10.1109/TNNLS.2022.3173742 missing in some views. Meanwhile,it is quite commonto see
+2162-237X ©2022IEEE.Personaluseispermitted, butrepublication/redistribution requires IEEEpermission.
+Seehttps://www.ieee.org/publications/rights/index.html formoreinformation.
+Authorized licensed use limited to: SOUTHWEST JIAOTONG UNIVERSITY. Downloaded on November 25,2026 at 15:28:13 UTC from IEEE Xplore. Restrictions apply.
+========== PAGE 2 ==========
+LIetal.: PARAMETER-FREEANDSCALABLEINCOMPLETEMULTIVIEWCLUSTERINGWITHPROTOTYPEGRAPH 301
+that some instances only have partial descriptions in contrast We summarize the main contributions of this article as
+to full views. Therefore,howto cluster with multiviewpartial follows.
+databecomesanimportantandchallengingissue,whichgives 1) We propose a parameter-free and scalable IMVC
+rise to IMVC study in literature. approach termed PSIMVC-PG to handle large-scale
+To effectively handle with IMVC problem, several pio- IMVC problems. By projecting existing multidimen-
+neer researches have been proposed in the literature. Cur- sional data into consensus latent space and optimizing
+rent IMVC can be mainly summarized into three categories: unified prototype representations, PSIMVC-PG outputs
+NMF based [44]–[46], graph or kernel-based learning [22], theoptimalcompleteprototypegraphwith theguidance
+[47]–[51] and deep networks [39]–[42]. NMF-style IMVC of multisource information.
+approaches utilize the existing data matrix to form consensus 2) Compared to the existing IMVC approaches, our pro-
+base space with adaptive weight coefficients. For example, posed methodflexibly completesthe prototypegraphto
+PVC is the first practice to adopt the NMF to derive the exploit complementary information and keep consistent
+consensus latent representation of incomplete data [44]. Fol- clustering structures across incomplete views.
+lowing PVC, [45] introduces multiple incomplete (MIC) with 3) An alternative optimization algorithm of four variables
+weighted NMF and  2,1 regularization to improve perfor- isproposedandenjoyslineartimeandspacecomplexity
+mance. Moreover, by considering base space alignment, [46] respecting to instance numbers which can be easily
+proposes to doubly align with both incomplete representation adoptedinlarge-scaleIMVCproblems.Extensiveexper-
+and unified base space vectors. Alternatively, the graph or imental results verify the advantages of our proposed
+kernel-basedIMVCmethodstrytoimplementmatrixcomple- approach.
+tion based on MIC full graphs or kernel matrices and reach
+anidealoptimalsimilaritymeasure.Liu et al. [22]proposesto
+II. RELATEDWORK
+integrate incomplete value completion and clustering process
+A. Incomplete Multiview Clustering
+intoa one-stepframeworkto improveclusteringperformance.
+Further, [49] constructs individual incomplete graphs from IMVC problem has attracted massive attention in recent
+single views and sketches them into a unified graph to years.Inrealapplications,thecollectedmultimodaldataoften
+perform spectral clustering. Wen et al. [50] proposes a novel suffer from some missing samples among views. Meanwhile,
+graph-regularizedtermtopreservelocalgeometricinformation it is quite common that some instances only have partial
+and flexibly fuse MIC graphs. Then [41] extends IMVC into descriptions in contrast to full views. Therefore, how to
+deep neural networks with a combination of clustering loss cluster with multiview partial data becomes an important and
+and graph regularization term. Improved by nonlinear feature challenging issue. We summarize existing IMVC algorithms
+extraction for better discrimination, many researchers adopt withthreekinds:NMFapproaches[44]–[46],[53],[54],graph
+multiple auto-encoder networks to address IMVC problem. or kernel-based approaches [22], [54], [55] and deep neural
+As a representative, [42] designs a deep IMVC model which networks [39], [41], [42], [56]. NMF-style IMVC approaches
+could simultaneously learn the representation and recovery utilize the existing data matrix to form consensus base space
+data by contrastive learning. However, the high complexities with adaptive weight coefficients. For example, PVC is the
+of space and time expenditure prevent current algorithms first practice to adopt the NMF to derive the consensus
+from being applied to large-scale incomplete multiview tasks. latentrepresentationof incompletedata [44].FollowingPVC,
+Wang et al. [52] firstly propose to adopt prototype learning MIC [45] then introduces the weighted NMF and  2,1 regu-
+into IMVC tasks while extra hyper-meters of regularization larization to improve performance. Moreover, by considering
+terms need to be tuning. Then, the massively introduced base space alignment, [46] proposes to doubly align with
+hyper-parametersin existing methods are not practical in real bothincompleterepresentationandunifiedbasespacevectors.
+applications. Further, the graph or kernel-based IMVC methods try to
+Totackletheseproblems,weproposeanovelparameter-free implement matrix completion based on MIC full graphs or
+and scalable incomplete multiview clustering with the pro- kernelmatricesandreachanidealoptimalsimilaritymeasure.
+totype graph termed PSIMVC-PG in this article. Especially, Introducing the graph Laplacian regularization term, IMG
+weconstructprototypegraphstomeasuresimilaritiesbetween extends PVC by exploring the compact global structure over
+existedsamplesandselectedk prototypesinsteadoftraditional multiple views [54]. Liu et al. [22] proposes to integrate
+full graphs, where the space complexity can be reduced incomplete value completion and clustering process into a
+from O(n2) to O(nk). Furthermore, an alternative optimiza- one-step framework to improve clustering performance. Fur-
+tion algorithm with four variables is developed to solve the ther, [49] constructsindividualincomplete graphsfrom single
+resultant optimization. Our proposed algorithm inherits linear viewsandsketchesthemintoaunifiedgraphtoperformspec-
+time and space complexity respecting to instance numbers tralclustering.Withthewidespreaduseofdeeplearning,many
+which can be easily adopted in large-scale IMVC problems. researchers extract high-level information via deep neural
+Moreover, PSIMVC-PG can directly obtain the prototype networkstoaddresstheIMCproblem.Xuetal.[56]proposes
+graph without pre-processing of searching hyper-parameters. an adversarial IMVC method to handle multiview incomplete
+We conduct massive experiments on various incomplete mul- data. After that, [41] proposes a DIMC-net which adap-
+tiviewtasks,andtheperformancesshowclearadvantagesover tively fuses the view-specific high-level information to seek
+existing methods. a consensus representation. Based on DIMC-net, CDIMC-net
+Authorized licensed use limited to: SOUTHWEST JIAOTONG UNIVERSITY. Downloaded on November 25,2026 at 15:28:13 UTC from IEEE Xplore. Restrictions apply.
+========== PAGE 3 ==========
+302 IEEETRANSACTIONSONNEURALNETWORKSANDLEARNINGSYSTEMS,VOL.35,NO.1,JANUARY2024
+additionally introduces a self-paced strategy to reduce the III. PROPOSED METHOD
+negative influence of outliers [40]. As a representative, [42]
+A. Problem Formulation
+designsadeepIMVCmodelwhichcouldsimultaneouslylearn
+the representation and recovery data by contrastive learning. As seen, (3) would make S(i) ∈ Rni ×ni near to Rn×n
+when the incomplete ratio is small in ith view. This would
+prevent it from handling large-scale MVC tasks. The main
+bottleneckofexistingmethodsisthefullpair-wisegraphwith
+B. Graph Learning for Incomplete Multiview Clustering
+the size of n × n. To efficiently handle large-scale IMVC
+Given the indicator vector h(i) ∈ Rni containing the index problems, we adopt the prototype graph learning strategy to
+for n i existing samples forith view in sort, we can define the reducecomplexity[11],[25],[57]–[60].Insteadofoptimizing
+index matrix G(i) ∈Rn×ni for ith view as follows: full graphs, we optimize r prototypes in the latent space and
+(cid:3)
+construct the corresponding relative small graphs by existing
+G (i) = 1, if the entry h ( q i) = p ∀q =1,2,...,n i (1) instances and prototypes. We select k points C(i) ∈ Rdi ×k in
+pq 0, otherwise. the original space as the prototype matrix for ith view. Then
+it can be written as
+ItiseasytoverifythatX(i)G(i) ∈Rdi ×ni isthesortedcomplete
+min
+(cid:4)
+(cid:4) X (i) G (i)−C (i) Z (i) G (i)
+(cid:4)
+(cid:4)2 +(Z (i),Z)
+data matrix in the ith view. Z(i),Z F
+For incomplete multiview partial data, the full graph may s.t. Z (i) ≥0, Z (i) 1=1, Z≥0, Z  1=1 (4)
+lose some empty blanks in the corresponding rows and
+columns due to partial missing instances. Then it optimizes where Z(i)G(i) ∈ Rk×ni represents the similarities between k
+a combined full graph by sketching individualsubgraphs into prototypes and n observed samples in the ith view, Z(i) ∈
+i
+correspondingpositions.Thetypicalframeworkofmultigraph Rk×n represents the similarity between k prototypesand n all
+IMVC can be mathematically expressed in two-step manner the samples and  denotes the anchor graph fusion. By the
+(cid:4) (cid:4) (cid:5) (cid:6) definitionofZ(i),wecanconcludethatthesimilaritiesbetween
+min (cid:4) X (i) G (i)−X (i) G (i) S (i)(cid:4)2 + S (i) k prototypesandn−n missingsamplesintheithvieware0.
+S(i) F i
+s.t. S (i) ≥0, S (i) 1=1 (2) Moreover, directly learning prototypes from the original
+space is not a valid option as some views may have not
+enough instances to learn the distribution. Different from
+where X(i)G(i) ∈ Rdi ×ni denotes the existing instances in ith existingwork fusing Z(i) into Z, our methoddirectlyassumes
+view and S(i) ∈Rni ×ni is the formed correspondingsubgraph.
+that each view shares the graph Z with unified prototype C
+And the (·) denotes various norm regularization terms on
+regardlessofviewvariations.Totacklethisproblem,wefirstly
+S(i), i.e., F-norm or nuclear norm.
+do matrix factorization on multiview data to obtain a unified
+We can easily verify (2) follows from self-representation
+representation for each sample. The projection matrix of the
+s c u o b rr s e p s a p c o e n c d l i u n s g te f r u in ll g g o r n ap o h bs c e a r n ve b d e sa sk m e p tc le h s ed in w it i h th v G iew (i) . S T (i h )G en (i t ) h  e . ith view W(i) should satisfy W(i) W(i) =I k . Then, we select
+C in the embedded space as the prototype matrix for all the
+By fusing multiple sketching graph matrices into an optimal
+views.
+complete full graph S∈Rn×n, the final clustering results can
+By optimizing the graph between the existing sample in
+be obtained with spectral clustering as follows:
+each view and the consensus prototypes,we set the optimiza-
+(cid:4) (cid:4) (cid:7) (cid:8) tion goal for PSIMVC-PG as follows:
+min (cid:4) X (i) G (i)−X (i) G (i) S (i)(cid:4)2 + G (i) S (i) G (i) ,S
+S(i),S F (cid:9)v (cid:4) (cid:4)
+s.t. S (i) ≥0, S (i) 1=1, S≥0, S  1=1 (3) β,{ W m (i)} i v i n =1 ,C,Z i=1 β i 2(cid:4) X (i) G (i)−W (i) CZG (i)(cid:4)2 F
+where X(i)G(i) ∈ Rdi ×ni denotes the existing instances in ith s.t. β 1=1,W (i) W (i) =I k
+view, S(i) ∈Rni ×ni is the formed correspondingsubgraph and C  C=I ,Z≥0, Z  1=1 (5)
+k
+S represents the similarity between all the samples. The (·)
+denotes for the graph fusion process. where ZG(i) can be regarded as the similarities between k
+Following this line, different regularization terms or fusion prototypesand n i observed samples of the ith view. To make
+strategieshavebeenwidelyadoptedinIMVCtasks[22],[24], the learned prototypes C more discriminative, we impose
+[49], [50], [53]–[55]. However, the high complexity of space orthogonal constraints into C that CC = I k . The learned
+O(vn2)andtimeexpenditureO(n3)preventcurrentalgorithms prototype graph Z should satisfy Z ≥ 0 and Z1 = 1. The
+from being applied to large-scale incomplete multiview tasks. β ∈ Rv captures the weight contribution of each single view
+Wangetal.[52]firstlyproposetoadoptprototypelearninginto to all. With our assumption that each view may share the
+IMVC tasks while extra hyper-meters of regularization terms sameclusteringstructure,Z ij actuallyrepresentsthesimilarity
+needtobetuning.Inthenextsection,wewillintroduceanovel between the ith prototype between the jth sample.
+parameter-free and scalable incomplete multiview clustering We summarize the advantages of PSIMVC-PG as follows.
+with the prototype graph termed PSIMVC-PG on large-scale 1) Adaptively Utilizing Prototypes to Fuse Multiview
+IMVC tasks. Incomplete Data: We unify incomplete instances from
+Authorized licensed use limited to: SOUTHWEST JIAOTONG UNIVERSITY. Downloaded on November 25,2026 at 15:28:13 UTC from IEEE Xplore. Restrictions apply.
+========== PAGE 4 ==========
+LIetal.: PARAMETER-FREEANDSCALABLEINCOMPLETEMULTIVIEWCLUSTERINGWITHPROTOTYPEGRAPH 303
+2) Solving Prototype RepresentationC: The prototyperep-
+resentation matrix C should be solved with
+(cid:9)v (cid:4) (cid:4)
+min β2(cid:4) X (i) G (i)−W (i) CZG (i)(cid:4)2, s.t. C  C=I . (9)
+C i F k
+Fig.1. Exampleofhowtoreducecomplexityfromvn2 todn.Supposewe i=1
+havefivesamplesintotalwhileonlythree(x1 ,x3 ,x5)areobservedintheith To go a step further
+view. TheG(i)∈R5×3 isthemissingindex matrixandwecaneasily verify
+thatX(i)G(i)G(i)=X(i)⊗P(i).
+max Tr(C  R), s.t. C  C=I (10)
+k
+C
+various views to contribute to complete prototype con- (cid:2) (cid:5) (cid:6)
+struction and therefore ensure structure consistency whereR = v i=1 β i 2W(i) X(i)⊗P(i) Z.SimilartoW(i),the
+across views. optimalCcanbeanalyticallyfound.Thetotaltimecomplexity
+2) Parameter-Free:Wedonotneedtuningparameterssuch of calculating C needs O(ndk+nk2+k3) per iteration.
+as regularization coefficients in previous approaches. 3) Solving Prototype Graph Z: Solving variable Z can be
+In our formulation in (5), we assume that the number simplified as
+of clusters k is pre-specified, and set as the number of (cid:9)v (cid:4) (cid:4)
+classes on each dataset. As a result, we claim that our min β2(cid:4) X (i) G (i)−W (i) CZG (i)(cid:4)2
+algorithm is free of hyper-parameter. Z i=1 i F
+Moreover, the existing of indicator matrix G(i) will cause s.t. Z≥0, Z  1=1. (11)
+O(n2) complexity which preventsapplicationsin large MVC.
+We notice that X(i)G(i)G(i) = X(i) ⊗ P(i) where P(i) = DenotingZ:,j asavectorwiththeithelementz ij ,weoptimize
+w
+1 (cid:2)d
+e
+i
+l
+n g
+=
+i
+d
+(
+1
+i
+o
+) G
+n
+( ∈
+o j
+i
+,
+)
+l t
+.
+u
+R A
+se
+d s i ×
+G
+n c
+(
+a
+i)
+n a
+d
+n
+i
+d b
+r
+e
+ec
+g
+t
+s (
+l
+e i
+y
+) e
+.
+n
+T
+=
+o
+fr
+s
+o [
+e
+m g
+e
+1 (i
+t
+)
+h
+t , h
+i
+.
+s
+e .
+p
+. o
+o
+, p
+i
+g
+n
+t n ( i
+t
+i m )
+i
+]
+n
+i  z
+d
+a
+e
+t w i
+p
+o i
+t
+t n
+h
+h
+,
+p
+w
+g ro
+e
+( j i c )
+g
+e
+i
+s
+v
+= s
+e
+, Z by colum m
+Z
+n
+:
+i
+,
+n
+j
+(cid:4) (cid:4) Z:,j −f
+j
+(cid:4) (cid:4)2
+F
+,s.t. Z 
+:,j
+1=1, Z≥0 (12)
+anillustrationinFig.1.Therefore,weconvertitintoX(i)⊗P(i), where f = ( (cid:2) v β2X (i) W(i) C/ (cid:2) v β2P (i)). We write
+where the space complexity from vn2 to dn. j i=1 i :,j i=1 i 1j
+the Lagrangian function of (12) as
+(cid:5) (cid:6) (cid:4) (cid:4) (cid:5) (cid:6)
+L Z:,j ,α,η
+j
+=(cid:4) Z:,j −f
+j
+(cid:4)2
+F
+−α
+j
+Z 
+:,j
+1−1 −η
+j
+Z:,j (13)
+B. Details of Alternative Optimization
+where α and η are the respective Lagrangian multipliers.
+Since the feasible regions and goal itself in (5) are not j
+Then the Karush–Kuhn–Tucker(KKT) conditions are written
+convex, we propose to adopt alternative optimization strategy
+as
+to solve the problem. (cid:10) (cid:11) (cid:3)
+1) Solving Projection Matrices W(i) v i=1 : With other vari- Z:,(cid:12)j −f j −α j 1−η j =0 (14)
+ables fixed, (5) w.r.t. W(i) as η
+j
+Z:,j =0.
+min (cid:9)v β2 (cid:4) (cid:4) X (i) G (i)−W (i) CZG (i) (cid:4) (cid:4)2 Together with Z :,j 1=1, we can easily obtain that
+s W .t ( . i) , i W =1 (i) i W (i) =I . F (6) Z:,j =max (cid:5) f j +α j 1, 0 (cid:6) , α j = 1+ k f j  1 . (15)
+k
+Since the optimum value of Z can be analytically obtained,
+Then, the derivation continues as the time complexity is O(nk(d+k)).
+min
+(cid:4) (cid:4)
+X
+(i)
+G
+(i)−W (i)
+CZG
+(i) (cid:4) (cid:4)2 4) Solving View Coefficient β: Followed [35], the obtained
+W(i) F view coefficient β can be obtained by Cauchy-Schwarz
+= minTr(X (i) G (i) G (i) X (i) −2X (i) G (i) G (i) Z  C  W (i) inequality.
+W(i) By following [35], we reconstruct the full graph Z−1Z
++W (i) CZG (i) G (i) Z  C  W (i) ) a(cid:2)nd take it as the input of spectral clustering with  ii =
+⇔ maxTr(W (i) X (i) G (i) G (i) Z  C ) n j=1 Z ji [61]. Further, the spectral embedding U can be
+W(i) efficiently and readily obtained according to [61]. After that,
+= maxTr(W (i) (X (i)⊗P (i))Z  C ) (7) we can preform k-means with U as input to generate final
+W(i) clustering labels. We present the four-step processes in the
+Algorithm 1.
+where can be further derived into
+max Tr(W (i) B (i)), s.t. W (i) W (i) =I (8) C. Discussions
+k
+W(i)
+(cid:5) (cid:6) In this subsection, we will analyze our proposed algo-
+where B(i) = X(i)⊗P(i) ZC. The optimum of F can be rithm in terms of space/time complexity and convergence.
+analytically(cid:10)obtai(cid:11)ned by SVD. The total time complexity of The Table I shows the advantages between the proposed
+calculating W(i) v needs O(d(nk+k2)) per iteration. PSIMVC-PG and existing competitors.
+i=1
+Authorized licensed use limited to: SOUTHWEST JIAOTONG UNIVERSITY. Downloaded on November 25,2026 at 15:28:13 UTC from IEEE Xplore. Restrictions apply.
+========== PAGE 5 ==========
+304 IEEETRANSACTIONSONNEURALNETWORKSANDLEARNINGSYSTEMS,VOL.35,NO.1,JANUARY2024
+Algorithm 1 Parameter-Free and Scalable Incomplete Multi- TABLEII
+view Clustering with the Prototype Graph (PSIMVC-PG) LARGE-SCALEINCOMPLETEMULTIVIEWDATASETS
+INOUREXPERIMENTS
+Input: v incompleted views {X(i)}v , missing index
+i=1
+{P(i)}v
+i=1
+∈Rdi ×n and cluster numbers k.
+pre-processing: Initialization on C, Z and β.
+1: while not converged do
+2: Solve projection matrices W(i) by (8).
+3: Solve prototype matrix C by (10).
+4: Solve prototype graph Z by (12).
+5: Solve view coefficients β.
+6: end while solution be {W (t+1)}v
+7: Output: Perform k-means on Z to obtain discrete labels. (cid:7) (cid:13) (cid:14) i i=1 (cid:8) (cid:7) (cid:13) (cid:14) (cid:8)
+v v
+J βt, W (t) ,Ct,Zt ≥J βt, W (t+1) ,Ct,Zt .
+i i=1 i i=1
+TABLEI
+(16)
+COMPLEXITYANALYSISONSOTAIMVCMETHODS
+2) Optimizing prototype matrix C with fixed {W }v ,Z
+i i=1
+andβ.Givenβ(t),{W (t+1)}v ,Z(t),theglobalminimum
+i i=1
+of C can be reached. Suppose the solution be C(t+1)
+(cid:7) (cid:13) (cid:14) (cid:8)
+v
+J βt, W (t+1) ,Ct,Zt
+i (cid:7)i=1 (cid:13) (cid:14) (cid:8)
+v
+≥J βt, W (t+1) ,C (t+1),Zt . (17)
+i i=1
+3) Optimizing prototype graph Z with others fixed. Given
+β(t),{W (t+1)}v ,C(t+1), the global minimum of Z can
+i i=1
+be obtained. Suppose the solution be Z(t+1)
+1) Analysis of Space Complexity: The memory costs of
+(cid:7) (cid:13) (cid:14) (cid:8)
+P C S ∈ IM R V k C × - k P a G nd ar Z e t ∈ he R se k× v n a . ra A ib s le a s r W esu (i l ) t, ∈ th R e di s × p k a , c P e ( c i) om ∈ p R le d x i × it n y , J βt, W i (t+1) (cid:7) v i=1 ,C (cid:13) (t+1),Z (cid:14) t (cid:8)
+of the proposed PSIMVC-PG is O(nd +nk +k2). In MVC ≥J βt, W (t+1) v ,C (t+1),Z (t+1) . (18)
+case, we have k  n. In such case, the space complexity of i i=1
+PSIMVC-PG is reduced to O(n). 4) Optimizing view coefficients β. With other fixed, the
+2) Analysis of Time Complexity: The PSIMVC-PG algo- global optimum of β can be reached. Suppose the
+rithm consists four processes mentioned in Section III-B.
+solution be
+β(t+1)
+When updating {W(i)}v i=1 , it costs O(d(nk +k2)) to get the (cid:7) (cid:13) (cid:14) (cid:8)
+optimalvalue.Similartoupdating{W(i)}v i=1 ,updatingCneeds J βt, W (t+1) m ,C (t+1),Z (t+1
+O(ndk +nk2 +k3). When analytically obtaining Z, it costs i (cid:7) i=1 (cid:13) (cid:14) (cid:8)
+O(nk(d + k)) for all columns. The complexity of solving ≥J β(t+1), W (t+1) m ,C (t+1),Z (t+1) . (19)
+view coefficients of α is O(nk(d +k)). The total time cost i i=1
+is O(n(dk + k2) + dk2). Consequently, the computational Together with (16), (17), (18), and (19), we have that
+complexityofPSIMVC-PGislineartoinstancesamplesO(n). (cid:7) (cid:13) (cid:14) (cid:8)
+After obtaining Z, we perform SVD on Z and generate J βt, W (t) m ,Ct,Zt
+discreteclusteringlabelsbyk-means.Thispost-processneeds i i=1(cid:7) (cid:13) (cid:14) (cid:8)
+O(nr2),whichisalsolinearcomplexityrespectingtosamples. ≥J β(t+1), W (t+1) m ,C (t+1),Z (t+1) . (20)
+i i=1
+In total, our algorithm achieves IMVC with linear time com-
+plexity, which demonstrates the efficiency of PSIMVC-PG. Together, the objectives of PSIMVC-PG in (5) monoton-
+ically decrease during optimization process. Moreover, it is
+easy to verify that the objective is lower bounded by zero.
+D. Algorithm Convergence
+Therefore, PSIMVC-PG can be demonstrated to converge
+Theorem 1: The proposed algorithm Algorithm 1 for according to [62]. (cid:2)
+PSIMVC-PG can converge to a local minimum according
+to [62].
+Proof: The feasible regions and goal itself in (5) are not E. Datasets Descriptions
+convex.Letwedefineβ(t),{W (t)}v ,C(t),Z(t) bethesolution
+i i=1 Seven widely used multiview benchmark datasets are
+at the t-iteration.
+employed in our experiments: NGs,1 Caltech101-20,2
+1) Optimizing {W }v with fixed C,Z and β. Given
+i i=1
+β(t),C(t),Z(t), the global minimum of {W i }v i=1 can 1http://qwone.com/jason/20Newsgroups/
+be analytically obtained. Suppose the obtained optimal 2http://www.vision.caltech.edu/Image_Datasets/Caltech101/
+Authorized licensed use limited to: SOUTHWEST JIAOTONG UNIVERSITY. Downloaded on November 25,2026 at 15:28:13 UTC from IEEE Xplore. Restrictions apply.
+========== PAGE 6 ==========
+LIetal.: PARAMETER-FREEANDSCALABLEINCOMPLETEMULTIVIEWCLUSTERINGWITHPROTOTYPEGRAPH 305
+TABLEIII
+AGGREGATEDACC,NMI,PURITYANDFSCORECOMPARISON(MEAN±STD)OFDIFFERENTALGORITHMS
+ONBENCHMARKDATASETS.“−”MEANSOUTOFTHECPUMEMORY
+Fig.2. Relative logarithm time-consuming comparisonofsevenmodelsonsevendatasets.
+TABLEIV
+COMPARISONSONCLUSTERINGPERFORMANCEOFFIXEDANCHORSANDOURMETHOD
+BDGP,3 SUNRGBD,4 Cifar-10,5 Cifar-1006 and MNIST.7 embryo images in five kinds of objects. SUNRGBD is an
+Specifically, NGs is a subset of the NG20 dataset with three image dataset that contains 10335 real RGB-D images.
+differentpreprocessing.Caltech101-20isasubsetdrawnfrom Through ResNet18, ResNet50, and DenseNet121, features
+Caltech101 with 2386 images. BDGP is of 2500 Drosophila on three views of Cifar-10 and Cifar-100 with 50000
+tiny color images in ten categories and 100 categories are
+3https://www.fruitfly.org/
+extracted. MNIST is a handwritten dataset which contains
+4https://rgbd.cs.princeton.edu/
+digits of 0 to 9. We have uploaded the datasets into Github
+5http://www.cs.toronto.edu/kriz/cifar.html
+6http://www.cs.toronto.edu/kriz/cifar.html at https://github.com/wangsiwei2010/Incomplete_multi-
+7http://yann.lecun.com/exdb/mnist/ view_Datasets for reproducibility.
+Authorized licensed use limited to: SOUTHWEST JIAOTONG UNIVERSITY. Downloaded on November 25,2026 at 15:28:13 UTC from IEEE Xplore. Restrictions apply.
+========== PAGE 7 ==========
+306 IEEETRANSACTIONSONNEURALNETWORKSANDLEARNINGSYSTEMS,VOL.35,NO.1,JANUARY2024
+Fig.3. Clustering results ofACCmetriconbenchmarkdatasets withdifferent incomplete ratios.
+Fig.4. Clustering results ofPuritymetriconbenchmark datasets withdifferent incomplete ratios.
+Fig.5. Clustering results ofFscoremetriconbenchmark datasets withdifferent incomplete ratios.
+F. Compared Methods and Setting 3) Multiple Kernel k-Means With Incomplete Kernels
+(MKKM-IKs) [10]: It performs kernel k-means and
+To illustrate the superiority of our proposed method,
+imputes incomplete kernels jointly.
+we choose the existing state-of-the-art IMVC methods for
+4) Doubly Aligned Incomplete Multiview Clustering
+comparison in the experiment. (DAIMC) [46]: It imposes  2,1 regularized
+1) Best Single-View (BSV) Spectral Clustering [63]: It regression on the base matrices to align them
+employsthe mean valuesto fill in the missing partsand and performs semi-NMF to learn a consensus
+performs clustering on every single view. representation.
+2) MIC Views Clustering via Weighted NMF With  2,1 5) Anchors Bring Ease: An Embarrassingly Simple
+Regularization [45]: After learning the latent feature ApproachtoPartialMultiviewClustering(APMC)[60]:
+matrices from all incomplete views, it generates a clus- It merges constructed anchor similarity graph and con-
+tering representation. ducts spectral clustering to obtain the clustering results.
+Authorized licensed use limited to: SOUTHWEST JIAOTONG UNIVERSITY. Downloaded on November 25,2026 at 15:28:13 UTC from IEEE Xplore. Restrictions apply.
+========== PAGE 8 ==========
+LIetal.: PARAMETER-FREEANDSCALABLEINCOMPLETEMULTIVIEWCLUSTERINGWITHPROTOTYPEGRAPH 307
+Fig.6. Illustrations ofthelearnedaffinity graphsonNGsdatasets. (a)1stiteration. (b)3rditeration. (c)5thiteration. (d)10thiteration.
+Fig. 7. Illustrations of the learned data distribution with t-SNE algorithm on NGs datasets. (a) 1st iteration. (b) 3rd iteration. (c) 5th iteration. (d) 10th
+iteration.
+Thismethodcanonlyrunondatasetswiththreeorfewer
+views.
+6) UnifiedEmbeddingAlignmentWithMissingViewsInfer-
+ring for Incomplete Multiview Clustering (UEAF) [49]:
+It proposes to complete absent instances with locality
+preservation and learn clustering representation with
+aligned embedding in a unified framework.
+7) MultipleKernelk k-MeansWithIncompleteKernelsand
+Multiple Kernel Clustering (MKKM-IK-MKC) [64]: It
+jointly executes kernel completion and performs kernel
+k-means clustering.
+8) EfficientandEffectiveRegularizedIncompleteMultiview
+Clustering (EEIMVC) [51]: It employs a learned com-
+mon clustering matrix to impute each missing matrix.
+9) Generalized IMVC With Flexible locality Structure
+Fig.8. Learnedviewcoefficients onsevenbenchmarkdatasets.
+Diffusion (FLSD) [50]: It learns view-specific latent
+representations with a novel graph constrained matrix and Fscore are employed in our experiments. In addition,
+factorization model and seeks a shared clustering rep- we conduct all the experiments on a desktop with Intel core
+resentation based on a semantic consistency constraint i9-10900X CPU and 64-G RAM, MATLAB 2021b (64-bit).
+jointly.
+IV. EXPERIMENTS
+For the seven complete multiview datasets, we generate
+their incomplete versions with missing ratio  = np / n fit as A. Experimental Results
+(0.1:0.1:0.9)accordingto[65].Foralltheabove-mentioned We show the results of clustering performance comparison
+methods, we set their parameters as the suggested range in of the above algorithms on the seven incomplete multiview
+the corresponding literature. According to the suggestion of datasets in Table III. From the table, we can conclude that:
+original research, the involved hyper-parametersare carefully 1) Our proposed algorithm demonstrates the best perfor-
+tuned as follows: For MIC, both α and β equal 10−3, for mance among the IMVC methods in most datasets.
+MKKM-IK, the λ = 22; For DAIMC, the α and β are The recent DAIMC method has a better performance
+fixed at 100; For UEAF, all the λ , λ and λ vary in than other methods, which indicates its superiority in
+1 2 3
+(10−1,100,...,101)withλ =100;ForMKKM-IK-MKC,λ incomplete datasets. Our PSIMVC-PG further captures
+4 1
+varies in (10−3,100,...,103) and λ = 100; For FLSD, the abetterperformanceof15.9%,53.6%,0.4%,9.9%,and
+2
+λ and λ varyin (10−5,10−2,...,105) with scale coefficient 0.7% in terms of ACC than DAIMC on Caltech101-20,
+1 2
+r = 3 and neighbor number τ = 7. Since BSV is parameter- BDGP,Cifar-10,Cifar-100,andMNISTdatasets.Onthe
+free, we directly conduct the released code. We have added other metrics, PSIMVC-PG also achieves comparable
+thedescriptionsintheexperimentalsettingsection.Moreover, performance;
+we report the average performance and standard deviation 2) In comparison with the traditionally used
+of each compared methods through 20 repeated experiments. subspace-based IMVC methods, our prototype
+Toevaluatetheperformance,fourevaluationmetricsincluding graph-based method achieves the best performance
+accuracy(ACC),normalizedmutualinformation(NMI),Purity in most cases and is more appropriate for large-scale
+Authorized licensed use limited to: SOUTHWEST JIAOTONG UNIVERSITY. Downloaded on November 25,2026 at 15:28:13 UTC from IEEE Xplore. Restrictions apply.
+========== PAGE 9 ==========
+308 IEEETRANSACTIONSONNEURALNETWORKSANDLEARNINGSYSTEMS,VOL.35,NO.1,JANUARY2024
+Fig.9. Objectives ofPSIMVC-PGonsixbenchmark datasets. (a)NGs.(b)Caltech101-20. (c)BDGP.(d)Cifar-10. (e)Cifar-100. (f)MNIST.
+TABLEV
+ACCOFOURMETHODWITHDIFFERENTINITIATIONSUNDERSAMEMISSINGRATE(MEAN±STD)
+datasets, which demonstrates the effectiveness of algorithms,ourproposedalgorithmcanmaintainthebestACC
+prototype graphs; onalldatasetsevenathighmissingrates,whichindicatesthat
+3) Compared to other incomplete multiview methods, PSIMVC-PG can effectively handle incomplete data (Figs. 4
+our PSIMVC-PG runs on NGs, Caltech101-20, BDGP, and5).Then,weshowthelearnedprototypegraphZisshown
+and SUNRGBD in much shorter time, proving its inFig.6.FromtheFig. 6,weobservethatafteriterations,the
+computational efficiency. For Cifar-10, Cifar-100, and learnedprototypegraphZshowsclearerstructureinformation.
+MNIST, all other comparison methods suffer from out- Further, we conduct t-SNE algorithm [66] on the learned
+of-memory problems, and the only applicable method data representations at different iterations Z and plot the
+DAIMC takes much more time compared to our pro- results on NGs dataset. From Fig. 7, the learned prototype
+posedmethod.Thecomplexityanalysisofouralgorithm graphZshowsclearerstructureinformation.Also,thelearned
+and other algorithms is given in Table II. view coefficients in benchmarks are shown in Fig. 8. The
+Therunningtimecomparisonofvariousalgorithmsonthese no-parameter and efficient advantages seem more practical in
+benchmark datasets is recorded and shown in Fig. 2. Due to reality for IMVC tasks.
+out-of-memory errors caused by heavy memory complexity,
+results of some competitors on large-scale datasets are not
+reported. From the Fig. 2, PSIMVC-PG has the shortest C. Ablation Study and Convergence Analysis
+execution time on benchmark datasets compared with others,
+demonstrating its computational efficiency. We have conducted the comparison experiments between
+existing fixed anchors and our proposed learned anchors in
+Table IV. As can be seen, our proposed method significantly
+B. Qualitative Study
+outperforms the fixed anchor competitors which demonstrate
+ForafurtherillustrationoftheeffectivenessofPSIMVC-PG the superiority of our learning framework.
+in processing incomplete data, the results curves of different Our algorithm converges to a (local) minimum, which
+methods on the incomplete datasets with different missing is theoretically guaranteed according to [62]. Convergence
+ratios are evaluated in Fig 3, Fig 4, and Fig 5. It is observed experiments are performed on the selected datasets in Fig. 9.
+that the performance of all algorithms decreases as the miss- Inthesefigures,theobjectivesmonotonicallydecreaseateach
+ing ratio increases. As compared to other missing clustering iteration during processes.
+Authorized licensed use limited to: SOUTHWEST JIAOTONG UNIVERSITY. Downloaded on November 25,2026 at 15:28:13 UTC from IEEE Xplore. Restrictions apply.
+========== PAGE 10 ==========
+LIetal.: PARAMETER-FREEANDSCALABLEINCOMPLETEMULTIVIEWCLUSTERINGWITHPROTOTYPEGRAPH 309
+D. Ablation Study on Various Initiations [14] X. Liu et al., “Optimal neighborhood kernel clustering with multiple
+kernels,” in Proc. AAAI Conf. Artif. Intell., 2017, vol. 31, no. 1,
+For various initiations with variables, we have conducted
+pp.2266–2272.
+extra experiments with different initiations under the same [15] X. Liu et al., “Late fusion incomplete multi-view clustering,” IEEE
+missing ratios on all benchmarks. The results are displayed Trans. Pattern Anal. Mach. Intell., vol. 41, no. 10, pp.2410–2423,
+Oct.2018.
+in Table V.
+[16] Z. Zhang, L. Liu, F. Shen, H. T. Shen, and L. Shao, “Binary multi-
+As can be seen from the Table V, our algorithm shows
+viewclustering,”IEEETrans.PatternAnal.Mach.Intell.,vol.41,no.7,
+stable clusteringperformancewith verylittle fluctuation.This pp.1774–1782,Jul.2018.
+empirically indicates that our algorithm does not produce [17] C.-D. Wang, J.-H. La, and P. S. Yu, “Multi-view clustering based on
+belief propagation,” IEEE Trans. Knowl. Data Eng., vol. 28, no. 4,
+over-fit solutions for practical applications.
+pp.1007–1021,Apr.2015.
+[18] P. Zhang et al., “Consensus one-step multi-view subspace clustering,”
+V. CONCLUSION IEEE Trans. Knowl. Data Eng., early access, Dec. 18, 2020, doi:
+10.1109/TKDE.2020.3045770.
+In this article, we propose a novel parameter-free and [19] K.Zhan,X.Chang, J.Guan, L.Chen, Z.Ma, andY. Yang, “Adaptive
+scalableIMVCwiththeprototypegraphtermedPSIMVC-PG. structure discovery for multimedia analysis using multiple features,”
+IEEETrans.Cybern.,vol.49,no.5,pp.1826–1834,Mar.2018.
+Especially,differentfromexitingfullpair-wisegraphstudying,
+[20] A. Kumar, P. Rai, and H. Daume, “Co-regularized multi-view spec-
+we construct incomplete prototype graph to flexibly cap-
+tral clustering,” in Proc. Adv. neural Inf. Process. Syst., 2011,
+ture the relations between existing instances and discriminate pp.1413–1421.
+anchors. By the virtue of the prototype graph, our proposed [21] S. Yu et al., “Optimized data fusion for kernel k-means clustering,”
+IEEETrans.PatternAnal.Mach.Intell.,vol.34,no.5,pp.1031–1039,
+PSIMVC-PGisproventohavelineartimeandspacecomplex-
+May2012.
+ity respecting to instance numbers, which can be much more [22] X. Liu et al., “Multiple kernel k-means with incomplete kernels,”
+efficient in large-scale IMVC tasks. Moreover, PSIMVC-PG IEEETrans.PatternAnal.Mach.Intell.,vol.42,no.5,pp.1191–1204,
+May2019.
+can optimally output the prototype graph without any extra
+[23] J.Xu,J.Han,F.Nie,andX.Li,“Re-weighteddiscriminatively embed-
+hyper-parameters. In the future, we plan to explore how to ded K-means for multi-view clustering,” IEEE Trans. Image Process.,
+select qualitative prototypes among IMVC scenarios. vol.26,no.6,pp.3016–3027,Feb.2017.
+[24] S. Wang, X. Liu, L. Liu, S. Zhou, and E. Zhu, “Late fusion
+multiple kernel clustering with proxy graph refinement,” IEEE
+REFERENCES
+Trans. Neural Netw. Learn. Syst., early access, Oct. 14, 2021, doi:
+10.1109/TNNLS.2021.3117403.
+[1] X. Peng, C. Lu, Z. Yi, and H. Tang, “Connections between nuclear-
+norm and frobenius-norm-based representations,” IEEE Trans. Neural [25] M. Sun et al., “Projective multiple kernel subspace cluster-
+Netw. Learn.Syst.,vol.29,no.1,pp.218–224,Jan.2018. ing,” IEEE Trans. Multimedia, early access, Jun. 4, 2021, doi:
+[2] X.Peng,H.Tang,L.Zhang,Z.Yi,andS.Xiao,“Aunifiedframework 10.1109/TMM.2021.3086727.
+forrepresentation-basedsubspaceclusteringofout-of-sampleandlarge- [26] X. Cao, C. Zhang, H. Fu, S. Liu, and H. Zhang, “Diversity-induced
+scale data,” IEEE Trans. Neural Netw. Learn. Syst., vol. 27, no. 12, multi-view subspace clustering,” in Proc. IEEE Conf. Comput. Vis.
+pp.2499–2512,Dec.2016. PatternRecognit. (CVPR),Jun.2015,pp.586–594.
+[3] B.-Y. Liu, L.Huang, C.-D. Wang, J.-H.Lai, and P.S. Yu,“Multiview [27] X. Cai, F. Nie, and H. Huang, “Multi-view k-means clustering on big
+clustering via proximity learning in latent representation space,” IEEE data,”inProc.23rdInt.JointConf.Artif.Intell.,2013,pp.2598–2604.
+Trans. Neural Netw. Learn. Syst., early access, Aug. 25, 2021, doi: [28] X.Zhu,S.Zhang,W.He,R.Hu,C.Lei,andP.Zhu,“One-step multi-
+10.1109/TNNLS.2021.3104846. viewspectralclustering,”IEEETrans.Knowl.DataEng.,vol.31,no.10,
+[4] Z. Ren and Q. Sun, “Simultaneous global and local graph structure pp.2022–2034,Oct.2019.
+preserving for multiple kernel clustering,” IEEE Trans. Neural Netw. [29] S. Shi, F. Nie, R. Wang, and X. Li, “Fast multi-view clustering
+Learn.Syst.,vol.32,no.5,pp.1839–1851,May2020. via prototype graph,” IEEE Trans. Knowl. Data Eng., early access,
+[5] X. Zhang, B. Chen, H. Sun, Z. Liu, Z. Ren, and Y. Li, “Robust May11,2022,doi:10.1109/TKDE.2021.3078728.
+low-rank kernel subspace clustering based on the schatten p-norm [30] F. Nie, J. Li, and X. Li, “Self-weighted multiview clustering with
+and correntropy,” IEEE Trans. Knowl. Data Eng., vol. 32, no. 12, multiplegraphs,”inProc.26thInt.JointConf.Artif.Intell.,Melbourne,
+pp.2426–2437,Dec.2020. VIC,Australia, Aug.2017,pp.2564–2570.
+[6] K. Zhan, F. Nie, J. Wang, and Y. Yang, “Multiview consensus graph [31] M. Hu and S. Chen, “One-pass incomplete multi-view clustering,” in
+clustering,”IEEETrans.ImageProcess.,vol.28,no.3,pp.1261–1270, Proc.AAAIConf.Artif.Intell.,2019,vol.33,no.1,pp.3838–3845.
+Mar.2018.
+[32] W.Zhuge,C.Hou,X.Liu,H.Tao,andD.Yi,“Simultaneous represen-
+[7] F.Nie,G.Cai,J.Li,andX.Li,“Auto-weightedmulti-viewlearningfor
+tationlearningandclustering forincomplete multi-view data,”inProc.
+imageclusteringandsemi-supervisedclassification,”IEEETrans.Image
+28thInt.JointConf.Artif.Intell., Aug.2019,pp.4482–4488.
+Process.,vol.27,no.3,pp.1501–1511,Sep.2017.
+[33] X.Liuetal.,“Onepasslatefusionmulti-viewclustering,”inProc.Int.
+[8] W.Liangetal.,“Multi-viewspectralclusteringwithhigh-orderoptimal
+Conf.Mach.Learn.,2021,pp.6850–6859.
+neighborhood Laplacian matrix,” IEEETrans.Knowl.DataEng.,early
+[34] Z. Lin, Z. Kang, L. Zhang, and L. Tian, “Multi-view attributed graph
+access, Sep.18,2020,doi:10.1109/TKDE.2020.3025100.
+clustering,”IEEETrans.Knowl.DataEng.,earlyaccess,Aug.6,2021,
+[9] M. Gönen and A. A. Margolin, “Localized data fusion for kernel k-
+doi:10.1109/TKDE.2021.3101227.
+means clustering with application to cancer biology,” in Proc. Adv.
+[35] S. Wang et al., “Fast parameter-free multi-view subspace clustering
+NeuralInf.Process.Syst.,2014,pp.1305–1313.
+withconsensusanchorguidance,”IEEETrans.ImageProcess.,vol.31,
+[10] X.Liu,Y.Dou,J.Yin,L.Wang,andE.Zhu,“Multiplekernelk-means
+pp.556–568,2022.
+clusteringwithmatrix-inducedregularization,”inProc.13thAAAIConf.
+Artif.Intell.,2016,pp.1888–1894. [36] A. Khan and P. Maji, “Approximate graph Laplacians for multimodal
+[11] X. Li, H. Zhang, R. Wang, and F. Nie, “Multiview clustering: A dataclustering,”IEEETrans.PatternAnal.Mach.Intell.,vol.43,no.3,
+scalable and parameter-free bipartite graph fusion method,” IEEE pp.798–813,Mar.2021.
+Trans. Pattern Anal. Mach. Intell., vol. 44, no. 1, pp.330–344, [37] H. Wang, Y. Yang, and B. Liu, “GMC: Graph-based multi-view clus-
+Jan.2020. tering,” IEEETrans.Knowl.DataEng.,vol.32,no.6,pp.1116–1129,
+[12] B.-Y. Liu, L. Huang, C.-D. Wang, J.-H. Lai, and P. Yu, “Multi-view Jun.2020.
+consensusproximitylearningforclustering,”IEEETrans.Knowl.Data [38] A. Khan and P. Maji, “Multi-manifold optimization for multi-view
+Eng.,earlyaccess,Sep.22,2020,doi:10.1109/TKDE.2020.3025759. subspace clustering,” IEEE Trans. Neural Netw. Learn. Syst., early
+[13] C.-D.Wang,M.-S.Chen,L.Huang,J.-H.Lai,andP.S.Yu,“Smoothness access,Feb.19,2021,doi:10.1109/TNNLS.2021.3054789.
+regularized multiview subspace clustering with kernel learning,” IEEE [39] Q. Wang, Z. Ding, Z. Tao, Q. Gao, and Y. Fu, “Partial multi-view
+Trans. Neural Netw. Learn. Syst., vol. 32, no. 11, pp.5047–5060, clustering via consistent GAN,”in Proc.IEEEInt. Conf. Data Mining
+Nov.2021. (ICDM),Nov.2018,pp.1290–1295.
+Authorized licensed use limited to: SOUTHWEST JIAOTONG UNIVERSITY. Downloaded on November 25,2026 at 15:28:13 UTC from IEEE Xplore. Restrictions apply.
+========== PAGE 11 ==========
+310 IEEETRANSACTIONSONNEURALNETWORKSANDLEARNINGSYSTEMS,VOL.35,NO.1,JANUARY2024
+[40] J. Wen, Z. Zhang, Y. Xu, B. Zhang, L. Fei, and G.-S. Xie, “CDIMC- Miaomiao Li received the Ph.D. degree from
+net:Cognitivedeepincompletemulti-viewclusteringnetwork,”inProc. the National University of Defense Technology,
+29thInt.Joint Conf.Artif.Intell., Jul.2020,pp.3230–3236. Changsha, China,in2020.
+[41] J. Wen et al., “DIMC-Net: Deep incomplete multi-view clustering She is currently a Lecturer with the Changsha
+network,” in Proc. 28th ACM Int. Conf. Multimedia, Oct. 2020, College, Changsha. Shehaspublished several peer-
+pp.3753–3761. reviewed articles, such as IEEE TRANSACTIONS
+[42] Y. Lin, Y. Gou, Z. Liu, B. Li, J. Lv, and X. Peng, “COMPLETER: ON PATTERN ANALYSIS AND MACHINE INTEL-
+Incomplete multi-view clustering via contrastive prediction,” in Proc. LIGENCE (TPAMI), IEEE TRANSACTIONS ON
+IEEE/CVF Conf. Comput. Vis. Pattern Recognit. (CVPR), Jun. 2021, NEURAL NETWORKS AND LEARNING SYSTEMS
+pp.11174–11183. (TNNLS), AAAI Conference on Artificial Intelli-
+[43] X. Peng, H. Zhu, J. Feng, C. Shen, H. Zhang, and J. T. Zhou, “Deep gence (AAAI), International Joint Conference on
+clusteringwithsample-assignmentinvarianceprior,”IEEETrans.Neural Artificial Intelligence (IJCAI), and Neurocomputing. She also serves on the
+Netw. Learn.Syst.,vol.31,no.11,pp.4857–4868,Nov.2019. Technical Program Committee for IJCAI 2017–2020. Her current research
+[44] S.-Y. Li, Y. Jiang, and Z.-H. Zhou, “Partial multi-view clustering,” in
+interests include kernel learning andmultiview clustering.
+Proc.AAAIConf.Artif.Intell., 2014,vol.28,no.1,pp.1968–1974.
+[45] W.Shao,L.He,andS.Y.Philip,“Multipleincompleteviewsclustering
+viaweightednonnegative matrixfactorization with 2,1 regularization,”
+inProc.Eur.Conf. Mach. Learn.Knowl. Discovery Databases. Cham, Siwei Wang iscurrentlypursuingthePh.D.degree
+Switzerland: Springer, 2015,pp.318–334. withtheNationalUniversityofDefenseTechnology
+[46] M.HuandS.Chen,“Doublyalignedincompletemulti-viewclustering,” (NUDT),Changsha, China.
+inProc.27thInt.JointConf.Artif.Intell., Jul.2018,pp.2262–2268. He has published several articles and has served
+[47] F.He,F.Nie,R.Wang,X.Li,andW.Jia,“Fastsemisupervisedlearning
+aPCMember/Reviewer intopjournals andconfer-
+with bipartite graph for large-scale data,” IEEE Trans. Neural Netw.
+ences, suchas IEEETRANSACTIONSONKNOWL-
+Learn.Syst.,vol.31,no.2,pp.626–638,Feb.2020.
+EDGE AND DATA ENGINEERING (TKDE), IEEE
+[48] R.Wang,F.Nie,Z.Wang,H.Hu,andX.Li,“Parameter-free weighted
+TRANSACTIONS ON NEURAL NETWORKS AND
+multi-view projected clustering with structured graph learning,” IEEE
+LEARNING SYSTEMS (TNNLS), IEEE TRANS-
+Trans.Knowl. DataEng.,vol.32,no.10,pp.2014–2025,Oct.2020.
+[49] J. Wen, Z. Zhang, Y. Xu, B. Zhang, L. Fei, and H. Liu, “Unified ACTIONS ON IMAGE PROCESSING (TIP), IEEE
+embeddingalignmentwithmissingviewsinferringforincompletemulti-
+TRANSACTIONSONCYBERNETICS(TCYB),IEEE
+viewclustering,”inProc.AAAIConf.Artif.Intell.,2019,vol.33,no.1, TRANSACTIONS ON MULTIMEDIA (TMM), International Conference on
+MachineLearning(ICML),IEEEConferenceonComputerVisionandPattern
+pp.5393–5400.
+Recognition (CVPR), European Conference on Computer Vision (ECCV),
+[50] J.Wen,Z.Zhang,Z.Zhang,L.Fei,andM.Wang,“Generalizedincom-
+IEEEInternational Conference on Computer Vision (ICCV), AAAI Confer-
+plete multiview clustering with flexible locality structure diffusion,”
+IEEETrans.Cybern.,vol.51,no.1,pp.101–114,Jan.2020. enceonArtificialIntelligence(AAAI),andInternationalJointConferenceon
+[51] X.Liuetal.,“Efficientandeffectiveregularizedincompletemulti-view Artificial Intelligence (IJCAI). His current research interests include kernel
+clustering,” IEEE Trans. Pattern Anal. Mach. Intell., vol. 43, no. 8, learning, unsupervised multiple-view learning, scalable clustering, and deep
+pp.2634–2646,Aug.2020. unsupervised learning.
+[52] S. Wang et al., “Highly-efficient incomplete large-scale multi-view
+clusteringwithconsensusbipartitegraph,”inProc.IEEEConf.Comput.
+Vis.PatternRecognit., Jun.2022.
+[53] J. Liu et al., “Self-representation subspace clustering for incomplete Xinwang Liu (Senior Member, IEEE) received
+multi-view data,”inProc.29thACMInt.Conf.Multimedia, Oct.2021, the Ph.D. degree from the National University of
+pp.2726–2734. Defense Technology (NUDT), Changsha, China,
+[54] H. Zhao, H. Liu, and Y. Fu, “Incomplete multi-modal visual data in2013.
+grouping,” inProc.IJCAI,2016,pp.2392–2398. He is currently a Professor with the School of
+[55] P.Zhangetal.,“Adaptiveweightedgraphfusionincompletemulti-view Computer, NUDT. He has published more than
+subspaceclustering,” Sensors,vol.20,no.20,p.5755,Oct.2020. 70peer-reviewed articles, including thoseinhighly
+[56] C. Xu, Z. Guan, W. Zhao, H. Wu, Y. Niu, and B. Ling, “Adversarial regarded journals and conferences, such as IEEE
+incomplete multi-view clustering,” in Proc. 28th Int. Joint Conf. Artif. TRANSACTIONS ON PATTERN ANALYSIS AND
+Intell., Aug.2019,pp.3933–3939. MACHINEINTELLIGENCE(TPAMI),IEEETRANS-
+[57] Y.Li,F.Nie,H.Huang,andJ.Huang,“Large-scalemulti-viewspectral ACTIONSONKNOWLEDGEANDDATAENGINEER-
+clustering via bipartite graph,” in Proc. 29th AAAI Conf. Artif. Intell., ING (TKDE), IEEE TRANSACTIONS ON IMAGE PROCESSING (TIP),
+2015,pp.2750–2756. IEEETRANSACTIONSONNEURALNETWORKSANDLEARNINGSYSTEMS
+[58] Z.Kang,W.Zhou,Z.Zhao,J.Shao,M.Han,andZ.Xu,“Large-scale (TNNLS), IEEETRANSACTIONSONMULTIMEDIA(TMM), IEEETRANS-
+multi-viewsubspaceclusteringinlineartime,”inProc.AAAIConf.Artif. ACTIONS ON INFORMATION FORENSICS AND SECURITY (TIFS), Interna-
+Intell., 2020,vol.34,no.4,pp.4412–4419. tionalConferenceonMachineLearning(ICML),NeurIPS,IEEEConference
+[59] M. Sun et al., “Scalable multi-view subspace clustering with uni-
+on Computer Vision and Pattern Recognition (CVPR), IEEE International
+fied anchors,” in Proc. 29th ACM Int. Conf. Multimedia, Oct. 2021,
+ConferenceonComputerVision(ICCV),AAAIConferenceonArtificialIntel-
+pp.3528–3536.
+ligence(AAAI),andInternational JointConference onArtificialIntelligence
+[60] J. Guo and J. Ye, “Anchors bring ease: An embarrassingly simple
+(IJCAI). His current research interests include kernel learning, multiview
+approach to partial multi-view clustering,” in Proc. AAAI Conf. Artif.
+clustering, andunsupervisedfeature learning.
+Intell., 2019,vol.33,no.1,pp.118–125.
+Dr.LiuisalsoanAssociateEditorofIEEETNNLSandInformationFusion
+[61] W.Liu,J.He,andS.-F.Chang,“Largegraphconstruction forscalable
+journal.
+semi-supervised learning,” inProc.ICML,2010,pp.679–686.
+[62] J.C.BezdekandR.J.Hathaway,“Somenotesonalternating optimiza-
+tion,”inProc.Int.Conf.fuzzySyst.Cham,Switzerland:Springer,2002,
+pp.288–300.
+[63] A.Y.Ng,M.I.Jordan,andY.Weiss,“Onspectralclustering:Analysis Suyuan Liu is currently pursuing the M.S. degree
+and an algorithm,” in Proc. Adv. Neural Inf. Process. Syst., 2002, withtheNationalUniversityofDefenseTechnology
+pp.849–856. (NUDT),Changsha, China.
+[64] X.Liuetal.,“Multiplekernelk-meanswithincompletekernels,”IEEE His current research interests include multiple-
+Trans. Pattern Anal. Mach. Intell., vol. 42, no. 5, pp.1191–1204,Jun. viewlearning andscalable clustering.
+2020.
+[65] Z.Li,C.Tang,X.Zheng,X.Liu,W.Zhang, andE.Zhu,“High-order
+correlationpreservedincompletemulti-viewsubspaceclustering,”IEEE
+Trans.ImageProcess.,vol.31,pp.2067–2080,2022.
+[66] L. van der Maaten and G. Hinton, “Visualizing data using t-SNE,”
+J.Mach.Learn.Res.,vol.9,pp.2579–2605,Nov.2008.
+Authorized licensed use limited to: SOUTHWEST JIAOTONG UNIVERSITY. Downloaded on November 25,2026 at 15:28:13 UTC from IEEE Xplore. Restrictions apply.

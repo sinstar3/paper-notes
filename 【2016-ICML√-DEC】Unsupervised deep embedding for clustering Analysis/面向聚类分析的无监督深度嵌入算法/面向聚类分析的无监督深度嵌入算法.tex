@@ -1,0 +1,256 @@
+\documentclass[UTF8]{ctexart}
+\usepackage{amsmath, amssymb, amsfonts}
+\usepackage{graphicx}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{geometry}
+\usepackage{amsthm}
+\usepackage{algorithm}
+\usepackage{algorithmicx}
+\usepackage{algpseudocode}
+\usepackage{ulem}
+\usepackage{multirow}
+\usepackage{subcaption} % 替代旧subfigure宏
+\newtheorem{definition}{定义}[section]  	% 定义环境 “定义”
+\newtheorem{theorem}{定理}[section]   	% 声明定理环境
+\geometry{a4paper, margin=2.5cm}
+\DeclareMathOperator{\fold}{fold}
+\DeclareMathOperator{\bcirc}{bcirc}
+\DeclareMathOperator{\unfold}{unfold}
+\DeclareMathOperator{\rank}{rank}
+\DeclareMathOperator{\Tr}{Tr}
+\DeclareMathOperator{\diag}{diag}
+
+\title{无监督深度嵌入聚类分析}
+\author{}
+\date{}
+
+\begin{document}
+	
+	\maketitle
+	
+	\begin{abstract}
+		聚类是诸多数据驱动领域的核心任务，现有研究大多围绕距离度量与分组算法展开，针对聚类专用特征表示学习的相关工作较少。本文提出深度嵌入聚类算法（Deep Embedded Clustering, DEC），利用深度神经网络同时学习数据特征表示与聚类分配。DEC学习从原始数据空间到低维特征空间的非线性映射，并在隐空间迭代优化聚类目标。在图像、文本数据集上的实验结果表明，该算法相比现有主流聚类方法具备显著性能提升。
+	\end{abstract}
+	
+	\textbf{关键词：} 无监督学习；深度自编码器；特征嵌入；聚类；KL散度
+	
+	\section{引言}
+	聚类作为无监督学习的核心工具，被广泛应用于数据分析与数据可视化任务。现有研究从聚类定义、距离度量、样本分组策略、聚类评价指标等多个维度对其开展深入探究，各类距离函数与嵌入方案层出不穷。但绝大多数工作仅在固定特征空间内完成聚类，缺少面向聚类任务的无监督表征学习思路。
+	
+	距离度量是聚类算法的核心基础，而距离计算完全依赖数据对应的特征空间。以K-Means算法为例，它直接在原始像素、梯度方向直方图等固定特征上计算欧式距离实现分组。特征空间的选择对聚类效果起到决定性作用，简单原始像素空间上的聚类几乎无法取得有效划分。基于此，本文提出研究问题：能否采用数据驱动方式，联合求解最优特征映射与样本聚类标签？
+	
+	受到计算机视觉深度学习成果启发，现有监督学习依靠深度网络学习高质量特征，但聚类属于无监督任务，不存在标注信息。为此本文设计参数化非线性深度映射，将原始数据映射至低维隐空间，以聚类损失为目标采用反向传播SGD优化网络参数，该框架即为DEC。
+	
+	联合优化嵌入特征与聚类分配存在难点：缺少标签无法直接训练网络。本文设计迭代自训练方案，基于当前软聚类分配构造辅助目标分布，通过最小化二者KL散度持续更新网络与聚类中心，同步优化特征区分度与聚类划分效果。
+	
+	在MNIST、STL、REUTERS图像与文本数据集上开展大量实验，结果证明DEC在聚类精度、运行速度上均优于传统主流算法；同时相较于谱聚类等方法，该算法对超参数变化更鲁棒，在缺少验证集调参的真实无监督场景下实用性更强。本文核心贡献如下：
+	\begin{enumerate}
+		\item 提出深度嵌入与聚类联合优化框架DEC，打破特征学习、聚类两步分离的传统范式；
+		\item 设计基于软分配的迭代自训练优化策略，利用目标分布引导判别式特征学习；
+		\item 在图像、文本多类数据集上验证，算法精度与效率均达到当前最优水平。
+	\end{enumerate}
+	
+	\section{相关工作}
+	聚类算法在机器学习领域已得到充分研究，现有相关工作可分为特征选择、距离度量设计、分组算法、聚类有效性验证四大方向，相关综述可参考Aggarwal与Reddy的聚类专著。
+	
+	K-Means与高斯混合模型（GMM）是最经典的基础聚类方法，具备速度快、适用范围广的优势，但仅能在原始特征空间计算距离，面对高维数据时聚类效果会急剧下降。为解决高维缺陷，部分研究采用EM迭代交替完成降维与聚类，先执行K-Means再投影至簇间方差最大的低维空间，然而该方法仅支持线性嵌入，无法适配图像等复杂非线性数据。
+	
+	谱聚类是另一类主流算法，可灵活定义相似度度量，整体性能普遍优于K-Means。但传统谱聚类需要构建完整图拉普拉斯矩阵，时间与空间复杂度为样本数量的二次级别，仅能处理小规模数据集；为适配大数据，近似谱聚类会牺牲精度换取速度。也有工作结合自编码器改进谱聚类，但依旧存在内存开销巨大的问题。
+	
+	t-SNE等算法通过最小分布散度实现降维可视化，其复杂度为$O(n^2)$，参数t-SNE引入神经网络建模嵌入过程。本文借鉴该思路，但不追求还原原始空间距离，而是构造基于聚类中心的概率分布，最小化软分配与辅助目标的KL散度，同步优化特征与聚类。该方案复杂度仅$O(nk)$，$k$为聚类数量，可高效处理大规模数据。
+	
+	\section{DEC算法模型}
+	\begin{figure}[htbp]
+		\centering
+		\includegraphics[width=0.6\textwidth]{1.png}
+		\caption{DEC网络结构。采用堆叠降噪自编码器预训练，仅保留编码器得到低维隐空间，再在隐空间执行K-Means初始化聚类中心，通过KL损失端到端微调网络。}
+		\label{fig:dec_arch}
+	\end{figure}
+	设待聚类样本集合$\{x_i\}_{i=1}^n$，共划分$k$个簇，每个簇使用中心$\mu_j, j=1,\dots,k$表征。不同于直接在原始数据空间$X$聚类，本文构造非线性映射$f_\theta: X \to Z$，$\theta$为网络可学习参数，$Z$为低维隐特征空间，以此规避维度灾难。深度神经网络天然具备强大拟合能力，因此选用堆叠自编码器对映射$f_\theta$进行参数化。
+	
+	DEC整体分为两大阶段：堆叠自编码器参数预训练、KL散度驱动联合聚类优化。第一阶段通过降噪堆叠自编码器完成网络初始化，得到初始非线性映射；第二阶段交替计算样本软分配与辅助目标分布，最小化两者KL散度，同步更新网络权重与聚类中心，直至收敛。下面详细介绍第二阶段优化流程。
+	
+	\subsection{基于KL散度的聚类优化}
+	给定初始化完成的网络映射$f_\theta$与簇中心$\{\mu_j\}$，采用迭代式无监督优化方案，每次循环包含两步：第一步计算隐样本与各簇中心之间的软分配概率；第二步借助构造的高置信目标分布更新网络参数与聚类中心，循环迭代直至簇分配变化量低于阈值。
+	
+	\subsubsection{软分配计算}
+	采用学生t分布作为核函数，衡量隐特征$z_i=f_\theta(x_i)$与簇中心$\mu_j$的相似度，定义软分配概率：
+	\[
+	q_{ij}=\frac{\left(1+\left\| z_{i}-\mu_{j}\right\| ^{2} / \alpha\right)^{-\frac{\alpha+1}{2}}}{\sum_{j'}\left(1+\left\| z_{i}-\mu_{j'}\right\| ^{2} / \alpha\right)^{-\frac{\alpha+1}{2}}}
+	\]
+	$q_{ij}$代表样本$i$归属于第$j$簇的概率，无监督场景无法交叉验证自由度$\alpha$，本文统一固定$\alpha=1$。
+	
+	\subsubsection{KL散度损失函数}
+	为迭代优化聚类效果，构造辅助目标分布$P$，最小化软分配$Q$与$P$之间KL散度作为优化目标：
+	\[
+	L=KL(P\| Q)=\sum _{i}\sum _{j}p_{ij}\log \frac{p_{ij}}{q_{ij}}
+	\]
+	目标分布$P$需要满足三点特性：强化高置信样本预测、放大高置信样本损失权重、均衡各簇损失避免大簇主导特征学习。因此通过对软分配平方并按簇频率归一化得到$p_{ij}$：
+	\[
+	p_{ij}=\frac{q_{ij}^{2} / f_{j}}{\sum_{j'} q_{ij'}^{2} / f_{j'}},\quad f_{j}=\sum_{i} q_{ij}
+	\]
+	该自训练策略利用模型自身高置信预测监督网络，迭代提升特征区分度。
+	
+	\subsubsection{梯度求解与优化方式}
+	对损失$L$分别求隐特征$z_i$、簇中心$\mu_j$的梯度：
+	\[
+	\begin{aligned}
+		\frac{\partial L}{\partial z_{i}}= & \frac{\alpha+1}{\alpha} \sum_{j}\left(1+\frac{\left\| z_{i}-\mu_{j}\right\| ^{2}}{\alpha}\right)^{-1} \times\left(p_{i j}-q_{i j}\right)\left(z_{i}-\mu_{j}\right), \\
+		\frac{\partial L}{\partial \mu_{j}}= & -\frac{\alpha+1}{\alpha} \sum_{i}\left(1+\frac{\left\| z_{i}-\mu_{j}\right\| ^{2}}{\alpha}\right)^{-1} \times\left(p_{i j}-q_{i j}\right)\left(z_{i}-\mu_{j}\right) .
+	\end{aligned}
+	\]
+	将隐特征梯度反向传播至深度网络，采用带动量SGD联合更新网络参数与簇中心；当相邻迭代样本簇分配变化比例小于阈值$tol$时停止迭代。
+	
+	\subsection{网络参数初始化}
+	采用堆叠降噪自编码器（SAE）初始化DEC网络，逐层训练降噪模块：输入加入随机丢弃噪声，最小重构损失完成单层预训练；逐层堆叠后整体微调得到完整深度自编码器，丢弃解码器，仅保留编码器作为初始映射函数。
+	预训练完成后，全部样本前向传播得到初始隐特征，在隐空间执行K-Means获取初始簇中心$\{\mu_j\}$，完成模型全部初始化流程。
+	
+	\section{实验}
+	\subsection{实验数据集}
+	本文选用2类图像数据集、1类文本数据集开展对比实验，数据集统计信息如表1所示。
+	\begin{table}[htbp]
+		\centering
+		\caption{数据集基础统计信息}
+		\begin{tabular}{c|c|c|c|c}
+			数据集 & 样本总数 & 类别数 & 特征维度 & 最大类别占比 \\
+			\hline
+			MNIST & 70000 & 10 & 784 & 11\% \\
+			STL-10 & 13000 & 10 & 1428 & 10\% \\
+			REUTERS-10K & 10000 & 4 & 2000 & 43\% \\
+			REUTERS & 685071 & 4 & 2000 & 43\% \\
+		\end{tabular}
+		\label{tab:dataset}
+	\end{table}
+	\begin{itemize}
+		\item MNIST：手写数字数据集，包含7万张28×28灰度手写数字图片；
+		\item STL-10：物体图像数据集，包含标注样本与大量无标注图像，实验融合HOG特征与色彩特征作为输入；
+		\item REUTERS：大型新闻文本数据集，提取tf-idf词频特征，同时采样1万条样本构造REUTERS-10K子集用于小尺度对比。
+	\end{itemize}
+	实验前统一对全部数据做归一化处理，保证单样本特征平方均值近似为1。
+	
+	\subsection{对比算法与评价指标}
+	对比基线包含传统K-Means、两种主流谱聚类改进算法LDGMI与SEC，同时设置消融组DEC w/o backprop（固定网络仅更新聚类中心）验证端到端微调的有效性。
+	采用无监督聚类标准指标ACC（聚类精度）作为主要评价指标，通过匈牙利算法匹配聚类标签与真实标签，计算最优匹配下正确样本占比。
+	
+	\subsection{实验实现细节}
+	所有数据集共用统一全连接网络结构：输入层-500-500-2000-10维隐层。堆叠自编码器逐层预训练时dropout设为0.2，单轮迭代5万次；完整自编码器微调迭代10万次，批次大小256，初始学习率0.1，每2万轮衰减10倍。
+	聚类优化阶段学习率固定0.01，收敛阈值$tol=0.1\%$，即连续两次迭代聚类变化样本比例低于0.1则停止更新。所有基线算法均多次重启取最优结果，遍历超参数区间记录最优精度。
+	
+	\subsection{实验结果分析}
+	各算法最优ACC结果如表2所示。
+	\begin{table}[htbp]
+		\centering
+		\caption{各算法聚类精度对比}
+		\begin{tabular}{c|cccc}
+			方法 & MNIST & STL-HOG & REUTERS-10K & REUTERS \\
+			\hline
+			k-means & 53.49\% & 28.39\% & 52.42\% & 53.29\% \\
+			LDGMI & 84.09\% & 33.08\% & 43.84\% & N/A \\
+			SEC & 80.37\% & 30.75\% & 60.08\% & N/A \\
+			DEC w/o backprop & 79.82\% & 34.06\% & 70.05\% & 69.62\% \\
+			DEC(本文) & \textbf{84.30\%} & \textbf{35.90\%} & \textbf{72.17\%} & \textbf{75.63\%} \\
+		\end{tabular}
+		\label{tab:result_acc}
+	\end{table}
+	由结果可得三点结论：
+	1. 本文DEC在全部数据集上均取得最优聚类精度，传统K-Means效果最差，谱聚类LDGMI、SEC在大规模REUTERS数据集因内存限制无法运行；
+	2. 消融组DEC w/o backprop精度明显低于完整DEC，证明基于KL损失反向微调网络能够学习聚类友好特征；
+	3. 图2超参数实验表明，DEC指标波动更小，相比谱聚类算法对超参数具备更强鲁棒性，无标注场景下调参成本更低。
+	\begin{figure}[htbp]
+		\centering
+		\includegraphics[width=0.7\textwidth]{2.png}
+		\caption{MNIST、STL、REUTERS-10K、REUTERS数据集下不同超参数对应的聚类精度。DEC曲线波动更小，相比LDGMI、SEC具备更强超参数鲁棒性。}
+		\label{fig:param_compare}
+	\end{figure}
+	为直观展示聚类效果，使用t-SNE对隐特征降维可视化，如图3、图5。迭代过程中不同类别样本间距持续扩大，簇边界逐步清晰；同时在不均衡MNIST子集上测试，DEC相比K-Means、AE+K-Means抗不平衡能力更强。
+	
+	此外本文探讨聚类数量选取方案，提出泛化性指标G结合NMI确定最优簇数，当簇数量从9增至10时泛化性大幅下降，与数据集真实类别分布保持一致。
+	\begin{figure}[htbp]
+		\centering
+		\begin{subfigure}{0.45\textwidth}
+			\centering
+			\includegraphics[width=\linewidth]{3a.png}
+			\caption{MNIST聚类样本}
+		\end{subfigure}
+		\hfill
+		\begin{subfigure}{0.45\textwidth}
+			\centering
+			\includegraphics[width=\linewidth]{3b.png}
+			\caption{STL-10聚类样本}
+		\end{subfigure}
+		\caption{每一行代表一个聚类簇，图像按与簇中心距离由近到远排序，可见DEC能够划分出语义一致的样本组。}
+		\label{fig:cluster_vis_sample}
+	\end{figure}
+	\begin{figure}[htbp]
+		\centering
+		\includegraphics[width=0.55\textwidth]{4.png}
+		\caption{损失梯度幅值随软分配$q_{ij}$变化趋势。置信度越高的样本对网络更新贡献越大，验证自训练目标分布设计合理性。}
+		\label{fig:grad_analysis}
+	\end{figure}
+	\begin{figure}[htbp]
+		\centering
+		\includegraphics[width=\linewidth]{5.png}
+		\caption{随着迭代增加，隐空间簇区分度持续提升，聚类精度同步稳定上涨。}
+		\label{fig:convergence_tsne_acc}
+	\end{figure}
+	\begin{figure}[htbp]
+		\centering
+		\includegraphics[width=0.6\textwidth]{6.png}
+		\caption{不同簇数量下NMI与泛化指标G变化。k=9时泛化性骤降、NMI达到峰值，可据此确定最优聚类数目。}
+		\label{fig:k_selection}
+	\end{figure}
+	\section{结论}
+	本文提出深度嵌入聚类算法DEC，实现深度特征表示与聚类分配的联合优化。该算法基于堆叠自编码器完成特征预训练，设计自监督KL散度迭代优化策略，利用构造的高置信目标分布持续修正网络与聚类中心，无需真实标签即可学习适配聚类的判别式隐表征。
+	
+	在MNIST、STL-10、REUTERS多类图像与文本数据集上开展充分实验，结果表明DEC相比K-Means、谱聚类LDGMI、SEC等传统方法聚类精度更高；同时算法复杂度与样本数量呈线性关系，能够适配大规模数据。除此之外，DEC对超参数变化具备良好鲁棒性，在缺少验证集进行交叉验证的纯无监督场景下实用性更强。
+	
+	未来可拓展方向：一是结合卷积、图等专用网络结构，适配图像、图结构等特殊类型数据；二引入自适应聚类数量判别机制，摆脱人工预设簇数的限制；三将DEC框架拓展至多视图、缺失数据等更复杂无监督场景。
+	
+	\section{致谢}
+	本研究得到美国海军研究办公室项目N00014-13-1-0720、美国国家自然科学基金IIS-1338054以及艾伦杰出研究者基金的资助。
+	
+	\begin{thebibliography}{99}
+		\bibitem[1] Aggarwal C C, Reddy C K. Data clustering: algorithms and applications[M]. CRC Press, 2013.
+		\bibitem[2] Alelyani S, Tang J, Liu H. Feature selection for clustering[M]//Data Clustering: Algorithms and Applications. CRC Press, 2013.
+		\bibitem[3] Bellman R. Adaptive Control Processes: A Guided Tour[M]. Princeton University Press, 1961.
+		\bibitem[4] Bengio Y, Courville A, Vincent P. Representation learning: A review and new perspectives[J]. IEEE TPAMI, 2013.
+		\bibitem[5] Bishop C M. Pattern recognition and machine learning[M]. Springer, 2006.
+		\bibitem[6] Boutsidis C, Drineas P, Mahoney M W. Unsupervised feature selection for k-means[C]//NIPS, 2009.
+		\bibitem[7] Coates A, Ng A Y, Lee H. An analysis of single-layer networks in unsupervised feature learning[C]//AISTATS, 2011.
+		\bibitem[8] De la Torre F, Kanade T. Discriminative cluster analysis[C]//ICML, 2006.
+		\bibitem[9] Doersch C, Singh S, Gupta A, et al. What makes paris look like paris?[J]. ACM TOG, 2012.
+		\bibitem[10] Girshick R, Donahue J, Darrell T, et al. Rich feature hierarchies for object detection[C]//CVPR, 2014.
+		\bibitem[11] Halkidi M, Batistakis Y, Vazirgiannis M. On clustering validation techniques[J]. Journal of Intelligent Information Systems, 2001.
+		\bibitem[12] Hinton G E, Salakhutdinov R R. Reducing the dimensionality of data with neural networks[J]. Science, 2006.
+		\bibitem[13] Hornik K. Approximation capabilities of multilayer feedforward networks[J]. Neural Networks, 1991.
+		\bibitem[14] Jia Y Q, Shelhamer E, Donahue J, et al. Caffe: Convolutional architecture for fast feature embedding[J]. arXiv preprint arXiv:1408.5093, 2014.
+		\bibitem[15] Krizhevsky A, Sutskever I, Hinton G E. Imagenet classification with deep convolutional neural networks[C]//NIPS, 2012.
+		\bibitem[16] Kuhn H W. The hungarian method for the assignment problem[J]. Naval Research Logistics Quarterly, 1955.
+		\bibitem[17] Le Q V. Building high-level features using large scale unsupervised learning[C]//ICASSP, 2013.
+		\bibitem[18] LeCun Y, Bottou L, Bengio Y, et al. Gradient-based learning applied to document recognition[J]. IEEE, 1998.
+		\bibitem[19] Lewis D D, Yang Y, Rose T G, et al. Rcv1: A new benchmark collection for text categorization research[J]. JMLR, 2004.
+		\bibitem[20] Li T, Ma S, Ogihara M. Entropy based categorical clustering[C]//ICML, 2004.
+		\bibitem[21] Liu H, Yu L. Toward integrating feature selection algorithms for classification and clustering[J]. IEEE TKDE, 2005.
+		\bibitem[22] Long J, Shelhamer E, Darrell T. Fully convolutional networks for semantic segmentation[J]. arXiv preprint arXiv:1411.4038, 2014.
+		\bibitem[23] MacQueen J. Some methods for classification and analysis of multivariate observations[C]//Berkeley Symposium, 1967.
+		\bibitem[24] Nair V, Hinton G E. Rectified linear units improve restricted boltzmann machines[C]//ICML, 2010.
+		\bibitem[25] Nie F P, Zeng Z N, Tsang I W, et al. Spectral embedded clustering[J]. IEEE TNNLS, 2011.
+		\bibitem[26] Nigam K, Ghani R. Analyzing the effectiveness and applicability of co-training[C]//CIKM, 2000.
+		\bibitem[27] Srivastava N, Hinton G, Krizhevsky A, et al. Dropout: A simple way to prevent neural networks from overfitting[J]. JMLR, 2014.
+		\bibitem[28] Steinbach M, Ertöz L, Kumar V. The challenges of clustering high dimensional data[M]//New Directions in Statistical Physics. Springer, 2004.
+		\bibitem[29] Tian F, Gao B, Cui Q, et al. Learning deep representations for graph clustering[C]//AAAI, 2014.
+		\bibitem[30] van der Maaten L. Learning a parametric embedding by preserving local structure[C]//AISTATS, 2009.
+		\bibitem[31] van der Maaten L, Hinton G. Visualizing data using t-SNE[J]. JMLR, 2008.
+		\bibitem[32] Vincent P, Larochelle H, Lajoie I, et al. Stacked denoising autoencoders[J]. JMLR, 2010.
+		\bibitem[33] Von Luxburg U. A tutorial on spectral clustering[J]. Statistics and Computing, 2007.
+		\bibitem[34] Xiang S M, Nie F P, Zhang C S. Learning a mahalanobis distance metric[J]. Pattern Recognition, 2008.
+		\bibitem[35] Xing E P, Jordan M I, Russell S, et al. Distance metric learning[C]//NIPS, 2002.
+		\bibitem[36] Yan D H, Huang L, Jordan M I. Fast approximate spectral clustering[C]//KDD, 2009.
+		\bibitem[37] Yang Y, Xu D, Nie F P, et al. Image clustering using local discriminant models[J]. IEEE TIP, 2010.
+		\bibitem[38] Ye J P, Zhao Z, Wu M. Discriminative k-means[C]//NIPS, 2008.
+		\bibitem[39] Zeiler M D, Fergus R. Visualizing and understanding convolutional networks[C]//ECCV, 2014.
+	\end{thebibliography}
+	
+
+\end{document}

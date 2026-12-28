@@ -1,0 +1,53 @@
+{
+  "source_pdf": "Fast incomplete multi-view clustering by flexible anchor learning.pdf",
+  "source_sha256": "3a6dce7c5a324b9ffbe7fccccbd5c935864220fcfb51605ee592dd0d0ee35c07",
+  "coordinate_system": "displayed-page PDF points, one-based page numbers",
+  "scale": 3.0,
+  "assets": [
+    {
+      "file": "original-figure-1.png",
+      "page": 2,
+      "bbox": [
+        50,
+        60,
+        545,
+        228
+      ],
+      "label": "Figure 1",
+      "description": "FIML overall framework with caption",
+      "width": 1485,
+      "height": 504,
+      "sha256": "87615d4ed2c2db128d0ffc5ab0f069dd0b73e1ce72f8405811940cad27760340"
+    },
+    {
+      "file": "original-table-1.png",
+      "page": 7,
+      "bbox": [
+        52,
+        72,
+        543,
+        152
+      ],
+      "label": "Table 1",
+      "description": "ACC comparison, full-width table",
+      "width": 1473,
+      "height": 240,
+      "sha256": "a9e0fbd82ceae446d922d49cead606a072511bbfd60f3b62ee1b0a8ef00581e0"
+    },
+    {
+      "file": "original-table-5.png",
+      "page": 8,
+      "bbox": [
+        52,
+        390,
+        297,
+        475
+      ],
+      "label": "Table 5",
+      "description": "Running time comparison",
+      "width": 735,
+      "height": 255,
+      "sha256": "7095f4b4fcdd33f2f228f5bf54caa182e4a96b565d93c1cc051809b315672a4d"
+    }
+  ]
+}

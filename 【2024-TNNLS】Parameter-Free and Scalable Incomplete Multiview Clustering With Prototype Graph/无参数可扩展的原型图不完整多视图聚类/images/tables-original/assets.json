@@ -1,0 +1,83 @@
+{
+  "source_pdf": "Parameter-Free_and_Scalable_Incomplete_Multiview_Clustering_With_Prototype_Graph.pdf",
+  "source_sha256": "b00ae84c6787e9400fafe36cccc8ccd4bc790c6db43d1cf7bf0cd0b950e51c76",
+  "coordinate_system": "displayed-page PDF points, one-based page numbers",
+  "scale": 3.0,
+  "assets": [
+    {
+      "file": "original-table-1.png",
+      "page": 5,
+      "bbox": [
+        47,
+        223,
+        301,
+        366
+      ],
+      "label": "Table I",
+      "description": "复杂度分析：SOTA IMVC 方法的空间与时间复杂度",
+      "width": 762,
+      "height": 429,
+      "sha256": "59e009cadb4e6fded692d9909ea5674ec4ace338f5205122f8acbd115e49bcdf"
+    },
+    {
+      "file": "original-table-2.png",
+      "page": 5,
+      "bbox": [
+        311,
+        56,
+        564,
+        180
+      ],
+      "label": "Table II",
+      "description": "实验中使用的大规模不完整多视图数据集",
+      "width": 759,
+      "height": 372,
+      "sha256": "cca6ad0740159a2ec418bdf315452170242ed019ad6c3cf4ea0a4a6b54cfec3d"
+    },
+    {
+      "file": "original-table-3.png",
+      "page": 6,
+      "bbox": [
+        48,
+        56,
+        564,
+        372
+      ],
+      "label": "Table III",
+      "description": "七个基准数据集上各算法 ACC/NMI/Purity/Fscore 汇总比较",
+      "width": 1548,
+      "height": 948,
+      "sha256": "8f68a423416744feca2f540b07597d7fdab01468a8090baee984b85953ac30c6"
+    },
+    {
+      "file": "original-table-4.png",
+      "page": 6,
+      "bbox": [
+        65,
+        526,
+        562,
+        638
+      ],
+      "label": "Table IV",
+      "description": "固定锚点与本方法的聚类性能比较",
+      "width": 1491,
+      "height": 336,
+      "sha256": "fb1c0054b15d4f65109da8d2b16c9876032d91cc8b7c66c909e1b38e766ece58"
+    },
+    {
+      "file": "original-table-5.png",
+      "page": 9,
+      "bbox": [
+        73,
+        327,
+        537,
+        434
+      ],
+      "label": "Table V",
+      "description": "相同缺失率下不同初始化的 ACC",
+      "width": 1392,
+      "height": 321,
+      "sha256": "5765a252438008c215519d5d234ac9c47f551ffd3f5f94d0b4f29e989643e651"
+    }
+  ]
+}

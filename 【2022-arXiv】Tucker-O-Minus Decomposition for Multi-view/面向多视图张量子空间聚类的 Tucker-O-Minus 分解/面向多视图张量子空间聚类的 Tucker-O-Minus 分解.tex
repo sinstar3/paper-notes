@@ -1,0 +1,974 @@
+% !TEX program = xelatex
+% Chinese reading template based on the user's GHCL translation layout.
+% Replace placeholders with the current paper's verified content.
+% Compile with XeLaTeX. Preserve source numbering and use a Chinese-title filename.
+\documentclass[UTF8,twocolumn]{ctexart}
+\usepackage[a4paper,margin=2.5cm]{geometry}
+\usepackage{amsmath,amssymb,amsfonts,amsthm,mathtools}
+\usepackage{graphicx}
+\usepackage{booktabs,array,multirow,tabularx}
+\usepackage{algorithm}
+\usepackage{algorithmicx}
+\usepackage{algpseudocode}
+\usepackage[normalem]{ulem}
+\usepackage{float}
+\usepackage{rotating}
+\usepackage[hidelinks]{hyperref}
+
+\graphicspath{{images/}}
+
+% Chinese theorem labels use independent counters as in the reference layout.
+\newtheorem{definition}{定义}
+\newtheorem{theorem}{定理}
+\newtheorem{proposition}{命题}
+\newtheorem{corollary}{推论}
+\newtheorem{lemma}{引理}
+\newtheorem{assumption}{假设}
+\theoremstyle{remark}
+\newtheorem*{remark}{注}
+
+% Add paper-specific operators only when the source uses them.
+
+\usepackage{placeins,adjustbox,xurl}
+\setlength{\emergencystretch}{3em}
+\raggedbottom
+
+\DeclareMathOperator{\fold}{fold}
+\DeclareMathOperator{\bcirc}{bcirc}
+\DeclareMathOperator{\unfold}{unfold}
+\title{面向多视图张量子空间聚类的 Tucker-O-Minus 分解}
+\author{Yingcong Lu, Yipeng Liu, Zhen Long, Zhangxin Chen, Ce Zhu\\电子科技大学信息与通信工程学院}\date{}
+\begin{document}\raggedbottom
+	
+	\maketitle
+	
+	\begin{abstract}
+	凭借挖掘自表示信息潜在结构的强大能力，不同的张量分解已被用于低秩多视图聚类（LRMVC）模型，以取得显著性能。然而，当前方法存在一系列与这些张量分解相关的问题，例如不平衡的矩阵化方案、旋转敏感性、相关性捕获不足等。所有这些都会导致 LRMVC 无法充分获取全局信息，这与多视图聚类的目标相悖。为缓解这些问题，我们提出了一种新的张量分解，称为 Tucker-O-Minus 分解（TOMD），用于多视图聚类。具体而言，在 Tucker 格式的基础上，我们额外采用 O-minus 结构，该结构由一个圆以及一条高效桥接构成，该桥连接两个弱相关因子。通过这种方式，Tucker 格式中的核心张量被具有更平衡结构的 O-minus 架构所替代，从而能够增强捕获全局低秩信息的能力。同时，所提出的 TOMD 也为自表示张量提供了更紧致、更强大的表示能力。采用交替方向乘子法求解所提出的模型 TOMD-MVC。在六个基准数据集上的数值实验在 F-score、精确率、召回率、归一化互信息、调整兰德指数和准确率方面证明了我们所提方法的优越性。
+	\end{abstract}
+	
+	\noindent\textbf{关键词：}多视图聚类；张量子空间聚类；Tucker-O-Minus 分解；低秩表示；交替方向乘子法；高阶相关性
+	
+	\section{引言}
+	
+	张量作为向量和矩阵的高阶推广，为高阶数据提供了一种自然的表示方式。例如，ORL 多视图数据集 \cite{54} 是一个三阶张量 \(\mathcal{X}^{I \times C_v \times V}\)（\(v=1,\dots,V\)），其中 \(I\) 是样本数，\(C_v\) 是第 \(v\) 个视图的特征维度，\(V\) 是视图数。张量分解允许我们同时探索所有维度以获得更多潜在信息，这已在多个领域引起关注，例如图像处理 \cite{8,32}、机器学习 \cite{15,16} 和信号处理 \cite{1,5}。基于张量的多视图聚类（MVC）就是其中之一，它通过挖掘多视图数据的潜在信息将其划分为簇。
+	
+	大多数张量 MVC 方法都基于其自表示张量是低秩的假设 \cite{53}。例如，Chen 等人 \cite{7} 将低秩张量图与子空间聚类结合到多视图聚类中的一个统一模型，该模型应用 Tucker 分解 \cite{41,42} 来探索表示张量的低秩信息。随着三阶张量新型分解方法的出现 \cite{20,21}，多种基于张量奇异值分解（t-SVD）的多视图子空间聚类方法被提出 \cite{45,46,58}。此外，张量网络相比传统张量分解为高阶张量提供了更紧致、更灵活的表示 \cite{27,30,31,33}。基于此，Yu 等人 \cite{51} 提出了一种新的非负张量环（NTR）分解以及图正则化 NTR（GNTR），用于非负多路表示学习，在聚类任务中取得了令人满意的性能。
+	
+	尽管上述方法取得了有前景的聚类性能，但仍存在若干问题。由于 Tucker 秩与不平衡的模 \(n\) 展开矩阵相关 \cite{2}，在 LRMVC 中仅通过简单处理 Tucker 分解来捕获自表示张量的全局信息可能较为困难。此外，t-SVD 存在旋转敏感性问题，且低秩信息无法在第三模中被充分发现 \cite{10}。因此，基于 t-SVD 的方法通常需要利用自表示张量的旋转操作来探索不同视图之间的相关性。自然地，样本间相关性的获取将不够充分。此外，张量环（TR）在探索低秩信息方面表现出更好的性能，具有良好平衡的矩阵化方案。然而，TR 中相邻模之间的交互强于相距较远的两个模之间的交互，而后者的相关性也被忽略了。
+	
+	考虑到上述问题，我们提出了用于多视图子空间聚类的 Tucker-O-Minus 分解。为了利用额外的因子和相关性构造更紧致、更平衡的张量网络，一种简单的方法似乎是用 TR 格式替换 Tucker 结构的核心因子。然而，正如我们上面提到的，TR 架构在探索弱连接模之间的相关性方面存在不足，这会导致 LRMVC 中重要聚类信息的丢失。为此，我们基于以下三点考虑为 LRMVC 提出了 O-minus 结构。首先，从高能物理中两点相关性的角度 \cite{3}，在两个弱相关因子之间附加带有有效顶点的适度连线将增强它们之间的关系。类似地，我们尝试在 TR 结构的基础上添加带有张量因子的“桥”，以更好地捕获低秩信息。然而，更多的连接将产生更多的环，这会导致张量收缩的巨大困难以及张量网络的计算复杂度负担 \cite{9}。同时，由于 LRMVC 中样本数 \(I \gg V\)，相较于不同视图之间的高阶信息，与样本相关性有关的信息需要更多连接才能得到充分挖掘。因此，为有效探索 LRMVC 中的低秩信息，我们通过特殊的“桥”进一步加强与样本有关的相关性，即图 1 中的 \(I_1\) 与 \(I_3\)。这一独特的内部结构类似于 \(\ominus\)，因此称为 O-Minus。完整的 Tucker-O-Minus 分解结构见图 1。借助这种结构，可以求解基于低秩的多视图聚类问题并获得令人满意的结果。
+	
+	本文的贡献总结如下：
+	
+	\begin{enumerate}
+		\item 我们提出了 Tucker-O-Minus 分解。与现有的张量网络不同，它允许非相邻因子之间进行更有效的交互，并为高维数据获得更好的低秩表示。在灰度图像重建上的数值实验结果表明，TOMD 在探索低秩信息方面的性能优于其他方法。
+		\item 我们将 TOMD 应用于统一的多视图聚类框架。所提出的模型 TOMD-MVC 利用 TOMD 从多视图数据中捕获自表示张量的低秩特性。采用交替方向乘子法（ADMM）求解优化模型。
+		\item 我们在六个真实世界多视图数据集上进行了大量实验，以证明我们方法的性能。与最先进的模型相比，TOMD-MVC 在六项评价指标上取得了极具竞争力甚至更好的性能。
+	\end{enumerate}
+	
+	本文其余部分组织如下。第 2 节给出所用符号、数学背景，并回顾相关工作。第 3 节详细提出所提出的张量网络。第 4 节给出基于新提出的张量网络的多视图聚类方法。第 5 节展示并分析实验结果。第 6 节最后给出结论。
+	
+	\section{符号、预备知识与相关工作}
+	
+	
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.65\linewidth]{fig1}
+\caption{四阶张量 $\mathcal{X}\in\mathbb{R}^{I_1\times I_2\times I_3\times I_4}$ 的 TOMD 图示。其中 $\mathbf{U}^{(i)}\in\mathbb{R}^{I_i\times R_i}$（$i=1,\ldots,4$）为因子矩阵，$\mathcal{G}^{(n)}$（$n=1,\ldots,5$）为子张量。}
+\label{fig:tomd}
+\end{figure}
+
+\subsection{符号说明}
+	
+	本节简要介绍本文所使用的符号和预备知识。在全文范围内，我们分别使用小写字母、粗体小写字母、粗体大写字母和书法字母表示标量、向量、矩阵和张量，例如 \(a\)、\(\mathbf{A}\) 和 \(\mathcal{A}\)。表 1 列出了其他一些常用符号，其中 \(\mathcal{A}\) 表示三阶张量，\(\mathbf{A}\) 表示矩阵。
+	
+	\begin{table}[H]
+		\centering
+		\caption{本文符号一览。}
+		\label{tab:notations}
+		\begin{adjustbox}{max width=\linewidth}
+			\normalsize\begin{tabular}{ll}
+				\toprule
+				符号 & 定义 \\
+				\midrule
+				\(\mathbf{A}_i\) & \(\mathbf{A}_i = \mathbf{A}(\cdot,\cdot,i)\) \\
+				\(a_{i_1,i_2,i_3}\) & 张量 \(\mathcal{A}\) 的第 \((i_1,i_2,i_3)\) 个元素 \\
+				\(\mathrm{tr}(\mathbf{A})\) & \(\mathrm{tr}(\mathbf{A}) = \sum_i \mathbf{A}_{i,i}\) \\
+				\(\|\mathbf{A}\|_F\) & \(\|\mathbf{A}\|_F=\sqrt{\sum_{i_1,i_2}a_{i_1,i_2}^{2}}\) \\
+				\(\|\mathbf{A}\|_\infty\) & \(\|\mathbf{A}\|_\infty=\max_{i_1,i_2}|A_{i_1,i_2}|\) \\
+				\(\|\mathbf{A}\|_{2,1}\) & \(\|\mathbf{A}\|_{2,1} = \sum_j \|\mathbf{A}(\cdot,j)\|_2\) \\
+				\(\|\mathcal{A}\|_F\) & \(\|\mathcal{A}\|_F = \sqrt{\sum_{i_1,i_2,i_3} |a_{i_1,i_2,i_3}|^2}\) \\
+				\bottomrule
+			\end{tabular}
+\end{adjustbox}
+	\end{table}
+	
+	\subsection{预备知识}
+	
+	\textbf{定义 1.（模 \(n\) 展开）} \cite{22} 对于张量 \(\mathcal{A}\in\mathbb{R}^{I_1\times\dots\times I_N}\)，其沿第 \(n\) 个模的矩阵化表示为
+	\[
+	\mathbf{A}_{(n)}\in\mathbb{R}^{I_n\times I_1I_2\dots I_{n-1}I_{n+1}\dots I_N}.
+	\]
+	
+	\textbf{定义 2.（\(n\)-展开）} \cite{9} 给定一个 \(N\) 路张量 \(\mathcal{A}\in\mathbb{R}^{I_1\times\dots\times I_N}\)，其 \(n\)-展开定义为
+	\[
+	\mathbf{A}_{\langle n\rangle}\in\mathbb{R}^{I_1\dots I_n\times I_{n+1}\dots I_N}.
+	\]
+	
+	\textbf{定义 3.（模 \(n\) 乘积）} \cite{22} 张量 \(\mathcal{A}\in\mathbb{R}^{I_1\times\dots\times I_N}\) 与矩阵 \(\mathbf{B}\in\mathbb{R}^{J\times I_n}\) 的模 \(n\) 乘积定义为
+	\begin{equation}
+		\begin{adjustbox}{max width=\linewidth}\(
+			\mathcal{X}=\mathcal{A}\times_n\mathbf{B}\in\mathbb{R}^{I_1\times\dots\times I_{n-1}\times J\times I_{n+1}\times\dots\times I_N}.
+			\)\end{adjustbox}
+		\tag{1}\label{eq:c1}
+	\end{equation}
+	
+	\textbf{定义 4.（张量网络收缩）} \cite{38} 给定一个由 \(N\) 个子张量 \(\{\mathcal{G}^{(n)}\}\)（\(n=1,\dots,N\)）组成的张量网络，则 \(\mathcal{G}\) 表示为 \(\{\mathcal{G}^{(n)}\}\)（\(n=1,\dots,N\)）的张量网络收缩结果，其一般数学表达式可写为
+	\begin{equation}
+		\begin{adjustbox}{max width=\linewidth}\(
+			\begin{array}{rl}
+				\mathcal{G} & = \displaystyle\sum_{n=1}^{N}\sum_{r_1^n,r_2^n,\dots}^{R_1^n,R_2^n,\dots} \sum_{d_1,d_2,\dots}^{D_1,D_2,\dots}\prod_{n=1}^{N}\mathcal{G}^{(n)}(\{r_1^n,r_2^n,\dots,d_1,d_2,\dots\})\\[8pt]
+				& = \mathrm{TC}(\{\mathcal{G}^{(n)}\}_{n=1}^{N}),
+			\end{array}
+			\)\end{adjustbox}
+		\tag{2}\label{eq:c2}
+	\end{equation}
+	其中 \(\{D_1,D_2,\dots\}\) 是几何指标，每个几何指标通常由两个张量共享并将被收缩；\(\mathbb{R}=\{R_1^1,R_2^1,\dots,R_1^N,R_2^N,\dots\}\) 是开放边界，每个开放边界仅属于一个张量。收缩所有几何指标后，\(\mathcal{G}\) 表示一个 \(P\) 阶张量，\(P\) 为开放指标 \(\mathbb{R}\) 的总数。
+	
+	\subsection{相关工作}
+	
+	本节回顾一些密切相关的工作，包括基于低秩近似的多视图子空间聚类和多视图图聚类。
+	
+	\subsubsection{基于低秩近似的多视图子空间聚类}
+	
+	基于子空间学习的多视图聚类方法假设每个样本可以表示为所有样本的线性组合 \cite{40}。
+	
+	Chen 等人 \cite{7} 利用 Tucker 分解从视图特定矩阵中获得“干净”的表示张量。He 等人 \cite{12} 提出了一种基于张量的多线性多视图聚类（MMC）方法。在典型多路分解（CPD）\cite{19} 的考虑下，MMC 能够探索多个视图之间的高阶交互信息。最近，基于张量奇异值分解（t-SVD）的张量核范数 \cite{20,21} 在捕获三阶张量的低秩信息方面表现出令人满意的性能。因此，许多基于 t-SVD 的工作 \cite{45,46,48} 被提出，以更好地捕获多视图数据中三阶张量隐藏的高阶相关性。为了保持不同视图之间的一致性，Xie 等人 \cite{48} 提出了 t-SVD-MSC 模型，该模型将基于 t-SVD 的张量核范数用于 LRMVC。考虑到那些基于自表示的子空间聚类方法会导致较高的计算复杂度，研究者提出了基于马尔可夫链谱聚类的多视图谱聚类本质张量学习（ETLMSC）\cite{45} 以及统一图与低秩张量学习（UGLTL）\cite{46}。Zheng 等人 \cite{59} 提出了一种基于双线性分解的聚类方法，具有正交性和低秩约束，以有效探索多视图数据的一致性信息。文献 \cite{47} 提出了用于多视图聚类的张量化二分图学习（TBGL），该方法分别使用张量 Schatten \(p\)-范数和 \(\ell_{1,2}\)-范数惩罚考虑视图间和视图内相似性。Yu 等人 \cite{51} 提出了 NTR 分解和 GNTR 分解，其在聚类中比最先进的基于张量的方法取得了更好的性能。
+	
+	\subsubsection{多视图图聚类}
+	
+	基于图学习的多视图聚类获得所有视图的融合图，并使用标准聚类算法产生最终簇 \cite{50}。给定一个具有 \(V\) 个视图 \(\{\mathbf{X}_v\in\mathbb{R}^{C_v\times N}\mid v=1,\dots,V\}\) 的多视图数据集，一般的多视图图聚类优化模型可表述如下：
+	\begin{equation}
+		\begin{adjustbox}{max width=\linewidth}\(
+			\begin{array}{l}
+				\displaystyle\min_{\mathbf{M}_i}\sum_{v=1}^{V}\sum_{j=1}^{N}\frac{1}{2}\|(\mathbf{X}_i)_v-(\mathbf{X}_j)_v\|_2^2 m_{i,j}+\lambda\sum_{j=1}^{N}m_{i,j}^2\\[8pt]
+				\mathrm{s.t.}\ \mathbf{M}_i^{\mathrm{T}}\mathbf{1}=1,\ 0\leq m_{i,j}\leq 1,
+			\end{array}
+			\)\end{adjustbox}
+		\tag{3}\label{eq:c3}
+	\end{equation}
+	其中 \(\mathbf{M}\in\mathbb{R}^{N\times N}\) 是亲和矩阵，\(\mathbf{M}_i\) 是矩阵 \(\mathbf{M}\) 的第 \(i\) 列，\((\mathbf{X}_i)_v\) 表示 \(\mathbf{X}_v\) 的第 \(i\) 列，\(\lambda\) 是权衡参数。
+	
+	通过定义图拉普拉斯矩阵 \(\mathbf{L}=\mathbf{D}-(\mathbf{M}+\mathbf{M}^{\mathrm{T}})/2\)，其中 \(\mathbf{D}\) 是对角矩阵，其第 \(i\) 个对角元素为 \(\sum_j (m_{i,j}+m_{j,i})/2\)，式 (3) 可重写为
+	\begin{equation}
+		\begin{aligned}
+			\min_{\mathbf{M}}\ & \sum_{v=1}^{V}\mathrm{tr}\left(\mathbf{X}\mathbf{L}\mathbf{X}^{\mathrm{T}}\right)+\lambda\|\mathbf{M}\|_{\mathrm{F}}^2\\
+			\text{s.t.}\ & \mathbf{M}^{\mathrm{T}}\mathbf{1}=\mathbf{1},\ \mathbf{0}\leq\mathbf{M}\leq\mathbf{1}.
+		\end{aligned}
+		\tag{4}\label{eq:c4}
+	\end{equation}
+	
+	基于式 (4)，文献 \cite{13,36,37,61} 使用无参数多图聚类模型自动学习图的最优权重。此外，Nie 等人引入了一种具有自适应邻居的多视图学习模型 \cite{35}，该模型同时执行聚类和局部结构学习。Wang 等人引入了一种通用的基于图的多视图聚类（GMC）方法 \cite{43}，该方法不仅直接获得最终簇，还联合构造每个视图的图和融合图，从而使它们能够相互促进。
+	
+	\section{Tucker-O-Minus 分解}
+	
+	在本节中，我们详细给出 Tucker-O-Minus 分解的数学表述及其相应的求解方法。
+	
+	\subsection{分解形式}
+	
+	给定一个四阶张量 \(\mathcal{X}\in\mathbb{R}^{I_1\times I_2\times I_3\times I_4}\)，TOMD 的数学表述如下：
+	
+	\begin{equation}
+		\begin{adjustbox}{max width=\linewidth}\(
+			\begin{array}{rl}
+				\mathcal{X} = & \Big\{\displaystyle\sum_{r_1,\dots,r_4}\sum_{d_1,\dots,d_6}
+				\mathcal{G}^{(1)}(d_4,r_1,d_1,d_5)\mathcal{G}^{(2)}(d_1,r_2,d_2)\\
+				& \mathcal{G}^{(3)}(d_2,r_3,d_3,d_6)\mathcal{G}^{(4)}(d_3,r_4,d_4)\mathbf{G}^{(5)}(d_5,d_6)\Big\}\\
+				& \times_1\mathbf{U}^{(1)}\times_2\mathbf{U}^{(2)}\times_3\mathbf{U}^{(3)}\times_4\mathbf{U}^{(4)}\\
+				= & \mathrm{TC}(\{\mathcal{G}^{(n)}\}_{n=1}^{5})\times_1\mathbf{U}^{(1)}\times_2\mathbf{U}^{(2)}\times_3\mathbf{U}^{(3)}\times_4\mathbf{U}^{(4)},
+			\end{array}
+			\)\end{adjustbox}
+		\tag{5}\label{eq:c5}
+	\end{equation}
+	
+	其中 \(\{D_1,\dots,D_6\}\) 是几何指标，每个几何指标由两个张量共享并且应当被收缩。\(\mathbf{U}^{(i)}\in\mathbb{R}^{I_i\times R_i}\)（\(i=1,\dots,4\)）是因子矩阵，\(\mathcal{G}^{(n)}\)（\(n=1,\dots,5\)）是因子张量。具体而言，\(\mathcal{G}^{(1)}\in\mathbb{R}^{D_4\times R_1\times D_1\times D_5}\)，\(\mathcal{G}^{(2)}\in\mathbb{R}^{D_1\times R_2\times D_2}\)，\(\mathcal{G}^{(3)}\in\mathbb{R}^{D_2\times R_3\times D_3\times D_6}\)，\(\mathcal{G}^{(4)}\in\mathbb{R}^{D_3\times R_4\times D_4}\)，且 \(\mathbf{G}^{(5)}\in\mathbb{R}^{D_5\times D_6}\)。\([R_1,\dots,R_4,D_1,\dots,D_6]^{\mathrm{T}}\) 被记为 TOMD 的秩。
+	
+	从图 1 中 TOMD 的图形化表示可以清晰地看出，我们所提出的张量网络的整体架构相对紧致且平衡。这样，在 Tucker 格式的基础上，进一步应用 O-minus 结构来同时增强 \(\mathcal{X}\) 的相邻模和非相邻模之间的关系。此外，张量网络收缩的计算复杂度可以得到控制。
+	
+	\subsection{ALS 算法}
+	
+	为了计算 Tucker-O-Minus 分解，我们采用交替最小二乘（ALS）算法，该算法已广泛用于 CPD、Tucker 分解和 TR 分解 \cite{4,23,57}。假设我们有一个四阶张量 \(\mathcal{X}\in\mathbb{R}^{I_1\times I_2\times I_3\times I_4}\)，通过所提出的 TOMD 逼近张量 \(\mathcal{X}\) 的优化模型可表述如下：
+
+	\begin{equation}
+		\begin{adjustbox}{max width=\linewidth}\(
+			\min_{\substack{\{\mathcal{G}^{(n)}\}_{n=1}^{5}\\\{\mathbf{U}^{(n)}\}_{n=1}^{4}}}\|\mathcal{X}-\mathrm{TC}(\{\mathbf{G}^{(n)}\}_{n=1}^{5})\times_1\mathbf{U}^{(1)}\times_2\dots\times_4\mathbf{U}^{(4)}\|_{\mathrm{F}}.
+			\)\end{adjustbox}
+		\tag{6}\label{eq:c6}
+	\end{equation}
+	
+	\textbf{定理 1.} 给定一个 Tucker-O-Minus 分解 \(\mathcal{X}=\mathrm{TC}(\{\mathcal{G}^{(n)}\}_{n=1}^{5})\times_1\mathbf{U}^{(1)}\times_2\mathbf{U}^{(2)}\times_3\mathbf{U}^{(3)}\times_4\mathbf{U}^{(4)}\)，式 (5) 相应的基于模 \(n\) 展开的矩阵等价形式可写为 \(\mathbf{X}_{(n)}=\mathbf{U}^{(n)}(\mathbf{A}_{(n)})\)，或 \(\mathbf{X}_{(n)}=\mathbf{U}^{(n)}(\mathbf{G}_{(2)}^{(n)})(\mathbf{A}^{\neq n})\)，其中 \(\mathbf{A}^{\neq n}=\mathbf{A}_{\langle 3\rangle}^{\neq n}\)（\(n=1\) 或 \(3\)），且 \(\mathbf{A}^{\neq n}=\mathbf{A}_{\langle 2\rangle}^{\neq n}\)（\(n=2\) 或 \(4\)）。此外，我们有 \(\mathcal{A}=\mathcal{G}\times_1\mathbf{U}^{(1)}\dots\times_{n-1}\mathbf{U}^{(n-1)}\times_{n+1}\mathbf{U}^{(n+1)}\dots\times_4\mathbf{U}^{(4)}\)，以及 \(\mathcal{G}=\mathrm{TC}(\{\mathcal{G}^{(n)}\}_{n=1}^{5})\)，\(\mathcal{G}^{\neq n}=\mathrm{TC}(\{\mathcal{G}^{(n)}\}_{n_1\neq n}^{5})\)。\(\mathbf{A}_{\langle 2\rangle}^{\neq n}\) 和 \(\mathbf{A}_{\langle 3\rangle}^{\neq n}\) 分别是 \(\mathcal{A}^{\neq n}\) 的 \(n\) 展开矩阵。
+	
+	\textbf{定理 2.} 假设我们有一个 Tucker-O-Minus 分解 \(\mathcal{X}=\mathrm{TC}(\{\mathcal{G}^{(n)}\}_{n=1}^{5})\times_1\mathbf{U}^{(1)}\times_2\mathbf{U}^{(2)}\times_3\mathbf{U}^{(3)}\times_4\mathbf{U}^{(4)}\)，其向量化形式可表述为 \(\mathbf{x}=\mathbf{g}^{(5)}\tilde{\mathbf{A}}_{\langle 2\rangle}\)，其中 \(\mathbf{x}\in\mathbb{R}^{1\times I_1I_2I_3I_4}\)，\(\mathbf{g}^{(5)}\in\mathbb{R}^{1\times D_5D_6}\) 分别是 \(\mathcal{X}\) 和 \(\mathbf{G}^{(5)}\) 的向量化形式。进一步，\(\tilde{\mathbf{A}}\) 可由 \(\tilde{\mathbf{A}}=\mathcal{G}^{\neq 5}\times_3\mathbf{U}^{(1)}\times_4\dots\times_6\mathbf{U}^{(4)}\in\mathbb{R}^{D_5\times D_6\times I_1\times\dots\times I_4}\) 计算得到，其中 \(\mathcal{G}^{\neq 5}=\mathrm{TC}(\{\mathcal{G}^{(n)}\}_{n=1}^{4})\in\mathbb{R}^{D_5\times D_6\times R_1\times R_2\times R_3\times R_4}\)。\(\tilde{\mathbf{A}}_{\langle 2\rangle}\) 是 \(\tilde{\mathbf{A}}\) 的 \(n\) 展开。
+	
+	由图 1、定理 1 和定理 2，优化问题 (6) 可通过交替最小二乘法转化为若干子问题。具体而言，固定除一个因子以外的所有因子，问题可归结为三个最小二乘问题：
+	
+	1. 关于 \(\mathbf{U}^{(n)}\)（\(n=1,\dots,4\)）的子问题：
+	\begin{equation}
+		\min_{\mathbf{U}^{(n)}}\|\mathbf{X}_{(n)}-\mathbf{U}^{(n)}(\mathbf{A}_{(n)})\|_{\mathrm{F}}.
+		\tag{7}\label{eq:c7}
+	\end{equation}
+	
+	2. 关于 \(\mathcal{G}^{(n)}\)（\(n=1,\dots,4\)）的子问题：
+	\begin{equation}
+		\min_{\mathbf{G}_{(2)}^{(n)}}\|\mathbf{X}_{(n)}-\mathbf{U}^{(n)}(\mathbf{G}_{(2)}^{(n)})(\mathbf{A}^{\neq n})\|_{\mathrm{F}}.
+		\tag{8}\label{eq:c8}
+	\end{equation}
+	
+	3. 关于 \(\mathcal{G}^{(5)}\) 的子问题：
+	\begin{equation}
+		\min_{\mathbf{g}^{(5)}}\|\mathbf{x}-(\mathbf{g}^{(5)})\tilde{\mathbf{A}}_{\langle 2\rangle}\|_{\mathrm{F}}.
+		\tag{9}\label{eq:c9}
+	\end{equation}
+	
+	此外，9 个因子（即 \(\{\mathcal{G}^{(n)}\}_{n=1}^{5}\)、\(\{\mathbf{U}^{(n)}\}_{n=1}^{4}\)）可使用随机方法或具有特定秩值的截断 SVD 进行初始化。在我们的实验中，我们选择后者来初始化所有因子，停止条件为 \(\|\mathcal{X}_{\mathrm{last}}-\mathcal{X}_{\mathrm{new}}\|_{\mathrm{F}}/\|\mathcal{X}_{\mathrm{last}}\|_{\mathrm{F}}\leq\mathrm{tol}_{\mathrm{abs}}\)，其中 \(\mathcal{X}_{\mathrm{last}}\) 是上一次迭代的值，\(\mathcal{X}_{\mathrm{new}}\) 是由新迭代构造的值，\(\mathrm{tol}_{\mathrm{abs}}\) 是预定义的阈值。
+	
+	将 \(\Phi(\cdot,\mathbf{s})\) 记为使用尺寸向量 \(\mathbf{s}\) 对张量进行重塑的算子，TOMD-ALS 算法的整体流程见算法 1。
+	
+	\begin{algorithm*}[!t]
+		\caption{TOMD-ALS}
+		\textbf{输入：} 四阶数据张量 \(\mathcal{X}\in\mathbb{R}^{I_1\times I_2\times I_3\times I_4}\)，预定义的 TOMD 秩，最大迭代次数（\(\mathrm{iter}_{\max}\)），停止阈值 \(\mathrm{tol}_{\mathrm{als}}=10^{-12}\)，\(f_1=0\)，\(i=0\)\\
+		\textbf{初始化：} 初始化 \(\mathcal{G}^{(1)},\dots,\mathcal{G}^{(4)},\mathbf{G}^{(5)},\mathbf{U}^{(1)},\dots,\mathbf{U}^{(4)}\)\\
+		\(\mathcal{X}_{\mathrm{new}}=\mathcal{G}\times_1\mathbf{U}^{(1)}\times_2\dots\times_4\mathbf{U}^{(4)}\)
+		\begin{algorithmic}[1]
+			\While{\(i\leq\mathrm{iter}_{\max}\)}
+			\State \(\mathcal{X}_{\mathrm{last}}=\mathcal{X}_{\mathrm{new}}\)
+			\For{\(n=1:4\)}
+			\State \(\mathcal{A}=\mathcal{G}\times_1\mathbf{U}^{(1)}\dots\times_{n-1}\mathbf{U}^{(n-1)}\times_{n+1}\mathbf{U}^{(n+1)}\dots\times_4\mathbf{U}^{(4)}\);
+			\State \(\mathbf{U}^{(n)}\gets \arg\min\|\mathbf{X}_{(n)}-\mathbf{U}^{(n)}(\mathbf{A}_{(n)})\|_{\mathrm{F}}\)
+			\EndFor
+			\For{\(n=1:4\)}
+			\State \(\mathcal{A}^{\neq n}=\mathcal{G}^{\neq n}\times_1\mathbf{U}^{(1)}\times_2\dots\times_{n-1}\mathbf{U}^{(n-1)}\times_{n+1}\mathbf{U}^{(n+1)}\times_{n+2}\dots\times_4\mathbf{U}^{(4)}\);
+			\State \(\mathbf{G}_{(2)}^{(n)}\gets \arg\min\|\mathbf{X}_{(n)}-\mathbf{U}^{(n)}(\mathbf{G}_{(2)}^{(n)})(\mathbf{A}^{\neq n})\|_{\mathrm{F}}\);
+			\State \(\mathcal{G}^{(n)}=\Phi(\mathbf{G}_{(2)}^{(n)},\mathrm{size}(\mathcal{G}^{(n)}))\);
+			\EndFor
+			\State \(\tilde{\mathcal{A}}=\mathcal{G}^{\neq 5}\times_1\mathbf{U}^{(1)}\times_2\dots\times_4\mathbf{U}^{(4)}\);
+			\State \(\tilde{\mathbf{A}}=\Phi(\tilde{\mathcal{A}},[\sim,I_1\dots I_4])\)，\(\mathbf{x}=\Phi(\mathcal{X},[\sim,I_1\dots I_4])\);
+			\State \(\mathbf{g}^{(5)}\gets \arg\min\|\mathbf{x}-(\mathbf{g}^{(5)})\tilde{\mathbf{A}}_{\langle 2\rangle}\|_{\mathrm{F}}\);
+			\State \(\mathbf{G}^{(5)}=\Phi(\mathbf{g}^{(5)},\mathrm{size}(\mathcal{G}^{(5)}))\);
+			\State \(\mathcal{X}_{\mathrm{new}}=\mathcal{G}\times_1\mathbf{U}^{(1)}\times_2\dots\times_4\mathbf{U}^{(4)}\);
+			\State \(f_1=\dfrac{\|\mathcal{X}_{\mathrm{last}}-\mathcal{X}_{\mathrm{new}}\|_{\mathrm{F}}}{\|\mathcal{X}_{\mathrm{last}}\|_{\mathrm{F}}}\);
+			\If{\(f_1\leq\mathrm{tol}_{\mathrm{als}}\)}
+			\State \textbf{break}
+			\EndIf
+			\State \(i=i+1\)
+			\EndWhile
+			\State \textbf{输出：} \(\mathcal{G}^{(1)},\dots,\mathcal{G}^{(4)},\mathbf{G}^{(5)},\mathbf{U}^{(1)},\dots,\mathbf{U}^{(4)}\)
+		\end{algorithmic}
+	\end{algorithm*}
+	
+	\section{面向低秩多视图聚类模型的 Tucker-O-Minus 分解}
+	
+	在本节中，我们首先将 TOMD 应用于多视图聚类的低秩张量优化模型。采用交替方向乘子法求解该模型。然后简要分析其计算复杂度。
+	
+	\subsection{优化模型}
+	
+	为了更好地挖掘多视图聚类中的低秩数据结构和聚类，我们将所提出的 TOMD 应用于聚类优化模型。给定一个具有 \(V\) 个视图 \(\{\mathbf{X}_v\in\mathbb{R}^{C_v\times N}\}\)（\(v=1,\dots,V\)）的数据集，其中 \(C_v\) 是第 \(v\) 个特征的特征维度，\(N\) 是每个视图中数据样本的数量。所提出的基于 TOMD 的多视图聚类优化模型（TOMD-MVC）可表述如下：
+	
+	\begin{equation}
+		\begin{adjustbox}{max width=\linewidth}\(
+			\begin{array}{rl}
+				\min\limits_{\substack{\mathcal{Z},\mathbf{E},\mathbf{M}\\ \{\mathcal{G}^{(n)}\}_{n=1}^{5},\{\mathbf{U}^{(n)}\}_{n=1}^{4}}} 
+				& \mu\displaystyle\sum_{v=1}^{V}\mathrm{tr}\left(\mathbf{Z}_v^{\mathrm{T}}\mathbf{L}\mathbf{Z}_v\right)
+				+\lambda\|\mathbf{M}\|_{\mathrm{F}}^2+\|\mathbf{E}\|_{2,1}\\[10pt]
+				\mathrm{s.t.} 
+				& \mathbf{X}_v=\mathbf{X}_v\mathbf{Z}_v+\mathbf{E}_v,\ v=1,2,\cdots,V,\\
+				& \mathbf{M}^{\mathrm{T}}\mathbf{1}=\mathbf{1},\ \mathbf{0}\leq\mathbf{M}\leq\mathbf{1},\\
+				& \mathcal{Z}=\Phi(\mathrm{TC}(\{\mathcal{G}^{(n)}\}_{n=1}^{5})\times_1\mathbf{U}^{(1)}\cdots\times_4\mathbf{U}^{(4)},[N,N,V]),\\
+				& \mathcal{Z}=\Omega(\mathbf{Z}_1,\mathbf{Z}_2,\cdots,\mathbf{Z}_V),\ 
+				\mathbf{E}=[\mathbf{E}_1;\mathbf{E}_2;\cdots;\mathbf{E}_V],
+			\end{array}
+			\)\end{adjustbox}
+		\tag{10}\label{eq:c10}
+	\end{equation}
+	
+	其中 \(\{\mathcal{G}^{(n)}\}_{n=1}^{5}\) 是张量因子，\(\mathbf{L}\) 是 \(\mathbf{M}\) 的图拉普拉斯矩阵。\(\mathbf{E}=[\mathbf{E}_1;\mathbf{E}_2;\cdots;\mathbf{E}_V]\) 将所有误差矩阵 \(\{\mathbf{E}_v\}\)（\(v=1,\cdots,V\)）沿列方向垂直拼接，函数 \(\Omega(\cdot)\) 将矩阵 \(\{\mathbf{Z}_v\}\)（\(v=1,\cdots,V\)）构造成一个三阶张量。此外，\(\mu\) 和 \(\lambda\) 是正惩罚标量。
+	
+	获得亲和矩阵 \(\mathbf{M}\) 后，可利用 K-means \cite{11}、谱聚类 \cite{34} 及其他聚类方法产生最终聚类结果。
+	
+	\subsection{求解方法}
+	
+	优化问题 (10) 可通过 ADMM 求解。由于变量 \(\mathcal{Z}\) 同时出现在目标函数和三个约束中，我们引入一个额外变量 \(\mathcal{S}\) 使 \(\mathcal{Z}\) 可分离，从而得到 (10) 的等价形式如下：
+
+	\begin{equation}
+		\begin{adjustbox}{max width=\linewidth}\(
+			\begin{array}{rl}
+				\min\limits_{\substack{\mathcal{Z},\mathcal{S},\mathbf{E},\mathbf{M}\\ \{\mathcal{G}^{(n)}\}_{n=1}^{5},\{\mathbf{U}^{(n)}\}_{n=1}^{4}}} 
+				& \mu\displaystyle\sum_{v=1}^{V}\mathrm{tr}(\mathbf{Z}_v^{\mathrm{T}}\mathbf{L}\mathbf{Z}_v)+\lambda\|\mathbf{M}\|_{\mathrm{F}}^2+\|\mathbf{E}\|_{2,1}\\[10pt]
+				\mathrm{s.t.} 
+				& \mathbf{X}_v=\mathbf{X}_v\mathbf{S}_v+\mathbf{E}_v,\ v=1,2,\cdots,V,\\
+				& \mathbf{M}^{\mathrm{T}}\mathbf{1}=\mathbf{1},\ \mathbf{0}\leq\mathbf{M}\leq\mathbf{1},\\
+				& \mathcal{Z}=\Phi(\mathrm{TC}(\{\mathcal{G}^{(n)}\}_{n=1}^{5})\times_1\mathbf{U}^{(1)}\cdots\times_4\mathbf{U}^{(4)},[N,N,V]),\\
+				& \mathcal{Z}=\mathcal{S},\\
+				& \mathcal{Z}=\Omega(\mathbf{Z}_1,\mathbf{Z}_2,\cdots,\mathbf{Z}_V),\ \mathbf{E}=[\mathbf{E}_1;\mathbf{E}_2;\cdots;\mathbf{E}_V].
+			\end{array}
+			\)\end{adjustbox}
+		\tag{11}\label{eq:c11}
+	\end{equation}
+	
+	优化模型 (11) 的增广拉格朗日函数为
+	
+	\begin{equation}
+\begin{aligned}
+&\mathcal{L}(\mathcal{Z},\mathcal{S},\mathbf{E},\mathbf{M};\mathcal{W},\mathcal{Y})\\
+={}&\lambda\|\mathbf{M}\|_F^2+\|\mathbf{E}\|_{2,1}\\
+&+\sum_{v=1}^{V}\Bigl(\mu\,\mathrm{tr}(\mathbf{S}_v^{\mathrm{T}}\mathbf{L}\mathbf{S}_v)
+\\&\quad+\langle\mathbf{W}_v,\mathbf{X}_v-\mathbf{X}_v\mathbf{S}_v-\mathbf{E}_v\rangle\\
+&\quad+\frac{\tau}{2}\|\mathbf{X}_v-\mathbf{X}_v\mathbf{S}_v-\mathbf{E}_v\|_F^2\Bigr)\\
+&+\langle\mathcal{Y},\mathcal{Z}-\mathcal{S}\rangle\\&+\frac{\tau}{2}\|\mathcal{Z}-\mathcal{S}\|_F^2.
+\end{aligned}\tag{12}\label{eq:c12}
+\end{equation}
+	
+	其中 \(\mathcal{W}\) 和 \(\mathcal{Y}\) 是对应两个等式的拉格朗日乘子，\(\langle\cdot,\cdot\rangle\) 表示内积，\(\tau\) 是惩罚参数。ADMM 交替更新每个变量如下。
+	
+	\textbf{求解 \(\mathcal{Z}\)-子问题：} 固定其他变量，令 \(\mathcal{Z}\) 为优化变量，(11) 变为
+	
+	\begin{equation}
+		\begin{adjustbox}{max width=\linewidth}\(
+			\begin{array}{rl}
+				\min\limits_{\mathcal{Z},\{\mathcal{G}^{(n)}\}_{n=1}^{5},\{\mathbf{U}^{(n)}\}_{n=1}^{4}} 
+				& \left\|\mathcal{Z}-\left(\mathcal{S}^t-\dfrac{\mathcal{Y}^t}{\tau^t}\right)\right\|_{\mathrm{F}}^2\\[10pt]
+				\mathrm{s.t.} 
+				& \mathcal{Z}=\Phi(\mathrm{TC}(\{\mathcal{G}^{(n)}\}_{n=1}^{5})\times_1\mathbf{U}^{(1)}\cdots\times_4\mathbf{U}^{(4)},[N,N,V]),
+			\end{array}
+			\)\end{adjustbox}
+		\tag{13}\label{eq:c13}
+	\end{equation}
+	
+	其中 \(t\) 是迭代次数。该问题可通过 TOMD-ALS 求解，以获得张量 \((\mathcal{S}^t-\frac{\mathcal{Y}^t}{\tau^t})\) 的因子 \(\tilde{\mathcal{G}}^{(i)}\)（\(i=1,\dots,5\)）和 \(\tilde{\mathbf{U}}^{(i)}\)（\(i=1,\dots,4\)）。相应地，\(\mathcal{Z}\)-子问题具有如下解：
+	
+	\begin{equation}
+		\begin{adjustbox}{max width=\linewidth}\(
+			\mathcal{Z}^{t+1}=\Phi(\mathrm{TC}(\{\tilde{\mathcal{G}}^{(n)}\}_{n=1}^{5})\times_1\tilde{\mathbf{U}}^{(1)}\times_2\cdots\times_4\tilde{\mathbf{U}}^{(4)},[N,N,V]).
+			\)\end{adjustbox}
+		\tag{14}\label{eq:c14}
+	\end{equation}
+	
+	\textbf{求解 \(\mathcal{S}\)-子问题：} 类似地，令 \(\mathcal{S}\) 为唯一变量，(11) 变为
+	
+	\begin{equation}
+		\begin{adjustbox}{max width=\linewidth}\(
+			\begin{array}{rl}
+				\mathcal{S}^{t+1}=\arg\min\limits_{\mathcal{S}} & \displaystyle\sum_{v=1}^{V}\left(\dfrac{\tau^t}{2}\left\|\mathbf{X}_v-\mathbf{X}_v\mathbf{S}_v-\mathbf{E}_v^t+\dfrac{\mathbf{W}_v^t}{\tau^t}\right\|_{\mathrm{F}}^2+\mu\,\mathrm{tr}(\mathbf{S}_v^{\mathrm{T}}\mathbf{L}\mathbf{S}_v)\right)\\[10pt]
+				& +\dfrac{\tau^t}{2}\left\|\mathcal{Z}^{t+1}-\mathcal{S}+\dfrac{\mathcal{Y}^t}{\tau^t}\right\|_{\mathrm{F}}^2.
+			\end{array}
+			\)\end{adjustbox}
+		\tag{15}\label{eq:c15}
+	\end{equation}
+	
+	将上述问题分离为 \(V\) 个子问题，每个子问题可通过下式求解：
+	\begin{equation}
+		\begin{adjustbox}{max width=\linewidth}\(
+			\mathbf{S}_v^{t+1}=\left(\tau^t(\mathbf{I}+\mathbf{X}_v^{\mathrm{T}}\mathbf{X}_v)+2\mu\mathbf{L}\right)^{-1}\left(\tau^t\mathbf{Z}_v^{t+1}+\mathbf{Y}_v^t+\tau^t\mathbf{X}_v^{\mathrm{T}}\left(\mathbf{X}_v-\mathbf{E}_v^t+\dfrac{\mathbf{W}_v^t}{\tau^t}\right)\right).
+			\)\end{adjustbox}
+		\tag{16}\label{eq:c16}
+	\end{equation}
+	
+	\textbf{求解 \(\mathbf{E}\)-子问题：} 关于 \(\mathbf{E}\) 的优化子问题为：
+	
+	\begin{equation}
+		\begin{adjustbox}{max width=\linewidth}\(
+			\begin{array}{rl}
+				\mathbf{E}^{t+1}=\arg\min\limits_{\mathbf{E}} & \dfrac{1}{\tau^t}\|\mathbf{E}\|_{2,1}\\[8pt]
+				& +\dfrac{1}{2}\displaystyle\sum_{v=1}^{V}\left\|\mathbf{E}_v-\left(\mathbf{X}_v-\mathbf{X}_v\mathbf{S}_v^{t+1}+\dfrac{\mathbf{W}_v^t}{\tau^t}\right)\right\|_{\mathrm{F}}^2.
+			\end{array}
+			\)\end{adjustbox}
+		\tag{17}\label{eq:c17}
+	\end{equation}
+	
+	令 \(\mathbf{H}_v^t=\mathbf{X}_v-\mathbf{X}_v\mathbf{S}_v^{t+1}+\frac{\mathbf{W}_v^t}{\tau^t}\)，则 \(\mathbf{H}^t\) 由矩阵 \(\{\mathbf{H}_v\}\)（\(v=1,\dots,V\)）垂直拼接构成。如 \cite{26} 所建议，(17) 具有闭式解：
+	
+	\begin{equation}
+		\mathbf{E}_i^{t+1}=
+		\begin{cases}
+			\dfrac{\left\|\mathbf{H}_i^t\right\|_2-1/\tau^t}{\left\|\mathbf{H}_i^t\right\|_2}\mathbf{H}_i^t, & \mathrm{if}\ \dfrac{1}{\tau^t}<\left\|\mathbf{H}_i^t\right\|_2,\\[10pt]
+			0, & \mathrm{otherwise}.
+		\end{cases}
+		\tag{18}\label{eq:c18}
+	\end{equation}
+	
+	其中 \(\mathbf{H}_i^t\) 和 \(\mathbf{E}_i^{t+1}\) 分别表示 \(\mathbf{H}^t\) 和 \(\mathbf{E}^{t+1}\) 的第 \(i\) 列。
+	
+	\textbf{求解 \(\mathbf{M}\)-子问题：} 关于 \(\mathbf{M}\) 的优化子问题为：
+	
+	\begin{equation}
+		\begin{aligned}
+			\min_{\mathbf{M}}\ & \sum_{v=1}^{V}\mu\,\mathrm{tr}((\mathbf{S}_v^{t+1})^{\mathrm{T}}\mathbf{L}\mathbf{S}_v^{t+1})+\lambda\|\mathbf{M}\|_{\mathrm{F}}^2\\
+			\text{s.t.}\ & \mathbf{M}^{\mathrm{T}}\mathbf{1}=\mathbf{1},\ \mathbf{0}\leq\mathbf{M}\leq\mathbf{1}.
+		\end{aligned}
+		\tag{19}\label{eq:c19}
+	\end{equation}
+	
+	根据 (3) 和 (4)，(19) 可分解为 \(i\) 个子问题：
+	
+	\begin{equation}
+		\begin{adjustbox}{max width=\linewidth}\(
+			\begin{array}{rl}
+				\min\limits_{\mathbf{M}_i} & \displaystyle\sum_{j=1}^{N}\sum_{v=1}^{V}\dfrac{\mu}{2}\|(\mathbf{S}_i^{t+1})_v-(\mathbf{S}_j^{t+1})_v\|_2^2 m_{i,j}+\lambda\displaystyle\sum_{j=1}^{N}m_{i,j}^2\\[8pt]
+				\mathrm{s.t.} & \mathbf{M}_i^{\mathrm{T}}\mathbf{1}=1,\ \mathbf{0}\leq\mathbf{M}_i\leq\mathbf{1},
+			\end{array}
+			\)\end{adjustbox}
+		\tag{20}\label{eq:c20}
+	\end{equation}
+	
+	其中 \(\mathbf{M}_i\) 是矩阵 \(\mathbf{M}\) 的第 \(i\) 列，\((\mathbf{S}_i)_v\) 是矩阵 \(\mathbf{S}_v\) 的第 \(i\) 列。遵循 \cite{7,17} 中采用自适应邻居方案将 \(\mathbf{M}_i\) 中 \(K\) 个最大值保持不变而其余变为零的做法，每个子问题的解为：
+	
+	\begin{equation}
+		\begin{adjustbox}{max width=\linewidth}\(
+			\left\{
+			\begin{array}{ll}
+				m_{ij}^{l+1}=\dfrac{p_{i,K+1}-p_{ij}}{Kp_{i,K+1}-\sum_{k=1}^{K}p_{i,k}}, & j\leq K\\[10pt]
+				m_{ij}^{l+1}=0, & j>K,
+			\end{array}
+			\right.
+			\)\end{adjustbox}
+		\tag{21}\label{eq:c21}
+	\end{equation}
+	
+	其中 \(p_{i,j}=\sum_{v=1}^{V}\|(\mathbf{s}_i^{(t+1)})_v-(\mathbf{s}_j^{(t+1)})_v\|_2^2\)，且 \(\mathbf{p}_i\in\mathbb{R}^{N\times 1}\)。
+	
+	\textbf{更新 \(\mathcal{W}\)、\(\mathcal{Y}\) 和 \(\tau\)：} 固定其他变量，即 \(\mathcal{Z}\)、\(\mathcal{S}\) 和 \(\mathbf{E}\) 固定，拉格朗日乘子 \(\mathcal{W}\)、\(\mathcal{Y}\) 和惩罚参数 \(\tau\) 更新如下：
+	
+	\begin{equation}
+		\begin{adjustbox}{max width=\linewidth}\(
+			\begin{array}{rl}
+				\mathbf{W}_v^{t+1} & = \mathbf{W}_v^t+\tau^t(\mathbf{X}_v-\mathbf{X}_v\mathbf{S}_v^{t+1}-\mathbf{E}_v^{t+1}),\\[6pt]
+				\mathcal{Y}^{t+1} & = \mathcal{Y}^t+\tau^t(\mathcal{Z}^{t+1}-\mathcal{S}^{t+1}),\\[6pt]
+				\tau^{t+1} & = \min\left\{\beta\tau^t,\tau_{\max}\right\},
+			\end{array}
+			\)\end{adjustbox}
+		\tag{22}\label{eq:c22}
+	\end{equation}
+	
+	其中 \(\beta>1\) 用于加速收敛，\(\tau_{\max}\) 是 \(\tau\) 的预定义最大值。将用于谱聚类算法以产生最终聚类结果的亲和矩阵 \(\mathbf{M}\) 可通过 \(\mathbf{M}=1/V\sum_{v=1}^{V}(|\mathbf{Z}_v|+|\mathbf{Z}_v^T|)\) 计算。
+	
+	\subsection{计算复杂度}
+	
+	为了分析 TOMD-MVC 的计算复杂度，为方便分析，我们假设 \(R=R_1=\dots=R_4=D_1=\dots=D_6\)。在每次迭代中，更新重塑张量 \(\mathcal{Z}\in\mathbb{R}^{N_1\times N_2\times N_3\times V}\) 需要 \(\mathcal{O}(IN_1N_2N_3VR^4)\)，其中 \(I\) 表示 TOMD-ALS 的迭代次数。对于 \(\mathcal{S}\)-子问题，我们需要 \(\mathcal{O}(VN^3)\) 来计算其闭式解。更新 \(\mathbf{E}\) 和 \(\mathbf{M}\) 分别花费 \(\mathcal{O}(VN^2)\) 和 \(\mathcal{O}(N^2)\)。因此，每次迭代的计算量为 \(\mathcal{O}(V(IN_1N_2N_3R^4+N^3+N^2)+N^2)\)。
+	
+	此外，在得到亲和矩阵后，我们采用谱聚类方法获得数据的最终隶属关系。考虑到谱聚类的计算复杂度为 \(\mathcal{O}(N^3)\) \cite{45}，总体复杂度为 \(\mathcal{O}(TV(IN_1N_2N_3R^4+N^3+N^2)+LN^2+N^3)\)，其中 \(T\) 是 TOMD-MVC 的迭代次数。
+	
+	\begin{algorithm*}[!t]
+		\caption{面向低秩多视图聚类的 TOMD}
+		\textbf{输入：} 多视图数据 \(\{\mathbf{X}_v\}\)，\(v=1,\dots,V\)，\(\mu\) 和 \(K\)，\(\mathrm{iter}_{\max}=150\)，以及 \allowbreak\(N_1,N_2,N_3,V\)\\
+		\textbf{初始化：} \(\mathcal{S},\mathcal{Z},\mathbf{E},\mathbf{M},\mathcal{W},\mathcal{Y}\) 初始化为 \(\mathbf{0}\)，\(\tau=1\)，\(\beta=1.5\)，\(\mathrm{tol}=10^{-7}\)，迭代次数 \(t=1\)
+		\begin{algorithmic}[1]
+			\While{\(t\leq\mathrm{iter}_{\max}\)}
+			\State \(\tilde{\mathcal{S}}^t=\Phi\left(\left(\mathcal{S}^t-\dfrac{\mathcal{Y}^t}{\tau^t}\right),[N_1,N_2,N_3,V]\right)\);
+			\State 通过 TOMD-ALS 获得 \(\{\tilde{\mathcal{G}}^{(n)}\}_{n=1}^{5}\)、\(\{\tilde{\mathbf{U}}^{(n)}\}_{n=1}^{4}\)，并根据 (14) 更新 \(\mathcal{Z}^{t+1}\);
+			\For{\(v=1:V\)}
+			\State 更新 \(\mathbf{S}_v^{t+1}\)
+			\EndFor
+			\State 分别根据 (18) 和 (21) 更新 \(\mathbf{E}^{t+1}\) 和 \(\mathbf{M}^{t+1}\);
+			\State 根据 (22) 更新 \(\mathcal{W}^{t+1}\)、\(\mathcal{Y}^{t+1}\) 和 \(\tau^{t+1}\);
+			\State 检查收敛条件：
+			\State \(\max\left(\|\mathbf{X}_v-\mathbf{X}_v\mathbf{S}_v^{t+1}-\mathbf{E}_v^{t+1}\|_\infty,\|\mathcal{Z}^{t+1}-\mathcal{S}^{t+1}\|_\infty\right)\leq\mathrm{tol}\);
+			\State \(t=t+1\)
+			\EndWhile
+			\State \textbf{输出：} 亲和矩阵 \(\mathbf{M}^{t+1}\)
+		\end{algorithmic}
+	\end{algorithm*}
+	
+	\section{实验}
+	
+	在本节中，我们采用图像重建实验来表明所提出的张量网络在刻画低秩特性方面的优势。同时，我们在六个多视图数据集上展示了所提出方法的聚类性能。
+	
+	\subsection{低秩分析}
+	
+	为了说明所提出的张量网络的优越性，我们在若干真实图像上进行图像重建实验：“House”、“Peppers”、“Airplane (F-16)”、“Sailboat on lake”和“Airplane”\footnote{\url{http://sipi.usc.edu/database/database.php?volume=misc}}。由于 TOMD 用于四阶张量，这些图像的灰度形式被进一步转换为 \(16\times16\times16\times16\) 张量。
+	
+	在本节中，使用 Tucker-ALS、Tucker 与张量环分解 ALS（TuTR-ALS）、O-Minus-ALS（Ominus-ALS）以及 TOMD-ALS 算法在相同的相对标准误差（RSE）\cite{52} 下对张量进行处理。此外，不同分解的存储开销被计算并展示在表 2 中。除图像预处理、图像重建和计算存储开销所需的时间外，我们实验中的运行时间仅包含分解的主体部分，也在表 2 中给出。考虑到迭代算法的速度主要影响这些方法的运行时间，我们在实验中将所有方法的迭代次数设置为 500。
+	
+	如表 2 所示，在相同条件下，我们可以得出结论：TOMD 的运行时间处于中等水平，但它具有最低的存储开销，并且与其他分解相比能更好地挖掘低秩信息。
+	
+	\begin{table*}[!t]
+		\centering
+		\caption{Tucker-ALS、TuTR-ALS、Ominus-ALS 和 TOMD-ALS 算法基于图像重建实验的比较结果，数据集名称下的值为预定义的 RSE。}
+		\label{tab:reconstruction}
+		\begin{adjustbox}{max width=\linewidth}
+			\normalsize\begin{tabular}{llcc}
+				\toprule
+				数据集 & 方法 & 时间(s) & 存储开销 \\
+				\midrule
+				\multirow{4}{*}{House (0.12)} & Tucker-ALS & 17.10 & 2473 \\
+				& TuTR-ALS & 20.21 & 1872 \\
+				& Ominus-ALS & 11.34 & 1545 \\
+				& TOMD-ALS & 17.22 & 1220 \\
+				\midrule
+				\multirow{4}{*}{Peppers (0.12)} & Tucker-ALS & 80.74 & 11904 \\
+				& TuTR-ALS & 40.51 & 4898 \\
+				& Ominus-ALS & 45.93 & 4825 \\
+				& TOMD-ALS & 47.48 & 3072 \\
+				\midrule
+				\multirow{4}{*}{F-16 (0.12)} & Tucker-ALS & 55.66 & 4608 \\
+				& TuTR-ALS & 29.12 & 2340 \\
+				& Ominus-ALS & 12.41 & 1801 \\
+				& TOMD-ALS & 17.22 & 1484 \\
+				\midrule
+				\multirow{4}{*}{Sailboat (0.12)} & Tucker-ALS & 85.83 & 10640 \\
+				& TuTR-ALS & 45.03 & 5820 \\
+				& Ominus-ALS & 51.66 & 6361 \\
+				& TOMD-ALS & 47.62 & 4894 \\
+				\midrule
+				\multirow{4}{*}{Airplane (0.06)} & Tucker-ALS & 11.30 & 2849 \\
+				& TuTR-ALS & 30.22 & 2080 \\
+				& Ominus-ALS & 12.49 & 2507 \\
+				& TOMD-ALS & 26.81 & 1516 \\
+				\bottomrule
+			\end{tabular}
+\end{adjustbox}
+	\end{table*}
+	
+	\subsection{多视图聚类实验设置}
+	
+	\subsubsection{数据集}
+	
+	我们在六个多视图数据集上研究了 TOMD-MVC 的性能：Yale\footnote{\url{http://cvc.cs.yale.edu/cvc/projects/yalefaces/yalefaces.html}}、MSRCV1\footnote{\url{http://research.microsoft.com/en-us/projects/objectclassrecognition/}}、ExtendYaleB \cite{44}、ORL\footnote{\url{http://www.uk.research.att.com/facedatabase.html}}、Reuters\footnote{\url{http://lig-membres.imag.fr/grimal/data.html}} 和 Handwritten \cite{6}，其统计信息总结在表 3 中。
+	
+	\begin{table*}[!t]
+		\centering
+		\caption{不同数据集的统计信息。}
+		\label{tab:datasets}
+		\begin{adjustbox}{max width=\linewidth}
+			\normalsize\begin{tabular}{llcccc}
+				\toprule
+				数据集 & 特征(\(C_1,\dots,C_v\)) & 样本(\(N\)) & 视图(\(V\)) & 簇数 & 目标(\(N_1,N_2,N_3,V\)) \\
+				\midrule
+				Yale & (4096,3304,6750) & 165 & 3 & 15 & Face(165,15,11,3) \\
+				MSRCV1 & (1302,48,512,100,256,210) & 210 & 6 & 7 & Object(210,15,14,6) \\
+				ExtendYaleB & (2500,3304,6750) & 650 & 3 & 10 & Face(50,13,650,3) \\
+				ORL & (4096,3304,6750) & 400 & 3 & 40 & Face(400,20,20,3) \\
+				Reuters & (4819,4810,4892,4858,4777) & 1200 & 5 & 6 & Text(1200,20,60,5) \\
+				Handwritten & (240,76,216,47,64,6) & 2000 & 6 & 10 & Digit(200,10,200,6) \\
+				\bottomrule
+			\end{tabular}
+\end{adjustbox}
+	\end{table*}
+	
+	\subsubsection{对比方法}
+	
+	我们将 TOMD-MVC 模型与六种基于矩阵的方法 GMC \cite{43}、GFSC \cite{18}、LMSC \cite{55}、SFMC \cite{24}、EOMSC-CA \cite{29}、COMSC \cite{28}，以及六种多视图聚类方法 LTMSC \cite{53}、t-SVD-MSC \cite{48}、ETLMSC \cite{45}、UGLTL \cite{46}、HLR-M\(^2\)VC \cite{49}、TBGL \cite{47} 进行比较，以验证其优越性。
+	
+	\subsubsection{评价指标}
+	
+	在我们的实验中，采用六个常用指标定量评估聚类性能，即 F-score、精确率（P）、召回率（R）、归一化互信息（NMI）、调整兰德指数（AR）和准确率（ACC）。此外，这些指标的值越高表示聚类性能越好。更详细的信息请参考文献 \cite{14,25,39,56,60}。
+	
+	\subsection{聚类性能比较}
+	
+	\subsubsection{与最先进方法的比较}
+	
+	所有六个数据集上的详细聚类结果见表 4-9。由于不同的初始化可能导致不同结果，我们对每个实验运行 10 次，并给出其平均性能及标准差，即 mean(standard deviation)。最佳结果用粗体标出，第二好的结果用下划线标出。
+	
+	LTMSC、t-SVD-MSC、ETLMSC、UGLTL、HLR-M\(^2\)VC 和 TBGL 都是基于张量的方法，其聚类性能几乎高于基于矩阵的方法。因此，对自表示张量采用基于张量的低秩约束是捕获高阶相关性的更好方式。然而，我们提出的 TOMD-MVC 在这些基于张量的方法中仍能在所有六项评价指标下取得最佳结果。具体而言，我们提出的模型在 Yale、ORL 和 Reuters 数据集上的结果分别比第二好的方法高 1.5%、1.13%、6.57%。特别是在 ExtendYaleB 数据集上，TOMD-MVC 的提升至少比 t-SVD-MSC 的第二好性能高 30%。基于此，我们可以证明所提出的张量网络在低秩多视图聚类中的优越性。
+	
+	\begin{table*}[!t]
+		\centering
+		\caption{Yale 数据集上的聚类结果。对于 TOMD-MVC，我们设置 \(K=10\) 和 \(\mu=1\)。}
+		\label{tab:yale}
+		\begin{adjustbox}{max width=\linewidth}
+			\normalsize\begin{tabular}{lcccccc}
+				\toprule
+				方法 & F-score & 精确率 & 召回率 & NMI & AR & ACC \\
+				\midrule
+				GMC & 0.446(0.000) & 0.378(0.000) & 0.544(0.000) & 0.668(0.000) & 0.403(0.000) & 0.618(0.000) \\
+				GFSC & 0.433(0.028) & 0.384(0.040) & 0.497(0.016) & 0.647(0.015) & 0.391(0.032) & 0.621(0.029) \\
+				LMSC & 0.519(0.003) & 0.475(0.006) & 0.572(0.000) & 0.717(0.002) & 0.484(0.004) & 0.679(0.007) \\
+				SFMC & 0.480(0.000) & 0.438(0.000) & 0.532(0.000) & 0.663(0.000) & 0.443(0.000) & 0.618(0.000) \\
+				EOMSC-CA & 0.469(0.000) & 0.418(0.000) & 0.533(0.000) & 0.654(0.000) & 0.430(0.000) & 0.648(0.000) \\
+				LTMSC & 0.620(0.009) & 0.599(0.011) & 0.643(0.006) & 0.764(0.006) & 0.594(0.009) & 0.736(0.004) \\
+				t-SVD-MSC & 0.902(0.066) & 0.891(0.075) & 0.915(0.058) & 0.946(0.036) & 0.896(0.071) & 0.934(0.053) \\
+				ETLMC & 0.542(0.055) & 0.509(0.053) & 0.580(0.061) & 0.706(0.043) & 0.510(0.059) & 0.654(0.044) \\
+				UGLTL & 0.867(0.047) & 0.852(0.057) & 0.883(0.039) & 0.931(0.023) & 0.858(0.050) & 0.912(0.041) \\
+				HLR-M\(^2\)VC & 0.695(0.010) & 0.673(0.011) & 0.718(0.010) & 0.817(0.006) & 0.674(0.011) & 0.772(0.012) \\
+				COMC & 0.627(0.000) & 0.607(0.000) & 0.953(0.000) & 0.762(0.000) & 0.602(0.000) & 0.739(0.000) \\
+				TBGL & 0.587(0.000) & 0.556(0.000) & 0.823(0.000) & 0.739(0.000) & 0.559(0.000) & 0.703(0.000) \\
+				TOMD-MVC & \textbf{0.916(0.013)} & \textbf{0.914(0.014)} & \textbf{0.918(0.013)} & \textbf{0.949(0.008)} & \textbf{0.910(0.014)} & \textbf{0.959(0.006)} \\
+				\bottomrule
+			\end{tabular}
+\end{adjustbox}
+	\end{table*}
+	
+	\begin{table*}[!t]
+		\centering
+		\caption{MSRCV1 数据集上的聚类结果。对于 TOMD-MVC，我们设置 \(K=5\) 和 \(\mu=50\)。}
+		\label{tab:msrcv1}
+		\begin{adjustbox}{max width=\linewidth}
+			\normalsize\begin{tabular}{lcccccc}
+				\toprule
+				方法 & F-score & 精确率 & 召回率 & NMI & AR & ACC \\
+				\midrule
+				GMC & 0.824(0.000) & 0.812(0.000) & 0.837(0.000) & 0.846(0.000) & 0.795(0.000) & 0.910(0.000) \\
+				GFSC & 0.609(0.050) & 0.581(0.065) & 0.642(0.031) & 0.661(0.042) & 0.542(0.062) & 0.730(0.061) \\
+				LMSC & 0.656(0.081) & 0.646(0.081) & 0.667(0.080) & 0.677(0.065) & 0.600(0.094) & 0.783(0.086) \\
+				SFMC & 0.763(0.000) & 0.701(0.000) & 0.836(0.000) & 0.790(0.000) & 0.720(0.000) & 0.838(0.000) \\
+				EOMSC-CA & 0.813(0.000) & 0.787(0.000) & 0.840(0.000) & 0.837(0.000) & 0.781(0.000) & 0.876(0.000) \\
+				LTMSC & 0.727(0.001) & 0.714(0.001) & 0.742(0.000) & 0.750(0.000) & 0.682(0.001) & 0.829(0.000) \\
+				t-SVD-MSC & 0.962(0.000) & 0.961(0.000) & 0.963(0.000) & 0.960(0.000) & 0.955(0.000) & 0.981(0.000) \\
+				ETLMC & 0.934(0.079) & 0.924(0.099) & 0.946(0.056) & 0.946(0.055) & 0.923(0.092) & 0.950(0.077) \\
+				UGLTL & 1.000(0.000) & 1.000(0.000) & 1.000(0.000) & 1.000(0.000) & 1.000(0.000) & 0.995(0.000) \\
+				HLR-M\(^2\)VC & 0.990(0.000) & 0.990(0.000) & 0.990(0.000) & 0.989(0.000) & 0.989(0.000) & 0.995(0.000) \\
+				COMC & 0.861(0.000) & 0.856(0.000) & 0.961(0.000) & 0.863(0.000) & 0.838(0.000) & 0.929(0.000) \\
+				TBGL & 1.000(0.000) & 1.000(0.000) & 1.000(0.000) & 1.000(0.000) & 1.000(0.000) & 0.999(0.000) \\
+				TOMD-MVC & \textbf{1.000(0.000)} & \textbf{1.000(0.000)} & \textbf{1.000(0.000)} & \textbf{1.000(0.000)} & \textbf{1.000(0.000)} & \textbf{0.999(0.000)} \\
+				\bottomrule
+			\end{tabular}
+\end{adjustbox}
+	\end{table*}
+	
+	\begin{table*}[!t]
+		\centering
+		\caption{ExtendYaleB 数据集上的聚类结果。对于 TOMD-MVC，我们设置 \(K=15\) 和 \(\mu=50\)。}
+		\label{tab:extendyaleb}
+		\begin{adjustbox}{max width=\linewidth}
+			\normalsize\begin{tabular}{lcccccc}
+				\toprule
+				方法 & F-score & 精确率 & 召回率 & NMI & AR & ACC \\
+				\midrule
+				GMC & 0.256(0.000) & 0.201(0.000) & 0.351(0.000) & 0.405(0.000) & 0.149(0.000) & 0.386(0.000) \\
+				GFSC & 0.204(0.006) & 0.161(0.004) & 0.282(0.024) & 0.327(0.023) & 0.090(0.005) & 0.348(0.025) \\
+				LMSC & 0.352(0.001) & 0.309(0.001) & 0.410(0.001) & 0.513(0.001) & 0.270(0.001) & 0.530(0.001) \\
+				SFMC & 0.290(0.000) & 0.197(0.000) & 0.551(0.000) & 0.494(0.000) & 0.170(0.000) & 0.509(0.000) \\
+				EOMSC-CA & 0.202(0.000) & 0.169(0.000) & 0.252(0.000) & 0.250(0.000) & 0.095(0.000) & 0.289(0.000) \\
+				LTMSC & 0.323(0.005) & 0.296(0.006) & 0.355(0.004) & 0.456(0.004) & 0.242(0.006) & 0.455(0.002) \\
+				t-SVD-MSC & 0.483(0.005) & 0.456(0.007) & 0.513(0.004) & 0.618(0.003) & 0.422(0.006) & 0.577(0.001) \\
+				ETLMC & 0.262(0.017) & 0.257(0.017) & 0.590(0.008) & 0.307(0.021) & 0.179(0.019) & 0.325(0.011) \\
+				UGLTL & 0.406(0.038) & 0.395(0.036) & 0.417(0.041) & 0.503(0.044) & 0.339(0.042) & 0.463(0.037) \\
+				HLR-M\(^2\)VC & 0.575(0.000) & 0.553(0.000) & 0.599(0.000) & 0.706(0.000) & 0.527(0.000) & 0.673(0.000) \\
+				COMC & 0.453(0.000) & 0.414(0.000) & 0.881(0.000) & 0.596(0.000) & 0.387(0.000) & 0.616(0.000) \\
+				TBGL & 0.230(0.000) & 0.156(0.000) & 0.437(0.000) & 0.382(0.000) & 0.100(0.000) & 0.403(0.000) \\
+				TOMD-MVC & \textbf{0.981(0.001)} & \textbf{0.981(0.001)} & \textbf{0.981(0.001)} & \textbf{0.982(0.001)} & \textbf{0.979(0.001)} & \textbf{0.990(0.001)} \\
+				\bottomrule
+			\end{tabular}
+\end{adjustbox}
+	\end{table*}
+	
+	\begin{table*}[!t]
+		\centering
+		\caption{ORL 数据集上的聚类结果。对于 TOMD-MVC，我们设置 \(K=10\) 和 \(\mu=30\)。}
+		\label{tab:orl}
+		\begin{adjustbox}{max width=\linewidth}
+			\normalsize\begin{tabular}{lcccccc}
+				\toprule
+				方法 & F-score & 精确率 & 召回率 & NMI & AR & ACC \\
+				\midrule
+				GMC & 0.368(0.000) & 0.239(0.000) & 0.805(0.000) & 0.861(0.000) & 0.345(0.000) & 0.660(0.000) \\
+				GFSC & 0.501(0.053) & 0.413(0.063) & 0.644(0.035) & 0.828(0.019) & 0.487(0.055) & 0.636(0.046) \\
+				LMSC & 0.776(0.016) & 0.717(0.024) & 0.847(0.013) & 0.932(0.005) & 0.771(0.017) & 0.823(0.016) \\
+				SFMC & 0.702(0.000) & 0.586(0.000) & 0.876(0.000) & 0.908(0.000) & 0.694(0.000) & 0.775(0.000) \\
+				EOMSC-CA & 0.461(0.000) & 0.365(0.000) & 0.627(0.000) & 0.791(0.000) & 0.446(0.000) & 0.613(0.000) \\
+				LTMSC & 0.766(0.025) & 0.725(0.028) & 0.813(0.023) & 0.920(0.010) & 0.760(0.026) & 0.817(0.021) \\
+				t-SVD-MSC & 0.987(0.017) & 0.979(0.027) & 0.996(0.006) & 0.997(0.003) & 0.987(0.017) & 0.987(0.017) \\
+				ETLMSC & 0.928(0.027) & 0.894(0.036) & 0.966(0.019) & 0.982(0.009) & 0.927(0.028) & 0.929(0.025) \\
+				UGLTL & 0.948(0.017) & 0.932(0.022) & 0.965(0.013) & 0.985(0.005) & 0.947(0.017) & 0.954(0.016) \\
+				HLR-M\(^2\)VC & 0.991(0.015) & 0.984(0.026) & 0.997(0.005) & 0.998(0.003) & 0.990(0.016) & 0.991(0.015) \\
+				COMSC & 0.770(0.000) & 0.730(0.000) & 0.989(0.000) & 0.913(0.000) & 0.764(0.000) & 0.835(0.000) \\
+				TBGL & 0.611(0.000) & 0.470(0.000) & 0.871(0.000) & 0.855(0.000) & 0.599(0.000) & 0.848(0.000) \\
+				TOMD-MVC & \textbf{1.000(0.000)} & \textbf{1.000(0.000)} & \textbf{1.000(0.000)} & \textbf{1.000(0.000)} & \textbf{1.000(0.000)} & \textbf{1.000(0.000)} \\
+				\bottomrule
+			\end{tabular}
+\end{adjustbox}
+	\end{table*}
+	
+	\begin{table*}[!t]
+		\centering
+		\caption{Reuters 数据集上的聚类结果。对于 TOMD-MVC，我们设置 \(K=20\) 和 \(\mu=50\)。}
+		\label{tab:reuters}
+		\begin{adjustbox}{max width=\linewidth}
+			\normalsize\begin{tabular}{lcccccc}
+				\toprule
+				方法 & F-score & 精确率 & 召回率 & NMI & AR & ACC \\
+				\midrule
+				GMC & 0.283(0.000) & 0.167(0.000) & 0.927(0.000) & 0.075(0.000) & 0.003(0.000) & 0.187(0.000) \\
+				GFSC & 0.328(0.010) & 0.254(0.020) & 0.475(0.055) & 0.226(0.024) & 0.143(0.026) & 0.375(0.045) \\
+				LMSC & 0.407(0.000) & 0.374(0.000) & 0.447(0.000) & 0.342(0.000) & 0.276(0.000) & 0.562(0.000) \\
+				SFMC & 0.284(0.000) & 0.166(0.000) & 0.966(0.000) & 0.019(0.000) & 0.001(0.000) & 0.182(0.000) \\
+				EOMSC-CA & 0.312(0.000) & 0.291(0.000) & 0.335(0.000) & 0.223(0.000) & 0.163(0.000) & 0.427(0.000) \\
+				LTMSC & 0.304(0.000) & 0.253(0.000) & 0.380(0.000) & 0.196(0.001) & 0.130(0.000) & 0.382(0.001) \\
+				t-SVD-MSC & 0.904(0.000) & 0.902(0.000) & 0.907(0.000) & 0.885(0.000) & 0.885(0.000) & 0.950(0.000) \\
+				ETLMSC & 0.898(0.114) & 0.891(0.128) & 0.907(0.098) & 0.896(0.087) & 0.877(0.138) & 0.920(0.118) \\
+				UGLTL & 0.934(0.000) & 0.933(0.000) & 0.934(0.000) & 0.914(0.000) & 0.920(0.000) & 0.966(0.000) \\
+				HLR-M\(^2\)VC & 0.714(0.001) & 0.704(0.001) & 0.724(0.001) & 0.708(0.001) & 0.656(0.001) & 0.831(0.001) \\
+				COMSC & 0.407(0.000) & 0.349(0.000) & 0.764(0.000) & 0.330(0.000) & 0.264(0.000) & 0.547(0.000) \\
+				TBGL & 0.284(0.000) & 0.167(0.000) & 0.951(0.000) & 0.029(0.000) & 0.002(0.000) & 0.179(0.000) \\
+				TOMD-MVC & \textbf{0.964(0.013)} & \textbf{0.963(0.014)} & \textbf{0.966(0.012)} & \textbf{0.957(0.016)} & \textbf{0.957(0.016)} & \textbf{0.981(0.007)} \\
+				\bottomrule
+			\end{tabular}
+\end{adjustbox}
+	\end{table*}
+	
+	\begin{table*}[!t]
+		\centering
+		\caption{Handwritten 数据集上的聚类结果。对于 TOMD-MVC，我们设置 \(K=20\) 和 \(\mu=40\)。}
+		\label{tab:handwritten}
+		\begin{adjustbox}{max width=\linewidth}
+			\normalsize\begin{tabular}{lcccccc}
+				\toprule
+				方法 & F-score & 精确率 & 召回率 & NMI & AR & ACC \\
+				\midrule
+				GMC & 0.854(0.000) & 0.793(0.000) & 0.925(0.000) & 0.910(0.000) & 0.836(0.000) & 0.857(0.000) \\
+				GFSC & 0.630(0.049) & 0.573(0.052) & 0.700(0.054) & 0.715(0.026) & 0.584(0.056) & 0.714(0.053) \\
+				LMSC & 0.818(0.001) & 0.815(0.001) & 0.820(0.001) & 0.816(0.001) & 0.797(0.001) & 0.901(0.000) \\
+				SFMC & 0.868(0.000) & 0.820(0.000) & 0.920(0.000) & 0.892(0.000) & 0.852(0.000) & 0.881(0.000) \\
+				EOMSC-CA & 0.710(0.000) & 0.613(0.000) & 0.842(0.000) & 0.775(0.000) & 0.672(0.000) & 0.725(0.000) \\
+				LTMSC & 0.818(0.016) & 0.815(0.016) & 0.821(0.015) & 0.833(0.010) & 0.797(0.017) & 0.896(0.012) \\
+				t-SVD-MSC & 0.999(0.000) & 0.999(0.000) & 0.999(0.000) & 0.999(0.000) & 0.999(0.000) & 1.000(0.000) \\
+				ETLMSC & 0.919(0.071) & 0.880(0.107) & 0.965(0.027) & 0.964(0.030) & 0.909(0.080) & 0.902(0.089) \\
+				UGLTL & 1.000(0.000) & 1.000(0.000) & 1.000(0.000) & 1.000(0.000) & 1.000(0.000) & 0.000(0.000) \\
+				HLR-M\(^2\)VC & 1.000(0.000) & 1.000(0.000) & 1.000(0.000) & 1.000(0.000) & 1.000(0.000) & 0.000(0.000) \\
+				COMSC & 0.885(0.000) & 0.883(0.000) & 0.977(0.000) & 0.881(0.000) & 0.872(0.000) & 0.940(0.000) \\
+				TBGL & 0.849(0.000) & 0.792(0.000) & 0.914(0.000) & 0.894(0.000) & 0.831(0.000) & 0.843(0.000) \\
+				TOMD-MVC & \textbf{1.000(0.000)} & \textbf{1.000(0.000)} & \textbf{1.000(0.000)} & \textbf{1.000(0.000)} & \textbf{1.000(0.000)} & \textbf{0.000(0.000)} \\
+				\bottomrule
+			\end{tabular}
+\end{adjustbox}
+	\end{table*}
+	
+	\subsubsection{与基于 Tucker 分解的方法比较}
+	
+	在本节中，我们实施了一系列实验，以评估在多视图聚类中对自表示张量 \(\mathcal{Z}\) 应用高阶形式和 O-minus 结构的影响。除更新张量 \(\mathcal{Z}\) 外，聚类算法的主要过程相同。具体而言，在基于四维 Tucker 分解的多视图聚类模型（4DT-MVC）中，我们将 \(\mathcal{Z}\) 重塑为四阶张量，并在求解关于 \(\mathcal{Z}\) 的问题时采用 Tucker 分解来捕获其低秩信息。至于基于三维 Tucker 分解的 MVC 方法（3DT-MVC），表示张量保持三阶。每个实验运行 10 次后六项指标的平均结果均在表 10 中给出。
+	
+	结果表明，在 Yale、MSRCV1、ExtendYaleB、ORL 和 Handwritten 数据集上，4DT-MVC 相对于 3DT-MVC 在六项指标平均值上的提升分别约为 \(29.50\%\)、\(10.57\%\)、\(6.87\%\)、\(8.09\%\)、\(2.67\%\)。特别是在 Reuters 数据集上，4DT-MVC 是 3DT-MVC 的两倍多。主要原因可能是在高维空间中能够发现更多的低秩信息。此外，在相同数据集上，TOMD 相比 4DT-MVC 进一步提升了 \(7.16\%\)、\(2.76\%\)、\(0.56\%\)、\(0.42\%\)、\(5.21\%\)、\(2.92\%\)，证明了我们所提出的张量网络 TOMD 的优越性。
+	
+	\begin{table*}[!t]
+		\centering
+		\caption{不同张量分解约束在六个数据集上的聚类结果。}
+		\label{tab:tensor_decomp}
+		\begin{adjustbox}{max width=\linewidth}
+			\normalsize\begin{tabular}{llcccccc}
+				\toprule
+				数据集 & 方法 & F-score & 精确率 & 召回率 & NMI & AR & ACC \\
+				\midrule
+				\multirow{3}{*}{Yale} & 3DT-MVC & 0.635 & 0.611 & 0.660 & 0.781 & 0.610 & 0.738 \\
+				& 4DT-MVC & 0.842 & 0.825 & 0.861 & 0.913 & 0.832 & 0.927 \\
+				& TOMD-MVC & 0.916 & 0.914 & 0.918 & 0.949 & 0.910 & 0.959 \\
+				\midrule
+				\multirow{3}{*}{MSRCV1} & 3DT-MVC & 0.879 & 0.866 & 0.892 & 0.869 & 0.840 & 0.943 \\
+				& 4DT-MVC & 0.972 & 0.971 & 0.973 & 0.971 & 0.967 & 0.986 \\
+				& TOMD-MVC & 1.000 & 1.000 & 1.000 & 1.000 & 1.000 & 1.000 \\
+				\midrule
+				\multirow{3}{*}{ExtendYaleB} & 3DT-MVC & 0.909 & 0.908 & 0.911 & 0.905 & 0.899 & 0.954 \\
+				& 4DT-MVC & 0.975 & 0.974 & 0.975 & 0.976 & 0.973 & 0.988 \\
+				& TOMD-MVC & 0.981 & 0.981 & 0.981 & 0.982 & 0.979 & 0.990 \\
+				\midrule
+				\multirow{3}{*}{ORL} & 3DT-MVC & 0.908 & 0.888 & 0.928 & 0.970 & 0.905 & 0.933 \\
+				& 4DT-MVC & 0.995 & 0.994 & 0.995 & 0.998 & 0.995 & 0.998 \\
+				& TOMD-MVC & 1.000 & 1.000 & 1.000 & 1.000 & 1.000 & 1.000 \\
+				\midrule
+				\multirow{3}{*}{Reuters} & 3DT-MVC & 0.445 & 0.377 & 0.543 & 0.441 & 0.310 & 0.584 \\
+				& 4DT-MVC & 0.922 & 0.921 & 0.924 & 0.917 & 0.907 & 0.957 \\
+				& TOMD-MVC & 0.964 & 0.963 & 0.966 & 0.957 & 0.957 & 0.981 \\
+				\midrule
+				\multirow{3}{*}{Handwritten} & 3DT-MVC & 0.945 & 0.944 & 0.945 & 0.934 & 0.939 & 0.972 \\
+				& 4DT-MVC & 0.971 & 0.971 & 0.971 & 0.963 & 0.968 & 0.986 \\
+				& TOMD-MVC & 1.000 & 1.000 & 1.000 & 1.000 & 1.000 & 1.000 \\
+				\bottomrule
+			\end{tabular}
+\end{adjustbox}
+	\end{table*}
+	
+	\subsection{模型讨论}
+	
+	\subsubsection{表示可视化}
+	
+	图 2 可视化了不同聚类方法学习到的亲和矩阵。由于篇幅限制，我们仅展示 LMSC、t-SVD-MSC 和 TOMD-MVC 在 ORL 数据集上的结果。与其他三种方法相比，我们提出的 TOMD-MVC 要好得多，因为其可视化矩阵在 ORL 数据集上给出了更清晰的块对角结构。
+	
+	\begin{figure}[H]
+		\centering
+		\includegraphics[width=0.95\linewidth]{fig2}
+		\caption{LMSC、t-SVD-MSC 和 TOMD-MVC 在 ORL 数据集上亲和矩阵的比较。}
+		\label{fig:affinity_orl}
+	\end{figure}
+	
+	\subsubsection{收敛性}
+	
+	在图 3 中，我们分别绘制了 3DT-MVC、4DT-MVC 和 TOMD-MVC 方法的收敛曲线，其中 X 轴为迭代次数，Y 轴为重建误差 \(= (1/V)\sum_{v=1}^{V}\|\mathbf{X}_v-\mathbf{X}_v\mathbf{S}_v-\mathbf{E}_v\|_\infty\) 和匹配误差 \(= (1/V)\sum_{v=1}^{V}\|\mathbf{Z}_v-\mathbf{S}_v\|_\infty\)。结果表明，3DT-MVC 在 MSRCV1 数据集上收敛更快。然而，与 4DT-MVC 和 TOMD-MVC 相比，其聚类性能表现不佳。如图 3 所示，TOMD 算法的收敛速度与 4DT-MVC 相似。尽管如此，如表 10 所示，我们提出的方法在 MSRCV1 上比 4DT-MVC 进一步提升了 \(2.76\%\)。根据经验，优化迭代次数通常位于 \((100,150)\) 范围内。
+	
+	\begin{figure}[H]
+		\centering
+		\includegraphics[width=0.95\linewidth]{fig3}
+		\caption{MSRCV1 数据集上的收敛曲线。}
+		\label{fig:convergence}
+	\end{figure}
+	
+	\subsubsection{参数敏感性分析}
+	
+	如 \cite{7} 所建议，参数 \(\lambda\) 可由自适应邻居数 \(K\) 确定。因此，我们的模型中有三个自由参数：平衡参数 \(\mu\)、自适应邻居数 \(K\) 和张量秩 \((R_1,\dots,R_4,D_1,\dots,D_6)\)。由于篇幅限制，我们仅在图 4 中展示 Yale 数据集上不同 \(\mu\) 和 \(K\) 组合下的 ACC 和 NMI 结果。我们可以看到，在 Yale 数据集上，当 \(\mu=\cite{5,50}\) 且 \(K=\cite{5,15}\) 时，TOMD-MVC 的性能相对稳定。此外，不同秩调优下 Yale 数据集上的评估结果见表 11。结果表明，当预定义秩设置为 \((30,15,11,V,4,4,4,4,4,4)\) 时，TOMD-MVC 能够取得有前景的性能，其中 \(V\) 是视图数。
+	
+	\begin{figure}[H]
+		\centering
+		\includegraphics[width=0.95\linewidth]{fig4}
+		\caption{在 MSRCV1 上关于 ACC 和 NMI 的参数调优（\(\mu\) 和 \(K\)）。}
+		\label{fig:params}
+	\end{figure}
+	
+	\begin{table*}[!t]
+		\centering
+		\caption{TOMD-MVC 在 Yale 数据集上不同秩的聚类结果。}
+		\label{tab:ranks}
+		\begin{adjustbox}{max width=\linewidth}
+			\normalsize\begin{tabular}{lcccccc}
+				\toprule
+				\((R_1,\dots,R_4,D_1,\dots,D_6)\) & F-score & 精确率 & 召回率 & NMI & AR & ACC \\
+				\midrule
+				(10,5,5,V,2,2,2,2,2,2) & 0.626(0.018) & 0.595(0.016) & 0.660(0.021) & 0.812(0.010) & 0.600(0.020) & 0.723(0.029) \\
+				(10,10,5,V,2,2,2,2,2,2) & 0.624(0.019) & 0.594(0.016) & 0.657(0.023) & 0.808(0.012) & 0.598(0.020) & 0.730(0.020) \\
+				(10,5,10,V,2,2,2,2,2,2) & 0.623(0.008) & 0.583(0.007) & 0.670(0.011) & 0.813(0.005) & 0.597(0.009) & 0.707(0.020) \\
+				(20,5,5,V,2,2,2,2,2,2) & 0.630(0.017) & 0.598(0.015) & 0.666(0.020) & 0.813(0.010) & 0.605(0.019) & 0.724(0.034) \\
+				(10,5,5,V,4,4,4,4,4,4) & 0.490(0.032) & 0.464(0.035) & 0.520(0.030) & 0.711(0.021) & 0.455(0.035) & 0.652(0.034) \\
+				(20,10,10,V,4,4,4,4,4,4) & 0.844(0.022) & 0.835(0.022) & 0.852(0.022) & 0.910(0.014) & 0.833(0.023) & 0.921(0.012) \\
+				(20,15,10,V,4,4,4,4,4,4) & 0.843(0.012) & 0.833(0.015) & 0.854(0.010) & 0.909(0.006) & 0.833(0.013) & 0.922(0.006) \\
+				(20,10,11,V,4,4,4,4,4,4) & 0.887(0.015) & 0.884(0.015) & 0.891(0.015) & 0.932(0.010) & 0.880(0.016) & 0.944(0.008) \\
+				(30,10,10,V,4,4,4,4,4,4) & 0.858(0.012) & 0.849(0.014) & 0.866(0.010) & 0.918(0.006) & 0.848(0.013) & 0.929(0.006) \\
+				(30,15,11,V,6,6,6,6,6,6) & 0.637(0.007) & 0.613(0.010) & 0.663(0.005) & 0.782(0.004) & 0.613(0.008) & 0.738(0.006) \\
+				(30,15,11,V,4,4,4,4,4,4) & 0.916(0.013) & 0.914(0.014) & 0.918(0.013) & 0.949(0.008) & 0.910(0.014) & 0.959(0.006) \\
+				(40,15,11,V,4,4,4,4,4,4) & 0.896(0.008) & 0.892(0.009) & 0.899(0.008) & 0.937(0.005) & 0.889(0.009) & 0.948(0.004) \\
+				\bottomrule
+			\end{tabular}
+\end{adjustbox}
+	\end{table*}
+
+	\FloatBarrier\section{结论}
+	
+	本文提出了一种新的张量网络，称为 TOMD，以显著捕获表示张量的低秩特性，并充分挖掘聚类中不同视图之间的潜在相关性。此外，我们推导了详细的算法来求解优化问题。据此，我们开发了 TOMD-MVC，并通过在六个真实世界数据集上的大量实验结果证明了其优越性能。
+	
+	\section*{致谢}
+	
+	本工作得到了国家自然科学基金（NSFC）项目号 62171088、6220106011 和 U19A2052 的资助。
+	
+	
+	\FloatBarrier\begin{thebibliography}{99}
+		
+		\bibitem{1} Tülay Adali, Furkan Kantar, Mohammad Abu Baker Siddique Akhonda, Stephen Strother, Vince D Calhoun, and Evrim Acar. Reproducibility in matrix and tensor decompositions: Focus on model match, interpretability, and uniqueness. IEEE Signal Processing Magazine, 39(4):8--24, 2022.
+		
+		\bibitem{2} Johann A Bengua, Ho N Phien, Hoang Duong Tuan, and Minh N Do. Efficient tensor completion for color image and video recovery: Low-rank tensor train. IEEE Transactions on Image Processing, 26(5):2466--2479, 2017.
+		
+		\bibitem{3} M Billó, F Fucito, GP Korchemsky, A Lerda, and JF Morales. Two-point correlators in non-conformal \(\mathcal{N}=2\) gauge theories. Journal of High Energy Physics, 2019(5):1--56, 2019.
+		
+		\bibitem{4} J Douglas Carroll and Jih-Jie Chang. Analysis of individual differences in multidimensional scaling via an n-way generalization of "eckart-young" decomposition. Psychometrika, 35(3):283--319, 1970.
+		
+		\bibitem{5} Hongyang Chen, Fauzia Ahmad, Sergiy Vorobyov, and Fatih Porikli. Tensor decompositions in wireless communications and mimo radar. IEEE Journal of Selected Topics in Signal Processing, 15(3):438--453, 2021.
+		
+		\bibitem{6} Peng Chen, Liang Liu, Zhengrui Ma, and Zhao Kang. Smoothed multi-view subspace clustering. In International Conference on Neural Computing for Advanced Applications, pages 128--140. Springer, 2021.
+		
+		\bibitem{7} Yongyong Chen, Xiaolin Xiao, Chong Peng, Guangming Lu, and Yicong Zhou. Low-rank tensor graph learning for multi-view subspace clustering. IEEE Transactions on Circuits and Systems for Video Technology, 2021.
+		
+		\bibitem{8} Zefeng Chen, Guoxu Zhou, and Qibin Zhao. Hierarchical factorization strategy for high-order tensor and application for data completion. IEEE Signal Processing Letters, 2021.
+		
+		\bibitem{9} Andrzej Cichocki, Namgil Lee, Ivan V Oseledets, A-H Phan, Qibin Zhao, and D Mandic. Low-rank tensor networks for dimensionality reduction and large-scale optimization problems: Perspectives and challenges part 1. Foundations and Trends in Machine Learning, 9(4-5):249--429, 2016.
+		
+		\bibitem{10} Lanlan Feng, Ce Zhu, and Yipeng Liu. Multi-mode tensor singular value decomposition for low-rank image recovery. In International Conference on Image and Graphics, pages 238--249. Springer, 2021.
+		
+		\bibitem{11} John A Hartigan and Manchek A Wong. Algorithm as 136: A k-means clustering algorithm. Journal of The Royal Statistical Society. Series C (Applied Statistics), 28(1):100--108, 1979.
+		
+		\bibitem{12} Lifang He, Chun-Ta Lu, Yong Chen, Jiawei Zhang, Linlin Shen, S Yu Philip, and Fei Wang. A self-organizing tensor architecture for multi-view clustering. In 2018 IEEE International Conference on Data Mining (ICDM), pages 1007--1012. IEEE, 2018.
+		
+		\bibitem{13} Chenping Hou, Feiping Nie, Hong Tao, and Dongyun Yi. Multi-view unsupervised feature selection with adaptive similarity and view weight. IEEE Transactions on Knowledge and Data Engineering, 29(9):1998--2011, 2017.
+		
+		\bibitem{14} Dong Huang, Chang-Dong Wang, Jian-Sheng Wu, Jian-Huang Lai, and Chee-Keong Kwoh. Ultra-scalable spectral clustering and ensemble clustering. IEEE Transactions on Knowledge and Data Engineering, 32(6):1212--1226, 2019.
+		
+		\bibitem{15} Yuwang Ji, Qiang Wang, Xuan Li, and Jie Liu. A survey on tensor techniques and applications in machine learning. IEEE Access, 7:162950--162990, 2019.
+		
+		\bibitem{16} Rohit Kumar Kaliyar, Anurag Goswami, and Pratik Narang. Deepfake: improving fake news detection using tensor decomposition-based deep neural network. The Journal of Supercomputing, 77(2):1015--1037, 2021.
+		
+		\bibitem{17} Zhao Kang, Haiqi Pan, Steven CH Hoi, and Zenglin Xu. Robust graph learning from noisy data. IEEE Transactions on Cybernetics, 50(5):1833--1843, 2019.
+		
+		\bibitem{18} Zhao Kang, Guoxin Shi, Shudong Huang, Wenyu Chen, Xiaorong Pu, Joey Tianyi Zhou, and Zenglin Xu. Multi-graph fusion for multi-view spectral clustering. Knowledge-Based Systems, 189:105102, 2020.
+		
+		\bibitem{19} Henk AL Kiers. Towards a standardized notation and terminology in multiway analysis. Journal of Chemometrics: A Journal of the Chemometrics Society, 14(3):105--122, 2000.
+		
+		\bibitem{20} Misha E Kilmer and Carla D Martin. Factorization strategies for third-order tensors. Linear Algebra and its Applications, 435(3):641--658, 2011.
+		
+		\bibitem{21} Misha E Kilmer, Carla D Martin, and Lisa Perrone. A third-order generalization of the matrix svd as a product of third-order tensors. Tufts University, Department of Computer Science, Tech. Rep. TR-2008-4, 2008.
+		
+		\bibitem{22} Tamara G Kolda and Brett W Bader. Tensor decompositions and applications. SIAM Review, 51(3):455--500, 2009.
+		
+		\bibitem{23} Pieter M Kroonenberg and Jan De Leeuw. Principal component analysis of three-mode data by means of alternating least squares algorithms. Psychometrika, 45(1):69--97, 1980.
+		
+		\bibitem{24} Xuelong Li, Han Zhang, Rong Wang, and Feiping Nie. Multiview clustering: A scalable and parameter-free bipartite graph fusion method. IEEE Transactions on Pattern Analysis and Machine Intelligence, 44(1):330--344, 2020.
+		
+		\bibitem{25} Kun-Yu Lin, Ling Huang, Chang-Dong Wang, and Hong-Yang Chao. Multiview proximity learning for clustering. In International Conference on Database Systems for Advanced Applications, pages 407--423. Springer, 2018.
+		
+		\bibitem{26} Guangcan Liu, Zhouchen Lin, Shuicheng Yan, Ju Sun, Yong Yu, and Yi Ma. Robust recovery of subspace structures by low-rank representation. IEEE Transactions on Pattern Analysis and Machine Intelligence, 35(1):171--184, 2012.
+		
+		\bibitem{27} Jiani Liu, Ce Zhu, and Yipeng Liu. Smooth compact tensor ring regression. IEEE Transactions on Knowledge and Data Engineering, 2020.
+		
+		\bibitem{28} Jiyuan Liu, Xinwang Liu, Yuexiang Yang, Xifeng Guo, Marius Kloft, and Liangzhong He. Multiview subspace clustering via co-training robust data representation. IEEE Transactions on Neural Networks and Learning Systems, 2021.
+		
+		\bibitem{29} Suyuan Liu, Siwei Wang, Pei Zhang, Kai Xu, Xinwang Liu, Changwang Zhang, and Feng Gao. Efficient one-pass multi-view subspace clustering with consensus anchors. In Proceedings of the AAAI Conference on Artificial Intelligence, volume 36, pages 7576--7584, 2022.
+		
+		\bibitem{30} Yipeng Liu, Jiani Liu, Zhen Long, and Zhu Ce. Tensor Computation for Data Analysis. Springer International Publishing, 2021.
+		
+		\bibitem{31} Yu Liu, Quanming Yao, and Yong Li. Generalizing tensor decomposition for n-ary relational knowledge bases. In Proceedings of The Web Conference 2020, pages 1104--1114, 2020.
+		
+		\bibitem{32} Zhen Long, Yipeng Liu, Longxi Chen, and Ce Zhu. Low rank tensor completion for multiway visual data. Signal processing, 155:301--316, 2019.
+		
+		\bibitem{33} Zhen Long, Ce Zhu, Jiani Liu, and Yipeng Liu. Bayesian low rank tensor ring for image recovery. IEEE Transactions on Image Processing, 30:3568--3580, 2021.
+		
+		\bibitem{34} Andrew Y Ng, Michael I Jordan, and Yair Weiss. On spectral clustering: Analysis and an algorithm. In Advances in Neural Information Processing Systems, pages 849--856, 2002.
+		
+		\bibitem{35} Feiping Nie, Guohao Cai, and Xuelong Li. Multi-view clustering and semi-supervised classification with adaptive neighbours. In Thirty-first AAAI Conference on Artificial Intelligence, 2017.
+		
+		\bibitem{36} Feiping Nie, Jing Li, and Xuelong Li. Parameter-free auto-weighted multiple graph learning: a framework for multiview clustering and semi-supervised classification. In International Joint Conference on Artificial Intelligence, pages 1881--1887, 2016.
+		
+		\bibitem{37} Feiping Nie, Jing Li, and Xuelong Li. Self-weighted multiview clustering with multiple graphs. In International Joint Conference on Artificial Intelligence, pages 2564--2570, 2017.
+		
+		\bibitem{38} Shi-Ju Ran, Emanuele Tirrito, Cheng Peng, Xi Chen, Luca Tagliacozzo, Gang Su, and Maciej Lewenstein. Tensor Network Contractions: Methods and Applications to Quantum Many-Body Systems. Springer Nature, 2020.
+		
+		\bibitem{39} Hinrich Schütze, Christopher D Manning, and Prabhakar Raghavan. Introduction to information retrieval, volume 39. Cambridge University Press Cambridge, 2008.
+		
+		\bibitem{40} Yao Sui, Guanghui Wang, and Li Zhang. Sparse subspace clustering via low-rank structure propagation. Pattern Recognition, 95:261--271, 2019.
+		
+		\bibitem{41} Ledyard R Tucker. Some mathematical notes on three-mode factor analysis. Psychometrika, 31(3):279--311, 1966.
+		
+		\bibitem{42} Ledyard R Tucker et al. The extension of factor analysis to three-dimensional matrices. Contributions to mathematical psychology, 110119, 1964.
+		
+		\bibitem{43} Hao Wang, Yan Yang, and Bing Liu. Gmc: Graph-based multi-view clustering. IEEE Transactions on Knowledge and Data Engineering, 32(6):1116--1129, 2019.
+		
+		\bibitem{44} Xiaobo Wang, Xiaojie Guo, Zhen Lei, Changqing Zhang, and Stan Z Li. Exclusivity-consistency regularized multi-view subspace clustering. In Proceedings of the IEEE Conference on Computer Vision and Pattern Recognition, pages 923--931, 2017.
+		
+		\bibitem{45} Jianlong Wu, Zhouchen Lin, and Hongbin Zha. Essential tensor learning for multi-view spectral clustering. IEEE Transactions on Image Processing, 28(12):5910--5922, 2019.
+		
+		\bibitem{46} Jianlong Wu, Xingyu Xie, Liqiang Nie, Zhouchen Lin, and Hongbin Zha. Unified graph and low-rank tensor learning for multi-view clustering. In Proceedings of the AAAI conference on artificial intelligence, volume 34, pages 6388--6395, 2020.
+		
+		\bibitem{47} Wei Xia, Quanxue Gao, Qianqian Wang, Xinbo Gao, Chris Ding, and Dacheng Tao. Tensorized bipartite graph learning for multi-view clustering. IEEE Transactions on Pattern Analysis and Machine Intelligence, 2022.
+		
+		\bibitem{48} Yuan Xie, Dacheng Tao, Wensheng Zhang, Yan Liu, Lei Zhang, and Yanyun Qu. On unifying multi-view self-representations for clustering by tensor multi-rank minimization. International Journal of Computer Vision, 126(11):1157--1179, 2018.
+		
+		\bibitem{49} Yuan Xie, Wensheng Zhang, Yanyun Qu, Longquan Dai, and Dacheng Tao. Hyper-laplacian regularized multilinear multiview self-representations for clustering and semisupervised learning. IEEE transactions on cybernetics, 50(2):572--586, 2020.
+		
+		\bibitem{50} Yan Yang and Hao Wang. Multi-view clustering: A survey. Big Data Mining and Analytics, 1(2):83--107, 2018.
+		
+		\bibitem{51} Yuyuan Yu, Guoxu Zhou, Ning Zheng, Shengli Xie, and Qibin Zhao. Graph regularized nonnegative tensor ring decomposition for multiway representation learning. arXiv preprint arXiv:2010.05657, 2020.
+		
+		\bibitem{52} Longhao Yuan, Jianting Cao, Xuyang Zhao, Qiang Wu, and Qibin Zhao. Higher-dimension tensor completion via low-rank tensor ring decomposition. In 2018 Asia-Pacific Signal and Information Processing Association Annual Summit and Conference (APSIPA ASC), pages 1071--1076. IEEE, 2018.
+		
+		\bibitem{53} Changqing Zhang, Huazhu Fu, Si Liu, Guangcan Liu, and Xiaochun Cao. Low-rank tensor constrained multiview subspace clustering. In Proceedings of the IEEE International Conference on Computer Vision, pages 1582--1590, 2015.
+		
+		\bibitem{54} Changqing Zhang, Huazhu Fu, Jing Wang, Wen Li, Xiaochun Cao, and Qinghua Hu. Tensorized multi-view subspace representation learning. International Journal of Computer Vision, 128(8):2344--2361, 2020.
+		
+		\bibitem{55} Changqing Zhang, Qinghua Hu, Huazhu Fu, Pengfei Zhu, and Xiaochun Cao. Latent multi-view subspace clustering. In Proceedings of the IEEE Conference on Computer Vision and Pattern Recognition, pages 4279--4287, 2017.
+		
+		\bibitem{56} Guang-Yu Zhang, Yu-Ren Zhou, Chang-Dong Wang, Dong Huang, and Xiao-Yu He. Joint representation learning for multi-view subspace clustering. Expert Systems with Applications, 166:113913, 2021.
+		
+		\bibitem{57} Qibin Zhao, Guoxu Zhou, Shengli Xie, Liqing Zhang, and Andrzej Cichocki. Tensor ring decomposition. arXiv preprint arXiv:1606.05535, 2016.
+		
+		\bibitem{58} Qinghai Zheng and Jihua Zhu. Multi-view subspace clustering with view correlations via low-rank tensor learning. Computers and Electrical Engineering, 100:107939, 2022.
+		
+		\bibitem{59} Qinghai Zheng, Jihua Zhu, Zhiqiang Tian, Zhongyu Li, Shanmin Pang, and Xiuyi Jia. Constrained bilinear factorization multi-view subspace clustering. Knowledge-Based Systems, 194:105514, 2020.
+		
+		\bibitem{60} Shi Zhong and Joydeep Ghosh. A unified framework for model-based clustering. The Journal of Machine Learning Research, 4:1001--1037, 2003.
+		
+		\bibitem{61} Wenzhang Zhuge, Feiping Nie, Chenping Hou, and Dongyun Yi. Unsupervised single and multiple views feature extraction with structured graph. IEEE Transactions on Knowledge and Data Engineering, 29(10):2347--2359, 2017.
+		
+	\end{thebibliography}
+
+\end{document}

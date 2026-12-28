@@ -1,0 +1,83 @@
+{
+  "source_pdf": "Projective_Incomplete_Multi-View_Clustering.pdf",
+  "source_sha256": "deefab015b7dfc20e58aa2e7957a265b17f1e35598a644ccf64dfce4c6532b79",
+  "coordinate_system": "displayed-page PDF points, one-based page numbers",
+  "scale": 3.0,
+  "assets": [
+    {
+      "file": "original-table2.png",
+      "page": 7,
+      "bbox": [
+        50,
+        56,
+        562,
+        266
+      ],
+      "label": "Table II",
+      "description": "ACC/NMI on BBCSport and Handwritten",
+      "width": 1536,
+      "height": 630,
+      "sha256": "92dc5284a8e5daf2c7f5765ea92ad4286ffbe02c445830c312e248ff8967a87e"
+    },
+    {
+      "file": "original-table3.png",
+      "page": 7,
+      "bbox": [
+        50,
+        265,
+        562,
+        470
+      ],
+      "label": "Table III",
+      "description": "ACC/NMI on Caltech7",
+      "width": 1536,
+      "height": 615,
+      "sha256": "b6f7c37edb95b032962c17f1c145ce0bd0d3b57c2350fbe5382168e82a293d74"
+    },
+    {
+      "file": "original-table4.png",
+      "page": 8,
+      "bbox": [
+        50,
+        56,
+        562,
+        265
+      ],
+      "label": "Table IV",
+      "description": "ACC/NMI/Purity on Caltech7",
+      "width": 1536,
+      "height": 627,
+      "sha256": "f48f1603c1c48698ff78b38f7bfe9a636eaa7ea7f893c79ecbcee345986ca3e8"
+    },
+    {
+      "file": "original-table5.png",
+      "page": 8,
+      "bbox": [
+        50,
+        265,
+        562,
+        470
+      ],
+      "label": "Table V",
+      "description": "ACC/NMI/Purity on Animal",
+      "width": 1536,
+      "height": 615,
+      "sha256": "75c0555f0f0a20572637868d1b6b277d3b12e9f4cac9f6fdf72aad9af035e626"
+    },
+    {
+      "file": "original-table6.png",
+      "page": 11,
+      "bbox": [
+        49,
+        185,
+        300,
+        300
+      ],
+      "label": "Table VI",
+      "description": "Running time comparison",
+      "width": 753,
+      "height": 345,
+      "sha256": "94c2e546900175af0c2b6186443d02337873823f799a8f5181e185cb6052ced9"
+    }
+  ]
+}

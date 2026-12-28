@@ -1,0 +1,446 @@
+% !TEX program = xelatex
+% 中文译文：面向不完整多视图聚类的样本级跨视图相似性学习
+% 原文：Sample-Level Cross-View Similarity Learning for Incomplete Multi-View Clustering (AAAI-24, SCSL)
+\documentclass[UTF8,twocolumn]{ctexart}
+\usepackage[a4paper,margin=2.5cm]{geometry}
+\usepackage{amsmath,amssymb,amsfonts,amsthm,mathtools}
+\usepackage{graphicx}
+\usepackage{adjustbox}
+\usepackage{booktabs,array,multirow,tabularx}
+\usepackage{algorithm}
+\usepackage{algorithmicx}
+\usepackage{algpseudocode}
+\usepackage[normalem]{ulem}
+\usepackage{float}
+\usepackage{rotating}
+\usepackage{enumitem}
+\usepackage[hidelinks]{hyperref}
+
+\graphicspath{{images/}}
+\setlength\emergencystretch{6em}
+
+\newcommand{\fitmath}[1]{\adjustbox{max width=\linewidth,center}{$\displaystyle #1$}}
+\newcommand{\fitrow}[1]{\fitmath{\begin{aligned}#1\end{aligned}}}
+
+\newtheorem{definition}{定义}
+\newtheorem{theorem}{定理}
+\newtheorem{proposition}{命题}
+\newtheorem{corollary}{推论}
+\newtheorem{lemma}{引理}
+\newtheorem{assumption}{假设}
+\theoremstyle{remark}
+\newtheorem*{remark}{注}
+
+% 论文专用记号
+\newcommand{\R}[1]{\mathbb{R}^{#1}}
+\newcommand{\topm}{^{\top}}
+
+\title{面向不完整多视图聚类的样本级跨视图相似性学习}
+\author{Suyuan Liu$^1$, Junpu Zhang$^1$, Yi Wen$^1$, Xihong Yang$^1$,\\[0.5mm]
+Siwei Wang$^2$, Yi Zhang$^1$, En Zhu$^1$, Chang Tang$^3$,\\[0.5mm]
+Long Zhao$^4$, Xinwang Liu$^1$*}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+不完整多视图聚类因能够处理部分多视图数据而受到广泛关注。近年来，研究者提出了基于相似性的方法来探索不完整多视图数据之间的完整关系。尽管这些方法被广泛应用于部分观测场景，现有方法仍面临两方面的局限。首先，对每个视图分别构建的相似性进行融合，无法得到一个完整的统一相似性。此外，不完整的相似性生成在列和约束下可能产生异常的相似性取值，进而影响最终的聚类结果。为解决上述挑战性问题，本文提出一种用于不完整多视图聚类的样本级跨视图相似性学习（Sample-level Cross-view Similarity Learning, SCSL）方法。具体而言，我们将所有样本投影到同一维度，并基于视图间样本关系与视图内样本关系，同时跨视图构建一个完整的相似性矩阵。此外，同步学习的一致性表示确保了投影的有效性，并通过图拉普拉斯正则化进一步提升了相似性矩阵的质量。在六个基准数据集上的实验结果表明了 SCSL 处理不完整多视图聚类任务的能力。我们的代码公开于 https://github.com/Tracesource/SCSL。
+\end{abstract}
+
+\noindent\textbf{关键词：}不完整多视图聚类；跨视图相似性学习；样本级；共识表示；图拉普拉斯正则化。
+
+\section{引言}
+\label{sec:intro}
+
+多视图聚类（Multi-view Clustering, MVC）作为一种有效的数据分析机器学习范式，受到了研究者的广泛关注\cite{Jiang2022,Wan2022,Dong2023}。MVC 的目标是综合利用多个视图中样本的特征，将数据点划分为预先确定数量的类别，使得同一类别内的样本尽可能相似\cite{Wang2022a,Wen2023a,Yang2021}。MVC 的核心挑战在于确定跨多个视图的一致且互补的信息，从而获得超越单视图聚类的性能。在过去几十年中，已有大量 MVC 方法被提出并展现出优异的性能\cite{Zhang2022,Wen2023b,Yu2023}。
+
+然而，在实际应用中，多视图数据常常由于数据采集过程的限制、采集设备的噪声或其他不可控因素而遭受部分缺失\cite{Xu2019,Wang2022b}。例如，由于未进行若干项检查，病人的病历可能不完整；或者来自多个雷达传感器的数据可能因信道干扰而出现缺失值。传统的 MVC 模型通常建立在数据完整的基本假设之上，无法直接处理多视图数据中的缺失\cite{Wen2022}。为应对这些挑战，近年来出现了一系列不完整多视图聚类（incomplete multi-view clustering, IMVC）方法\cite{Liu2021,Lin2021,Liu2022,He2023,Yang2023}。根据处理缺失数据所采用的策略，现有 IMVC 方法可分为三类：基于插补的方法、基于表示的方法和基于相似性的方法。
+
+基于插补的 IMVC 方法通过启发式策略或优化技术处理不完整数据，随后在填充后的数据上进行融合与聚类操作\cite{Liu2020a,Xia2023}。Liu 等人进一步提出将缺失值插补与聚类整合到一个统一的学习过程中\cite{Liu2020b}。基于不完整多视图数据中每个样本至少存在于一个视图中的假设，基于表示的 IMVC 方法基于各视图中存在的样本学习一致的低维表示，然后对该表示应用聚类算法\cite{Lv2022,Deng2023}。Wen 等人建议先在每个视图上分别学习不完整的低维表示，再将其整合为统一的潜在表示\cite{Wen2018}。基于相似性的 IMVC 方法构建每个视图的局部相似性图，然后将其融合以构建完整的相似性矩阵\cite{Liu2023}。Guo 等人提出对视图间的公共相似性部分取平均，并将独特部分拼接起来以获得完整的相似性矩阵\cite{Guo2019}。
+
+与前两类方法相比，基于相似性的方法避免了插补带来的额外计算开销，且不受降维过程中潜在噪声的影响。直接面向聚类任务，相似性构建是解决 IMVC 问题的一种有前景的方法。然而，现有方法存在三个缺点。首先，尽管样本总是至少存在于一个视图中，但可能存在两个样本从不同时出现在同一视图中的情况。在这种情况下，在所有视图中构建的相似性矩阵将缺少捕捉这两个样本之间关系的对应条目。现有方法忽略了这种可能性，导致得到不完整的共识相似性矩阵。此外，大多数方法对相似性矩阵施加列和为 1 的约束。当存在某个缺失的、取值相对较大的相似性时，其他原本较小的相似性将急剧增大，导致异常取值并影响最终的聚类结果。而且，基于相似性的方法过度依赖所构建相似性的质量。仅将相似性作为后续聚类过程的基础可能导致结果不理想。
+
+为解决上述问题，本文提出一种名为 SCSL 的新方法。首先，我们建议基于跨所有视图存在的样本之间的关系来构建相似性矩阵，而非仅考虑视图内关系。这避免了在单个视图内构建的不完整相似性矩阵的缺陷。在每个视图上学习到的投影矩阵确保所有样本能够在同一维度上度量以进行距离计算。为缓解元素出现频率不均衡对最终相似性构建的影响，我们引入一个平衡系数以确保所有条目贡献相等。此外，我们加入一个一致的潜在表示学习模块，通过共享与前一模块相同的投影来提升投影的可靠性。额外引入的图拉普拉斯项建立了共识表示与相似性矩阵之间的联系，使样本之间关系的全局探索成为可能，并进一步提升所学习到的完整相似性矩阵的质量。图~\ref{fig:f1} 展示了所提出 SCSL 的框架。
+
+综上，本文提出的 SCSL 方法做出了如下贡献：
+\begin{itemize}
+  \item 针对不完整相似性构建问题，我们提出了一种样本级跨视图相似性学习方法。据我们所知，这是首次尝试从跨视角构建样本之间的相似性以应对 IMVC 问题。通过同时利用视图内和视图间的样本关系，该方法有效避免了图不完整与异常相似性。
+  \item 通过跨视图共享投影学习一致表示，投影的可靠性得到极大增强。额外引入的图拉普拉斯项建立了共识表示与相似性矩阵之间的联系，二者相互强化，进一步提升了质量。
+  \item 我们提出一种三步迭代优化算法来求解该优化问题并证明其收敛性。多个数据集上的实验结果验证了该方法的有效性。
+\end{itemize}
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.97\linewidth]{fig1.png}
+\caption{SCSL 的框架。图中展示了数据输入、样本级跨视图相似性学习、共识表示学习与图拉普拉斯正则化四个部分；实存样本与缺失样本、视图内相似性与视图间相似性、缺失相似性分别以不同标记区分。}
+\label{fig:f1}
+\end{figure*}
+
+\section{相关工作}
+\label{sec:related}
+
+本节简要介绍 IMVC，并进一步聚焦基于相似性的 IMVC 方法。表~\ref{tab:t1} 列出了本文使用的符号。
+
+\subsection{不完整多视图聚类}
+
+不完整多视图聚类通过基于可用部分推断缺失部分，或直接构建完整的统一表示，将 MVC 算法扩展到存在缺失数据的场景。根据处理缺失数据的方式，现有 IMVC 方法可分为三类：基于插补的方法、基于表示的方法和基于相似性的方法。
+
+基于插补的方法主要基于多核聚类发展而来，旨在用不同策略填充缺失值\cite{Yin2022,Xia2023}。上述方法均遵循两步流程：先插补后聚类，两个过程无法相互促进。Liu 等人将不完整数据作为变量引入优化过程，把插补与聚类整合到同一框架中\cite{Liu2017,Liu2020b}。
+
+基于表示的方法假设各视图共享一个低维子空间，旨在学习统一的低维表示以用于后续聚类\cite{Deng2020,Wen2020}。Shao 等人在每个视图上独立学习潜在特征矩阵，再将其融合为一致的矩阵\cite{Shao2015}。Liang 等人提出学习样本级权重，进一步提升了聚类性能\cite{Liang2022}。
+
+基于相似性的方法聚焦于与聚类任务密切相关的相似性，旨在利用不同视图样本之间的关系重建完整的相似性图\cite{Fang2020,Wen2021b}。Wang 等人首次通过将不完整多视图数据问题从数据域迁移到相似性域来解决该问题\cite{Wang2019}。与上述方法不同，Wen 等人先在每个视图上分别构建局部相似性图，再通过公共图恢复不完整部分\cite{Wen2021a}。
+
+\subsection{基于相似性的不完整多视图聚类}
+
+基于相似性的 IMVC 方法通过在所有样本之间构建相似性矩阵来处理部分多视图数据问题。具体地，给定多视图数据 $\{X^{(p)}\}_{p=1}^{v}$，其中 $n$ 为样本数量，$d_p$ 为每个视图中样本的维度，基于相似性的方法框架如下：
+\begin{equation}\label{eq:c1}
+\fitmath{\min_{S^{(p)},S}\ \sum_{p=1}^{v}\sum_{i\in\zeta_p}\sum_{j\in\zeta_p}\frac{\|x_i^{(p)}-x_j^{(p)}\|_2^2}{2\,(s_{ij}^{(p)})^2}+\alpha\,f(S,S^{(p)})}
+\tag{1}
+\end{equation}
+其中 $s_{ij}^{(p)}$ 表示在第 $p$ 个视图中样本 $i$ 与样本 $j$ 的相似性，$f(\cdot)$ 为融合项，$\alpha$ 为权衡参数。
+
+\begin{table}[!t]
+\centering
+\caption{本文使用的主要符号}
+\label{tab:t1}
+\small\setlength{\tabcolsep}{3pt}
+\begin{tabularx}{\linewidth}{cX}
+\toprule
+符号 & 含义 \\
+\midrule
+$n$ & 样本数量 \\
+$n_p$ & 存在的样本数量 \\
+$k$ & 聚类簇数 \\
+$v$ & 视图数量 \\
+$d$ & 维度 \\
+$\zeta_p$ & 存在的样本索引集合 \\
+$X^{(p)}\in\R{d_p\times n}$ & 数据矩阵 \\
+$W^{(p)}\in\R{d_p\times k}$ & 投影矩阵 \\
+$H^{(p)}\in\{0,1\}^{n\times n_p}$ & 缺失索引矩阵 \\
+$S\in\R{n\times n}$ & 相似性矩阵 \\
+$L_s\in\R{n\times n}$ & $S$ 的拉普拉斯矩阵 \\
+$G\in\R{k\times n}$ & 共识表示矩阵 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{方法}
+\label{sec:method}
+
+本节先介绍所提出模型的各个部分，随后详细解释优化过程，最后分析 SCSL 的复杂度。所提出的 SCSL 由三个主要子模型组成：样本级跨视图相似性学习、共识表示学习与图拉普拉斯正则化。
+
+\subsection{样本级跨视图相似性学习}
+
+现有基于相似性的 IMVC 方法基于单个视图内样本之间的距离构建相似性矩阵，导致某些样本对缺乏相似性。此外，对列和的约束进一步影响相似性矩阵的构建：当存在较大的值缺失时，较小的相似性会突然增大，严重阻碍聚类。产生该问题的关键在于：基于不同视图为单个样本构建的相似性矩阵 $S^{(p)}\in\R{n_p\times n_p}$ 进行组合，并未覆盖样本之间的所有关系。例如，在含两个视图的数据中，若第 $i$ 个样本存在于第一个视图而在第 $j$ 个样本中缺失，而第二个视图情况相反，则现有方法无法构建第 $i$ 个与第 $j$ 个样本之间的相似性。
+
+为解决该问题，我们提出不仅利用每个视图内样本之间的距离，还利用不同视图间样本之间的距离来构建一个综合的相似性矩阵，记为 $S\in\R{n\times n}$。由于样本维度在不同视图间存在差异，我们为每个视图引入投影矩阵 $W^{(p)}$，将所有样本投影到公共的 $k$ 维空间并计算其距离。因此，样本级跨视图相似性学习的目标函数可表述为：
+\begin{equation}\label{eq:c2}
+\fitmath{\min_{S,W^{(p)}}\ \sum_{p=1}^{v}\sum_{u=1}^{v}\sum_{i\in\zeta_p}\sum_{j\in\zeta_u}\frac{\big\|W^{(p)\top}x_i^{(p)}-W^{(u)\top}x_j^{(u)}\big\|_2^2}{2\,s_{ij}^2}}
+\tag{2}
+\end{equation}
+\begin{equation}\label{eq:c2c}
+\fitmath{\mathrm{s.t.}\ S^{\top}\mathbf{1}=1,\ S\geq 0,\ W^{(p)\top}W^{(p)}=I}
+\end{equation}
+其中 $\zeta_p$ 与 $\zeta_u$ 分别表示第 $p$ 个与第 $u$ 个视图中存在的样本索引集合。对投影矩阵的正交约束减少了投影信息中的冗余。在原方法中，所构建的样本对集合为 $\bigcup_{p=1}^{v}(\zeta_p\times\zeta_p)$，无法覆盖所有样本之间的关系；而在我们的方法中，该集合为 $\bigcup_{p,u=1}^{v}(\zeta_p\times\zeta_u)$，实际上构建了一个完整的相似性。从数学上：
+\begin{equation}\label{eq:c3}
+\fitmath{\Big|\bigcup_{p=1}^{v}(\zeta_p\times\zeta_p)\Big|\ \leq\ \Big|\bigcup_{p,u=1}^{v}(\zeta_p\times\zeta_u)\Big|=n^2}
+\tag{3}
+\end{equation}
+
+\subsection{共识表示学习}
+
+为提升不同视图间投影的可靠性并探索其一致性，我们引入一个一致表示学习模块。具体而言，我们试图寻找一个公共的潜在表示 $G$，使其近似每个视图中存在的样本。目标函数可表述为：
+\begin{equation}\label{eq:c4}
+\fitmath{\min_{W^{(p)},G}\ \sum_{p=1}^{v}\big\|X^{(p)}H^{(p)}-W^{(p)}GH^{(p)}\big\|_F^2}
+\tag{4}
+\end{equation}
+\begin{equation}\label{eq:c4c}
+\fitmath{\mathrm{s.t.}\ W^{(p)\top}W^{(p)}=I}
+\end{equation}
+其中 $H^{(p)}$ 为缺失索引矩阵，按特定顺序记录第 $p$ 个视图中存在样本与缺失样本的索引：当样本 $i$ 等于取值 $j$ 时，$H_{ij}^{(p)}$ 设为 1。值得注意的是，该模块中的投影矩阵 $W^{(p)}$ 与前一模块保持一致，使 $G$ 有助于构建更可靠的投影矩阵。
+
+\subsection{图拉普拉斯正则化}
+
+根据流形学习理论，若两个数据点具有较高的相似性，其重建的低维表示也应彼此接近。基于这一特性，我们可以利用重建的一致表示进一步指导相似性的学习。具体而言，我们通过图拉普拉斯正则化项建立相似性矩阵与一致表示之间的联系。目标函数可定义为：
+\begin{equation}\label{eq:c5}
+\fitmath{\min_{S,G}\ \mathrm{Tr}\big(G L_s G^{\top}\big)}
+\tag{5}
+\end{equation}
+\begin{equation}\label{eq:c5c}
+\fitmath{\mathrm{s.t.}\ S^{\top}\mathbf{1}=1,\ S\geq 0}
+\end{equation}
+其中 $L_s$ 为对应于 $S$ 的拉普拉斯矩阵，定义为 $L_s=D-\frac{S+S^{\top}}{2}$，$D$ 为由 $\frac{S+S^{\top}}{2}$ 的行与列构造的对角矩阵。与第一个模块中构建的局部相似性不同，该项通过一致表示直接探索数据的全局结构，从而提升相似性矩阵的质量。
+
+\subsection{SCSL 的整体模型}
+
+为缓解样本对出现频率不同对相似性构建的影响，我们为相似性构建的每一项分配一个归一化权重 $\omega$。具体地，$\omega_{ij}=\frac{1}{n_{ij}}$，其中 $n_{ij}$ 表示样本对 $(i,j)$ 出现的次数。最后，通过引入两个超参数来调节三个模块之间的影响，我们得到如下整体目标函数：
+\begin{equation}\label{eq:c6}
+\fitmath{\begin{aligned}
+\min_{S,W^{(p)},G}\ &\sum_{p=1}^{v}\sum_{u=1}^{v}\sum_{i\in\zeta_p}\sum_{j\in\zeta_u}\omega_{ij}\frac{\big\|W^{(p)\top}x_i^{(p)}-W^{(u)\top}x_j^{(u)}\big\|_2^2}{2\,s_{ij}^2}\\
+&+\beta\sum_{p=1}^{v}\big\|X^{(p)}H^{(p)}-W^{(p)}GH^{(p)}\big\|_F^2+\lambda\,\mathrm{Tr}\big(G L_s G^{\top}\big)
+\end{aligned}}
+\tag{6}
+\end{equation}
+\begin{equation}\label{eq:c6c}
+\fitmath{\mathrm{s.t.}\ S^{\top}\mathbf{1}=1,\ S\geq 0,\ W^{(p)\top}W^{(p)}=I}
+\end{equation}
+
+\subsection{优化}
+
+为解决上述优化问题，采用顺序变量更新策略：在保持其他变量不变的情况下更新每个变量。具体细节如下所述。
+
+\paragraph{(1) 更新 $S$。} 保持另外两个变量 $W^{(p)}$ 与 $G$ 不变时，通过求解下式实现 $S$ 的优化：
+\begin{equation}\label{eq:c7}
+\fitmath{\begin{aligned}
+\min_{S}\ &\sum_{p=1}^{v}\sum_{u=1}^{v}\sum_{i\in\zeta_p}\sum_{j\in\zeta_u}\omega_{ij}\frac{\big\|W^{(p)\top}x_i^{(p)}-W^{(u)\top}x_j^{(u)}\big\|_2^2}{2\,s_{ij}^2}+\lambda\,\mathrm{Tr}\big(G L_s G^{\top}\big)
+\end{aligned}}
+\tag{7}
+\end{equation}
+\begin{equation}\label{eq:c7c}
+\fitmath{\mathrm{s.t.}\ S^{\top}\mathbf{1}=1,\ S\geq 0}
+\end{equation}
+记 $s_j$ 为 $S$ 的第 $j$ 列，我们注意到式~\eqref{eq:c7} 在不同 $j$ 取值下相互独立，因此可对每个 $j$ 分别求解：
+\begin{equation}\label{eq:c8}
+\fitmath{\min_{s_j}\ s_j^{\top}A_j s_j+\lambda\, b_j^{\top}s_j}
+\tag{8}
+\end{equation}
+\begin{equation}\label{eq:c8c}
+\fitmath{\mathrm{s.t.}\ s_j^{\top}\mathbf{1}=1,\ s_j\geq 0}
+\end{equation}
+其中 $A_j$ 为对角矩阵，其对角元素为
+\begin{equation}\label{eq:c8a}
+\fitmath{A_j^{ii}=\sum_{p=1}^{v}\sum_{u=1}^{v}\omega_{ij}\frac{\big\|W^{(p)\top}x_i^{(p)}-W^{(u)\top}x_j^{(u)}\big\|_2^2}{2},\qquad b_j^{ji}=\frac{1}{\eta}\,\|g_i-g_j\|_2^2}
+\end{equation}
+Nie 等人对求解式~\eqref{eq:c8} 的技术给出了全面阐述\cite{Nie2016}。最优的 $s_j$ 可表示为：
+\begin{equation}\label{eq:c9}
+\fitmath{s_j^{ji}=\frac{\eta-\lambda\, b_j^{ji}}{2\,A_j^{ii}+\eta}}
+\tag{9}
+\end{equation}
+其中 $(\cdot)_{+}=\max(\cdot,0)$，参数 $\eta$ 由方程 $g_j(\eta)=0$ 的根获得，可用牛顿法方便地计算：
+\begin{equation}\label{eq:c10}
+\fitmath{g_j(\eta)=\sum_{i=1}^{n}\frac{\eta-\lambda\, b_j^{ji}}{2\,A_j^{ii}+\eta}-1}
+\tag{10}
+\end{equation}
+
+\paragraph{(2) 更新 $W^{(p)}$。} 保持另外两个变量 $S$ 与 $G$ 不变时，通过求解下式实现 $W^{(p)}$ 的优化：
+\begin{equation}\label{eq:c11}
+\fitmath{\begin{aligned}
+\min_{W^{(p)}}\ &\sum_{u=1}^{v}\sum_{i\in\zeta_p}\sum_{j\in\zeta_u}\omega_{ij}\frac{\big\|W^{(p)\top}x_i^{(p)}-W^{(u)\top}x_j^{(u)}\big\|_2^2}{2}\,s_{ij}^2\\
+&+\sum_{u\neq p}s_{ji}^2+\beta\big\|X^{(p)}H^{(p)}-W^{(p)}GH^{(p)}\big\|_F^2
+\end{aligned}}
+\tag{11}
+\end{equation}
+\begin{equation}\label{eq:c11c}
+\fitmath{\mathrm{s.t.}\ W^{(p)\top}W^{(p)}=I}
+\end{equation}
+其中 $\mathbf{1}_{u\neq p}$ 为指示函数，当变量 $u$ 与 $p$ 不相等时取值为 1，否则为 0。去除与 $W^{(p)}$ 无关的常数项后，式~\eqref{eq:c11} 简化为如下形式：
+\begin{equation}\label{eq:c12}
+\fitmath{\min_{W^{(p)}}\ \mathrm{Tr}\Big(W^{(p)\top}C^{(p)}W^{(p)}+W^{(p)\top}D^{(p)}\Big)}
+\tag{12}
+\end{equation}
+\begin{equation}\label{eq:c12c}
+\fitmath{\mathrm{s.t.}\ W^{(p)\top}W^{(p)}=I}
+\end{equation}
+其中 $C^{(p)}=Q^{(p)}Z\big(Q^{(p)}\big)^{\top}$，$Z=\mathrm{diag}\Big(\sum_{u=1}^{v}a^{(u)}\Big)-Y$，$Y=\omega\odot\big(S\odot S+S^{\top}\odot S^{\top}\big)$，$a^{(u)}=H^{(u)}\mathbf{1}$，$Q^{(p)}=X^{(p)}\odot\frac{1}{(a^{(p)})^{\top}}$。符号 $\odot$ 表示 Hadamard 积。并且 $D^{(p)}=-2\sum_{u=1}^{v}Q^{(p)}Y\big(Q^{(u)}\big)^{\top}W^{(u)}+\beta Q^{(p)}G^{\top}$。关于 $C^{(p)}$ 与 $D^{(p)}$ 的详细推导过程，请参见附录。式~\eqref{eq:c12} 可利用广义幂迭代法（Generalized Power Iteration Method, GPI）高效求解\cite{Nie2017}。
+
+\paragraph{(3) 更新 $G$。} 保持另外两个变量 $S$ 与 $W^{(p)}$ 不变时，通过求解下式实现 $G$ 的优化：
+\begin{equation}\label{eq:c13}
+\fitmath{\min_{G}\ \sum_{p=1}^{v}\beta\big\|X^{(p)}H^{(p)}-W^{(p)}GH^{(p)}\big\|_F^2+\lambda\,\mathrm{Tr}\big(G L_s G^{\top}\big)}
+\tag{13}
+\end{equation}
+去除与 $G$ 无关的常数项后，式~\eqref{eq:c13} 简化为如下形式：
+\begin{equation}\label{eq:c14}
+\fitmath{\min_{G}\ \mathrm{Tr}\ G\Big(\frac{\lambda}{\beta}L_s+vI\Big)G^{\top}-2\sum_{p=1}^{v}W^{(p)\top}Q^{(p)}G^{\top}}
+\tag{14}
+\end{equation}
+令导数等于 0 可得：
+\begin{equation}\label{eq:c15}
+\fitmath{G=\sum_{p=1}^{v}W^{(p)\top}Q^{(p)}\Big(\frac{\lambda}{\beta}L_s+vI\Big)^{-1}}
+\tag{15}
+\end{equation}
+求解式~\eqref{eq:c6} 的完整过程如算法~\ref{alg:a1} 所示。
+
+\begin{algorithm}[!t]
+\caption{SCSL}
+\label{alg:a1}
+\begin{algorithmic}[1]
+\Require 不完整数据集 $\{X^{(p)}\}_{p=1}^{v}$，缺失索引矩阵 $\{H^{(p)}\}_{p=1}^{v}$，归一化权重 $\omega$，参数 $\beta$、$\lambda$ 以及聚类数 $k$。
+\State 初始化 $\{W^{(p)}\}_{p=1}^{v}$ 与 $G$。
+\Repeat
+  \State 通过求解式~\eqref{eq:c7} 更新 $S$；
+  \State 通过求解式~\eqref{eq:c11} 更新 $\{W^{(p)}\}_{p=1}^{v}$；
+  \State 通过求解式~\eqref{eq:c13} 更新 $G$；
+\Until{收敛}
+\Ensure 在 $S$ 上执行谱聚类以获得聚类标签。
+\end{algorithmic}
+\end{algorithm}
+
+\subsection{复杂度分析}
+
+得益于高效计算技术的运用，所提出的 SCSL 具有较低的计算复杂度。例如，在求解式~\eqref{eq:c8} 的二次规划问题时，推导出了闭式解。此外，为解决式~\eqref{eq:c12} 中的正交约束问题，算法采用了高效的广义幂迭代法（GPI）。另外，求解式~\eqref{eq:c15} 时采用线性方程组而非矩阵求逆，从而降低了计算负荷。
+
+SCSL 算法主要包含三个优化步骤：更新 $S$、更新 $W^{(p)}$ 和更新 $G$。更新 $S$ 的计算开销涉及 $O(knd+kv^2n^2)$ 次运算以计算式~\eqref{eq:c9}，其中 $d=\sum_{p=1}^{v}d_p$ 为所有视图的最大维度。在更新投影矩阵时，多重矩阵乘法需要 $O(nd^2+(un+k)d^2)$ 次运算，而调用 GPI 算法求解式~\eqref{eq:c12} 需要 $O(kd^2+k^2d)$ 次运算。更新 $G$ 时，矩阵乘法需要 $O(knd)$ 次运算，求解线性方程组需要 $O(kn^2)$ 次运算。
+
+综上，所提出 SCSL 算法的计算复杂度为 $O(knd+kv^2n^2+n^2d+(n+k)d^2+k^2d)$。值得注意的是，在该算法中 $k\ll n$、$v\ll n$、$d\ll n$，使得复杂度关于样本数量呈二次阶。
+
+\section{实验}
+\label{sec:exp}
+
+\subsection{实验设置}
+
+\paragraph{数据集。} 我们使用六个广泛使用的数据集评估所提出算法的有效性：MSRCV、ORL、ProteinFold、Wiki、CCV 和 SUNRGBD。这些数据集的详细信息见表~\ref{tab:t2}。为创建这些数据集的不完整版本，我们从每个视图中随机移除样本。遵循文献\cite{Liu2022}的方法，我们确保每个样本至少存在于一个视图中。为评估算法在不同缺失程度下的性能，我们以 0.1 为间隔生成缺失率从 0.1 到 0.9 的不完整数据集。
+
+\begin{table*}[!t]
+\centering
+\caption{实验中使用的四个数据集}
+\label{tab:t2}
+\small\setlength{\tabcolsep}{5pt}
+\begin{tabular}{lccccc}
+\toprule
+数据集 & 样本数 & 类别数 & 视图数 & 特征数 \\
+\midrule
+MSRCV     & 210   & 7  & 6  & 256/512/1302 \\
+ORL       & 400   & 40 & 3  & 3304/4096/6750 \\
+ProteinFold & 694 & 27 & 12 & 694/$\ldots$/694 \\
+Wiki      & 2866  & 10 & 2  & 10/128 \\
+CCV       & 6773  & 20 & 3  & 20/20/20 \\
+SUNRGBD   & 10335 & 45 & 2  & 4096/4096 \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\paragraph{比较方法。} 除所提出的 SCSL 算法外，我们将其与八种先进的不完整多视图聚类方法进行了比较：BSV\cite{Ng2002}、MIC\cite{Shao2015}、MKKM-IK\cite{Liu2017}、DAIMC\cite{Hu2018}、UEAF\cite{Wen2019}、MKKM-MKC\cite{Liu2020b}、V3H\cite{Fang2020}、AGC-IMC\cite{Wen2021a}、HCP-IMSC\cite{Liu2022}。对于上述所有算法，我们在其推荐范围内配置参数。在所提出的方法中，我们在 $[0.001,1,10]$ 中搜索 $\beta$，在 $[0.001,0.1,1]$ 中搜索 $\lambda$。
+
+\paragraph{评估。} 为确保鲁棒性，我们将每个实验重复 20 次，计算平均性能及标准差。为评估聚类性能，我们采用三个常用指标：准确率（accuracy, ACC）、归一化互信息（normalized mutual information, NMI）和纯度（Purity）。所有实验均在一台配备 Intel Core i9-10900X CPU、64GB 内存和 MATLAB 2020b（64 位）的台式计算机上进行。
+
+\subsection{实验结果}
+
+表~\ref{tab:t3} 展示了六个基准数据集上的聚类结果。此外，图~\ref{fig:f2} 给出了不同缺失率下所有方法的准确率（ACC）比较。由结果我们得出如下结论：
+
+\begin{enumerate}[label=(\arabic*)]
+  \item 我们提出的 SCSL 算法在大多数数据集上通常优于现有 IMVC 方法。值得注意的是，近期提出的 HCP-IMSC 方法在不完整数据集上表现优异。就 ACC 而言，SCSL 在 MSRCV、ORL、ProteinFold、Wiki、CCV 和 SUNRGBD 数据集上分别以 6.01\%、4.61\%、4.79\%、0.92\%、3.63\% 和 3.41\% 的优势超越次优方法。
+  \item 与近年来的传统基于相似性的 IMVC 方法（V3H、AGC-IMC、HCP-IMSC）相比，我们的方法通常取得更优性能。这证明了所提出 SCSL 在通过同时利用样本级跨视图关系构建综合相似性方面的优越性。
+  \item 如图~\ref{fig:f2} 所示，大多数 IMVC 方法随着缺失率增大表现出更大的性能波动，而 SCSL 保持更稳定。这一趋势表明，跨视图相似性的使用补偿了来自不同视图的缺失信息。
+\end{enumerate}
+
+\begin{table*}[!t]
+\centering
+\caption{六种部分数据集上不同 IMVC 算法的 ACC、NMI 和 Purity 比较。``--'' 表示内存超出 CPU 容量。}
+\label{tab:t3}
+\small\setlength{\tabcolsep}{2.4pt}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{l|cccccc|cccccc|cccccc}
+\toprule
+\multirow{2}{*}{方法} & \multicolumn{6}{c|}{ACC} & \multicolumn{6}{c|}{NMI} & \multicolumn{6}{c}{Purity} \\
+\cmidrule(lr){2-7}\cmidrule(lr){8-13}\cmidrule(lr){14-19}
+ & MSRCV & ORL & ProteinFold & Wiki & CCV & SUNRGBD & MSRCV & ORL & ProteinFold & Wiki & CCV & SUNRGBD & MSRCV & ORL & ProteinFold & Wiki & CCV & SUNRGBD \\
+\midrule
+BSV       & 33.36$\pm$2.45 & 24.32$\pm$0.89 & 22.25$\pm$0.53 & 44.75$\pm$1.26 & 11.86$\pm$0.10 & 6.14$\pm$0.08 & 24.03$\pm$2.45 & 48.49$\pm$0.90 & 27.60$\pm$0.59 & 40.28$\pm$1.04 & 4.85$\pm$0.21 & 3.27$\pm$0.08 & 36.15$\pm$2.25 & 26.80$\pm$0.92 & 25.89$\pm$0.60 & 46.88$\pm$1.18 & 12.76$\pm$0.14 & 13.06$\pm$0.16 \\
+MIC       & 47.19$\pm$3.12 & 37.56$\pm$1.66 & 15.99$\pm$0.78 & 40.50$\pm$1.74 & 12.85$\pm$0.67 & 14.61$\pm$0.54 & 35.96$\pm$2.62 & 56.44$\pm$1.00 & 16.64$\pm$1.02 & 29.39$\pm$1.20 & 7.80$\pm$0.84 & 21.27$\pm$0.35 & 49.08$\pm$2.79 & 40.81$\pm$1.40 & 19.78$\pm$0.84 & 44.00$\pm$1.22 & 16.51$\pm$0.61 & 32.36$\pm$0.59 \\
+MKKM-IK   & 61.51$\pm$1.77 & 59.80$\pm$2.44 & 26.03$\pm$1.06 & 45.23$\pm$0.22 & 14.72$\pm$0.33 & 11.35$\pm$0.31 & 49.67$\pm$1.57 & 75.95$\pm$1.33 & 33.70$\pm$0.84 & 38.51$\pm$0.11 & 10.44$\pm$0.19 & 15.27$\pm$0.25 & 62.31$\pm$1.57 & 62.79$\pm$2.11 & 30.91$\pm$1.04 & 51.02$\pm$0.12 & 18.66$\pm$0.27 & 27.06$\pm$0.45 \\
+DAIMC     & 66.04$\pm$7.40 & 68.03$\pm$2.32 & 28.65$\pm$1.65 & 46.07$\pm$1.11 & 15.17$\pm$0.73 & 17.03$\pm$0.65 & 58.58$\pm$5.05 & 82.89$\pm$1.06 & 37.76$\pm$1.08 & 32.31$\pm$0.83 & 10.51$\pm$0.72 & 21.53$\pm$0.43 & 68.44$\pm$6.10 & 71.82$\pm$1.79 & 34.99$\pm$1.54 & 49.62$\pm$0.85 & 18.77$\pm$0.59 & 34.89$\pm$0.59 \\
+UEAF      & 55.47$\pm$4.67 & 60.25$\pm$2.50 & 28.72$\pm$1.53 & 47.75$\pm$0.05 & 17.08$\pm$0.32 & 15.35$\pm$0.41 & 46.31$\pm$2.81 & 76.16$\pm$1.25 & 38.18$\pm$0.88 & 43.68$\pm$0.03 & 14.28$\pm$0.19 & 21.72$\pm$0.22 & 57.37$\pm$3.99 & 63.90$\pm$1.90 & 35.47$\pm$1.16 & 51.13$\pm$0.04 & 19.60$\pm$0.38 & 33.37$\pm$0.48 \\
+MKKM-MKC  & 57.45$\pm$4.03 & 64.95$\pm$2.62 & 17.99$\pm$0.83 & 46.21$\pm$0.06 & 15.76$\pm$0.15 & 16.81$\pm$0.49 & 45.94$\pm$3.01 & 79.76$\pm$1.41 & 24.88$\pm$0.84 & 38.01$\pm$0.06 & 11.94$\pm$0.15 & 20.48$\pm$0.28 & 58.79$\pm$3.47 & 67.68$\pm$2.34 & 22.73$\pm$0.87 & 47.96$\pm$0.07 & 19.42$\pm$0.20 & 32.92$\pm$0.50 \\
+V3H       & 71.11$\pm$5.42 & 67.03$\pm$1.45 & 17.33$\pm$0.48 & 32.57$\pm$0.46 & 11.98$\pm$0.35 & -- & 64.84$\pm$3.25 & 81.05$\pm$0.61 & 22.75$\pm$0.53 & 19.03$\pm$0.21 & 10.53$\pm$0.25 & -- & 73.66$\pm$4.05 & 70.22$\pm$1.09 & 22.24$\pm$0.51 & 38.43$\pm$0.37 & 15.30$\pm$0.31 & -- \\
+AGC-IMC   & 74.72$\pm$0.18 & 63.97$\pm$1.21 & 31.13$\pm$0.93 & 20.43$\pm$0.00 & 10.68$\pm$0.00 & -- & 68.64$\pm$0.05 & 78.36$\pm$0.39 & 38.42$\pm$0.56 & 12.20$\pm$0.00 & 1.31$\pm$0.00 & -- & 76.47$\pm$0.16 & 66.3$\pm$0.93 & 36.23$\pm$0.79 & 22.19$\pm$0.00 & 10.81$\pm$0.00 & -- \\
+HCP-IMSC  & 63.38$\pm$0.19 & 68.40$\pm$1.29 & 18.92$\pm$0.88 & 30.64$\pm$0.05 & 11.31$\pm$0.08 & 10.70$\pm$0.00 & 62.23$\pm$0.19 & 66.10$\pm$1.53 & 21.79$\pm$0.91 & 31.37$\pm$0.14 & 11.31$\pm$0.11 & 19.88$\pm$0.40 & 64.73$\pm$0.19 & 70.88$\pm$1.17 & 16.82$\pm$0.72 & 30.48$\pm$0.05 & 11.00$\pm$0.09 & 7.32$\pm$0.38 \\
+\textbf{Proposed} & \textbf{79.21$\pm$0.78} & \textbf{71.55$\pm$2.20} & \textbf{32.62$\pm$1.06} & \textbf{48.19$\pm$0.19} & \textbf{17.70$\pm$0.27} & \textbf{17.61$\pm$0.40} & \textbf{68.65$\pm$0.22} & \textbf{84.71$\pm$0.95} & \textbf{40.94$\pm$0.61} & \textbf{36.33$\pm$0.15} & \textbf{13.81$\pm$0.11} & \textbf{24.03$\pm$0.18} & \textbf{79.32$\pm$0.54} & \textbf{74.81$\pm$1.76} & \textbf{38.54$\pm$0.84} & \textbf{51.18$\pm$0.19} & \textbf{21.72$\pm$0.20} & \textbf{35.93$\pm$0.31} \\
+\bottomrule
+\end{tabular}%
+}
+\end{table*}
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.97\linewidth]{fig2.png}
+\caption{不同缺失率下基准数据集聚类结果的 ACC 指标。由于版面限制，其他指标的结果见附录。}
+\label{fig:f2}
+\end{figure*}
+
+\subsection{消融研究}
+
+为证明图拉普拉斯正则化项的有效性，我们通过移除 SCSL 中的该项进行了实验。如表~\ref{tab:t4} 所示，加入图拉普拉斯正则化项显著提升了 SCSL 的聚类性能，验证了其在提升相似性矩阵质量方面的有效性。
+
+\begin{table*}[!t]
+\centering
+\caption{有无图拉普拉斯正则化项时 SCSL 的实验结果。由于版面限制，另外两个指标的结果见附录。}
+\label{tab:t4}
+\small\setlength{\tabcolsep}{6pt}
+\begin{tabular}{lcccccc}
+\toprule
+ & MSRCV & ORL & ProteinFold & Wiki & CCV & SUNRGBD \\
+\midrule
+w/  & 79.21$\pm$0.78 & 71.55$\pm$2.20 & 32.62$\pm$1.06 & 48.19$\pm$0.19 & 17.70$\pm$0.27 & 17.61$\pm$0.40 \\
+w/o & 66.43$\pm$56.21 & 70.38$\pm$83.62 & 29.18$\pm$37.54 & 38.92$\pm$29.35 & 14.65$\pm$9.77 & 15.89$\pm$20.42 \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\subsection{敏感性与收敛性分析}
+
+我们通过考察性能随 $\beta$ 和 $\lambda$ 取值的变化，研究了 SCSL 对参数 $\beta$ 和 $\lambda$ 的敏感性。如图~\ref{fig:f3}(a) 所示，当 $\beta$ 较大时，所提出的方法受 $\lambda$ 影响不显著；而当 $\lambda$ 较小时，受 $\beta$ 的影响较小。
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=0.92\linewidth]{fig3.png}
+\caption{所提出方法在 MSRCV 数据集上对 $\beta$ 和 $\lambda$ 的敏感性分析与收敛性分析。其他数据集上的收敛性研究见附录。}
+\label{fig:f3}
+\end{figure}
+
+我们进行了一系列实验以展示 SCSL 的收敛行为。图~\ref{fig:f3}(b) 表明，我们算法的目标值随每次迭代持续下降，为所提出算法的收敛性提供了清晰的证据。
+
+\section{结论}
+
+本文提出了一种名为样本级跨视图相似性学习（Sample-level Cross-view Similarity Learning, SCSL）的新型不完整多视图聚类方法。与现有方法不同，我们从所有视图中的每一对样本构建跨视图相似性。同时，一致性表示学习模块通过引入图拉普拉斯正则化，有助于提升投影的可靠性并提高相似性质量。所提出的 SCSL 在六个基准数据集上进行了广泛评估，与先进方法相比，展现了其解决不完整多视图聚类问题的有效性。
+
+\section*{致谢}
+本工作得到国家重点研发计划（项目号 2022ZD0209103）、国家自然科学基金（项目号 62325604、62276271）以及湖南省自然科学基金（项目号 2021JJ30779）的资助。
+
+\begin{thebibliography}{99}
+\bibitem{Deng2023} Deng, S.; Wen, J.; Liu, C.; Yan, K.; Xu, G.; and Xu, Y. 2023. Projective incomplete multi-view clustering. IEEE Transactions on Neural Networks and Learning Systems.
+\bibitem{Deng2020} Deng, Z.; Liu, R.; Xu, P.; Choi, K.-S.; Zhang, W.; Tian, X.; Zhang, T.; Liang, L.; Qin, B.; and Wang, S. 2020. Multi-view Clustering with the Cooperation of Visible and Hidden Views. IEEE Transactions on Knowledge and Data Engineering.
+\bibitem{Dong2023} Dong, Z.; Wang, S.; Jin, J.; Liu, X.; and Zhu, E. 2023. Cross-view Topology Based Consistent and Complementary Information for Deep Multi-view Clustering. In Proceedings of the IEEE/CVF International Conference on Computer Vision (ICCV), 19440--19451.
+\bibitem{Fang2020} Fang, X.; Hu, Y.; Zhou, P.; and Wu, D. O. 2020. V$^3$H: View Variation and View Heredity for Incomplete Multiview Clustering. IEEE Transactions on Artificial Intelligence.
+\bibitem{Guo2019} Guo, J.; and Ye, J. 2019. Anchors bring ease: An embarrassingly simple approach to partial multi-view clustering. In Proc. of AAAI.
+\bibitem{He2023} He, W.; Zhang, Z.; Chen, Y.; and Wen, J. 2023. Structured anchor-inferred graph learning for universal incomplete multi-view clustering. World Wide Web, 26(1): 375--399.
+\bibitem{Hu2018} Hu, M.; and Chen, S. 2018. Doubly Aligned Incomplete Multi-view Clustering. In Proc. of IJCAI.
+\bibitem{Jiang2022} Jiang, G.; Peng, J.; Wang, H.; Mi, Z.; and Fu, X. 2022. Tensorial multi-view clustering via low-rank constrained high-order graph learning. IEEE Transactions on Circuits and Systems for Video Technology, 32(8): 5307--5318.
+\bibitem{Li2022} Li, Z.; Tang, C.; Zheng, X.; Liu, X.; Zhang, W.; and Zhu, E. 2022. High-order correlation preserved incomplete multi-view subspace clustering. IEEE Transactions on Image Processing, 31: 2067--2080.
+\bibitem{Liang2022} Liang, N.; Yang, Z.; and Xie, S. 2022. Incomplete multi-view clustering with sample-level auto-weighted graph fusion. IEEE Transactions on Knowledge and Data Engineering, 35(6): 6504--6511.
+\bibitem{Lin2021} Lin, Y.; Gou, Y.; Liu, Z.; Li, B.; Lv, J.; and Peng, X. 2021. COMPLETER: Incomplete multi-view clustering via contrastive prediction. In Proc. of CVPR.
+\bibitem{Liu2023} Liu, C.; Li, R.; Wu, S.; Che, H.; Jiang, D.; Yu, Z.; and Wong, H.-S. 2023. Self-guided partial graph propagation for incomplete multiview clustering. IEEE Transactions on Neural Networks and Learning Systems.
+\bibitem{Liu2021} Liu, J.; Liu, X.; Zhang, Y.; Zhang, P.; Tu, W.; Wang, S.; Zhou, S.; Liang, W.; Wang, S.; and Yang, Y. 2021. Self-representation Subspace Clustering for Incomplete Multi-view Data. In Proc. of ACM MM.
+\bibitem{Liu2022} Liu, S.; Liu, X.; Wang, S.; Niu, X.; and Zhu, E. 2022. Fast incomplete multi-view clustering with view-independent anchors. IEEE Transactions on Neural Networks and Learning Systems.
+\bibitem{Liu2020a} Liu, X.; Li, M.; Tang, C.; Xia, J.; Xiong, J.; Liu, L.; Kloft, M.; and Zhu, E. 2020a. Efficient and Effective Regularized Incomplete Multi-view Clustering. IEEE transactions on pattern analysis and machine intelligence.
+\bibitem{Liu2017} Liu, X.; Li, M.; Wang, L.; Dou, Y.; Yin, J.; and Zhu, E. 2017. Multiple Kernel k-Means with Incomplete Kernels. In Proceedings of the AAAI Conference on Artificial Intelligence, volume 31.
+\bibitem{Liu2020b} Liu, X.; Zhu, X.; Li, M.; Wang, L.; Zhu, E.; Liu, T.; Kloft, M.; Shen, D.; Yin, J.; and Gao, W. 2020b. Multiple Kernel k-Means with Incomplete Kernels. IEEE Transactions on Pattern Analysis and Machine Intelligence, 42(05): 1191--1204.
+\bibitem{Lv2022} Lv, Z.; Gao, Q.; Zhang, X.; Li, Q.; and Yang, M. 2022. View-consistency learning for incomplete multiview clustering. IEEE Transactions on Image Processing, 31: 4790--4802.
+\bibitem{Ng2002} Ng, A. Y.; Jordan, M. I.; and Weiss, Y. 2002. On spectral clustering: Analysis and an algorithm. In Advances in neural information processing systems.
+\bibitem{Nie2016} Nie, F.; Wang, X.; Jordan, M.; and Huang, H. 2016. The constrained laplacian rank algorithm for graph-based clustering. In Proceedings of the AAAI conference on artificial intelligence, volume 30.
+\bibitem{Nie2017} Nie, F.; Zhang, R.; and Li, X. 2017. A generalized power iteration method for solving quadratic problem on the Stiefel manifold. Science China Information Sciences, 60: 1--10.
+\bibitem{Shao2015} Shao, W.; He, L.; and Philip, S. Y. 2015. Multiple incomplete views clustering via weighted nonnegative matrix factorization with $\ell_{2,1}$ regularization. In Joint European conference on machine learning and knowledge discovery in databases.
+\bibitem{Wan2022} Wan, X.; Liu, J.; Liang, W.; Liu, X.; Wen, Y.; and Zhu, E. 2022. Continual Multi-View Clustering. In Proceedings of the 30th ACM International Conference on Multimedia, MM'22, 3676--3684. New York, NY, USA: Association for Computing Machinery. ISBN 9781450392037.
+\bibitem{Wang2019} Wang, H.; Zong, L.; Liu, B.; Yang, Y.; and Zhou, W. 2019. Spectral perturbation meets incomplete multi-view data. arXiv preprint arXiv:1906.00098.
+\bibitem{Wang2022a} Wang, Q.; Tao, Z.; Gao, Q.; and Jiao, L. 2022a. Multi-View Subspace Clustering via Structured Multi-Pathway Network. IEEE Transactions on Neural Networks and Learning Systems.
+\bibitem{Wang2022b} Wang, S.; Liu, X.; Liu, L.; Tu, W.; Zhu, X.; Liu, J.; Zhou, S.; and Zhu, E. 2022b. Highly-efficient incomplete large-scale multi-view clustering with consensus bipartite graph. In Proceedings of the IEEE/CVF conference on computer vision and pattern recognition, 9776--9785.
+\bibitem{Wen2018} Wen, J.; Liu, C.; Deng, S.; Liu, Y.; Fei, L.; Yan, K.; and Xu, Y. 2018. Incomplete multi-view clustering via graph regularized matrix factorization. In Proceedings of the European conference on computer vision (ECCV) workshops, 0--0.
+\bibitem{Wen2019} Wen, J.; Zhang, Z.; Xu, Y.; Zhang, B.; Fei, L.; and Liu, H. 2019. Unified embedding alignment with missing views inferring for incomplete multi-view clustering. In Proc. of AAAI.
+\bibitem{Wen2020} Wen, J.; Zhang, Z.; Zhang, Z.; Fei, L.; and Wang, M. 2020. Generalized incomplete multiview clustering with flexible locality structure diffusion. IEEE transactions on cybernetics.
+\bibitem{Wen2021a} Wen, J.; Yan, K.; Zhang, Z.; Xu, Y.; Wang, J.; Fei, L.; and Zhang, B. 2021a. Adaptive Graph Completion Based Incomplete Multi-View Clustering. IEEE Transactions on Multimedia, 23: 2493--2504.
+\bibitem{Wen2021b} Wen, J.; Zhang, Z.; Zhang, Z.; Zhu, L.; Fei, L.; Zhang, B.; and Xu, Y. 2021b. Unified tensor framework for incomplete multi-view clustering and missing-view inferring. In Proceedings of the AAAI conference on artificial intelligence, volume 35, 10273--10281.
+\bibitem{Wen2022} Wen, J.; Zhang, Z.; Fei, L.; Zhang, B.; Xu, Y.; Zhang, Z.; and Li, J. 2022. A survey on incomplete multiview clustering. IEEE Transactions on Systems, Man, and Cybernetics: Systems, 53(2): 1136--1149.
+\bibitem{Wen2023a} Wen, J.; Liu, C.; Deng, S.; Liu, Y.; Fei, L.; Yan, K.; and Xu, Y. 2023a. Deep Double Incomplete Multi-View Multi-Label Learning With Incomplete Labels and Missing Views. IEEE Transactions on Neural Networks and Learning Systems.
+\bibitem{Wen2023b} Wen, Y.; Liu, S.; Wan, X.; Wang, S.; Liang, K.; Liu, X.; Yang, X.; and Zhang, P. 2023b. Efficient Multi-View Graph Clustering with Local and Global Structure Preservation. In Proceedings of the 31st ACM International Conference on Multimedia, MM'23, 3021--3030. New York, NY, USA: Association for Computing Machinery. ISBN 9798400701085.
+\bibitem{Xia2023} Xia, D.; Yang, Y.; Yang, S.; and Li, T. 2023. Incomplete multi-view clustering via kernelized graph learning. Information Sciences, 625: 1--19.
+\bibitem{Xu2019} Xu, C.; Guan, Z.; Zhao, W.; Wu, H.; Niu, Y.; and Ling, B. 2019. Adversarial Incomplete Multi-view Clustering. In Proc. of IJCAI.
+\bibitem{Yang2021} Yang, Y.; Zhan, D.; Wu, Y.; Liu, Z.; Xiong, H.; and Jiang, Y. 2021. Semi-Supervised Multi-Modal Clustering and Classification with Incomplete Modalities. IEEE Trans. Knowl. Data Eng., 33(2): 682--695.
+\bibitem{Yang2023} Yang, X.; Jiaqi, J.; Wang, S.; Liang, K.; Liu, Y.; Wen, Y.; Liu, S.; Zhou, S.; Liu, X.; and Zhu, E. 2023. Dealmvc: Dual contrastive calibration for multi-view clustering. In Proceedings of the 31st ACM International Conference on Multimedia, 337--346.
+\bibitem{Yin2022} Yin, J.; and Sun, S. 2022. Incomplete multi-view clustering with cosine similarity. Pattern Recognition, 123: 108371.
+\bibitem{Yu2023} Yu, S.; Wang, S.; Wen, Y.; Wang, Z.; Luo, Z.; Zhu, E.; and Liu, X. 2023. How to Construct Corresponding Anchors for Incomplete Multiview Clustering. IEEE Transactions on Circuits and Systems for Video Technology.
+\bibitem{Zhang2022} Zhang, J.; Li, L.; Wang, S.; Liu, J.; Liu, Y.; Liu, X.; and Zhu, E. 2022. Multiple kernel clustering with dual noise minimization. In Proceedings of the 30th ACM International Conference on Multimedia, 3440--3450.
+\end{thebibliography}
+
+\end{document}
+

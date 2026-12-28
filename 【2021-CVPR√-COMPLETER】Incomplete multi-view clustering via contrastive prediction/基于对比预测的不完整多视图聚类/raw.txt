@@ -1,0 +1,688 @@
+
+========== PAGE 1 ==========
+COMPLETER: Incomplete Multi-view Clustering via Contrastive Prediction
+YijieLin1,YuanbiaoGou1,ZitaoLiu2,BoyunLi1,JianchengLv1,XiPeng1∗
+1 CollegeofComputerScience,SichuanUniversity,China.
+2 TALEducationGroup,China.
+{linyijie.gm,gouyuanbiao,zitao.jerry.liu,liboyun.gm,pengx.gm}@gmail.com; lvjiancheng@scu.edu.cn
+Abstract
+In this paper, we study two challenging problems in in-
+complete multi-view clustering analysis, namely, i) how to
+learn an informative and consistent representation among
+differentviewswithoutthehelpoflabelsandii)howtore-
+coverthemissingviewsfromdata. Tothisend,wepropose
+anovelobjectivethatincorporatesrepresentationlearning Figure 1. Our basic observation and theoretical results from the
+and data recovery into a unified framework from the view perspectiveofinformationtheory. Inthefigure,thesolidanddot-
+of information theory. To be specific, the informative and
+tedrectanglesdenotetheinformationcontainedinview1(X1)and
+consistentrepresentationislearnedbymaximizingthemu- view2(X2),respectively. Inmathematical,themutualinforma-
+tion I(Z1,Z2) (grey area) quantifies the amount of information
+tualinformationacrossdifferentviewsthroughcontrastive
+shared by Z1 and Z2, where Z1 and Z2 are the representations
+learning, and the missing views are recovered by minimiz-
+ofX1 andX2, respectively. Tolearnconsistentrepresentations,
+ing the conditional entropy of different views through dual
+it is encouraged to maximize I(Z1,Z2). In addition, minimiz-
+prediction. Tothebestofourknowledge, thiscouldbethe ingtheconditionalentropyH(Zi|Zj)(bluearea)willencourage
+firstworktoprovideatheoreticalframeworkthatunifiesthe the recovery of missing view because Zi is fully determined by
+consistent representation learning and cross-view data re- Zj ifandonlyiftheconditionalentropyH(Zi|Zj) = 0, where
+covery. Extensive experimental results show the proposed i = 1, j = 2 or i = 2, j = 1. Subtly, on the one hand,
+methodremarkablyoutperforms10competitivemulti-view themaximizationofI(Z1,Z2)couldincreasetheamountofthe
+clusteringmethodsonfourchallengingdatasets. Thecode sharedinformation,thusthedatarecoverabilitycouldbebenefited,
+isavailableathttps://pengxi.me. i.e.,itiseasiertorecoveroneviewfromtheother. Ontheother
+hand, as H(Zi|Zj) quantifies the amount of information of Zi
+conditioned on Zj, the minimization of H(Zi|Zj) will encour-
+agetodiscardtheinconsistentinformationacross-views,andthus
+1.Introduction
+the consistency could be further improved. With the above ob-
+servation,cross-viewconsistencyanddatarecoveryaretreatedas
+In the real world, multi-view data, which often exhibit
+twosidesofonecoinundertheaboveunifiedinformationtheory
+heterogeneousproperties,iscollectedfromdiversesensors
+framework.
+or obtained from various feature extractors. As one of the
+most important unsupervised multi-view methods, multi-
+viewclustering(MVC)aimstoseparatedatapointsintodif-
+lem (IMP). For example, in online meetings, some video
+ferentclustersinanunsupervisedfashion[11,17,20,29,40,
+frames might lose the visual or audio signal due to the
+54].Toachievetheend,thekeyisexploringtheconsistency
+breakdown of sensors. To solve IMP, some incomplete
+acrossdifferentviewssothatacommon/sharedrepresenta-
+multi-viewclusteringalgorithms(IMC)havebeenproposed
+tionislearned[5,12,14,21,33,47]. Behindtheconsistency
+by employing numerous data recovery methods to com-
+learning,theimplicitassumptionisthattheviewsarecom-
+plete,i.e.,alldatapointswillpresentinallpossibleviews.
+pletethemissingdata,e.g.,matrixfactorizationbasedmeth-
+ods[10,22,35,46,53]andgenerativeadversarialnetworks
+Inpractice,however,someviewsofdatapointsmightbe
+based methods [16,41,45]. These works have attempted
+missingduetothecomplexityindatacollectionandtrans-
+to overcome the following two challenges: i) how to learn
+mission, leading to so-called incomplete multi-view prob-
+informative and consistent representations across different
+∗Correspondingauthor views? and ii) how to eliminate the influence of the miss-
+11174
+========== PAGE 2 ==========
+ing views? Although some promising results have been 2.1.IncompleteMulti viewClustering
+achieved, almost all existing works treat these two chal-
+Based on the way of utilizing the multi-view informa-
+lengesastwoindependentproblemsandaunifiedtheoreti-
+tion,mostexistingIMCmethodscouldberoughlyclassified
+calunderstandingisstilllacking.
+into three categories, i.e., matrix factorization (MF) based
+Different from existing IMC studies, we theoretically
+IMC[10,22,35,53],spectralclusteringbasedIMC[39],and
+show that cross-view consistency learning and data recov-
+kernellearningbasedIMC[26]. Inbrief, MFbasedmeth-
+ery could be treated as two sides of one coin and these
+ods project the incomplete data into a common subspace
+two challenging tasks could mutually boost. Our motiva-
+by utilizing the low-rankness. For example, DAIMC [10]
+tion comes from [38], as shown in Fig. 1. It should be
+establishes a consensus basis matrix with the help of ℓ -
+pointedoutthat,[38]utilizespredictivelearningtoenhance 2,1
+norm and IMG [53] utilizes the ℓ -norm to reduce the in-
+the performance of contrastive learning, while we aim at F
+fluence of missing data. As a typical spectral clustering
+recoveringthemissingdatathroughdualprediction. More-
+based method, PIC [39] learns the common representation
+over, another difference lies on our theoretical result, i.e.,
+usingaconsistentLaplaciangraphconstructedfromincom-
+the data recovery and consistency learning could mutually
+pleteviews. EERIMVC[26]proposesusingamulti-kernel
+boostthroughcontrastivelearninganddualprediction.
+methodtoachieveIMCinaniterativeoptimizationmanner.
+Based on our observations and theoretical results,
+Besides, the methods like [16,41] utilize cycleGAN [55]
+we propose a novel incomplete multi-view clustering
+togenerate themissingviewfrom thecompleteviews and
+method, termed inCOMPlete muLti-view clustEring via
+CDIMC-net [44] incorporates the view-specific encoders
+conTrastivE pRediction (COMPLETER). In detail, COM-
+andthegraphembeddingstrategytohandletheincomplete
+PLETER projects a given dataset into a feature space
+multi-viewdata.
+wherein information consistency and data restorability are
+The differences between this study and existing works
+guaranteed using three jointly learning objectives. More
+are given below. First, we aim to infer the missing data
+specifically, a within-view reconstruction loss is used to
+rather than the missing similarity, thus enjoying higher in-
+learnaview-specificrepresentationsothatthetrivialsolu-
+terpretability [26]. Second, our method is a deep rather
+tionisavoided.Inthelatentfeaturespace,acontrastiveloss
+than shallow model [10,19,22,26,35,39,53], thus nat-
+is introduced to learn the cross-view consistency by maxi-
+urally embracing the capacity of handling complex and
+mizingmutualinformationI(Z1,Z2),andadualprediction
+large-scale dataset. Third, almost all existing IMC meth-
+lossisusedtorecoverthemissingviewbyminimizingcon-
+ods[10,16,22,26,35,39,41,53]treatdatarecoveryandcon-
+ditional entropy H(Z1|Z2) and H(Z2|Z1). It should be
+sistencylearningastwoindependentproblems/steps,while
+pointed out that the data recovery referred in this paper is
+lacking a theoretical understanding. In contrast, we pro-
+task-oriented,i.e.,onlythesharedinsteadofallinformation
+posedthatdatarecoveryandconsistencylearningcouldbe
+would be recovered to facilitate the downstream tasks like
+unifiedintotheframeworkofinformationtheory[36].Both
+MVC.Tosummarize:
+data recovery and consistency learning could be of benefit
+• Weprovideanovelinsighttothecommunity,i.e.,the tolearningthecommonrepresentation.
+data recovery and consistency learning of incomplete
+2.2.ContrastiveLearning
+multi-view clustering are with intrinsic connections,
+whichcouldbeelegantlyunifiedintotheframeworkof As one of most effective unsupervised learning
+informationtheory. Suchatheoreticalviewisremark- paradigms, contrastive learning [2,4,8,23,28,30,37,38]
+ablydifferentfromexistingworkswhichtreatconsis- hasachievedstate-of-the-artperformanceinrepresentation
+tencylearninganddatarecoveryastwoseparateprob- learning. Thebasicideaofcontrastivelearningislearning
+lems. a feature space from raw data by maximizing the similar-
+ity between positive pairs while minimizing that of neg-
+• The proposed COMPLETER method is with a novel ative pairs. In recent, some studies show that the suc-
+loss function which achieves the information consis-
+cessofcontrastivelearningcouldattributetothemaximiza-
+tencyanddatarestorabilityusingacontrastivelossand
+tion of mutual information. For example, MoCo [9] and
+a dual prediction loss. Extensive experiments verify
+CPC[30]minimizetheInfoNCElossthatcanberegarded
+theeffectivenessoftheproposedlossfunction.
+as maximizing a lower bound on mutual information, i.e.,
+I Z1,Z2 ≥ log(N)−L , whereN isthenumberof
+NCE
+ne (cid:0) gative p (cid:1) airs, Z1 and Z2 are the latent representations of
+2.RelatedWork
+multi-viewdataX1andX2,respectively.
+In this section, we briefly review some recent develop- The differences between this work and existing con-
+mentsintworelatedtopics,namely,incompletemulti-view trastive learning studies are as below. First, most exist-
+clusteringandcontrastivelearning. ingcontrastivelearningmethods[2,8,9,28]aimtohandle
+11175
+========== PAGE 3 ==========
+Figure2.OverviewofCOMPLETER.Inthefigure,bi-viewdataisusedasashowcase.Asshown,ourmethodcontainsthreejointlearning
+objectives,i.e.,within-viewreconstruction,cross-viewcontrastivelearning,andcross-viewdualprediction.Tobespecific,thewithin-view
+reconstructionobjectiveaimstoprojectallviewsintoview-specificspaceswiththeminimalreconstructionloss.Thecross-viewcontrastive
+learningobjectiveisimplementedbymaximizingthemutualinformationbetweenZ1 andZ2. Thecross-viewdualpredictionobjective
+utilizestwomappingG(1)andG(2)torecoveroneviewfromanotheronebyminimizingtheconditionalentropyH(Zi|Zj).
+single-viewdataandexhaustivelyexploreavarietyofdata pleteexamplesX¯ 1,2 andXv bethev-thviewofX¯ 1,2,then
+augmentations to build different views/augmentations. In X¯ 1,2 ={X1,X2}.
+contrast,ourmethodaimstolearnconsistencyfromagiven Withtheabovedefinitions,weproposethefollowingob-
+multi-viewdataset.Tothebestofourknowledge,thiscould jectivefunction:
+be one of the first studies on multi-view contrastive learn-
+L=L +λ L +λ L , (1)
+ing. Second, our method is specifically designed for han- cl 1 pre 2 rec
+dlingmissingdata,whereastheexistingcontrastivelearning
+where L , L , and L are cross-view contrastive loss,
+cl pre rec
+worksignorethispracticalproblem. Third,althoughexist-
+dual prediction loss, and within-view reconstruction loss,
+ing contrastive learning studies have shown that the con-
+respectively. The parameters λ and λ are the balanced
+1 2
+sistencycouldbelearnedbymaximizingthemutualinfor-
+factorsonL ,andL ,respectively. Inourexperiments,
+pre rec
+mation of different augmentations, they ignore the incon-
+wesimplyfixthesetwoparametersto0.1.
+sistencylearning. Withaunifiedframeworkofinformation
+theory, we show that inconsistency learning could be de-
+Within-view Reconstruction: For each view, we pass it
+finedbyconditionalentropyandthemissingdatacouldbe
+throughanautoencodertolearnthelatentrepresentationZv
+recoveredthroughtheminimizationoftheinconsistency.
+byminimizing
+3.TheProposedMethod 2 m
+2
+L = Xv−g(v) f(v)(Xv) , (2)
+rec XX(cid:13) t (cid:16) t (cid:17)(cid:13)
+In this section, we propose a deep multi-view cluster- (cid:13) (cid:13)2
+v=1t=1(cid:13) (cid:13)
+ingmethod,termedinCOMPletemuLti-viewclustEringvia
+where Xv denotes the t-th sample of Xv. f(v) and g(v)
+conTrastivE pRediction (COMPLETER) for learning the t
+denote the encoder and decoder for the v-th view, respec-
+representations with a set of incomplete multi-view sam-
+tively. Hence,therepresentationoft-thsampleinv-thview
+ples. As illustrated in Fig. 2, COMPLETER consists of
+isgivenby
+three jointly learning objectives, namely, within-view re-
+Zv =f(v)(Xv), (3)
+construction, cross-view contrastive learning, and cross- t t
+viewdualprediction. Forclarity,wewillfirstintroducethe whereZvdenotestherepresentationsofXvandv ∈{1,2}.
+proposedlossfunctionandthenelaborateoneachobjective. Itshouldbepointedoutthattheautoencoderstructureis
+helpfultoavoidthetrivialsolution.
+3.1.TheObjectiveFunction
+Without loss of generality, we take bi-view data as an Cross-view Contrastive Learning: In the latent space
+example. Given a dataset
+X¯
+=
+{X¯ 1,2,X¯ 1,X¯
+2} of n in- parameterized by L , we conduct contrastive learning
+rec
+stances,whereX¯ 1,2,X¯ 1,andX¯
+2 denotetheexamplespre- to learn a common representation shared across different
+sented in both views, the first view only, and the second views. Unlike most existing contrastive learning stud-
+view only, respectively. Let m be the data size of com- ies [9,30] which maximize the consistency between the
+11176
+========== PAGE 4 ==========
+learnedrepresentationsZ1andZ2bymaximizingthelower determined by Zj if and only if the conditional entropy
+boundofmutualinformation,wedirectlymaximizethemu- H(Zi|Zj) = −E P [logP(Zi|Zj)] = 0. To solve
+Zi,Zj
+tual information between the representations of different this objective, a common approximative approach is intro-
+views. Mathematically, ducing a variational distribution Q(Zi|Zj) and maximiz-
+ingE P logQ Zi |Zj whichisthelowerboundof
+m Zi,Zj (cid:2) (cid:0) (cid:1)(cid:3)
+L =− I Z1,Z2 +α H Z1 +H Z2 , (4) E P [logP(Zi|Zj)],i.e.,
+cl X(cid:0) (cid:0) t t(cid:1) (cid:0) (cid:0) t(cid:1) (cid:0) t(cid:1)(cid:1)(cid:1) Zi,Zj
+t=1
+E P logP Zi |Zj =E P logQ Zi |Zj +
+whereI denotesthemutualinformation,H istheinforma- Zi,Zj (cid:2) (cid:0) (cid:1)(cid:3) Zi,Zj (cid:2) (cid:0) (cid:1)(cid:3)
+tionentropy,andparameterαissetas9toregularizetheen- D KL P Zi |Zj kQ Zi |Zj .
+(cid:0) (cid:0) (cid:1) (cid:0) (cid:1)(cid:1)
+tropyinourexperiments. Wedesignthisobjectivewiththe (7)
+followinggoals. Ontheonehand,frominformationtheory, Such a variational distribution Q can be any types like
+information entropy is the average amount of information Gaussian [7] and Laplacian distribution [55]. In prac-
+conveyed by an event [3]. Hence a larger entropy H(Zi) tice, we simply assume the distribution Q as a Gaus-
+denotesamoreinformativerepresentationZi. Ontheother sian distribution N Zi |G(j) Zj , σI , where G(j)(·)
+hand,themaximizationofH(Z1)andH(Z2)willavoidthe could be a paramete (cid:0) rized mod (cid:0) el w (cid:1) hich (cid:1) maps Zj to Zi
+trivialsolutionofassigningallsamplestothesamecluster. and σI is the variance matrix. By ignoring the con-
+To formulate I(Z1,Z2), we first define the joint proba- stants derived from the Gaussian distribution, maximizing
+t t
+bility distribution P(z,z′) of variable z and z′. As a soft- E P logQ Zi |Zj isequivalentto
+Zi,Zj (cid:2) (cid:0) (cid:1)(cid:3)
+maxfunctionisstackedatthelastlayeroftheencoder,each
+e c l l e a m ss e p n r t o o b f ab Z il 1 it a y n l d ik Z e 2 [1 c 3 o , u 1 l 5 d ,3 b 4 e ]. re I g n a o r t d h e e d rw as o a rd n s o , v Z e 1 r- a c n lu d s Z te 2 r min E P Zi,Zj (cid:13) (cid:13) Zi−G(j) (cid:0) Zj (cid:1) (cid:13) (cid:13) 2 2 . (8)
+(cid:13) (cid:13)
+couldbeunderstoodasthedistributionoftwodiscreteclus-
+Foragivenbi-viewdataset,wefurtherhave
+ter assignment variables z and z′ over D “classes”, where
+D is the dimension of Z1 and Z2. As a result, P(z,z′) is 2 2
+L = G(1)(Z1)−Z2 + G(2)(Z2)−Z1 . (9)
+definedasP∈RD×D,i.e., pre (cid:13) (cid:13) (cid:13) (cid:13)
+(cid:13) (cid:13)2 (cid:13) (cid:13)2
+(cid:13) (cid:13) (cid:13) (cid:13)
+P= m 1 X m Z1 t (cid:0) Z2 t(cid:1) ⊤ . (5) to t I r t iv s i h a o l u s l o d lu b t e ion p s oi w nt i e th d o o u u t t th th e a w t i t t h h e in a - b v o ie v w e l r o e s c s on m st a r y uc l t e io a n d
+t=1 loss,i.e.,Z1andZ2areequivalenttothesameconstant.
+Let P and P′ denote the marginal probability distri- Afterthemodelconverged,itiseasytopredictthemiss-
+butions P d (z = d d ) and P(z′ = d′), they could be ob- ingrepresentationZ¯ifromZ¯ j throughtheabovedualmap-
+tained by summing over the d-th rows and d′-th columns ping,i.e.,
+ofjointprobabilitydistributionmatrixP. Expectingz and
+z′ are with equal importance, P is further calculated by Z¯i =G(j) (cid:0) Z¯j (cid:1) =G(j) (cid:16) f(j)(X¯j) (cid:17) , (10)
+(P + PT)/2. For discrete distributions, Eq. (4) is given
+asbelow:
+whereZ¯
+j
+denotestherepresentationsofX¯
+j.
+D D P 3.2.ImplementationDetails
+L
+cl
+=−
+X d=1d X ′=1
+P dd′ln
+Pα d +1
+d
+·
+d
+P
+′
+α d′ +1
+, (6)
+AsshowninFig.2,COMPLETERconsistsoftwotrain-
+ing modules, i.e., two view-specific autoencoders and two
+whereP
+dd′
+istheelementatthed-throwandd′-thcolumn
+cross-viewpredictionnetworks. Forthesetwomodules,we
+ofPandαisabalanceparameterofentropyasdefinedin
+simplyadoptafully-connectednetworkwhereeachlayeris
+Eq.(4). ThedetailsfromEq.(4)toEq.(6)arepresentedin followedbyabatchnormalizationlayerandaReLUlayer.
+supplementarymaterial. The softmax activation function is used at the last layer of
+the encoder and prediction module. In the supplementary
+Cross-viewDualPrediction: Toinferthemissingviews, material,alldetailsofourmodelhavebeenpresented.
+we propose a dual prediction mechanism as shown in In the training stage, we use the complete data
+X¯
+1,2 to
+Fig. 2. To be specific, in a latent space parameterized trainCOMPLETERinanend-to-endmanner. Specifically,
+by a neural network, the view-specific representation will we train the autoencoders by L and L in the first 100
+cl rec
+be predicted by another through minimizing the entropy epochstostabilizethetrainingofthedualprediction. Then,
+H(Zi|Zj), where i = 1, j = 2 or i = 2, j = 1. wetrainthewholenetworkswithLfor400epochs. Once
+Such a dual prediction mechanism is with theoretical ex- the network converged, we feed the whole dataset into the
+planation as elaborated in Fig. 1. In short, Zi is fully networktoobtaintherepresentationsforallviewsincluding
+11177
+========== PAGE 5 ==========
+Table1. Theclusteringperformancecomparisonsonfourchallengingdatasets. “−”indicatesunavailableresultsduetooutofmemory.
+The1st/2ndbestresultsareindicatedinred/blue.
+Missing Caltech101-20 LandUse-21 Scene-15 NoisyMNIST
+Method
+Type ACC NMI ARI ACC NMI ARI ACC NMI ARI ACC NMI ARI
+AE2Nets[51] 33.61 49.20 24.99 19.22 23.03 5.75 27.88 31.35 13.93 38.67 33.79 19.99
+IMG[53] 42.29 58.26 33.69 15.52 22.54 3.73 23.96 25.70 9.21 − − −
+UEAF[43] 47.35 56.71 37.08 16.38 18.42 3.80 28.20 27.01 8.70 34.56 33.13 24.04
+DAIMC[10] 44.63 59.53 32.70 19.30 19.45 5.80 23.60 21.88 9.44 34.44 27.15 16.42
+EERIMVC[26] 40.66 51.38 27.91 22.14 25.18 9.10 33.10 32.11 15.91 54.97 44.91 35.94
+DCCAE[42] 40.01 52.88 30.00 14.94 20.94 3.67 31.75 34.42 15.80 61.79 59.49 33.49
+Incomplete
+PVC[22] 41.42 56.53 31.00 21.33 23.14 8.10 25.61 25.31 11.25 35.97 27.74 16.99
+BMVC[52] 32.13 40.58 12.20 18.76 18.73 3.70 30.91 30.23 10.93 24.36 15.11 6.50
+DCCA[1] 38.59 52.51 29.81 14.08 20.02 3.38 31.83 33.19 14.93 61.82 60.55 37.71
+PIC[39] 57.53 64.32 45.22 23.60 26.52 9.45 38.70 37.98 21.16 − − −
+COMPLETER 68.44 67.39 75.44 22.16 27.00 10.39 39.50 42.35 23.51 80.01 75.23 70.66
+AE2Nets[51] 49.10 65.38 35.66 24.79 30.36 10.35 36.10 40.39 22.08 56.98 46.83 36.98
+IMG[53] 44.51 61.35 35.74 16.40 27.11 5.10 24.20 25.64 9.57 − − −
+UEAF[43] 47.40 57.90 38.98 23.00 27.05 8.79 34.37 36.69 18.52 67.33 65.37 55.81
+DAIMC[10] 45.48 61.79 32.40 24.35 29.35 10.26 32.09 33.55 17.42 39.18 35.69 23.65
+EERIMVC[26] 43.28 55.04 30.42 24.92 29.57 12.24 39.60 38.99 22.06 65.47 57.69 49.54
+DCCAE[42] 44.05 59.12 34.56 15.62 24.41 4.42 36.44 39.78 21.47 81.60 84.69 70.87
+Complete
+PVC[22] 44.91 62.13 35.77 25.22 30.45 11.72 30.83 31.05 14.98 41.94 33.90 22.93
+BMVC[52] 42.55 63.63 32.33 25.34 28.56 11.39 40.50 41.20 24.11 81.27 76.12 71.55
+DCCA[1] 41.89 59.14 33.39 15.51 23.15 4.43 36.18 38.92 20.87 85.53 89.44 81.87
+PIC[39] 62.27 67.93 51.56 24.86 29.74 10.48 38.72 40.46 22.12 − − −
+COMPLETER 70.18 68.06 77.88 25.63 31.73 13.05 41.07 44.68 24.78 89.08 88.86 85.47
+the missing ones. After that, the common representation, images.
+whichisobtainedbysimplyconcatenatingallview-specific
+To evaluate the performance of handling incomplete
+representations together, is further fed into k-means to get
+multi-view data, we randomly select some instances as in-
+the clustering results like the traditional fashion [1,10,22,
+completedatabyrandomlyremovingoneview. Themiss-
+25,26,32,39,42,43,48,49,53].
+ing rate η is defined as η = (n−m)/n, where m is the
+number of complete examples, and n is the number of the
+4.Experiments
+wholedataset.
+Inthissection,weevaluatetheproposedCOMPLETER For a comprehensive analysis, three widely-used clus-
+method on four widely-used multi-view datasets with the tering metrics including Normalized Mutual Information
+comparisonsof10multi-viewclusteringapproaches. (NMI), Accuracy (ACC), and Adjusted Rand Index (ARI)
+areused. Ahighervalueofthesemetricsindicatesabetter
+4.1.ExperimentalSettings clusteringperformance.
+Four widely-used datasets are used in our experiments. We implement our COMPLETER in PyTorch 1.2 [31]
+In brief, Caltech101-20 [24] consists of 2,386 images of and carry all evaluations on a standard Ubuntu-18.04 OS
+20 subjects with the views of HOG and GIST features. withanNVIDIA2080TiGPU.WeuseAdamoptimizer[18]
+Scene-15 [6], which consists of 4,485 images distributed with the default parameters to train our model and set the
+over 15 scene categories, is with PHOG and GIST fea- initial learning rate as 0.0001. The batch size is set to
+tures. LandUse-21 [50] consists of 2100 satellite images 256 and the maximal training epoch is fixed to 500 on all
+from 21 categories with PHOG and LBP features. Noisy datasets.Theentropyparameterαisfixedto9andtrade-off
+MNIST[42]usestheoriginal70kMNISTimagesasview1 hyper-parametersλ andλ arefixedto0.1foralldatasets.
+1 2
+andrandomlyselectswithin-classimageswithwhiteGaus- In our implementation environment, COMPLETER takes
+siannoiseasview2.Asmostofthebaselinescannothandle about 60 seconds to train a model on Caltech101-20, 80
+such a large dataset, we could only use a subset of Noisy secondsonScene-15,50secondsonLandUse-15,and500
+MNISTconsistingof10kvalidationimagesand10ktesting secondsonNoisyMNIST.
+11178
+========== PAGE 6 ==========
+Figure3. PerformancecomparisonsonCaltech101-20withdifferentmissingrates(η).
+Figure4.ParameteranalysisonCaltech101-20.
+4.2.ComparisonswithStateoftheArts Complete). The average clustering results are obtained by
+repeatingeachmethodwithfiverandominitializationsand
+We compare COMPLETER with 10 multi-view clus-
+datasetpartitions.
+tering approaches including Deep Canonically Correlated
+As shown in Table 1, COMPLETER significantly out-
+Analysis (DCCA) [1], Deep Canonically Correlated Au-
+performs these state-of-the-art baselines by a large perfor-
+toencoders (DCCAE) [42], Binary Multi-view Cluster-
+mance margin on all four datasets. In the Incomplete set-
+ing (BMVC) [52], Autoencoder in Autoencoder Networks
+ting, COMPLETER surpasses the best baseline by 3.07%
+(AE2-Nets)[51],PartialMulti-ViewClustering(PVC)[22],
+on Caltech101-20, 4.37% on Scene-15, and 14.68% on
+EfficientandEffectiveRegularizedIncompleteMulti-view
+NoisyMNIST in terms of NMI. Moreover, COMPLETER
+Clustering (EERIMVC) [26], Doubly Aligned Incomplete
+achieves more than 50% performance improvements over
+Multi-view Clustering (DAIMC) [10], Incomplete Multi-
+the best baseline on Caltech101-20 and NoisyMNIST in
+Modal Visual Data Grouping (IMG) [53], Unified Embed-
+termsofARI.IntheCompletesetting,COMPLETERalso
+dingAlignmentFramework(UEAF)[43],andPerturbation-
+remarkably outperforms almost all baselines. The en-
+orientedIncompleteMulti-viewClustering(PIC)[39]. The
+couraging performance demonstrates the promising repre-
+first four methods could only handle complete multi-view
+sentabilityofCOMPLETERthankstoourunifiedtheoreti-
+data and thus we fill the missing data with the mean val-
+calframeworkofcontrastivelearninganddualprediction.
+ues of the same view. For all methods, we use the recom-
+mendednetworkstructureandparametersforfaircompar-
+4.3.PerformancewithDifferentMissingRates
+isons. In brief, for CCA-based methods (i.e., DCCA and
+DCCAE),wefixthehiddenrepresentationdimensionto10. To further investigate the effectiveness of our method,
+For BMVC, we fix the length of binary code to 128. For weconductexperimentsbyvaryingthemissingrateηfrom
+EERIMVC,weexploitthe“Gausskernel”toconstructthe 0 to 0.9 with a gap of 0.1 on Caltech101-20. When the
+kernel matrices and seek the optimal λ from 2−15 to 215 missing rate is 0.9, the size of the whole training data is
+withanintervalof23. smaller than that of a data batch, and thus we reduce the
+We test all methods in two settings, i.e., missing rate batchsizeto128. FromtheresultsinFig.3,onecouldob-
+η = 0.5 (denoted by Incomplete) and η = 0 (denoted by serve that: i) COMPLETER significantly outperforms all
+11179
+========== PAGE 7 ==========
+Table2.AblationstudyonCaltech101-20. Inthetable, “✓”de-
+notesCOMPLETERwiththecomponent.
+L L L ACC NMI ARI
+pre cl rec
+✓ 33.65 31.60 16.43
+✓ 38.61 37.65 26.50
+✓ 46.69 58.03 41.86
+✓ ✓ 55.75 59.35 58.88
+✓ ✓ 54.70 52.63 43.49
+✓ ✓ 64.59 62.11 71.07
+✓ ✓ ✓ 68.44 67.39 75.44
+Figure 5. Clustering results of COMPLETER with the increase
+of entropy α on Caltech101-20. The x-axis denotes α, the left
+and right y-axis denote clustering performance and information
+entropy,respectively.
+thetestedbaselinesinallmissingratessetting; ii)within-
+creasingthemissingrate, theperformancedegradationsof
+the compared methods are much larger than that of ours.
+For example, COMPLETER and PIC achieve the NMI of
+0.6806and0.6793withη = 0,respectively,whilewiththe
+increase of the missing rate, COMPLETER is remarkably
+Figure6.DatarecoveryonNoisyMNIST.Line1and4arecom-
+superiortoPIC.
+pleteviews,Line2and5aremissingviews,andLine3and6are
+therecoveredresultsfromthecompleteview.
+4.4.ParameterAnalysisandAblationStudies
+In this section, we analyze COMPLETER on the
+To further verify the importance of each module in
+Caltech101-20 dataset from two perspectives, i.e., param-
+COMPLETER,weconductthefollowingablationstudy. In
+etersensitivityanalysisandablationstudies. Intheevalua-
+detail,thefollowingsevenexperimentsaredesignedtoiso-
+tions,themissingrateηisfixedto0.5.
+latetheeffectofthecontrastivelossL ,thereconstruction
+Our method contains three user-specified parameters, cl
+loss L , and the dual prediction loss L . As shown in
+i.e., the entropy parameter α, the prediction trade-off pa- rec pre
+Table 2, all loss terms play indispensable roles in COM-
+rameter λ , and the reconstruction trade-off parameter λ .
+1 2
+PLETER.Itshouldbepointedoutthatoptimizingthedual
+In the following studies, we first investigate the relation
+among α, information entropy of representations H(Zi), predictionlossL pre alonemayleadtotrivialsolutions. To
+solve this problem, we add a batch normalization layer to
+andclusteringperformancebyfixingλ andλ to0.1and
+1 2
+eachfully-connectedlayerandreportthecorrespondingre-
+changingthevalueofα.AsshowninFig.5,theinformation
+sults.
+entropygrowsinstepwithα.Specifically,withtheincrease
+of the information entropy (from left to right), the cluster-
+4.5. Visualization Verification on Our Theoretical
+ingperformance(ACC,NMI,andARI)improvesfirstand
+Results
+thendegrades.Thereasonmayduetothefollowingaspects.
+On the one hand, the increased entropy (information con- In this section, we carry out experiments to verify our
+tained in the representation) will enlarge the mutual infor- theoreticalresultspresentedinFig.1. Theexperimentsare
+mationwhichfurtherbooststheclusteringperformance.On conducted on Noisy MNIST dataset by visualizing the re-
+theotherhand,withtheincreaseofα,anover-informative coveredviewsandthecommonrepresentations. Intheex-
+representationwillsuppressthemutualinformationtermin periments,themissingrateηisfixedto0.5.
+Eq.(4)andthentheconsistencyisreduced. Different from most existing incomplete multi-view
+Toevaluatetheinfluenceofλ andλ ,wechangetheir methods,COMPLETERcouldexplicitlyinfertherepresen-
+1 2
+value in the range of {0.01,0.1,1,10,100}. As shown in tation of the missing views. As a result, the correspond-
+Fig.4,ourmethodisrobusttothechoiceofλ . Inaddition, ing reconstruction in the original space could be obtained
+1
+a good choice of λ will remarkably improve the perfor- through the decoder. To show the recoverability of COM-
+2
+manceofCOMPLETER. PLETER, Fig. 6 visually illustrates some recovered exam-
+11180
+========== PAGE 8 ==========
+(a) 20epoch(NMI=0.567) (b) 50epoch(NMI=0.651) (c) 100epoch(NMI=0.707) (d) 200epoch(NMI=0.759)
+Figure7.t-snevisualizationontheNoisyMNISTdatasetwithincreasingtrainingiteration.
+recovery. Thisverifiestheeffectivenessofourtheory.
+Besides the above visualizations, we also demonstrate
+the t-sne [27] visualizations of the learned common repre-
+sentations. AsshowninFig.7,thelearnedrepresentations
+becomemorecompactanddiscriminativewiththeincrease
+oftheepoch.
+4.6.ConvergenceAnalysis
+Inthissection,weinvestigatetheconvergenceofCOM-
+PLETERbyreportingthelossvalueandthecorresponding
+clustering performance with increasing epochs. As shown
+in Fig. 8, one could observe that the loss remarkably de-
+creasesinthefirst200epochs,andmeanwhileACC,NMI,
+Figure8.ClusteringperformanceofCOMPLETERwithincreas-
+andARIcontinuouslyincrease.
+ing epoch on Caltech101-20. The x-axis denotes the training
+epoch,theleftandrighty-axisdenotetheclusteringperformance
+andcorrespondinglossvalue,respectively. 5.Conclusion
+To learn common representations from a given multi-
+viewdatawhereinsomeviewsaremissing,thispaperpro-
+plesfromNoisyMNIST.Fromtheresults, onecouldhave
+posedCOMPLETERwhichembracestherigidmathemati-
+the following observations. In the top three rows, the re-
+calmotivationandexplanationfrominformationtheory. In
+covered images (Line 3) are much similar to the complete
+short,wetreatconsistencylearningandviewcompletingas
+ones(Line1),whilebeingwithacleanbackgroundlikethe
+two sides of one coin rather than two separate problems.
+missing view (Line 2). In the bottom three rows, a simi-
+Such a unified framework would provide novel insight to
+lar observation could also be obtained even though COM-
+the community on understanding consistency learning and
+PLETER recovered the missing images from the images
+data recovery. In the future, we plan to further explore
+withacleanratherthannoisybackground. Inshort,COM-
+the potential of our theoretical framework in other multi-
+PLETER could recover the important information while
+view learning tasks, e.g., object ReId. Moreover, it is also
+discarding the indistinct characteristics like noises in this
+promisingtoextendittohandletheimagetranslationtasks.
+example.
+It should be noticed that the semantic information and Acknowledgments
+thenoisybackgroundinthisexamplecouldberegardedas
+consistencyandinconsistencyoftwoviews. Therefore,the This work was supported in part by the National Key
+reasonsfortheaboveobservationsaretwo-fold. Ontheone R&D Program of China under Grant 2020AAA0104500;
+hand,therecoveredviewswillcontainthesharedinforma- in part by the Fundamental Research Funds for the Cen-
+tion (semantic information instead of noise) of two avail- tral Universities under Grant YJ201949; in part by NFSC
+ableviewsthankstothemaximizationofthemutualinfor- underGrantU19A2081,61625204,61836006,U19A2078;
+mation. Ontheotherhand,theminimizationofconditional in part by the Fund of Sichuan University Tomorrow
+entropydesignedfordatarecoverycouldsubtlydiscardthe Advancing Life; and in part by Beijing Nova Program
+inconsistentinformationacrossdifferentviews. Asaresult, (Z201100006820068) from Beijing Municipal Science &
+the noise in the missing views will be suppressed during TechnologyCommission.
+11181
+========== PAGE 9 ==========
+References Partition level multiview subspace clustering. Neural Net-
+works,122:279–288,2020. 1
+[1] Galen Andrew, Raman Arora, Jeff Bilmes, and Karen
+[18] Diederik P Kingma and Jimmy Ba. Adam: A method for
+Livescu. Deep canonical correlation analysis. In ICML,
+stochasticoptimization. arXiv:1412.6980,2014. 5
+pages1247–1255,2013. 5,6
+[19] BoLi,RishengLiu,JunjieCao,JieZhang,Yu-KunLai,and
+[2] TingChen,SimonKornblith,MohammadNorouzi,andGe-
+Xiuping Liu. Online low-rank representation learning for
+offreyHinton. Asimpleframeworkforcontrastivelearning
+jointmulti-subspacerecoveryandclustering.IEEETransac-
+ofvisualrepresentations. arXiv:2002.05709,2020. 2
+tionsonImageProcessing,27(1):335–348,2017. 2
+[3] ThomasM.CoverandJoyA.Thomas.Elementsofinforma-
+[20] RuihuangLi,ChangqingZhang,HuazhuFu,XiPeng,Tianyi
+tiontheory. 2006. 4
+Zhou, and Qinghua Hu. Reciprocal multi-layer subspace
+[4] ChengDeng,ZhaojiaChen,XianglongLiu,XinboGao,and learning for multi-view clustering. In ICCV, pages 8172–
+DachengTao.Triplet-baseddeephashingnetworkforcross- 8180,2019. 1
+modal retrieval. IEEE Transactions on Image Processing,
+[21] Sheng Li, Ming Shao, and Yun Fu. Cross-view projective
+27(8):3893–3903,2018. 2
+dictionary learning for person re-identification. In IJCAI,
+[5] Cheng Deng, Zongting Lv, Wei Liu, Junzhou Huang, pages2155–2161,2015. 1
+Dacheng Tao, and Xinbo Gao. Multi-view matrix decom-
+[22] Shao-YuanLi,YuanJiang,andZhi-HuaZhou.Partialmulti-
+position: a new scheme for exploring discriminative infor-
+viewclustering. InAAAI,pages1968–1974,2014. 1,2,5,
+mation. InIJCAI,2015. 1
+6
+[6] LiFei-FeiandPietroPerona. Abayesianhierarchicalmodel
+[23] YunfanLi,PengHu,ZitaoLiu,DezhongPeng,JoeyTianyi
+forlearningnaturalscenecategories. InCVPR,pages524–
+Zhou,andXiPeng.Contrastiveclustering.InAAAI,2021.2
+531,2005. 5
+[24] YeqingLi, FeipingNie, HengHuang, andJunzhouHuang.
+[7] Ian Goodfellow, Jean Pouget-Abadie, Mehdi Mirza, Bing Large-scale multi-view spectral clustering via bipartite
+Xu,DavidWarde-Farley,SherjilOzair,AaronCourville,and graph. InAAAI,pages2750–2756,2015. 5
+Yoshua Bengio. Generative adversarial nets. In NeurIPS,
+[25] WeiweiLiu,XiaoboShen,andIvorTsang.Sparseembedded
+pages2672–2680,2014. 4
+k-meansclustering. InNeurIPS,pages3319–3327,2017. 5
+[8] RaiaHadsell,SumitChopra,andYannLeCun. Dimension-
+[26] XinwangLiu,MiaomiaoLi,ChangTang,JingyuanXia,Jian
+alityreductionbylearninganinvariantmapping. InCVPR,
+Xiong,LiLiu,MariusKloft,andEnZhu. Efficientandef-
+pages1735–1742,2006. 2
+fectiveregularizedincompletemulti-viewclustering. IEEE
+[9] KaimingHe,HaoqiFan,YuxinWu,SainingXie,andRoss TransactionsonPatternAnalysisandMachineIntelligence,
+Girshick. Momentumcontrastforunsupervisedvisualrep- 2020. 2,5,6
+resentationlearning. InCVPR,pages9729–9738,2020. 2,
+[27] LaurensvanderMaatenandGeoffreyHinton. Visualizing
+3
+data using t-sne. Journal of Machine Learning Research,
+[10] MengleiHuandSongcanChen. Doublyalignedincomplete 9(Nov):2579–2605,2008. 8
+multi-viewclustering. InIJCAI,page2262–2268,2018. 1, [28] Ishan Misra and Laurens van der Maaten. Self-supervised
+2,5,6 learningofpretext-invariantrepresentations.InCVPR,pages
+[11] Peng Hu, Dezhong Peng, Yongsheng Sang, and Yong Xi- 6707–6717,2020. 2
+ang. Multi-view linear discriminant analysis network. [29] FeipingNie,JingLi,XuelongLi,etal.Self-weightedmulti-
+IEEETransactionsonImageProcessing,28(11):5352–5365, viewclusteringwithmultiplegraphs.InIJCAI,pages2564–
+2019. 1 2570,2017. 1
+[12] PengHu,XiPeng,HongyuanZhu,JieLin,LiangliZhen,and [30] Aaron van den Oord, Yazhe Li, and Oriol Vinyals. Rep-
+DezhongPeng. Jointversusindependentmultiviewhashing resentation learning with contrastive predictive coding.
+forcross-viewretrieval. IEEETransactionsonCybernetics, arXiv:1807.03748,2018. 2,3
+2020. 1
+[31] Adam Paszke, Sam Gross, Francisco Massa, Adam Lerer,
+[13] Jiabo Huang, Shaogang Gong, and Xiatian Zhu. Deep se- James Bradbury, Gregory Chanan, Trevor Killeen, Zeming
+manticclusteringbypartitionconfidencemaximisation. In Lin, Natalia Gimelshein, Luca Antiga, et al. Pytorch: An
+CVPR,pages8849–8858,2020. 4 imperativestyle,high-performancedeeplearninglibrary. In
+[14] ZhenyuHuang, PengHu, JoeyTianyiZhou, JianchengLv, NeurIPS,pages8026–8037,2019. 5
+andXiPeng. Partiallyview-alignedclustering. InNeurIPS, [32] XiPeng,JiashiFeng,ShijieXiao,Wei-YunYau,JoeyTianyi
+2020. 1 Zhou,andSongfanYang. Structuredautoencodersforsub-
+[15] Xu Ji, Joa˜o F Henriques, and Andrea Vedaldi. Invariant spaceclustering. IEEETransactionsonImageProcessing,
+informationclusteringforunsupervisedimageclassification 27(10):5076–5086,2018. 5
+andsegmentation. InICCV,pages9865–9874,2019. 4 [33] XiPeng,ZhenyuHuang,JianchengLv,HongyuanZhu,and
+[16] YangbangyanJiang,QianqianXu,ZhiyongYang,Xiaochun Joey Tianyi Zhou. Comic: Multi-view clustering without
+Cao,andQingmingHuang.Dm2c:Deepmixed-modalclus- parameterselection. InICML,pages5092–5101,2019. 1
+tering. InNeurIPS,pages5888–5892,2019. 1,2 [34] XiPeng,HongyuanZhu,JiashiFeng,ChunhuaShen,Haix-
+[17] Zhao Kang, Xinjia Zhao, Chong Peng, Hongyuan Zhu, ian Zhang, and Joey Tianyi Zhou. Deep clustering with
+JoeyTianyiZhou, XiPeng, WenyuChen, andZenglinXu. sample-assignmentinvarianceprior. IEEETransactionson
+11182
+========== PAGE 10 ==========
+NeuralNetworksandLearningSystems,31(11):4857–4868, [52] Zheng Zhang, Li Liu, Fumin Shen, Heng Tao Shen, and
+2020. 4 LingShao.Binarymulti-viewclustering.IEEETransactions
+[35] WeixiangShao,LifangHe,andSYuPhilip.Multipleincom- onPatternAnalysisandMachineIntelligence, 41(7):1774–
+pleteviewsclusteringviaweightednonnegativematrixfac- 1782,2019. 5,6
+torizationwithl regularization. InECMLPKDD,pages [53] HandongZhao,HongfuLiu,andYunFu. Incompletemulti-
+2,1
+318–334,2015. 1,2 modal visual data grouping. In IJCAI, pages 2392–2398,
+[36] KarthikSridharanandShamMKakade.Aninformationthe- 2016. 1,2,5,6
+oreticframeworkformulti-viewlearning. InCOLT,pages [54] Runwu Zhou and Yi-Dong Shen. End-to-end adversarial-
+403–414,2008. 2 attention network for multi-modal clustering. In CVPR,
+[37] Yonglong Tian, Dilip Krishnan, and Phillip Isola. Con- pages14619–14628,2020. 1
+trastivemultiviewcoding. arXiv:1906.05849,2019. 2 [55] JunyanZhu,TaesungPark,PhillipIsola,andAlexeiAEfros.
+[38] Yao-HungHubertTsai,YueWu,RuslanSalakhutdinov,and Unpairedimage-to-imagetranslationusingcycle-consistent
+Louis-Philippe Morency. Self-supervised learning from a adversarialnetworks. InICCV,pages2223–2232,2017. 2,
+multi-viewperspective. arXiv:2006.05576,2020. 2 4
+[39] HaoWang,LinlinZong,BingLiu,YanYang,andWeiZhou.
+Spectralperturbationmeetsincompletemulti-viewdata. In
+IJCAI,pages3677–3683,2019. 2,5,6
+[40] QiWang,MulinChen,FeipingNie,andXuelongLi.Detect-
+ingcoherentgroupsincrowdscenesbymultiviewclustering.
+IEEETransactionsonPatternAnalysisandMachineIntelli-
+gence,42(1):46–58,2018. 1
+[41] Qianqian Wang, Zhengming Ding, Zhiqiang Tao, Quanxue
+Gao,andYunFu.Partialmulti-viewclusteringviaconsistent
+gan. InICDM,pages1290–1295,2018. 1,2
+[42] Weiran Wang, Raman Arora, Karen Livescu, and Jeff
+Bilmes. On deep multi-view representation learning. In
+ICML,pages1083–1092,2015. 5,6
+[43] Jie Wen, Zheng Zhang, Yong Xu, Bob Zhang, Lunke Fei,
+and Hong Liu. Unified embedding alignment with miss-
+ingviewsinferringforincompletemulti-viewclustering. In
+AAAI,pages5393–5400,2019. 5,6
+[44] Jie Wen, Zheng Zhang, Yong Xu, Bob Zhang, Lunke Fei,
+and Guo-Sen Xie. Cdimc-net: Cognitive deep incomplete
+multiviewclusteringnetwork. InIJCAI,pages3230–3236,
+2020. 2
+[45] CaiXu,ZiyuGuan,WeiZhao,HongchangWu,YunfeiNiu,
+andBeileiLing. Adversarialincompletemulti-viewcluster-
+ing. InIJCAI,pages3933–3939,2019. 1
+[46] ChangXu,DachengTao,andChaoXu.Multi-viewlearning
+with incomplete views. IEEE Transactions on Image Pro-
+cessing,24(12):5812–5825,2015. 1
+[47] Chang Xu, Dacheng Tao, and Chao Xu. Multi-view self-
+paced learning for clustering. In IJCAI, pages 3974–3980,
+2015. 1
+[48] MouxingYang,YunfanLi,ZhenyuHuang,ZitaoLiu,Peng
+Hu,andXiPeng.Partiallyview-alignedrepresentationlearn-
+ingwithnoise-robustcontrastiveloss. InCVPR,2021. 5
+[49] YingzhenYang,JiashiFeng,NebojsaJojic,JianchaoYang,
+and Thomas S Huang. ℓ0-sparse subspace clustering. In
+ECCV,pages731–747,2016. 5
+[50] YiYangandShawnNewsam. Bag-of-visual-wordsandspa-
+tialextensionsforland-useclassification. InProceedingsof
+the18thSIGSPATIALinternationalconferenceonadvances
+ingeographicinformationsystems,pages270–279,2010. 5
+[51] Changqing Zhang, Yeqing Liu, and Huazhu Fu. Ae2-nets:
+Autoencoder in autoencoder networks. In CVPR, pages
+2577–2585,2019. 5,6
+11183

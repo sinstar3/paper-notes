@@ -1,0 +1,556 @@
+% !TEX program = xelatex
+% 基于结构对齐的可扩展不完整多视图聚类 —— 全文中文译文
+% 源文献：Yi Wen et al., "Scalable Incomplete Multi-View Clustering with Structure Alignment",
+%         ACM MM 2023, DOI: 10.1145/3581783.3611981, pp. 3031-3040.
+\documentclass[UTF8,twocolumn]{ctexart}
+\usepackage[a4paper,margin=2.5cm]{geometry}
+\usepackage{amsmath,amssymb,amsfonts,amsthm,mathtools}
+\usepackage{graphicx}
+\usepackage{adjustbox}
+\usepackage{booktabs,array,multirow,tabularx}
+\usepackage{enumitem}
+\usepackage{algorithm}
+\usepackage{algorithmicx}
+\usepackage{algpseudocode}
+\usepackage[normalem]{ulem}
+\usepackage{float}
+\usepackage{rotating}
+\usepackage[hidelinks]{hyperref}
+
+\graphicspath{{images/}}
+\setlength\emergencystretch{6em}
+
+\newcommand{\fitmath}[1]{\adjustbox{max width=\linewidth,center}{$\displaystyle #1$}}
+\newcommand{\fitrow}[1]{\fitmath{\begin{aligned}#1\end{aligned}}}
+
+\newtheorem{definition}{定义}
+\newtheorem{theorem}{定理}
+\newtheorem{proposition}{命题}
+\newtheorem{corollary}{推论}
+\newtheorem{lemma}{引理}
+\newtheorem{assumption}{假设}
+\theoremstyle{remark}
+\newtheorem*{remark}{注}
+
+\title{基于结构对齐的可扩展不完整多视图聚类}
+\author{Yi Wen\,$^{1}$, Siwei Wang\,$^{2,*}$, Ke Liang\,$^{1}$, Weixuan Liang\,$^{1}$, Xinhang Wan\,$^{1}$,\\[1mm]
+Xinwang Liu\,$^{1,*}$, Suyuan Liu\,$^{1}$, Jiyuan Liu\,$^{1}$, En Zhu\,$^{1}$\\[1mm]
+\small $^{1}$国防科技大学，长沙，中国 \quad $^{2}$智能博弈与决策实验室，北京，中国\\[1mm]
+\small \texttt{wenyi21@nudt.edu.com},\ \texttt{wangsiwei13@nudt.edu.com},\ \texttt{liangke200694@126.com},\\[0.5mm]
+\small \texttt{weixuanliang@nudt.edu.cn},\ \texttt{wanxinhang@nudt.edu.cn},\ \texttt{xinwangliu@nudt.edu.cn},\\[0.5mm]
+\small \texttt{suyuanliu@nudt.edu.cn},\ \texttt{liujiyuan13@nudt.edu.cn},\ \texttt{enzhu@nudt.edu.com}}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+现有多视图聚类（MVC）的成功依赖于所有视图均完整的假设。然而，由于数据损坏或传感器故障，样本通常只是部分可获得的，这催生了不完整多视图聚类（IMVC）的研究。尽管已有若干基于锚点的 IMVC 方法被提出用于处理大规模不完整数据，它们仍然存在以下缺陷：i）大多数现有方法忽视视图间差异，强制跨视图表示保持一致，这会损害模型的表示能力；ii）由于不同视图之间样本的差异，学习到的锚点可能发生错位，我们将其称为不完整数据的锚点未对齐问题（Anchor-Unaligned Problem for Incomplete data, AUP-ID）。这种 AUP-ID 会导致不准确的图融合并降低聚类性能。为解决这些问题，我们提出了一种新的不完整锚图学习框架，称为基于结构对齐的可扩展不完整多视图聚类（Scalable Incomplete Multi-View Clustering with Structure Alignment, SIMVC-SA）。具体而言，我们构建视图特有的锚图以捕获来自不同视图的互补信息。为解决 AUP-ID，我们提出了一种新的结构对齐模块来精化跨视图锚点对应关系。同时，锚图构建与对齐在我们的统一框架中被联合优化，以提升聚类质量。通过构建锚图而非全图，所提出 SIMVC-SA 的时间和空间复杂度被证明与样本数线性相关。在七个不完整基准数据集上的大量实验证明了所提出方法的有效性与效率。我们的代码公开于 \url{https://github.com/wy1019/SIMVC-SA}。
+\end{abstract}
+
+\noindent\textbf{关键词：}锚图，不完整多视图聚类，大规模聚类，多视图聚类。
+
+\noindent\textbf{CCS 概念：}计算方法$\rightarrow$聚类分析；计算理论$\rightarrow$无监督学习与聚类。
+
+\noindent\textbf{ACM 引用格式：}Yi Wen, Siwei Wang, Ke Liang, Weixuan Liang, Xinhang Wan, Xinwang Liu, Suyuan Liu, Jiyuan Liu, and En Zhu. 2023. Scalable Incomplete Multi-View Clustering with Structure Alignment. In Proceedings of the 31st ACM International Conference on Multimedia (MM '23), October 29–November 3, 2023, Ottawa, ON, Canada. ACM, New York, NY, USA, 10 pages. \url{https://doi.org/10.1145/3581783.3611981}.
+
+\section{引言}
+\label{sec:intro}
+
+多视图数据由不同传感器从对象中提取的特征组成，近年来被大量生成。关于数据的多模态信息\cite{ref21,ref25,ref27,ref35,ref43,ref45,ref67}通常可被用来增强模型的表达能力。例如，同一条新闻可以从不同角度描述，即文本报道\cite{ref28}与视觉图片\cite{ref48,ref56,ref72,ref85}。作为多视图学习的一种重要范式，多视图聚类（MVC）因其在揭示内在数据结构方面的良好能力而受到广泛关注\cite{ref2,ref22}。一般而言，多视图聚类通过挖掘不同视图之间的一致性来学习 consensus 表示，从而取得显著性能\cite{ref17,ref53,ref83}。例如，Zhan 等\cite{ref79}通过施加低秩约束并最小化各个图的差异来优化最终的共识图。Zhang 等\cite{ref81}在潜在空间中重构样本，以获得更精确、更可靠子空间表示。
+
+尽管已有大量方法以多种方式改进 MVC，但其中大多数假设所有数据都是完全可获得的\cite{ref4,ref18,ref19,ref51,ref52,ref57,ref58,ref80,ref82}。然而，在现实场景中，由于数据损坏或传感器故障，样本往往是部分可获得的。例如，在软件流量检测中，人们无法使用所有被检测到的软件，这导致相应视图中样本的不完整。不同视图之间样本缺失的差异破坏了原有的跨视图对齐信息，并增大了挖掘共识信息与互补信息的难度，使不完整多视图聚类（IMVC）成为一个具有挑战性的问题。为解决这些问题，已有文献提出了若干 IMVC 方法。例如，Li 等\cite{ref23}通过非负矩阵分解与 $\ell_1$ 正则化项从不完整样本中学习公共潜在表示。Wen 等\cite{ref71}提出一种新的正则化项以保留局部几何结构并融合各个不完整图。尽管已取得显著成功，较高的时间复杂度阻碍了它们在大规模场景中的应用\cite{ref41}。一项开创性工作中，Liu 等\cite{ref36}利用锚图在存在缺失视图的情况下捕获聚类结构，有效降低了算法复杂度。
+
+尽管基于锚点的 IMVC 方法已被广泛应用于大规模场景，它们仍存在以下缺陷。首先，大多数方法忽视视图间差异，强制跨视图表示保持一致，这会损害模型的表示能力。其次，如图~\ref{fig:f1}所示，由于不完整多视图数据，不同视图的样本分布可能存在偏差，导致跨视图锚点之间潜在的错位，我们称之为不完整数据的锚点未对齐问题（Anchor-Unaligned Problem for Incomplete Data, AUP-ID）。这种 AUP-ID 会导致不准确的图融合和次优的聚类性能。完整数据下的这一问题已在\cite{ref12,ref65}中得到论证，而由于跨视图对齐信息不完整，它对 IMVC 具有更重要的意义。此外，据我们所知，此前尚无通用框架被提出用于解决 AUP-ID，因为在不完整场景下，要在不同特征维度和可用样本差异下生成正确的跨视图锚点对应关系更为困难。
+
+为应对这些挑战，我们提出了一种新的不完整锚图学习框架，称为基于结构对齐的可扩展不完整多视图聚类（SIMVC-SA）。具体而言，我们在每个视图上构建不完整锚图，以捕获来自不同视图的互补信息。为解决 AUP-ID，我们采用一种新的结构对齐模块来充分精化跨视图锚点对应关系映射。同时，锚图构建与对齐在我们的统一框架中被联合优化，以提升聚类质量。此外，通过构建锚图而非全图，SIMVC-SA 的时间复杂度由 $O(n^3)$ 有效降低至 $O(nm)$。本文设计了一个收敛的五步交替算法来求解后续的优化问题。我们的贡献总结如下：
+
+\begin{itemize}
+  \item 为解决不完整数据的锚点未对齐问题，本文提出了一种新的对齐模块来捕获视图特有结构。在结构信息的引导下，跨视图锚点对应关系映射可以得到充分精化。
+  \item 我们设计了一种新的 IMVC 方法，称为基于结构对齐的可扩展不完整多视图聚类（SIMVC-SA）。不同于现有的固定锚点策略，SIMVC-SA 学习锚点并构建各自的锚图以提升聚类性能。
+  \item 在七个不完整基准数据集上的大量实验证明了所提出方法的有效性与效率。
+\end{itemize}
+
+\section{相关工作}
+\label{sec:related}
+
+\subsection{不完整多视图聚类（IMVC）}
+
+在现实场景中，样本常因数据丢失和传感器损坏而仅部分可用，这催生了不完整多视图聚类（IMVC）研究\cite{ref10,ref13,ref31,ref59,ref73,ref74}。现有 IMVC 方法大致可分为三类：非负矩阵分解（NMF）方法\cite{ref84}、基于核或图的方法\cite{ref8,ref49}，以及深度神经网络方法\cite{ref64,ref68,ref86}。
+
+一般而言，NMF 将每个视图的原始矩阵联合分解为系数矩阵与基矩阵，并从系数矩阵中学习一个共识矩阵，同时使用一组自适应视图权重。基于图或核的 IMVC 方法通过构建共识图或核来执行矩阵补全并达到期望的聚类性能\cite{ref40,ref54,ref60}。例如，Wang 等\cite{ref62}基于矩阵扰动理论提出了一种新的相似度矩阵填充策略。由于具备提取高层信息的能力，深度神经网络常在处理 IMVC 问题时取得理想性能\cite{ref32,ref63,ref70}。Lin 等\cite{ref33}通过表示与跨视图数据恢复的结合设计了一种深度 IMVC 模型。
+
+\subsection{基于图的 IMVC 方法}
+
+图结构\cite{ref14,ref16,ref29,ref34,ref42,ref44,ref46,ref61,ref76,ref77,ref78}能够很好地描述成对数据之间的关系，在 IMVC 领域被广泛采用。记指示向量 $w^{(v)}\in\mathbb{R}^{n_v}$ 包含第 $v$ 个视图中 $n_v$ 个可用样本的索引，定义第 $v$ 个视图的索引矩阵 $H_v\in\mathbb{R}^{n\times n_v}$ 为
+\[
+h_{ij}^{(v)}=
+\begin{cases}
+1, & \text{若 } w_j^{(v)}=i,\\
+0, & \text{否则},
+\end{cases}
+\]
+其中 $h_i^{(v)}(j)$ 表示 $H_v$ 中第 $i$ 行第 $j$ 列的元素。于是 $X_vH_v\in\mathbb{R}^{d_v\times n_v}$ 表示第 $v$ 个视图中现有数据的矩阵。
+
+对于不完整多视图数据，由于不完整设定，来自每个视图的子图在其相应的行和列中可能出现若干空白。考虑到这一点，经典的基于图的 IMVC 范式\cite{ref24,ref37}可在数学上表示为两部分：
+\begin{equation}\label{eq:c1}
+\fitmath{\min_{S_v,\,S}\ \sum_{v}\big\|X_vH_v-X_vH_vS_v\big\|_F^2+\Psi\big(H_vS_vH_v^{\top},\,S\big),}
+\tag{1}
+\end{equation}
+\begin{equation}\label{eq:c1b}
+\fitmath{\mathrm{s.t.}\ S_v\ge 0,\ S_v^{\top}\mathbf 1=1,\ S\ge 0,\ S^{\top}\mathbf 1=1,}
+\end{equation}
+其中 $S_v\in\mathbb{R}^{n_v\times n_v}$ 是视图特有的子图，$S$ 表示所有样本之间的相似度。$\Psi(\cdot)$ 表示图融合过程。然而，$O(vn^2)$ 的空间复杂度和 $O(n^3)$ 的时间开销阻碍了此类算法处理大规模不完整多视图任务\cite{ref15}。
+
+\subsection{基于锚点的 IMVC 方法}
+
+如式~\eqref{eq:c1}所示，大多数经典基于图的 IMVC 方法涉及全图构建，使其遭受 $O(n^3)$ 时间复杂度之苦。为解决该问题，Li 等\cite{ref20}与 Liu 等\cite{ref36}提出基于锚点的不完整多视图聚类（AIMVC），通过构建锚点之间的关系有效降低复杂度。经典 AIMVC 框架可表述如下：
+\begin{equation}\label{eq:c2}
+\fitmath{\min_{Z}\ \big\|X_vH_v-A_vZH_v\big\|_F^2+\Omega(Z),}
+\tag{2}
+\end{equation}
+\begin{equation}\label{eq:c2b}
+\fitmath{\mathrm{s.t.}\ Z\ge 0,\ Z^{\top}\mathbf 1=1,\ Z_v^{\top}\mathbf 1_m=\mathbf 1_n,\ FF^{\top}=I_m,}
+\end{equation}
+其中 $A_p\in\mathbb{R}^{d_v\times m}$ 表示来自第 $v$ 个视图的锚点矩阵，$Z$ 是一致锚图，$m$ 是锚点数量，$\Omega$ 是正则化项。
+
+在上述范式的基础上，许多方法采用不同的正则化项来提升聚类性能\cite{ref7,ref36}。然而，大多数现有方法忽视视图间差异，强制跨视图表示保持一致，这会损害模型的表示能力。此外，潜在的 AUP-ID 在此前研究中尚未被讨论。这种 AUP-ID 会导致不准确的图融合和次优的聚类性能。下一节中，我们将提出 SIMVC-SA 来解决这些问题。
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\linewidth]{fig1.png}
+\caption{AUP-ID 的一个示例。不同颜色的样本及其表示分别代表来自不同簇的样本与不同锚点的表示。由于样本缺失不同且锚点初始化随机，学习到的锚点可能未对齐，从而导致不准确的对应关系。}
+\label{fig:f1}
+\end{figure}
+
+\section{方法}
+\label{sec:methods}
+
+\subsection{问题表述}
+
+如前所述，解决 AUP-ID 的主要挑战在于特征维度和可用样本的变化，这导致来自不同视图的锚点处于不同的度量空间中，我们无法直接测量跨视图锚点之间的距离。因此，一个值得思考的问题是：如何在不直接建立锚点对应关系的情况下，有效精化跨视图锚点对应关系？Liu 等\cite{ref36}隐式规避锚点对应关系的方法是强制跨视图锚点及相应图保持一致。然而，这种策略忽视了视图间差异并损害了模型的表示能力。受\cite{ref12,ref65}启发，我们考虑如下原则：若锚点对应的结构相似，则它们的对应概率应当较高。因此，原始锚点对应问题可以转化为结构对齐问题，如图~\ref{fig:f1}所示。本文引入满足 $P_v^{\top}P_v=I_m$ 的对齐矩阵 $P_v$ 来高效处理该问题。记融合表示为 $F$，则锚图对齐问题可表述为：
+\begin{equation}\label{eq:c3}
+\fitmath{\min_{P_v}\ \big\|P_vZ_v-F\big\|_F^2,\quad \mathrm{s.t.}\ P_v^{\top}P_v=I_m,}
+\tag{3}
+\end{equation}
+其中 $Z_v\in\mathbb{R}^{m\times n}$ 是视图特有的锚图。
+
+此外，考虑到传统的固定锚点策略依赖锚点初始化的质量并引入不必要的时间开销，本文采用锚点学习策略来提升聚类性能。综上，所提出的 SIMVC-SA 可表述如下：
+\begin{equation}\label{eq:c4}
+\fitmath{\begin{aligned}
+\min_{\substack{\boldsymbol\gamma,\{Z_v\}_{v=1}^{V},\{A_v\}_{v=1}^{V},\\ \{P_v\}_{v=1}^{V},F}}\quad
+&\sum_{v=1}^{V}\frac{\gamma_v}{2}\big\|X_vH_v-A_vZ_vH_v\big\|_F^2\\
+&+\lambda\sum_{v=1}^{V}\big\|P_vZ_v-F\big\|_F^2
++\mu\sum_{v=1}^{V}\big\|Z_v\big\|_F^2,
+\end{aligned}}
+\tag{4}
+\end{equation}
+\begin{equation}\label{eq:c4b}
+\fitmath{\mathrm{s.t.}\ \boldsymbol\gamma^{\top}\mathbf 1=1,\ A_v^{\top}A_v=I_m,\ P_v^{\top}P_v=I_m,\ Z_v\ge 0,\ Z_v^{\top}\mathbf 1_m=\mathbf 1_n.}
+\end{equation}
+其中 $Z_vH_v$ 可视为 $m$ 个锚点与第 $v$ 个视图中 $n_v$ 个可用样本之间的相似度。为使学习到的锚点 $A_v$ 与一致表示 $F$ 更具判别性，我们对它们施加正交约束 $A_v^{\top}A_v=I_m$ 与 $FF^{\top}=I_m$。学习到的二部图 $Z_v$ 应满足 $Z_v\ge 0$ 且 $Z_v^{\top}\mathbf 1=\mathbf 1$。$\boldsymbol\gamma\in\mathbb{R}^V$ 捕捉每个视图对整体的权重贡献。$\lambda$ 是平衡锚图生成与对齐项之间影响的权衡参数。$\mu$ 是正则化项的超参数。SIMVC-SA 的框架如图~\ref{fig:f2}所示。
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.92\linewidth]{fig2.png}
+\caption{传统基于锚点的 IMVC 方法（左）与所提出 SIMVC-SA（右）的框架。不同于传统 IMVC 方法，SIMVC-SA 提出了一种新的结构对齐模块，并采用锚点学习策略来高效提升聚类性能。}
+\label{fig:f2}
+\end{figure*}
+
+尽管式~\eqref{eq:c4} 看似简单，我们强调 SIMVC-SA 的优越性如下：
+
+\begin{enumerate}[label=(\arabic*)]
+  \item \textbf{联合优化模型。}不同于现有“先对齐再聚类”的两阶段策略\cite{ref65}，我们提出一种联合对齐—聚类框架，其中一致表示 $F$ 与对齐矩阵 $P_v$ 可以在我们的模型中被联合优化，以提升最终聚类性能。
+  \item \textbf{无参考视图的灵活模型。}不同于 FMVACC\cite{ref65}选择第一个视图作为参考（所有视图向第一视图对齐）以及 MvCLN\cite{ref75}迭代选择参考视图，我们为对齐设置了一个一致表示 $F$ 并在模型中自适应地优化它，从而避免参考视图质量较差时出现灾难性的性能退化\cite{ref6,ref30}。
+  \item \textbf{软对齐对应关系。}\cite{ref65}提出的严格一一映射忽视了不同锚点之间的关系，并带来更高时间开销。此外，完全推开不同锚点过于严苛且不合理。近期工作 CLIP\cite{ref5}也注意到了这一问题。相比之下，我们提出的方法放宽了原有严格约束，同时有效降低对齐的时间复杂度。
+\end{enumerate}
+
+\subsection{优化}
+
+当同时考虑所有变量时，式~\eqref{eq:c4} 中的优化问题是非凸的。为求解该问题，本节开发了一种迭代优化算法。为简化优化过程，我们引入 $X_vH_vH_v^{\top}=X_v\odot R_v$，其中 $R_v=\frac{1}{d_v}\mathbf 1_{d_v}\in\mathbb{R}^{1\times d_v}$，$\odot$ 表示 Hadamard 积。通过这一变换，空间复杂度从 $O(vn^2)$ 降至 $O(dn)$。
+
+\subsubsection{锚点矩阵 $\{A_v\}_{v=1}^{V}$ 的优化}
+
+当 $\{Z_v\}_{v=1}^{V}$、$\{P_v\}_{v=1}^{V}$、$\boldsymbol\gamma$ 和 $F$ 固定时，对 $\{A_v\}_{v=1}^{V}$ 的优化可写为：
+\begin{equation}\label{eq:c5}
+\fitmath{\min_{\{A_v\}_{v=1}^{V}}\ \sum_{v=1}^{V}\frac{\gamma_v}{2}\big\|X_vH_v-A_vZ_vH_v\big\|_F^2,\quad \mathrm{s.t.}\ A_v^{\top}A_v=I_m.}
+\tag{5}
+\end{equation}
+考虑到每个 $A_v$ 的优化与其对应视图无关，我们扩展 Frobenius 范数为迹形式并移除无关项，式~\eqref{eq:c5} 可表述为：
+\begin{equation}\label{eq:c6}
+\fitmath{\max_{A_v}\ \mathrm{Tr}\big(A_v^{\top}M_v\big),\quad \mathrm{s.t.}\ A_v^{\top}A_v=I_m,}
+\tag{6}
+\end{equation}
+其中 $M_v=X_vH_vH_v^{\top}Z_v^{\top}=(X_v\odot R_v)Z_v^{\top}$。根据\cite{ref66}，$A_v$ 的最优解为 $U_mV_m^{\top}$，其中 $U_m$ 与 $V_m$ 分别表示由 $M_v$ 的前 $m$ 个左奇异向量和右奇异向量组成的矩阵。获得全部最优 $\{A_v\}_{v=1}^{V}$ 的时间开销为 $O(nmd+m^2d)$，其中 $d=\sum_{v=1}^{V}d_v$。
+
+\subsubsection{锚图 $\{Z_v\}_{v=1}^{V}$ 的优化}
+
+当 $\{A_v\}_{v=1}^{V}$、$\{P_v\}_{v=1}^{V}$、$\boldsymbol\gamma$ 和 $F$ 固定时，对 $\{Z_v\}_{v=1}^{V}$ 的优化可写为：
+\begin{equation}\label{eq:c7}
+\fitmath{\begin{aligned}
+\min_{\{Z_v\}_{v=1}^{V}}\quad &\sum_{v=1}^{V}\frac{\gamma_v}{2}\big\|X_vH_v-A_vZ_vH_v\big\|_F^2\\
+&+\lambda\sum_{v=1}^{V}\big\|P_vZ_v-F\big\|_F^2
++\mu\sum_{v=1}^{V}\big\|Z_v\big\|_F^2,\\
+\mathrm{s.t.}\ & Z_v\ge 0,\ Z_v^{\top}\mathbf 1_m=\mathbf 1_n.
+\end{aligned}}
+\tag{7}
+\end{equation}
+其中 $r^{(v)}=[r_1^{(v)},\cdots,r_n^{(v)}]$，$r_i^{(v)}=\sum_{j=1}^{n_v}H_{ij}^{(v)}$。通过移除无关项，式~\eqref{eq:c7} 可改写为：
+\begin{equation}\label{eq:c8}
+\fitmath{\begin{aligned}
+\min_{Z_v}\quad &\mathrm{Tr}\left(Z_v^{\top}Z_v\left(\frac{\gamma_v}{2}H_vH_v^{\top}+(\lambda+\mu)I\right)\right)\\
+&-\,2\,\mathrm{Tr}\left(Z_v^{\top}\left(\frac{\gamma_v}{2}A_v^{\top}X_vH_vH_v^{\top}+\lambda P_v^{\top}F\right)\right),\\
+\mathrm{s.t.}\ & Z_v\ge 0,\ Z_v^{\top}\mathbf 1_m=\mathbf 1_n,
+\end{aligned}}
+\tag{8}
+\end{equation}
+其中 $X_vH_vH_v^{\top}=X_v\odot R_v$。记 $z_j^{(v)}$ 为 $Z_v$ 的第 $j$ 个列向量，则有
+\begin{equation}\label{eq:c9}
+\fitmath{\min_{z_j^{(v)}}\ \frac{1}{2}\big\|z_j^{(v)}-f_j^{(v)}\big\|_F^2,\quad \mathrm{s.t.}\ z_j^{(v)}\ge 0,\ {z_j^{(v)}}^{\top}\mathbf 1_m=1.}
+\tag{9}
+\end{equation}
+其中当 $f_j^{(v)}$ 为 $\big[\frac{\gamma_v}{2}A_v^{\top}(X_v\odot R_v)+\lambda P_v^{\top}F\big]_{:j}$ 的第 $i$ 行时，$[P_v^{\top}F]_{ij}$ 表示 $P_v^{\top}F$ 的第 $(i,j)$ 个元素。它消耗 $O(nmd)$ 时间。算法~\ref{alg:a1} 总结了求解式~\eqref{eq:c4} 的整个优化过程。
+
+我们写出式~\eqref{eq:c9} 的拉格朗日函数：
+\[
+\fitmath{\mathcal{L}\big(z_j^{(v)},\alpha_j,\boldsymbol\eta_j\big)
+=\frac{1}{2}\big\|z_j^{(v)}-f_j^{(v)}\big\|_F^2
+-\alpha_j\big({z_j^{(v)}}^{\top}\mathbf 1_m-1\big)
+-\boldsymbol\eta_j^{\top}z_j^{(v)}}
+\]
+其中 $\alpha_j$ 与 $\boldsymbol\eta_j$ 表示相应的拉格朗日乘子。其 Kahn-Kuhn-Tucker（KKT）条件可写为
+\[
+\begin{cases}
+z_j^{(v)}-f_j^{(v)}-\alpha_j\mathbf 1_m-\boldsymbol\eta_j=0,\\
+\boldsymbol\eta_j\odot z_j^{(v)}=0.
+\end{cases}
+\]
+结合 ${z_j^{(v)}}^{\top}\mathbf 1_m=1$，我们可以推导出如下方程：
+\[
+z_j^{(v)}=\max\big(f_j^{(v)}+\alpha_j\mathbf 1_m,\ 0\big).
+\]
+
+\subsubsection{一致表示 $F$ 的优化}
+
+当 $\{A_v\}_{v=1}^{V}$、$\{P_v\}_{v=1}^{V}$、$\{Z_v\}_{v=1}^{V}$ 和 $\boldsymbol\gamma$ 固定时，对 $Z$（原文如此，实为 $F$）的优化可写为：
+\begin{equation}\label{eq:c10}
+\fitmath{\max_{F}\ \mathrm{Tr}(FQ),\quad \mathrm{s.t.}\ FF^{\top}=I_m,}
+\tag{10}
+\end{equation}
+其中 $Q=\sum_{v=1}^{V}Z_v^{\top}P_v^{\top}$，$F$ 的最优解包含 $\Psi_m\Sigma_m^{\top}$ 的前 $m$ 个左奇异向量与前 $m$ 个右奇异向量，其中 $\Psi_m$ 与 $\Sigma_m$ 分别为 $W_v$ 的矩阵。其时间开销为 $O(nm^2V)$。
+
+\subsubsection{对齐矩阵 $\{P_v\}_{v=1}^{V}$ 的优化}
+
+当 $\{A_v\}_{v=1}^{V}$、$\{Z_v\}_{v=1}^{V}$、$\boldsymbol\gamma$ 和 $F$ 固定时，对 $\{P_v\}_{v=1}^{V}$ 的优化可写为：
+\begin{equation}\label{eq:c11}
+\fitmath{\max_{P_v}\ \mathrm{Tr}\big(P_v^{\top}W_v\big),\quad \mathrm{s.t.}\ P_v^{\top}P_v=I_m,}
+\tag{11}
+\end{equation}
+其中 $W_v=FZ_v^{\top}$。与式~\eqref{eq:c10} 类似，该问题可通过秩 $k$ 截断 SVD 高效求解。
+
+\subsubsection{视图权重 $\boldsymbol\gamma$ 的优化}
+
+当 $\{A_v\}_{v=1}^{V}$、$\{P_v\}_{v=1}^{V}$、$\{Z_v\}_{v=1}^{V}$ 和 $Z$ 固定时，对 $\boldsymbol\gamma$ 的优化可写为：
+\begin{equation}\label{eq:c12}
+\fitmath{\min_{\boldsymbol\gamma}\ \sum_{v=1}^{V}\gamma_v^2\tau_v,\quad \mathrm{s.t.}\ \boldsymbol\gamma^{\top}\mathbf 1_V=1,\ \boldsymbol\gamma\ge 0,}
+\tag{12}
+\end{equation}
+其中 $\tau_v=\|X_vH_v-A_vZ_vH_v\|_F^2$。由 Cauchy--Schwarz 不等式，视图权重 $\boldsymbol\gamma$ 可取得为
+\[
+\gamma_v=\frac{1/\tau_v}{\sum_{v=1}^{V}1/\tau_v}.
+\]
+
+\begin{algorithm}[!htbp]
+\caption{基于结构对齐的可扩展不完整多视图聚类（SIMVC-SA）}
+\label{alg:a1}
+\begin{algorithmic}[1]
+\State \textbf{输入：}$V$ 个视图的不完整数据集 $\{X_v\}_{v=1}^{V}$、缺失索引 $\{H_v\}_{v=1}^{V}$ 以及簇数 $k$。
+\State 初始化 $\{Z_v\}_{v=1}^{V}$、$\{P_v\}_{v=1}^{V}$、$\boldsymbol\gamma$。
+\State 计算 $F$。
+\Repeat
+  \State 由式~\eqref{eq:c5} 获得 $\{A_v\}_{v=1}^{V}$。
+  \State 由式~\eqref{eq:c10} 获得 $F$。
+  \State 由式~\eqref{eq:c7} 获得 $\{Z_v\}_{v=1}^{V}$。
+  \State 由式~\eqref{eq:c11} 获得 $\{P_v\}_{v=1}^{V}$。
+  \State 由式~\eqref{eq:c12} 获得 $\boldsymbol\gamma$。
+\Until{收敛}
+\State 对 $F$ 执行 SVD 获得 $U$。
+\State \textbf{输出：}对 $U$ 执行 k-means 以获得离散标签。
+\end{algorithmic}
+\end{algorithm}
+
+\subsection{讨论}
+
+\subsubsection{收敛性}
+
+随着迭代进行，上述优化过程中的五个变量将被分别求解。由于每个子优化问题都达到全局最优，目标值单调下降直至收敛到目标函数的一个局部最优\cite{ref1}。此外，由于其有界性，我们证明所提出的 SIMVC-SA 能够收敛到局部最优。
+
+\subsubsection{时间复杂度}
+
+对于所提出 SIMVC-SA 的五个优化过程，此前已逐一说明。更新 $\{Z_v\}_{v=1}^{V}$ 的时间复杂度为 $O(nmd)$。更新 $\{P_v\}_{v=1}^{V}$、$\{A_v\}_{v=1}^{V}$ 的时间复杂度分别为 $O(nm^2+nm^3)$ 与 $O(nmd+m^2d)$。同时，计算 $F$ 的时间开销为 $O(nm^2V)$。因此，优化过程的总时间开销为 $O\big(n(md+m^2V)+m^3V+m^2d\big)$。 consequently，SIMVC-SA 的计算复杂度为 $O(n)$，与样本数线性相关。
+
+\section{实验}
+\label{sec:experiments}
+
+\subsection{数据集}
+
+采用七个广泛使用的数据集评估所提出算法的有效性，包括 ORL、ProteinFold、BDGP、SUNRGBD、NUSWIDEOBJ、Cifar10 和 MNIST。各数据集的详细信息列于表~\ref{tab:t1}。对于上述数据集，我们在每个视图上随机移除样本以获得其不完整版本。具体而言，根据\cite{ref26}，在“每个样本至少出现在一个视图中”的原则下，我们以 $0.1$ 为间隔从 $0.1$ 到 $0.9$ 生成不完整数据集。此外，每个实验重复 10 个周期以计算平均性能与标准偏差。为评估聚类性能，我们采用四项常用准则：准确率（ACC）、归一化互信息（NMI）、Purity 和 Fscore。所有实验均在一台配备 Intel core i9-10900X CPU 与 64G RAM 的台式计算机上完成，使用 MATLAB 2020b（64 位）。
+
+\begin{table}[!htbp]
+\centering
+\caption{实验中所用的不完整多视图数据集。}
+\label{tab:t1}
+\tiny
+\setlength{\tabcolsep}{3pt}
+\begin{tabularx}{\linewidth}{@{}lcccX@{}}
+\toprule
+数据集 & 样本数 & 簇数 & 视图数 & 维度 \\
+\midrule
+ORL        & 400    & 40 & 3  & 4096/3304/6750 \\
+ProteinFold& 694    & 27 & 12 & 27/27/$\cdots$/27/27/27 \\
+BDGP       & 2500   & 5  & 3  & 1000/500/250 \\
+SUNRGBD    & 10335  & 45 & 2  & 4096/4096 \\
+NUSWIDEOBJ & 30000  & 31 & 5  & 65/226/145/74/129 \\
+Cifar10    & 50000  & 10 & 3  & 512/2048/1024 \\
+MNIST      & 60000  & 10 & 3  & 342/1024/64 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{对比方法与设置}
+
+除所提出的 SIMVC-SA 外，我们运行十二种当前最先进的不完整多视图聚类方法进行对比，包括 Best Single View（BSV）\cite{ref47}、MIC Views Clustering via Weighted NMF With $\ell_{2,1}$ Regularization（MIC）\cite{ref55}、Multiple Kernel k-Means With Incomplete Kernels（MKKM-IK）\cite{ref39}、Multiview Clustering via Adaptively Weighted Procrustes（AWP）\cite{ref50}、Doubly Aligned Incomplete Multi-view Clustering（DAIMC）\cite{ref9}、Anchor-based partial multi-view clustering（APMC）\cite{ref7}、Unified Embedding Alignment With Missing Views Inferring for Incomplete Multiview Clustering（UEAF）\cite{ref69}、Multiple Kernel k-Means With Incomplete Kernels and Multiple Kernel Clustering（MKKM-IK-MKC）\cite{ref40}、Efficient and Effective Regularized Incomplete Multiview Clustering（EEIMVC）\cite{ref38}、Generalized IMVC With Flexible locality Structure Diffusion（FLSD）\cite{ref71}、View Variation and View Heredity for Incomplete Multiview Clustering（V3H）\cite{ref3}，以及 Fast Incomplete Multi-View Clustering With View Independent Anchors（FIMVC-VIA）\cite{ref36}。
+
+对于上述所有算法，我们将其参数设置为其推荐范围。在所提出的方法中，我们通过网格搜索方案将 $\lambda$ 调整为 $[10^{-4},10^{-2},1,10^{2},10^{4}]$，将 $\mu$ 调整为 $[0,10^{-4},10^{-2},1,10^{2},10^{4}]$，锚点数取 $[k,2k,5k]$。
+
+\subsection{实验结果}
+
+表~\ref{tab:t2} 报告了在七个基准数据集上的聚类结果。最优结果以红色标记，次优结果以蓝色标记。“N/A”表示由于超时或内存溢出错误而不可用的结果。此外，我们比较了所有方法在不同缺失率下的 ACC，如图~\ref{fig:f3}所示。根据结果，我们得出以下结论：
+
+\begin{enumerate}[label=(\arabic*)]
+  \item 与现有 IMVC 方法相比，所提出的算法在大多数数据集上表现出最佳性能。近来提出的 FIMVC-VIA 方法表现出优于其他方法的性能，证明了其在不完整数据集上的优越性。就 ACC 而言，我们的 SIMVC-SA 在 ProteinFold、BDGP、SUNRGBD、NUSWIDEOBJ 和 Cifar10 数据集上优于 FIMVC-VIA，提升分别为 2.02\%、8.27\%、0.3\%、2.44\% 和 0.16\%，这证明了视图特有表示与跨视图对齐策略的有效性。
+  \item 与传统的基于子空间的 IMVC 方法相比，我们的基于锚点的方法在大多数情况下取得最佳性能，并适用于各种大规模数据集。
+  \item 如图~\ref{fig:f3}所示，我们可以观察到，随着缺失率上升，大多数 IMVC 方法的性能波动更大，而我们的方法更为稳定。我们推测这是因为表示的对齐很好地补充了不同视图的缺失信息。
+\end{enumerate}
+
+\begin{table*}[!t]
+\centering
+\caption{所提出 SIMVC-SA 与十二种基线方法在七个基准数据集上的实验评估与比较。}
+\label{tab:t2}
+\scriptsize
+\setlength{\tabcolsep}{0.8pt}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}l|ccccccccccccc@{}}
+\toprule
+方法 & BSV & MIC & MKKM-IK & AWP & DAIMC & APMC & UEAF & MKKM-IK-MKC & EEIMVC & FLSD & V3H & FIMVC-VIA & 本文 \\
+\midrule
+\multicolumn{14}{c}{ACC (\%)} \\
+ORL        & 24.32$\pm$0.89 & 37.56$\pm$1.66 & 59.80$\pm$2.44 & 68.69$\pm$0.00 & 68.03$\pm$2.32 & 65.58$\pm$1.91 & 60.25$\pm$2.50 & 64.95$\pm$2.62 & 73.24$\pm$2.54 & 48.09$\pm$1.85 & 67.03$\pm$1.45 & 76.36$\pm$2.79 & 76.06$\pm$2.36 \\
+ProteinFold& 22.25$\pm$0.53 & 15.99$\pm$0.78 & 26.03$\pm$1.06 & 28.00$\pm$0.00 & 28.65$\pm$1.65 & N/A & 28.72$\pm$1.53 & 17.99$\pm$0.83 & 27.75$\pm$1.67 & 25.98$\pm$1.33 & 17.33$\pm$0.48 & 28.15$\pm$1.26 & 30.17$\pm$1.23 \\
+BDGP       & 34.96$\pm$1.06 & 25.37$\pm$0.61 & 32.17$\pm$0.24 & 23.62$\pm$0.00 & 28.12$\pm$0.01 & 28.12$\pm$0.01 & 44.88$\pm$0.02 & 40.77$\pm$0.20 & 44.00$\pm$0.05 & 42.96$\pm$0.03 & 43.63$\pm$0.75 & 39.84$\pm$0.16 & 48.11$\pm$0.21 \\
+SUNRGBD    & 6.14$\pm$0.08 & 14.61$\pm$0.54 & 11.35$\pm$0.31 & 17.01$\pm$0.00 & 17.03$\pm$0.65 & 17.34$\pm$0.57 & 15.35$\pm$0.41 & 16.81$\pm$0.49 & 16.74$\pm$0.49 & 14.42$\pm$0.34 & N/A & 16.88$\pm$0.48 & 17.18$\pm$0.48 \\
+NUSWIDEOBJ & 12.05$\pm$0.03 & N/A & N/A & N/A & 13.79$\pm$0.37 & N/A & N/A & N/A & 12.73$\pm$0.16 & N/A & N/A & 12.96$\pm$0.12 & 15.40$\pm$0.32 \\
+Cifar10    & N/A & N/A & N/A & N/A & 95.81$\pm$0.45 & N/A & N/A & N/A & N/A & N/A & N/A & 96.16$\pm$0.00 & 96.32$\pm$0.22 \\
+MNIST      & N/A & N/A & N/A & N/A & 97.57$\pm$0.31 & N/A & N/A & N/A & N/A & N/A & N/A & 98.16$\pm$0.01 & 98.40$\pm$0.04 \\
+\midrule
+\multicolumn{14}{c}{NMI (\%)} \\
+ORL        & 48.49$\pm$0.90 & 56.44$\pm$1.00 & 75.95$\pm$1.33 & 83.79$\pm$0.00 & 82.89$\pm$1.06 & 80.20$\pm$0.82 & 76.16$\pm$1.25 & 79.76$\pm$1.41 & 85.37$\pm$1.32 & 67.91$\pm$1.28 & 81.05$\pm$0.61 & 88.08$\pm$1.31 & 87.53$\pm$1.25 \\
+ProteinFold& 27.60$\pm$0.59 & 16.64$\pm$1.02 & 33.70$\pm$0.84 & 36.17$\pm$0.00 & 37.67$\pm$1.08 & N/A & 38.18$\pm$0.88 & 24.88$\pm$0.84 & 36.03$\pm$0.98 & 35.66$\pm$0.79 & 22.75$\pm$0.53 & 36.22$\pm$0.96 & 37.72$\pm$0.98 \\
+BDGP       & 12.88$\pm$0.94 & 4.47$\pm$0.70 & 7.41$\pm$0.16 & 4.68$\pm$0.00 & 8.68$\pm$0.01 & 8.68$\pm$0.01 & 23.55$\pm$0.04 & 16.35$\pm$0.13 & 19.91$\pm$0.09 & 18.95$\pm$0.06 & 24.15$\pm$0.40 & 15.11$\pm$0.10 & 23.67$\pm$0.14 \\
+SUNRGBD    & 3.27$\pm$0.08 & 21.27$\pm$0.35 & 15.27$\pm$0.25 & 23.60$\pm$0.00 & 21.53$\pm$0.43 & 22.46$\pm$0.25 & 21.72$\pm$0.22 & 20.48$\pm$0.28 & 20.84$\pm$0.28 & 20.82$\pm$0.17 & N/A & 21.48$\pm$0.33 & 22.52$\pm$0.23 \\
+NUSWIDEOBJ & 2.68$\pm$0.03 & N/A & N/A & N/A & 11.70$\pm$0.36 & N/A & N/A & N/A & 10.31$\pm$0.16 & N/A & N/A & 10.27$\pm$0.07 & 11.78$\pm$0.11 \\
+Cifar10    & N/A & N/A & N/A & N/A & 90.47$\pm$0.35 & N/A & N/A & N/A & N/A & N/A & N/A & 91.18$\pm$0.00 & 91.21$\pm$0.18 \\
+MNIST      & N/A & N/A & N/A & N/A & 93.89$\pm$0.53 & N/A & N/A & N/A & N/A & N/A & N/A & 95.76$\pm$0.02 & 95.58$\pm$0.00 \\
+\midrule
+\multicolumn{14}{c}{Purity (\%)} \\
+ORL        & 26.80$\pm$0.92 & 40.81$\pm$1.40 & 62.79$\pm$2.11 & 70.42$\pm$0.00 & 71.82$\pm$1.79 & 69.24$\pm$1.48 & 63.90$\pm$1.90 & 67.68$\pm$2.34 & 76.09$\pm$2.19 & 50.88$\pm$1.72 & 70.22$\pm$1.09 & 78.59$\pm$2.29 & 78.79$\pm$2.08 \\
+ProteinFold& 25.89$\pm$0.60 & 19.78$\pm$0.84 & 30.91$\pm$1.04 & 31.97$\pm$0.00 & 34.99$\pm$1.54 & N/A & 35.47$\pm$1.16 & 22.73$\pm$0.87 & 33.13$\pm$1.30 & 32.82$\pm$0.97 & 22.24$\pm$0.51 & 33.67$\pm$1.12 & 35.97$\pm$1.14 \\
+BDGP       & 36.75$\pm$0.89 & 25.67$\pm$0.59 & 33.42$\pm$0.18 & 24.02$\pm$0.00 & 28.46$\pm$0.01 & 28.46$\pm$0.01 & 45.92$\pm$0.01 & 41.10$\pm$0.13 & 46.40$\pm$0.05 & 44.41$\pm$0.03 & 45.38$\pm$0.50 & 40.12$\pm$0.15 & 49.05$\pm$0.19 \\
+SUNRGBD    & 13.06$\pm$0.16 & 32.36$\pm$0.59 & 27.06$\pm$0.45 & 37.56$\pm$0.00 & 34.39$\pm$0.59 & 33.19$\pm$0.47 & 33.37$\pm$0.48 & 32.92$\pm$0.50 & 33.58$\pm$0.48 & 32.41$\pm$0.39 & N/A & 34.34$\pm$0.61 & 34.51$\pm$0.51 \\
+NUSWIDEOBJ & 13.72$\pm$0.04 & N/A & N/A & N/A & 23.41$\pm$0.63 & N/A & N/A & N/A & 21.83$\pm$0.21 & N/A & N/A & 21.97$\pm$0.12 & 23.71$\pm$0.27 \\
+Cifar10    & N/A & N/A & N/A & N/A & 95.81$\pm$0.45 & N/A & N/A & N/A & N/A & N/A & N/A & 96.23$\pm$0.00 & 96.29$\pm$0.25 \\
+MNIST      & N/A & N/A & N/A & N/A & 97.57$\pm$0.31 & N/A & N/A & N/A & N/A & N/A & N/A & 98.24$\pm$0.02 & 98.42$\pm$0.05 \\
+\midrule
+\multicolumn{14}{c}{Fscore (\%)} \\
+ORL        & 9.01$\pm$0.69 & 17.30$\pm$1.18 & 46.32$\pm$2.50 & 58.73$\pm$0.00 & 56.84$\pm$2.87 & 50.70$\pm$2.55 & 42.53$\pm$2.74 & 53.30$\pm$2.91 & 63.67$\pm$2.85 & 31.17$\pm$2.00 & 54.27$\pm$1.40 & 68.25$\pm$3.25 & 67.62$\pm$2.85 \\
+ProteinFold& 12.30$\pm$0.08 & 10.35$\pm$0.38 & 14.35$\pm$0.81 & 12.38$\pm$0.00 & 16.97$\pm$1.09 & N/A & 16.31$\pm$1.22 & 8.92$\pm$0.48 & 15.62$\pm$1.19 & 14.57$\pm$1.02 & 10.33$\pm$0.13 & 15.53$\pm$1.00 & 16.81$\pm$1.04 \\
+BDGP       & 28.76$\pm$0.61 & 29.88$\pm$0.06 & 25.25$\pm$0.08 & 32.53$\pm$0.00 & 31.21$\pm$0.00 & 31.21$\pm$0.00 & 33.69$\pm$0.03 & 30.15$\pm$0.10 & 32.93$\pm$0.04 & 34.29$\pm$0.01 & 35.31$\pm$0.24 & 31.65$\pm$0.10 & 35.40$\pm$0.12 \\
+SUNRGBD    & 6.89$\pm$0.01 & 9.45$\pm$0.24 & 7.10$\pm$0.14 & 11.58$\pm$0.00 & 10.71$\pm$0.35 & 10.96$\pm$0.25 & 10.20$\pm$0.16 & 10.06$\pm$0.21 & 10.20$\pm$0.20 & 12.09$\pm$0.00 & N/A & 10.33$\pm$0.24 & 11.74$\pm$0.10 \\
+NUSWIDEOBJ & 10.95$\pm$0.00 & N/A & N/A & N/A & 8.58$\pm$0.19 & N/A & N/A & N/A & 7.81$\pm$0.08 & N/A & N/A & 7.87$\pm$0.07 & 11.77$\pm$0.12 \\
+Cifar10    & N/A & N/A & N/A & N/A & 92.16$\pm$0.68 & N/A & N/A & N/A & N/A & N/A & N/A & 92.79$\pm$0.00 & 92.90$\pm$0.19 \\
+MNIST      & N/A & N/A & N/A & N/A & 95.28$\pm$0.57 & N/A & N/A & N/A & N/A & N/A & N/A & 96.66$\pm$0.00 & 96.92$\pm$0.00 \\
+\bottomrule
+\end{tabular}}
+
+\vspace{1mm}
+{\tiny 注：原文以红色标记最优结果、蓝色标记次优结果；本译文完整保留数值与精度，颜色强调以说明代替。N/A 表示因超时或内存溢出而不可用的结果。}
+\end{table*}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\linewidth]{fig3.png}
+\caption{SIMVC-SA 在具有不同缺失率的基准数据集上的聚类性能。}
+\label{fig:f3}
+\end{figure}
+
+\subsection{运行时间比较}
+
+为验证所提出 SIMVC-SA 的计算效率，我们在图~\ref{fig:f4} 中绘制了每种算法在七个基准数据集上的平均运行时间。由于内存溢出错误，若干对比算法在大规模数据集上的结果未被报告。如图~\ref{fig:f4} 所示，我们可以观察到：
+
+\begin{enumerate}[label=(\arabic*)]
+  \item 与基于全图的聚类方法相比，所提出的 SIMVC-SA 通过构建锚图显著减少了运行时间。
+  \item 与基于锚点的 IMVC 方法（即 FIMVC-VIA）相比，所提出的 SIMVC-SA 需要更多时间消耗，这主要归因于我们的视图特有表示与结构对齐策略。额外的计算复杂度随视图数增加，在 NUSWIDEOBJ（5 个视图）上最为明显。一般而言，额外花费的时间是值得的，因为所提出的 SIMVC-SA 在大多数数据集上优于 FIMVC-VIA。
+\end{enumerate}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\linewidth]{fig4.png}
+\caption{七种不完整数据集上不同 IMVC 方法的时间比较。}
+\label{fig:f4}
+\end{figure}
+
+\subsection{消融实验}
+
+\textbf{结构对齐策略。}结构对齐策略是本文的主要贡献。为进一步证明该策略的有效性，我们在图~\ref{fig:f5} 中给出了消融实验结果，其中“Unaligned”表示不使用我们的结构对齐策略。在我们的实验设置中，我们在优化过程中固定对齐矩阵 $P$ 以获得最终聚类结果。所提出策略的有效性可在图~\ref{fig:f5} 中清楚展示。就 ACC 而言，所提出的结构对齐策略分别在 ORL、ProteinFold、BDGP、Cifar10 和 MNIST 数据集上将算法性能提升了 18.46\%、11.16\%、6.43\%、23.38\% 和 28.55\%，证明了我们策略的有效性。
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\linewidth]{fig5.png}
+\caption{我们的结构对齐策略在五个基准数据集上的消融研究。“Unaligned”表示不使用我们的结构对齐策略。}
+\label{fig:f5}
+\end{figure}
+
+\textbf{锚点学习策略。}我们对所提出的锚点学习策略进行了消融实验，如图~\ref{fig:f7}（原文交叉引用如此，对应图~\ref{fig:f6}）所示。“Fixed”表示通过 k-means 初始化锚点且在优化过程中不更新。与上述方法相比，我们的方法显著提升了聚类性能并避免了 k-means 的高时间支出。
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\linewidth]{fig6.png}
+\caption{我们的锚点学习策略的消融研究。}
+\label{fig:f6}
+\end{figure}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\linewidth]{fig7.png}
+\caption{所提出方法的目标函数值。}
+\label{fig:f7}
+\end{figure}
+
+\subsection{收敛性与敏感性}
+
+我们进行了若干实验以展示所提出 SIMVC-SA 的收敛性。如图~\ref{fig:f7} 所示，我们的算法目标值在每次迭代中单调递减。这些结果清楚验证了所提出算法的收敛性。
+
+为研究 SIMVC-SA 对锚点数 $m$ 的敏感性，我们考察了不同锚点数下性能的变化。如图~\ref{fig:f8} 所示，锚点数对我们算法的性能影响很小。此外，我们的方法中采用了两个超参数 $\lambda$ 和 $\mu$，其中 $\lambda$ 是结构对齐参数，$\mu$ 是稀疏正则化项的系数。如图~\ref{fig:f9} 所示，我们进行了对比实验以说明这两个参数对性能的影响。
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\linewidth]{fig8.png}
+\caption{我们方法中锚点数 $m$ 的敏感性分析。}
+\label{fig:f8}
+\end{figure}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\linewidth]{fig9.png}
+\caption{我们方法中 $\lambda$ 与 $\mu$ 的敏感性分析。}
+\label{fig:f9}
+\end{figure}
+
+\section{结论}
+
+本文提出了一种新的不完整锚图学习框架，称为基于结构对齐的可扩展不完整多视图聚类（SIMVC-SA）。具体而言，我们根据未对齐的锚点在每个视图上构建不完整锚图。此外，提出了一种新的结构对齐模块来精化跨视图锚点对应关系。同时，锚图构建与对齐在我们的统一框架中被联合优化，以提升聚类质量。通过构建锚图而非全图，所提出 SIMVC-SA 的时间和空间复杂度被证明与样本数线性相关。在七个不完整基准数据集上的大量实验证明了所提出方法的有效性与效率。未来，我们将探索更灵活的对齐策略，例如，如何对齐数量不同的锚点。
+
+\section{致谢}
+
+本工作得到国家重点研发计划（编号 2020AAA0107100）与国家自然科学基金（项目号 62325604、62276271）的资助。
+
+\begin{thebibliography}{99}
+\bibitem{ref1} James C. Bezdek and Richard J. Hathaway. 2003. Convergence of Alternating Optimization. Neural, Parallel Sci. Comput. (2003).
+\bibitem{ref2} Xiao Cai, Feiping Nie, and Heng Huang. 2013. Multi-view k-means clustering on big data. In Twenty-Third International Joint conference on artificial intelligence.
+\bibitem{ref3} Xiang Fang, Yuchong Hu, Pan Zhou, and Dapeng Oliver Wu. 2020. V3H: View Variation and View Heredity for Incomplete Multiview Clustering. IEEE Transactions on Artificial Intelligence (2020).
+\bibitem{ref4} Hongchang Gao, Feiping Nie, Xuelong Li, and Heng Huang. 2015. Multi-view subspace clustering. In Proceedings of the IEEE international conference on computer vision. 4238--4246.
+\bibitem{ref5} Yuting Gao, Jinfeng Liu, Zihan Xu, Tong Wu, Wei Liu, Jie Yang, Ke Li, and Xing Sun. 2023. SoftCLIP: Softer Cross-modal Alignment Makes CLIP Stronger. arXiv preprint arXiv:2303.17561 (2023).
+\bibitem{ref6} Fengjiao Gong, Yuzhou Nie, and Hongteng Xu. 2022. Gromov-Wasserstein multi-modal alignment and clustering. In Proceedings of the 31st ACM International Conference on Information \& Knowledge Management. 603--613.
+\bibitem{ref7} Jun Guo and Jiahui Ye. 2019. Anchors bring ease: An embarrassingly simple approach to partial multi-view clustering. In Proc. of AAAI.
+\bibitem{ref8} Xuemei Han, Zhenwen Ren, Chuanyun Zou, and Xiaojian You. 2022. Incomplete multi-view subspace clustering based on missing-sample recovering and structural information learning. Expert Systems with Applications 208 (2022), 118165.
+\bibitem{ref9} Menglei Hu and Songcan Chen. 2018. Doubly Aligned Incomplete Multi-view Clustering. In Proc. of IJCAI.
+\bibitem{ref10} Menglei Hu and Songcan Chen. 2019. One-pass incomplete multi-view clustering. In Proc. of AAAI.
+\bibitem{ref11} Shudong Huang, Zhao Kang, Ivor W Tsang, and Zenglin Xu. 2019. Auto-weighted multi-view clustering via kernelized graph learning. Pattern Recognition (2019).
+\bibitem{ref12} Zhenyu Huang, Peng Hu, Joey Tianyi Zhou, Jiancheng Lv, and Xi Peng. 2020. Partially view-aligned clustering. Advances in Neural Information Processing Systems 33 (2020), 2892--2902.
+\bibitem{ref13} Jiaqi Jin, Siwei Wang, Zhibin Dong, Xinwang Liu, and En Zhu. 2023. Deep Incomplete Multi-view Clustering with Cross-view Partial Sample and Prototype Alignment. arXiv preprint arXiv:2303.15689 (2023).
+\bibitem{ref14} Zhao Kang, Xinjia Zhao, Chong Peng, Hongyuan Zhu, Joey Tianyi Zhou, Xi Peng, Wenyu Chen, and Zenglin Xu. 2020. Partition level multiview subspace clustering. Neural Networks (2020).
+\bibitem{ref15} Zhao Kang, Wangtao Zhou, Zhitong Zhao, Junming Shao, Meng Han, and Zenglin Xu. 2020. Large-scale multi-view subspace clustering in linear time. In Proceedings of the AAAI Conference on Artificial Intelligence, Vol. 34. 4412--4419.
+\bibitem{ref16} Aparajita Khan and Pradipta Maji. 2019. Approximate graph Laplacians for multimodal data clustering. IEEE transactions on pattern analysis and machine intelligence 43, 3 (2019), 798--813.
+\bibitem{ref17} Abhishek Kumar, Piyush Rai, and Hal Daume. 2011. Co-regularized multi-view spectral clustering. In Advances in neural information processing systems.
+\bibitem{ref18} Liang Li, Siwei Wang, Xinwang Liu, En Zhu, Li Shen, Kenli Li, and Keqin Li. 2022. Local Sample-Weighted Multiple Kernel Clustering With Consensus Discriminative Graph. IEEE Transactions on Neural Networks and Learning Systems (2022), 1--14. \url{https://doi.org/10.1109/TNNLS.2022.3184970}
+\bibitem{ref19} Liang Li, Junpu Zhang, Siwei Wang, Xinwang Liu, Kenli Li, and Keqin Li. 2023. Multi-View Bipartite Graph Clustering With Coupled Noisy Feature Filter. IEEE Transactions on Knowledge and Data Engineering (2023), 1--13. \url{https://doi.org/10.1109/TKDE.2023.3268215}
+\bibitem{ref20} Miaomiao Li, Siwei Wang, Xinwang Liu, and Suyuan Liu. 2022. Parameter-Free and Scalable Incomplete Multiview Clustering With Prototype Graph. IEEE Transactions on Neural Networks and Learning Systems (2022).
+\bibitem{ref21} Qian Li, Shu Guo, Cheng Ji, Xutan Peng, Shiyao Cui, and Jianxin Li. 2023. Dual-Gated Fusion with Prefix-Tuning for Multi-Modal Relation Extraction. arXiv preprint arXiv:2306.11020 (2023).
+\bibitem{ref22} Ruihuang Li, Changqing Zhang, Qinghua Hu, Pengfei Zhu, and Zheng Wang. 2019. Flexible Multi-View Representation Learning for Subspace Clustering. In Proc. of IJCAI.
+\bibitem{ref23} Shao-Yuan Li, Yuan Jiang, and Zhi-Hua Zhou. 2014. Partial multi-view clustering. In Proc. of AAAI.
+\bibitem{ref24} Xiang-Long Li, Man-Sheng Chen, Chang-Dong Wang, and Jian-Huang Lai. 2022. Refining graph structure for incomplete multi-view clustering. IEEE Transactions on Neural Networks and Learning Systems (2022).
+\bibitem{ref25} Yingming Li, Ming Yang, and Zhongfei Zhang. 2018. A survey of multi-view representation learning. IEEE transactions on knowledge and data engineering 31, 10 (2018), 1863--1883.
+\bibitem{ref26} Zhenglai Li, Chang Tang, Xiao Zheng, Xinwang Liu, Wei Zhang, and En Zhu. 2022. High-order correlation preserved incomplete multi-view subspace clustering. IEEE Transactions on Image Processing 31 (2022), 2067--2080.
+\bibitem{ref27} Ke Liang, Lingyuan Meng, Meng Liu, Yue Liu, Wenxuan Tu, Siwei Wang, Sihang Zhou, X Liu, and F Sun. 2022. A Survey of Knowledge Graph Reasoning on Graph Types: Static, Dynamic, and Multimodal. (2022).
+\bibitem{ref28} Ke Liang, Sifan Wu, Jiayi Gu, et al. 2021. Mka: A scalable medical knowledge-assisted mechanism for generative models on medical conversation tasks. Computational and mathematical methods in medicine 2021 (2021).
+\bibitem{ref29} Ke Liang, Sihang Zhou, Yue Liu, Lingyuan Meng, Meng Liu, and Xinwang Liu. 2023. Structure Guided Multi-modal Pre-trained Transformer for Knowledge Graph Reasoning. arXiv preprint arXiv:2307.03591 (2023).
+\bibitem{ref30} Jia-Qi Lin, Man-Sheng Chen, Chang-Dong Wang, and Haizhang Zhang. 2022. A Tensor Approach for Uncoupled Multiview Clustering. IEEE Transactions on Cybernetics (2022).
+\bibitem{ref31} Jia-Qi Lin, Xiang-Long Li, Man-Sheng Chen, Chang-Dong Wang, and Haizhang Zhang. 2022. Incomplete Data Meets Uncoupled Case: A Challenging Task of Multiview Clustering. IEEE Transactions on Neural Networks and Learning Systems (2022).
+\bibitem{ref32} Yijie Lin, Yuanbiao Gou, Xiaotian Liu, Jinfeng Bai, Jiancheng Lv, and Xi Peng. 2022. Dual contrastive prediction for incomplete multi-view representation learning. IEEE Transactions on Pattern Analysis and Machine Intelligence (2022).
+\bibitem{ref33} Yijie Lin, Yuanbiao Gou, Zitao Liu, Boyun Li, Jiancheng Lv, and Xi Peng. 2021. COMPLETER: Incomplete multi-view clustering via contrastive prediction. In Proc. of CVPR.
+\bibitem{ref34} Meng Liu, Ke Liang, Bin Xiao, Sihang Zhou, Wenxuan Tu, Yue Liu, Xihong Yang, and Xinwang Liu. 2023. Self-Supervised Temporal Graph learning with Temporal and Structural Intensity Alignment. arXiv preprint arXiv:2302.07491 (2023).
+\bibitem{ref35} Meng Liu, Yue Liu, Ke Liang, Siwei Wang, Sihang Zhou, and Xinwang Liu. 2023. Deep Temporal Graph Clustering. arXiv preprint arXiv:2305.10738 (2023).
+\bibitem{ref36} Suyuan Liu, Xinwang Liu, Siwei Wang, Xin Niu, and En Zhu. 2022. Fast Incomplete Multi-View Clustering With View-Independent Anchors. IEEE Transactions on Neural Networks and Learning Systems (2022).
+\bibitem{ref37} Wei Liu, Junfeng He, and Shih-Fu Chang. 2010. Large graph construction for scalable semi-supervised learning. In ICML.
+\bibitem{ref38} X Liu, M Li, C Tang, J Xia, J Xiong, L Liu, M Kloft, and E Zhu. 2020. Efficient and Effective Regularized Incomplete Multi-view Clustering. IEEE transactions on pattern analysis and machine intelligence (2020).
+\bibitem{ref39} Xinwang Liu, Miaomiao Li, Lei Wang, Yong Dou, Jianping Yin, and En Zhu. 2017. Multiple Kernel k-Means with Incomplete Kernels. In Thirty-First AAAI Conference on Artificial Intelligence.
+\bibitem{ref40} Xinwang Liu, Xinzhong Zhu, Miaomiao Li, Lei Wang, En Zhu, Tongliang Liu, Marius Kloft, Dinggang Shen, Jianping Yin, and Wen Gao. 2020. Multiple Kernel k-Means with Incomplete Kernels. IEEE Transactions on Pattern Analysis and Machine Intelligence (2020).
+\bibitem{ref41} Yue Liu, Ke Liang, Jun Xia, Sihang Zhou, Xihong Yang, Xinwang Liu, and Z. Stan Li. 2023. Dink-Net: Neural Clustering on Large Graphs. In Proc. of ICML.
+\bibitem{ref42} Yue Liu, Wenxuan Tu, Sihang Zhou, Xinwang Liu, Linxuan Song, Xihong Yang, and En Zhu. 2022. Deep Graph Clustering via Dual Correlation Reduction. In Proceedings of the AAAI Conference on Artificial Intelligence, Vol. 36. 7603--7611.
+\bibitem{ref43} Yue Liu, Jun Xia, Sihang Zhou, Siwei Wang, Xifeng Guo, Xihong Yang, Ke Liang, Wenxuan Tu, Z. Stan Li, and Xinwang Liu. 2022. A Survey of Deep Graph Clustering: Taxonomy, Challenge, and Application. arXiv preprint arXiv:2211.12875 (2022).
+\bibitem{ref44} Yue Liu, Xihong Yang, Sihang Zhou, and Xinwang Liu. 2023. Simple contrastive graph clustering. IEEE Transactions on Neural Networks and Learning Systems (2023).
+\bibitem{ref45} Yue Liu, Xihong Yang, Sihang Zhou, Xinwang Liu, Zhen Wang, Ke Liang, Wenxuan Tu, Liang Li, Jingcan Duan, and Cancan Chen. 2023. Hard Sample Aware Network for Contrastive Deep Graph Clustering. In Proc. of AAAI.
+\bibitem{ref46} Yujie Mo, Liang Peng, Jie Xu, Xiaoshuang Shi, and Xiaofeng Zhu. 2022. Simple Unsupervised Graph Representation Learning. In Proceedings of the AAAI Conference on Artificial Intelligence (AAAI). 7797--7805.
+\bibitem{ref47} Andrew Y Ng, Michael I Jordan, and Yair Weiss. 2002. On spectral clustering: Analysis and an algorithm. In Advances in neural information processing systems. 849--856.
+\bibitem{ref48} Feiping Nie, Guohao Cai, Jing Li, and Xuelong Li. 2017. Auto-weighted multi-view learning for image clustering and semi-supervised classification. IEEE Transactions on Image Processing (2017).
+\bibitem{ref49} Feiping Nie, Jing Li, Xuelong Li, et al. 2016. Parameter-free auto-weighted multiple graph learning: a framework for multiview clustering and semi-supervised classification. In IJCAI. 1881--1887.
+\bibitem{ref50} Feiping Nie, Lai Tian, and Xuelong Li. 2018. Multiview clustering via adaptively weighted procrustes. In Proceedings of the 24th ACM SIGKDD international conference on knowledge discovery \& data mining. 2022--2030.
+\bibitem{ref51} Xi Peng, Zhenyu Huang, Jiancheng Lv, Hongyuan Zhu, and Joey Tianyi Zhou. 2019. COMIC: Multi-view clustering without parameter selection. In Proc. of ICML.
+\bibitem{ref52} Qianyao Qiang, Bin Zhang, Fei Wang, and Feiping Nie. 2021. Fast multi-view discrete clustering with anchor graphs. In Proceedings of the AAAI Conference on Artificial Intelligence, Vol. 35. 9360--9367.
+\bibitem{ref53} Yazhou Ren, Kangrong Hu, Xinyi Dai, Lili Pan, Steven C H Hoi, and Zenglin Xu. 2019. Semi-supervised deep embedded clustering. Neurocomputing 325 (2019), 121--130.
+\bibitem{ref54} Zhenwen Ren, Simon X Yang, Quansen Sun, and Tao Wang. 2020. Consensus affinity graph learning for multiple kernel clustering. IEEE Transactions on Cybernetics 51, 6 (2020), 3273--3284.
+\bibitem{ref55} Weixiang Shao, Lifang He, and S Yu Philip. 2015. Multiple incomplete views clustering via weighted nonnegative matrix factorization with $\ell_{2,1}$ regularization. In Joint European conference on machine learning and knowledge discovery in databases.
+\bibitem{ref56} Xinhang Wan, Jiyuan Liu, Weixuan Liang, Xinwang Liu, Yi Wen, and En Zhu. 2022. Continual Multi-View Clustering. In Proceedings of the 30th ACM International Conference on Multimedia (Lisboa, Portugal) (MM '22). Association for Computing Machinery, New York, NY, USA, 3676--3684. \url{https://doi.org/10.1145/3503161.3547864}
+\bibitem{ref57} Xinhang Wan, Jiyuan Liu, Xinwang Liu, Siwei Wang, Yi Wen, Tianjiao Wan, Li Shen, and En Zhu. 2023. One-step Multi-view Clustering with Diverse Representation. arXiv:2306.05437 [cs.LG].
+\bibitem{ref58} Xinhang Wan, Xinwang Liu, Jiyuan Liu, Siwei Wang, Yi Wen, Weixuan Liang, En Zhu, Zhe Liu, and Lu Zhou. 2023. Auto-weighted Multi-view Clustering for Large-scale Data. arXiv:2303.01983 [cs.LG].
+\bibitem{ref59} Xinhang Wan, Bin Xiao, Xinwang Liu, Jiyuan Liu, Weixuan Liang, and En Zhu. 2023. Fast Continual Multi-View Clustering with Incomplete Views. arXiv:2306.02389 [cs.LG].
+\bibitem{ref60} Chang-Dong Wang, Man-Sheng Chen, Ling Huang, Jian-Huang Lai, and S Yu Philip. 2020. Smoothness regularized multiview subspace clustering with kernel learning. IEEE Transactions on Neural Networks and Learning Systems (2020).
+\bibitem{ref61} Hao Wang, Yan Yang, and Bing Liu. 2019. GMC: Graph-based multi-view clustering. IEEE Transactions on Knowledge and Data Engineering (2019).
+\bibitem{ref62} Hao Wang, Linlin Zong, Bing Liu, Yan Yang, and Wei Zhou. 2019. Spectral perturbation meets incomplete multi-view data. arXiv preprint arXiv:1906.00098 (2019).
+\bibitem{ref63} Qianqian Wang, Zhengming Ding, Zhiqiang Tao, Quanxue Gao, and Yun Fu. 2018. Partial multi-view clustering via consistent GAN. In Proc. of ICDM.
+\bibitem{ref64} Qianqian Wang, Huanhuan Lian, Gan Sun, Quanxue Gao, and Licheng Jiao. 2020. ICMSC: Incomplete cross-modal subspace clustering. IEEE Transactions on Image Processing 30 (2020), 305--317.
+\bibitem{ref65} Siwei Wang, Xinwang Liu, Suyuan Liu, Jiaqi Jin, Wenxuan Tu, Xinzhong Zhu, and En Zhu. 2022. Align then Fusion: Generalized Large-scale Multi-view Clustering with Anchor Matching Correspondences. arXiv preprint arXiv:2205.15075 (2022).
+\bibitem{ref66} Siwei Wang, Xinwang Liu, En Zhu, Chang Tang, Jiyuan Liu, Jingtao Hu, Jingyuan Xia, and Jianping Yin. 2019. Multi-view Clustering via Late Fusion Alignment Maximization. In IJCAI. 3778--3784.
+\bibitem{ref67} Yang Wang. 2021. Survey on deep multi-modal data analytics: Collaboration, rivalry, and fusion. ACM Transactions on Multimedia Computing, Communications, and Applications (TOMM) 17, 1s (2021), 1--25.
+\bibitem{ref68} Jie Wen, Zhihao Wu, Zheng Zhang, Lunke Fei, Bob Zhang, and Yong Xu. 2021. Structural deep incomplete multi-view clustering network. In Proceedings of the 30th ACM International Conference on Information \& Knowledge Management. 3538--3542.
+\bibitem{ref69} Jie Wen, Zheng Zhang, Yong Xu, Bob Zhang, Lunke Fei, and Hong Liu. 2019. Unified embedding alignment with missing views inferring for incomplete multi-view clustering. In Proc. of AAAI.
+\bibitem{ref70} Jie Wen, Zheng Zhang, Yong Xu, Bob Zhang, Lunke Fei, and Guo-Sen Xie. 2020. CDIMC-net: Cognitive Deep Incomplete Multi-view Clustering Network. In Proc. of IJCAI.
+\bibitem{ref71} Jie Wen, Zheng Zhang, Zhao Zhang, Lunke Fei, and Meng Wang. 2020. Generalized incomplete multiview clustering with flexible locality structure diffusion. IEEE transactions on cybernetics (2020).
+\bibitem{ref72} Jie Xu, Chao Li, Liang Peng, Yazhou Ren, Xiaoshuang Shi, Heng Tao Shen, and Xiaofeng Zhu. 2023. Adaptive Feature Projection With Distribution Alignment for Deep Incomplete Multi-View Clustering. IEEE Transactions on Image Processing 32 (2023), 1354--1366.
+\bibitem{ref73} Jie Xu, Huayi Tang, Yazhou Ren, Liang Peng, Xiaofeng Zhu, and Lifang He. 2022. Multi-level feature learning for contrastive multi-view clustering. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition. 16051--16060.
+\bibitem{ref74} Mouxing Yang, Yunfan Li, Peng Hu, Jinfeng Bai, Jiancheng Lv, and Xi Peng. 2022. Robust multi-view clustering with incomplete information. IEEE Transactions on Pattern Analysis and Machine Intelligence 45, 1 (2022), 1055--1069.
+\bibitem{ref75} Mouxing Yang, Yunfan Li, Zhenyu Huang, Zitao Liu, Peng Hu, and Xi Peng. 2021. Partially view-aligned representation learning with noise-robust contrastive loss. In Proceedings of the IEEE/CVF conference on computer vision and pattern recognition. 1134--1143.
+\bibitem{ref76} Xihong Yang, Yue Liu, Sihang Zhou, Xinwang Liu, and En Zhu. 2022. Mixed Graph Contrastive Network for Semi-Supervised Node Classification. arXiv preprint arXiv:2206.02796 (2022).
+\bibitem{ref77} Xihong Yang, Yue Liu, Sihang Zhou, Siwei Wang, Xinwang Liu, and En Zhu. 2022. Contrastive Deep Graph Clustering with Learnable Augmentation. arXiv preprint arXiv:2212.03559 (2022).
+\bibitem{ref78} Xihong Yang, Yue Liu, Sihang Zhou, Siwei Wang, Wenxuan Tu, Qun Zheng, Xinwang Liu, Liming Fang, and En Zhu. 2023. Cluster-guided Contrastive Graph Clustering Network. arXiv preprint arXiv:2301.01098 (2023).
+\bibitem{ref79} Kun Zhan, Feiping Nie, Jing Wang, and Yi Yang. 2018. Multiview consensus graph clustering. IEEE Transactions on Image Processing (2018).
+\bibitem{ref80} Kun Zhan, Changqing Zhang, Junpeng Guan, and Junsheng Wang. 2017. Graph learning for multiview clustering. IEEE transactions on cybernetics 48, 10 (2017), 2887--2895.
+\bibitem{ref81} Changqing Zhang, Qinghua Hu, Huazhu Fu, Pengfei Zhu, and Xiaochun Cao. 2017. Latent multi-view subspace clustering. In Proc. of CVPR.
+\bibitem{ref82} Junpu Zhang, Liang Li, Siwei Wang, Jiyuan Liu, Yue Liu, Xinwang Liu, and En Zhu. 2022. Multiple Kernel Clustering with Dual Noise Minimization. In Proceedings of the 30th ACM International Conference on Multimedia (Lisboa, Portugal) (MM '22). Association for Computing Machinery, New York, NY, USA, 3440--3450. \url{https://doi.org/10.1145/3503161.3548334}
+\bibitem{ref83} Handong Zhao, Zhengming Ding, and Yun Fu. 2017. Multi-view clustering via deep matrix factorization. In Proc. of AAAI.
+\bibitem{ref84} Handong Zhao, Hongfu Liu, and Yun Fu. 2016. Incomplete multi-modal visual data grouping. In Proc. of IJCAI.
+\bibitem{ref85} Yu Zhao, Xiangrui Cai, Yike Wu, Haiwei Zhang, Ying Zhang, Guoqing Zhao, and Ning Jiang. 2022. MOSE: Modality Split and Ensemble for Multimodal Knowledge Graph Completion. arXiv preprint arXiv:2210.08821 (2022).
+\bibitem{ref86} Pengfei Zhu, Binyuan Hui, Changqing Zhang, Dawei Du, Longyin Wen, and Qinghua Hu. 2019. Multi-view deep subspace clustering networks. arXiv preprint arXiv:1908.01978 (2019).
+\end{thebibliography}
+
+\end{document}

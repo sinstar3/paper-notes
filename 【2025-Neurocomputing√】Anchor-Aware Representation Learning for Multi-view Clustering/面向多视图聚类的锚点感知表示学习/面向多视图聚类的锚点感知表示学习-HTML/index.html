@@ -1,0 +1,529 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>面向多视图聚类的锚点感知表示学习</title>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="katex/katex.min.css">
+<style>
+.content{min-width:0;overflow-wrap:anywhere}
+.content img{max-width:100%;height:auto}
+.content .table-scroll{max-width:100%;overflow-x:auto}
+.content .katex-display{max-width:100%;overflow-x:auto;overflow-y:hidden;padding-bottom:.25em}
+.content h2{scroll-margin-top:54px}
+</style>
+<script defer src="katex/katex.min.js"></script>
+<script defer src="katex/contrib/auto-render.min.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  renderMathInElement(document.querySelector('main'), {
+    delimiters: [{left:'$$',right:'$$',display:true},{left:'\\(',right:'\\)',display:false}],
+    throwOnError: false
+  });
+  const button = document.getElementById('navtoggle');
+  const sidebar = document.getElementById('sidebar');
+  function setOpen(open) {
+    sidebar.classList.toggle('open',open);
+    button.setAttribute('aria-expanded',String(open));
+  }
+  button.addEventListener('click',()=>setOpen(!sidebar.classList.contains('open')));
+  sidebar.querySelectorAll('a').forEach(link=>link.addEventListener('click',()=>setOpen(false)));
+  document.addEventListener('keydown',event=>{if(event.key==='Escape')setOpen(false)});
+});
+</script>
+</head>
+<body>
+<button id="navtoggle" aria-controls="sidebar" aria-expanded="false">☰ 目录</button>
+<nav id="sidebar" aria-label="文章目录"><div class="brand">论文阅读笔记</div><ul><li><a href="#一-主要研究内容">一、主要研究内容</a></li><li><a href="#二-主要贡献">二、主要贡献</a></li><li><a href="#三-主要动机">三、主要动机</a></li><li><a href="#四-具体算法">四、具体算法</a></li><li><a href="#五-实验与结果分析">五、实验与结果分析</a></li><li><a href="#六-总结">六、总结</a></li><li><a href="#来源">来源</a></li></ul></nav>
+<main class="content"><h1>面向多视图聚类的锚点感知表示学习</h1>
+<h2 id="一-主要研究内容">一、主要研究内容</h2>
+<p>本文提出<strong>锚点感知表示学习（Anchor-Aware Representation Learning for Multi-view Clustering, AARLMC）</strong>：先为每个视图在原始特征空间学习一组互相正交的锚点，再在锚点空间做逐点自表示，用稀疏项刻画锚点间的重构噪声，并用张量核范数对多视图锚点表示施加低秩共识约束，最后由共识表示谱嵌入得到聚类结果 [1]。</p>
+<p><img src="images/fig1.png" alt="图 1 · 所提 AARLMC 的框架（译文 fig1）" /></p>
+<p><em>图 1 · 所提 AARLMC 的框架。左：增强锚点表示 \(A^vQ^vZ^v\)；下：逐锚点自表示与稀疏噪声 \(E^v\)；右：张量 \(\mathcal Z\) 经 t-SVD 得到共识表示并作 SVD/k-means。</em></p>
+<p>传统自表示多视图聚类在样本数 \(N\) 上做带 \(N\times N\) 相似度矩阵的优化，存储与求逆代价高。式(1) 是典型的样本级自表示目标：</p>
+<p>$$\min_{\boldsymbol{Z}^v,\boldsymbol{S}^v}\ \sum_{v=1}^{V}\|\boldsymbol{X}^v-\boldsymbol{X}^v\boldsymbol{S}^v\|_F^2+\lambda f(\boldsymbol{S}^v),\quad \mathrm{s.t.}\ \boldsymbol{S}^v\geq 0,\ \boldsymbol{S}^v\boldsymbol{1}=\boldsymbol{1}.
+
+\tag{1}
+
+$$</p>
+<p>其中 \(f(\cdot)\) 为正则项。锚点方法把表示从样本侧移到锚点侧，式(2) 是通用的锚点表示目标：</p>
+<p>$$\min_{\boldsymbol{A}^v,\boldsymbol{Z}^v}\ \sum_{v=1}^{V}\|\boldsymbol{X}^v-\boldsymbol{A}^v\boldsymbol{Z}^v\|_F^2+\lambda\sum_{v=1}^{V}g(\boldsymbol{Z}^v),\quad \mathrm{s.t.}\ \boldsymbol{A}^v\boldsymbol{A}^{v\mathrm{T}}=\boldsymbol{I},\ \boldsymbol{Z}^v\geq 0,\ \boldsymbol{Z}^{v\mathrm{T}}\boldsymbol{1}=\boldsymbol{1}.
+
+\tag{2}
+
+$$</p>
+<p>AARLMC 在式(2) 基础上进一步加入<strong>逐锚点自表示</strong>（式(4)–(6)）、<strong>稀疏噪声分离</strong>（式(8) 第四项）与<strong>张量低秩共识</strong>（式(8) 第二项），并用 ADMM 统一求解 [1]。</p>
+<h2 id="二-主要贡献">二、主要贡献</h2>
+<ol>
+<li>
+<p><strong>提出锚点空间中的逐点自表示机制</strong>：把原始锚点 \(A^v\) 通过正交变换 \(Q^v\) 变为增强锚点 \(A^vQ^v\)，使每个锚点由其余锚点线性重构（式(4)），并由正交性保证增强锚点仍为单位正交基（式(6)），从而同时刻画锚点内禀结构与多视图一致性。</p>
+</li>
+<li>
+<p><strong>显式噪声建模</strong>：引入 \(E^v\) 分离锚点自表示残差，用 \(\ell_{2,1}\) 范数约束其列稀疏（式(5)、式(8)），使异常/离群样本不污染共识表示。</p>
+</li>
+<li>
+<p><strong>张量低秩共识</strong>：把 \(V\) 个锚点表示 \(\boldsymbol Z^v\) 堆叠为张量 \(\mathcal Z\)，以 t-SVD 核范数 \(\|\mathcal Z\|_\circledast\) 编码跨视图高阶相关性（式(8)），避免逐视图两两对齐的二次开销。</p>
+</li>
+<li>
+<p><strong>统一 ADMM 求解与收敛性</strong>：给出九个闭式子问题的交替更新（式(12)–(40)），并证明迭代序列有界且任意极限点为式(12) 的 KKT 驻点（式(41)–(58)）。</p>
+</li>
+<li>
+<p><strong>实证验证</strong>：在 12 个数据集上相对 13 个基线取得有竞争力的结果，例如 Dermatology 上 ACC=92.73±0.01（次优 EOMSC-CA 为 89.94±0.00），YaleA 上 ACC=85.22±0.79（次优 LMVC-MFCG 为 72.12±0.00） [1]。</p>
+</li>
+</ol>
+<h2 id="三-主要动机">三、主要动机</h2>
+<p>局部线性嵌入（LLE）表明每个样本可由其邻域线性重构，式(3) 给出其标准形式：</p>
+<p>$$\min_{\boldsymbol{w}_{ij}}\ \sum_{i=1}^{N}\left\|\boldsymbol{x}_i-\sum_{j\in\mathcal{N}(i)}w_{ji}\boldsymbol{x}_j\right\|_2^2,\quad \mathrm{s.t.}\ \sum_{j=1}^{N}w_{ji}=1.
+
+\tag{3}
+
+$$</p>
+<p>AARLMC 把这一思想从<strong>样本</strong>迁移到<strong>锚点</strong>：设锚点 \(\boldsymbol a_i^v\) 可由其余锚点重构，式(4) 给出逐锚点自表示：</p>
+<p>$$\boldsymbol{a}_i^v\approx\sum_{j\neq i}^{N}q_{ji}^v\boldsymbol{a}_j^v.
+
+\tag{4}
+
+$$</p>
+<p>直接对增强锚点 \(A^vQ^v\) 做重构会失去正交性；作者通过联合约束 \(Q^{v\mathrm T}Q^v=I\) 与 \(A^{v\mathrm T}A^v=I\) 保持增强锚点的正交性（式(6)），并把重构误差写成 Frobenius 范数加 \(\ell_{2,1}\) 稀疏项，得到式(5)：</p>
+<p>$$\min_{\boldsymbol{Q}^v,\boldsymbol{E}^v}\ \gamma\sum_{v=1}^{V}\|\boldsymbol{A}^v-\boldsymbol{A}^v\boldsymbol{Q}^v-\boldsymbol{E}^v\|_F^2+\sum_{v=1}^{V}\|\boldsymbol{E}^v\|_{2,1},\quad \mathrm{s.t.}\ \boldsymbol{Q}^{v\mathrm{T}}\boldsymbol{Q}^v=\boldsymbol{I},\ \boldsymbol{Z}^v\geq 0,\ \boldsymbol{Z}^{v\mathrm{T}}\boldsymbol{1}=\boldsymbol{1}.
+
+\tag{5}
+
+$$</p>
+<p>$$(\boldsymbol{A}^v\boldsymbol{Q}^v)^{\mathrm{T}}(\boldsymbol{A}^v\boldsymbol{Q}^v)=\boldsymbol{Q}^{v\mathrm{T}}\boldsymbol{A}^{v\mathrm{T}}\boldsymbol{A}^v\boldsymbol{Q}^v=\boldsymbol{Q}^{v\mathrm{T}}\boldsymbol{Q}^v=\boldsymbol{I}.
+
+\tag{6}
+
+$$</p>
+<p>与直接在样本侧做 \(N\times N\) 自表示（式(1) 需求逆，复杂度 \(O(N^3)\)）相比，锚点侧优化的规模由 \(N\) 降为锚点数 \(m\)（\(m\ll N\)），这是本文效率提升的来源 [1]。</p>
+<h2 id="四-具体算法">四、具体算法</h2>
+<p><strong>输入</strong>：多视图数据 \(\{X^{(v)}\}_{v=1}^V\)、锚点数 \(m\)、参数 \(\alpha,\gamma\)。</p>
+<p><strong>输出</strong>：各视图锚点表示 \(\{\boldsymbol Z^v\}_{v=1}^V\)、共识表示 \(\boldsymbol S\)、聚类标签。</p>
+<blockquote>
+<p>原文疑点（照录，不作修正）：算法 1 的输入列表写为 \(\{X^{(v)}\},\alpha,\beta,m\)，但 \(\beta\) 在全文算法描述与定理中均未再次出现或定义；本文公式数值以 \(\alpha,\gamma\) 为准。</p>
+</blockquote>
+<h3 id="1-模型">1 模型</h3>
+<h4 id="1-1-核心符号">1.1 核心符号</h4>
+<p>| 符号 | 含义 |</p>
+<p>| --- | --- |</p>
+<p>| \(V,N,c\) | 视图数、样本数、簇数 |</p>
+<p>| \(d_v,m\) | 第 \(v\) 视图特征维数、锚点数（常取 \(m=r\cdot c\)） |</p>
+<p>| \(X^v\in\mathbb R^{N\times d_v}\) | 第 \(v\) 视图数据矩阵 |</p>
+<p>| \(A^v\in\mathbb R^{d_v\times m}\) | 第 \(v\) 视图锚点矩阵，列正交 |</p>
+<p>| \(Q^v\in\mathbb R^{m\times m}\) | 锚点自表示系数，约束 \(Q^{v\mathrm T}Q^v=I\) |</p>
+<p>| \(E^v\) | 锚点自表示噪声/离群项，列稀疏 |</p>
+<p>| \(Z^v\in\mathbb R^{m\times N}\) | 锚点表示，列随机（\(Z^v\ge0,\;{Z^v}^{\mathrm T}\boldsymbol 1=\boldsymbol 1\)） |</p>
+<p>| \(\mathcal Z=\Theta(Z^1,\ldots,Z^V)\) | 由各视图表示沿第三维堆叠的张量 |</p>
+<p>| \(\mathcal G,\mathcal Y,\mu\) | ADMM 辅助张量、乘子、罚参数 |</p>
+<p>| \(\omega_v\) | 第 \(v\) 视图权重，\(\sum_v\omega_v=1\) |</p>
+<p>| \(\alpha,\gamma\) | 张量核范数权重、锚点自表示重构权重 |</p>
+<p>| \(\|\cdot\|_\circledast\), \(\|\cdot\|_{2,1}\) | t-SVD 张量核范数、列稀疏 \(\ell_{2,1}\) 范数 |</p>
+<h4 id="1-2-按论文机制命名">1.2 按论文机制命名</h4>
+<p><strong>（a）增强锚点表示下的自表示模型。</strong> 在逐锚点自表示与正交约束下，作者先给出不含共识项的中间目标（式(7)）：</p>
+<p>$$\min_{\boldsymbol{A}^v,\boldsymbol{Q}^v,\boldsymbol{Z}^v,\boldsymbol{E}^v}\ \sum_{v=1}^{V}\|\boldsymbol{X}^v-\boldsymbol{A}^v\boldsymbol{Q}^v\boldsymbol{Z}^v\|_F^2+\gamma\sum_{v=1}^{V}\|\boldsymbol{A}^v-\boldsymbol{A}^v\boldsymbol{Q}^v-\boldsymbol{E}^v\|_F^2+\sum_{v=1}^{V}\|\boldsymbol{E}^v\|_{2,1}, \quad \mathrm{s.t.}\ \boldsymbol{A}^{v\mathrm{T}}\boldsymbol{A}^v=\boldsymbol{I},\ \boldsymbol{Q}^{v\mathrm{T}}\boldsymbol{Q}^v=\boldsymbol{I},\ \boldsymbol{Z}^v\geq 0,\ \boldsymbol{Z}^{v\mathrm{T}}\boldsymbol{1}=\boldsymbol{1}.
+
+\tag{7}
+
+$$</p>
+<p><strong>（b）完整 AARLMC 目标。</strong> 加入视图权重 \(\omega_v^2\)、张量核范数共识项 \(\alpha\|\mathcal Z\|_\circledast\) 与稀疏噪声项，得到式(8)：</p>
+<p>$$\min_{\omega^v,\boldsymbol{A}^v,\boldsymbol{Q}^v,\boldsymbol{Z}^v,\boldsymbol{E}^v}\ \sum_{v=1}^{V}\omega_v^2\|\boldsymbol{X}^v-\boldsymbol{A}^v\boldsymbol{Q}^v\boldsymbol{Z}^v\|_F^2+\alpha\|\mathcal{Z}\|_\circledast+\gamma\sum_{v=1}^{V}\|\boldsymbol{A}^v-\boldsymbol{A}^v\boldsymbol{Q}^v-\boldsymbol{E}^v\|_F^2+\sum_{v=1}^{V}\|\boldsymbol{E}^v\|_{2,1}, \quad \mathrm{s.t.}\ \boldsymbol{A}^{v\mathrm{T}}\boldsymbol{A}^v=\boldsymbol{I},\ \boldsymbol{Q}^{v\mathrm{T}}\boldsymbol{Q}^v=\boldsymbol{I},\ \boldsymbol{Z}^v\geq 0,\ \boldsymbol{Z}^{v\mathrm{T}}\boldsymbol{1}=\boldsymbol{1},\ \mathcal{Z}=\Theta(\boldsymbol{Z}^1,\boldsymbol{Z}^2,\ldots,\boldsymbol{Z}^V).
+
+\tag{8}
+
+$$</p>
+<p>对第一项展开取期望／最小化可得谱聚类视角的等价形式；式(8) 是后续所有子问题与收敛性分析的唯一目标。</p>
+<p><strong>（c）共识表示与谱嵌入。</strong> 设 \(Z^{\mathrm T}=U_Z\Lambda_ZV_Z^{\mathrm T}\) 为 SVD，作者证明共识相似度可取 \(\boldsymbol S=Z^{\mathrm T}Z\)，并由式(9)–(10) 得到其特征分解：</p>
+<p>$$\boldsymbol{S}=(\boldsymbol{Z}^{\mathrm{T}})(\boldsymbol{Z}^{\mathrm{T}})^{\mathrm{T}}=(\boldsymbol{U}_Z\boldsymbol{\Lambda}_Z\boldsymbol{V}_Z^{\mathrm{T}})(\boldsymbol{U}_Z\boldsymbol{\Lambda}_Z\boldsymbol{V}_Z^{\mathrm{T}})^{\mathrm{T}}=\boldsymbol{U}_Z\boldsymbol{\Lambda}_Z\boldsymbol{V}_Z^{\mathrm{T}}\boldsymbol{V}_Z\boldsymbol{\Lambda}_Z\boldsymbol{U}_Z^{\mathrm{T}}=\boldsymbol{U}_Z\boldsymbol{\Lambda}_Z^2\boldsymbol{U}_Z^{\mathrm{T}},
+
+\tag{9}
+
+$$</p>
+<p>$$\boldsymbol{S}=\boldsymbol{U}_Z\boldsymbol{\Lambda}_Z^2\boldsymbol{U}_Z^{\mathrm{T}}=\sum_{i=1}\lambda_i^2\boldsymbol{u}_i\boldsymbol{u}_i^{\mathrm{T}},
+
+\tag{10}
+
+$$</p>
+<p>取前 \(c\) 个特征向量构成谱嵌入 \(F\)（式(11)），再对 \(F\) 作 k-means 得最终标签：</p>
+<p>$$\boldsymbol{F}=[\boldsymbol{u}_1,\boldsymbol{u}_2,\ldots,\boldsymbol{u}_c]\in\mathbb{R}^{N\times c}.
+
+\tag{11}
+
+$$</p>
+<p>该推导规避了显式构造 \(N\times N\) 相似度矩阵，是锚点路线内存优势的关键 [1]。</p>
+<h3 id="2-求解步骤">2 求解步骤</h3>
+<p>对式(8) 引入辅助张量 \(\mathcal G\)、乘子 \(\mathcal Y\) 与罚参数 \(\mu\)，得到增广拉格朗日函数（式(12)）：</p>
+<p>$$\mathcal{L}(\omega^v,\boldsymbol{A}^v,\boldsymbol{Q}^v,\boldsymbol{Z}^v,\boldsymbol{E}^v,\mathcal{G},\mathcal{Y},\mu)=\min\ \sum_{v=1}^{V}\omega_v^2\|\boldsymbol{X}^v-\boldsymbol{A}^v\boldsymbol{Q}^v\boldsymbol{Z}^v\|_F^2+\alpha\|\mathcal{G}\|_\circledast+\gamma\sum_{v=1}^{V}\|\boldsymbol{A}^v-\boldsymbol{A}^v\boldsymbol{Q}^v-\boldsymbol{E}^v\|_F^2+\sum_{v=1}^{V}\|\boldsymbol{E}^v\|_{2,1}+\frac{\mu}{2}\|\mathcal{Z}-\mathcal{G}\|_F^2+\langle\mathcal{Z}-\mathcal{G},\mathcal{Y}\rangle,
+
+\tag{12}
+
+$$</p>
+<p>各变量按以下九步交替更新：</p>
+<p><strong>（1）\(\mathcal G\)-更新（t-SVD 收缩）。</strong> 解式(13)：</p>
+<p>$$\min_{\mathcal{G}}\ \alpha\|\mathcal{G}\|_\circledast+\frac{\mu}{2}\|\mathcal{G}-\mathcal{Q}\|_F^2,
+
+\tag{13}
+
+$$</p>
+<p>作者引用 Zhang et al. 的 t-SVD 核范数邻近算子结果（式(14)–(16)）：</p>
+<p>$$\min_{\mathcal{R}}\ \tau\|\mathcal{R}\|_\circledast+\frac{1}{2}\|\mathcal{R}-\mathcal{M}\|_F^2,
+
+\tag{14}
+
+$$</p>
+<p>$$\mathcal{R}^*=\mathcal{J}_{n_3\tau}(\mathcal{M})=\mathcal{U}\ast\mathcal{J}_{n_3\tau}(\mathcal{S})\ast\mathcal{V}^{\mathrm{T}},
+
+\tag{15}
+
+$$</p>
+<p>$$\mathcal{K}_f^{(j)}(i,i)=\left(1-\frac{n_3\tau}{\mathcal{S}_f^{(j)}(i,i)}\right)_+.
+
+\tag{16}
+
+$$</p>
+<p>代入 \(\mathcal Q=\mathcal Z+\mathcal Y/\mu\) 得式(17)–(18)：</p>
+<p>$$\mathcal{G}^*=\mathcal{U}_q\ast\mathcal{J}_{\frac{\alpha}{\mu}}(\mathcal{S}_q)\ast\mathcal{V}_q^{\mathrm{T}},
+
+\tag{17}
+
+$$</p>
+<p>$$\mathcal{K}_{qf}^{(j)}(i,i)=\left(1-\frac{\alpha/\mu}{\mathcal{S}_{qf}^{(j)}(i,i)}\right)_+.
+
+\tag{18}
+
+$$</p>
+<blockquote>
+<p>原文疑点（照录）：式(14)–(16) 所依赖的邻近算子引理在译文中标注为文献 [52]；式(21)–(22) 的正交 Procrustes 结果标注为文献 [53]，而参考文献表中第 53 条著录残缺，此处按译文照录，不作修正。</p>
+</blockquote>
+<p><strong>（2）\(A^v\)-更新（正交 Procrustes）。</strong> 把目标写成迹最大化（式(19)–(21)），闭式解由 SVD 给出（式(22)）：</p>
+<p>$$\max_{\boldsymbol{H}^{\mathrm{T}}\boldsymbol{H}=\boldsymbol{I}}\ \mathrm{tr}(\boldsymbol{H}^{\mathrm{T}}\boldsymbol{M}),
+
+\tag{19}
+
+$$</p>
+<p>$$\boldsymbol{H}^*=\boldsymbol{U}\boldsymbol{V}^{\mathrm{T}},
+
+\tag{20}
+
+$$</p>
+<p>$$\max_{\boldsymbol{A}^v,\ \boldsymbol{A}^{v\mathrm{T}}\boldsymbol{A}^v=\boldsymbol{I}}\ \mathrm{tr}\!\left[\boldsymbol{A}^{v\mathrm{T}}\left(\omega_v^2\boldsymbol{X}^v\boldsymbol{Z}^v\boldsymbol{Q}^{v\mathrm{T}}+\gamma\boldsymbol{E}^v(\boldsymbol{I}-\boldsymbol{Q}^v)^{\mathrm{T}}\right)\right].
+
+\tag{21}
+
+$$</p>
+<p>$$\boldsymbol{A}^{v*}=\boldsymbol{U}_A\boldsymbol{V}_A^{\mathrm{T}},
+
+\tag{22}
+
+$$</p>
+<p><strong>（3）\(Q^v\)-更新（正交约束迹最大化）。</strong> 类似地得到式(23)–(24)：</p>
+<p>$$\max_{\boldsymbol{Q}^v,\ \boldsymbol{Q}^{v\mathrm{T}}\boldsymbol{Q}^v=\boldsymbol{I}}\ \mathrm{tr}\!\left[\boldsymbol{Q}^{v\mathrm{T}}\left(\omega_v^2\boldsymbol{A}^{v\mathrm{T}}\boldsymbol{X}^v\boldsymbol{Z}^v+\gamma\boldsymbol{A}^{v\mathrm{T}}(\boldsymbol{A}^v-\boldsymbol{E}^v)\right)\right].
+
+\tag{23}
+
+$$</p>
+<p>$$\boldsymbol{Q}^{v*}=\boldsymbol{U}_Q^v\boldsymbol{V}_Q^{v\mathrm{T}},
+
+\tag{24}
+
+$$</p>
+<p><strong>（4）\(Z^v\)-更新（列随机投影）。</strong> 先解带单纯形约束的最小二乘（式(25)–(26)）：</p>
+<p>$$\min_{\boldsymbol{Z}^v}\ \omega_v^2\|\boldsymbol{X}^v-\boldsymbol{A}^v\boldsymbol{Q}^v\boldsymbol{Z}^v\|_F^2+\frac{\mu}{2}\left\|\boldsymbol{Z}^v-\boldsymbol{G}^v+\frac{\boldsymbol{Y}^v}{\mu}\right\|_F^2,\quad \mathrm{s.t.}\ \boldsymbol{Z}^v\geq 0,\ \boldsymbol{Z}^{v\mathrm{T}}\boldsymbol{1}=\boldsymbol{1}.
+
+\tag{25}
+
+$$</p>
+<p>$$\min_{\boldsymbol{Z}^v}\ \mathrm{tr}\!\left[\left(\omega_v^2+\frac{\mu}{2}\right)\boldsymbol{Z}^{v\mathrm{T}}\boldsymbol{Z}^v\right]-2\,\mathrm{tr}\!\left[\boldsymbol{Z}^{v\mathrm{T}}\left(\omega_v^2\boldsymbol{A}^{v\mathrm{T}}\boldsymbol{X}^v+\frac{\mu}{2}\boldsymbol{G}^v-\frac{\boldsymbol{Y}^v}{2}\right)\right],\quad \mathrm{s.t.}\ \boldsymbol{Z}^v\geq 0,\ \boldsymbol{Z}^{v\mathrm{T}}\boldsymbol{1}=\boldsymbol{1}.
+
+\tag{26}
+
+$$</p>
+<p>把每列写成式(27) 的投影子问题，用 KKT 条件（式(28)–(29)）得闭式解（式(30)）：</p>
+<p>$$\min_{\boldsymbol{z}_j^v}\ \frac{1}{2}\|\boldsymbol{z}_j^v-\boldsymbol{t}_j^v\|_F^2,\quad \mathrm{s.t.}\ \boldsymbol{z}_j^v\geq 0,\ \boldsymbol{z}_j^{v\mathrm{T}}\boldsymbol{1}=1,
+
+\tag{27}
+
+$$</p>
+<p>$$\mathcal{L}(\boldsymbol{z}_j^v,\rho_j^v,\boldsymbol{\delta}_j^v)=\frac{1}{2}\|\boldsymbol{z}_j^v-\boldsymbol{t}_j^v\|_F^2-\rho_j^v(\boldsymbol{z}_j^{v\mathrm{T}}\boldsymbol{1}-1)-\boldsymbol{\delta}_j^{v\mathrm{T}}\boldsymbol{z}_j^v.
+
+\tag{28}
+
+$$</p>
+<p>$$\begin{cases}\boldsymbol{z}_j^v-\boldsymbol{t}_j^v-\rho_j^v\boldsymbol{1}-\boldsymbol{\delta}_j^v=\boldsymbol{0},\\ \boldsymbol{\delta}_j^v\circ\boldsymbol{z}_j^v=\boldsymbol{0}.\end{cases}
+
+\tag{29}
+
+$$</p>
+<p>$$\boldsymbol{z}_j^{v*}=\max(\boldsymbol{t}_j^v+\rho_j^v\boldsymbol{1},\,\boldsymbol{0}),
+
+\tag{30}
+
+$$</p>
+<p><strong>（5）\(E^v\)-更新（\(\ell_{2,1}\) 收缩）。</strong> 令 \(\boldsymbol K^v=A^v-A^vQ^v\)，解式(31)：</p>
+<p>$$\min_{\boldsymbol{E}^v}\ \|\boldsymbol{E}^v\|_{2,1}+\gamma\|\boldsymbol{E}^v-(\boldsymbol{A}^v-\boldsymbol{A}^v\boldsymbol{Q}^v)\|_F^2.
+
+\tag{31}
+
+$$</p>
+<p>由文献 [54] 的 \(\ell_{2,1}\) 邻近算子（式(32)–(33)）得式(34)：</p>
+<p>$$\min_{\boldsymbol{E}}\ \tau\|\boldsymbol{E}\|_{2,1}+\frac{1}{2}\|\boldsymbol{E}-\boldsymbol{M}\|_F^2,
+
+\tag{32}
+
+$$</p>
+<p>$$[\boldsymbol{E}^*]_{:,j}=\begin{cases}\dfrac{\|\boldsymbol{M}_{:,j}\|_2-\tau}{\|\boldsymbol{M}_{:,j}\|_2}\,\boldsymbol{M}_{:,j}, &amp; \text{若 }\|\boldsymbol{M}_{:,j}\|_2&gt;\tau,\\[4pt] \boldsymbol{0}, &amp; \text{否则}.\end{cases}
+
+\tag{33}
+
+$$</p>
+<p>$$[\boldsymbol{E}^{v*}]_{:,j}=\begin{cases}\dfrac{\|\boldsymbol{K}_{:,j}^v\|_2-\frac{1}{2\gamma}}{\|\boldsymbol{K}_{:,j}^v\|_2}\,\boldsymbol{K}_{:,j}^v, &amp; \text{若 }\|\boldsymbol{K}_{:,j}^v\|_2&gt;\dfrac{1}{2\gamma},\\[4pt] \boldsymbol{0}, &amp; \text{否则},\end{cases}
+
+\tag{34}
+
+$$</p>
+<p><strong>（6）\(\omega\)-更新（逆重构误差归一化）。</strong> 先解式(35)–(36)：</p>
+<p>$$\min_{\omega^v}\ \sum_{v=1}^{V}\omega_v^2\|\boldsymbol{X}^v-\boldsymbol{A}^v\boldsymbol{Q}^v\boldsymbol{Z}^v\|_F^2.
+
+\tag{35}
+
+$$</p>
+<p>$$\min_{\omega^v}\ \sum_{v=1}^{V}\omega_v^2 h^v,\quad \mathrm{s.t.}\ \boldsymbol{\omega}^{\mathrm{T}}\boldsymbol{1}=1,\ \boldsymbol{\omega}\geq 0.
+
+\tag{36}
+
+$$</p>
+<p>闭式解为式(37)：</p>
+<p>$$\omega^{v*}=\frac{1/h^v}{\sum_{v=1}^{V}1/h^v}.
+
+\tag{37}
+
+$$</p>
+<p><strong>（7）\(\mathcal Y\)-更新与（8）\(\mu\)-更新。</strong> 分别为式(38)、式(39)：</p>
+<p>$$\mathcal{Y}^*=\mathcal{Y}+\mu(\mathcal{Z}-\mathcal{G}).
+
+\tag{38}
+
+$$</p>
+<p>$$\mu^*=\max(\mu_{\max},\eta\mu).
+
+\tag{39}
+
+$$</p>
+<p><strong>（9）停止准则。</strong> 当式(40) 满足时终止（\(\xi\) 为阈值）：</p>
+<p>$$\|\boldsymbol{Z}^v-\boldsymbol{G}^v\|_\infty&lt;\xi,
+
+\tag{40}
+
+$$</p>
+<p><strong>复杂度。</strong> 表 3 给出各子问题的时间与空间复杂度；总体为 \(O(VN\log N+Vd^2m+Vm^2N+V^2dmN)\)，当 \(N\) 为主要增长量时近似 \(O(N)\)，而样本级自表示为 \(O(N^3)\) [1]。</p>
+<p><img src="images/orig-table-3-complexity.png" alt="表 3 · 各子问题的时间与空间复杂度" /></p>
+<p><em>表 3 · 各子问题的时间复杂度与空间复杂度，\(d\) 为多视图数据的最大特征数。</em></p>
+<p><strong>收敛性分析。</strong> 作者证明两点性质：（i）迭代序列 \(\{\mathcal Y_t\}\) 有界；（ii）极限点满足式(12) 的 KKT 驻点条件。由 \(\mathcal G\)-最优性条件（式(41)）与 t-SVD 导数界（式(42)–(45)）可得乘子有界：</p>
+<p>$$\frac{\partial\|\mathcal{G}_{t+1}\|_\circledast}{\partial\mathcal{G}_{t+1}}+\mu_t\!\left(\mathcal{G}_{t+1}-\mathcal{Z}_{t+1}-\frac{\mathcal{Y}_t}{\mu_t}\right)=\boldsymbol{0}.
+
+\tag{41}
+
+$$</p>
+<p>$$\frac{\partial\|\mathcal{G}_f^{(k)}\|_*}{\partial\mathcal{G}_f^{(k)}}=\boldsymbol{U}_f^{(k)}\boldsymbol{V}_f^{(k)\mathrm{T}},
+
+\tag{42}
+
+$$</p>
+<p>$$\left\|\frac{\partial\|\mathcal{G}_f^{(k)}\|_*}{\partial\mathcal{G}_f^{(k)}}\right\|_F=\left\|\boldsymbol{U}_f^{(k)}\boldsymbol{V}_f^{(k)\mathrm{T}}\right\|_F\leq\|\boldsymbol{U}_f^{(k)}\|_F\|\boldsymbol{V}_f^{(k)\mathrm{T}}\|_F=m.
+
+\tag{43}
+
+$$</p>
+<p>$$\left\|\frac{\partial\|\mathcal{G}_{t+1}\|_\circledast}{\partial\mathcal{G}_{t+1}}\right\|_F\leq\sum_{k}\left\|\frac{\partial\|(\mathcal{G}_{f,t+1}^{(k)})_+\|}{\partial(\mathcal{G}_{f,t+1}^{(k)})}\right\|_F\cdot\left\|\frac{\partial(\mathcal{G}_{f,t+1}^{(k)})_+}{\partial\mathcal{G}_{t+1}}\right\|_F=\|\widehat{\boldsymbol{Y}}_V\|_F\,m\sum_{k}\left\|\frac{\partial(\mathcal{G}_{f,t+1}^{(k)})_+}{\partial(\mathcal{G}_{f,t+1}^{(k)})}\right\|_F,
+
+\tag{44}
+
+$$</p>
+<p>$$\mathcal{Y}_{t+1}=\alpha\,\frac{\partial\|\mathcal{G}_{t+1}\|_\circledast}{\partial\mathcal{G}_{t+1}}.
+
+\tag{45}
+
+$$</p>
+<p>再由式(46)–(49) 说明拉格朗日值在 \(\mu\) 递增时的单调性：</p>
+<p>$$\begin{aligned}
+
+
+
+&amp;\mathcal{L}(\boldsymbol{A}_{t+1}^v,\boldsymbol{Q}_{t+1}^v,\boldsymbol{Z}_{t+1}^v,\boldsymbol{E}_{t+1}^v,\mathcal{G}_{t+1},\mathcal{Y}_{t+1},\mu_{t+1})\\
+
+&amp;=\mathcal{L}(\boldsymbol{A}_t^v,\boldsymbol{Q}_{t+1}^v,\boldsymbol{Z}_{t+1}^v,\boldsymbol{E}_{t+1}^v,\mathcal{G}_{t+1},\mathcal{Y}_t,\mu_t)\\
+
+&amp;\quad+\frac{\mu_{t+1}+\mu_t}{2}\left\|\mathcal{Z}_{t+1}-\mathcal{G}_{t+1}+\frac{\mathcal{Y}_{t+1}}{\mu_{t+1}}\right\|^2-\frac{\mu_t}{2}\left\|\mathcal{Z}_{t+1}-\mathcal{G}_{t+1}+\frac{\mathcal{Y}_t}{\mu_t}\right\|^2\\
+
+&amp;=\mathcal{L}(\cdots)+\frac{\mu_{t+1}+\mu_t}{2\mu_t^2}\|\mathcal{Y}_{t+1}-\mathcal{Y}_t\|^2+\frac{1}{2\mu_{t+1}}\|\mathcal{Y}_{t+1}\|^2-\frac{1}{2\mu_t}\|\mathcal{Y}_t\|^2.
+
+
+
+\end{aligned}
+
+\tag{46}
+
+$$</p>
+<p>$$\mathcal{L}(\boldsymbol{A}_{t+1}^v,\boldsymbol{Q}_{t+1}^v,\boldsymbol{Z}_{t+1}^v,\boldsymbol{E}_{t+1}^v,\mathcal{G}_{t+1},\mathcal{Y}_{t+1},\mu_t)\leq\mathcal{L}(\boldsymbol{A}_t^v,\boldsymbol{Q}_{t+1}^v,\boldsymbol{Z}_{t+1}^v,\boldsymbol{E}_{t+1}^v,\mathcal{G}_{t+1},\mathcal{Y}_t,\mu_t).
+
+\tag{47}
+
+$$</p>
+<p>$$\mathcal{L}(\boldsymbol{A}_{t+1}^v,\boldsymbol{Q}_{t+1}^v,\boldsymbol{Z}_{t+1}^v,\boldsymbol{E}_{t+1}^v,\mathcal{G}_{t+1},\mathcal{Y}_{t+1},\mu_{t+1})\leq\mathcal{L}(\boldsymbol{A}_t^v,\boldsymbol{Q}_{t+1}^v,\boldsymbol{Z}_{t+1}^v,\boldsymbol{E}_{t+1}^v,\mathcal{G}_{t+1},\mathcal{Y}_t,\mu_t)+\frac{\mu_{t+1}+\mu_t}{2\mu_t^2}\|\mathcal{Y}_{t+1}-\mathcal{Y}_t\|^2+\frac{1}{2\mu_{t+1}}\|\mathcal{Y}_{t+1}\|^2-\frac{1}{2\mu_t}\|\mathcal{Y}_t\|^2.
+
+\tag{48}
+
+$$</p>
+<p>$$\begin{aligned}
+
+
+
+&amp;\mathcal{L}(\boldsymbol{A}_{t+1},\boldsymbol{Q}_{t+1},\boldsymbol{Z}_{t+1},\boldsymbol{E}_{t+1},\mathcal{G}_{t+1},\mathcal{Y}_{t+1},\mu_{t+1})\\
+
+&amp;\leq\mathcal{L}(\boldsymbol{A}_0,\boldsymbol{Q}_0,\boldsymbol{Z}_0,\boldsymbol{E}_0,\mathcal{G}_0,\mathcal{Y}_0,\mu_0)+\sum_{t=0}^{i}\frac{\mu_{t+1}+\mu_t}{2\mu_t^2}\|\mathcal{Y}_{t+1}-\mathcal{Y}_t\|^2-\frac{1}{2\mu_{t+1}}\|\mathcal{Y}_{t+1}\|^2-\frac{1}{2\mu_0}\|\mathcal{Y}_0\|^2.
+
+
+
+\end{aligned}
+
+\tag{49}
+
+$$</p>
+<p>写出完整拉格朗日值（式(50)），并取极限得到约束残差为零（式(51)）：</p>
+<p>$$\begin{aligned}
+
+
+
+&amp;\mathcal{L}(\boldsymbol{A}_{t+1}^v,\boldsymbol{Q}_{t+1}^v,\boldsymbol{Z}_{t+1}^v,\boldsymbol{E}_{t+1}^v,\mathcal{G}_{t+1},\mathcal{Y}_{t+1},\mu_{t+1})\\
+
+&amp;=\sum_{v=1}^{V}\omega_v^2\|\boldsymbol{X}^v-\boldsymbol{A}_{t+1}^v\boldsymbol{Q}_{t+1}^v\boldsymbol{Z}_{t+1}^v\|_F^2+\alpha\|\mathcal{G}_{t+1}\|_\circledast\\
+
+&amp;\quad+\gamma\sum_{v=1}^{V}\|\boldsymbol{A}_{t+1}^v-\boldsymbol{A}_{t+1}^v\boldsymbol{Q}_{t+1}^v-\boldsymbol{E}_{t+1}^v\|_F^2+\sum_{v=1}^{V}\|\boldsymbol{E}_{t+1}^v\|_{2,1}\\
+
+&amp;\quad+\frac{\mu_{t+1}}{2}\left\|\mathcal{Z}_{t+1}-\mathcal{G}_{t+1}+\frac{\mathcal{Y}_{t+1}}{\mu_{t+1}}\right\|_F^2.
+
+
+
+\end{aligned}
+
+\tag{50}
+
+$$</p>
+<p>$$\boldsymbol{Z}_*-\mathcal{G}_*=\lim_{t\to\infty}\boldsymbol{Z}_t-\mathcal{G}_t=\lim_{t\to\infty}\frac{\mathcal{Y}_{t+1}-\mathcal{Y}_t}{\mu_t}=\boldsymbol{0},
+
+\tag{51}
+
+$$</p>
+<p>最后依次证明 \(A,Q,Z,\mathcal G,\mathcal Y,E\) 各块在极限点满足一阶最优条件（式(52)–(58)），即极限点为 KKT 驻点：</p>
+<p>$$\frac{\partial\mathcal{L}(\boldsymbol{A}_{t+1}^v,\boldsymbol{Q}_{t+1}^v,\boldsymbol{Z}_{t+1}^v,\boldsymbol{E}_{t+1}^v,\mathcal{G}_{t+1},\mathcal{Y}_{t+1},\mu_t)}{\partial\boldsymbol{A}_{t+1}^v}=\boldsymbol{0}.
+
+\tag{52}
+
+$$</p>
+<p>$$\lim_{t\to\infty}\frac{\partial\mathcal{L}}{\partial\boldsymbol{A}_{t+1}^v}=\frac{\partial\!\left(\omega_v^2\|\boldsymbol{X}^v-\boldsymbol{A}_*^v\boldsymbol{Q}_*^v\boldsymbol{Z}_*^v\|_F^2+\gamma\|\boldsymbol{A}_*^v-\boldsymbol{A}_*^v\boldsymbol{Q}_*^v-\boldsymbol{E}_*^v\|\right)}{\partial\boldsymbol{A}_*^v}=\boldsymbol{0}.
+
+\tag{53}
+
+$$</p>
+<p>$$\lim_{t\to\infty}\frac{\partial\mathcal{L}}{\partial\boldsymbol{Q}_{t+1}^v}=\frac{\partial\!\left(\omega_v^2\|\boldsymbol{X}^v-\boldsymbol{A}_*^v\boldsymbol{Q}_*^v\boldsymbol{Z}_*^v\|_F^2+\gamma\|\boldsymbol{A}_*^v-\boldsymbol{A}_*^v\boldsymbol{Q}_*^v-\boldsymbol{E}_*^v\|\right)}{\partial\boldsymbol{Q}_*^v}=\boldsymbol{0}.
+
+\tag{54}
+
+$$</p>
+<p>$$\frac{\partial\mathcal{L}(\boldsymbol{A}_{t+1}^v,\boldsymbol{Q}_{t+1}^v,\boldsymbol{Z}_{t+1}^v,\boldsymbol{E}_{t+1}^v,\mathcal{G}_{t+1},\mathcal{Y}_{t+1},\mu_t)}{\partial\boldsymbol{Z}_{t+1}^v}=\boldsymbol{0}.
+
+\tag{55}
+
+$$</p>
+<p>$$\lim_{t\to\infty}\frac{\partial\mathcal{L}}{\partial\mathcal{G}_{t+1}}=\lim_{t\to\infty}\left\{\alpha\frac{\partial\|\mathcal{G}_{t+1}\|_\circledast}{\partial\mathcal{G}_{t+1}}-\mathcal{Y}_{t+1}\right\}=\alpha\frac{\partial\|\mathcal{G}_*\|_\circledast}{\partial\mathcal{G}_*}-\mathcal{Y}_*=\boldsymbol{0}.
+
+\tag{56}
+
+$$</p>
+<p>$$\lim_{t\to\infty}\frac{\partial\mathcal{L}}{\partial\boldsymbol{Z}_{t+1}^v}=\lim_{t\to\infty}\left\{\omega_v^2\frac{\partial\|\boldsymbol{X}^v-\boldsymbol{A}_{t+1}^{v*}\boldsymbol{Q}_{t+1}^v\boldsymbol{Z}_{t+1}^v\|_F^2}{\partial\boldsymbol{Z}_{t+1}^v}+\boldsymbol{Y}_{t+1}^v\right\}=\left\{\omega_v^2\frac{\partial\|\boldsymbol{X}^v-\boldsymbol{A}_*^v\boldsymbol{Q}_*^v\boldsymbol{Z}_*^v\|_F^2}{\partial\boldsymbol{Z}_*^v}+\boldsymbol{Y}_*^v\right\}=\boldsymbol{0}.
+
+\tag{57}
+
+$$</p>
+<p>$$\lim_{t\to\infty}\frac{\partial\mathcal{L}(\boldsymbol{A}_{t+1}^v,\boldsymbol{Q}_{t+1}^v,\boldsymbol{Z}_{t+1}^v,\boldsymbol{E}_{t+1}^v,\mathcal{G}_{t+1},\mathcal{Y}_{t+1},\mu_t)}{\partial\boldsymbol{E}_{t+1}^v}=\boldsymbol{0}.
+
+\tag{58}
+
+$$</p>
+<h2 id="五-实验与结果分析">五、实验与结果分析</h2>
+<h3 id="1-实验设置">1 实验设置</h3>
+<p>12 个数据集覆盖人脸、手写体、生物信息、遥感与物体识别：YaleA（165 样本/3 视图）、Yale（165/3）、Dermatology（358/2）、NGs（500/3）、Prokaryotic（551/3）、Wikipedia（693/2）、Pascal（900/2）、COIL20（1440/3）、100leaves（1600/4）、ALOI（10800/3）、Cifar10 与 Cifar100（各 50000/3） [1]。</p>
+<p><img src="images/orig-table-4-datasets.png" alt="表 4 · 数据集汇总" /></p>
+<p><em>表 4 · 数据集汇总（样本数、视图数、各视图特征维数）。</em></p>
+<p>对比 13 个基线：EMKMC、LKMSC、LMVC-MFCG、MVSC-HFD、LICGA、RAMCSF、UDBGL、3AMVC、EOMSC-CA、MVCC、MVCF、SEM、DDMvC；指标为 ACC、NMI、Purity、Fscore、Precision、ARI，10 次重复取均值±标准差，“–”表示未得到有效结果或耗时过长。源码用 MATLAB 2021b，深度方法用 Python 3.8 在 Apple M1 上运行 [1]。</p>
+<p>参数设置由网格搜索得到（\(\alpha\in[10,100]\)、\(\gamma\in\{1,3,5,10,13,15,17,20,50,100\}\)、\(m\in[1c,7c]\)），经验建议 \(30&lt;\alpha&lt;100\)、\(10&lt;\gamma&lt;50\)、\(m=4c\) [1]。</p>
+<p><img src="images/orig-table-5-params.png" alt="表 5 · 各数据集参数设置" /></p>
+<p><em>表 5 · 所提方法在所有数据集上的参数设置。</em></p>
+<blockquote>
+<p>原文疑点（照录）：Cifar100 的 \(\alpha=0.1\)，与其余数据集 20–90 的量级相差两个数量级；译文与表 5 均如此记录，未擅自修正，视为原文疑点。</p>
+</blockquote>
+<h3 id="2-性能对比">2 性能对比</h3>
+<p><strong>人脸与医学图像。</strong> 在 YaleA 上，AARLMC 的 ACC=85.22±0.79、NMI=88.61±0.44、ARI=78.85±0.83，次优 LMVC-MFCG 的 ACC=72.12±0.00；在 Yale 上 ACC=65.38±1.01，次优 MVCF 的 ACC=56.00±4.04 [1]。</p>
+<p><img src="images/orig-table-6-yalea-yale.png" alt="表 6 · YaleA 与 Yale 结果" /></p>
+<p><em>表 6 · YaleA 与 Yale 数据集上的聚类结果（均值±标准差，%）。</em></p>
+<p>在 Dermatology 上，AARLMC 的 ACC=92.73±0.01、NMI=88.01±0.02、Purity=92.73±0.01，次优 EOMSC-CA 的 ACC=89.94±0.00；在 NGs 上，AARLMC 的 ACC=85.47±0.02、NMI=65.95±0.08，而 SEM 的 ACC=91.90±0.10、NMI=78.68±0.35 更高，此处 AARLMC 并非最优 [1]。</p>
+<p><img src="images/orig-table-7-derm-ngs.png" alt="表 7 · Dermatology 与 NGs 结果" /></p>
+<p><em>表 7 · Dermatology 与 NGs 数据集上的聚类结果（均值±标准差，%）。</em></p>
+<p><strong>生物信息与文本。</strong> 在 Prokaryotic 上，AARLMC 的 ACC=67.33±0.00、NMI=35.18±0.00、ARI=34.18±0.00，次优 MVSC-HFD 的 ACC=61.16±0.00；在 Wikipedia 上，AARLMC 的 ACC=59.23±0.27、NMI=54.54±0.20、ARI=45.99±0.64，MVCC 的 ACC=59.74±0.42 略高，但 AARLMC 的 NMI 与 ARI 最高 [1]。</p>
+<p><img src="images/orig-table-8-prok-wiki.png" alt="表 8 · Prokaryotic 与 Wikipedia 结果" /></p>
+<p><em>表 8 · Prokaryotic 与 Wikipedia 数据集上的聚类结果（均值±标准差，%）。</em></p>
+<p><strong>遥感、物体与大规模数据。</strong> 在 Pascal 上，AARLMC 的 ACC=80.68±0.17、NMI=76.78±0.16，次优 DDMvC 的 ACC=77.89±0.00；在 COIL20 上，AARLMC 的 ACC=72.68±0.47、NMI=80.15±0.29 均为最高，次优 ACC 为 MVSC-HFD 的 62.71±0.00 [1]。</p>
+<p><img src="images/orig-table-9-pascal-coil20.png" alt="表 9 · Pascal 与 COIL20 结果" /></p>
+<p><em>表 9 · Pascal 与 COIL20 数据集上的聚类结果（均值±标准差，%）。</em></p>
+<p>在 100leaves 上，AARLMC 的 ACC=66.34±0.28、NMI=84.61±0.09，SEM 的 ACC=68.50±0.61 更高但 NMI 低于 AARLMC；在 ALOI 上，AARLMC 的 ACC=42.49±0.68，3AMVC 的 ACC=63.57±1.10 更高 [1]。</p>
+<p><img src="images/orig-table-10-100leaves-aloi.png" alt="表 10 · 100leaves 与 ALOI 结果" /></p>
+<p><em>表 10 · 100leaves 与 ALOI 数据集上的聚类结果（均值±标准差，%）。</em></p>
+<p>在 Cifar10 上，AARLMC 的 ACC=96.68±0.00，SEM 的 ACC=99.25±0.01 更高；在 Cifar100 上，AARLMC 的 ACC=95.80±0.46、NMI=98.99±0.16，SEM 的 ACC=99.97±0.01 更高 [1]。</p>
+<p><img src="images/orig-table-11-cifar.png" alt="表 11 · Cifar10 与 Cifar100 结果" /></p>
+<p><em>表 11 · Cifar10 与 Cifar100 数据集上的聚类结果（均值±标准差，%）。</em></p>
+<p><strong>综合秩与显著性。</strong> 雷达图显示 AARLMC 在多数数据集上位于前列；SRD 平均排名分析中 AARLMC 排名第一；t-SNE 可视化显示 Dermatology 上 AARLMC 的簇分离更清晰 [1]。</p>
+<p><img src="images/fig2.png" alt="图 2 · 聚类性能雷达图（译文 fig2）" /></p>
+<p><img src="images/fig3.png" alt="图 3 · 各方法 SRD 分析（译文 fig3）" /></p>
+<p><img src="images/fig4.png" alt="图 4 · Dermatology 上 t-SNE 可视化（译文 fig4）" /></p>
+<p><em>图 2 · 聚类性能雷达图；图 3 · 所有方法在各数据集上的 SRD 分析；图 4 · 各模型在 Dermatology 上的 t-SNE 可视化。</em></p>
+<p><strong>鲁棒性与应用。</strong> 在 10% 样本不耦合的 Yale 上 AARLMC 有竞争力但非最优；旋转扰动下表现较优；LUSC 数据集（337 样本，3 组学：基因表达 20531、甲基化 5000、miRNA 705）的亚型生存曲线 log-rank 检验 \(p&lt;0.05\) [1]。</p>
+<p><img src="images/fig5.png" alt="图 5 · 10% 不耦合 Yale 结果（译文 fig5）" /></p>
+<p><img src="images/fig7.png" alt="图 7 · 旋转后 Yale 结果（译文 fig7）" /></p>
+<p><img src="images/fig8.png" alt="图 8 · LUSC 亚型生存曲线（译文 fig8）" /></p>
+<p><em>图 5 · 10% 样本不耦合条件下 Yale 的实验结果；图 7 · 旋转后 Yale 的实验结果；图 8 · 所提模型在 LUSC 上识别的亚型的生存曲线。</em></p>
+<h3 id="3-组件消融">3 组件消融</h3>
+<p>表 12 给出两种变体与完整模型的对比：Variant-1 去除锚点自表示重构约束（\(\gamma=0\)），Variant-2 置 \(Q^v=I\)（去除增强锚点表示）。在 100leaves 上，Variant-1/Variant-2/AARLMC 的 ACC=39.98/39.83/66.34、NMI=65.91/65.70/84.61；在 Dermatology 上分别为 ACC=90.92/90.87/92.73、NMI=83.71/83.66/88.01；在 YaleA 上分别为 ACC=80.97/77.27/85.22、NMI=85.25/82.26/88.61。可见各组件均带来增益，其中逐锚点自表示与增强锚点表示贡献最大 [1]。</p>
+<p><img src="images/orig-table-12-ablation.png" alt="表 12 · 消融实验结果" /></p>
+<p><em>表 12 · 消融实验结果（%）。</em></p>
+<p>噪声密度实验（密度 \([0.02,0.7]\)）显示完整模型在各噪声水平均优于去噪项变体，验证 \(\ell_{2,1}\) 稀疏项的作用 [1]。</p>
+<p><img src="images/fig10.png" alt="图 10 · 不同离群噪声密度下 Yale 结果（译文 fig10）" /></p>
+<p><em>图 10 · 具有不同离群噪声密度的 Yale 数据集上的实验结果。</em></p>
+<h3 id="4-运行效率与收敛">4 运行效率与收敛</h3>
+<p>参数敏感性显示多数数据集对 \(\alpha,\gamma\) 不敏感，但 Dermatology/COIL20 在小 \(\alpha\) 下受损、NGs 在 \(m&lt;3c\) 时下降；运行时间处于中等水平；收敛曲线在震荡后下降并在约 30 次迭代后稳定 [1]。</p>
+<p><img src="images/fig11.png" alt="图 11 · \(\alpha,\gamma\) 参数敏感性（译文 fig11）" /></p>
+<p><img src="images/fig12.png" alt="图 12 · \(m\) 参数敏感性（译文 fig12）" /></p>
+<p><img src="images/fig13.png" alt="图 13 · 执行时间（译文 fig13）" /></p>
+<p><img src="images/fig14.png" alt="图 14 · 收敛结果（译文 fig14）" /></p>
+<p><em>图 11 · \(\alpha\) 与 \(\gamma\) 在所有数据集上的参数敏感性；图 12 · \(m\) 的敏感性；图 13 · 所有模型的执行时间；图 14 · 所提模型在各数据集上的收敛结果。</em></p>
+<h2 id="六-总结">六、总结</h2>
+<ol>
+<li>
+<p>AARLMC 把自表示从样本侧搬到锚点侧，用增强锚点 \(A^vQ^v\) 的逐点自表示、\(\ell_{2,1}\) 稀疏噪声与 t-SVD 低秩共识统一建模，规避了 \(O(N^3)\) 的样本级求逆。</p>
+</li>
+<li>
+<p>算法以 ADMM 给出九个闭式更新，并证明序列有界、极限点为 KKT 驻点，理论链条（式(41)–(58)）相对完整。</p>
+</li>
+<li>
+<p>12 个数据集上相对 13 个基线取得有竞争力的结果，消融实验支持各组件有效性；在 NGs、100leaves、ALOI、Cifar10/100 等数据集上部分指标未超过 SEM 等基线，作者未声称全面最优。</p>
+</li>
+<li>
+<p>原文疑点（算法 1 输入 \(\beta\) 未定义、参考文献 53 著录残缺、Cifar100 \(\alpha\) 量级异常、PDF 文本层公式乱码与强调格式不可完全恢复）均在 审阅记录 登记，笔记照录未改；译文由前序任务以渲染页逐字转写，公式以译文为准。</p>
+</li>
+</ol>
+<h2 id="来源">来源</h2>
+<p>[1] Haotian Zhang, Wei Guo, Ruiyin Liu, Qiang Yang, Xuefei Xiao, Jilin Li, Gang Lei, Gang Chen. Anchor-Aware Representation Learning for Multi-view Clustering[J]. Neurocomputing, 2025, 656: 131441. DOI: 10.1016/j.neucom.2025.131441.</p>
+
+</main>
+</body>
+</html>

@@ -1,0 +1,1000 @@
+% !TEX program = xelatex
+% 中文译文：基于插补锚图离散化的一步式不完整多视图聚类
+% 原文：One-step incomplete multi-view clustering via imputed anchor graph discretization
+% Knowledge-Based Systems 333 (2026) 114935, DOI: 10.1016/j.knosys.2025.114935
+% 仅翻译，不做解读笔记。使用 XeLaTeX 编译，保持双栏版式。
+\documentclass[UTF8,twocolumn]{ctexart}
+\usepackage[a4paper,margin=2.5cm]{geometry}
+\usepackage{amsmath,amssymb,amsfonts,amsthm,mathtools}
+\usepackage{graphicx}
+\usepackage{booktabs,array,multirow,tabularx}
+\usepackage{algorithm}
+\usepackage{algorithmicx}
+\usepackage{algpseudocode}
+\usepackage[normalem]{ulem}
+\usepackage{float}
+\usepackage{rotating}
+\usepackage[hidelinks]{hyperref}
+
+\graphicspath{{images/}}
+\newcolumntype{C}{>{\centering\arraybackslash}X}
+
+\newtheorem{definition}{定义}
+\newtheorem{theorem}{定理}
+\newtheorem{proposition}{命题}
+\newtheorem{corollary}{推论}
+\newtheorem{lemma}{引理}
+\newtheorem{assumption}{假设}
+\theoremstyle{remark}
+\newtheorem*{remark}{注}
+
+\title{基于插补锚图离散化的一步式不完整多视图聚类}
+\author{\fontsize{9pt}{11pt}\selectfont Jinghan Wu$^{\mathrm{a}}$, Rankun Chen$^{\mathrm{a}}$, Haoran Wang$^{\mathrm{b}}$, Xuetao Zhang$^{\mathrm{a}}$, Ben Yang$^{\mathrm{a},*}$, Badong Chen$^{\mathrm{a}}$}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+不完整多视图聚类（incomplete multi-view clustering, IMVC）旨在利用多个视图之间的互补信息，同时应对数据缺失所带来的固有挑战。对样本间关系进行建模可以缓解缺失数据的影响，但计算代价高昂。基于锚图的不完整多视图聚类方法通过用少量锚点而非全部样本来构建图，提供了一种更为高效的替代方案。然而，现有方法存在若干局限，影响了其有效性。第一，大多数方法仅利用观测视图中的可用数据来学习一个公共结构，从而忽略了隐藏在缺失样本中有价值但未被观测到的结构。第二，它们依赖独立的后处理步骤来获取标签，形成了多步骤流程，这不仅限制了模型学习潜在信息的能力，还引入了分离优化问题。为解决这些问题，我们提出基于插补锚图离散化的一步式不完整多视图聚类（One-step Incomplete Multi-view Clustering via Imputed Anchor Graph Discretization, OIMC-IAGD）。该方法引入了一种新颖的锚图插补机制，用于整合观测到的结构信息与推断出的结构信息；同时采用一步式框架，同步执行锚图插补与离散标签获取。在多个数据集上的综合实验表明，OIMC-IAGD 始终优于当前最先进的基线方法，在聚类有效性与计算效率之间取得了更优的平衡。本工作的演示代码公开于 \url{https://github.com/WuShisi/OIMC-IAGD-master}。
+\end{abstract}
+
+\noindent\textbf{关键词：}不完整多视图聚类；锚图离散化；一步式聚类；图插补。
+
+\section{引言}
+\label{sec:intro}
+
+多视图数据是指为同一潜在对象提供多种表示或视角的数据，例如从不同角度拍摄的图像、多种语言的文本，或各类生物测量数据。近年来，多视图数据因其能够提供更加丰富和多样的信息而受到广泛关注\cite{ref1,ref2}。通过利用不同视图之间互补且一致的信息，多视图学习在计算机视觉\cite{ref3,ref4}、生物信息学\cite{ref5,ref6}和数据挖掘\cite{ref7,ref8}等众多应用中展现出巨大潜力。在多视图学习的大框架下，多视图聚类（multi-view clustering, MVC）已成为一种重要的无监督技术，它能够在不需要标注监督的情况下揭示数据的潜在结构\cite{ref9}。
+
+传统的多视图聚类方法假设所有视图在数据实例上都是完全可用的。然而在实际应用中，数据收集常常因遮挡、传感器故障或资源限制而受阻，从而产生不完整视图\cite{ref10,ref11}。这类信息缺失对传统方法提出了挑战，因为它们缺乏处理视图级不完整性的有效机制，从而在理想化的全视图算法与真实场景之间造成了显著鸿沟。为缓解这一局限，人们提出了多种不完整多视图聚类方法。Li 等人\cite{ref12}通过将非负矩阵分解（non-negative matrix factorization, NMF）重新表述为不完整聚类问题，开创了该领域。在此基础上，后续许多不完整多视图聚类方法采用了矩阵分解（matrix factorization, MF）技术。例如，Shao 等人将不完整多视图聚类问题建模为联合非负矩阵分解问题，以学习共识潜在特征\cite{ref13}；Liu 等人扩展了多核 $k$ 均值方法以处理不完整多视图数据\cite{ref14}，并进一步通过后期融合策略提升了聚类性能\cite{ref15}。最近，为更好地捕捉视图间相关性，许多方法将张量技术引入不完整多视图聚类模型以提升有效性\cite{ref16,ref17}。尽管取得了进展，但矩阵分解驱动的不完整多视图聚类方法侧重于重构，往往难以显式地捕捉不完整视图的局部结构\cite{ref18}。
+
+为克服这些不足，近期研究转向将结构探索机制引入不完整多视图聚类框架，基于图的方法成为一个有前景的方向。例如，Wang 等人\cite{ref19}利用矩阵补全方法，将传统谱聚类框架改造为基于图的不完整多视图聚类方法。随后，Li 等人\cite{ref20}提出了面向不完整多视图聚类的图精炼方法，Zhu 等人\cite{ref21}提出了低秩自适应图补全方法。最近，张量与核方法等技术也被进一步应用于一些先进工作中\cite{ref11,ref22,ref23}，取得了更令人满意的结果。然而，这些方法将样本—样本关系置于核心位置，限制了其在实际大规模任务中的可扩展性。
+
+为解决基于图的不完整多视图聚类的可扩展性问题，人们采用了锚图\cite{ref24}。通过将样本—样本关系转化为样本—锚点关系，这类方法显著降低了图的规模以及整体计算复杂度。遵循面向完整数据的基于锚图方法的主流范式，基于锚图的不完整多视图聚类方法大致可分为两类。第一类试图在不完整数据的多个视图上直接学习一个共识锚图。例如，Wang 等人\cite{ref25}提出了一种基于自适应子空间的视图共享锚点学习方法，为构建共识锚图提供了更灵活的途径，此后成为基础性框架。与之呼应，Liu 等人\cite{ref26}更进一步强调了视图独立锚点的优势，使用各视图特有的锚点来构建共识图。尽管这一简洁而优雅的框架取得了进展\cite{ref27}，但直接学习共识图妨碍了对锚图的分别建模，可能导致隐藏结构信息的丢失，而这在不完整多视图数据中尤为关键\cite{ref28}。第二类方法显式地学习各视图特有的锚图，并通过额外的融合在谱嵌入空间中导出共识表示。例如，Guo 等人\cite{ref29}从不完整视图和共享锚点构建锚图，以截断方式融合，再施加谱聚类与离散化以获得最终结果。除此之外，Avaneesh Singh 等人\cite{ref30}引入任意视图组来学习更多样化的视图特有锚图，并解耦视图间的一致性与不一致性。此外，Shen 等人\cite{ref31}将视图特有锚图与熵近似正则化相融合，随后进行谱分析与离散化以获得最终结果。尽管这些方法部分捕捉了一些隐藏信息，但它们仍然仅从观测视图中存在的结构学习一个共享图，忽略了缺失样本中所包含的珍贵结构信息。此外，它们中的大多数将融合、谱分析与离散标签分配等步骤分离开来，这不仅限制了模型捕捉潜在信息的能力，还引入了与分离优化相关的问题。
+
+在本文中，我们提出基于插补锚图离散化的一步式不完整多视图聚类（One-step Incomplete Multi-view Clustering via Imputed Anchor Graph Discretization, OIMC-IAGD），以应对上述问题。具体而言，我们引入了一种锚图插补机制，它同时对锚点与可用样本之间观测到的结构进行插补，并推断缺失样本与锚点之间的结构。此外，我们不学习共识锚图，而是直接在潜在空间中学习所有视图一致的离散标签指示矩阵。通过这种方式，可以构建一个一步式模型，将锚图插补、谱分析与离散标签分配统一起来。在各类数据集上的广泛评估一致证实，我们的方法在有效性与效率上均表现出优越性。本文的主要贡献总结如下：
+
+\begin{itemize}
+  \item 引入了一种新颖的锚图插补机制，以探索更加多样且信息丰富的结构，涵盖观测到的关系与推断出的关系。
+  \item 提出了一种锚图离散化方法，使模型能够从数据中捕捉潜在信息，同时避免由分离优化引发的问题。
+  \item 在优化方面，我们提出了一种迭代算法，将模型分解为多个子问题，从而得到具有线性计算复杂度的解。
+  \item 在多个不同数据集上的大量实验证明了所提方法相对于现有基线方法的优越性，并给出了深入分析。
+\end{itemize}
+
+\section{背景知识}
+\label{sec:background}
+
+\subsection{带锚图的不完整多视图聚类}
+
+锚图是一种可扩展的策略，它利用一组代表性锚点与样本之间的关系来近似样本自身之间的关系。该方法通过缩小图的规模显著提升了效率，使基于图的聚类方法能够应用于大规模任务。在这里，我们将基于锚图的不完整多视图聚类方法分为两类。第一类旨在直接学习一个共识锚图，其最常用的框架总结如下\cite{ref25}：
+
+\begin{equation}
+\label{eq:c1}
+\begin{aligned}
+\min_{\mathbf{Z}}\quad & \|\bar{\mathbf{X}}_v\mathbf{P}_v-\mathbf{A}\mathbf{Z}\mathbf{P}_v\|_F^2+\Omega(\mathbf{Z}),\\
+\mathrm{s.t.}\quad & \mathbf{Z}_{:,i}^{\top}\mathbf{1}=1,\ \mathbf{Z}\geq 0,\ \mathbf{A}^{\top}\mathbf{A}=\mathbf{I}.
+\end{aligned}
+\end{equation}
+
+其中 $\bar{\mathbf{X}}_v\in\mathbb{R}^{d_v\times n_v}$ 表示第 $v$ 个视图的不完整数据，$d_v$ 与 $n_v$ 分别表示第 $v$ 个视图的维度和样本数；$\mathbf{A}_v\in\mathbb{R}^{d_v\times m}$ 为锚点矩阵，$\mathbf{P}_v$ 是用于重缩放的二值矩阵（详见 3.1 节），$\mathbf{Z}$ 是学习得到的共识锚图。基于该框架，许多研究致力于通过引入额外策略来提升 $\mathbf{Z}$ 的质量\cite{ref27,ref28}。第二类方法分别对各视图的锚图建模，并通过额外的融合步骤在谱嵌入空间中导出共识表示。具体而言，它们通过考虑多样性\cite{ref30}与锚点对齐\cite{ref28}等因素来建模这些锚图。在获得视图特有的锚图 $\mathbf{Z}_v$ 后，进行融合。随后，应用奇异值分解（spectral analysis, SVD）与 $k$ 均值（离散标签分配）等后处理步骤完成聚类。尽管这些方法有所进展，它们仍存在第 1 节中提到的问题。
+
+\subsection{锚图分解}
+
+锚图分解的提出旨在通过将谱聚类问题重新表述为矩阵分解问题，提升基于锚图的聚类方法的效率\cite{ref32,ref33}。给定锚图 $\mathbf{Z}\in\mathbb{R}^{m\times n}$，锚图分解可通过求解如下优化问题实现：
+
+\begin{equation}
+\label{eq:c2}
+\begin{aligned}
+\min_{\mathbf{H},\mathbf{U}}\quad & \|\mathbf{Z}-\mathbf{U}\mathbf{H}^{\top}\|_F^2,\\
+\mathrm{s.t.}\quad & \mathbf{H}^{\top}\mathbf{H}=\mathbf{I},\ \mathbf{U}\geq 0.
+\end{aligned}
+\end{equation}
+
+其中 $\mathbf{H}\in\mathbb{R}^{n\times c}$ 与 $\mathbf{U}\in\mathbb{R}^{m\times c}$ 为两个因子矩阵，$c$ 表示簇的数目。随后可通过对 $\mathbf{H}$ 离散化获得样本标签。通过这种方式，诸如奇异值分解（SVD）等复杂的谱分析得以简化，在保持相当有效性的同时进一步提升了效率\cite{ref34}。这一简洁而有效的框架为我们的动机提供了一条潜在的一步式解决途径，因为已有研究表明，在某些约束下矩阵分解等价于一步式离散聚类方法（如 $k$ 均值）\cite{ref35}。
+
+\section{方法}
+\label{sec:method}
+
+本节介绍所提方法的细节，其框架如图~\ref{fig:f1} 所示。
+
+\subsection{视图特有的不完整锚图构建}
+
+上一节概述了基于锚图的不完整多视图聚类的传统框架。基于该框架的许多方法通常利用观测样本或视图共享锚点来构建用于聚类的共识锚图。然而，这种基于共识的范式可能导致性能下降\cite{ref26,ref36}，尤其是在涉及视图间不平衡和多样缺失模式的复杂现实场景中。这些局限促使我们构建视图特有的锚图，从而更彻底地探索异质视图间的结构化信息。
+
+给定第 $v$ 个视图的不完整数据 $\bar{\mathbf{X}}_v\in\mathbb{R}^{d_v\times n_v}$，我们首先对 $\bar{\mathbf{X}}_v$ 执行 $k$ 均值聚类获得锚点 $\mathbf{A}_v\in\mathbb{R}^{d_v\times m}$。随后，可通过求解如下优化问题计算视图特有的锚图 $\bar{\mathbf{Z}}_v$：
+
+\begin{equation}
+\label{eq:c3}
+\resizebox{0.94\linewidth}{!}{ \(
+  \begin{aligned}
+  \min_{\bar{\mathbf{Z}}_v}\quad & \sum_{i=1}^{n_v}\sum_{j=1}^{m}\frac{1}{2}\left\|(\bar{\mathbf{X}}_v)_{\cdot i}-(\mathbf{A}_v)_{\cdot j}\right\|_2^2(\bar{\mathbf{Z}}_v)_{ji}+\eta(\bar{\mathbf{Z}}_v)_{ji}^2,\\
+  \mathrm{s.t.}\quad & (\bar{\mathbf{Z}}_v)_{\cdot i}^{\top}\mathbf{1}=1,\ (\bar{\mathbf{Z}}_v)_{\cdot i}\geq\mathbf{0}.
+  \end{aligned}
+\)}
+\end{equation}
+
+其中 $\eta$ 在学习目标中充当平衡参数。我们通过限制每个数据点只与其最近的 $l_v$ 个锚点相连，在 $\bar{\mathbf{Z}}_v$ 中施加稀疏性。这使得 $\bar{\mathbf{Z}}_v$ 的每行仅有 $l_v$ 个非零元素。给定该稀疏模式，$\eta$ 计算如下：
+
+\begin{equation}
+\label{eq:c4}
+\resizebox{0.94\linewidth}{!}{ \(
+  \eta=\frac{l_v}{2}\left\|(\bar{\mathbf{X}}_v)_{\cdot i}-(\mathbf{A}_v)_{\cdot l_v+1}\right\|_2^2-\frac{1}{2}\sum_{j=1}^{l_v}\left\|(\bar{\mathbf{X}}_v)_{\cdot i}-(\mathbf{A}_v)_{\cdot j}\right\|_2^2.
+\)}
+\end{equation}
+
+求解优化问题~(3) 后，得到 $\bar{\mathbf{Z}}_v\in\mathbb{R}^{m\times n_v}$：
+
+\begin{equation}
+\label{eq:c5}
+\resizebox{0.94\linewidth}{!}{ \(
+  (\bar{\mathbf{Z}}_v)_{ji}=\frac{\left\|(\bar{\mathbf{X}}_v)_{\cdot i}-(\mathbf{A}_v)_{\cdot l_v+1}\right\|_2^2-\left\|(\bar{\mathbf{X}}_v)_{\cdot i}-(\mathbf{A}_v)_{\cdot j}\right\|_2^2}
+  {\sum_{j^{*}=1}^{l_v}\left(\left\|(\bar{\mathbf{X}}_v)_{\cdot i}-(\mathbf{A}_v)_{\cdot l_v+1}\right\|_2^2-\left\|(\bar{\mathbf{X}}_v)_{\cdot i}-(\mathbf{A}_v)_{\cdot j^{*}}\right\|_2^2\right)}.
+\)}
+\end{equation}
+
+其中 $j^{*}$ 表示距离 $(\bar{\mathbf{X}}_v)_{i\cdot}$ 第 $i$ 个数据点最近的 $l_v$ 个锚点的索引。在获得这些视图特有的 $\{\bar{\mathbf{Z}}_v\}_{v=1}^{V}$ 后，我们能够更彻底地探索结构化信息。
+
+\subsection{融合观测结构与推断结构的锚图插补}
+
+本节旨在学习插补后的锚图 $\{\mathbf{Z}_v\}_{v=1}^{V}$，其中 $\mathbf{Z}_v\in\mathbb{R}^{m\times n}$，它同时捕捉观测到的结构与推断出的结构。具体而言，给定第 $v$ 个视图特有的插补锚图 $\mathbf{Z}_v$，我们将观测结构定义为在该视图可用样本中观测到的结构信息；相反，推断结构对应于缺失样本的潜在结构信息，它是从其他视图的结构信息中推断出来的。
+
+直观上，$\bar{\mathbf{Z}}_v$ 捕捉了第 $v$ 个视图观测数据中存在的结构。为确保 $\bar{\mathbf{Z}}_v$ 与 $\mathbf{Z}_v$ 在尺度上的一致性，我们首先用零插补 $\bar{\mathbf{Z}}_v$ 的缺失项，如下所示：
+
+\begin{equation}
+\label{eq:c6}
+\tilde{\mathbf{Z}}_v=\bar{\mathbf{Z}}_v\mathbf{P}_v.
+\end{equation}
+
+其中 $\mathbf{P}_v\in\{0,1\}^{n_v\times n}$ 是一个二值矩阵，用于指示每个样本的可用性，即：
+
+\begin{equation}
+\label{eq:c7}
+(\mathbf{P}_v)_{i,j}=
+\begin{cases}
+1, & \text{若 }(\mathbf{q}_v)_i=j,\\
+0, & \text{其他}.
+\end{cases}
+\end{equation}
+
+其中 $\mathbf{q}_v\in\mathbb{R}^{n_v\times 1}$ 是一个给定的指示向量，按顺序指定第 $v$ 个视图中观测样本的索引。进一步，令 $\mathbf{Y}_v\in\mathbb{R}^{m\times n}$ 表示第 $v$ 个视图的观测结构指示矩阵，它编码了与样本相关联的结构的存在性。具体而言，若第 $j$ 个样本缺失，则 $(\mathbf{Y}_v)_{:j}=\mathbf{0}$；若其存在，则 $(\mathbf{Y}_v)_{:j}=\mathbf{1}$。于是，观测结构可按如下方式插补进 $\mathbf{Z}_v$：
+
+\begin{equation}
+\label{eq:c8}
+\min_{\mathbf{Z}_v}\ \|\mathbf{Z}_v\odot\mathbf{Y}_v-\tilde{\mathbf{Z}}_v\odot\mathbf{Y}_v\|_F^2.
+\end{equation}
+
+其中 $\odot$ 表示逐元素乘积。
+
+仅依赖观测结构不足以完成不完整聚类。受文献\cite{ref37,ref38}启发，我们假设第 $v$ 个视图中缺失数据所对应的结构可以由其他视图推断得到。令 $\mathbf{E}\in\mathbb{R}^{V\times V}$ 为视图注意力矩阵，它量化了每个视图在推断跨视图缺失数据结构时的重要性。我们可以按如下方式将推断出的结构插补进 $\mathbf{Z}_v$：
+
+\begin{equation}
+\label{eq:c9}
+\begin{aligned}
+\min_{\mathbf{Z}_v,\mathbf{E}}\quad & \left\|\mathbf{Z}_v-\sum_{i}\mathbf{Z}_i\mathbf{E}_{i,v}\right\|_F^2,\\
+\mathrm{s.t.}\quad & \mathbf{1}^{\top}\mathbf{E}_{:,v}=1,\ \mathbf{E}_{v,v}=0,\ \mathbf{E}_{i,v}\geq 0.
+\end{aligned}
+\end{equation}
+
+注意，我们在式~(9) 中约束 $\mathbf{E}_{v,v}=0$，以防止某个视图依赖自身的观测结构来插补缺失项，从而迫使模型利用来自其他视图的互补信息。从理论上讲，在所有视图的 $\mathbf{Z}_v$ 都位于共享低维空间、且特别是每个 $\mathbf{Z}_v$ 都具有相似低秩近似的假设下，可以利用式~(9) 从其他视图精确重构某一视图，证明见文献\cite{ref38}。然而，在我们的工作中，所有 $\mathbf{Z}_v$ 都具有相似低秩近似的假设可能过于严格，因为不同视图可能具有不同的采样偏差或视图特有特征，从而导致其秩结构存在差异。尽管如此，所有 $\mathbf{Z}_v$ 共享一个公共潜在空间的假设仍然是合理且实用的。由于 $\{\mathbf{Z}_v\}_{v=1}^{V}$ 表示同一潜在对象的多个视图，自然可以期待存在一个共享的潜在结构，它捕捉这些对象的核心特征，同时允许每个视图保留一些视图特有的细微差异。即使低秩近似假设并未严格成立，在公共潜在空间中对齐各视图仍然能够捕捉不同视图之间的本质关联与依赖关系，从而实现有效的结构推断。结合式~(8) 与式~(9)，锚图插补模型可表述为：
+
+\begin{equation}
+\label{eq:c10}
+\resizebox{0.94\linewidth}{!}{ \(
+  \begin{aligned}
+  \min_{\mathbf{Z}_v,\mathbf{E}}\quad & \|\mathbf{Z}_v\odot\mathbf{Y}_v-\tilde{\mathbf{Z}}_v\odot\mathbf{Y}_v\|_F^2+\lambda\left\|\mathbf{Z}_v-\sum_{i}\mathbf{Z}_i\mathbf{E}_{i,v}\right\|_F^2,\\
+  \mathrm{s.t.}\quad & \mathbf{1}^{\top}\mathbf{E}_{:,v}=1,\ \mathbf{E}_{v,v}=0,\ \mathbf{E}_{i,v}\geq 0.
+  \end{aligned}
+\)}
+\end{equation}
+
+\subsection{一步式模型}
+
+在获得插补图之后，传统方法通常执行谱分析以学习连续表示，然后通过奇异值分解与 $k$ 均值等后处理步骤将其离散化为标签。这种分离的优化流程不可避免地会受到误差传播和各阶段不一致问题的困扰。具体而言，插补后的 $\mathbf{Z}_v$ 是独立于下游聚类目标进行优化的，这削弱了该图有效捕捉和利用潜在信息的能力。此外，谱分析产生的连续表示并不能保证对最终离散化步骤是最优的。因此，较早阶段引入的误差可能被放大，可能导致不稳定的聚类结果。
+
+最近，锚图分解（式~(2)）被采纳以部分缓解该问题，但离散标签仍未显式获得。为解决这一问题，我们首先提出通过将插补锚图重新表述为如下形式来直接将其离散化：
+
+\begin{equation}
+\label{eq:c11}
+\begin{aligned}
+\min_{\alpha_v,\mathbf{U}_v,\mathbf{H}}\quad & \sum_v\alpha_v\|\mathbf{Z}_v-\mathbf{U}_v\mathbf{H}^{\top}\|_F^2,\\
+\mathrm{s.t.}\quad & \mathbf{1}^{\top}\boldsymbol{\alpha}=1,\ \boldsymbol{\alpha}\geq 0,\ \mathbf{U}_v^{\top}\mathbf{U}_v=\mathbf{I},\ \mathbf{H}\in\mathbf{Ind}.
+\end{aligned}
+\end{equation}
+
+这一设计在理论上受到非负矩阵分解（NMF）、谱聚类与 $k$ 均值之间既定联系的启发。对 NMF 施加正交约束已被证明，在被分解矩阵是全样本图相似度矩阵的条件下，可使其解等价于谱聚类目标\cite{ref32,ref35}。基于这一洞见，我们在锚图 $\mathbf{Z}_v$ 上执行 NMF，同时施加 $\mathbf{U}_v^{\top}\mathbf{U}_v=\mathbf{I}$，从而在保持可扩展性的同时使表述与谱聚类对齐。随后，我们通过考虑 NMF 与 $k$ 均值之间的关系来进一步拓展这一视角。具体而言，NMF 可被解释为 $k$ 均值的一种松弛形式：标准 NMF 产生需要额外离散化步骤的连续表示，而 $k$ 均值则直接产生离散标签。为避免这一额外的离散化步骤，我们强制另一个因子矩阵 $\mathbf{H}$ 为离散标签指示矩阵。在该矩阵中，每一行对应一个样本，且每行中的成员关系由一个独热编码指示：属于第 $k$ 个簇的样本在第 $k$ 个位置取值为 1，其余为 0。这直接得到了离散的聚类结果，同时保留了 $k$ 均值的离散聚类特性。
+
+以式~(11) 为基础，我们可以将一步式模型表述为：
+
+\begin{equation}
+\label{eq:c12}
+\resizebox{0.94\linewidth}{!}{ \(
+  \begin{aligned}
+  \min_{\mathbf{Z}_v,\boldsymbol{\alpha},\mathbf{E},\mathbf{H},\mathbf{U}_v}\ 
+  & \sum_v\alpha_v\|\mathbf{Z}_v\odot\mathbf{Y}_v-\tilde{\mathbf{Z}}_v\odot\mathbf{Y}_v\|_F^2
+  +\lambda\sum_v\alpha_v\left\|\mathbf{Z}_v-\sum_i\mathbf{Z}_i\mathbf{E}_{i,v}\right\|_F^2\\
+  & +\beta\sum_v\alpha_v\|\mathbf{Z}_v-\mathbf{U}_v\mathbf{H}^{\top}\|_F^2
+  +\gamma\sum_v\alpha_v\ln(\alpha_v),\\
+  \mathrm{s.t.}\quad 
+  & \mathbf{Z}_v\geq 0,\ \mathbf{1}^{\top}\boldsymbol{\alpha}=1,\ \alpha_v\geq 0,\ \mathbf{H}\in\mathbf{Ind},\ \mathbf{U}_v^{\top}\mathbf{U}_v=\mathbf{I},\\
+  & \mathbf{1}^{\top}\mathbf{E}_{:,v}=1,\ \mathbf{E}_{v,v}=0,\ \mathbf{E}_{i,v}\geq 0.
+  \end{aligned}
+\)}
+\end{equation}
+
+其中 $\boldsymbol{\alpha}$ 表示各视图的权重向量，我们约束 $\mathbf{Z}_v\geq 0$ 以满足非负性要求。此外，引入正则化项 $\sum_v\alpha_v\ln(\alpha_v)$ 以鼓励权重分布更加均衡，防止任何单一视图主导学习过程\cite{ref39}。
+
+\begin{remark}
+正则化项 $\sum_v\alpha_v\ln(\alpha_v)$ 可以从多个角度加以解释。从信息论的角度\cite{ref40}，最小化 $\sum_v\alpha_v\ln(\alpha_v)$ 等价于最大化熵 $H(\alpha)=-\sum_v\alpha_v\ln(\alpha_v)$，后者刻画了分布的不确定性或多样性。从贝叶斯的角度来看，该项可视为对视图权重施加了一个狄利克雷对数先验\cite{ref41}：$p(\boldsymbol{\alpha})\propto\prod_v\alpha_v^{\theta-1}$，其中 $\theta>0$ 为浓度参数。取对数可得 $\ln p(\boldsymbol{\alpha})\propto(\theta-1)\sum_v\ln\alpha_v$，这与我们原有的项 $\sum_v\alpha_v\ln(\alpha_v)$ 在缩放意义下相似。众所周知，狄利克雷先验有助于促进均衡的权重。
+\end{remark}
+
+在式~(12) 中，四项协同作用，共同引导学习过程并决定最终结果。总之，第一项保留观测结构，第二项捕捉推断结构，这两项共同执行锚图插补。第三项引入图离散化，使锚图插补能够同时捕捉离散标签信息与潜在信息。此外，如前所述，第四项分配均衡的权重，有助于模型有效整合来自不同视图的信息。所有变量均被联合学习。通过构建这样一个一步式模型，我们缓解了由分离优化引发的问题。特别是，$\mathbf{Z}_v$ 的估计及其低维表示 $\mathbf{U}_v\mathbf{H}^{\top}$ 被紧密耦合。因此，插补过程直接受到与聚类一致的表示的引导，这防止了早期阶段的误差对后续步骤产生不成比例的影响。此外，通过强制 $\mathbf{H}\in\mathbf{Ind}$，我们使分解与离散簇结构对齐。这消除了连续 NMF 因子与离散 $k$ 均值步骤之间的不匹配，从而获得更稳定的优化图景。
+
+\section{优化}
+\label{sec:optimization}
+
+本节讨论式~(12) 的优化。由于式~(12) 涉及多个变量，可通过将其分解为若干子问题来求解。在保持其他变量固定的同时，依次优化每个变量。下面给出该过程的细节。
+
+\subsection{更新 $\mathbf{Z}_v$}
+
+在保持所有其他变量固定的情况下，式~(12) 关于 $\mathbf{Z}_v$ 可重写为：
+
+\begin{equation}
+\label{eq:c13}
+\resizebox{0.94\linewidth}{!}{ \(
+  \begin{aligned}
+  \min_{\mathbf{Z}_v\geq 0}\ 
+  & \sum_v\alpha_v\|\mathbf{Z}_v\odot\mathbf{Y}_v-\tilde{\mathbf{Z}}_v\odot\mathbf{Y}_v\|_F^2
+  +\lambda\sum_v\alpha_v\left\|\mathbf{Z}_v-\sum_i\mathbf{Z}_i\mathbf{E}_{i,v}\right\|_F^2\\
+  & +\beta\sum_v\alpha_v\|\mathbf{Z}_v-\mathbf{U}_v\mathbf{H}^{\top}\|_F^2.
+  \end{aligned}
+\)}
+\end{equation}
+
+注意，式~(13) 的第二项可表示为如下变换形式：
+
+\begin{equation}
+\label{eq:c14}
+\resizebox{0.94\linewidth}{!}{ \(
+  \begin{aligned}
+  & \sum_v\alpha_v\left\|\mathbf{Z}_v-\sum_i\mathbf{Z}_i\mathbf{E}_{i,v}\right\|_F^2\\
+  =\ & \sum_{i=1,i\neq v}^{V}\alpha_i\left\|\mathbf{Z}_v\mathbf{E}_{v,i}-\left(\mathbf{Z}_i-\sum_{j=1,j\neq v,j\neq i}^{V}\mathbf{Z}_j\mathbf{E}_{j,i}\right)\right\|_F^2
+  +\alpha_v\left\|\mathbf{Z}_v-\sum_i\mathbf{Z}_i\mathbf{E}_{i,v}\right\|_F^2.
+  \end{aligned}
+\)}
+\end{equation}
+
+令 $\mathbf{F}_i=\mathbf{Z}_i-\sum_{j=1,j\neq v,j\neq i}^{V}\mathbf{Z}_j\mathbf{E}_{j,i}$，$\mathbf{T}_v=\sum_i\mathbf{Z}_i\mathbf{E}_{i,v}$，则式~(13) 可简化为视图特有的子问题：
+
+\begin{equation}
+\label{eq:c15}
+\resizebox{0.94\linewidth}{!}{ \(
+  \begin{aligned}
+  \min_{\mathbf{Z}_v\geq 0}\ 
+  & \alpha_v\|(\mathbf{Z}_v-\tilde{\mathbf{Z}}_v)\odot\mathbf{Y}_v\|_F^2
+  +\beta\alpha_v\|\mathbf{Z}_v-\mathbf{U}_v\mathbf{H}^{\top}\|_F^2\\
+  & +\sum_{i=1,i\neq v}^{V}\alpha_i(\mathbf{E}_{v,i})^2\lambda\left\|\mathbf{Z}_v-\frac{\mathbf{F}_i}{\mathbf{E}_{v,i}}\right\|_F^2
+  +\lambda\alpha_v\|\mathbf{Z}_v-\mathbf{T}_v\|_F^2.
+  \end{aligned}
+\)}
+\end{equation}
+
+式~(15) 的拉格朗日函数关于 $\mathbf{Z}_v$ 的偏导为：
+
+\begin{equation}
+\label{eq:c16}
+\resizebox{0.94\linewidth}{!}{ \(
+  \begin{aligned}
+  \frac{\partial\mathcal{L}}{\partial\mathbf{Z}_v}
+  =\ & \alpha_v\left[\mathbf{Z}_v\odot\mathbf{Y}_v\odot\mathbf{Y}_v-\tilde{\mathbf{Z}}_v\odot\mathbf{Y}_v\odot\mathbf{Y}_v+\beta(\mathbf{Z}_v-2\mathbf{U}_v\mathbf{H}^{\top})\right]\\
+  & +\sum_{i=1,i\neq v}^{V}\alpha_i(\mathbf{E}_{v,i})^2\lambda\left(\mathbf{Z}_v-\frac{\mathbf{F}_i}{\mathbf{E}_{v,i}}\right)
+  +\lambda\alpha_v(\mathbf{Z}_v-\mathbf{T}_v)+\boldsymbol{\Omega}.
+  \end{aligned}
+\)}
+\end{equation}
+
+其中 $\boldsymbol{\Omega}$ 表示拉格朗日乘子。将式~(16) 置零并应用 Karush--Kuhn--Tucker（KKT）条件，我们得到：
+
+\begin{equation}
+\label{eq:c17}
+\resizebox{0.94\linewidth}{!}{ \(
+  (\mathbf{Z}_v)_{ij}\leftarrow(\mathbf{Z}_v)_{ij}\,
+  \frac{\left(\alpha_v\tilde{\mathbf{Z}}_v\odot\mathbf{Y}_v+2\beta\alpha_v\mathbf{U}_v\mathbf{H}^{\top}
+  +\sum_{i=1,i\neq v}^{V}\alpha_i(\mathbf{E}_{v,i})^2\lambda\dfrac{\mathbf{F}_i}{\mathbf{E}_{v,i}}
+  +\lambda\alpha_v\mathbf{T}_v\right)_{ij}}
+  {\left(\alpha_v\mathbf{Z}_v\odot\mathbf{Y}_v+\beta\alpha_v\mathbf{Z}_v
+  +\sum_{i=1,i\neq v}^{V}\alpha_i(\mathbf{E}_{v,i})^2\lambda\mathbf{Z}_v
+  +\lambda\alpha_v\mathbf{Z}_v\right)_{ij}}.
+\)}
+\end{equation}
+
+\subsection{更新 $\mathbf{E}$}
+
+在其他变量固定时，关于 $\mathbf{E}$ 的目标函数为：
+
+\begin{equation}
+\label{eq:c18}
+\begin{aligned}
+\min_{\mathbf{E}}\quad & \sum_v\left\|\mathbf{Z}_v-\sum_i\mathbf{Z}_i\mathbf{E}_{i,v}\right\|_F^2,\\
+\mathrm{s.t.}\quad & \mathbf{1}^{\top}\mathbf{E}_{:,v}=1,\ \mathbf{E}_{v,v}=0,\ \mathbf{E}_{i,v}\geq 0.
+\end{aligned}
+\end{equation}
+
+令 $\hat{\mathbf{Z}}\in\mathbb{R}^{nm\times V}$ 为由集合 $\{\mathbf{Z}_v\}_{v=1}^{V}$ 构造的矩阵。每个 $\mathbf{Z}_v$ 首先按列向量化为一个长度为 $nm$ 的列向量，记为 $\text{vec}(\mathbf{Z}_v)\in\mathbb{R}^{nm}$。随后通过按列拼接这些向量形成矩阵 $\hat{\mathbf{Z}}=[\text{vec}(\mathbf{Z}_1),\text{vec}(\mathbf{Z}_2),\cdots,\text{vec}(\mathbf{Z}_V)]\in\mathbb{R}^{nm\times V}$。于是，式~(18) 可按列求解如下：
+
+\begin{equation}
+\label{eq:c19}
+\begin{aligned}
+\min_{\mathbf{e}_v}\quad & \|\hat{\mathbf{Z}}_{:v}-\hat{\mathbf{Z}}_{-v}\mathbf{e}_v\|_F^2,\\
+\mathrm{s.t.}\quad & \mathbf{1}^{\top}\mathbf{e}_v=1,\ \mathbf{e}_v\geq 0.
+\end{aligned}
+\end{equation}
+
+\noindent\resizebox{0.92\linewidth}{!}{\small 其中 $\hat{\mathbf{Z}}_{-v}=[\text{vec}(\mathbf{Z}_1),\cdots,\text{vec}(\mathbf{Z}_{v-1}),\text{vec}(\mathbf{Z}_{v+1}),\cdots,\text{vec}(\mathbf{Z}_V)]\in\mathbb{R}^{nm\times(V-1)}$，且 $\mathbf{e}_v=[\mathbf{E}_{1,v},\cdots,\mathbf{E}_{v-1,v},\mathbf{E}_{v+1,v},\cdots,\mathbf{E}_{V,v}]^{\top}\in\mathbb{R}^{(V-1)\times 1}$。展开式~(19)，可得：}
+
+\begin{equation}
+\label{eq:c20}
+\begin{aligned}
+\min_{\mathbf{e}_v}\quad & \mathbf{e}_v^{\top}\hat{\mathbf{Z}}_{-v}^{\top}\hat{\mathbf{Z}}_{-v}\mathbf{e}_v-2\hat{\mathbf{Z}}_{:v}^{\top}\hat{\mathbf{Z}}_{-v}\mathbf{e}_v,\\
+\mathrm{s.t.}\quad & \mathbf{1}^{\top}\mathbf{e}_v=1,\ \mathbf{e}_v\geq 0.
+\end{aligned}
+\end{equation}
+
+该问题可由如下算法 1 求解。在获得 $\mathbf{e}_v$ 后，可通过在第 $v$ 个位置插入一个零来构造 $\mathbf{E}_{:v}$。
+
+\begin{algorithm}[!htbp]
+\caption{求解式~(20) 的算法}
+\label{alg:a1}
+\begin{algorithmic}[1]
+\State \textbf{输入：}$\mathbf{B}=\hat{\mathbf{Z}}_{-v}^{\top}\hat{\mathbf{Z}}_{-v}\in\mathbb{R}^{(V-1)\times(V-1)}$ 与 $\mathbf{c}=2\hat{\mathbf{Z}}_{:v}^{\top}\hat{\mathbf{Z}}_{-v}\in\mathbb{R}^{(V-1)\times 1}$。
+\State \textbf{输出：}$\mathbf{e}_v\in\mathbb{R}^{(V-1)\times 1}$。
+\State 令 $1<\epsilon<2$。初始化 $\vartheta>0$、$\boldsymbol{\zeta}$，$\mathbf{x}=\mathbf{e}_v$。
+\While{未收敛}
+  \State 求解 $\mathbf{e}_v$ 与 $\boldsymbol{\zeta}$：
+  \State $\min\ \mathbf{e}_v^{\top}\mathbf{B}\mathbf{e}_v-\mathbf{c}^{\top}\mathbf{e}_v+\dfrac{\vartheta}{2}\|(\mathbf{e}_v-\mathbf{x})+\boldsymbol{\zeta}/\vartheta\|_F^2$，满足 $\mathbf{1}^{\top}\mathbf{e}_v=1,\ \mathbf{e}_v\geq 0,\ \mathbf{x}\geq 0$。
+  \State 求解 $\boldsymbol{\zeta}$，令 $\boldsymbol{\zeta}=\boldsymbol{\zeta}+\vartheta(\mathbf{e}_v-\mathbf{x})$。
+  \State 求解 $\vartheta$，令 $\vartheta=\epsilon\vartheta$。
+\EndWhile
+\State \Return $\mathbf{e}_v$。
+\end{algorithmic}
+\end{algorithm}
+
+\subsection{更新 $\mathbf{U}_v$}
+
+我们在保持其他变量固定的情况下更新 $\mathbf{U}_v$。由于 $\mathbf{U}_v$ 在不同视图之间相互独立，因此可以针对每个视图分别优化。相应的子问题表述为：
+
+\begin{equation}
+\label{eq:c21}
+\min_{\mathbf{U}_v}\ \mathrm{Tr}\left[(\mathbf{Z}_v-\mathbf{U}_v\mathbf{H}^{\top})^{\top}(\mathbf{Z}_v-\mathbf{U}_v\mathbf{H}^{\top})\right].
+\end{equation}
+
+展开式~(21) 并舍弃与 $\mathbf{U}_v$ 无关的项，目标函数可重写为：
+
+\begin{equation}
+\label{eq:c22}
+\min_{\mathbf{U}_v^{\top}\mathbf{U}_v=\mathbf{I}}\ \mathrm{Tr}(\mathbf{U}_v\mathbf{H}^{\top}\mathbf{H}\mathbf{U}_v^{\top})-2\mathrm{Tr}(\mathbf{U}_v^{\top}\mathbf{Z}_v\mathbf{H}).
+\end{equation}
+
+由于 $\mathbf{U}_v$ 是正交矩阵而 $\mathbf{H}$ 是离散指示矩阵，项 $\mathrm{Tr}(\mathbf{U}_v\mathbf{H}^{\top}\mathbf{H}\mathbf{U}_v^{\top})$ 可视为常数。因此，式~(22) 可重新表述为：
+
+\begin{equation}
+\label{eq:c23}
+\max_{\mathbf{U}_v^{\top}\mathbf{U}_v=\mathbf{I}}\ \mathrm{Tr}(\mathbf{U}_v^{\top}\mathbf{Z}_v\mathbf{H}).
+\end{equation}
+
+该问题可由如下定理求解。
+
+\begin{theorem}
+考虑如下优化问题：
+\begin{equation}
+\label{eq:c24}
+\max_{\mathbf{V}}\ \mathrm{Tr}(\mathbf{V}\mathbf{M})\quad \mathrm{s.t.}\ \mathbf{V}^{\top}\mathbf{V}=\mathbf{I}.
+\end{equation}
+其解为：
+\begin{equation}
+\label{eq:c25}
+\mathbf{V}=\boldsymbol{\Delta}[\mathbf{I},0]\boldsymbol{\Lambda}^{\top},
+\end{equation}
+其中 $[\boldsymbol{\Lambda},\boldsymbol{\Theta},\boldsymbol{\Delta}^{\top}]=\mathrm{svd}(\mathbf{M})$。
+\end{theorem}
+
+\begin{proof}
+通过代入 $\mathbf{M}=\boldsymbol{\Lambda}\boldsymbol{\Theta}\boldsymbol{\Delta}^{\top}$，可将 $\mathrm{Tr}(\mathbf{V}\mathbf{M})$ 重写为：
+\begin{equation}
+\label{eq:c26}
+\resizebox{0.94\linewidth}{!}{ \(
+  \mathrm{Tr}(\mathbf{V}\mathbf{M})=\mathrm{Tr}(\mathbf{V}\boldsymbol{\Lambda}\boldsymbol{\Theta}\boldsymbol{\Delta}^{\top})=\mathrm{Tr}(\boldsymbol{\Theta}\mathbf{G})=\sum_i\boldsymbol{\Theta}_{ii}\mathbf{G}_{ii},
+\)}
+\end{equation}
+其中 $\mathbf{G}=\boldsymbol{\Delta}^{\top}\mathbf{V}\boldsymbol{\Lambda}$。由于 $|\boldsymbol{\Theta}_{ii}|\geq 0$、$\mathbf{G}_{ii}\leq 1$ 且 $\mathbf{G}^{\top}\mathbf{G}=\mathbf{I}$，故有
+\begin{equation}
+\label{eq:c27}
+\mathrm{Tr}(\mathbf{V}\mathbf{M})=\sum_i\boldsymbol{\Theta}_{ii}\mathbf{G}_{ii}\leq\sum_i\boldsymbol{\Theta}_{ii}.
+\end{equation}
+因此，当 $\mathbf{G}=\mathbf{I}$ 时，式~(24) 中的目标函数取得最大值，从而得到式~(25) 中的解。$\square$
+\end{proof}
+
+基于定理 1，令 $[\boldsymbol{\Lambda}_v,\boldsymbol{\Theta}_v,\boldsymbol{\Delta}_v^{\top}]=\mathrm{svd}(\mathbf{Z}_v\mathbf{H})$，则式~(21) 的解为：
+
+\begin{equation}
+\label{eq:c28}
+\mathbf{U}_v=\boldsymbol{\Delta}_v[\mathbf{I},0]\boldsymbol{\Lambda}_v^{\top}.
+\end{equation}
+
+\subsection{更新 $\mathbf{H}$}
+
+在所有其他变量固定的情况下，关于 $\mathbf{H}$ 的优化子问题可表述为：
+
+\begin{equation}
+\label{eq:c29}
+\min_{\mathbf{H}\in\mathbf{Ind}}\ \sum_v\alpha_v\|\mathbf{Z}_v-\mathbf{U}_v\mathbf{H}^{\top}\|_F^2.
+\end{equation}
+
+值得注意的是，硬划分矩阵 $\mathbf{H}$ 的每一行遵循 1-of-$K$ 编码方案，即每个样本被精确分配到一个簇。因此，每一行的最优分配可以独立获得。具体而言，相应的更新规则为：
+
+\begin{equation}
+\label{eq:c30}
+\resizebox{0.94\linewidth}{!}{ \(
+  \mathbf{H}_{ij}=
+  \begin{cases}
+  1, & j=\arg\min_{j^{*}}\sum_v\alpha_v\|(\mathbf{Z}_v)_{:,i}-(\mathbf{U}_v)_{:,j^{*}}\|_F^2,\\
+  0, & \text{其他}.
+  \end{cases}
+\)}
+\end{equation}
+
+\subsection{更新 $\boldsymbol{\alpha}$}
+
+在更新 $\boldsymbol{\alpha}$ 时，保持其他变量固定。定义
+
+\begin{equation}
+\label{eq:c31}
+\resizebox{0.94\linewidth}{!}{ \(
+  \mathbf{r}_v=\|\mathbf{Z}_v\odot\mathbf{Y}_v-\tilde{\mathbf{Z}}_v\odot\mathbf{Y}_v\|_F^2
+  +\lambda\left\|\mathbf{Z}_v-\sum_i\mathbf{Z}_i\mathbf{E}_{i,v}\right\|_F^2
+  +\beta\|\mathbf{Z}_v-\mathbf{U}_v\mathbf{H}^{\top}\|_F^2.
+\)}
+\end{equation}
+
+在该表述下，式~(12) 可简化为：
+
+\begin{equation}
+\label{eq:c32}
+\begin{aligned}
+\min_{\boldsymbol{\alpha}}\quad & \sum_v\alpha_v\mathbf{r}_v+\gamma\sum_v\alpha_v\ln(\alpha_v),\\
+\mathrm{s.t.}\quad & \mathbf{1}^{\top}\boldsymbol{\alpha}=1,\ \boldsymbol{\alpha}\geq\mathbf{0}.
+\end{aligned}
+\end{equation}
+
+其拉格朗日函数定义为：
+
+\begin{equation}
+\label{eq:c33}
+\mathcal{L}=\sum_v\alpha_v\mathbf{r}_v+\gamma\sum_v\alpha_v\ln\alpha_v-\eta\left(\sum_v\alpha_v-1\right),
+\end{equation}
+
+其中 $\eta$ 表示拉格朗日乘子。对 $\mathcal{L}$ 关于 $\alpha_v$ 求偏导并令其为零，得到：
+
+\begin{equation}
+\label{eq:c34}
+\frac{\partial\mathcal{L}}{\partial\alpha_v}=\mathbf{r}_v+\gamma(\ln\alpha_v+1)-\eta=0.
+\end{equation}
+
+由此，$\alpha_v$ 可表示为：
+
+\begin{equation}
+\label{eq:c35}
+\alpha_v=\exp\left(\frac{\eta-\mathbf{r}_v}{\gamma}-1\right).
+\end{equation}
+
+最后，将该表达式代入归一化约束 $\sum_v\alpha_v=1$，得到 $\alpha_v$ 的更新规则：
+
+\begin{equation}
+\label{eq:c36}
+\alpha_v=\frac{\exp(-\mathbf{r}_v/\gamma)}{\sum_v\exp(-\mathbf{r}_v/\gamma)}.
+\end{equation}
+
+\subsection{计算复杂度分析}
+
+我们分析 OIMC-IAGD 优化过程的计算复杂度。主要组成部分包括 $\mathbf{Z}_v$、$\mathbf{E}$、$\mathbf{U}_v$、$\mathbf{H}$ 和 $\boldsymbol{\alpha}$ 的更新。更新 $\mathbf{Z}_v$ 涉及多次矩阵乘法，其代价为 $\mathcal{O}(nmc+nmV^2+nmV)$。更新 $\mathbf{E}$ 需要求解 $V$ 个二次规划问题，每个问题的复杂度为 $\mathcal{O}(V-1)$，总成本为 $\mathcal{O}(V(V-1))$。更新 $\mathbf{U}_v$ 包括矩阵乘法与奇异值分解（SVD），代价为 $\mathcal{O}(nmcV+mc^3V)$。更新 $\mathbf{H}$ 的复杂度为 $\mathcal{O}(nmcV)$，而更新 $\boldsymbol{\alpha}$ 需要 $\mathcal{O}(nm+nmV+V)$。因此，假设迭代 $T$ 次，所提方法的总体计算复杂度可表示为 $\mathcal{O}((nm+nmc+nmV+nmcV+mc^3+nmV^2+V^2)T)$。
+
+\subsection{收敛性分析}
+
+本节对所提更新规则的收敛性给出理论证明。我们首先证明，在应用所提更新时式~(12) 的值是非递增的。整体优化问题可分解为若干子问题。其中，$\mathbf{E}$ 子问题、$\mathbf{U}_v$ 子问题、$\mathbf{H}$ 子问题和 $\boldsymbol{\alpha}$ 子问题均具有闭式解。因此，更新这些变量可保证目标函数值非递增。唯一尚不能立即明确收敛保证的组成部分是 $\mathbf{Z}_v$ 子问题，接下来我们对其进行处理。按照文献\cite{ref42}的做法，我们首先引入如下引理。
+
+\begin{lemma}
+设 $\mathcal{F}(z)$ 为一个目标函数。在更新规则
+\begin{equation}
+\label{eq:c37}
+z^{(t+1)}=\arg\min_z\mathcal{G}(z,z^{(t)}),
+\end{equation}
+下，其值保证单调下降，其中 $\mathcal{G}(z,z')$ 为满足如下条件的辅助函数：
+\begin{equation}
+\label{eq:c38}
+\mathcal{G}(z,z')\geq\mathcal{F}(z),\quad \mathcal{G}(z,z)=\mathcal{F}(z).
+\end{equation}
+\end{lemma}
+
+基于上述引理，我们可以通过寻找式~(13) 的一个辅助函数来证明收敛性。为简化起见，可以逐元素地关注目标函数的更新。令 $\mathcal{F}$ 表示式~(13)。其在第 $t$ 次迭代时围绕 $(\mathbf{Z}_v)_{ij}$ 的二阶泰勒展开为：
+
+\begin{equation}
+\label{eq:c39}
+\resizebox{0.94\linewidth}{!}{ \(
+  \begin{aligned}
+  \mathcal{F}((\mathbf{Z}_v)_{ij})
+  =\ & \mathcal{F}((\mathbf{Z}_v^{t})_{ij})+\mathcal{F}'((\mathbf{Z}_v^{t})_{ij})((\mathbf{Z}_v)_{ij}-(\mathbf{Z}_v^{t})_{ij})\\
+  & +\frac{1}{2}\mathcal{F}''((\mathbf{Z}_v^{t})_{ij})((\mathbf{Z}_v)_{ij}-(\mathbf{Z}_v^{t})_{ij})^2,
+  \end{aligned}
+\)}
+\end{equation}
+
+其中 $\mathcal{F}'$ 与 $\mathcal{F}''$ 分别为 $\mathcal{F}$ 的一阶与二阶导数。于是，构造 $\mathcal{G}$ 的一种简单方式为：
+
+\begin{equation}
+\label{eq:c40}
+\resizebox{0.94\linewidth}{!}{ \(
+  \begin{aligned}
+  \mathcal{G}((\mathbf{Z}_v)_{ij},(\mathbf{Z}_v^{t})_{ij})
+  =\ & \mathcal{F}((\mathbf{Z}_v^{t})_{ij})+\mathcal{F}'((\mathbf{Z}_v^{t})_{ij})((\mathbf{Z}_v)_{ij}-(\mathbf{Z}_v^{t})_{ij})\\
+  & +\frac{1}{2}\mathcal{M}((\mathbf{Z}_v)_{ij}-(\mathbf{Z}_v^{t})_{ij})^2.
+  \end{aligned}
+\)}
+\end{equation}
+
+显然，式~(40) 满足 $\mathcal{G}(z,z)=\mathcal{F}(z)$。为进一步确保 $\mathcal{G}(z,z')\geq\mathcal{F}(z)$ 成立，只需要求 $\mathcal{M}\geq\mathcal{F}''((\mathbf{Z}_v^{t})_{ij})$。基于这一要求，我们可以构造 $\mathcal{G}$ 为：
+
+\begin{equation}
+\label{eq:c41}
+\resizebox{0.94\linewidth}{!}{ \(
+  \begin{aligned}
+  \mathcal{G}((\mathbf{Z}_v)_{ij},(\mathbf{Z}_v^{t})_{ij})
+  =\ & \mathcal{F}((\mathbf{Z}_v^{t})_{ij})+\mathcal{F}'((\mathbf{Z}_v^{t})_{ij})((\mathbf{Z}_v)_{ij}-(\mathbf{Z}_v^{t})_{ij})\\
+  & +\frac{\left(\alpha_v\mathbf{Z}_v^{t}\odot\mathbf{Y}_v+\beta\alpha_v\mathbf{Z}_v^{t}
+  +\sum_{i=1,i\neq v}^{V}\alpha_i(\mathbf{E}_{v,i})^2\lambda\mathbf{Z}_v^{t}
+  +\lambda\alpha_v\mathbf{Z}_v^{t}\right)_{ij}}{2(\mathbf{Z}_v^{t})_{ij}}
+  ((\mathbf{Z}_v)_{ij}-(\mathbf{Z}_v^{t})_{ij})^2.
+  \end{aligned}
+\)}
+\end{equation}
+
+式~(41) 显然是二次凸函数，因此式~(41) 在一阶最优条件 $\partial\mathcal{G}/\partial(\mathbf{Z}_v)_{ij}=0$ 下存在解，即：
+
+\begin{equation}
+\label{eq:c42}
+\resizebox{0.94\linewidth}{!}{ \(
+  \begin{aligned}
+  \mathcal{F}'((\mathbf{Z}_v^{t})_{ij})
+  +\frac{\left(\alpha_v\mathbf{Z}_v^{t}\odot\mathbf{Y}_v+\beta\alpha_v\mathbf{Z}_v^{t}
+  +\sum_{i=1,i\neq v}^{V}\alpha_i(\mathbf{E}_{v,i})^2\lambda\mathbf{Z}_v^{t}
+  +\lambda\alpha_v\mathbf{Z}_v^{t}\right)_{ij}}{(\mathbf{Z}_v^{t})_{ij}}\\
+  \times((\mathbf{Z}_v)_{ij}-(\mathbf{Z}_v^{t})_{ij})=0.
+  \end{aligned}
+\)}
+\end{equation}
+
+由此可得：
+
+\begin{equation}
+\label{eq:c43}
+\resizebox{0.94\linewidth}{!}{ \(
+  (\mathbf{Z}_v^{*})_{ij}=(\mathbf{Z}_v^{t})_{ij}\,
+  \frac{\left(\alpha_v\tilde{\mathbf{Z}}_v\odot\mathbf{Y}_v+2\beta\alpha_v\mathbf{U}_v\mathbf{H}^{\top}
+  +\sum_{i=1,i\neq v}^{V}\alpha_i(\mathbf{E}_{v,i})^2\lambda\dfrac{\mathbf{F}_i}{\mathbf{E}_{v,i}}
+  +\lambda\alpha_v\mathbf{T}_v\right)_{ij}}
+  {\left(\alpha_v\mathbf{Z}_v^{t}\odot\mathbf{Y}_v+\beta\alpha_v\mathbf{Z}_v^{t}
+  +\sum_{i=1,i\neq v}^{V}\alpha_i(\mathbf{E}_{v,i})^2\lambda\mathbf{Z}_v^{t}
+  +\lambda\alpha_v\mathbf{Z}_v^{t}\right)_{ij}}.
+\)}
+\end{equation}
+
+这与式~(17) 一致。因此，根据引理 1，式~(13) 在式~(43) 的更新规则下保证单调下降，整个目标函数亦然。此外，整个目标函数显然以 0 为下界。因此，我们可以得出结论：所提更新规则保证收敛\cite{ref42}。
+
+至于收敛解的性质，在各子问题中，$\mathbf{E}$ 子问题与 $\boldsymbol{\alpha}$ 子问题是二次规划，其各自的更新规则保证收敛到全局最小值。对于 $\mathbf{U}_v$ 子问题与 $\mathbf{H}$ 子问题，尽管存在闭式解，但其非凸性无法保证达到全局最小值。类似地，对于 $\mathbf{Z}_v$ 子问题，可保证收敛到满足 KKT 条件的驻点。然而，由于非凸性，无法保证全局最小值。因此，我们可以得出结论：整体优化过程确保目标函数至少收敛到一个局部极小值。
+
+关于收敛速率，它主要由 $\mathbf{Z}_v$ 的非凸乘法更新所决定，而其他变量的更新均具有闭式解，相对较快，并不构成计算瓶颈。按照文献\cite{ref42}，可将乘法更新重写为：
+
+\begin{equation}
+\label{eq:c44}
+\mathbf{Z}_v^{(t+1)}=\mathbf{Z}_v^{(t)}-\eta^{(t)}\mathcal{F}'(\mathbf{Z}_v^{(t)}),
+\end{equation}
+
+其中 $\eta^{(t)}$ 是依赖于 $\mathbf{Z}_v^{(t)}$ 与梯度的步长。显然，由于 $\mathcal{F}''$ 一致有界，$\mathcal{F}$ 满足 Lipschitz 梯度条件\cite{ref43}。因此，我们有：
+
+\begin{equation}
+\label{eq:c45}
+\mathcal{F}(\mathbf{Z}_v^{(t)})-\mathcal{F}(\mathbf{Z}_v^{(t+1)})\geq\vartheta\|\mathcal{F}'(\mathbf{Z}_v^{(t)})\|_F^2,
+\end{equation}
+
+其中 $\vartheta>0$ 由步长决定。因此，假设经过 $T$ 次迭代后达到收敛，我们有：
+
+\begin{equation}
+\label{eq:c46}
+\sum_{t=0}^{T-1}\|\mathcal{F}'(\mathbf{Z}_v^{(t)})\|_F^2\leq\frac{\mathcal{F}(\mathbf{Z}_v^{(0)})-\mathcal{F}(\mathbf{Z}_v^{(*)})}{\vartheta}.
+\end{equation}
+
+进而可得：
+
+\begin{equation}
+\label{eq:c47}
+\min_{t=0,\ldots,T-1}\|\mathcal{F}'(\mathbf{Z}_v^{(t)})\|_F^2\leq\frac{\mathcal{F}(\mathbf{Z}_v^{(0)})-\mathcal{F}(\mathbf{Z}_v^{(*)})}{\vartheta T},
+\end{equation}
+
+这表明收敛速率至少为次线性。
+
+\begin{figure*}[!htbp]
+\centering
+\includegraphics[width=0.95\linewidth]{fig1.png}
+\caption{OIMC-IAGD 的框架：构建视图特有的不完整锚图，利用观测到的结构与推断出的结构执行锚图插补，并应用图离散化获得最终聚类结果。}
+\label{fig:f1}
+\end{figure*}
+
+\section{实验}
+\label{sec:experiments}
+
+\subsection{实验设置}
+
+\subsubsection{数据集}
+
+我们使用广泛采用的真实世界数据集作为基础数据集，并随机移除其中 10\%、30\% 和 50\% 的样本以构建不完整数据集。这些基础数据集的简要介绍如下，其视图、样本、类别与特征的详细信息总结于表~\ref{tab:t1}。
+
+\begin{table*}[!htbp]
+\centering
+\caption{基础数据集描述}
+\label{tab:t1}
+\small
+\setlength{\tabcolsep}{1pt}
+\begin{tabularx}{\linewidth}{@{}lCCCCCCCC@{}}
+\toprule
+数据集 & BBCSport & Yale & MSRC & ORL & WebKB & Mnist4 & SUNRGBD & STL-10 \\
+\midrule
+样本数 & 116 & 165 & 210 & 400 & 1051 & 4000 & 11,673 & 13000 \\
+特征数（视图1） & 1991 & 9 & 24 & 30 & 1840 & 4096 & 4096 & 1024 \\
+\quad（视图2） & 2063 & 512 & 576 & 3304 & 3000 & 9 & 4096 & 512 \\
+\quad（视图3） & 2213 & 50 & 512 & 6750 & / & 30 & / & 2048 \\
+\quad（视图4） & 2158 & / & 256 & / & / & / & / & / \\
+\quad（视图5） & / & / & 254 & / & / & / & / & / \\
+类别数 & 5 & 15 & 7 & 40 & 2 & 4 & 45 & 10 \\
+\bottomrule
+\end{tabularx}
+\end{table*}
+
+BBCSport\cite{ref44}：BBCSport 数据集包含来自各类在线来源的 737 篇新闻文章，分为五类：网球（tennis）、足球（football）、田径（athletics）、板球（cricket）和美式橄榄球（American football）。选取了包含 116 个样本的子集，每个样本具有四种不同的特征维度。
+
+Yale\footnote{\url{https://www.kaggle.com/datasets/olgabelitskaya/yale-face-database}}：Yale 数据集包含 15 个人的 165 幅 GIF 格式图像。每个人有 11 幅图像，每幅对应不同的面部表情或配置。
+
+MSRC\cite{ref45}\footnote{\url{http://research.microsoft.com/en-us/projects/objectclassrecognition/}}：微软剑桥研究院目标识别图像数据集（Microsoft Research Cambridge Object Recognition Image dataset）由一组数码照片构成，按类别分组以用于分类。该数据库旨在用于研究，尤其是目标识别领域。
+
+ORL\footnote{\url{https://www.cl.cam.ac.uk/research/dtg/attarchive/facedataset.html}}：ORL 数据集包含属于 40 位不同性别个体的 400 幅人脸图像。每个人有 10 幅在不同角度和不同条件下拍摄的图像。为表示这些人脸图像，从每个样本中提取三种特征：灰度强度、局部二值模式（Local Binary Pattern, LBP）和 Gabor 特征。
+
+WebKB\cite{ref46}：完整的 WebKB 数据集包含来自多所大学计算机科学系网站的 8280 篇文档，分为七类。在本研究中，我们通过选取属于最常见两类的 1051 篇文档构建 WebKB 数据集的一个子集。随后从这些文档中提取两种不同类型的特征，形成两个独立的视图。
+
+Mnist4\cite{ref47}：Mnist4 数据集是 Mnist 数据集的一个子集，仅包含 Mnist 前四类（$0\sim3$）的样本。为从不同方面描述数据，使用了三种特征：30 维等距投影（Isometric Projections）、9 维线性判别分析（Linear Discriminant Analyses）和 30 维邻域保持嵌入（Neighborhood-Preserving Embedding）。
+
+SUNRGBD\cite{ref48}：SUNRGBD 数据集包含 10,335 幅真实的室内场景 RGB-D 图像。每幅 RGB 图像都配有一幅深度图和一幅分割图。总共标注了 700 个物体类别。训练集和测试集分别包含 5285 幅和 5050 幅图像。
+
+STL-10\cite{ref49}：STL-10 数据集包含 100,000 幅无标注图像和来自 10 个物体类别（如鸟、猫和卡车）的 13,000 幅标注图像。其中 5000 幅用于训练，8000 幅用于测试，分辨率均为 $96\times96$ 像素。
+
+\subsubsection{基线方法与参数}
+
+OMVC\cite{ref13} 通过 lasso 正则化在多个视图间学习鲁棒且一致的潜在特征，同时动态调整样本权重以减轻缺失数据的影响。
+
+UEAF\cite{ref50} 学习由反向图正则化引导的共识表示，并根据每个视图的贡献自适应地为其加权，从而实现鲁棒的多视图聚类。
+
+PIC\cite{ref19} 通过将缺失数据问题转移到相似度矩阵层面，建立了扰动风险界与不完整多视图聚类之间的联系。它采用矩阵补全来恢复不完整的相似度，并最小化跨视图的扰动风险以实现鲁棒融合。
+
+HCP-IMSC\cite{ref51} 将视图特有的亲和矩阵视为三阶低秩张量，并通过自加权融合导出统一的亲和矩阵。随后应用超拉普拉斯正则化，以确保具有缺失视图的样本能从其局部邻域中被重构。
+
+SEC-IMVC\cite{ref52} 首先利用谱聚类为每个视图导出不完整谱嵌入。为处理缺失数据与噪声，它采用结合去噪的矩阵补全。最后，它对齐跨视图的成对相关性以强制二阶一致性，从而提升所学嵌入的鲁棒性与质量。
+
+HCLS-CGL\cite{ref53} 利用置信度感知的最近邻图，其中成对置信度由共享邻居度量，以此引导共识图的构建。该设计从不完整多视图数据中揭示更可靠的图结构，并取得优异的聚类性能。
+
+MIMB\cite{ref54} 通过同时恢复不完整数据并学习共识表示来增强多视图一致性，同时利用反向正则化与流形嵌入来调和差异并揭示潜在结构。
+
+OIMVC-BGL\cite{ref55} 使用基于锚点的子空间学习方法从所有视图构建二部图，并自适应地将它们整合为一个共识二部图。随后对共识图施加拉普拉斯秩约束，直接得到最终聚类结果。
+
+为公平比较，所有基线方法均被调参以在每个数据集上取得最佳结果。具体而言，对于 OMVC，我们设 $s=50$。对于 UEAF，固定参数 $k=7$ 并设 $r=3$。对于 PIC，设 $\beta$ 的范围为 $[1e{-3},1e{-2},\ldots,1e5]$。对于 HCP-IMSC，根据经验将两个平衡参数 $\alpha$ 与 $\beta$ 分别设为 $[1e{-3},1e{-2}]$ 和 $[5,10,50]$ 范围内的值。对于 SEC-IMVC，将 $\alpha$ 与 $\beta$ 设为 $[1e{-4},1e{-3},1e{-2}]$ 范围，$\gamma$ 设为 $[1,2,\ldots,10]$，$k$ 固定为 10。对于 HCLS-CGL，固定 $r=2$、$k_1=5$、$k_2=5$，并在 $[1e{-4},1e{-2},\ldots,1e4]$ 范围内搜索 $\lambda_1$ 与 $\lambda_2$。对于 MIMB，将 $\lambda_1$ 与 $\lambda_2$ 固定在 $[1e{-3},1e{-2},\ldots,1e{-7}]$ 范围内，还在 $[1e{-2},1e{-1},\ldots,1e{+}4]$ 范围内调整 $\lambda_3$，并将 $\beta$ 设为一个适中的值。对于 OIMVC-BGL，将 $\lambda_1$ 设为 $[1e{-3},1e{-2},\ldots,1e2]$ 范围，$\lambda_2$ 设为 $[k,2k,3k,5k]$ 范围，其中 $k$ 为簇的数目。
+
+\subsection{结果与分析}
+
+在本小节中，我们给出实验结果并进一步分析计算时间、收敛性、定性表现与参数敏感性。每个方法在一台 3.60\,GHz Intel(R) Xeon(R) W-2123 CPU、256\,GB 内存、Matlab 2020a（64 位）的机器上执行五次，以最小化随机效应。
+
+\subsubsection{聚类有效性}
+
+为评估在不完整多视图设置下的聚类性能，我们采用三个广泛使用的指标：ACC、NMI 和 Purity\cite{ref56}。表~\ref{tab:t2} 报告了这些指标在不同实例缺失率下的均值与标准差。最优与次优结果分别以粗体和下划线标出，两小时内无法获得的结果记为 ``OT''。基于表~\ref{tab:t2}，可以得出如下观察结论：
+
+\begin{itemize}
+  \item 在不同缺失率下，所提方法在大多数数据集上始终表现出强劲性能。即使并非绝对最优，它也极具竞争力。
+  \item 与基于矩阵分解的不完整多视图聚类方法（如 OMVC、UEAF 和 PIC）相比，我们的方法取得了显著改进，尤其是在 ACC 和 Purity 方面。这证明了我们的方法在捕捉多个视图间潜在结构信息、缓解矩阵分解局限方面的有效性。
+  \item 与基于全图的不完整多视图聚类方法（如 HCP-IMSC、SEC-IMVC、HCLS-CGL 和 MIMB）相比，我们的方法仍具有很强的竞争力，凸显了所提锚图插补策略与一步式联合优化设计的优势。此外，这些方法中有许多难以在 STL-10 和 SUNRGBD 等大规模数据集上完成完整聚类。
+  \item 此外，在大多数情况下，近期提出的、被视为当前最先进的基于锚图的方法（如 OIMVC-BGL）未能超越基于全图的方法，这进一步证明了我们方法的优越性，并凸显了其在有效性与效率之间的强平衡。
+\end{itemize}
+
+\begin{table*}[!htbp]
+\centering
+\caption{各方法在实例缺失率分别为 10\%、30\%、50\% 时于不同多视图数据集上的聚类性能}
+\label{tab:t2}
+\tiny
+\setlength{\tabcolsep}{0.1pt}
+\begin{tabularx}{0.975\linewidth}{@{}lC C C C C C C C C C@{}}
+\toprule
+数据集 & 方法 & \multicolumn{3}{c}{ACC(\%)} & \multicolumn{3}{c}{NMI(\%)} & \multicolumn{3}{c}{Purity(\%)} \\
+\cmidrule(lr){3-5}\cmidrule(lr){6-8}\cmidrule(lr){9-11}
+ & & 10\% & 30\% & 50\% & 10\% & 30\% & 50\% & 10\% & 30\% & 50\% \\
+\midrule
+\multirow{9}{*}{BBCSport}
+& OMVC & $44.54{\pm}4.26$ & $50.74{\pm}5.27$ & $42.14{\pm}3.83$ & $25.81{\pm}10.75$ & $32.99{\pm}4.82$ & $24.14{\pm}4.65$ & $53.86{\pm}5.61$ & $58.21{\pm}2.94$ & $49.50{\pm}2.01$ \\
+& UEAF & $79.60{\pm}0.00$ & $68.45{\pm}0.21$ & $40.66{\pm}0.00$ & $61.82{\pm}0.00$ & $44.47{\pm}0.66$ & $15.55{\pm}0.00$ & $75.88{\pm}0.00$ & $68.45{\pm}0.21$ & $41.40{\pm}0.00$ \\
+& PIC & $67.40{\pm}3.56$ & $71.25{\pm}5.41$ & $40.70{\pm}0.00$ & $48.50{\pm}3.25$ & $\mathbf{56.49{\pm}3.85}$ & $12.59{\pm}0.00$ & $71.94{\pm}2.18$ & $71.45{\pm}3.50$ & $44.56{\pm}0.00$ \\
+& HCP-IMSC & $34.93{\pm}0.00$ & $38.42{\pm}0.00$ & $43.57{\pm}0.00$ & $19.63{\pm}0.00$ & $17.33{\pm}0.00$ & $\mathbf{27.99{\pm}0.00}$ & $36.21{\pm}0.00$ & $46.32{\pm}0.00$ & $46.99{\pm}0.00$ \\
+& SEC-IMVC & $\mathbf{84.19{\pm}0.00}$ & $64.08{\pm}0.00$ & $47.79{\pm}0.00$ & $\mathbf{62.90{\pm}0.00}$ & $35.97{\pm}0.00$ & $26.76{\pm}0.00$ & $\mathbf{84.19{\pm}0.00}$ & $64.08{\pm}0.00$ & $42.76{\pm}0.00$ \\
+& HCLS-CGL & $79.88{\pm}0.00$ & $37.13{\pm}0.00$ & $36.88{\pm}0.21$ & $52.53{\pm}0.00$ & $3.62{\pm}0.00$ & $2.45{\pm}0.14$ & $79.68{\pm}0.00$ & $38.05{\pm}0.00$ & $37.13{\pm}0.00$ \\
+& MIMB & $78.19{\pm}2.98$ & $65.02{\pm}3.08$ & $36.40{\pm}0.00$ & $62.90{\pm}2.44$ & $43.34{\pm}7.55$ & $1.53{\pm}0.06$ & $78.19{\pm}2.98$ & $65.14{\pm}3.29$ & $36.70{\pm}0.10$ \\
+& OIMVC-BGL & $60.48{\pm}0.00$ & $46.88{\pm}0.00$ & $49.63{\pm}0.00$ & $30.31{\pm}0.00$ & $27.65{\pm}0.00$ & $20.65{\pm}0.00$ & $60.48{\pm}0.00$ & $54.04{\pm}0.00$ & $\mathbf{51.65{\pm}0.00}$ \\
+& Ours & $79.78{\pm}5.36$ & $\mathbf{72.43{\pm}8.03}$ & $\mathbf{50.37{\pm}3.39}$ & $52.68{\pm}3.55$ & $40.72{\pm}4.41$ & $18.27{\pm}1.23$ & $79.78{\pm}4.54$ & $\mathbf{72.43{\pm}3.52}$ & $50.37{\pm}3.51$ \\
+\midrule
+\multirow{9}{*}{Yale}
+& OMVC & $27.48{\pm}3.34$ & $26.46{\pm}0.93$ & $26.67{\pm}1.82$ & $35.81{\pm}3.78$ & $34.63{\pm}1.11$ & $37.19{\pm}1.41$ & $28.89{\pm}2.99$ & $27.67{\pm}0.70$ & $28.69{\pm}1.85$ \\
+& UEAF & $54.55{\pm}0.00$ & $49.09{\pm}0.00$ & $30.30{\pm}0.00$ & $59.60{\pm}0.00$ & $51.29{\pm}0.00$ & $27.57{\pm}0.00$ & $54.55{\pm}0.00$ & $49.70{\pm}0.00$ & $31.52{\pm}0.00$ \\
+& PIC & $44.04{\pm}2.13$ & $69.70{\pm}0.61$ & $53.84{\pm}2.29$ & $51.94{\pm}0.62$ & $70.20{\pm}0.67$ & $58.04{\pm}0.90$ & $45.65{\pm}0.35$ & $70.51{\pm}0.93$ & $54.44{\pm}1.85$ \\
+& HCP-IMSC & $24.24{\pm}0.00$ & $31.52{\pm}0.00$ & $53.33{\pm}0.00$ & $27.10{\pm}0.00$ & $35.28{\pm}0.00$ & $55.72{\pm}0.00$ & $27.27{\pm}0.00$ & $33.33{\pm}0.00$ & $53.94{\pm}0.00$ \\
+& SEC-IMVC & $81.82{\pm}0.00$ & $71.52{\pm}0.00$ & $50.91{\pm}0.00$ & $78.21{\pm}0.00$ & $71.99{\pm}0.00$ & $52.52{\pm}0.00$ & $81.82{\pm}0.00$ & $72.12{\pm}0.00$ & $50.91{\pm}0.00$ \\
+& HCLS-CGL & $66.06{\pm}0.00$ & $54.14{\pm}0.00$ & $58.79{\pm}0.61$ & $70.46{\pm}0.00$ & $55.78{\pm}0.55$ & $61.39{\pm}0.73$ & $67.27{\pm}0.00$ & $54.55{\pm}0.00$ & $60.41{\pm}0.00$ \\
+& MIMB & $71.11{\pm}0.35$ & $57.58{\pm}2.10$ & $33.94{\pm}1.05$ & $73.67{\pm}0.88$ & $59.56{\pm}1.21$ & $36.27{\pm}1.45$ & $71.92{\pm}0.70$ & $58.79{\pm}2.10$ & $35.15{\pm}1.05$ \\
+& OIMVC-BGL & $56.97{\pm}0.00$ & $53.94{\pm}0.00$ & $56.97{\pm}0.00$ & $58.67{\pm}0.00$ & $52.34{\pm}0.00$ & $56.63{\pm}0.00$ & $61.21{\pm}0.00$ & $55.15{\pm}0.00$ & $58.79{\pm}0.00$ \\
+& Ours & $\mathbf{83.64{\pm}1.22}$ & $\mathbf{75.96{\pm}1.05}$ & $\mathbf{59.39{\pm}7.45}$ & $\mathbf{80.86{\pm}1.17}$ & $\mathbf{73.60{\pm}1.18}$ & $\mathbf{62.26{\pm}5.42}$ & $\mathbf{83.64{\pm}1.22}$ & $\mathbf{76.16{\pm}1.05}$ & $\mathbf{61.82{\pm}6.41}$ \\
+\midrule
+\multirow{9}{*}{MSRC}
+& OMVC & $34.92{\pm}1.80$ & $35.24{\pm}2.38$ & $36.83{\pm}1.37$ & $34.09{\pm}1.68$ & $32.52{\pm}3.82$ & $35.09{\pm}1.92$ & $37.46{\pm}0.73$ & $37.30{\pm}3.17$ & $38.73{\pm}0.99$ \\
+& UEAF & $75.24{\pm}0.00$ & $69.05{\pm}0.00$ & $54.29{\pm}0.00$ & $65.00{\pm}0.00$ & $58.33{\pm}0.00$ & $39.62{\pm}0.00$ & $75.71{\pm}0.00$ & $71.90{\pm}0.00$ & $54.29{\pm}0.00$ \\
+& PIC & $77.78{\pm}0.28$ & $72.70{\pm}0.28$ & $64.29{\pm}0.00$ & $65.10{\pm}0.32$ & $62.21{\pm}0.35$ & $53.22{\pm}0.34$ & $77.78{\pm}0.28$ & $74.13{\pm}0.28$ & $64.29{\pm}0.00$ \\
+& HCP-IMSC & $22.38{\pm}0.00$ & $52.86{\pm}0.00$ & $64.76{\pm}0.00$ & $8.14{\pm}0.00$ & $33.94{\pm}0.00$ & $47.77{\pm}0.00$ & $22.86{\pm}0.00$ & $52.86{\pm}0.00$ & $64.76{\pm}0.00$ \\
+& SEC-IMVC & $78.57{\pm}0.00$ & $74.76{\pm}0.00$ & $61.43{\pm}0.00$ & $68.44{\pm}0.00$ & $64.97{\pm}0.00$ & $51.10{\pm}0.00$ & $78.57{\pm}0.00$ & $76.19{\pm}0.00$ & $65.71{\pm}0.00$ \\
+& HCLS-CGL & $72.22{\pm}0.28$ & $63.02{\pm}0.27$ & $48.73{\pm}0.28$ & $59.17{\pm}0.49$ & $46.44{\pm}0.63$ & $33.43{\pm}0.26$ & $72.22{\pm}0.28$ & $63.49{\pm}0.28$ & $48.73{\pm}0.28$ \\
+& MIMB & $64.60{\pm}8.52$ & $70.95{\pm}0.83$ & $46.03{\pm}0.55$ & $54.62{\pm}5.56$ & $55.01{\pm}0.61$ & $31.40{\pm}1.64$ & $68.10{\pm}8.25$ & $70.95{\pm}0.83$ & $47.94{\pm}1.10$ \\
+& OIMVC-BGL & $46.67{\pm}0.00$ & $46.67{\pm}0.00$ & $46.67{\pm}0.00$ & $35.74{\pm}0.00$ & $35.74{\pm}0.00$ & $35.74{\pm}0.00$ & $50.95{\pm}0.00$ & $50.95{\pm}0.00$ & $50.95{\pm}0.00$ \\
+& Ours & $\mathbf{82.86{\pm}1.72}$ & $\mathbf{79.52{\pm}3.30}$ & $\mathbf{70.32{\pm}0.99}$ & $\mathbf{70.10{\pm}2.17}$ & $\mathbf{66.95{\pm}1.88}$ & $\mathbf{55.74{\pm}0.90}$ & $\mathbf{82.86{\pm}1.72}$ & $\mathbf{79.52{\pm}3.30}$ & $\mathbf{71.43{\pm}1.43}$ \\
+\midrule
+\multirow{9}{*}{ORL}
+& OMVC & $20.50{\pm}1.80$ & $22.00{\pm}0.90$ & $21.58{\pm}2.55$ & $45.62{\pm}2.29$ & $47.41{\pm}1.69$ & $45.48{\pm}2.16$ & $22.83{\pm}1.63$ & $23.75{\pm}0.66$ & $23.58{\pm}2.36$ \\
+& UEAF & $65.25{\pm}0.00$ & $55.50{\pm}0.00$ & $37.75{\pm}0.00$ & $79.94{\pm}0.00$ & $69.87{\pm}0.00$ & $48.94{\pm}0.00$ & $69.50{\pm}1.63$ & $23.75{\pm}0.66$ & $23.58{\pm}2.36$ \\
+& PIC & $65.00{\pm}0.87$ & $64.67{\pm}0.52$ & $53.58{\pm}1.04$ & $76.63{\pm}0.43$ & $74.90{\pm}0.21$ & $65.52{\pm}0.50$ & $67.83{\pm}0.14$ & $66.58{\pm}0.80$ & $56.42{\pm}1.13$ \\
+& HCP-IMSC & $21.00{\pm}0.00$ & $39.25{\pm}0.00$ & $48.00{\pm}0.00$ & $36.33{\pm}0.00$ & $54.62{\pm}0.00$ & $66.78{\pm}0.00$ & $22.00{\pm}0.00$ & $41.25{\pm}0.00$ & $51.50{\pm}0.00$ \\
+& SEC-IMVC & $70.25{\pm}0.00$ & $68.50{\pm}0.00$ & $52.75{\pm}0.00$ & $80.53{\pm}0.00$ & $77.02{\pm}0.00$ & $66.90{\pm}0.00$ & $73.00{\pm}0.00$ & $69.75{\pm}0.00$ & $54.75{\pm}0.00$ \\
+& HCLS-CGL & $69.50{\pm}0.00$ & $53.50{\pm}0.90$ & $29.50{\pm}0.25$ & $81.44{\pm}0.00$ & $68.57{\pm}0.39$ & $45.12{\pm}0.58$ & $75.25{\pm}0.00$ & $57.67{\pm}0.63$ & $33.08{\pm}0.38$ \\
+& MIMB & $54.25{\pm}5.63$ & $58.42{\pm}6.64$ & $41.50{\pm}0.87$ & $70.16{\pm}4.60$ & $73.09{\pm}6.48$ & $59.13{\pm}1.10$ & $56.83{\pm}6.21$ & $61.08{\pm}8.08$ & $43.92{\pm}1.44$ \\
+& OIMVC-BGL & $40.00{\pm}0.00$ & $44.00{\pm}0.00$ & $40.25{\pm}0.00$ & $46.58{\pm}0.00$ & $53.44{\pm}0.00$ & $50.20{\pm}0.00$ & $44.25{\pm}0.00$ & $51.00{\pm}0.00$ & $47.00{\pm}0.00$ \\
+& Ours & $\mathbf{76.67{\pm}0.95}$ & $\mathbf{70.58{\pm}2.52}$ & $\mathbf{60.67{\pm}4.45}$ & $\mathbf{85.79{\pm}0.22}$ & $\mathbf{81.45{\pm}1.81}$ & $\mathbf{74.68{\pm}2.73}$ & $\mathbf{78.42{\pm}0.14}$ & $\mathbf{73.00{\pm}2.41}$ & $\mathbf{63.33{\pm}4.23}$ \\
+\midrule
+\multirow{9}{*}{WebKB}
+& OMVC & $78.21{\pm}0.00$ & $78.21{\pm}0.00$ & $78.21{\pm}0.00$ & $0.28{\pm}0.00$ & $0.28{\pm}0.00$ & $0.28{\pm}0.00$ & $78.21{\pm}0.00$ & $78.21{\pm}0.00$ & $78.21{\pm}0.00$ \\
+& UEAF & $72.22{\pm}0.00$ & $68.03{\pm}0.00$ & $60.04{\pm}0.00$ & $1.21{\pm}0.00$ & $4.31{\pm}0.00$ & $0.09{\pm}0.00$ & $78.12{\pm}0.00$ & $78.12{\pm}0.00$ & $78.12{\pm}0.00$ \\
+& PIC & $50.52{\pm}0.00$ & $50.62{\pm}0.00$ & $50.81{\pm}0.00$ & $0.16{\pm}0.00$ & $0.67{\pm}0.00$ & $0.16{\pm}0.00$ & $78.12{\pm}0.14$ & $78.12{\pm}0.00$ & $78.12{\pm}0.00$ \\
+& HCP-IMSC & $77.16{\pm}0.00$ & $78.02{\pm}0.00$ & $78.12{\pm}0.00$ & $0.66{\pm}0.00$ & $0.04{\pm}0.00$ & $0.28{\pm}0.00$ & $78.12{\pm}0.00$ & $78.12{\pm}0.00$ & $78.12{\pm}0.00$ \\
+& SEC-IMVC & $77.64{\pm}0.00$ & $79.26{\pm}0.00$ & $77.64{\pm}0.00$ & $0.26{\pm}0.00$ & $3.02{\pm}0.00$ & $0.02{\pm}0.00$ & $78.12{\pm}0.00$ & $79.26{\pm}0.00$ & $78.12{\pm}0.00$ \\
+& HCLS-CGL & $79.64{\pm}0.00$ & $79.83{\pm}0.00$ & $\mathbf{80.59{\pm}0.17}$ & $3.84{\pm}0.00$ & $5.06{\pm}0.00$ & $6.37{\pm}0.50$ & $79.64{\pm}0.00$ & $79.83{\pm}0.63$ & $\mathbf{80.59{\pm}0.17}$ \\
+& MIMB & $83.63{\pm}0.00$ & $72.55{\pm}0.00$ & $75.54{\pm}0.00$ & $16.55{\pm}0.00$ & $22.50{\pm}0.00$ & $\mathbf{12.01{\pm}0.00}$ & $83.63{\pm}0.00$ & $72.55{\pm}0.00$ & $75.54{\pm}0.00$ \\
+& OIMVC-BGL & $87.25{\pm}0.00$ & $81.16{\pm}0.00$ & $78.21{\pm}0.00$ & $\mathbf{42.06{\pm}0.00}$ & $9.14{\pm}0.00$ & $0.28{\pm}0.00$ & $87.25{\pm}0.00$ & $81.16{\pm}0.00$ & $78.21{\pm}0.00$ \\
+& Ours & $\mathbf{88.36{\pm}2.63}$ & $\mathbf{82.30{\pm}6.98}$ & $\mathbf{80.08{\pm}3.92}$ & $38.54{\pm}9.65$ & $\mathbf{29.20{\pm}20.60}$ & $6.75{\pm}9.88$ & $\mathbf{88.36{\pm}2.63}$ & $\mathbf{83.00{\pm}6.08}$ & $80.46{\pm}3.50$ \\
+\midrule
+\multirow{9}{*}{Mnist4}
+& OMVC & $49.31{\pm}3.91$ & $48.16{\pm}3.34$ & $41.69{\pm}2.55$ & $20.95{\pm}5.74$ & $19.92{\pm}7.71$ & $11.83{\pm}3.31$ & $49.36{\pm}3.82$ & $48.93{\pm}4.21$ & $42.73{\pm}1.89$ \\
+& UEAF & $88.38{\pm}0.00$ & $83.68{\pm}0.00$ & $64.53{\pm}0.00$ & $71.10{\pm}0.00$ & $60.96{\pm}0.00$ & $36.21{\pm}0.00$ & $88.38{\pm}0.00$ & $83.68{\pm}0.00$ & $64.53{\pm}0.00$ \\
+& PIC & $86.36{\pm}0.02$ & $90.60{\pm}0.00$ & $\mathbf{91.00{\pm}0.09}$ & $66.92{\pm}0.03$ & $76.09{\pm}0.00$ & $\mathbf{78.53{\pm}0.16}$ & $86.36{\pm}0.02$ & $90.60{\pm}0.00$ & $\mathbf{91.00{\pm}0.09}$ \\
+& HCP-IMSC & $32.85{\pm}0.00$ & $67.75{\pm}0.00$ & $85.95{\pm}0.00$ & $7.44{\pm}0.00$ & $40.42{\pm}0.00$ & $66.06{\pm}0.00$ & $32.85{\pm}0.00$ & $67.75{\pm}0.00$ & $85.95{\pm}0.00$ \\
+& SEC-IMVC & $89.53{\pm}0.00$ & $88.85{\pm}0.00$ & $82.65{\pm}0.00$ & $75.36{\pm}0.00$ & $72.25{\pm}0.00$ & $65.85{\pm}0.00$ & $89.53{\pm}0.00$ & $88.85{\pm}0.00$ & $82.65{\pm}0.00$ \\
+& HCLS-CGL & $90.63{\pm}0.00$ & $88.75{\pm}0.00$ & $81.23{\pm}0.00$ & $77.51{\pm}0.00$ & $73.45{\pm}0.00$ & $58.66{\pm}0.00$ & $90.63{\pm}0.00$ & $88.75{\pm}0.00$ & $81.23{\pm}0.00$ \\
+& MIMB & $77.74{\pm}0.00$ & $43.05{\pm}2.12$ & $35.65{\pm}0.04$ & $0.18{\pm}0.00$ & $13.76{\pm}2.99$ & $5.23{\pm}0.01$ & $78.12{\pm}0.00$ & $45.07{\pm}0.00$ & $35.98{\pm}0.00$ \\
+& OIMVC-BGL & $82.63{\pm}0.00$ & $82.98{\pm}0.00$ & $84.53{\pm}0.00$ & $61.94{\pm}0.00$ & $62.27{\pm}0.00$ & $65.14{\pm}0.00$ & $82.63{\pm}0.00$ & $82.98{\pm}0.00$ & $84.53{\pm}0.00$ \\
+& Ours & $\mathbf{91.22{\pm}0.04}$ & $\mathbf{90.79{\pm}0.04}$ & $86.33{\pm}0.20$ & $\mathbf{78.27{\pm}0.20}$ & $\mathbf{76.96{\pm}0.10}$ & $66.73{\pm}0.62$ & $\mathbf{91.22{\pm}0.04}$ & $\mathbf{90.79{\pm}0.04}$ & $86.33{\pm}0.20$ \\
+\midrule
+\multirow{9}{*}{STL-10}
+& OMVC & $11.15{\pm}0.07$ & $11.23{\pm}0.06$ & $11.16{\pm}0.06$ & $0.12{\pm}0.01$ & $0.16{\pm}0.02$ & $0.14{\pm}0.01$ & $11.27{\pm}0.09$ & $11.42{\pm}0.09$ & $11.25{\pm}0.03$ \\
+& UEAF & OT & OT & OT & OT & OT & OT & OT & OT & OT \\
+& PIC & $27.25{\pm}7.69$ & $17.26{\pm}0.01$ & $28.54{\pm}2.53$ & $7.93{\pm}4.50$ & $2.51{\pm}0.01$ & $13.34{\pm}2.59$ & $27.88{\pm}7.63$ & $17.28{\pm}0.01$ & $31.29{\pm}2.30$ \\
+& HCP-IMSC & $34.93{\pm}0.00$ & $38.42{\pm}0.00$ & $43.57{\pm}0.00$ & $19.63{\pm}0.00$ & $17.33{\pm}0.00$ & $17.99{\pm}0.00$ & $36.21{\pm}0.00$ & $46.32{\pm}0.00$ & $46.99{\pm}0.00$ \\
+& SEC-IMVC & OT & OT & OT & OT & OT & OT & OT & OT & OT \\
+& HCLS-CGL & $10.24{\pm}0.00$ & $10.51{\pm}0.00$ & $12.12{\pm}0.00$ & $0.29{\pm}0.00$ & $0.38{\pm}0.00$ & $1.84{\pm}0.02$ & $10.30{\pm}0.00$ & $10.58{\pm}0.00$ & $12.34{\pm}0.01$ \\
+& MIMB & OT & OT & OT & OT & OT & OT & OT & OT & OT \\
+& OIMVC-BGL & $10.89{\pm}0.00$ & $38.17{\pm}0.00$ & $44.76{\pm}0.00$ & $0.16{\pm}0.00$ & $26.19{\pm}0.00$ & $21.26{\pm}0.00$ & $10.98{\pm}0.00$ & $38.17{\pm}0.00$ & $44.76{\pm}0.00$ \\
+& Ours & $\mathbf{89.21{\pm}0.08}$ & $\mathbf{72.75{\pm}3.47}$ & $\mathbf{53.85{\pm}0.15}$ & $\mathbf{75.51{\pm}0.20}$ & $\mathbf{82.90{\pm}1.43}$ & $\mathbf{26.81{\pm}0.40}$ & $\mathbf{89.21{\pm}0.08}$ & $\mathbf{75.08{\pm}2.70}$ & $\mathbf{53.85{\pm}0.15}$ \\
+\midrule
+\multirow{9}{*}{SUNRGBD}
+& OMVC & OT & OT & OT & OT & OT & OT & OT & OT & OT \\
+& UEAF & OT & OT & OT & OT & OT & OT & OT & OT & OT \\
+& PIC & $17.02{\pm}0.56$ & $15.55{\pm}0.55$ & $14.81{\pm}0.22$ & $17.18{\pm}0.03$ & $17.01{\pm}0.29$ & $18.86{\pm}0.10$ & $31.41{\pm}0.14$ & $31.59{\pm}0.28$ & $19.00{\pm}0.08$ \\
+& HCP-IMSC & OT & OT & OT & OT & OT & OT & OT & OT & OT \\
+& SEC-IMVC & OT & OT & OT & OT & OT & OT & OT & OT & OT \\
+& HCLS-CGL & $14.75{\pm}0.01$ & $16.10{\pm}0.04$ & $15.21{\pm}0.00$ & $11.05{\pm}0.01$ & $10.99{\pm}0.01$ & $15.43{\pm}0.01$ & $21.43{\pm}0.00$ & $22.46{\pm}0.02$ & $25.41{\pm}0.01$ \\
+& MIMB & OT & OT & OT & OT & OT & OT & OT & OT & OT \\
+& OIMVC-BGL & $15.32{\pm}0.00$ & $12.58{\pm}0.00$ & $\mathbf{20.05{\pm}0.00}$ & $8.36{\pm}0.00$ & $5.36{\pm}0.00$ & $8.96{\pm}0.00$ & $18.66{\pm}0.00$ & $14.76{\pm}0.00$ & $20.59{\pm}0.00$ \\
+& Ours & $\mathbf{19.42{\pm}0.53}$ & $\mathbf{19.08{\pm}0.46}$ & $17.72{\pm}0.42$ & $\mathbf{21.67{\pm}0.19}$ & $\mathbf{21.01{\pm}0.24}$ & $\mathbf{19.37{\pm}0.14}$ & $\mathbf{36.81{\pm}0.21}$ & $\mathbf{36.50{\pm}0.37}$ & $\mathbf{34.42{\pm}0.60}$ \\
+\bottomrule
+\end{tabularx}
+
+\vspace{2pt}
+\footnotesize 注：最优结果以粗体标出；``OT'' 表示两小时内无法获得结果。
+\end{table*}
+
+不同缺失率下所有数据集的参数设置（MR, $m$, $\lambda$, $\beta$, $\gamma$）如下：BBCSport：(10\%, 55, 1e-1, 1e0, 1e-2)、(30\%, 55, 1e-2, 1e-1, 1e-1)、(50\%, 25, 1e0, 1e0, 1e-1)；Yale：(10\%, 65, 1e0, 1e-1, 1e-1)、(30\%, 65, 1e-1, 1e0, 1e-2)、(50\%, 65, 1e-1, 1e0, 1e-1)；MSRC：(10\%, 57, 1e-2, 1e0, 1e-1)、(30\%, 57, 1e0, 1e0, 1e-2)、(50\%, 57, 1e-2, 1e0, 1e-1)；ORL：(10\%, 90, 1e-2, 1e0, 1e-2)、(30\%, 90, 1e-2, 1e-2, 1e-2)、(50\%, 90, 1e-2, 1e-1, 1e-2)；WebKB：(10\%, 22, 1e-2, 1e0, 1e-2)、(30\%, 7, 1e2, 1e0, 1e-2)、(50\%, 12, 1e2, 1e-1, 1e0)；Mnist4：(10\%, 54, 1e-1, 1e-1, 1e2)、(30\%, 54, 1e-2, 1e-2, 1e1)、(50\%, 24, 1e-2, 1e0, 1e-2)。
+
+不同缺失率下所有数据集的参数设置（MR, $m$, $\lambda$, $\beta$, $\gamma$）续：STL-10：(10\%, 110, 1e-2, 1e1, 1e-1)、(30\%, 110, 1e-1, 1e1, 1e-1)、(50\%, 110, 1e-1, 1e1, 1e-1)；SUNRGBD：(10\%, 65, 1e-1, 1e-1, 1e-0)、(30\%, 65, 1e-1, 1e-1, 1e-0)、(50\%, 65, 1e-1, 1e-1, 1e-1)。
+
+\subsubsection{效率与收敛性}
+
+我们在图~\ref{fig:f2} 中报告了所有比较方法在各数据集上的计算时间相对对数。为评估收敛性，图~\ref{fig:f3} 展示了我们的方法的目标函数值随迭代次数的变化。结果凸显了以下几点：
+
+\begin{itemize}
+  \item 与所有基线方法相比，在不同缺失率下，我们的方法在所有数据集上均表现出具有竞争力的聚类效率，凸显了其适用于大规模多视图数据聚类的特性。
+  \item 我们的方法在 STL10 和 SUNRGBD 等大型数据集上相较于基于全图的不完整多视图聚类方法实现了显著加速，尽管其效率在小型数据集上并不十分突出。受益于线性复杂度，它能在 400 秒内完成聚类，而某些基于全图的方法无法在两小时内完成。
+  \item 我们的方法由于进行了图插补，其运行时间略高于某些高效的不完整多视图聚类方法（如 PIC 和 OIMVC-BGL）。然而，这一适度的额外开销被显著提升的聚类性能所充分补偿。
+  \item 图~\ref{fig:f3} 表明目标函数单调下降，证实收敛到一个局部极小值。在大多数数据集上，我们的方法在 50 次迭代内收敛，证明了所提优化方法的效率。
+\end{itemize}
+
+\begin{figure*}[!htbp]
+\centering
+\includegraphics[width=0.85\linewidth]{fig2.png}
+\caption{各方法在所有数据集上的计算时间相对对数。}
+\label{fig:f2}
+\end{figure*}
+
+\begin{figure*}[!htbp]
+\centering
+\includegraphics[width=0.8\linewidth]{fig3.png}
+\caption{所有数据集上的收敛曲线。为便于在不同缺失率下进行比较，目标函数值已归一化到 $[0,1]$ 区间。图例标示了缺失率以及归一化前相应的目标函数最小值与最大值。}
+\label{fig:f3}
+\end{figure*}
+
+\subsubsection{定性研究}
+
+在本节中，我们在 Mnist4 数据集上比较由 $\tilde{\mathbf{Z}}_v^{\top}\tilde{\mathbf{Z}}_v$ 重构的不完整图与由 $\mathbf{Z}_v^{\top}\mathbf{Z}_v$ 重构的插补图。缺失率为 10\%、30\% 和 50\% 时的可视化结果分别如图~\ref{fig:f4}–\ref{fig:f6} 所示。可以发现：
+
+\begin{itemize}
+  \item 随着缺失率的增加，不完整图的质量显著下降，表现出更多不连通的成分和模糊的块结构。
+  \item 相比之下，我们的方法所插补的图保持相对稳定，即使在高缺失率下仍维持更清晰的结构和一致的连通模式。
+  \item 这些结果证明了我们所提锚图插补机制的有效性，它整合了观测到的结构与推断出的结构信息，以缓解缺失数据的影响（算法 2）。
+\end{itemize}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\linewidth]{fig4.png}
+\caption{Mnist4 数据集上 $\tilde{\mathbf{Z}}_v^{\top}\tilde{\mathbf{Z}}_v$ 与 $\mathbf{Z}_v^{\top}\mathbf{Z}_v$ 的可视化（缺失率：10\%）。}
+\label{fig:f4}
+\end{figure}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\linewidth]{fig5.png}
+\caption{Mnist4 数据集上 $\tilde{\mathbf{Z}}_v^{\top}\tilde{\mathbf{Z}}_v$ 的可视化（缺失率：30\%）。}
+\label{fig:f5}
+\end{figure}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\linewidth]{fig6.png}
+\caption{Mnist4 数据集上 $\tilde{\mathbf{Z}}_v^{\top}\tilde{\mathbf{Z}}_v$ 与 $\mathbf{Z}_v^{\top}\mathbf{Z}_v$ 的可视化（缺失率：50\%）。}
+\label{fig:f6}
+\end{figure}
+
+\subsubsection{参数敏感性}
+
+所提方法涉及四个参数：锚点数 $m$、$\lambda$、$\beta$ 和 $\gamma$。为调整这些参数，我们进行了网格搜索，其中锚点数设为 $[c+5,c+10,c+20,c+50]$，$\lambda$、$\beta$ 和 $\gamma$ 均设为 $[10^{-2},10^{-1},10^{0},10^{1},10^{2}]$。我们首先通过网格搜索确定最优参数值集合。基于该最优配置，随后在保持其他参数固定的情况下每次改变一个参数，从而分别分析各参数在 WebKB 和 Mnist4 数据集上不同缺失率下的影响。结果如图~\ref{fig:f7}–\ref{fig:f10} 所示。由图可得出以下结论：
+
+\begin{itemize}
+  \item 如图~\ref{fig:f7} 所示，当缺失率较低（10\%）时，整体性能随锚点数增加而提升，表明更多锚点有助于捕捉充分信息。然而，在较高缺失率（30\% 或 50\%）下，适中数量的锚点会产生更好的结果；我们推测，在稀疏数据条件下锚点过多可能引入冗余或噪声。
+  \item 如图~\ref{fig:f8} 所示，在低缺失率（10\%）下结果相对稳定。当缺失率增加时，调整 $\lambda$ 会改变性能，但在两个数据集上表现不同。对于 WebKB 数据集，较大的 $\lambda$ 值通常带来更好的性能；而对于 Mnist4 数据集，较小的 $\lambda$ 值更优。这表明我们的插补策略是有效的，可通过适当调整 $\lambda$ 适配不同数据集。
+  \item 如图~\ref{fig:f9} 所示，在 10\% 和 30\% 缺失率下结果保持相对稳定。随着缺失率增加，WebKB 数据集持续表现出相对稳定的性能，而 Mnist4 数据集则表现出较大波动，其性能受益于适中的 $\beta$ 值。
+  \item 如图~\ref{fig:f10} 所示，WebKB 数据集上的结果性能相对稳定，而 Mnist4 数据集上的结果对参数变化更为敏感，尤其是在极端 $\gamma$ 值下。
+\end{itemize}
+
+\begin{figure*}[!htbp]
+\centering
+\includegraphics[width=0.85\linewidth]{fig7.png}
+\caption{所提方法在 WebKB 与 Mnist4 数据集上采用不同锚点数的聚类结果。}
+\label{fig:f7}
+\end{figure*}
+
+\begin{figure*}[!htbp]
+\centering
+\includegraphics[width=0.85\linewidth]{fig8.png}
+\caption{所提方法在 WebKB 与 Mnist4 数据集上采用不同 $\lambda$ 值的聚类结果。}
+\label{fig:f8}
+\end{figure*}
+
+\begin{figure*}[!htbp]
+\centering
+\includegraphics[width=0.85\linewidth]{fig9.png}
+\caption{所提方法在 WebKB 与 Mnist4 数据集上采用不同 $\beta$ 值的聚类结果。}
+\label{fig:f9}
+\end{figure*}
+
+\begin{figure*}[!htbp]
+\centering
+\includegraphics[width=0.85\linewidth]{fig10.png}
+\caption{所提方法在 WebKB 与 Mnist4 数据集上采用不同 $\gamma$ 值的聚类时间。}
+\label{fig:f10}
+\end{figure*}
+
+\section{结论}
+\label{sec:conclusion}
+
+在本文中，我们提出了一种快速的不完整多视图聚类方法，它同时执行锚图插补与离散标签获取，有效且高效地利用了观测到的与推断出的结构信息。所提方法克服了传统多步不完整多视图聚类方法的局限，包括忽略隐藏与潜在信息以及分离优化问题。在多个不完整数据集上的大量实验表明，OIMC-IAGD 在聚类有效性与计算效率之间取得了更优的平衡，为未来有效且高效的不完整多视图聚类研究指明了一个有前景的方向。
+
+\section*{致谢}
+\addcontentsline{toc}{section}{致谢}
+
+本工作部分得到国家自然科学基金（批准号 62088102 与 62403372）、国家博士后创新人才支持计划（批准号 BX20230283）、陕西省"三秦博创"人才支持计划（批准号 2024SQBC005）、中国博士后科学基金资助项目（批准号 2023M742791）、陕西省自然科学基础研究计划（批准号 2023-JC-YB-486 与 2024-JC-YBQN-0658）、四川省自然科学基金（批准号 2025ZNSFSC1496）以及中央高校基本科研业务费（批准号 xzy012023137）的资助。
+
+\section*{作者贡献声明}
+\addcontentsline{toc}{section}{作者贡献声明}
+
+Jinghan Wu：撰写——初稿，软件，方法学，概念化；Rankun Chen：撰写——审阅与编辑，方法学，数据整理；Haoran Wang：撰写——审阅与编辑，可视化，验证，数据整理；Xuetao Zhang：撰写——审阅与编辑，监督，方法学；Ben Yang：撰写——审阅与编辑，监督，方法学；Badong Chen：撰写——审阅与编辑。
+
+\section*{数据可用性}
+\addcontentsline{toc}{section}{数据可用性}
+
+数据可应要求提供。
+
+\section*{利益冲突声明}
+\addcontentsline{toc}{section}{利益冲突声明}
+
+作者声明，不存在可能影响本文所报道工作的已知竞争性经济利益或个人关系。
+
+\begin{thebibliography}{99}
+\bibitem{ref1} Y. Qin, X. Zhang, S. Yu, G. Feng, A survey on representation learning for multi-view data, Neural Netw. 181 (2025) 106842.
+\bibitem{ref2} R. Zhang, F. Nie, X. Li, X. Wei, Feature selection with multi-view data: a survey, Inf. Fus. 50 (2019) 158--167.
+\bibitem{ref3} Z. Wang, S. Li, X. Chen, D. Wu, MVCNet: multi-view contrastive network for motor imagery classification, Knowl. Based Syst. 328 (2025) 114205.
+\bibitem{ref4} Z. Li, C. Guo, X. Wang, H. Zhang, L. Hu, Multi-view visual semantic embedding for cross-modal image--text retrieval, Pattern Recogn. 159 (2025) 111088.
+\bibitem{ref5} Y. Li, F.X. Wu, A. Ngom, A review on machine learning principles for multi-view biological data integration, Brief. Bioinform. 19 (2) (2018) 325--340.
+\bibitem{ref6} C. Huang, Y. Shi, W. Wong, C. Liu, W. Wang, Z. Wang, J. Wen, Multi-view evidential learning-based medical image segmentation, in: Proc. AAAI, 39, 2025, pp. 17386--17394.
+\bibitem{ref7} Y. Zhang, Y. Zhang, W. Liao, X. Li, X. Wang, Multi-view self-supervised learning on heterogeneous graphs for recommendation, Appl. Soft Comput. 174 (2025) 113056.
+\bibitem{ref8} T.J. Berkmans, S. Karthick, Anomaly detection in online credit card data using optimized multi-view heterogeneous graph neural networks, Knowl. Based Syst. 324 (2025) 113767.
+\bibitem{ref9} A. Moujahid, F. Dornaika, Advanced unsupervised learning: a comprehensive overview of multi-view clustering techniques, Artif. Intell. Rev. 58 (8) (2025) 234.
+\bibitem{ref10} J. Wen, Z. Zhang, L. Fei, B. Zhang, Y. Xu, Z. Zhang, J. Li, A survey on incomplete multiview clustering, IEEE Trans. Syst. Man, Cybern. 53 (2) (2022) 1136--1149.
+\bibitem{ref11} Z. Gu, Z. Li, S. Feng, Edison: enhanced dictionary-induced tensorized incomplete multi-view clustering with gaussian error rank minimization, in: Proc. ICML, 2024.
+\bibitem{ref12} S.Y. Li, Y. Jiang, Z.H. Zhou, Partial multi-view clustering, in: Proc. AAAI, 28, 2014.
+\bibitem{ref13} W. Shao, L. He, C.t. Lu, P.S. Yu, Online multi-view clustering with incomplete views, in: Proc. ICBD, IEEE, 2016, pp. 1012--1017.
+\bibitem{ref14} X. Liu, M. Li, L. Wang, Y. Dou, J. Yin, E. Zhu, Multiple kernel k-means with incomplete kernels, in: Proc. AAAI, 2017, pp. 2259--2265.
+\bibitem{ref15} X. Liu, X. Zhu, M. Li, L. Wang, C. Tang, J. Yin, D. Shen, H. Wang, W. Gao, Late fusion incomplete multi-view clustering, IEEE Trans. Pattern Anal. Mach. Intell. 41 (10) (2018) 2410--2423.
+\bibitem{ref16} Z. Liu, Z. Chen, Y. Li, L. Zhao, T. Yang, R. Farahbakhsh, N. Crespi, X. Huang, IMC-NLT: incomplete multi-view clustering by NMF and low-rank tensor, Expert Syst. Appl. 221 (2023) 119742.
+\bibitem{ref17} B. Yang, P. Song, Y. Cheng, Z. Liu, Y. Yu, Label completion based concept factorization for incomplete multi-view clustering, Knowl. Based Syst. 310 (2025) 112953.
+\bibitem{ref18} C. Liu, Z. Wu, J. Wen, Y. Xu, C. Huang, Localized sparse incomplete multi-view clustering, IEEE Trans. Multimedia 25 (2022) 5539--5551.
+\bibitem{ref19} H. Wang, L. Zong, B. Liu, Y. Yang, W. Zhou, Spectral perturbation meets incomplete multi-view data, in: Proc. IJCAI, 2019, pp. 3677--3683.
+\bibitem{ref20} X. Li, M. Chen, C. Wang, J. Lai, Refining graph structure for incomplete multi-view clustering, IEEE Trans. Neural Netw. Learn. Syst. 35 (2) (2022) 2300--2313.
+\bibitem{ref21} J. Zhu, M. Wan, G. Yang, Z. Yang, INCOMPLETE Multi-view clustering based on low-rank adaptive graph learning, Knowl. Based Syst. 305 (2024) 112562.
+\bibitem{ref22} T. Wu, Z. Li, Z. Gu, J. Yuan, S. Feng, KOALA: kernel coupling and element imputation induced multi-View clustering, in: Proc. AAAI, 39, 2025, pp. 21581--21589.
+\bibitem{ref23} Z. Gu, Z. Li, S. Feng, Topology-driven multi-view clustering via tensorial refined sigmoid rank minimization, in: Proc. CKDD, 2024, pp. 920--931.
+\bibitem{ref24} J. Xue, L. Xing, Y. Wang, X. Fan, L. Kong, Q. Zhang, F. Nie, X. Li, A comprehensive survey of fast graph clustering, Vicinagearth 1 (1) (2024) 7.
+\bibitem{ref25} S. Wang, X. Liu, L. Liu, W. Tu, X. Zhu, J. Liu, S. Zhou, E. Zhu, Highly-efficient incomplete large-scale multi-view clustering with consensus bipartite graph, in: Proc. CVPR, 2022, pp. 9776--9785.
+\bibitem{ref26} S. Liu, X. Liu, S. Wang, X. Niu, E. Zhu, Fast incomplete multi-view clustering with view-independent anchors, IEEE Trans. Neural Netw. Learn. Syst. 35 (6) (2022) 7740--7751.
+\bibitem{ref27} S. Yu, S. Wang, P. Zhang, M. Wang, Z. Wang, Z. Liu, L. Fang, E. Zhu, X. Liu, Dvsai: diverse view-shared anchors based incomplete multi-view clustering, in: Proc. AAAI, 38, 2024, pp. 16568--16577.
+\bibitem{ref28} Y. Wen, S. Wang, K. Liang, W. Liang, X. Wan, X. Liu, S. Liu, J. Liu, E. Zhu, Scalable incomplete multi-view clustering with structure alignment, in: Proc. MM, 2023, pp. 3031--3040.
+\bibitem{ref29} J. Guo, J. Ye, Anchors bring ease: an embarrassingly simple approach to partial multi-view clustering, in: Proc. AAAI, 33, 2019, pp. 118--125.
+\bibitem{ref30} A. Singh, K.K. Sharma, A. Seal, et al., Scalable multiview clustering through consistency fusion of shared bipartite graphs, Knowl. Based Syst. 326 (2025) 113960.
+\bibitem{ref31} Q. Shen, Z. Guo, H. Wang, Y. Xu, Y. Chen, S. Wang, Y. Liang, Reliable entropy-induced anchor learning for incomplete multi-view subspace clustering, IEEE Trans. Circuits Syst. Video Technol. 35 (2025) 5293--5306.
+\bibitem{ref32} B. Yang, X. Zhang, F. Nie, B. Chen, F. Wang, Z. Nan, N. Zheng, ECCA: efficient correntropy-based clustering algorithm with orthogonal concept factorization, IEEE Trans. Neural Netw. Learn. Syst. 34 (10) (2022) 7377--7390.
+\bibitem{ref33} B. Yang, X. Zhang, F. Nie, F. Wang, W. Yu, R. Wang, Fast multi-view clustering via nonnegative and orthogonal factorization, IEEE Trans. Image Process. 30 (2020) 2575--2586.
+\bibitem{ref34} J. Wu, B. Yang, S. Yang, X. Zhang, B. Chen, Scalable sparse bipartite graph factorization for multi-view clustering, Expert Syst. Appl. 267 (2025) 126192.
+\bibitem{ref35} C. Ding, X. He, H.D. Simon, On the equivalence of nonnegative matrix factorization and spectral clustering, in: Proc. ICDM, SIAM, 2005, pp. 606--610.
+\bibitem{ref36} B. Yang, X. Zhang, Z. Li, F. Nie, F. Wang, Efficient multi-view K-means clustering with multiple anchor graphs, IEEE Trans. Knowl. Data Eng. 35 (7) (2022) 6887--6900.
+\bibitem{ref37} J. Wen, K. Yan, Z. Zhang, Y. Xu, J. Wang, L. Fei, B. Zhang, Adaptive graph completion based incomplete multi-view clustering, IEEE Trans. Multimedia 23 (2020) 2493--2504.
+\bibitem{ref38} S. Bhadra, S. Kaski, J. Rousu, Multi-view kernel completion, Mach. Learn. 106 (5) (2017) 713--739.
+\bibitem{ref39} B. Yang, X. Zhang, F. Nie, F. Wang, Fast multiview clustering with spectral embedding, IEEE Trans. Image Process. 31 (2022) 3884--3895.
+\bibitem{ref40} R.M. Gray, Entropy and Information Theory, Springer Science \& Business Media, 2011.
+\bibitem{ref41} J. Sethuraman, A constructive definition of dirichlet priors, Stat. Sin. 4 (1994) 639--650.
+\bibitem{ref42} D. Lee, H.S. Seung, Algorithms for non-negative matrix factorization, Adv. Neural Inf. Process. Syst. 13 (2000) 556--562.
+\bibitem{ref43} A.A. Goldstein, Optimization of Lipschitz continuous functions, Math. Program. 13 (1) (1977) 14--22.
+\bibitem{ref44} D. Greene, P. Cunningham, Practical solutions to the problem of diagonal dominance in kernel document clustering, in: Proc. ICML, 2006, pp. 377--384.
+\bibitem{ref45} W. Xia, Q. Gao, Q. Wang, X. Gao, C. Ding, D. Tao, Tensorized bipartite graph learning for multi-view clustering, IEEE Trans. Pattern Anal. Mach. Intell. 45 (4) (2022) 5187--5202.
+\bibitem{ref46} D. Cai, X. He, X. Wu, J. Han, Non-negative matrix factorization on manifold, in: Proc. ICDM, IEEE, 2008, pp. 63--72.
+\bibitem{ref47} Y. LeCun, L. Bottou, Y. Bengio, P. Haffner, Gradient-based learning applied to document recognition, Proc. IEEE 86 (11) (1998) 2278--2324.
+\bibitem{ref48} S. Song, S.P. Lichtenberg, J. Xiao, Sun rgb-d: a rgb-d scene understanding benchmark suite, in: Proc. CVPR, 2015, pp. 567--576.
+\bibitem{ref49} A. Coates, A. Ng, H. Lee, An analysis of single-layer networks in unsupervised feature learning, in: Proc. ICAIS, JMLR Workshop and Conference Proceedings, 2011, pp. 215--223.
+\bibitem{ref50} J. Wen, Z. Zhang, Y. Xu, B. Zhang, L. Fei, H. Liu, Unified embedding alignment with missing views inferring for incomplete multi-view clustering, in: Proc. AAAI, 33, 2019, pp. 5393--5400.
+\bibitem{ref51} Z. Li, C. Tang, X. Zheng, X. Liu, W. Zhang, E. Zhu, High-order correlation preserved incomplete multi-view subspace clustering, IEEE Trans. Image Process. 31 (2022) 2067--2080.
+\bibitem{ref52} C. Zhang, J. Wei, B. Wang, Z. Li, C. Chen, H. Li, Robust spectral embedding completion based incomplete multi-view clustering, in: Proc. MM, 2023, pp. 300--308.
+\bibitem{ref53} J. Wen, C. Liu, G. Xu, Z. Wu, C. Huang, L. Fei, Y. Xu, Highly confident local structure based consensus graph learning for incomplete multi-view clustering, in: Proc. CVPR, 2023, pp. 15712--15721.
+\bibitem{ref54} H. Wang, M. Yao, Y. Chen, Y. Xu, H. Liu, W. Jia, X. Fu, Y. Wang, Manifold-based incomplete multi-view clustering via bi-consistency guidance, IEEE Trans. Multimedia 26 (2024) 10001--10014.
+\bibitem{ref55} M. Li, H. Lin, H. Xu, Z. Wang, X. Zhu, X. Huang, One-step incomplete multi-view clustering based on bipartite graph learning, in: Proc. ICASSP, IEEE, 2025, pp. 1--5.
+\bibitem{ref56} A.K. Jain, R.C. Dubes, Algorithms for Clustering Data, Prentice-Hall, Inc., 1988.
+\end{thebibliography}
+
+\end{document}

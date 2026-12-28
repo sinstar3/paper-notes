@@ -1,0 +1,595 @@
+% !TEX program = xelatex
+% Chinese translation of: Unified Tensor Framework for Incomplete Multi-view Clustering and Missing-view Inferring
+% AAAI 2021. Verified Chinese title used as filename and document title.
+\documentclass[UTF8,twocolumn]{ctexart}
+\usepackage[a4paper,margin=2.5cm]{geometry}
+\usepackage{amsmath,amssymb,amsfonts,amsthm,mathtools}
+\usepackage{graphicx}
+\usepackage{booktabs,array,multirow,tabularx}
+\usepackage{algorithm}
+\usepackage{algorithmicx}
+\usepackage{algpseudocode}
+\usepackage[normalem]{ulem}
+\usepackage{float}
+\usepackage{rotating}
+\usepackage[hidelinks]{hyperref}
+
+\graphicspath{{images/}}
+
+\newtheorem{definition}{定义}
+\newtheorem{theorem}{定理}
+\newtheorem{proposition}{命题}
+\newtheorem{corollary}{推论}
+\newtheorem{lemma}{引理}
+\newtheorem{assumption}{假设}
+\theoremstyle{remark}
+\newtheorem*{remark}{注}
+
+% 论文专用算子
+\DeclareMathOperator*{\argmin}{arg\,min}
+\DeclareMathOperator{\fft}{fft}
+\newcommand{\norm}[1]{\left\lVert #1 \right\rVert}
+\newcommand{\T}{\top}
+
+\title{用于不完整多视图聚类与缺失视图推断的统一张量框架}
+\author{Jie Wen, Zheng Zhang, Zhao Zhang, Lei Zhu, Lunke Fei, Bob Zhang, Yong Xu}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+本文提出一种新颖的方法，称为\textbf{具有缺失视图推断的不完整多视图张量谱聚类}（incomplete multi-view tensor spectral clustering with missing-view inferring, IMVTSC-MVI），用以解决具有缺失视图的颇具挑战性的多视图聚类问题。与现有方法通常只关注挖掘可用视图的确定信息、而忽略缺失视图的隐藏信息以及数据的视图内信息不同，IMVTSC-MVI 试图恢复缺失视图，并利用这些恢复后的视图与可用视图的完整信息进行聚类。特别地，IMVTSC-MVI 将基于特征空间的缺失视图推断与基于流形空间的相似图学习整合到一个统一的框架中。通过这种方式，IMVTSC-MVI 使这两个学习任务相互促进，并能很好地挖掘缺失视图的隐藏信息。此外，IMVTSC-MVI 引入低秩张量约束以捕获多视图之间的高阶相关性。在若干数据集上的实验结果表明了 IMVTSC-MVI 在不完整多视图聚类中的有效性。
+\end{abstract}
+
+\noindent\textbf{关键词：}不完整多视图聚类；缺失视图推断；张量低秩表示；相似图学习；语义一致性
+
+\section{引言}
+\label{sec:intro}
+
+多视图聚类（multi-view clustering, MVC）旨在通过自适应地挖掘多个视图的信息，在无标签信息指导下将一组数据点分组，在过去几十年中取得了很大发展\cite{Yang2018,Zhang2018,Gao2020,Tang2020,Li2020b,Huang2020,Zhan2018}。通常，传统的多视图聚类在模型学习与聚类时基于这样的假设：所有视图都被完整观测且严格对齐。然而，在许多实际应用中，某些视图不可用时常见，这形成了不完整多视图数据\cite{Xu2015,Liu2018,Wen2021a,Jiang2014}。例如，在 Web 文档分析中，并非所有网页都由链接、图像和文本组成。对这种不完整多视图数据进行聚类称为不完整多视图聚类（incomplete MVC, IMVC）\cite{Hu2019a,Wen2020c}。缺失视图不仅导致信息丢失，还增加了挖掘互补信息的难度。这些因素使不完整多视图聚类成为一个具有挑战性的问题。
+
+对于不完整多视图聚类，Trivedi 等人提出了一种两步核学习方法，首先恢复不完整的核，然后执行核典型相关分析进行聚类\cite{Trivedi2010}。由于该方法需要一个完整视图作为缺失视图补全的参考，因此不适用于实际应用。近年来，许多更灵活的多核学习方法被提出以解决上述问题\cite{Liu2019c,Liu2019b,Liu2020,Liu2019a,Wang2019b}。例如，具有互核补全的不完整多核 k-means（IMKKM-IK-MKC）为不完整核补全与聚类设计了一个联合框架\cite{Liu2019c}。除这些方法外，若干基于图学习和矩阵分解（MF）的方法也被提出用于不完整多视图聚类。代表性的，具有自适应图学习的不完整多视图谱聚类（IMVSC-AGL）探索从可用实例学到的确定自表示信息来获得共识表示\cite{Wen2020a}。不同于将视图缺失问题从特征空间转移到图空间的基于图学习的方法，基于矩阵分解的方法侧重于从原始特征空间获得所有视图共享的共识表示。部分多视图聚类（PMVC）是先驱工作之一，它将所有可用视图联合分解为单一共识表示，其一致性由成对视图之间的连接保证\cite{Li2014}。基于 PMVC，不完整模态分组（IMG）\cite{Zhao2016}、部分多视图子空间聚类\cite{Xu2018}以及基于图正则化矩阵分解的不完整多视图聚类（IMVC-GRMF）\cite{Wen2019b}试图通过引入基于流形结构的图约束来提高聚类性能。多重不完整多视图聚类（MIC）\cite{Shao2015}、在线多视图聚类（OMVC）\cite{Shao2016}、双重对齐不完整多视图聚类（DAIMC）\cite{Hu2019a}以及单遍不完整多视图聚类（OPIMC）\cite{Hu2019b}设计了更灵活的基于加权矩阵分解的不完整多视图聚类模型，通常用相应的平均实例或零向量填充缺失视图，然后将先验的视图可用信息作为对角矩阵施加于联合矩阵分解。这些基于加权矩阵分解的方法的核心思想也是探索对齐视图之间确定的成对连接，以保证公共表示跨视图的语义一致性。
+
+近年来，一些不完整多视图聚类方法试图通过恢复缺失视图来解决视图缺失和视图未对齐的问题。例如，Wen 等人提出了一种基于正交矩阵分解的统一嵌入对齐框架（UEAF）\cite{Wen2019a}。也提出了基于生成对抗网络（GAN）的深度方法用于缺失视图恢复与不完整多视图聚类\cite{Xu2019,Wang2018}。然而，这些方法不灵活，仅适用于特殊的不完整数据，其中 UEAF 要求所有视图的特征维度足够大以聚类，而基于 GAN 的方法要求所有视图都被完整观测。
+
+基于可用视图恢复缺失视图对于解决不完整多视图聚类问题既有趣又直观。它不仅自然地解决了不完整问题，而且有潜力利用缺失视图的隐藏信息来提升聚类性能。为此，我们提出一种新的基于缺失视图恢复的不完整多视图聚类框架，称为 IMVTSC-MVI，以解决具有缺失视图的多视图聚类的挑战性问题。具体而言，IMVTSC-MVI 设计了一种新的低秩表示模型，用于学习所有视图的相似图并同时恢复缺失实例。然后，为保证多视图的语义一致性，对图施加共识约束。此外，将张量约束引入 IMVTSC-MVI 以探索多视图的高阶相关性。通过将这些约束整合到一个联合低秩张量学习框架中，IMVTSC-MVI 能够充分探索视图间与视图内信息，用于缺失视图恢复与相似图学习。本文的主要贡献总结如下：
+
+\begin{enumerate}
+  \item IMVTSC-MVI 为缺失视图恢复与不完整多视图聚类提供了一种非常新颖且有效的模型。
+  \item 不同于仅探索不同视图间信息的现有方法，IMVTSC-MVI 通过将共识图约束与张量秩约束整合到基于表示的图学习模型中，充分探索了视图内与视图间信息。
+\end{enumerate}
+
+\section{符号与预备知识}
+\label{sec:notations}
+
+本文中，矩阵与张量矩阵分别记为 $A\in\mathbb{R}^{n_1\times n_2}$ 与 $\mathcal{A}\in\mathbb{R}^{n_1\times n_2\times n_3}$。矩阵 $A\in\mathbb{R}^{m\times n}$ 的核范数记为 $\norm{A}_*=\sum_i \sigma_i$，其中 $\sigma_i$ 表示矩阵 $A$ 的第 $i$ 个奇异值。张量 $\mathcal{A}$ 的 $l_F$ 范数定义为 $\norm{\mathcal{A}}_F=\sqrt{\sum_{i,j,k}(\mathcal{A}_{i,j,k})^2}$，其中 $\mathcal{A}_{i,j,k}$ 是第 $(i,j,k)$ 个元素。$I\in\mathbb{R}^{n\times n}$ 表示单位矩阵。单位张量记为 $\mathcal{I}\in\mathbb{R}^{n\times n\times n_3}$，其对角元素 $\mathcal{I}_{i,i,i}=1\ (1\leq i\leq \min(n,n_3))$。$\mathcal{A}\in\mathbb{R}^{n_1\times n_2\times n_3}$ 的转置张量为 $\mathcal{A}^{\T}\in\mathbb{R}^{n_2\times n_1\times n_3}$，它是所有正面切片转置的结果。$\mathbf{1}$ 表示元素全为 1 的向量。
+
+张量奇异值分解操作（t-SVD）与张量核范数定义如下\cite{Wu2019,Kilmer2013}。
+
+\begin{definition}[t-SVD]
+张量 $\mathcal{A}\in\mathbb{R}^{n_1\times n_2\times n_3}$ 的 SVD 定义为 $\mathcal{A}=\mathcal{U}*\mathcal{S}*\mathcal{V}^{\T}$，其中 $\mathcal{U}\in\mathbb{R}^{n_1\times n_1\times n_3}$ 与 $\mathcal{V}\in\mathbb{R}^{n_2\times n_2\times n_3}$ 为正交张量，即 $\mathcal{U}^{\T}*\mathcal{U}=\mathcal{U}*\mathcal{U}^{\T}=\mathcal{I}$ 且 $\mathcal{V}^{\T}*\mathcal{V}=\mathcal{V}*\mathcal{V}^{\T}=\mathcal{I}$。$\mathcal{S}\in\mathbb{R}^{n_1\times n_2\times n_3}$ 是一个 f-对角张量，其所有正面切片都是对角矩阵。$*$ 表示 t-乘积（t-product）。
+\end{definition}
+
+\begin{definition}[基于 t-SVD 的张量核范数]
+对张量 $\mathcal{A}\in\mathbb{R}^{n_1\times n_2\times n_3}$，基于 t-SVD 的张量核范数定义为
+\begin{equation}
+\norm{\mathcal{A}}_{\circledast}=\sum_{k=1}^{n_3}\norm{\mathcal{A}^{(k)}_f}_*=\sum_{i=1}^{\min(n_1,n_2)}\sum_{k=1}^{n_3}\left|\mathcal{S}^{(k)}_f(i,i)\right|,
+\end{equation}
+其中 $\mathcal{A}_f=\fft(\mathcal{A},[],3)$ 表示张量 $\mathcal{A}$ 沿第三维的快速傅里叶变换（FFT）。$\norm{\mathcal{A}^{(k)}_f}_*$ 表示张量 $\mathcal{A}_f$ 第 $k$ 个正面切片的核范数。$\mathcal{S}^{(k)}_f(i,i)$ 是对 $\mathcal{A}^{(k)}_f$ 进行 SVD 计算得到的第 $i$ 个奇异值，即 $\mathcal{A}^{(k)}_f=\mathcal{U}^{(k)}_f\mathcal{S}^{(k)}_f(\mathcal{V}^{(k)}_f)^{\T}$。
+\end{definition}
+
+\section{所提出的方法}
+\label{sec:method}
+
+恢复缺失视图对于解决不完整多视图聚类问题具有重要意义。然而，在现有方法中，仅借用来其他视图的信息不可能获得合理的缺失视图，尤其是在视图之间对齐信息较少的情况下。如果我们能同时探索不同视图的视图间信息与视图内信息，就可能获得相当好的结果。为此，本节提出一种非常新的方法，即 IMVTSC-MVI，用于推断缺失视图并对不完整多视图数据进行划分。IMVTSC-MVI 的流程如图~\ref{fig:fig1}~所示。
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.85\textwidth]{fig1.png}
+\caption{IMVTSC-MVI 的流程图。}
+\label{fig:fig1}
+\end{figure*}
+
+\subsection{IMVTSC-MVI 的模型}
+\label{ssec:model}
+
+在聚类领域，基于图学习的方法很流行，近年来受到大量关注\cite{Nie2016,Wan2016,Wang2020b,Xie2020,Wang2020a}。对于给定的一组数据点，它试图构建本征图，其每个元素表示对应两点之间用于聚类的一种相似度。在这一分支中，低秩表示被广泛考虑用于获得这样的图\cite{Vidal2014,Feng2014,Liu2012,Chen2020a}。对于多视图数据，朴素的基于低秩表示的图学习模型可表述如下\cite{Zhang2015}：
+\begin{equation}
+\label{eq:c1}
+\begin{aligned}
+\min_{\{Z^{(v)},B^{(v)}\}_{v=1}^{l}} & \sum_{v=1}^{l}\left(\norm{Z^{(v)}}_*+\lambda_v\psi\!\left(B^{(v)}\right)\right),\\
+\mathrm{s.t.}\quad & X^{(v)}=X^{(v)}Z^{(v)}+B^{(v)},
+\end{aligned}
+\end{equation}
+其中 $X^{(v)}\in\mathbb{R}^{m_v\times n}$ 表示第 $v$ 个视图中的数据点集合，$m_v$ 表示第 $v$ 个视图的特征维度，$n$ 表示数据点个数。$Z^{(v)}\in\mathbb{R}^{n\times n}$ 是要学习的第 $v$ 个视图的相似图。$B^{(v)}\in\mathbb{R}^{m_v\times n}$ 表示重构误差，$\psi(\cdot)$ 是用于模拟不同噪声类型的函数。$\lambda_v>0$ 是平衡相应项重要性的惩罚参数。
+
+这个朴素模型要求所有视图都是完整的。此外，它忽略了不同视图之间的互补信息。为解决这些问题，我们提出以下基于张量的不完整多视图低秩表示模型，它同时恢复缺失视图并获得所有视图的本征图：
+\begin{equation}
+\label{eq:c2}
+\resizebox{0.94\linewidth}{!}{\begin{math}
+\begin{aligned}
+\min_{\{E^{(v)},Z^{(v)},B^{(v)}\}_{v=1}^{l}} & \sum_{v=1}^{l}\left(\tfrac{\lambda_1}{2}\norm{E^{(v)}}_F^{2}+\lambda_2\norm{B^{(v)}}_1\right)+\norm{\mathcal{Z}}_{\circledast},\\
+\mathrm{s.t.}\quad & X^{(v)}+E^{(v)}W^{(v)}=\left(X^{(v)}+E^{(v)}W^{(v)}\right)Z^{(v)}+B^{(v)},\\
+& Z^{(v)}\geq 0,\ \mathrm{diag}\!\left(Z^{(v)}\right)=0,\ Z^{(v)}\mathbf{1}=1,
+\end{aligned}
+\end{math}}
+\end{equation}
+其中 $X^{(v)}\in\mathbb{R}^{m_v\times n}$ 表示第 $v$ 个视图中可用实例与缺失实例的集合，其中缺失实例被填充为零向量。$E^{(v)}\in\mathbb{R}^{m_v\times n_v}$ 表示要恢复的缺失实例，$n_v$ 是第 $v$ 个视图中缺失实例的个数。误差矩阵 $B^{(v)}\in\mathbb{R}^{m_v\times n}$ 用于补偿稀疏噪声。非负约束 $Z^{(v)}\geq 0$ 明确强制将表示系数作为图权重，表示对应两个样本的相似度。$\mathrm{diag}(Z^{(v)})=0$ 用于避免样本在表示自身时的负贡献。$Z^{(v)}\mathbf{1}=1$ 用于保证所有实例至少与一个实例相连。张量 $\norm{\mathcal{Z}}_{\circledast}$ 由 $\{Z^{(v)}\}_{v=1}^{l}$ 构造。引入张量低秩约束 $\norm{\mathcal{Z}}_{\circledast}$ 有利于捕获不同视图之间的高层相关性\cite{Wu2019,Xu2020}。$W^{(v)}\in\mathbb{R}^{n_v\times n}$ 是如下定义的先验矩阵，指示第 $v$ 个视图的视图可用与缺失信息：
+\begin{equation}
+\label{eq:c3}
+W^{(v)}_{i,j}=
+\begin{cases}
+1, & \text{若第 } i \text{ 个缺失实例为 } x^{(v)}_j,\\
+0, & \text{其他}.
+\end{cases}
+\end{equation}
+其中 $x^{(v)}_j$ 表示第 $v$ 个视图的第 $j$ 个实例。事实上，$W^{(v)}$ 可视为一个映射矩阵，将恢复的缺失视图 $E^{(v)}$ 变换到其在 $X^{(v)}$ 中的对应位置。这样，$X^{(v)}+E^{(v)}W^{(v)}$ 可视为一个完整视图，所有视图自然对齐以进行多视图学习。
+
+值得注意的是，不同视图不仅包含互补信息，而且共享语义一致性，这种一致性保证所有视图对那些数据点具有相同的簇决策\cite{Wen2021a,Li2020a}。因此，在图引入语义一致性约束十分重要。由此，最终模型表示如下：
+\begin{equation}
+\label{eq:c4}
+\resizebox{0.94\linewidth}{!}{\begin{math}
+\begin{aligned}
+\min_{\{E^{(v)},Z^{(v)},B^{(v)}\}_{v=1}^{l}} & \sum_{v=1}^{l}\left(\tfrac{\lambda_1}{2}\norm{E^{(v)}}_F^{2}+\lambda_2\norm{B^{(v)}}_1+\lambda_3\norm{Z^{(v)}-\tfrac{1}{l}\sum_{k=1}^{l}Z^{(k)}}_F^{2}\right)+\norm{\mathcal{Z}}_{\circledast},\\
+\mathrm{s.t.}\quad & X^{(v)}+E^{(v)}W^{(v)}=\left(X^{(v)}+E^{(v)}W^{(v)}\right)Z^{(v)}+B^{(v)},\\
+& Z^{(v)}\geq 0,\ \mathrm{diag}\!\left(Z^{(v)}\right)=0,\ Z^{(v)}\mathbf{1}=1,
+\end{aligned}
+\end{math}}
+\end{equation}
+其中 $\lambda_1,\lambda_2,\lambda_3$ 为正惩罚参数。IMVTSC-MVI 在平均图（即 $Z^{*}=\frac{1}{l}\sum_{v=1}^{l}Z^{(v)}$）上执行谱聚类\cite{Elhamifar2013}以获得最终聚类结果。
+
+\subsection{IMVTSC-MVI 的求解}
+\label{ssec:solution}
+
+采用交替方向乘子法（ADMM）优化非凸问题~\eqref{eq:c4}~\cite{Boyd2011}。为使问题~\eqref{eq:c4} 可分离，引入若干辅助变量 $\{P^{(v)}\}_{v=1}^{l}$ 如下：
+\begin{equation}
+\label{eq:c5}
+\resizebox{0.94\linewidth}{!}{\begin{math}
+\begin{aligned}
+\min_{\Psi} & \sum_{v=1}^{l}\left(\tfrac{\lambda_1}{2}\norm{E^{(v)}}_F^{2}+\lambda_2\norm{B^{(v)}}_1+\lambda_3\norm{Z^{(v)}-\tfrac{1}{l}\sum_{k=1}^{l}Z^{(k)}}_F^{2}\right)+\norm{\mathcal{P}}_{\circledast},\\
+\mathrm{s.t.}\quad & X^{(v)}+E^{(v)}W^{(v)}=\left(X^{(v)}+E^{(v)}W^{(v)}\right)Z^{(v)}+B^{(v)},\\
+& Z^{(v)}=P^{(v)},\ Z^{(v)}\geq 0,\ \mathrm{diag}\!\left(Z^{(v)}\right)=0,\ Z^{(v)}\mathbf{1}=1,
+\end{aligned}
+\end{math}}
+\end{equation}
+其中 $\mathcal{P}\in\mathbb{R}^{n\times n\times l}$ 是由所有 $\{P^{(v)}\}_{v=1}^{l}$ 收集的三阶张量，$\Psi=\{E^{(v)},Z^{(v)},B^{(v)},P^{(v)}\}_{v=1}^{l}$。问题~\eqref{eq:c5} 的增广拉格朗日函数为：
+\begin{equation}
+\label{eq:c6}
+\resizebox{0.94\linewidth}{!}{\begin{math}
+\begin{aligned}
+\mathcal{L}(\Psi)=\norm{\mathcal{P}}_{\circledast}+\sum_{v=1}^{l}\bigg(&\tfrac{\lambda_1}{2}\norm{E^{(v)}}_F^{2}+\lambda_2\norm{B^{(v)}}_1+\lambda_3\norm{Z^{(v)}-\tfrac{1}{l}\sum_{k=1}^{l}Z^{(k)}}_F^{2}\\
+&+\frac{\mu}{2}\norm{Y^{(v)}-Y^{(v)}Z^{(v)}-B^{(v)}+\frac{C^{(v)}}{\mu}}_F^{2}
++\frac{\mu}{2}\norm{Z^{(v)}-P^{(v)}+\frac{A^{(v)}}{\mu}}_F^{2}\bigg),
+\end{aligned}
+\end{math}}
+\end{equation}
+其中 $Y^{(v)}=X^{(v)}+E^{(v)}W^{(v)}$，$\Psi$ 表示要计算的变量集合，$\mu>0$ 为惩罚参数，$\{A^{(v)}\}_{v=1}^{l}$ 与 $\{C^{(v)}\}_{v=1}^{l}$ 为拉格朗日乘子。然后，通过迭代求解相应的子问题可获得所有变量\cite{Fang2020,Chen2020b}。
+
+\textbf{第 1 步：} $Z^{(v)}$ 可通过求解以下子问题获得：
+\begin{equation}
+\label{eq:c7}
+Z^{(v)}=\argmin_{Z^{(v)}\mathbf{1}=1,\ Z^{(v)}\geq 0,\ \mathrm{diag}(Z^{(v)})=0}\mathcal{L}\!\left(Z^{(v)}\right),
+\end{equation}
+其中
+\begin{equation}
+\resizebox{0.94\linewidth}{!}{\begin{math}
+\mathcal{L}\!\left(Z^{(v)}\right)=\tfrac{\mu}{2}\norm{Y^{(v)}-Y^{(v)}Z^{(v)}-B^{(v)}+\tfrac{C^{(v)}}{\mu}}_F^{2}+\lambda_3\norm{Z^{(v)}-\tfrac{1}{l}\sum_{k=1}^{l}Z^{(k)}}_F^{2}+\tfrac{\mu}{2}\norm{Z^{(v)}-P^{(v)}+\tfrac{A^{(v)}}{\mu}}_F^{2}.
+\end{math}}
+\end{equation}
+令偏导数 $\partial\mathcal{L}(Z^{(v)})/\partial Z^{(v)}=0$，可得：
+\begin{equation}
+\label{eq:c8}
+\resizebox{0.94\linewidth}{!}{\begin{math}
+\tilde{Z}^{(v)}=\left(\tfrac{2\lambda_3(l-1)^2}{l^2}I+\mu I+\mu (Y^{(v)})^{\T}Y^{(v)}\right)^{-1}\!\left(\tfrac{2\lambda_3}{l^2}\sum_{k=1,k\neq v}^{l}Z^{(k)}+\mu P^{(v)}-A^{(v)}+H^{(v)}\right),
+\end{math}}
+\end{equation}
+其中 $H^{(v)}=(Y^{(v)})^{\T}\!\left(Y^{(v)}-B^{(v)}+\frac{C^{(v)}}{\mu}\right)$。然后，可通过求解以下问题获得最优 $Z^{(v)}$：
+\begin{equation}
+\label{eq:c9}
+Z^{(v)}=\argmin_{Z^{(v)}\mathbf{1}=1,\ Z^{(v)}\geq 0,\ \mathrm{diag}(Z^{(v)})=0}\norm{Z^{(v)}-\tilde{Z}^{(v)}}_F^{2}.
+\end{equation}
+问题~\eqref{eq:c9} 的最优解为\cite{Nie2016}：
+\begin{equation}
+\label{eq:c10}
+Z^{(v)}_{i,j}=
+\begin{cases}
+0, & i=j,\\
+\left(\tilde{Z}^{(v)}_{i,j}+\eta\right)^{+}, & i\neq j,
+\end{cases}
+\end{equation}
+其中 $(\cdot)^{+}$ 是将向量 $a$ 中的负元素变换为 0 并保留非负元素的函数。$\eta$ 计算为：
+\begin{equation}
+\label{eq:c11}
+\eta=\frac{1}{n-1}-\frac{1}{n-1}\sum_{j=1,j\neq i}^{n}\tilde{Z}^{(v)}_{i,j}.
+\end{equation}
+
+\textbf{第 2 步：} $\{P^{(v)}\}_{v=1}^{l}$ 通过求解以下子问题获得：
+\begin{equation}
+\label{eq:c12}
+\mathcal{P}=\argmin_{\mathcal{P}}\norm{\mathcal{P}}_{\circledast}+\frac{\mu}{2}\norm{\mathcal{Z}-\mathcal{P}+\frac{\mathcal{A}}{\mu}}_F^{2},
+\end{equation}
+其中 $\mathcal{A}\in\mathbb{R}^{n\times n\times l}$ 是由所有 $\{A^{(v)}\}_{v=1}^{l}$ 收集的张量。问题~\eqref{eq:c12} 是典型的基于 t-SVD 的张量核范数最小化问题，有如下闭式解\cite{Coates2011,Hu2016}：
+\begin{equation}
+\label{eq:c13}
+\mathcal{P}=\mathcal{U}*\phi_{\tilde{\mu}}(\mathcal{S})*\mathcal{V}^{\T},
+\end{equation}
+其中 $\tilde{\mu}=n\mu$，$\mathcal{Z}+\mathcal{A}/\mu=\mathcal{U}*\mathcal{S}*\mathcal{V}^{\T}$ 通过 t-SVD 操作获得\cite{Coates2011}。$\phi_{\tilde{\mu}}(\mathcal{S})=\mathcal{S}*\mathcal{J}$，其中 $\mathcal{J}\in\mathbb{R}^{n\times l\times n}$ 是对角张量，其在傅里叶域中的对角元素表示为 $\mathcal{J}_f(i,i,j)=\max\left(1-\tilde{\mu}/\mathcal{S}^{(j)}_f(i,i),\,0\right)$。
+
+\textbf{第 3 步：} $E^{(v)}$ 通过优化以下问题获得：
+\begin{equation}
+\label{eq:c14}
+E^{(v)}=\argmin_{E^{(v)}}\mathcal{L}\!\left(E^{(v)}\right),
+\end{equation}
+其中 $\mathcal{L}(E^{(v)})=\frac{\mu}{2}\norm{Y^{(v)}-Y^{(v)}Z^{(v)}-B^{(v)}+\frac{C^{(v)}}{\mu}}_F^{2}+\frac{\lambda_1}{2}\norm{E^{(v)}}_F^{2}$。通过设置偏导数 $\partial\mathcal{L}(E^{(v)})/\partial E^{(v)}=0$，可得 $E^{(v)}$ 的闭式解：
+\begin{equation}
+\label{eq:c15}
+E^{(v)}=\mu\, Q^{(v)}(R^{(v)})^{\T}\left(\mu\, R^{(v)}(R^{(v)})^{\T}+2\lambda_1 I\right)^{-1},
+\end{equation}
+\begin{sloppypar}其中 $Q^{(v)}=W^{(v)}\!\left(X^{(v)}Z^{(v)}-X^{(v)}+B^{(v)}-\frac{C^{(v)}}{\mu}\right)$，$R^{(v)}=W^{(v)}-W^{(v)}Z^{(v)}$。\end{sloppypar}
+
+\textbf{第 4 步：} $B^{(v)}$ 通过求解以下问题更新：
+\begin{equation}
+\label{eq:c16}
+\resizebox{0.94\linewidth}{!}{\begin{math}
+\min\ \lambda_2\norm{B^{(v)}}_1+\tfrac{\mu}{2}\norm{Y^{(v)}-Y^{(v)}Z^{(v)}-B^{(v)}+\tfrac{C^{(v)}}{\mu}}_F^{2},
+\end{math}}
+\end{equation}
+问题~\eqref{eq:c16} 有如下闭式解：
+\begin{equation}
+\label{eq:c17}
+B^{(v)}=S_{\lambda_2/\mu}\!\left(Y^{(v)}-Y^{(v)}Z^{(v)}+\frac{C^{(v)}}{\mu}\right),
+\end{equation}
+其中 $S$ 为收缩算子（shrinkage operator）。
+
+\textbf{第 5 步：} 按如下方式更新乘子 $\{A^{(v)}\}_{v=1}^{l}$、$\{C^{(v)}\}_{v=1}^{l}$ 与参数 $\mu$：
+\begin{align}
+A^{(v)}&=A^{(v)}+\mu\left(Z^{(v)}-P^{(v)}\right), \label{eq:c18}\\
+C^{(v)}&=C^{(v)}+\mu\left(Y^{(v)}-Y^{(v)}Z^{(v)}-B^{(v)}\right), \label{eq:c19}\\
+\mu&=\min(\mu\rho,\ \mu^{0}), \label{eq:c20}
+\end{align}
+其中 $\rho$ 与 $\mu^{0}$ 为常数。
+
+在算法 1 中，我们总结了目标问题~\eqref{eq:c4} 的上述计算过程。
+
+\begin{algorithm}[!t]
+\caption{IMVTSC-MVI（求解式~\eqref{eq:c4}）}
+\label{alg:a1}
+\begin{algorithmic}[1]
+\State \textbf{输入：}不完整多视图数据 $\{X^{(v)}\}_{v=1}^{l}$（$X^{(v)}\in\mathbb{R}^{m_v\times n}$），指示矩阵 $\{W^{(v)}\}_{v=1}^{l}$，参数 $\lambda_1,\lambda_2,\lambda_3$，惩罚参数 $\mu=0.01$，$\mu^{0}=10^{8}$，$\rho=1.2$。
+\State \textbf{初始化：}$E^{(v)}=0$，$B^{(v)}=0$，$A^{(v)}=0$，$C^{(v)}=0$。$Z^{(v)}$ 初始化为由 $X^{(v)}$ 构造的二元 KNN 图，其中与缺失视图相关联的元素置为 0。
+\While{未收敛}
+  \State 1. 用式~\eqref{eq:c10} 更新变量 $\{Z^{(v)}\}_{v=1}^{l}$；
+  \State 2. 用式~\eqref{eq:c13} 更新变量 $\{P^{(v)}\}_{v=1}^{l}$；
+  \State 3. 用式~\eqref{eq:c15} 更新变量 $\{E^{(v)}\}_{v=1}^{l}$；
+  \State 4. 用式~\eqref{eq:c17} 更新变量 $\{B^{(v)}\}_{v=1}^{l}$；
+  \State 5. 用式~\eqref{eq:c18}、\eqref{eq:c19}、\eqref{eq:c20} 更新变量 $\{A^{(v)}\}_{v=1}^{l}$、$\{C^{(v)}\}_{v=1}^{l}$ 与 $\mu$。
+\EndWhile
+\State \textbf{输出：}$\{Z^{(v)}\}_{v=1}^{l}$
+\end{algorithmic}
+\end{algorithm}
+
+\subsection{计算复杂度分析}
+\label{ssec:complexity}
+
+在关于 $Z^{(v)}$ 的第一步中，主要计算开销是式~\eqref{eq:c8} 中的求逆操作，对 $n\times n$ 矩阵需要 $O(n^{3})$。因此，第 1 步的计算复杂度约为 $O(ln^{3})$。在第 2 步中，主要计算开销是 FFT、逆 FFT 与 t-SVD 操作。对于 $n\times l\times n$ 张量矩阵，FFT 与逆 FFT 的总计算复杂度约为 $O(ln^{2}\log(n))$，t-SVD 的约为 $O(l^{2}n^{2})$\cite{Wu2019}。因此，第 2 步的总计算复杂度约为 $O(ln^{2}\log(n)+l^{2}n^{2})$。考虑到其他步骤仅涉及基本矩阵运算，我们忽略其计算开销。综上，算法 1 的计算复杂度约为 $O\!\left(\tau\left(ln^{3}+ln^{2}\log(n)+l^{2}n^{2}\right)\right)$，其中 $\tau$ 表示迭代次数。
+
+\section{实验}
+\label{sec:experiments}
+
+\subsection{实验设置}
+\label{ssec:setup}
+
+\textbf{不完整数据构造。}在 MNIST 数据集上，随机选取 $p\%$（$p=\{10,30,50,70\}$）的样本作为具有完整视图的成对样本，然后将剩余样本分成两组，一组移除第一视图，另一组移除第二视图。在其他四个数据集上，在所有样本至少有一个视图的条件下，从每个视图随机移除 $p\%$ 的实例。
+
+\textbf{数据集。}选取表~\ref{tab:t1}~所列的五个多视图数据集。具体而言：1) Handwritten 包含 10 个类（即数字 `0--9'）和五种特征，即 Fourier 系数、轮廓相关性、Karhunen--Love 系数、像素均值与 Zernike 矩\cite{Asuncion2003}。2) Caltech7 是流行的 Caltech101 对象数据集的一个子集\cite{FeiFei2004}，由 7 个对象、1474 个样本与六种特征组成，即 Gabor、小波矩、CENTRIST、HOG、GIST 与 LBP\cite{Li2015}。3) 本文使用的 MNIST 数据集包含 4000 个样本与两种特征，即像素特征与边缘特征，遵循文献\cite{Wang2018}。4) NUSWIDE 是流行的大规模对象识别数据集\cite{Chua2009}。在我们的工作中，随机构建一个由 31 个类、每类 70 个样本组成的子集用于评估，其中提取五种特征作为五个视图，即颜色直方图、颜色矩、颜色相关性、边缘分布与小波纹理。5) Notting-Hill 人脸数据集（NH face）取自电影《诺丁山》，由 5 个人的 4660 张人脸组成\cite{Wu2013}，提取三种特征作为三个视图，即 LBP、灰度像素特征与 Gabor\cite{Cao2015}。
+
+\begin{table}[!t]
+\centering
+\caption{数据集描述。}
+\label{tab:t1}
+\small
+\resizebox{\linewidth}{!}{\begin{tabular}{lcccc}
+\toprule
+数据集 & \#类 & \#视图 & \#样本 & \#特征\\
+\midrule
+Handwritten & 10 & 5 & 2000 & 76, 216, 64, 240, 47\\
+Caltech7 & 7 & 6 & 1474 & 48, 40, 254, 1984, 512, 928\\
+MNIST & 10 & 2 & 4000 & 784, 784\\
+NUSWIDE & 31 & 5 & 2170 & 65, 226, 145, 74, 129\\
+NH face & 5 & 3 & 4660 & 6750, 2000, 3304\\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\textbf{比较方法。}将若干最先进的不完整多视图聚类方法与所提出方法进行比较以验证其有效性，包括 PMVC、IMG、IMVC-GRMF、MIC、OMVC、DAIMC、OPIMC、UEAF、IMKKM-IK-MKC、IMVSC-AGL 以及通过一致 GAN 的 PMVC（PMVC-CGAN）\cite{Wang2018}。此外，还评估了两个基线方法 BSV（最佳单视图）与 Concat，其中 BSV 报告所有单视图上最佳的 K-means 聚类结果，Concat 将所有视图的特征堆叠为一个视图，然后执行 K-means 获得聚类结果\cite{Zhao2016}。
+
+\textbf{评价指标。}遵循文献\cite{Shao2016}，采用聚类准确率（ACC）、归一化互信息（NMI）与纯度（purity）作为评价指标。
+
+\subsection{实验结果与分析}
+\label{ssec:results}
+
+表~\ref{tab:t2}~与表~\ref{tab:t3}~列出了不同不完整多视图聚类方法在五个数据集上的实验结果。从实验结果可以观察到以下几点：
+
+\begin{enumerate}
+  \item 我们的方法在这些数据集上取得了最佳性能。与在缺失率为 30\% 的 Caltech7 与 Handwritten 数据集上的次优方法（IMVSC-AGL）相比，我们的方法在 NMI 上分别取得约 11\% 与 8\% 的提升。
+  \item 随着缺失视图率的增加，所有方法的聚类结果均下降。例如，当 Handwritten 数据集上的缺失视图率从 10\% 变化到 70\% 时，BSV 与 Concat 的 ACC 分别下降约 41\% 与 47\%。
+  \item 在缺失视图率为 50\% 的 NH face 数据集上，我们方法的 ACC 比 IMVSC-AGL 高约 14\%。这表明与 IMVSC-AGL 相比，所提出方法能获得捕获所有视图内在结构的更高质量图。
+  \item 我们的方法优于两种基于视图恢复的方法，即 UEAF 与 PMVC-CGAN。这表明我们方法在缺失视图恢复与隐藏信息挖掘方面优于这两种方法。
+\end{enumerate}
+
+\begin{table*}[!t]
+\centering
+\caption{不同方法在 Handwritten、MNIST 与 NUSWIDE 数据集上的实验结果。值得注意的是，PMVC-CGAN 的聚类结果来自其原始论文\cite{Wang2018,Wang2020a}，`--' 表示未报告的数值。}
+\label{tab:t2}
+\scriptsize
+\setlength{\tabcolsep}{2pt}
+\resizebox{\textwidth}{!}{\begin{tabular}{llcccccccccccc}
+\toprule
+ & & \multicolumn{4}{c}{ACC} & \multicolumn{4}{c}{NMI} & \multicolumn{4}{c}{Purity}\\
+\cmidrule(lr){3-6}\cmidrule(lr){7-10}\cmidrule(lr){11-14}
+数据 & 方法 & 0.1 & 0.3 & 0.5 & 0.7 & 0.1 & 0.3 & 0.5 & 0.7 & 0.1 & 0.3 & 0.5 & 0.7\\
+\midrule
+\multirow{10}{*}{Handwritten}
+& BSV & 68.27$\pm$5.66 & 51.49$\pm$2.29 & 38.24$\pm$2.25 & 27.15$\pm$1.31 & 62.82$\pm$3.24 & 47.01$\pm$1.71 & 32.21$\pm$1.00 & 19.48$\pm$0.69 & 70.72$\pm$4.67 & 53.69$\pm$1.54 & 39.54$\pm$2.04 & 27.76$\pm$1.09\\
+& Concat & 75.06$\pm$3.86 & 55.48$\pm$1.57 & 42.19$\pm$0.99 & 28.31$\pm$0.75 & 73.08$\pm$2.05 & 51.66$\pm$0.99 & 38.24$\pm$1.59 & 23.50$\pm$0.95 & 77.86$\pm$2.79 & 57.32$\pm$1.15 & 44.21$\pm$0.98 & 30.45$\pm$0.80\\
+& MIC & 77.59$\pm$2.41 & 73.29$\pm$3.41 & 61.27$\pm$3.16 & 41.34$\pm$2.69 & 70.84$\pm$2.08 & 65.39$\pm$2.08 & 52.95$\pm$1.33 & 34.71$\pm$2.11 & 78.72$\pm$2.14 & 74.31$\pm$3.15 & 62.89$\pm$3.08 & 43.25$\pm$2.86\\
+& OMVC & 65.04$\pm$6.50 & 55.00$\pm$5.06 & 36.40$\pm$4.93 & 29.80$\pm$4.63 & 56.72$\pm$5.05 & 44.99$\pm$4.56 & 35.16$\pm$4.62 & 25.83$\pm$8.37 & 65.80$\pm$6.48 & 55.89$\pm$4.72 & 38.51$\pm$4.87 & 31.95$\pm$5.22\\
+& DAIMC & 88.86$\pm$0.63 & 86.73$\pm$0.79 & 81.92$\pm$0.88 & 60.44$\pm$6.87 & 79.78$\pm$0.71 & 76.65$\pm$1.07 & 68.77$\pm$0.99 & 47.10$\pm$4.79 & 88.86$\pm$0.63 & 86.73$\pm$0.79 & 81.92$\pm$0.88 & 61.24$\pm$0.42\\
+& OPIMC & 80.20$\pm$5.40 & 76.45$\pm$5.15 & 69.50$\pm$6.54 & 56.66$\pm$10.06 & 77.26$\pm$3.11 & 73.74$\pm$3.42 & 66.57$\pm$4.18 & 51.86$\pm$7.97 & 81.19$\pm$4.60 & 78.96$\pm$3.37 & 72.00$\pm$6.39 & 58.16$\pm$10.35\\
+& UEAF & 85.80$\pm$5.62 & 76.11$\pm$7.74 & 65.39$\pm$5.09 & 61.11$\pm$1.41 & 77.74$\pm$3.83 & 69.37$\pm$3.31 & 55.09$\pm$2.05 & 50.56$\pm$1.11 & 86.07$\pm$5.02 & 76.51$\pm$7.17 & 66.49$\pm$4.18 & 61.60$\pm$1.09\\
+& IMKKM-IK-MKC & 71.78$\pm$1.74 & 69.07$\pm$0.73 & 66.08$\pm$3.25 & 55.55$\pm$1.39 & 69.43$\pm$1.28 & 65.42$\pm$0.61 & 59.04$\pm$2.69 & 47.36$\pm$1.78 & 75.53$\pm$1.10 & 73.12$\pm$0.61 & 66.58$\pm$3.26 & 56.26$\pm$1.07\\
+& IMVSC-AGL & 97.15$\pm$0.43 & 95.50$\pm$0.48 & 93.19$\pm$0.72 & 84.08$\pm$5.16 & 93.68$\pm$0.53 & 90.55$\pm$0.76 & 86.39$\pm$1.27 & 75.44$\pm$2.68 & 97.15$\pm$0.43 & 95.50$\pm$0.48 & 93.19$\pm$0.72 & 84.74$\pm$3.74\\
+& Ours & 99.89$\pm$0.07 & 99.31$\pm$0.13 & 99.56$\pm$0.15 & 98.84$\pm$0.19 & 99.71$\pm$0.19 & 98.21$\pm$0.35 & 98.84$\pm$0.40 & 97.08$\pm$0.45 & 99.89$\pm$0.07 & 99.31$\pm$0.13 & 99.56$\pm$0.15 & 98.84$\pm$0.19\\
+\midrule
+\multirow{11}{*}{MNIST}
+& BSV & 33.25$\pm$1.79 & 37.37$\pm$0.69 & 42.76$\pm$1.30 & 47.95$\pm$1.36 & 27.20$\pm$0.89 & 31.39$\pm$1.28 & 37.45$\pm$1.42 & 42.49$\pm$1.47 & 36.28$\pm$1.69 & 40.75$\pm$0.96 & 47.00$\pm$1.37 & 52.62$\pm$1.30\\
+& Concat & 36.88$\pm$1.96 & 39.24$\pm$1.47 & 43.79$\pm$1.71 & 47.37$\pm$1.08 & 34.48$\pm$1.09 & 33.38$\pm$0.54 & 37.42$\pm$1.38 & 43.17$\pm$0.69 & 41.96$\pm$1.30 & 43.15$\pm$0.93 & 47.72$\pm$1.41 & 52.44$\pm$1.04\\
+& PMVC & 41.36$\pm$2.29 & 43.42$\pm$2.99 & 44.68$\pm$1.23 & 45.84$\pm$1.59 & 35.46$\pm$0.25 & 38.51$\pm$1.63 & 39.43$\pm$1.37 & 39.83$\pm$1.71 & 46.42$\pm$2.06 & 48.31$\pm$2.78 & 49.07$\pm$0.81 & 49.93$\pm$2.09\\
+& IMG & 46.34$\pm$3.36 & 47.13$\pm$2.24 & 46.88$\pm$1.51 & 48.31$\pm$1.22 & 39.74$\pm$2.42 & 40.81$\pm$2.56 & 39.87$\pm$1.05 & 44.16$\pm$1.09 & 51.61$\pm$3.47 & 52.12$\pm$2.01 & 51.55$\pm$1.75 & 53.43$\pm$1.06\\
+& IMVC-GRMF & 49.12$\pm$2.46 & 50.59$\pm$2.59 & 52.37$\pm$1.67 & 52.46$\pm$1.59 & 47.36$\pm$0.97 & 48.18$\pm$1.57 & 50.73$\pm$0.98 & 51.57$\pm$1.03 & 54.59$\pm$1.74 & 56.36$\pm$1.81 & 57.96$\pm$1.18 & 58.24$\pm$1.19\\
+& MIC & 43.96$\pm$2.38 & 44.42$\pm$2.28 & 44.17$\pm$1.37 & 45.38$\pm$2.82 & 38.77$\pm$1.35 & 40.81$\pm$1.28 & 40.53$\pm$0.67 & 41.61$\pm$1.50 & 48.68$\pm$2.06 & 49.18$\pm$1.37 & 49.05$\pm$1.34 & 50.52$\pm$2.18\\
+& OMVC & 40.44$\pm$2.95 & 42.23$\pm$2.17 & 40.36$\pm$2.20 & 41.34$\pm$3.39 & 36.21$\pm$1.47 & 36.21$\pm$2.16 & 35.64$\pm$1.89 & 32.25$\pm$2.95 & 45.95$\pm$2.31 & 47.49$\pm$2.52 & 45.02$\pm$3.14 & 45.51$\pm$2.93\\
+& DAIMC & 45.33$\pm$4.12 & 48.19$\pm$1.38 & 49.25$\pm$1.67 & 49.36$\pm$1.87 & 37.46$\pm$3.04 & 41.09$\pm$1.58 & 43.47$\pm$0.82 & 44.15$\pm$0.75 & 48.70$\pm$4.04 & 52.70$\pm$1.76 & 54.41$\pm$1.69 & 55.13$\pm$1.18\\
+& OPIMC & 41.40$\pm$2.51 & 48.02$\pm$2.63 & 47.77$\pm$3.39 & 48.71$\pm$2.44 & 34.29$\pm$2.33 & 43.98$\pm$1.98 & 44.63$\pm$1.47 & 45.65$\pm$1.15 & 43.91$\pm$2.08 & 52.95$\pm$2.33 & 53.07$\pm$2.86 & 54.21$\pm$2.21\\
+& UEAF & 34.75$\pm$1.19 & 49.87$\pm$0.91 & 50.56$\pm$1.63 & 51.07$\pm$0.86 & 32.66$\pm$0.74 & 44.25$\pm$1.28 & 44.31$\pm$1.32 & 45.50$\pm$0.99 & 41.06$\pm$0.75 & 54.86$\pm$0.70 & 55.41$\pm$1.48 & 56.04$\pm$0.87\\
+& IMKKM-IK-MKC & 47.56$\pm$2.18 & 51.02$\pm$0.66 & 51.72$\pm$0.58 & 52.45$\pm$0.41 & 40.39$\pm$1.17 & 42.76$\pm$0.70 & 43.88$\pm$0.54 & 45.10$\pm$0.39 & 53.08$\pm$1.53 & 56.02$\pm$0.72 & 56.73$\pm$0.50 & 57.42$\pm$0.47\\
+& IMVSC-AGL & 54.77$\pm$2.95 & 55.44$\pm$1.63 & 55.23$\pm$2.61 & 57.71$\pm$1.34 & 54.10$\pm$1.90 & 55.85$\pm$1.17 & 55.92$\pm$2.52 & 58.68$\pm$1.04 & 60.96$\pm$2.29 & 60.39$\pm$1.10 & 61.17$\pm$1.63 & 63.25$\pm$0.50\\
+& PMVC-CGAN & 45.17$\pm$0.86 & 48.36$\pm$0.71 & 52.80$\pm$0.78 & 52.02$\pm$0.70 & 39.33$\pm$-- & 43.22$\pm$-- & 49.61$\pm$-- & 48.22$\pm$-- & 49.09$\pm$-- & 51.81$\pm$-- & 58.5$\pm$-- & 55.45$\pm$--\\
+& Ours & 56.64$\pm$2.46 & 56.60$\pm$0.84 & 55.64$\pm$0.12 & 62.65$\pm$0.85 & 56.24$\pm$0.83 & 57.73$\pm$0.58 & 57.18$\pm$2.15 & 59.37$\pm$1.10 & 62.74$\pm$0.28 & 63.39$\pm$1.11 & 62.91$\pm$0.94 & 65.74$\pm$0.97\\
+\midrule
+\multirow{10}{*}{NUSWIDE}
+& BSV & 13.16$\pm$0.23 & 11.50$\pm$0.18 & 9.66$\pm$0.35 & 7.72$\pm$0.20 & 15.86$\pm$0.23 & 13.51$\pm$0.23 & 11.09$\pm$0.26 & 8.45$\pm$0.24 & 14.36$\pm$0.28 & 11.49$\pm$0.18 & 10.39$\pm$0.23 & 8.23$\pm$0.26\\
+& Concat & 16.24$\pm$0.28 & 13.92$\pm$0.31 & 11.35$\pm$0.44 & 10.39$\pm$0.34 & 19.45$\pm$0.17 & 17.29$\pm$0.39 & 13.93$\pm$0.52 & 12.14$\pm$0.37 & 17.83$\pm$0.18 & 15.14$\pm$0.29 & 12.28$\pm$0.57 & 11.12$\pm$0.46\\
+& MIC & 14.24$\pm$0.29 & 12.21$\pm$0.64 & 10.69$\pm$0.54 & 9.88$\pm$0.25 & 16.44$\pm$0.56 & 14.29$\pm$0.40 & 12.20$\pm$0.54 & 10.89$\pm$0.51 & 15.52$\pm$0.26 & 13.34$\pm$0.45 & 11.57$\pm$0.59 & 10.59$\pm$0.34\\
+& OMVC & 13.48$\pm$0.45 & 11.98$\pm$0.37 & 11.98$\pm$0.37 & 9.88$\pm$0.41 & 15.86$\pm$0.43 & 14.16$\pm$0.32 & 12.15$\pm$0.42 & 10.75$\pm$0.55 & 14.74$\pm$0.36 & 13.34$\pm$0.45 & 11.57$\pm$0.59 & 10.59$\pm$0.34\\
+& DAIMC & 14.21$\pm$0.46 & 14.36$\pm$0.47 & 12.42$\pm$0.42 & 10.46$\pm$0.56 & 17.20$\pm$0.36 & 16.48$\pm$0.45 & 13.97$\pm$0.51 & 11.29$\pm$1.01 & 15.65$\pm$0.40 & 14.68$\pm$0.35 & 13.44$\pm$0.55 & 11.39$\pm$0.67\\
+& OPIMC & 14.98$\pm$0.31 & 14.36$\pm$0.47 & 12.62$\pm$1.06 & 10.55$\pm$0.59 & 16.80$\pm$0.61 & 16.03$\pm$0.29 & 14.15$\pm$0.75 & 11.05$\pm$0.29 & 15.85$\pm$0.28 & 14.97$\pm$0.37 & 13.54$\pm$1.14 & 10.99$\pm$0.55\\
+& UEAF & 16.19$\pm$0.38 & 15.21$\pm$0.35 & 12.82$\pm$0.46 & 10.71$\pm$0.27 & 19.17$\pm$0.30 & 18.27$\pm$0.12 & 15.65$\pm$0.58 & 12.68$\pm$0.11 & 18.07$\pm$0.66 & 16.44$\pm$0.29 & 14.04$\pm$0.49 & 11.48$\pm$0.28\\
+& IMKKM-IK-MKC & 13.73$\pm$0.19 & 12.71$\pm$0.58 & 11.49$\pm$0.54 & 10.73$\pm$0.21 & 15.38$\pm$0.22 & 14.63$\pm$0.67 & 13.81$\pm$0.43 & 12.83$\pm$0.26 & 14.76$\pm$0.17 & 13.68$\pm$0.63 & 12.49$\pm$0.59 & 11.51$\pm$0.27\\
+& IMVSC-AGL & 15.63$\pm$0.43 & 14.42$\pm$0.15 & 13.39$\pm$0.67 & 11.57$\pm$0.71 & 18.25$\pm$0.32 & 16.85$\pm$0.37 & 16.12$\pm$0.65 & 13.18$\pm$0.72 & 16.89$\pm$0.42 & 15.43$\pm$0.17 & 14.45$\pm$0.52 & 12.49$\pm$0.73\\
+& Ours & 16.82$\pm$0.35 & 16.21$\pm$0.58 & 14.21$\pm$0.71 & 11.35$\pm$0.29 & 20.23$\pm$0.57 & 19.19$\pm$0.41 & 16.86$\pm$0.49 & 13.80$\pm$0.14 & 18.46$\pm$0.44 & 17.57$\pm$0.32 & 15.28$\pm$0.72 & 12.18$\pm$0.35\\
+\bottomrule
+\end{tabular}}
+\end{table*}
+
+\begin{table*}[!t]
+\centering
+\caption{不同方法在 Caltech7 与 NH face 数据集上的实验结果。}
+\label{tab:t3}
+\small
+\setlength{\tabcolsep}{2.5pt}
+\resizebox{\textwidth}{!}{\begin{tabular}{llccccccccc}
+\toprule
+ & & \multicolumn{3}{c}{ACC} & \multicolumn{3}{c}{NMI} & \multicolumn{3}{c}{Purity}\\
+\cmidrule(lr){3-5}\cmidrule(lr){6-8}\cmidrule(lr){9-11}
+数据 & 方法 & 0.1 & 0.3 & 0.5 & 0.1 & 0.3 & 0.5 & 0.1 & 0.3 & 0.5\\
+\midrule
+\multirow{10}{*}{Caltech7}
+& BSV & 43.89$\pm$1.37 & 39.06$\pm$1.26 & 38.31$\pm$1.68 & 39.66$\pm$2.23 & 31.63$\pm$1.51 & 26.81$\pm$1.38 & 84.08$\pm$1.23 & 75.25$\pm$0.71 & 68.97$\pm$0.49\\
+& Concat & 41.25$\pm$1.67 & 40.55$\pm$1.89 & 38.06$\pm$0.88 & 43.48$\pm$0.92 & 37.99$\pm$2.17 & 30.28$\pm$0.66 & 84.91$\pm$0.50 & 82.54$\pm$1.12 & 77.56$\pm$0.98\\
+& MIC & 44.07$\pm$4.97 & 38.01$\pm$2.12 & 35.80$\pm$2.34 & 33.71$\pm$2.66 & 27.35$\pm$1.69 & 20.44$\pm$0.98 & 78.12$\pm$1.76 & 73.31$\pm$0.72 & 68.26$\pm$1.40\\
+& OMVC & 40.88$\pm$1.54 & 36.82$\pm$1.65 & 33.28$\pm$4.40 & 28.13$\pm$2.54 & 25.32$\pm$1.03 & 18.76$\pm$4.22 & 79.21$\pm$1.77 & 77.73$\pm$1.35 & 74.05$\pm$4.74\\
+& DAIMC & 48.29$\pm$6.76 & 47.46$\pm$3.42 & 44.89$\pm$4.88 & 44.61$\pm$3.88 & 38.45$\pm$2.88 & 36.28$\pm$2.34 & 83.32$\pm$1.31 & 76.83$\pm$3.23 & 75.50$\pm$1.17\\
+& OPIMC & 49.24$\pm$2.89 & 48.34$\pm$4.36 & 44.12$\pm$5.85 & 42.98$\pm$1.02 & 41.54$\pm$2.38 & 35.98$\pm$2.77 & 84.89$\pm$0.69 & 83.70$\pm$1.80 & 80.64$\pm$2.06\\
+& UEAF & 50.82$\pm$4.05 & 42.71$\pm$0.84 & 36.32$\pm$4.22 & 39.44$\pm$2.07 & 31.07$\pm$1.99 & 24.02$\pm$1.37 & 81.49$\pm$1.78 & 78.26$\pm$2.12 & 76.29$\pm$1.93\\
+& IMKKM-IK-MKC & 36.54$\pm$0.51 & 34.87$\pm$1.53 & 36.05$\pm$0.45 & 24.09$\pm$0.98 & 23.45$\pm$0.52 & 22.91$\pm$0.67 & 72.98$\pm$0.80 & 73.82$\pm$0.53 & 72.52$\pm$1.55\\
+& IMVSC-AGL & 54.72$\pm$1.01 & 54.61$\pm$2.04 & 51.78$\pm$3.03 & 44.05$\pm$0.97 & 42.61$\pm$1.92 & 37.35$\pm$0.32 & 84.27$\pm$0.81 & 83.98$\pm$0.93 & 82.31$\pm$0.30\\
+& Ours & 64.18$\pm$0.49 & 63.19$\pm$2.41 & 54.17$\pm$2.04 & 55.97$\pm$0.71 & 53.84$\pm$2.72 & 51.37$\pm$1.40 & 89.09$\pm$0.52 & 88.69$\pm$1.06 & 88.19$\pm$1.82\\
+\midrule
+\multirow{10}{*}{NH face}
+& BSV & 69.09$\pm$4.76 & 56.82$\pm$2.28 & 46.54$\pm$1.90 & 56.26$\pm$4.07 & 39.29$\pm$2.63 & 26.20$\pm$1.09 & 73.59$\pm$2.96 & 60.13$\pm$1.52 & 50.15$\pm$1.28\\
+& Concat & 85.87$\pm$2.64 & 63.14$\pm$2.78 & 52.99$\pm$1.84 & 81.46$\pm$1.70 & 59.12$\pm$1.14 & 47.42$\pm$1.29 & 87.39$\pm$1.57 & 87.39$\pm$1.57 & 62.21$\pm$1.04\\
+& MIC & 78.83$\pm$4.07 & 77.22$\pm$0.76 & 75.77$\pm$4.05 & 73.04$\pm$2.78 & 66.82$\pm$0.80 & 62.84$\pm$3.20 & 82.54$\pm$1.66 & 78.83$\pm$0.64 & 77.40$\pm$3.48\\
+& OMVC & 75.35$\pm$2.11 & 72.85$\pm$3.17 & 70.61$\pm$2.77 & 68.45$\pm$3.22 & 65.44$\pm$2.89 & 63.34$\pm$4.36 & 80.89$\pm$3.05 & 77.96$\pm$2.33 & 74.52$\pm$3.55\\
+& DAIMC & 87.42$\pm$4.15 & 85.35$\pm$3.44 & 84.57$\pm$3.49 & 78.37$\pm$3.42 & 74.71$\pm$2.91 & 70.09$\pm$5.08 & 87.03$\pm$2.74 & 85.66$\pm$2.91 & 84.66$\pm$3.41\\
+& OPIMC & 79.82$\pm$8.32 & 74.57$\pm$3.81 & 71.25$\pm$6.27 & 69.92$\pm$6.36 & 66.87$\pm$1.86 & 64.65$\pm$6.94 & 81.56$\pm$5.12 & 79.02$\pm$1.27 & 78.21$\pm$4.01\\
+& UEAF & 80.36$\pm$0.10 & 71.22$\pm$0.68 & 64.37$\pm$1.13 & 67.11$\pm$0.52 & 55.52$\pm$2.55 & 47.97$\pm$1.50 & 81.67$\pm$0.13 & 73.32$\pm$0.70 & 68.49$\pm$1.21\\
+& IMKKM-IK-MKC & 74.34$\pm$0.34 & 75.92$\pm$0.93 & 71.22$\pm$1.19 & 65.21$\pm$0.32 & 66.83$\pm$1.24 & 65.27$\pm$1.66 & 78.96$\pm$0.07 & 79.18$\pm$0.16 & 79.94$\pm$1.03\\
+& IMVSC-AGL & 87.04$\pm$1.84 & 84.33$\pm$2.02 & 81.21$\pm$8.96 & 78.26$\pm$1.73 & 77.59$\pm$0.75 & 73.34$\pm$3.59 & 87.33$\pm$1.22 & 85.55$\pm$1.35 & 85.38$\pm$3.24\\
+& Ours & 95.66$\pm$2.84 & 95.79$\pm$1.98 & 95.21$\pm$2.34 & 91.99$\pm$4.87 & 91.68$\pm$4.62 & 90.35$\pm$3.97 & 95.66$\pm$2.84 & 95.79$\pm$1.98 & 95.21$\pm$2.34\\
+\bottomrule
+\end{tabular}}
+\end{table*}
+
+\subsection{参数分析}
+\label{ssec:param}
+
+从图~\ref{fig:fig2}~所示的实验结果可以看出，所提出方法在某种程度上对参数 $\lambda_2$ 敏感，当 $\lambda_2=0.005$ 时获得最佳性能。这表明为稀疏误差项选择合适的 $\lambda_2$ 在我们的方法中很重要。此外，可以看到所提出方法在某种程度上对参数 $\lambda_1$ 与 $\lambda_3$ 不敏感，从 $[10^{-5},10^{-2}]$ 与 $[10^{-3},10^{-2}]$ 范围内选取这两个参数可以保证良好的性能。
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\linewidth]{fig2.png}
+\caption{在缺失视图率为 30\% 的 Caltech7 数据集上，我们方法关于 (a) $\lambda_2$ 与 $\lambda_3$（$\lambda_1=1\mathrm{e}{-5}$）以及 (b) $\lambda_1$（$\lambda_2=5\mathrm{e}{-3}$，$\lambda_3=5\mathrm{e}{-3}$）的 ACC (\%)。}
+\label{fig:fig2}
+\end{figure}
+
+\subsection{视图推断与图恢复}
+\label{ssec:inferring}
+
+\textbf{视图推断。}图~\ref{fig:fig3}~显示了两个数据集的缺失实例以及由我们方法获得的相应恢复实例。可以观察到，我们方法能够很好地恢复缺失视图，其轮廓、姿态与表达方式与原始数据相同。这证明了我们方法在缺失视图推断中的有效性。
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\linewidth]{fig3.png}
+\caption{缺失视图恢复的性能，其中 (a) 中前两列与后两列的图像分别是来自 Handwritten 数据集的第一视图与来自 NH face 数据集的第二视图的缺失实例。(b) 中的图像是我们方法获得的相应恢复实例。值得注意的是：1) (a) 中的图像未用于模型学习阶段；2) 我们将原始基于向量的特征重塑为图像，然后重新归一化以更好地展示。}
+\label{fig:fig3}
+\end{figure}
+
+\textbf{图恢复。}图~\ref{fig:fig4}~显示了我们方法在 Handwritten 数据集上获得的三个亲和图。可以观察到：1) 所有图都具有清晰的块对角结构，其中块的数量等于簇的数量；2) 对应于缺失视图的连接权重也都很好地补全。上述现象表明，我们方法能够从不完整数据中发现视图一致的本征图。
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\linewidth]{fig4.png}
+\caption{在缺失视图率为 30\% 的 Handwritten 数据集上，我们方法获得的 (a) 第一、(b) 第三与 (c) 第五视图的图。}
+\label{fig:fig4}
+\end{figure}
+
+\subsection{收敛性分析}
+\label{ssec:convergence}
+
+如上一节所述，复杂目标函数被分解为四个凸子问题。优化每个最小化子问题都会降低目标值。这表明，在这些变量交替更新的过程中，问题~\eqref{eq:c5} 的损失单调递减。在图~\ref{fig:fig5}~中，我们绘制了缺失视图率为 30\% 的 Caltech7 与 NH face 数据集上目标函数损失随迭代次数的变化。从图中还可以观察到，目标损失单调递减并快速收敛到稳定点，这证明了所提出优化算法的良好收敛性质。
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\linewidth]{fig5.png}
+\caption{在缺失视图率为 30\% 的 (a) NH face 与 (b) Caltech7 数据集上，所提出方法的目标函数损失随迭代次数的变化。}
+\label{fig:fig5}
+\end{figure}
+
+\section{结论}
+\label{sec:conclusion}
+
+我们提出了 IMVTSC-MVI 用于缺失视图推断与不完整多视图聚类。为获得更合理的缺失视图，IMVTSC-MVI 联合引入张量低秩表示约束与基于语义一致性的图约束，不仅使模型能够探索视图间与视图内信息，而且弥合了特征空间与流形空间之间的鸿沟。实验结果表明，IMVTSC-MVI 能够很好地恢复缺失视图并显著提升聚类性能。
+
+\section*{致谢}
+本工作部分得到深圳市基础研究基金（JCYJ20190806142416685）、中国博士后科学基金（2020M681099）、国家自然科学基金（62006059, 62002085, 61672365, 62072151）、中国国家博士后创新人才支持计划（BX20190100）以及安徽省杰出青年自然科学基金（2008085J30）的资助。
+
+\bibliographystyle{plain}
+\begin{thebibliography}{99}
+
+\bibitem{Asuncion2003} Asuncion, A.; Newman, D.; Bache, K.; and Lichman, M. 2003. UCI Machine Learning Repository. Meta 2003.
+
+\bibitem{Boyd2011} Boyd, S.; Parikh, N.; Chu, E.; Peleato, B.; Eckstein, J.; et al. 2011. Distributed optimization and statistical learning via the alternating direction method of multipliers. Foundations and Trends$^{®}$ in Machine learning 3(1): 1--122.
+
+\bibitem{Cao2015} Cao, X.; Zhang, C.; Zhou, C.; Fu, H.; and Foroosh, H. 2015. Constrained multi-view video face clustering. TIP 24(11): 4381--4393.
+
+\bibitem{Chen2020a} Chen, Z.; Wu, X.-J.; and Kittler, J. 2020. Low-rank discriminative least squares regression for image classification. Signal Processing 173: 107485.
+
+\bibitem{Chen2020b} Chen, Z.; Wu, X.-J.; Yin, H.-F.; and Kittler, J. 2020. Noise-robust dictionary learning with slack block-diagonal structure for face recognition. PR 100: 107118.
+
+\bibitem{Chua2009} Chua, T.-S.; Tang, J.; Hong, R.; Li, H.; Luo, Z.; and Zheng, Y. 2009. NUS-WIDE: a real-world web image database from National University of Singapore. In ACM CIVR, 1--9.
+
+\bibitem{Coates2011} Coates, A.; Ng, A.; and Lee, H. 2011. An analysis of single-layer networks in unsupervised feature learning. In AISTATS, 215--223.
+
+\bibitem{Elhamifar2013} Elhamifar, E.; and Vidal, R. 2013. Sparse subspace clustering: Algorithm, theory, and applications. TPAMI 35(11): 2765--2781.
+
+\bibitem{Fang2020} Fang, X.; Han, N.; Zhou, G.; Teng, S.; Xu, Y.; and Xie, S. 2020. Dynamic double classifiers approximation for cross-domain recognition. TCYB.
+
+\bibitem{FeiFei2004} Fei-Fei, L.; Fergus, R.; and Perona, P. 2004. Learning generative visual models from few training examples: An incremental bayesian approach tested on 101 object categories. In CVPR Workshop, 178--178. IEEE.
+
+\bibitem{Feng2014} Feng, J.; Lin, Z.; Xu, H.; and Yan, S. 2014. Robust subspace segmentation with block-diagonal prior. In CVPR, 3818--3825.
+
+\bibitem{Gao2020} Gao, Q.; Xia, W.; Wan, Z.; Xie, D.; and Zhang, P. 2020. Tensor-SVD based graph learning for multi-view subspace clustering. In AAAI, volume 34, 3930--3937.
+
+\bibitem{Hu2019a} Hu, M.; and Chen, S. 2019a. Doubly aligned incomplete multi-view clustering. In IJCAI, 2262--2268.
+
+\bibitem{Hu2019b} Hu, M.; and Chen, S. 2019b. One-Pass Incomplete Multi-view Clustering. In AAAI, 3838--3845.
+
+\bibitem{Hu2016} Hu, W.; Tao, D.; Zhang, W.; Xie, Y.; and Yang, Y. 2016. The twist tensor nuclear norm for video completion. TNNLS 28(12): 2961--2973.
+
+\bibitem{Huang2020} Huang, S.; Kang, Z.; and Xu, Z. 2020. Auto-weighted multi-view clustering via deep matrix decomposition. PR 97: 107015.
+
+\bibitem{Kilmer2013} Kilmer, M. E.; Braman, K.; Hao, N.; and Hoover, R. C. 2013. Third-order tensors as operators on matrices: A theoretical and computational framework with applications in imaging. SIMAX 34(1): 148--172.
+
+\bibitem{Li2020a} Li, J.; Li, M.; Lu, G.; Zhang, B.; Yin, H.; and Zhang, D. 2020a. Similarity and diversity induced paired projection for cross-modal retrieval. Information Sciences 539: 215--228.
+
+\bibitem{Li2020b} Li, J.; Yong, H.; Wu, F.; and Li, M. 2020b. Online Multi-view Subspace Learning with Mixed Noise. In ACM MM, 3838--3846.
+
+\bibitem{Li2014} Li, S.-Y.; Jiang, Y.; and Zhou, Z.-H. 2014. Partial multi-view clustering. In AAAI, 1969--1974.
+
+\bibitem{Li2015} Li, Y.; Nie, F.; Huang, H.; and Huang, J. 2015. Large-scale multi-view spectral clustering via bipartite graph. In AAAI, 2750--2756.
+
+\bibitem{Liu2012} Liu, G.; Lin, Z.; Yan, S.; Sun, J.; Yu, Y.; and Ma, Y. 2012. Robust recovery of subspace structures by low-rank representation. TPAMI 35(1): 171--184.
+
+\bibitem{Liu2020} Liu, X.; Li, M.; Tang, C.; Xia, J.; Xiong, J.; Liu, L.; Kloft, M.; and Zhu, E. 2020. Efficient and effective regularized incomplete multi-view clustering. TPAMI.
+
+\bibitem{Liu2019a} Liu, X.; Wang, L.; Zhu, X.; Li, M.; Zhu, E.; Liu, T.; Liu, L.; Dou, Y.; and Yin, J. 2019a. Absent multiple kernel learning algorithms. TPAMI 42(6): 1303--1316.
+
+\bibitem{Liu2019b} Liu, X.; Zhu, X.; Li, M.; Tang, C.; Zhu, E.; Yin, J.; and Gao, W. 2019b. Efficient and effective incomplete multi-view clustering. In AAAI, 1--8.
+
+\bibitem{Liu2018} Liu, X.; Zhu, X.; Li, M.; Wang, L.; Tang, C.; Yin, J.; Shen, D.; Wang, H.; and Gao, W. 2018. Late fusion incomplete multi-view clustering. TPAMI 41(10): 2410--2423.
+
+\bibitem{Liu2019c} Liu, X.; Zhu, X.; Li, M.; Wang, L.; Zhu, E.; Liu, T.; Kloft, M.; Shen, D.; Yin, J.; and Gao, W. 2019c. Multiple kernel k-means with incomplete kernels. TPAMI.
+
+\bibitem{Nie2016} Nie, F.; Wang, X.; Jordan, M. I.; and Huang, H. 2016. The Constrained Laplacian Rank algorithm for graph-based clustering. In AAAI, 1969--1976.
+
+\bibitem{Shao2016} Shao, W.; He, L.; Lu, C.-t.; and Philip, S. Y. 2016. Online multi-view clustering with incomplete views. In ICBD, 1012--1017. IEEE.
+
+\bibitem{Shao2015} Shao, W.; He, L.; and Philip, S. Y. 2015. Multiple Incomplete Views Clustering via Weighted Nonnegative Matrix Factorization with $L_{2,1}$ Regularization. In ECML PKDD, 318--334. Springer.
+
+\bibitem{Tang2020} Tang, C.; Liu, X.; Zhu, X.; Zhu, E.; Luo, Z.; Wang, L.; and Gao, W. 2020. CGD: Multi-View Clustering via Cross-View Graph Diffusion. In AAAI, 5924--5931.
+
+\bibitem{Trivedi2010} Trivedi, A.; Rai, P.; Daum\'e III, H.; and DuVall, S. L. 2010. Multiview clustering with incomplete views. In NIPS Workshop, volume 224.
+
+\bibitem{Vidal2014} Vidal, R.; and Favaro, P. 2014. Low rank subspace clustering (LRSC). PRL 43: 47--61.
+
+\bibitem{Wan2016} Wan, Y.; and Meila, M. 2016. Graph Clustering: Block-models and model free results. In NIPS, 2478--2486.
+
+\bibitem{Wang2018} Wang, Q.; Ding, Z.; Tao, Z.; Gao, Q.; and Fu, Y. 2018. Partial Multi-view Clustering via Consistent GAN. In ICDM, 1290--1295. IEEE.
+
+\bibitem{Wang2020a} Wang, Q.; Ding, Z.; Tao, Z.; Gao, Q.; and Fu, Y. 2020a. Generative Partial Multi-View Clustering. arXiv preprint arXiv:2003.13088.
+
+\bibitem{Wang2020b} Wang, R.; Wu, X.-J.; Chen, K.-X.; and Kittler, J. 2020b. Multiple Riemannian Manifold-valued Descriptors based Image Set Classification with Multi-Kernel Metric Learning. TBD.
+
+\bibitem{Wang2020a2} Wang, R.; Wu, X.-J.; and Kittler, J. 2020. Graph Embedding Multi-Kernel Metric Learning for Image Set Classification with Grassmann Manifold-valued Features. IEEE TMM.
+
+\bibitem{Wang2019a} Wang, S.; Li, M.; Hu, N.; Zhu, E.; Hu, J.; Liu, X.; and Yin, J. 2019a. K-means clustering with incomplete data. IEEE Access 7: 69162--69171.
+
+\bibitem{Wang2019b} Wang, S.; Liu, X.; Zhu, E.; Tang, C.; Liu, J.; Hu, J.; Xia, J.; and Yin, J. 2019b. Multi-view clustering via late fusion alignment maximization. In IJCAI, 3778--3784. AAAI Press.
+
+\bibitem{Wen2020a} Wen, J.; Xu, Y.; and Liu, H. 2020a. Incomplete multiview spectral clustering with adaptive graph learning. TCYB 50(4): 1418--1429.
+
+\bibitem{Wen2020b} Wen, J.; Yan, K.; Zhang, Z.; Xu, Y.; Wang, J.; Fei, L.; and Zhang, B. 2020b. Adaptive Graph Completion Based Incomplete Multi-view Clustering. TMM.
+
+\bibitem{Wen2019a} Wen, J.; Zhang, Z.; Xu, Y.; Zhang, B.; Fei, L.; and Liu, H. 2019a. Unified embedding alignment with missing views inferring for incomplete multi-view clustering. In AAAI, 5395--5400.
+
+\bibitem{Wen2019b} Wen, J.; Zhang, Z.; Xu, Y.; and Zhong, Z. 2019b. Incomplete multi-view clustering via graph regularized matrix factorization. In ECCV Workshops, 593--608.
+
+\bibitem{Wen2021a} Wen, J.; Zhang, Z.; Zhang, Z.; Fei, L.; and Wang, M. 2021. Generalized Incomplete Multiview Clustering With Flexible Locality Structure Diffusion. TCYB 51(1): 101--114.
+
+\bibitem{Wen2020c} Wen, J.; Zhang, Z.; Zhang, Z.; Fei, L.; and Wang, M. 2020c. Incomplete multi-view clustering with missing views inferring. In AAAI.
+
+\bibitem{Wu2013} Wu, B.; Zhang, Y.; Hu, B.-G.; and Ji, Q. 2013. Constrained clustering and its application to face clustering in videos. In CVPR, 3507--3514.
+
+\bibitem{Wu2019} Wu, J.; Lin, Z.; and Zha, H. 2019. Essential tensor learning for multi-view spectral clustering. TIP 28(12): 5910--5922.
+
+\bibitem{Xie2020} Xie, D.; Gao, Q.; Wang, Q.; Zhang, X.; and Gao, X. 2020. Adaptive latent similarity learning for multi-view clustering. Neural Networks 121: 409--418.
+
+\bibitem{Xu2019} Xu, C.; Guan, Z.; Zhao, W.; Wu, H.; Niu, Y.; and Ling, B. 2019. Adversarial Incomplete Multi-view Clustering. In IJCAI, 3933--3939. AAAI Press.
+
+\bibitem{Xu2015} Xu, C.; Tao, D.; and Xu, C. 2015. Multi-view learning with incomplete views. TIP 24(12): 5812--5825.
+
+\bibitem{Xu2020} Xu, H.; Zhang, X.; Xia, W.; Gao, Q.; and Gao, X. 2020. Low-rank tensor constrained co-regularized multi-view spectral clustering. Neural Networks 132: 245--252.
+
+\bibitem{Xu2018} Xu, N.; Guo, Y.; Zheng, X.; Wang, Q.; and Luo, X. 2018. Partial Multi-view Subspace Clustering. In ACM MM, 1794--1801. ACM.
+
+\bibitem{Yang2018} Yang, Y.; and Wang, H. 2018. Multi-view clustering: a survey. Big Data Mining and Analytics 1(2): 83--107.
+
+\bibitem{Zhan2018} Zhan, K.; Niu, C.; Chen, C.; Nie, F.; Zhang, C.; and Yang, Y. 2018. Graph structure fusion for multiview clustering. TKDE 31(10): 1984--1993.
+
+\bibitem{Zhang2020} Zhang, C.; Cui, Y.; Han, Z.; Zhou, J. T.; Fu, H.; and Hu, Q. 2020. Deep Partial Multi-View Learning. TPAMI.
+
+\bibitem{Zhang2015} Zhang, C.; Fu, H.; Liu, S.; Liu, G.; and Cao, X. 2015. Low-rank tensor constrained multiview subspace clustering. In ICCV, 1582--1590.
+
+\bibitem{Zhang2019} Zhang, C.; Han, Z.; Fu, H.; Zhou, J. T.; Hu, Q.; et al. 2019. CPM-Nets: Cross Partial Multi-View Networks. In NIPS, 559--569.
+
+\bibitem{Zhang2018} Zhang, Z.; Liu, L.; Shen, F.; Shen, H. T.; and Shao, L. 2018. Binary multi-view clustering. TPAMI 41(7): 1774--1782.
+
+\bibitem{Zhao2016} Zhao, H.; Liu, H.; and Fu, Y. 2016. Incomplete multi-modal visual data grouping. In IJCAI, 2392--2398.
+
+\bibitem{Jiang2014} Li, S.-Y.; Jiang, Y.; and Zhou, Z.-H. 2014. Partial multi-view clustering. In AAAI, 1969--1974.
+
+\end{thebibliography}
+
+\end{document}

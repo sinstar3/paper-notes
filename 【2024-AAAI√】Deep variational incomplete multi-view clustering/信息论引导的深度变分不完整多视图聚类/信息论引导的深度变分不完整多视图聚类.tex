@@ -1,0 +1,428 @@
+% !TEX program = xelatex
+\documentclass[UTF8,twocolumn]{ctexart}
+\usepackage[a4paper,margin=2.5cm]{geometry}
+\usepackage{amsmath,amssymb,amsfonts,amsthm,mathtools}
+\usepackage{graphicx}
+\usepackage{adjustbox}
+\usepackage{booktabs,array,multirow,tabularx,longtable}
+\usepackage{algorithm}
+\usepackage{algorithmicx}
+\usepackage{algpseudocode}
+\usepackage[normalem]{ulem}
+\usepackage{float}
+\usepackage{rotating}
+\usepackage[hidelinks]{hyperref}
+
+\graphicspath{{images/}}
+\setlength\emergencystretch{6em}
+
+\newcommand{\fitmath}[1]{\adjustbox{max width=\linewidth,center}{$\displaystyle #1$}}
+\newcommand{\fitrow}[1]{\fitmath{\begin{aligned}#1\end{aligned}}}
+
+\newtheorem{definition}{定义}
+\newtheorem{theorem}{定理}
+\newtheorem{proposition}{命题}
+\newtheorem{corollary}{推论}
+\newtheorem{lemma}{引理}
+\newtheorem{assumption}{假设}
+\theoremstyle{remark}
+\newtheorem*{remark}{注}
+
+\title{信息论引导的深度变分不完整多视图聚类}
+\author{陈文澜，高璐，梁成$^{*}$，郭飞$^{*}$}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+不完整多视图聚类（incomplete multi-view clustering, IMVC）仍是一项极具挑战性的问题，因为视图缺失会严重阻碍对全面且一致表示的学习。现有的基于补全的方法往往依赖邻近样本的特征来执行视图补全，这可能导致较高的重构误差和有限的语义融合。为应对这些挑战，本文提出一种新的框架——信息论引导的深度变分不完整多视图聚类（Deep Variational Incomplete Multi-View Clustering with Information-Theoretic Guidance, DVIMC-ITG）。该方法采用深度变分自编码器（VAE）学习共享的潜在表示，并通过利用 Wasserstein 重心混合（mixture of Wasserstein barycenters）来解决视图缺失问题，在统一的潜在空间中有效捕获多个视图的联合分布。为在最小化冗余的同时保持跨视图一致性，我们对视图特有的表示施加信息论约束。我们构建了一个稳健的证据下界（Evidence Lower Bound, ELBO），引导优化过程获得更具信息量的表示并提升聚类性能。大量实验表明，本方法在聚类精度和鲁棒性方面均持续优于当前最先进的不完整多视图聚类方法。
+\end{abstract}
+
+\noindent\textbf{关键词（Index Terms）：}不完整多视图聚类，变分自编码器，Wasserstein 重心，信息论目标。
+
+\section{引言}
+\label{sec:intro}
+多视图聚类旨在通过整合来自多个视图或模态的互补且一致的信息，发现数据的潜在结构\cite{ref7,ref39}。通过联合利用不同视图之间的相关性，它通常能获得优于单视图方法的聚类性能。然而，在现实世界的应用中，由于传感器故障、隐私问题或采集成本，某些视图的数据可能部分缺失。这催生了不完整多视图聚类（IMVC）任务，其目标是从部分观测的多视图数据中学习可靠且有意义的聚类分配。与完全观测场景相比，IMVC 带来更为复杂的挑战。具体而言，任何有效的 IMVC 解决方案都必须从部分观测的数据中学习判别性表示，同时有效地建模跨视图的语义一致性。某些模态的缺失可能导致显著的信息损失和跨视图错位，从而妨碍构建连贯统一的聚类结构。
+
+一种处理 IMVC 的直接方法是先补齐缺失视图，再应用标准的多视图聚类技术，如 CCA\cite{ref10} 和 DCMVC\cite{ref5}。然而，该策略的有效性在很大程度上取决于补全的准确性，不可靠的恢复会引入语义不一致并降低整体聚类性能。为克服这些局限，越来越多的研究致力于在不预先显式补全缺失视图的情况下，学习统一且具有判别性的表示。这些方法寻求直接利用可用信息并保持跨视图一致性，从而避免由不准确补全带来的潜在噪声和语义错位。近期的免补全 IMVC 方法在方法论基础上各有不同，各有优劣。一类常见的工作，如 DIMVC\cite{ref32} 和 CTCC\cite{ref6}，以自编码器或图卷积网络为骨干，侧重于在特征层面或聚类层面利用共享潜在空间。这些方法能有效利用可用信息，但可能易受噪声视图或无效融合策略的影响。相比之下，基于对比学习的方法，如 RPCIC\cite{ref38}、CPSPAN\cite{ref12} 和 APADC\cite{ref31}，通过最大化视图间的一致性来强制跨视图一致性。它们往往能产生稳健且具有判别性的嵌入，但通常依赖精心设计的对比配对，在数据不完整性极端时可能表现不佳。另一类研究，如 DVIMC\cite{ref30} 和 MVP\cite{ref9}，采用变分推断技术来建模多视图数据的潜在分布。这些方法能更自然地处理不确定性，但其性能可能受后验坍缩或过于简单的先验所限制。
+
+为应对不完整多视图聚类的挑战，我们提出一种新的框架 DVIMC-ITG，将信息论原理与变分推断相结合。如图~\ref{fig:f1} 所示，我们的模型包含三个关键组件。具体而言，DVIMC-ITG 首先通过变分编码器将每个观测视图编码为视图特有的潜在表示，使模型能够通过学习每个单独视图的潜在结构来有效处理缺失模态。其次，为在模态子集之间实现几何一致的共享表示，我们采用 Wasserstein 重心混合（MWB）来聚合视图特有的潜在变量，其中内层优化用于细化模态特有的后验近似，外层优化用于将它们整合为统一表示。最后，借助信息论，我们将互信息与条件互信息分解为熵项，从而推导出两个损失函数：自重构损失和跨模态预测损失，用以调节跨模态信息的充分性与冗余性。我们的主要贡献如下：
+
+\begin{itemize}
+  \item 我们为不完整多视图聚类提出了一致变分下界，有效应对缺失模态带来的挑战。我们利用 Wasserstein 重心混合，确保模态特有后验的均衡且保持结构的融合。
+  \item 我们整合信息论原理，鼓励学习既能捕获共享的、与任务相关的信息，又能消除不必要细节的表示，从而提升所学表示的鲁棒性和表示质量。
+  \item 我们在六个基准数据集上通过大量实验验证了方法的鲁棒性，相较于七种最先进方法展现出更优的性能。
+\end{itemize}
+\section{相关工作}
+\label{sec:related}
+\subsection{变分自编码器}
+变分自编码器（VAE）是一类结合深度学习与变分推断原理的生成模型\cite{ref14}。它们通过使用变分推断近似潜在变量上的后验分布来学习概率潜在空间，并已在聚类与多视图表示学习等各种任务中得到广泛研究\cite{ref13,ref24,ref25}。Jiang 等人基于高斯混合模型建模数据生成过程，并通过对潜在空间中混合分量的后验推断获得聚类结果\cite{ref11}。Yin 等人通过学习共享的生成潜在因子，将上述框架扩展到多视图场景\cite{ref37}。Yang 等人对后验分布施加图嵌入约束，以强制密切相关样本对之间的潜在表示和聚类分配保持一致\cite{ref35}。Xu 等人通过在生成模型中引入视图共有变量和多个视图特有变量来学习解耦表示\cite{ref33}。Palumbo 等人通过将去噪扩散概率模型纳入多模态 VAE，在提升数据生成质量的同时保留了聚类潜在空间\cite{ref20,ref21}。在不完整多视图场景下，Cai 等人设计了一种新的联合变分后验和共享高斯混合分布变量，以交叉生成数据样本\cite{ref3}。Xu 等人采用专家乘积（product-of-experts）策略获得共识的公共表示，有效缓解缺失样本的影响\cite{ref30}。Gao 等人通过 VAE 的循环置换在不同缺失视图间保持语义不变\cite{ref9}。
+
+\subsection{信息瓶颈}
+信息瓶颈（Information Bottleneck, IB）原则最初由 Tishby 等人提出，旨在从输入变量中提取最相关的信息，同时丢弃无关细节\cite{ref26}。在表示学习领域，Alemi 等人利用深度神经网络和变分推断实现 IB，以压缩输入并保留与任务相关的特征\cite{ref1}。Sanchez 等人提出使用互信息估计，通过最大化共享信息并最小化其重叠来解耦共享表示与独有表示\cite{ref23}。Wang 等人将 IB 扩展到多视图表示学习，联合优化相关性与最小充分性，以提取跨模态稳健且一致的表示\cite{ref8}。在这些基础工作的启发下，若干研究探索了将 IB 原则融入多视图聚类任务。Mao 等人在共享编码器中统一互信息最大化与过度聚类，以增强跨模态聚类\cite{ref19}。Cui 等人从信息论角度构建多视图聚类，通过增强跨视图一致性并降低冗余来提升充分性\cite{ref4}。Li 等人提出了深度对比聚类方法 DMICC，在特征层面和实例层面采用双重互信息约束\cite{ref15}。Wang 等人利用 IB 捕获共有信息和视图特有信息，通过基于互信息的正则化增强多视图子空间聚类\cite{ref28}。在视图缺失的情况下，COMPLETER\cite{ref18} 和 DCP\cite{ref17} 将基于互信息最大化的一致性学习与基于双重预测的缺失视图恢复相结合。
+
+\section{方法}
+\label{sec:method}
+\subsection{问题表述}
+设 $X=\{\boldsymbol{X}_1,\boldsymbol{X}_2,\ldots,\boldsymbol{X}_V\}$ 表示一个包含 $V$ 个视图的不完整多视图数据集。每个视图 $\boldsymbol{X}^v\in\mathbb{R}^{n_v\times d_v}$ 包含 $n_v$ 个观测样本，每个样本具有 $d_v$ 个特征，其中 $n_v\le n$，$n$ 表示整个数据集中的样本总数。视图 $v$ 中的第 $i$ 个样本记为 $\boldsymbol{x}_i^v\in\mathbb{R}^{d_v}$，当索引从上下文明确时，我们用 $\boldsymbol{x}^v$ 表示一个通用样本。对给定样本，其多视图表示写作 $\{\boldsymbol{x}^v\}_{v=1}^V$，由于模态缺失，它可能只是部分可观测的。为显式指示一个样本是否出现在特定视图中，我们定义指示矩阵 $\boldsymbol{G}^v\in\{0,1\}^n$，若第 $i$ 个样本在视图 $v$ 中被观测到，则 $G_i^v=1$，否则 $G_i^v=0$。因此，$\{\boldsymbol{G}^v\}_{v=1}^V$ 共同指定了所有 $V$ 个视图上的观测模式。IMVC 的目标是在存在缺失数据的情况下，利用可用视图中的信息，将所有 $n$ 个样本分配到 $K$ 个具有语义意义的簇中。单位矩阵记为 $I$。
+
+\subsection{基于 ELBO 的变分建模}
+\label{sec:elbo}
+为实现对可能缺失模态的多视图数据的稳健聚类，我们首先提出一个基于变分自编码器的概率生成框架。具体而言，我们假设每个样本关联一个共享潜在表示 $\boldsymbol{z}\in\mathbb{R}^d$ 和一个离散的聚类分配 $\boldsymbol{c}\in\{0,1\}^K$，二者共同支配所有观测到的多视图数据 $\{\boldsymbol{x}^v\}$ 的生成。我们的目标是通过最大化观测数据的边缘对数似然来学习模型参数。由于后验 $p(\boldsymbol{z},\boldsymbol{c}|\{\boldsymbol{x}^v\})$ 难以处理，我们引入变分分布 $q(\boldsymbol{z},\boldsymbol{c}|\{\boldsymbol{x}^v\})$，并导出 ELBO 作为易于处理的代理目标：
+\begin{equation}\label{eq:c1}
+\fitmath{\log p\!\left(\{\boldsymbol{x}^v\}\right)=\log\int\sum_{\boldsymbol{c}}p\!\left(\{\boldsymbol{x}^v\},\boldsymbol{z},\boldsymbol{c}\right)\mathrm{d}z\;\ge\;\mathbb{E}_{q(\boldsymbol{z},\boldsymbol{c}|\{\boldsymbol{x}^v\})}\!\left[\log\frac{p(\{\boldsymbol{x}^v\},\boldsymbol{z},\boldsymbol{c})}{q(\boldsymbol{z},\boldsymbol{c}|\{\boldsymbol{x}^v\})}\right]=\mathcal{L}_{ELBO}\!\left(\{\boldsymbol{x}^v\}\right)}
+\tag{1}
+\end{equation}
+在该变分框架下，我们同时设定生成模型 $p(\{\boldsymbol{x}^v\},\boldsymbol{z},\boldsymbol{c})$ 和推断模型 $q(\boldsymbol{z},\boldsymbol{c}|\{\boldsymbol{x}^v\})$，以促进高效的学习与推断。
+
+\paragraph{生成过程} 在上一节导出的 ELBO 基础上，定义观测多视图数据产生机制的生成过程可正式描述为：
+\begin{equation}\label{eq:c2}
+p(\boldsymbol{c})=\mathrm{Cat}(\boldsymbol{c}|\boldsymbol{\pi}),
+\tag{2}
+\end{equation}
+\begin{equation}\label{eq:c3}
+p(\boldsymbol{z}|\boldsymbol{c}=\boldsymbol{k})=\mathcal{N}\!\left(\boldsymbol{z}|\boldsymbol{\mu}_{\boldsymbol{k}},\boldsymbol{\sigma}_{\boldsymbol{k}}^2 I\right),
+\tag{3}
+\end{equation}
+\begin{equation}\label{eq:c4}
+p_{\theta^v}(\boldsymbol{x}^v|\boldsymbol{z})=\mathcal{N}\!\left(\boldsymbol{x}^v|\boldsymbol{\mu}_{\boldsymbol{x}^v},\boldsymbol{\sigma}_{\boldsymbol{x}^v}^2 I\right),
+\tag{4}
+\end{equation}
+其中 $p(\boldsymbol{c})$ 表示聚类分配 $\boldsymbol{c}$ 上的类别分布，其先验概率由 $\boldsymbol{\pi}\in\mathbb{R}^K$ 指定。每个 $\pi_k$ 对应第 $k$ 个簇的先验，满足 $\sum_{k=1}^K\pi_k=1$ 且对所有 $k\in\{1,2,\ldots,K\}$ 有 $\pi_k\ge 0$。此外，共享潜在变量 $\boldsymbol{z}$ 从以簇 $\boldsymbol{k}$ 为条件的高斯混合分布中采样，其簇特有的均值为 $\boldsymbol{\mu}_{\boldsymbol{k}}$、方差为 $\boldsymbol{\sigma}_{\boldsymbol{k}}^2 I$，从而能够灵活建模潜在空间。对每个视图 $v$，观测 $\boldsymbol{x}^v$ 取自另一个由视图特有均值 $\boldsymbol{\mu}_{\boldsymbol{x}^v}$ 和方差 $\boldsymbol{\sigma}_{\boldsymbol{x}^v}^2 I$ 参数化的高斯分布。我们定义 $[\boldsymbol{\mu}_{\boldsymbol{x}^v},\boldsymbol{\sigma}_{\boldsymbol{x}^v}^2]=g^v(\boldsymbol{z};\theta^v)$，其中神经网络 $g^v$ 由 $\theta^v$ 参数化。
+
+由生成假设可知，多视图观测的联合概率可分解为：
+\begin{equation}\label{eq:c5}
+p\!\left(\{\boldsymbol{x}^v\},\boldsymbol{z},\boldsymbol{c}\right)=\prod_{v=1}^{V}p_{\theta^v}(\boldsymbol{x}^v|\boldsymbol{z})\,p(\boldsymbol{z}|\boldsymbol{c})\,p(\boldsymbol{c}),
+\tag{5}
+\end{equation}
+这里假设在给定共享潜在变量 $\boldsymbol{z}$ 的条件下，每个样本的各视图条件独立，即 $p_\theta(\{\boldsymbol{x}^v\}|\boldsymbol{z})=\prod_{v=1}^V p_{\theta^v}(\boldsymbol{x}^v|\boldsymbol{z})$。
+
+\paragraph{推断过程} 在形式化地建立生成过程之后，我们构建推断模型 $q(\boldsymbol{z},\boldsymbol{c}|\{\boldsymbol{x}^v\})$，以实现对后验分布的高效近似。为便于处理，我们假设聚类分配仅依赖于共享潜在表示 $\boldsymbol{z}$：
+\begin{equation}\label{eq:c6}
+q\!\left(\boldsymbol{z},\boldsymbol{c}|\{\boldsymbol{x}^v\}\right)=q(\boldsymbol{c}|\boldsymbol{z})\,q_{\phi}\!\left(\boldsymbol{z}|\{\boldsymbol{x}^v\}\right).
+\tag{6}
+\end{equation}
+基于贝叶斯规则，聚类分配上的后验分布 $q(\boldsymbol{c}|\boldsymbol{z})$ 可进一步导出为：
+\begin{equation}\label{eq:c7}
+q(\boldsymbol{c}|\boldsymbol{z})=\frac{p(\boldsymbol{c})\,p(\boldsymbol{z}|\boldsymbol{c})}{\sum_{\boldsymbol{c}'}p(\boldsymbol{c}')\,p(\boldsymbol{z}|\boldsymbol{c}')},
+\tag{7}
+\end{equation}
+其中 $p(\boldsymbol{c})$ 和 $p(\boldsymbol{z}|\boldsymbol{c})$ 在生成过程中已定义。对于 $q_{\phi}(\boldsymbol{z}|\{\boldsymbol{x}^v\})$，我们在下一节详述其推断过程。
+\subsection{共享潜在表示推断}
+近似后验分布 $q_{\phi}(\boldsymbol{z}|\{\boldsymbol{x}^v\})$ 在我们的模型中起至关重要的作用，因为它直接影响所预测聚类标签的可靠性。此外，它应当捕获跨多个不完整视图共享的高层语义，以确保所学表示既具有判别性又具有视图不变性。为此，我们引入一组视图特有的潜在变量 $\boldsymbol{z}^{(v)}$，并假设推断过程遵循马尔可夫链 $\boldsymbol{x}^{(v)}\to\boldsymbol{z}^{(v)}\to\boldsymbol{z}$。该结构蕴含视图特有潜在变量 $\boldsymbol{z}^{(v)}$ 与共享潜在变量 $\boldsymbol{z}$ 之间的条件独立性质。于是后验分布 $q_{\phi}(\boldsymbol{z}|\{\boldsymbol{x}^v\})$ 可分解为：
+\begin{equation}\label{eq:c8}
+\fitmath{q_{\phi}\!\left(\boldsymbol{z}|\{\boldsymbol{x}^v\}\right)=\int\!\!\int\cdots\!\int q_{\phi}\!\left(\boldsymbol{z}|\{\boldsymbol{z}^v\}\right)\prod_{v=1}^{V}q_{\phi^v}(\boldsymbol{z}^v|\boldsymbol{x}^v)\,\mathrm{d}\boldsymbol{z}_1\mathrm{d}\boldsymbol{z}_2\cdots\mathrm{d}\boldsymbol{z}_V=\mathbb{E}_{q_{\phi^1}(\boldsymbol{z}_1|\boldsymbol{x}_1)}\mathbb{E}_{q_{\phi^2}(\boldsymbol{z}_2|\boldsymbol{x}_2)}\cdots\mathbb{E}_{q_{\phi^V}(\boldsymbol{z}^V|\boldsymbol{x}^V)}\!\left[q_{\phi}\!\left(\boldsymbol{z}|\{\boldsymbol{z}^v\}\right)\right]}
+\tag{8}
+\end{equation}
+其中 $q_{\phi^v}(\boldsymbol{z}^v|\boldsymbol{x}^v)$ 表示以对应观测 $\boldsymbol{x}^v$ 为条件的模态特有潜在变量 $\boldsymbol{z}^v$ 的变分后验，由 $\phi^v$ 参数化。分布 $q_{\phi}(\boldsymbol{z}|\{\boldsymbol{z}^v\}_{v=1}^V)$ 建模给定所有模态特有潜在变量时的共享潜在表示 $\boldsymbol{z}$。全部变分参数记为 $\phi=\{\phi,\phi^1,\ldots,\phi^V\}$。这一表述实现了层次化变分近似：先独立地为每个视图推断局部潜在变量，再将它们整合以获得捕获跨视图依赖关系的全局潜在嵌入。
+
+每个模态特有潜在变量对应的变分后验建模为如下形式的高斯分布：
+\begin{equation}\label{eq:c9}
+q_{\phi^v}(\boldsymbol{z}^v|\boldsymbol{x}^v)=\mathcal{N}\!\left(\boldsymbol{z}^v|\boldsymbol{\mu}^v,\boldsymbol{\sigma}^{2v}I\right),
+\tag{9}
+\end{equation}
+其中均值 $\boldsymbol{\mu}^v\in\mathbb{R}^d$ 和方差 $\boldsymbol{\sigma}^{2v}\in\mathbb{R}^d$ 由模态特有的推断网络 $f^v$ 推断，该网络由 $\phi^v$ 参数化，使得 $[\boldsymbol{\mu}^v,\boldsymbol{\sigma}^{2v}]=f^v(\boldsymbol{x}^v;\phi^v)$。
+
+为更好地近似后验 $q(\boldsymbol{z}|\{\boldsymbol{z}^v\})$，我们采用 Wasserstein 重心混合（MWB）来有效融合视图特有的潜在变量。与朴素的平均或基于乘积的融合不同，MWB 通过利用最优传输\cite{ref22}显式地尊重潜在空间的几何结构。与常产生过度自信后验的专家乘积（PoE）以及可能忽略跨模态依赖的专家混合（MoE）相比，MWB 能实现更均衡且保持结构的模态特有后验融合。因此，我们通过求解一个双层优化问题来优化 Wasserstein 重心混合 $q_{MWB}(\boldsymbol{z}|\{\boldsymbol{z}^v\})$。形式上，联合后验为：
+\begin{equation}\label{eq:c10}
+q_{MWB}(\boldsymbol{z}|\{\boldsymbol{z}^v\})=\arg\min_{q}\sum_{X^m\in X}\lambda_m\,\mathrm{KL}\!\left(q_{WB}\Vert q\right),
+\tag{10}
+\end{equation}
+\begin{equation}\label{eq:c11}
+q_{WB}=\arg\min_{q}\sum_{\boldsymbol{x}_j\in X^m}\lambda_j\,W_2^2\!\left(q_{\phi^j},q\right),
+\tag{11}
+\end{equation}
+其中平方 2-Wasserstein 距离 $W_2^2$ 度量分布之间的几何差异，$\lambda_j$ 和 $\lambda_m$ 分别是模态和模态子集上的归一化权重。内层优化式~\eqref{eq:c11} 为每个模态子集 $X^m\in X$ 计算 Wasserstein 重心 $q_{WB}$，其中 $X$ 表示给定观测可用的模态子集，即 $X\subseteq\mathcal{P}(X)$，$\mathcal{P}(X)$ 是所有 $V$ 个视图的幂集，包含全部 $2^V$ 个可能子集。该重心最小化到所涉单模态分布的加权 2-Wasserstein 距离。为确保均衡融合并保持潜在几何结构，我们为参与融合的模态分配相等权重，即 $\lambda_j=1/|X^m|$。外层目标式~\eqref{eq:c10} 随后通过 KL 散度对齐所得重心，产生最终的后验近似 $q_{MWB}(\boldsymbol{z}|\{\boldsymbol{z}^v\})$。遵循 MoPoE\cite{ref25}，我们在每个训练步随机采样一个模态子集，用 $q_{WB}$ 近似 $q_{MWB}$，在不引入额外超参数的情况下有效地在子集上均匀平均。在每个 $q_{\phi^j}\sim\mathcal{N}(\boldsymbol{\mu}_j,\boldsymbol{\sigma}_j^2 I)$ 服从各向同性高斯的假设下，两个优化均存在闭式解。特别地，$q_{WB}\sim\mathcal{N}(\tilde{\boldsymbol{\mu}},\tilde{\boldsymbol{\sigma}}^2 I)$ 的均值和方差可由下式得到，详细推导见附录：
+\begin{equation}\label{eq:c12}
+\tilde{\boldsymbol{\mu}}=\sum_j\lambda_j\boldsymbol{\mu}_j,\qquad \tilde{\boldsymbol{\sigma}}=\sum_j\lambda_j\boldsymbol{\sigma}_j.
+\tag{12}
+\end{equation}
+
+基于~\ref{sec:elbo} 和本节（3.3 节）的推导，$\mathcal{L}_{ELBO}$ 可改写为：
+\begin{equation}\label{eq:c13}
+\fitmath{\begin{aligned}
+\mathcal{L}_{ELBO}\!\left(\{\boldsymbol{x}^v\}\right)&=\mathbb{E}_{q(\boldsymbol{z},\boldsymbol{c}|\{\boldsymbol{x}^v\})}\log\frac{p(\{\boldsymbol{x}^v\},\boldsymbol{z},\boldsymbol{c})}{q(\boldsymbol{z},\boldsymbol{c}|\{\boldsymbol{x}^v\})}\\
+&=\mathbb{E}_{q(\boldsymbol{c}|\boldsymbol{z})q_{\phi}(\boldsymbol{z}|\{\boldsymbol{x}^v\})}\log\frac{\prod_{v=1}^V p_{\theta^v}(\boldsymbol{x}^v|\boldsymbol{z})p(\boldsymbol{z}|\boldsymbol{c})p(\boldsymbol{c})}{q(\boldsymbol{c}|\boldsymbol{z})q_{\phi}(\boldsymbol{z}|\{\boldsymbol{x}^v\})}\\
+&=\mathbb{E}_{q_{\phi}(\boldsymbol{z}|\{\boldsymbol{x}^v\})}\!\left[\sum_{v=1}^V\log p_{\theta^v}(\boldsymbol{x}^v|\boldsymbol{z})\right]-\mathbb{E}_{q(\boldsymbol{c}|\boldsymbol{z})}\!\left[D_{KL}\!\left(q_{\phi}(\boldsymbol{z}|\{\boldsymbol{x}^v\})\Vert p(\boldsymbol{z}|\boldsymbol{c})\right)\right]\\
+&\quad-\mathbb{E}_{q_{\phi}(\boldsymbol{z}|\{\boldsymbol{x}^v\})}\!\left[D_{KL}\!\left(q(\boldsymbol{c}|\boldsymbol{z})\Vert p(\boldsymbol{c})\right)\right].
+\end{aligned}}
+\tag{13}
+\end{equation}
+\subsection{信息论正则化}
+虽然 ELBO 为通过最大化边缘对数似然学习潜在表示提供了原理性框架，但它并未显式控制所学表示的充分性或冗余性。这一局限在多视图场景中尤为明显，因为缺失或不完整的视图可能引入噪声或错位。为此，我们的目标是通过优化以下正则项来鼓励充分性并抑制冗余：
+\begin{equation}\label{eq:c14}
+\max\;\left[I(\boldsymbol{z}^v;\boldsymbol{x}^w)-\beta\,I(\boldsymbol{z}^v;\boldsymbol{x}^v|\boldsymbol{x}^w)\right],
+\tag{14}
+\end{equation}
+其中 $I(\boldsymbol{z}^v;\boldsymbol{x}^w)$ 刻画 $\boldsymbol{x}^w$ 中的所有相关信息都被保留在 $\boldsymbol{z}^v$ 中，而最小化条件互信息 $I(\boldsymbol{z}^v;\boldsymbol{x}^v|\boldsymbol{x}^w)$ 降低了 $\boldsymbol{z}^v$ 相对于 $\boldsymbol{x}^v$ 的冗余，使 $\boldsymbol{z}^v$ 仅保留尚未被 $\boldsymbol{x}^w$ 编码的任务相关信息。具体而言，这两项可改写为如下熵形式：
+\begin{equation}\label{eq:c15}
+\fitmath{I(\boldsymbol{z}^v;\boldsymbol{x}^w)=H(\boldsymbol{z}^v)-H(\boldsymbol{z}^v|\boldsymbol{x}^w),\qquad I(\boldsymbol{z}^v;\boldsymbol{x}^v|\boldsymbol{x}^w)=H(\boldsymbol{z}^v|\boldsymbol{x}^w)-H(\boldsymbol{z}^v|\boldsymbol{x}^v,\boldsymbol{x}^w).}
+\tag{15}
+\end{equation}
+基于马尔可夫链 $\boldsymbol{x}^{(v)}\to\boldsymbol{z}^{(v)}\to\boldsymbol{z}$，可导出关系 $H(\boldsymbol{z}^v|\boldsymbol{x}^v,\boldsymbol{x}^w)=H(\boldsymbol{z}^v|\boldsymbol{x}^v)=0$。将其代入式~\eqref{eq:c15} 中的方程，式~\eqref{eq:c14} 中的正则项简化为：
+\begin{equation}\label{eq:c16}
+\max\;H(\boldsymbol{z}^v)-(\beta+1)H(\boldsymbol{z}^v|\boldsymbol{x}^w).
+\tag{16}
+\end{equation}
+该表述促使模型在以替代视图 $\boldsymbol{x}^w$ 为条件时，封装最具信息量和判别性的特征。在实践中，条件熵 $H(\boldsymbol{z}^v|\boldsymbol{x}^v)$ 消失，故 $H(\boldsymbol{z}^v)=I(\boldsymbol{z}^v;\boldsymbol{x}^v)-H(\boldsymbol{z}^v|\boldsymbol{x}^v)=I(\boldsymbol{z}^v;\boldsymbol{x}^v)$。熵 $H(\boldsymbol{z}^v)$ 可估计为：
+\begin{equation}\label{eq:c17}
+\fitmath{\begin{aligned}
+H(\boldsymbol{z}^v)=I(\boldsymbol{z}^v;\boldsymbol{x}^v)&=\mathbb{E}_{q(\boldsymbol{z}^v|\boldsymbol{x}^v)p(\boldsymbol{x}^v)}\!\left[\log\frac{q(\boldsymbol{x}^v|\boldsymbol{z}^v)}{p(\boldsymbol{x}^v)}\right]\\
+&=H(\boldsymbol{x}^v)+\mathbb{E}_{q(\boldsymbol{z}^v|\boldsymbol{x}^v)p(\boldsymbol{x}^v)}\!\left[\log q(\boldsymbol{x}^v|\boldsymbol{z}^v)-\log p(\boldsymbol{x}^v|\boldsymbol{z}^v)+\log p(\boldsymbol{x}^v|\boldsymbol{z}^v)\right]\\
+&\ge\mathbb{E}_{q(\boldsymbol{z}^v|\boldsymbol{x}^v)p(\boldsymbol{x}^v)}\!\left[\log p(\boldsymbol{x}^v|\boldsymbol{z}^v)\right]+\mathbb{E}_{q(\boldsymbol{z}^v,\boldsymbol{x}^v)}\!\left[D_{KL}\!\left(q(\boldsymbol{x}^v|\boldsymbol{z}^v)\Vert p(\boldsymbol{x}^v|\boldsymbol{z}^v)\right)\right]\\
+&\ge\mathbb{E}_{q(\boldsymbol{z}^v|\boldsymbol{x}^v)p(\boldsymbol{x}^v)}\!\left[\log p(\boldsymbol{x}^v|\boldsymbol{z}^v)\right].
+\end{aligned}}
+\tag{17}
+\end{equation}
+最后一项实际上是重构损失，促使 $\boldsymbol{z}^v$ 保留有关其自身模态 $\boldsymbol{x}^v$ 的信息。继重构损失之后，我们考虑条件熵 $H(\boldsymbol{z}^v|\boldsymbol{x}^w)$。由于原始输入 $\boldsymbol{x}^w$ 通常比其潜在表示 $\boldsymbol{z}^w$ 含有更多信息，我们有：
+\begin{equation}\label{eq:c18}
+\fitmath{\begin{aligned}
+-H(\boldsymbol{z}^v|\boldsymbol{x}^w)\ge -H(\boldsymbol{z}^v|\boldsymbol{z}^w)&=\mathbb{E}_{p(\boldsymbol{z}^v,\boldsymbol{z}^w)}\!\left[\log p(\boldsymbol{z}^v|\boldsymbol{z}^w)\right]\\
+&=\mathbb{E}_{p(\boldsymbol{z}^v,\boldsymbol{z}^w)}\!\left[\log q(\boldsymbol{z}^v|\boldsymbol{z}^w)\right]+\mathbb{E}_{p(\boldsymbol{z}^w,\boldsymbol{z}^v)}\!\left[D_{KL}\!\left(p(\boldsymbol{z}^v|\boldsymbol{z}^w)\Vert q(\boldsymbol{z}^v|\boldsymbol{z}^w)\right)\right]\\
+&\ge\mathbb{E}_{p(\boldsymbol{z}^v,\boldsymbol{z}^w)}\!\left[\log q(\boldsymbol{z}^v|\boldsymbol{z}^w)\right],
+\end{aligned}}
+\tag{18}
+\end{equation}
+其中 $q(\boldsymbol{z}^v|\boldsymbol{z}^w)$ 表示给定 $\boldsymbol{z}^w$ 时 $\boldsymbol{z}^v$ 的近似后验分布。这引导模型使 $\boldsymbol{z}^v$ 更容易由 $\boldsymbol{z}^w$ 预测，并增强潜在空间内的跨模态对齐。最重要的是，该模块使我们能够用可用模态预测缺失模态，充当一种视图补全机制，从而提升下游聚类性能。在实践中，我们假设潜在表示之间存在线性关系，即 $\boldsymbol{z}^v=\boldsymbol{z}^w C^{wv}$，其中 $C^{wv}\in\mathbb{R}^{d\times d}$ 由无偏置的单层线性神经网络参数化。数学上，给定高斯随机变量 $\boldsymbol{X}\sim\mathcal{N}(\boldsymbol{\mu},\boldsymbol{\Sigma})$，其线性变换 $\boldsymbol{Y}=\boldsymbol{X}C$ 同样服从高斯分布 $\boldsymbol{Y}\sim\mathcal{N}(\boldsymbol{\mu}C,C^{\top}\boldsymbol{\Sigma}C)$。该高斯分布线性变换性质的详细推导见附录。接下来，我们证明在潜在表示服从高斯分布的假设下，跨视图对齐损失是一个有效的下界。
+
+\begin{lemma}
+设 $\boldsymbol{x}\in\mathbb{R}^{J}$ 为密度 $p(\boldsymbol{x})$ 的多元随机变量。假设 $q(\boldsymbol{x})=\mathcal{N}(\boldsymbol{x};\boldsymbol{\mu},I)$ 表示均值为 $\boldsymbol{\mu}$、协方差为单位阵的高斯分布，则有：
+\begin{equation}\label{eq:c19}
+\mathbb{E}_{p(\boldsymbol{x})}[\log q(\boldsymbol{x})]\le-\frac{J}{2}\log(2\pi)<0.
+\tag{19}
+\end{equation}
+\end{lemma}
+该引理的详细证明见附录。基于引理 1 并将协方差矩阵设为常数项，最大化 $\mathbb{E}_{p(\boldsymbol{z}^v,\boldsymbol{z}^w)}[\log q(\boldsymbol{z}^v|\boldsymbol{z}^w)]$ 可转化为最小化下式：
+\begin{equation}\label{eq:c20}
+\min_{C^{wv}}\;\mathbb{E}_{p(\boldsymbol{z}^v,\boldsymbol{z}^w)}\left\Vert\boldsymbol{z}^v-\boldsymbol{z}^w C^{wv}\right\Vert_2^2.
+\tag{20}
+\end{equation}
+
+综上，式~\eqref{eq:c14} 中的信息论正则化通过两个实际的损失分量实现：
+\begin{equation}\label{eq:c21}
+\mathcal{L}_{self\!-\!re}=-\mathbb{E}_{q(\boldsymbol{z}^v|\boldsymbol{x}^v)p(\boldsymbol{x}^v)}\!\left[\log p(\boldsymbol{x}^v|\boldsymbol{z}^v)\right],
+\tag{21}
+\end{equation}
+\begin{equation}\label{eq:c22}
+\mathcal{L}_{cr}=\mathbb{E}_{p(\boldsymbol{z}^v,\boldsymbol{z}^w)}\left\Vert\boldsymbol{z}^v-\boldsymbol{z}^w C^{wv}\right\Vert_2^2.
+\tag{22}
+\end{equation}
+这两个损失共同引导潜在表示 $\boldsymbol{z}^v$ 既具有信息性又冗余最小，最终促进更有效、更连贯的不完整多视图表示学习。
+
+\subsection{总体目标损失}
+总损失 $L$ 是三个关键分量的组合：ELBO 损失、自重构损失和跨模态预测损失。每一分量在优化模型学习有意义且对齐的表示的能力方面都起着关键作用。ELBO 损失平衡数据拟合与潜在空间正则化；自重构损失确保每个模态的潜在表示保留其自身信息；跨模态预测损失对齐跨模态的潜在表示，促进更好的跨模态整合。总损失 $L$ 定义为三个分量的加权和：
+\begin{equation}\label{eq:c23}
+\mathcal{L}_{DVIMC\!-\!ITG}=-\mathcal{L}_{ELBO}\!\left(\{\boldsymbol{x}^v\}\right)+\alpha\,\mathcal{L}_{self\!-\!re}+\beta\,\mathcal{L}_{cr},
+\tag{23}
+\end{equation}
+其中 $\alpha$ 和 $\beta$ 是控制自重构损失与跨模态预测损失相对重要性的超参数。式~\eqref{eq:c23} 同样是一个有效的下界，即 $\log p(\{\boldsymbol{x}^{(v)}\})\ge\mathcal{L}_{ELBO}(\{\boldsymbol{x}^{(v)}\})\ge-\mathcal{L}_{DVIMC\!-\!ITG}(\{\boldsymbol{x}^{(v)}\})$，训练过程中最小化 $\mathcal{L}_{DVIMC\!-\!ITG}$。该边界的完整推导见附录。优化过程总结于算法~\ref{alg:a1}。
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.92\textwidth]{fig1.png}
+\caption{DVIMC-ITG 框架。每个观测视图由一个视图特有的编码器--解码器处理以计算自重构损失 $\mathcal{L}_{self-re}$。潜在分布经 MWB 融合并与高斯混合先验对齐。采样一个潜在变量 $\boldsymbol{z}$ 以重构所有视图。跨视图预测由线性映射引导，并通过 $\mathcal{L}_{cr}$ 优化。聚类在补全后的潜在空间上进行。}
+\label{fig:f1}
+\end{figure*}
+
+\section{实验}
+\label{sec:exp}
+\subsection{数据集与对比方法}
+我们的实验采用六个具有代表性且广泛使用的数据集：CUB\cite{ref29}、Caltech7-5V\cite{ref16}、Handwritten\cite{ref27}、LandUse-21\cite{ref36}、Scene-15\cite{ref34} 和 Reuters\cite{ref2}。数据集的详细信息见附录。为验证所提出 DVIMC-ITG 模型的有效性，我们将其与七种最先进的 IMVC 方法进行比较：DIMVC\cite{ref32}、COMPLETER\cite{ref18}、CPSPAN\cite{ref12}、APADC\cite{ref31}、DVIMC\cite{ref30}、RPCIC\cite{ref38} 和 MVP\cite{ref9}。所有方法均在四种不同的缺失率 $\eta\in\{0.1,0.3,0.5,0.7\}$ 下评估，以模拟不同程度的不完整性。具体而言，对每个缺失率 $\eta$，我们在含 $N$ 个样本、$V$ 个视图的数据集中随机选取 $N\times\eta$ 个样本。对每个被选中的样本，随机移除 1 到 $V-1$ 个视图，确保至少保留一个视图。为公平比较，我们报告三种标准聚类指标的结果：聚类准确率（ACC）、归一化互信息（NMI）和调整兰德指数（ARI）。
+
+\begin{algorithm}[!t]
+\caption{DVIMC-ITG}
+\label{alg:a1}
+\begin{algorithmic}[1]
+\Require 不完整多视图数据 $\{\boldsymbol{x}^v\}_{v=1}^V$；迭代次数 $T$；簇数 $K$；指示矩阵 $\{\boldsymbol{G}^v\}_{v=1}^V$。
+\Ensure 聚类标签 $\boldsymbol{y}$。
+\For{$t=1$ to $T$}
+  \State 用视图特有编码器计算 $\{\boldsymbol{\mu}^v,\boldsymbol{\sigma}^v\}_{v\in G^v}$，并由式~\eqref{eq:c9} 计算 $\boldsymbol{z}^v$。
+  \State 由式~\eqref{eq:c10} 用 Wasserstein 重心混合计算共享潜在表示 $\boldsymbol{z}$。
+  \State 由式~\eqref{eq:c7} 计算聚类分配 $\boldsymbol{c}$。
+  \State 用视图特有解码器生成重构视图 $\{\boldsymbol{x}^v\}_{v\in G^v}$。
+  \State 由式~\eqref{eq:c21} 计算自重构损失 $\mathcal{L}_{self-re}$。
+  \If{视图 $v$ 和 $w$ 均可用}
+    \State 由式~\eqref{eq:c22} 计算跨模态预测损失 $\mathcal{L}_{cr}$。
+  \EndIf
+  \State 由式~\eqref{eq:c23} 更新参数 $\{\phi^v,\theta^v\}_{v=1}^V$、$\phi$、$\{C^{vw}\}_{v\neq w}^V$、$\{\boldsymbol{\mu}_k,\boldsymbol{\sigma}_k,\boldsymbol{\pi}_k\}_{k=1}^K$。
+\EndFor
+\State 用 $\{C^{vw}\}_{v\neq w}^V$ 补全缺失数据并获得最终共享潜在表示 $\boldsymbol{z}$。
+\State 应用 $k$-means 获得聚类标签 $\boldsymbol{y}$。
+\end{algorithmic}
+\end{algorithm}
+
+\subsection{实验设置}
+实验在本地服务器上进行，该服务器配备 NVIDIA GeForce RTX 2080 Ti GPU、64~GB 内存，运行 Ubuntu 18.04。对所有数据集，潜在表示大小固定为 10 以保证实验一致性。具体而言，每个视图的编码器采用 $d_v$-512-512-10 结构，其中 $d_v$ 表示每个视图的特征维度。相应的解码器采用 10-512-512-$d_v$ 结构。全连接层使用 ReLU 激活函数。对于跨视图预测器，采用无偏置的 10-10 结构信息网络。批量大小设为 256，使用 Adam 优化器进行训练。最初，我们采用重构损失、自重构损失和跨模态预测损失的组合来初始化网络。模型以 0.001 的学习率预训练 100 个 epoch。预训练后，对潜在表示应用 $k$-means 以初始化潜在高斯混合先验的均值。训练期间，学习率设为 0.0005，并使用 stepLR 调度器动态调整，每 10 个 epoch 衰减 0.9 倍。模型共训练 200 个 epoch。
+
+\subsection{实验结果与分析}
+表~\ref{tab:t1} 总结了各方法在不同缺失率下五次独立运行的平均性能，相关标准差见附录。从结果中我们可以观察到，我们所提出的模型在不同样本数和视图数的数据集上均持续取得极具竞争力的性能。例如，在缺失率为 0.3 的 Handwritten 数据集上，我们的模型在 ACC 和 ARI 上均比 MVP 高出 5\%。在涉及细粒度图文对的 CUB 数据集上，当缺失率达到 0.7 时，我们的模型在 ACC 和 ARI 上均超过次优方法 6\%。在 Reuters 数据集上，我们的模型也取得了与 MVP 相当的聚类性能，表明其处理大规模多视图数据的鲁棒性。
+
+随着缺失率的增加，几乎所有方法的聚类性能都趋于下降。然而，我们的模型表现出明显更稳定的性能下降趋势。即使在 0.7 的高缺失率下，它仍保持较强的聚类精度。这种鲁棒性在视图数超过两个的数据集上尤为明显。我们将其归因于两个关键因素：第一，基于 MWB 的视图融合策略有效利用了来自可用视图的丰富自监督信号，并捕获了它们之间的共享信息；第二，与模型一同训练的跨视图预测模块能够在训练后可靠地重构缺失视图，从而在存在不完整数据时促进稳健的聚类性能。这些组件共同确保 DVIMC-ITG 在不同程度的视图不完整性下仍保持可靠和有效，使其特别适用于现实世界的多视图聚类场景。
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.9\textwidth]{fig2.png}
+\caption{缺失率为 0.7 的 Handwritten 数据集上的 t-SNE 可视化结果：(a) DVIMC-ITG，(b) MVP，(c) RPCIC，(d) DVIMC，(e) APADC，(f) CPSPAN，(g) COMPLETER，(h) DIMVC。}
+\label{fig:f2}
+\end{figure*}
+
+为进一步凸显我们所提出的 DVIMC-ITG 模型在处理不完整多视图聚类方面的优势，我们对不同方法在缺失率高达 0.7 的 Handwritten 数据集上学习到的潜在表示进行了定性比较可视化。t-SNE 可视化结果如图~\ref{fig:f2} 所示。如图所示，DVIMC-ITG 学习到的表示形成了紧凑且分离良好的簇，与真实类别标签高度吻合。与其他方法相比，DVIMC-ITG 展现出明显更清晰的簇边界和更少的误分类样本，表明其所学嵌入具有更强的判别能力和语义一致性。相比之下，APADC 和 COMPLETER 等模型倾向于生成比实际类别数更多的簇，反映出其表示的不稳定性和结构内聚性的缺乏。虽然 MVP 和 DVIMC 表现出相对较好的性能，但其簇仍存在重叠且分离度较低。可视化结果为 DVIMC-ITG 即使在严重视图不完整情况下仍能保持稳健有效的聚类性能提供了有力的定性证据，进一步验证了本方法在挑战性 IMVC 场景中的优越性。除聚类性能和表示质量外，我们还通过测量训练时间和资源占用（CPU/GPU）与基线方法比较来评估计算效率。受篇幅所限，详细结果见附录。
+
+% Table 1: full-span editable reconstruction of source Table 1.
+\begin{table*}[!t]
+\centering
+\caption{六个数据集在四种缺失率下各方法的聚类性能比较（均值，\%）。最优结果以粗体标示，次优结果以下划线标示。}
+\label{tab:t1}
+\small\setlength{\tabcolsep}{2.6pt}
+\begin{tabular}{@{}l|ccc|ccc|ccc|ccc@{}}
+\toprule
+\multirow{2}{*}{方法} & \multicolumn{3}{c|}{$\eta=0.1$} & \multicolumn{3}{c|}{$\eta=0.3$} & \multicolumn{3}{c|}{$\eta=0.5$} & \multicolumn{3}{c}{$\eta=0.7$} \\
+\cmidrule(lr){2-4}\cmidrule(lr){5-7}\cmidrule(lr){8-10}\cmidrule(l){11-13}
+ & ACC & NMI & ARI & ACC & NMI & ARI & ACC & NMI & ARI & ACC & NMI & ARI \\
+\midrule
+\multicolumn{13}{@{}l}{\textbf{CUB}} \\
+DIMVC & 66.03 & 61.70 & 48.96 & 57.20 & 56.00 & 41.25 & 60.65 & 55.75 & 42.81 & 56.08 & 51.07 & 36.65 \\
+COMPLETER & 52.97 & 65.47 & 45.98 & 60.73 & 68.88 & 52.78 & 51.90 & 61.84 & 45.11 & 19.43 & 17.37 & 0.73 \\
+CPSPAN & 58.77 & 62.27 & 45.35 & 61.30 & 64.21 & 48.93 & 60.07 & 64.18 & 46.42 & 58.60 & 62.16 & 45.23 \\
+APADC & 61.93 & 63.79 & 43.55 & 64.23 & 63.28 & 46.24 & 59.70 & 62.17 & 44.11 & 50.33 & 54.49 & 35.33 \\
+DVIMC & 44.53 & 41.83 & 23.78 & 43.37 & 45.18 & 28.29 & 39.57 & 34.39 & 20.52 & 39.47 & 36.71 & 22.41 \\
+RPCIC & 71.37 & 70.50 & 57.24 & 67.50 & 67.60 & 54.28 & 59.43 & 60.98 & 44.52 & 58.53 & 61.14 & 45.14 \\
+MVP & 78.67 & 77.67 & 66.73 & 74.97 & 73.09 & 61.35 & 74.20 & 71.40 & 59.11 & 66.53 & 63.11 & 50.59 \\
+\textbf{DVIMC--ITG} & 80.67 & 78.24 & 67.80 & 76.20 & 73.75 & 61.77 & 75.00 & 71.81 & 60.09 & 73.30 & 68.30 & 56.89 \\
+\midrule
+\multicolumn{13}{@{}l}{\textbf{Caltech7-5V}} \\
+DIMVC & 83.41 & 73.51 & 70.11 & 79.81 & 67.71 & 64.30 & 76.00 & 60.51 & 57.60 & 71.51 & 55.01 & 51.60 \\
+COMPLETER & 64.30 & 63.60 & 45.60 & 54.20 & 50.31 & 33.10 & 45.21 & 37.91 & 20.80 & 34.61 & 25.01 & 14.40 \\
+CPSPAN & 84.07 & 74.68 & 71.12 & 84.00 & 74.20 & 69.79 & 77.29 & 69.49 & 65.80 & 79.71 & 72.11 & 70.14 \\
+APADC & 61.02 & 61.40 & 46.41 & 60.90 & 61.00 & 45.70 & 55.01 & 54.01 & 35.81 & 53.90 & 50.10 & 32.81 \\
+DVIMC & 89.51 & 81.20 & 78.61 & 88.61 & 79.81 & 77.41 & 86.81 & 76.41 & 74.61 & 84.40 & 73.01 & 70.71 \\
+RPCIC & 79.81 & 72.46 & 66.67 & 76.47 & 68.81 & 61.65 & 49.74 & 49.40 & 33.52 & 64.79 & 58.53 & 48.91 \\
+MVP & 79.59 & 71.67 & 67.41 & 75.83 & 67.63 & 62.60 & 73.56 & 64.29 & 59.43 & 76.71 & 65.37 & 61.32 \\
+\textbf{DVIMC--ITG} & 90.28 & 81.35 & 79.11 & 89.65 & 80.56 & 78.74 & 87.17 & 77.42 & 75.03 & 86.66 & 76.04 & 74.01 \\
+\midrule
+\multicolumn{13}{@{}l}{\textbf{Handwritten}} \\
+DIMVC & 89.13 & 80.06 & 77.96 & 85.24 & 74.67 & 70.83 & 82.76 & 71.17 & 66.81 & 79.66 & 68.94 & 63.12 \\
+COMPLETER & 82.18 & 77.73 & 68.92 & 78.70 & 69.08 & 58.14 & 74.73 & 67.49 & 50.21 & 68.86 & 62.41 & 41.06 \\
+CPSPAN & 80.30 & 78.43 & 71.84 & 79.80 & 79.08 & 72.28 & 84.64 & 80.23 & 75.34 & 83.90 & 80.60 & 75.25 \\
+APADC & 79.45 & 79.19 & 70.46 & 66.35 & 73.01 & 50.73 & 79.35 & 81.55 & 72.60 & 57.03 & 65.26 & 51.90 \\
+DVIMC & 87.89 & 83.51 & 79.66 & 85.36 & 82.82 & 78.50 & 85.01 & 82.96 & 78.50 & 81.66 & 80.78 & 74.85 \\
+RPCIC & 90.86 & 83.15 & 81.15 & 87.25 & 80.91 & 76.87 & 82.36 & 76.93 & 71.17 & 77.59 & 74.74 & 67.01 \\
+MVP & 90.55 & 87.08 & 84.46 & 88.69 & 84.86 & 81.59 & 90.76 & 85.44 & 83.53 & 86.74 & 82.56 & 78.75 \\
+\textbf{DVIMC--ITG} & 93.73 & 87.37 & 86.65 & 93.65 & 86.89 & 86.48 & 92.54 & 85.55 & 84.29 & 91.97 & 84.25 & 83.24 \\
+\midrule
+\multicolumn{13}{@{}l}{\textbf{LandUse-21}} \\
+DIMVC & 23.29 & 28.85 & 10.12 & 23.13 & 27.61 & 9.61 & 20.44 & 26.39 & 8.07 & 20.62 & 25.71 & 8.15 \\
+COMPLETER & 27.37 & 32.91 & 14.25 & 26.56 & 31.17 & 11.15 & 21.41 & 27.24 & 10.06 & 25.03 & 29.04 & 11.50 \\
+CPSPAN & 20.86 & 30.26 & 8.55 & 23.19 & 30.47 & 10.83 & 24.90 & 31.30 & 13.26 & 23.10 & 30.71 & 10.36 \\
+APADC & 24.11 & 28.84 & 11.03 & 23.79 & 27.53 & 10.66 & 23.25 & 13.58 & 10.62 & 21.69 & 24.06 & 8.62 \\
+DVIMC & 27.69 & 35.93 & 14.69 & 25.63 & 33.64 & 13.01 & 22.82 & 30.75 & 10.98 & 19.83 & 26.12 & 7.47 \\
+RPCIC & 21.27 & 26.23 & 8.86 & 21.69 & 26.95 & 8.97 & 17.95 & 23.86 & 6.33 & 18.57 & 24.50 & 6.98 \\
+MVP & 27.75 & 33.61 & 14.40 & 26.94 & 31.44 & 12.96 & 26.86 & 30.89 & 13.00 & 26.90 & 30.64 & 12.79 \\
+\textbf{DVIMC--ITG} & 28.92 & 36.07 & 15.10 & 27.92 & 34.99 & 14.14 & 26.92 & 33.41 & 13.51 & 26.95 & 32.15 & 13.03 \\
+\midrule
+\multicolumn{13}{@{}l}{\textbf{Scene-15}} \\
+DIMVC & 42.51 & 41.53 & 24.45 & 40.37 & 38.57 & 20.84 & 40.17 & 35.95 & 20.59 & 36.01 & 32.57 & 16.29 \\
+COMPLETER & 37.00 & 41.89 & 23.60 & 40.04 & 42.41 & 24.22 & 36.64 & 38.99 & 19.70 & 35.37 & 37.05 & 17.58 \\
+CPSPAN & 42.69 & 38.79 & 24.56 & 43.21 & 39.42 & 24.94 & 43.44 & 39.19 & 24.96 & 42.53 & 38.41 & 24.38 \\
+APADC & 40.90 & 42.00 & 24.60 & 39.90 & 40.50 & 23.00 & 39.00 & 38.90 & 22.20 & 38.60 & 37.90 & 21.80 \\
+DVIMC & 45.16 & 45.06 & 28.64 & 43.68 & 42.32 & 26.68 & 41.13 & 39.58 & 25.03 & 39.59 & 36.66 & 21.56 \\
+RPCIC & 37.25 & 35.83 & 21.08 & 39.89 & 40.76 & 23.85 & 37.07 & 40.52 & 22.06 & 35.00 & 38.22 & 20.81 \\
+MVP & 45.70 & 43.77 & 27.90 & 45.81 & 42.54 & 27.53 & 45.28 & 41.84 & 26.80 & 43.14 & 39.53 & 24.68 \\
+\textbf{DVIMC--ITG} & 49.65 & 47.58 & 32.22 & 48.90 & 46.05 & 31.25 & 45.84 & 43.42 & 28.33 & 44.91 & 42.34 & 27.40 \\
+\midrule
+\multicolumn{13}{@{}l}{\textbf{Reuters}} \\
+DIMVC & 48.83 & 28.94 & 25.78 & 50.54 & 29.86 & 26.89 & 48.51 & 27.29 & 24.74 & 46.94 & 25.79 & 23.24 \\
+COMPLETER & 41.08 & 21.38 & 7.92 & 40.56 & 22.48 & 10.32 & 41.77 & 20.41 & 9.80 & 42.27 & 22.47 & 11.51 \\
+CPSPAN & 38.35 & 14.35 & 10.94 & 38.51 & 13.11 & 10.47 & 38.21 & 11.80 & 11.30 & 37.86 & 12.03 & 10.16 \\
+APADC & 41.33 & 20.96 & 8.59 & 43.43 & 26.76 & 10.64 & 46.67 & 28.85 & 12.79 & 45.77 & 25.05 & 13.62 \\
+DVIMC & 44.06 & 16.08 & 15.21 & 43.06 & 10.84 & 11.77 & 35.37 & 5.14 & 4.98 & 32.18 & 3.02 & 3.15 \\
+RPCIC & 50.71 & 31.47 & 21.55 & 51.30 & 31.03 & 21.93 & 51.56 & 31.84 & 24.20 & 53.34 & 30.21 & 25.76 \\
+MVP & 57.83 & 37.25 & 32.20 & 55.70 & 37.02 & 31.35 & 53.67 & 35.43 & 30.24 & 55.16 & 36.00 & 30.66 \\
+\textbf{DVIMC--ITG} & 58.24 & 36.59 & 31.37 & 56.10 & 36.80 & 32.04 & 55.47 & 37.13 & 30.50 & 56.16 & 36.48 & 30.82 \\
+\bottomrule
+\end{tabular}
+\end{table*}
+\subsection{消融研究}
+为验证我们框架中各组件的贡献，我们进行了消融研究，重点关注两个关键模块：多视图融合模块和信息论正则化模块。具体而言，对于多视图融合模块，我们将 Wasserstein 重心混合替换为专家乘积（Product-of-Experts），以评估其对模型性能的贡献。消融研究结果总结于表~\ref{tab:t2}。
+
+\begin{table*}[!t]
+\centering
+\caption{不同模块在变化缺失率下对聚类准确率（ACC）的消融研究。当未选择 MWB 时，采用 PoE 进行多视图融合。}
+\label{tab:t2}
+\small\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}ccc|cccc|cccc|cccc@{}}
+\toprule
+\multicolumn{3}{c|}{组件} & \multicolumn{4}{c|}{Caltech7-5V} & \multicolumn{4}{c|}{LandUse-21} & \multicolumn{4}{c}{Reuters} \\
+\cmidrule(lr){1-3}\cmidrule(lr){4-7}\cmidrule(lr){8-11}\cmidrule(l){12-15}
+$\mathcal{L}_{ELBO}$ & MWB & IT & 0.1 & 0.3 & 0.5 & 0.7 & 0.1 & 0.3 & 0.5 & 0.7 & 0.1 & 0.3 & 0.5 & 0.7 \\
+\midrule
+\checkmark & & & 79.50 & 82.43 & 80.14 & 74.14 & 27.05 & 25.90 & 25.29 & 23.90 & 52.46 & 48.16 & 53.34 & 52.99 \\
+\checkmark & \checkmark & & 82.07 & 85.93 & 85.07 & 78.64 & 26.38 & 27.62 & 25.24 & 20.81 & 52.83 & 53.92 & 55.13 & 53.86 \\
+\checkmark & & \checkmark & 14.29 & 14.29 & 14.29 & 14.29 & 4.76 & 4.76 & 4.76 & 4.76 & 27.20 & 27.20 & 27.20 & 27.20 \\
+\checkmark & \checkmark & \checkmark & \textbf{90.28} & \textbf{89.65} & \textbf{87.17} & \textbf{86.66} & \textbf{28.92} & \textbf{27.92} & \textbf{26.92} & \textbf{26.90} & \textbf{58.24} & \textbf{56.10} & \textbf{55.47} & \textbf{56.16} \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+如表~\ref{tab:t2} 所示，移除任一模块都会在所有数据集和缺失率设置下导致明显的性能下降，表明融合机制和信息论正则化对于实现最优聚类性能都至关重要。尽管基于 PoE 的模型仍表现出一定程度的对缺失视图的鲁棒性，但它容易受到来自单个模态的尖峰分布的过度影响，并削弱其在高视图缺失率下产生稳定准确表示的能力。类似地，没有信息论正则化模块时，模型失去了通过跨视图知识迁移补全缺失视图的能力，导致显著较差的聚类结果。总之，我们的完整模型在所有数据集上都持续取得优异结果。这凸显了利用跨视图交互恢复共享表示的有效性，以及显式建模互信息以引导视图完备嵌入学习的好处，进而增强了模型的鲁棒性和聚类精度。
+
+\subsection{参数分析}
+为评估目标函数中超参数的敏感性和有效性，我们针对权衡系数 $\alpha$ 和 $\beta$ 进行了参数分析。我们在 $\{10^{-2},10^{-1},1,10,10^2\}$ 的对数范围内同时改变 $\alpha$ 和 $\beta$。参数分析结果如图~\ref{fig:f3} 所示，其中报告了两个代表性数据集 CUB 和 Scene-15 上的 ACC。基于 3.4 节的理论分析，我们观察到当 $\alpha$ 不大于 $\beta$ 时，我们的模型在较宽取值范围内表现出相对稳健的聚类性能。这突显了在损失函数各分量之间保持适当平衡的重要性。
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\linewidth]{fig3.png}
+\caption{缺失率为 0.3 的两个数据集上的参数敏感性分析：(a) CUB，(b) Scene-15。}
+\label{fig:f3}
+\end{figure}
+
+\section{结论}
+本文提出了一个原理性框架 DVIMC-ITG，用于不完整多视图聚类，将变分推断与信息论正则化相结合。DVIMC-ITG 通过学习视图特有的潜在表示，并借助 Wasserstein 重心混合将其融合为统一的共享表示，以应对模态缺失的挑战，该混合方法保留了每个模态的几何结构并确保均衡融合。为进一步增强所学表示的信息性和紧凑性，我们将互信息分解为基于熵的项，并引入两个互补的重构损失：促进视图特有充分性的自重构损失，以及抑制冗余并促进跨视图泛化的跨模态预测损失。尽管 DVIMC-ITG 在各种视图缺失情况下有效且稳健，但我们方法的一个关键局限是无法处理视图完全缺失的场景（即 $\eta=1$）。
+
+\section*{致谢}
+本研究部分得到国家自然科学基金资助项目（编号 62372279、62322215、62172296）和山东省自然科学基金（编号 ZR2023MF119）的资助。同时部分得到中南大学高性能计算服务器的支持。
+
+\clearpage
+\begin{thebibliography}{99}
+\bibitem{ref1} Alexander A. Alemi, Ian Fischer, Joshua V. Dillon, and Kevin Murphy. 2017. Deep Variational Information Bottleneck. In International Conference on Learning Representations. \url{https://openreview.net/forum?id=HyxQzBceg}
+\bibitem{ref2} Massih R. Amini, Nicolas Usunier, and Cyril Goutte. 2009. Learning from multiple partially observed views — an application to multilingual text categorization. In NIPS'09. Curran Associates Inc., 28--36.
+\bibitem{ref3} Hongmin Cai, Weitian Huang, Sirui Yang, Siqi Ding, Yue Zhang, Bin Hu, Fa Zhang, and Yiu-Ming Cheung. 2024. Realize Generative Yet Complete Latent Representation for Incomplete Multi-View Learning. IEEE TPAMI 46, 5 (2024), 3637--3652. doi:10.1109/TPAMI.2023.3346869
+\bibitem{ref4} Chenhang Cui, Yazhou Ren, Jingyu Pu, Jiawei Li, Xiaorong Pu, Tianyi Wu, Yutao Shi, and Lifang He. 2023. A novel approach for effective multi-view clustering with information-theoretic perspective. In NIPS '23. Article 1943, 13 pages.
+\bibitem{ref5} Jinrong Cui, Yuting Li, Han Huang, and Jie Wen. 2024. Dual Contrast-Driven Deep Multi-View Clustering. IEEE TIP 33 (2024), 4753--4764. doi:10.1109/TIP.2024.3444269
+\bibitem{ref6} Zhibin Dong, Siwei Wang, Jiaqi Jin, Xinwang Liu, and En Zhu. 2023. Cross-view Topology Based Consistent and Complementary Information for Deep Multi-view Clustering. In ICCV. 19383--19394. doi:10.1109/ICCV51070.2023.01781
+\bibitem{ref7} Uno Fang, Man Li, Jianxin Li, Longxiang Gao, Tao Jia, and Yanchun Zhang. 2023. A Comprehensive Survey on Multi-View Clustering. IEEE TKDE 35, 12 (2023), 12350--12368. doi:10.1109/TKDE.2023.3270311
+\bibitem{ref8} Marco Federici, Anjan Dutta, Patrick Forr\'e, Nate Kushman, and Zeynep Akata. 2020. Learning Robust Representations via Multi-View Information Bottleneck. In ICLR 2020.
+\bibitem{ref9} Xin Gao and Jian Pu. 2025. Deep Incomplete Multi-view Learning via Cyclic Permutation of VAEs. In ICLR. 99609--99643.
+\bibitem{ref10} Harold Hotelling. 1992. Relations Between Two Sets of Variates. Springer New York, 162--190. doi:10.1007/978-1-4612-4380-9\_14
+\bibitem{ref11} Zhuxi Jiang, Yin Zheng, Huachun Tan, Bangsheng Tang, and Hanning Zhou. 2017. Variational Deep Embedding: An Unsupervised and Generative Approach to Clustering. In IJCAI-17. 1965--1972. doi:10.24963/ijcai.2017/273
+\bibitem{ref12} Jiaqi Jin, Siwei Wang, Zhibin Dong, Xinwang Liu, and En Zhu. 2023. Deep Incomplete Multi-View Clustering With Cross-View Partial Sample and Prototype Alignment. In CVPR. 11600--11609.
+\bibitem{ref13} Tom Joy, Yuge Shi, Philip Torr, Tom Rainforth, Sebastian M Schmon, and Siddharth N. 2022. Learning Multimodal VAEs through Mutual Supervision. In ICLR.
+\bibitem{ref14} Diederik P Kingma and Max Welling. 2022. Auto-Encoding Variational Bayes. arXiv:1312.6114 [stat.ML] https://arxiv.org/abs/1312.6114
+\bibitem{ref15} Hongyu Li, Lefei Zhang, and Kehua Su. 2023. Dual Mutual Information Constraints for Discriminative Clustering. In AAAI, Vol. 37. 8571--8579. doi:10.1609/aaai.v37i7.26032
+\bibitem{ref16} Yeqing Li, Feiping Nie, Heng Huang, and Junzhou Huang. 2015. Large-Scale Multi-View Spectral Clustering via Bipartite Graph. In AAAI.
+\bibitem{ref17} Yijie Lin, Yuanbiao Gou, Xiaotian Liu, Jinfeng Bai, Jiancheng Lv, and Xi Peng. 2023. Dual Contrastive Prediction for Incomplete Multi-View Representation Learning. IEEE TPAMI 45, 4 (2023), 4447--4461. doi:10.1109/TPAMI.2022.3197238
+\bibitem{ref18} Yijie Lin, Yuanbiao Gou, Zitao Liu, Boyun Li, Jiancheng Lv, and Xi Peng. 2021. COMPLETER: Incomplete Multi-view Clustering via Contrastive Prediction. In CVPR. 11169--11178. doi:10.1109/CVPR46437.2021.01102
+\bibitem{ref19} Yiqiao Mao, Xiaoqiang Yan, Qiang Guo, and Yangdong Ye. 2021. Deep Mutual Information Maximin for Cross-Modal Clustering. AAAI 35, 10 (2021), 8893--8901. doi:10.1609/aaai.v35i10.17076
+\bibitem{ref20} Emanuele Palumbo, Imant Daunhawer, and Julia E. Vogt. 2023. MMVAE+: Enhancing the Generative Quality of Multimodal VAEs without Compromises. In ICLR 2023.
+\bibitem{ref21} Emanuele Palumbo, Laura Manduchi, Sonia Laguna, Daphn\'e Chopard, and Julia E Vogt. 2024. Deep Generative Clustering with Multimodal Diffusion Variational Autoencoders. In ICLR. 24286--24310.
+\bibitem{ref22} Peijie Qiu, Wenhui Zhu, Sayantan Kumar, Xiwen Chen, Xiaotong Sun, Jin Yang, Abolfazl Razi, Yalin Wang, and Aristeidis Sotiras. 2024. Multimodal Variational Autoencoder: a Barycentric View. arXiv:2412.20487 [cs.LG] https://arxiv.org/abs/2412.20487
+\bibitem{ref23} Eduardo Hugo Sanchez, Mathieu Serrurier, and Mathias Ortner. 2020. Learning Disentangled Representations via Mutual Information Estimation. In ECCV 2020, Part XXII. 205--221. doi:10.1007/978-3-030-58542-6\_13
+\bibitem{ref24} Thomas M. Sutter, Imant Daunhawer, and Julia E. Vogt. 2020. Multimodal generative learning utilizing jensen-shannon-divergence. In NIPS '20. Article 512, 11 pages.
+\bibitem{ref25} Thomas M. Sutter, Imant Daunhawer, and Julia E. Vogt. 2021. Generalized Multimodal ELBO. In ICLR 2021.
+\bibitem{ref26} Naftali Tishby, Fernando C. Pereira, and William Bialek. 2000. The information bottleneck method. arXiv:physics/0004057 https://arxiv.org/abs/physics/0004057
+\bibitem{ref27} M. W. Van Breukelen, R.P.W. Duin, D.M.J. Tax, and J.E. den Hartog. 1998. Handwritten digit recognition by combined classifiers. Kybernetika 34, 4 (1998), 381--386.
+\bibitem{ref28} Shiye Wang, Changsheng Li, Yanming Li, Ye Yuan, and Guoren Wang. 2023. Self-Supervised Information Bottleneck for Deep Multi-View Subspace Clustering. IEEE TIP 32 (2023), 1555--1567. doi:10.1109/TIP.2023.3246802
+\bibitem{ref29} P. Welinder, S. Branson, T. Mita, C. Wah, F. Schroff, S. Belongie, and P. Perona. 2010. Caltech--UCSD Birds-200-2011 Dataset. Technical Report CNS-TR-2010-001. Caltech.
+\bibitem{ref30} Gehui Xu, Jie Wen, Chengliang Liu, Bing Hu, Yicheng Liu, Lunke Fei, and Wei Wang. 2024. Deep Variational Incomplete Multi-View Clustering: Exploring Shared Clustering Structures. AAAI 38, 14 (2024), 16147--16155. doi:10.1609/aaai.v38i14.29548
+\bibitem{ref31} Jie Xu, Chao Li, Liang Peng, Yazhou Ren, Xiaoshuang Shi, Heng Tao Shen, and Xiaofeng Zhu. 2023. Adaptive Feature Projection With Distribution Alignment for Deep Incomplete Multi-View Clustering. IEEE TIP 32 (2023), 1354--1366. doi:10.1109/TIP.2023.3243521
+\bibitem{ref32} Jie Xu, Chao Li, Yazhou Ren, Liang Peng, Yujie Mo, Xiaoshuang Shi, and Xiaofeng Zhu. 2022. Deep Incomplete Multi-View Clustering via Mining Cluster Complementarity. In AAAI 2022. 8761--8769. doi:10.1609/AAAI.V36I8.20856
+\bibitem{ref33} Jie Xu, Yazhou Ren, Huayi Tang, Xiaorong Pu, Xiaofeng Zhu, Ming Zeng, and Lifang He. 2021. Multi-VAE: Learning Disentangled View-common and View-peculiar Visual Representations for Multi-view Clustering. In ICCV. 9214--9223. doi:10.1109/ICCV48922.2021.00910
+\bibitem{ref34} Ye Xu, Xiaodong Yu, Tian Wang, and Zezhong Xu. 2020. Scene-15 Image Dataset. Figshare, CC BY 4.0. https://figshare.com/articles/dataset/Scene-15/12103434
+\bibitem{ref35} Linxiao Yang, Ngai-Man Cheung, Jiaying Li, and Jun Fang. 2019. Deep Clustering by Gaussian Mixture Variational Autoencoders With Graph Embedding. In ICCV. 6439--6448. doi:10.1109/ICCV.2019.00654
+\bibitem{ref36} Yi Yang and Shawn Newsam. 2010. Bag-of-visual-words and spatial extensions for land-use classification. In GIS '10. ACM, 270--279. doi:10.1145/1869790.1869829
+\bibitem{ref37} Ming Yin, Weitian Huang, and Junbin Gao. 2020. Shared Generative Latent Representation Learning for Multi-View Clustering. AAAI 34, 04 (2020), 6688--6695. doi:10.1609/aaai.v34i04.6146
+\bibitem{ref38} Honglin Yuan, Shiyun Lai, Xingfeng Li, Jian Dai, Yuan Sun, and Zhenwen Ren. 2024. Robust Prototype Completion for Incomplete Multi-view Clustering. In MM '24. ACM, 10402--10411. doi:10.1145/3664647.3681397
+\bibitem{ref39} Guoliang Zou, Yangdong Ye, Tongji Chen, and Shizhe Hu. 2024. Learning Dual Enhanced Representation for Contrastive Multi-view Clustering. In MM '24. ACM, 8731--8739. doi:10.1145/3664647.3681030
+\end{thebibliography}
+
+\end{document}

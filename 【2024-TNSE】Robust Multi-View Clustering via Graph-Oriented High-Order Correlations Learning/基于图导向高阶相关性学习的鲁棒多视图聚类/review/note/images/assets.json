@@ -1,0 +1,68 @@
+{
+  "source_pdf": "Robust_Multi-View_Clustering_via_Graph-Oriented_High-Order_Correlations_Learning.pdf",
+  "source_sha256": "a4e639a44dd908b583a6bc074e73e1e600ff37d3b98deca55ed84b662ca860c5",
+  "coordinate_system": "displayed-page PDF points, one-based page numbers",
+  "scale": 3.0,
+  "assets": [
+    {
+      "file": "original-table-2.png",
+      "page": 7,
+      "bbox": [
+        38,
+        60,
+        290,
+        258
+      ],
+      "label": "Table II",
+      "description": "各数据集参数设置：K、λ1、λ2、λ3（11 个数据集），左栏单栏",
+      "width": 756,
+      "height": 594,
+      "sha256": "ffca4da16ec2a11474d00ac25137b8c62f3afef5831fe624e6d25a811f0d7214"
+    },
+    {
+      "file": "original-table-3.png",
+      "page": 7,
+      "bbox": [
+        38,
+        258,
+        290,
+        465
+      ],
+      "label": "Table III",
+      "description": "十一个多视图数据集统计信息（Size/Category/View dimensions/Clusters/Views），左栏单栏",
+      "width": 756,
+      "height": 621,
+      "sha256": "afa4b8ecb530816be8577aa7991f9c76af1a9ea2a4fc0eaa2f9a0a68a656ecc6"
+    },
+    {
+      "file": "original-table-4.png",
+      "page": 8,
+      "bbox": [
+        38,
+        60,
+        556,
+        742
+      ],
+      "label": "Table IV",
+      "description": "八个数据集上十三种方法的六项聚类指标结果，跨双栏全宽",
+      "width": 1554,
+      "height": 2046,
+      "sha256": "31e3f96dcd51d48ffc1f9bd34a27a9bcc699e7e58ed6c0e813e558ea0a9973df"
+    },
+    {
+      "file": "original-table-6.png",
+      "page": 10,
+      "bbox": [
+        38,
+        60,
+        556,
+        275
+      ],
+      "label": "Table VI",
+      "description": "消融实验结果（GHCL 与 GHCL-A，六项指标×八个数据集+均值），跨双栏全宽",
+      "width": 1554,
+      "height": 645,
+      "sha256": "206e665c4fb965665400e9b9e47a10036e9b09cd6bb17b7e778b72f067648ee6"
+    }
+  ]
+}

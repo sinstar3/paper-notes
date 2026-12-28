@@ -1,0 +1,753 @@
+% !TEX program = xelatex
+% Chinese translation of: Enhanced tensor based embedding anchor learning for multi-view clustering
+% Yang, Song, Cheng, Zhou, Liu, Information Sciences 690 (2025) 121532
+% DOI: 10.1016/j.ins.2024.121532
+\documentclass[UTF8,twocolumn]{ctexart}
+\usepackage[a4paper,margin=2.5cm]{geometry}
+\usepackage{amsmath,amssymb,amsfonts,amsthm,mathtools}
+\usepackage{graphicx}
+\usepackage{adjustbox}
+\usepackage{booktabs,array,multirow,tabularx}
+\usepackage{algorithm}
+\usepackage{algorithmicx}
+\usepackage{algpseudocode}
+\usepackage[normalem]{ulem}
+\usepackage{float}
+\usepackage{rotating}
+\usepackage[hidelinks]{hyperref}
+\usepackage{xurl}
+
+\graphicspath{{images/}}
+
+\setlength\emergencystretch{6em}
+
+\newcommand{\fitmath}[1]{\adjustbox{max width=\linewidth,center}{$\displaystyle #1$}}
+\newcommand{\fitrow}[1]{\fitmath{\begin{aligned}#1\end{aligned}}}
+\newcommand{\tabval}[1]{\footnotesize #1}
+
+\newtheorem{definition}{定义}
+\newtheorem{theorem}{定理}
+\newtheorem{proposition}{命题}
+\newtheorem{corollary}{推论}
+\newtheorem{lemma}{引理}
+\newtheorem{assumption}{假设}
+\theoremstyle{remark}
+\newtheorem*{remark}{注}
+
+\title{面向多视图聚类的增强型张量嵌入锚点学习}
+\author{Beihua Yang, Peng Song, Yuanbo Cheng, Shixuan Zhou, Zhaowei Liu\\
+\small 烟台大学计算机与控制工程学院，烟台 264005，中国}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+现有的基于锚图的多视图聚类方法能够克服传统多视图聚类方法计算成本高的问题。然而，从高维数据中选取的锚点往往包含无关的噪声与离群点，从而影响聚类性能。为解决这一问题，本文提出一种基于嵌入锚点的多视图聚类方法，称为增强型张量嵌入锚点学习（enhanced tensor based embedding anchor learning，ETEAL）。具体而言，我们将潜在嵌入空间、锚点以及锚图的学习过程统一到一个公共框架之中，消除了原始空间中的噪声和冗余数据，并增强了各组件之间的协同优化。同时，我们采用增强张量策略对嵌入锚图施加约束，利用视图之间的高阶关系并恢复嵌入锚图的全局低秩性质。最后，我们提出了一种锚图融合策略，显著降低了传统图融合需要构造完整图所带来的巨大开销。在八个基准数据集上的实验结果表明，所提出方法在可扩展性和聚类精度方面均显著优于其他先进方法。
+\end{abstract}
+
+\noindent\textbf{关键词：}子空间聚类；多视图学习；潜在嵌入空间；嵌入锚图；增强张量低秩。
+
+\section{引言}
+\label{sec:intro}
+
+随着互联网技术的不断发展，数据往往由多种特征或属性构成\cite{ref1}。例如，一个物体可以从不同角度进行描述，如尺寸、形状、颜色和用途。类似地，一篇文章可以用意大利语、法语或汉语撰写。一部电视剧的某一集可能包含多种形式的信息，包括弹出文本、人像视频和人像音频。这些不同类型的数据各自具有其独特的特征或视觉描述子，被统称为多视图数据。多视图聚类技术之所以得到发展，是因为其能够以无监督的方式高效地集成和分析数据。近年来，多视图聚类在现实世界的诸多场景中得到了广泛应用，例如图像聚类\cite{ref2}、运动分割\cite{ref3}和视频摘要\cite{ref4}。
+
+在过去几年中，学者们提出了多种多视图聚类模型\cite{ref5,ref6}，其中，基于子空间学习的多视图聚类因其良好的聚类性能而日益受到关注。具体而言，多视图子空间聚类（multi-view subspace clustering，MVSC）的目标是从原始数据中学习不同视图共同的低维表示以用于聚类。例如，文献\cite{ref7}中，Zheng 等人通过对误差矩阵引入 $\ell_{2,1}$ 范数约束，学习了跨视图的鲁棒公共子空间。为了同时探索多视图数据的一致性与多样性，Hao 等人\cite{ref8}将用于自表示学习的共识矩阵分解为一个一致性部分和一个多样性部分。在文献\cite{ref9}中，Liu 等人设计了一种深度子空间聚类模型，利用深度矩阵分解将高维数据投影到深层潜在空间，以捕获数据复杂的非线性关系。
+
+尽管 MVSC 已展现出优异的聚类性能，但它仍存在以下不足。一方面，现有的 MVSC 模型由于计算成本高，通常只能处理小规模数据集，这在处理大规模数据时可能对运行效率产生负面影响。另一方面，传统 MVSC 的聚类性能严重依赖于所选视图的质量和互补性，而原始空间中的噪声和无关信息会导致聚类性能下降。近年来，一些研究者提出了基于锚点的多视图聚类方法，以灵活地解决上述缺陷，这类方法有助于通过消除噪声和无关特征的影响来选取高质量的代表性样本。与此同时，它们能够有效降低实际运行的时间开销，并整合来自不同视图的信息以减小视图间的差异性\cite{ref10}。其主要目标是从原始数据中选取 $m\,(m\leq n)$ 个锚点作为原始数据的样本代表，其中 $n$ 为样本数量。因此，所学习到的 $m\times n$ 锚图可以取代从原始空间学习到的 $n\times n$ 亲和力图，在保持聚类性能的同时大幅降低时间成本。基于上述分析，You 等人\cite{ref11}将锚点选取与二部图学习集成到一个框架中，以联合优化共识锚图。Chen 等人\cite{ref12}利用全局锚图引导局部锚图学习更为友好的锚图，从而避免了巨大的时间开销。Huang 等人\cite{ref13}为每个视图学习特定的锚图，然后将其合并为一个一致的锚图。
+
+直观上，基于锚点策略的 MVSC 方法近年来取得了令人瞩目的成果。然而，仍有若干问题亟待改进：（1）这些方法的锚点是在原始空间中选取的，而原始特征空间中通常存在大量噪声和无效信息，这可能使选出的锚点不纯净。（2）它们往往优先考虑数据的一致性与多样性，而忽视视图之间的高阶关系以及所学习锚图的全局低秩特性。
+
+为解决上述问题，我们设计了一种新的 MVSC 框架，称为增强型张量嵌入锚点学习（enhanced tensor based embedding anchor learning，ETEAL），用于多视图聚类。具体而言，ETEAL 在潜在嵌入空间中选取锚点并执行嵌入锚图学习，从而减轻实际操作高维数据的计算负担。同时，通过消除原始空间中的噪声和离群点，可以学习到质量更高的锚点。此外，我们在嵌入空间中利用增强张量低秩来捕获视图间的高阶关系并降低近似的偏差，从而恢复所学习嵌入锚图的全局低秩性质。所提出 ETEAL 模型的示意图如图~\ref{fig:fig1} 所示。
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.75\linewidth]{fig1.png}
+\caption{所提出 ETEAL 方法的流程示意图。ETEAL 从原始多视图数据中为每个视图学习潜在嵌入空间 $\mathbf{H}_m$，然后在潜在空间中学习嵌入锚图 $\mathbf{R}_m$。此外，将增强张量低秩正则化引入该潜在框架。最后，将各视图的嵌入锚图进行融合，得到用于最终聚类的一致图。}
+\label{fig:fig1}
+\end{figure}
+
+简而言之，本文的主要贡献可概括为以下三个方面：
+
+\begin{itemize}
+  \item 我们将嵌入空间学习、锚点选取、嵌入锚图学习以及增强张量低秩约束集成到一个统一的框架中。
+  \item 我们提出了一种在潜在嵌入空间中进行锚点学习的新策略，它有效地利用数据的潜在结构，并通过消除噪声和无关特征提高了嵌入锚图的质量。
+  \item 采用增强张量低秩范数取代传统的张量核范数。它能够更好地捕获视图之间的高阶关系和潜在相关性，同时通过迭代重加权处理非凸非光滑低秩最小化问题，从而降低近似偏差。
+\end{itemize}
+
+本文的组织结构如下。在第~\ref{sec:related} 节中，回顾了 MVSC 的一些相关现有工作。第~\ref{sec:method} 节推导了所提出的 ETEAL 方法，随后详细阐述了优化过程。实验结果与分析详见第~\ref{sec:exp} 节。最后，第~\ref{sec:concl} 节总结本文工作并给出可能的研究方向。
+
+\section{相关工作}
+\label{sec:related}
+
+近年来，许多学者提出了大量优秀的多视图聚类（multi-view clustering，MVC）方法，大致可分为以下四类：协同训练聚类方法\cite{ref14}、多核聚类方法\cite{ref15}、基于子空间的聚类方法\cite{ref16}以及基于图的聚类方法\cite{ref17}。在本文中，我们关注基于子空间的聚类，并引入锚点策略来处理大规模数据问题。因此，本节主要介绍基于子空间的 MVC 方法和基于锚点表示策略的 MVC 方法。
+
+\subsection{基于子空间学习的多视图聚类}
+
+在基于子空间的 MVC 方法中，每个样本由若干样本的线性组合表示，然后通过最小化回归误差来学习共识自表示矩阵。在文献\cite{ref16}中，Cao 等人利用 Hilbert-Schmidt 独立性准则（Hilbert-Schmidt independence criterion，HSIC）来挖掘不同的子空间表示模型。在文献\cite{ref18}中，Zhang 等人在潜在嵌入空间中重构原始数据，使所学习的子空间具有鲁棒性。在文献\cite{ref19}中，Wan 等人学习每个视图下最合适的潜在空间维度，并通过加权一步聚类直接获得聚类标签。在文献\cite{ref20}中，Peng 等人将低维子空间分层以探索多视图数据的更深层次信息，从而得到更精确的划分矩阵和低维表示。
+
+给定一个多视图数据集 $\mathbf{X}_m\in\mathbb{R}^{d_m\times n}$，其中 $d_m$ 为第 $m$ 个视图的特征维度，$n$ 为样本数量，MVSC 的框架可表示为\cite{ref10}：
+\begin{equation}\label{eq:c1}\tag{1}
+\fitrow{&\min_{\mathbf{C}_m,\mathbf{C}}\ \sum_{m=1}^{M}\|\mathbf{X}_m-\mathbf{X}_m\mathbf{C}_m\|_F^2+\Omega(\mathbf{C},\mathbf{C}_m)\\
+&\ \mathrm{s.t.}\quad \mathrm{diag}(\mathbf{C}_m)=0,\ \mathbf{C}_m^{\mathrm{T}}\mathbf{1}=1,\ \mathbf{C}_m\geq 0}
+\end{equation}
+其中 $\Omega(\cdot)$ 为融合函数，将从每个视图学习到的自表示矩阵 $\mathbf{C}_m$ 融合为一致的亲和力自表示矩阵 $\mathbf{C}$。
+
+在以往的研究中，许多学者设计了不同形式的 $\Omega(\cdot)$ 来学习一致的亲和力图\cite{ref21,ref22}。例如，在文献\cite{ref7}中，Zheng 等人引入双线性分解，将自表示矩阵分解为一个基矩阵和一个编码矩阵，以获得亲和力图。在文献\cite{ref23}中，Zheng 等人通过将为潜在空间学习到的自表示矩阵合并为一个三阶张量，提高了聚类性能。在文献\cite{ref24}中，Huang 等人根据不同视图的权重将不同视图合并为更好的亲和力图。在文献\cite{ref25}中，Lan 等人通过三因子分解获得亲和力图。然而，这些方法只能在小规模数据集上获得良好的聚类性能。当面对大规模数据集时，它们会面临维度灾难和高时间成本等问题，限制了基于子空间的 MVC 的可扩展性。因此，如何提高 MVSC 的可扩展性极为重要。
+
+\subsection{基于锚点策略的多视图子空间聚类}
+
+为解决大规模 MVSC 问题，已有一些基于锚点的多视图聚类方法被提出\cite{ref10,ref26,ref27}。例如，Kang 等人\cite{ref10}提出了一种大规模线性时间的 MVSC 方法，通过用锚点的样本表示代替自表示，降低了自表示学习的时间成本。Sun 等人\cite{ref26}将锚点选取和锚图优化集成到一个统一框架中，显著提升了聚类性能。Li 等人\cite{ref27}摒弃了传统的随机选取锚点策略，构建每个独立的锚图，然后基于各视图的不同权重自适应地将其合并为一个一致的锚图。Zhang 等人\cite{ref28}为每个视图选取最优的锚点数量，并灵活融合不同规模的锚图。Feng 等人\cite{ref29}通过加权方案重构原始样本以学习系数矩阵，并为子空间中的锚点赋予更高的优先级。
+
+如上所述，这些方法通常是在原始空间中选取少量样本（即锚点）来代表所有样本，然后通过这些锚点学习相应的锚图。这样一来，由自表示学习到的亲和力图 $\mathbf{C}_m$ 被锚图 $\mathbf{Z}_m$ 所取代，其维度由 $\mathbf{C}_m\in\mathbb{R}^{n\times n}$ 降低为 $\mathbf{Z}_m\in\mathbb{R}^{n\times r}$，极大地降低了实际运行的时间成本。一般而言，基于锚点的 MVSC 可写为
+\begin{equation}\label{eq:c2}\tag{2}
+\fitrow{&\min_{\mathbf{A}_m,\mathbf{Z}_m}\ \sum_{m=1}^{M}\|\mathbf{X}_m-\mathbf{A}_m\mathbf{Z}_m^{\mathrm{T}}\|_F^2+\Omega(\mathbf{Z}_m)\\
+&\ \mathrm{s.t.}\quad \mathbf{Z}_m^{\mathrm{T}}\mathbf{1}=1,\ \mathbf{Z}_m\geq 0}
+\end{equation}
+从每个视图中选取的锚点表示为 $\mathbf{A}_m\in\mathbb{R}^{d_m\times r}$，根据所选锚点学习到的相应锚图表示为 $\mathbf{Z}_m$。基于锚点的 MVSC 方法在处理高维数据方面取得了令人瞩目的成果\cite{ref30}，但仍有两个主要缺点需要改进：（1）锚点选取传统上是在原始空间中进行的。然而，原始空间中的噪声和离群点可能导致锚点质量不佳。（2）当前基于锚点的 MVSC 方法没有充分考虑视图之间的高阶关系以及所学习锚图的全局低秩特性。因此，我们提出一种新的嵌入锚图策略来解决最初的问题。此外，为了使嵌入锚图保持低秩，我们将张量核范数引入 MVC。
+
+\subsection{基于张量核范数的多视图聚类}
+
+近年来，张量核范数被广泛引入 MVC 中。具体而言，基于张量的模型首先为每个视图学习自表示或潜在表示，随后将其建模并组合为一个一致的三阶张量。目前有三种常用的张量技术\cite{ref31}，即 Tucker 分解、t-SVD（张量奇异值分解）和 CP 分解。由于基于 t-SVD 的张量核范数是张量多秩最严格的凸松弛，它通常能获得更好的聚类性能。
+
+近年来，已有多种基于张量的 MVC 方法被提出。例如，在文献\cite{ref31}中，Hao 等人提出了一种基于张量的 MVC 模型，以探索多视图数据信息的一致性与多样性。在文献\cite{ref32}中，Xiong 等人将低秩张量引入嵌入潜在空间，使每个视图的潜在空间保持全局低秩，并探索嵌入潜在空间中各视图的高阶关系。在文献\cite{ref33}中，Feng 等人引入核张量来探索视图之间的相关性，同时捕获一致信息以补全缺失视图。然而，根据张量核范数的定义，核张量只是简单地将各视图的核范数相加\cite{ref34}，忽略了每个视图中不同奇异值的作用。这可能导致有偏的近似并影响最终聚类结果。为解决这一问题，我们引入增强张量核范数。与常规核范数不同，它不仅考虑数据集固有的内在关系，而且能更有效地捕获视图之间的高阶关系。此外，通过迭代重加权策略显著降低了近似偏差，该策略可以处理非凸非光滑的低秩最小化问题。
+
+\section{方法}
+\label{sec:method}
+
+在本节中，我们首先介绍本文中使用的数学符号。然后详细描述所提出模型的各个组成部分。最后给出优化算法以及复杂度分析。
+
+\subsection{预备知识}
+
+在本文中，大写字母表示矩阵，例如 $\mathbf{H}\in\mathbb{R}^{m_1\times m_2}$。小写字母表示向量，例如 $\mathbf{h}\in\mathbb{R}^{m_1}$。花体字母表示张量，例如 $\mathcal{H}\in\mathbb{R}^{m_1\times m_2\times m_3}$。对于给定矩阵 $\mathbf{H}$，$\mathbf{H}[:,j]$ 表示矩阵 $\mathbf{H}$ 的第 $j$ 列，而 $\mathbf{H}^{\mathrm{T}}$、$\mathbf{H}^{-1}$ 和 $\mathrm{Tr}(\mathbf{H})$ 分别表示 $\mathbf{H}$ 的转置、逆和迹运算。定义 $\mathbf{H}$ 的 Frobenius 范数为 $\|\mathbf{H}\|_F=\sqrt{\mathrm{Tr}(\mathbf{H}^{\mathrm{T}}\mathbf{H})}=\sqrt{\sum_{j=1}^{m_1}\sum_{i=1}^{m_2}h_{ji}^2}$，$\hat{\mathcal{H}}$ 表示沿第三维的快速傅里叶变换（fast Fourier transform，FFT），即 $\hat{\mathcal{H}}=\mathrm{fft}(\mathcal{H},[],3)$\cite{ref17}。$\delta_p(\mathbf{H})$ 表示 $\mathbf{H}$ 的第 $p$ 个奇异值。符号 $\mathbf{1}$ 表示所有元素均为 1 的列向量。为清晰起见，本文使用的数学符号如表~\ref{tab:t1} 所示。
+
+\begin{table}[!htbp]
+\centering
+\caption{主要符号说明}
+\label{tab:t1}
+\footnotesize
+\begin{tabular}{ll}
+\toprule
+符号 & 描述 \\
+\midrule
+$\mathbf{X}_m\in\mathbb{R}^{d_m\times n}$ & 第 $m$ 个视图的数据矩阵 \\
+$\mathbf{B}_m\in\mathbb{R}^{d_m\times d_h}$ & 第 $m$ 个视图的投影矩阵 \\
+$\mathbf{H}_m\in\mathbb{R}^{d_h\times n}$ & 第 $m$ 个视图的潜在低维重构数据矩阵 \\
+$\mathbf{W}_m\in\mathbb{R}^{d_h\times r}$ & 第 $m$ 个视图的嵌入锚点矩阵 \\
+$\mathbf{R}_m\in\mathbb{R}^{r\times n}$ & 第 $m$ 个视图的嵌入锚图 \\
+$\mathcal{R}\in\mathbb{R}^{r\times n\times M}$ & 三阶张量 \\
+$d_h$ & 嵌入空间的维度 \\
+$d_m$ & 第 $m$ 个视图的特征维度 \\
+$\mathbf{I}_{d_h}$ & 维度为嵌入空间大小的单位矩阵 \\
+$n$ & 样本数量 \\
+$k$ & 聚类数量 \\
+$M$ & 视图数量 \\
+$r$ & 锚点数量 \\
+$\alpha,\lambda$ & 正则化参数 \\
+$\|\cdot\|_{\gamma,\circledast}$ & 增强张量核范数 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+为理解张量核范数的定义，有必要介绍相关的定义与运算。
+
+\begin{definition}[t-SVD\cite{ref33}]
+对张量 $\mathcal{H}\in\mathbb{R}^{m_1\times m_2\times m_3}$，其 t-SVD 定义为
+\begin{equation}\label{eq:c3}\tag{3}
+\mathcal{H}=\mathcal{U}\ast\mathcal{S}\ast\mathcal{V}^{\mathrm{T}}
+\end{equation}
+其中 $\mathcal{U}\in\mathbb{R}^{m_1\times m_2\times m_3}$ 和 $\mathcal{V}\in\mathbb{R}^{m_1\times m_2\times m_3}$ 表示正交张量，满足 $\mathcal{U}^{\mathrm{T}}\ast\mathcal{U}=\mathcal{U}\ast\mathcal{U}^{\mathrm{T}}=\mathcal{I}$ 以及 $\mathcal{V}\ast\mathcal{V}^{\mathrm{T}}=\mathcal{V}^{\mathrm{T}}\ast\mathcal{V}=\mathcal{I}$，$\mathcal{S}\in\mathbb{R}^{m_1\times m_2\times m_3}$ 表示 f-对角张量，$\ast$ 表示 t-乘积算子。
+\end{definition}
+
+\begin{definition}[多秩张量\cite{ref9}]
+对给定张量 $\mathcal{H}$，其多秩张量定义为
+\begin{equation}\label{eq:c4}\tag{4}
+\fitmath{\mathrm{rank}_m(\mathcal{H})=\big[\mathrm{rank}(\hat{\mathbf{H}}_1);\mathrm{rank}(\hat{\mathbf{H}}_2);\ldots;\mathrm{rank}(\hat{\mathbf{H}}_{m_3})\big]}
+\end{equation}
+\end{definition}
+
+\begin{definition}[低秩张量核范数\cite{ref35}]
+低秩张量核范数通常用多核张量 $\ell$ 范数最紧凑的凸松弛来表示。因此，低秩张量核范数可表示为
+\begin{equation}\label{eq:c5}\tag{5}
+\fitrow{&\|\mathcal{H}\|_{\circledast}=\frac{1}{m_3}\sum_{v=1}^{m_3}\|\hat{\mathbf{H}}_v\|_*\\
+&=\frac{1}{m_3}\sum_{v=1}^{m_3}\sum_{p=1}^{\min(m_1,m_2)}\delta_p(\hat{\mathbf{H}}_v)}
+\end{equation}
+其中 $\delta_p(\hat{\mathbf{H}}_v)$ 表示 $\hat{\mathbf{H}}_v$ 的第 $v$ 个奇异值。
+\end{definition}
+
+\subsection{潜在嵌入空间学习}
+
+原始多视图数据包含大量无关和冗余特征。同时，数据中噪声和离群点的污染往往会破坏原始数据固有的结构信息，从而对聚类性能产生负面影响。为解决这一问题，我们首先将原始数据投影到低维潜在嵌入空间，并从潜在嵌入空间中学习嵌入锚点矩阵，其形式化为
+\begin{equation}\label{eq:c6}\tag{6}
+\fitrow{&\min_{\mathbf{B}_m,\mathbf{H}_m}\ \sum_{m=1}^{M}\|\mathbf{X}_m-\mathbf{B}_m\mathbf{H}_m\|_F^2\\
+&\ \mathrm{s.t.}\quad \mathbf{B}_m^{\mathrm{T}}\mathbf{B}_m=\mathbf{I}_{d_h}}
+\end{equation}
+其中 $\mathbf{B}_m\in\mathbb{R}^{d_m\times d_h}$ 为每个视图的投影矩阵，$\mathbf{H}_m\in\mathbb{R}^{d_h\times n}$ 表示第 $m$ 个视图的潜在低维重构数据矩阵，其中 $d_h$ 为不同视图共享的嵌入空间维度。
+
+\subsection{利用张量约束的嵌入锚图学习}
+
+在处理大规模数据时，基于自表示的 MVSC 方法通常因巨大的时间开销而无能为力。为解决这一问题，已有多种算法被提出。例如，Wan 等人\cite{ref36}提出了一种大规模多视图线性时间子空间聚类（large-scale multi-view linear time subspace clustering，LMVSC）框架，用锚点取代 MVSC 的自表示。然而，当前基于锚点的 MVC 方法从原始数据中选择锚点，可能因无关特征和冗余信息而导致质量问题。与之不同，我们在低维潜在嵌入空间中选择锚点，而非在原始空间中自动选取。因此，嵌入锚图学习的目标函数可表述为
+\begin{equation}\label{eq:c7}\tag{7}
+\fitrow{&\min_{\mathbf{H}_m,\mathbf{W}_m,\mathbf{R}_m}\ \lambda\sum_{m=1}^{M}\|\mathbf{H}_m-\mathbf{W}_m\mathbf{R}_m\|_F^2\\
+&\ \mathrm{s.t.}\quad \mathbf{W}_m^{\mathrm{T}}\mathbf{W}_m=\mathbf{I}_r}
+\end{equation}
+其中 $\mathbf{W}_m\in\mathbb{R}^{d_h\times r}$ 为第 $m$ 个视图的嵌入锚点矩阵，$\mathbf{R}_m\in\mathbb{R}^{r\times n}$ 为第 $m$ 个视图的嵌入锚图。此处 $\mathbf{W}_m^{\mathrm{T}}\mathbf{W}_m=\mathbf{I}_r$ 用于使第 $m$ 个视图的锚点更易于识别。
+
+随后，利用张量低秩约束，我们可以得到基于锚点的张量低秩模型如下：
+\begin{equation}\label{eq:c8}\tag{8}
+\fitrow{&\min_{\mathcal{R},\mathbf{B}_m,\mathbf{H}_m,\mathbf{W}_m,\mathbf{R}_m}\ \sum_{m=1}^{M}\|\mathbf{X}_m-\mathbf{B}_m\mathbf{H}_m\|_F^2+\lambda\sum_{m=1}^{M}\|\mathbf{H}_m-\mathbf{W}_m\mathbf{R}_m\|_F^2\\
+&\quad +\alpha\|\mathcal{R}\|_{\circledast}\\
+&\ \mathrm{s.t.}\quad \mathbf{B}_m^{\mathrm{T}}\mathbf{B}_m=\mathbf{I}_{d_h},\ \mathbf{W}_m^{\mathrm{T}}\mathbf{W}_m=\mathbf{I}_r,\ \mathbf{R}_m\geq 0,\ \mathbf{R}_m^{\mathrm{T}}\mathbf{1}=1,\\
+&\quad\quad\ \mathcal{R}=\{\mathbf{R}_m\}_{m=1}^{M}}
+\end{equation}
+其中约束 $\mathbf{R}_m\geq 0$ 和 $\mathbf{R}_m^{\mathrm{T}}\mathbf{1}=1$ 使得 $\mathbf{R}_m$ 的元素能够表示对应样本之间的相关性，张量 $\mathcal{R}$ 由 $\{\mathbf{R}_m\}_{m=1}^{M}$ 堆叠而成。
+
+\subsection{增强张量低秩约束}
+
+以往的 MVSC 方法通常采用传统核张量来约束所学习的亲和力图。然而，如定义 3 所示，它只是将各视图的核范数相加，未能考虑不同视图奇异值的不同作用。因此，近似将是有偏的。与此同时，为了更好地捕获所学习嵌入锚图之间的高阶相关性，我们引入一种通用的增强张量秩代理，将张量核规格扩展如下：
+\begin{equation}\label{eq:c9}\tag{9}
+\|\mathcal{R}\|_{\gamma,\circledast}=\sum_{p=1}^{\min(n,m)}\sum_{v=1}^{m}\psi_\gamma\big(\delta_p(\hat{\mathcal{R}}_v)\big)
+\end{equation}
+其中 $\psi_\gamma(\cdot)$ 是一个非凸函数，带有调节参数 $\gamma\in\mathbb{R}^{+}$。
+
+显然，当 $\psi_\gamma(\cdot)$ 为凸函数，即 $\psi_\gamma(x)=x$ 时，式~\eqref{eq:c9} 可退化为张量核范数。参照文献\cite{ref37}，我们定义
+\begin{equation}\label{eq:c10}\tag{10}
+\psi_\gamma\big(\delta_p(\hat{\mathcal{R}}_v)\big)=1-\exp\!\left(-\frac{\delta_p(\hat{\mathcal{R}}_v)}{\gamma}\right)
+\end{equation}
+式~\eqref{eq:c10} 为 Laplace 函数，被广泛用作矩阵低秩的非凸代理。
+
+\subsection{目标函数}
+
+通过将增强张量低秩约束融合到由嵌入锚图引导的 MVSC 模型中，我们能够同时恢复嵌入锚图的全局低秩性质并捕获视图之间的高阶关系。结合式~\eqref{eq:c8} 和式~\eqref{eq:c9}，所提出 ETEAL 的最终目标函数表述如下：
+\begin{equation}\label{eq:c11}\tag{11}
+\fitrow{&\min_{\mathbf{B}_m,\mathbf{H}_m,\mathbf{W}_m,\mathbf{R}_m}\ \sum_{m=1}^{M}\|\mathbf{X}_m-\mathbf{B}_m\mathbf{H}_m\|_F^2+\lambda\sum_{m=1}^{M}\|\mathbf{H}_m-\mathbf{W}_m\mathbf{R}_m\|_F^2\\
+&\quad +\alpha\|\mathcal{R}\|_{\gamma,\circledast}\\
+&\ \mathrm{s.t.}\quad \mathbf{B}_m^{\mathrm{T}}\mathbf{B}_m=\mathbf{I}_{d_h},\ \mathbf{W}_m^{\mathrm{T}}\mathbf{W}_m=\mathbf{I}_r,\ \mathbf{R}_m\geq 0,\ \mathbf{R}_m^{\mathrm{T}}\mathbf{1}=1,\\
+&\quad\quad\ \mathcal{R}=\{\mathbf{R}_m\}_{m=1}^{M}}
+\end{equation}
+其中 $\alpha$ 和 $\lambda$ 为正则化参数。
+
+\subsection{嵌入锚图融合}
+
+传统锚图 $\mathbf{R}_m\in\mathbb{R}^{r\times n}$ 根据以下公式恢复为完整亲和力图 $\mathbf{S}_m\in\mathbb{R}^{n\times n}$\cite{ref38}：
+\begin{equation}\label{eq:c12}\tag{12}
+\mathbf{S}_m=\mathbf{R}_m^{\mathrm{T}}\mathbf{\Sigma}^{-1}\mathbf{R}_m,\quad \mathbf{\Sigma}=\mathrm{diag}(\mathbf{R}_m\mathbf{1})
+\end{equation}
+当 $\mathbf{\Sigma}^{-1}$ 被归一化后，$\mathbf{S}_m$ 的每一列或每一行之和为 1。因此，完整图 $\mathbf{S}_m$ 的拉普拉斯矩阵变为
+\begin{equation}\label{eq:c13}\tag{13}
+\mathbf{S}_m=\hat{\mathbf{R}}_m^{\mathrm{T}}\hat{\mathbf{R}}_m,\quad \hat{\mathbf{R}}_m=\mathbf{\Sigma}^{-\frac{1}{2}}\mathbf{R}_m
+\end{equation}
+在根据上述方程获得完整图 $\mathbf{S}_m$ 之后，将各视图的完整图 $\mathbf{S}_m$ 累积起来得到一致的融合图 $\bar{\mathbf{S}}=\sum_{m=1}^{M}\mathbf{S}_m$。然后对 $\bar{\mathbf{S}}$ 执行 SVD 并送入 $k$-means 以生成最终聚类结果。然而，对于 $n\times n$ 矩阵，执行 SVD 需要 $O(n^3)$ 的时间复杂度。与传统构造完整图 $\mathbf{S}_m$ 或融合图 $\bar{\mathbf{S}}$ 的方法不同，根据命题 1\cite{ref28}，我们构造锚图 $\mathbf{R}_m$ 的 $k$ 个右奇异向量为
+\begin{equation}\label{eq:c14}\tag{14}
+\bar{\mathbf{R}}=[\hat{\mathbf{R}}_1;\hat{\mathbf{R}}_2;\ldots;\hat{\mathbf{R}}_M]
+\end{equation}
+
+\begin{proposition}
+给定一组 $M$ 个构造矩阵 $\mathbf{S}_m$，且每个构造矩阵 $\mathbf{S}_m=\hat{\mathbf{R}}_m^{\mathrm{T}}\hat{\mathbf{R}}_m$。令 $\bar{\mathbf{R}}=[\hat{\mathbf{R}}_1;\hat{\mathbf{R}}_2;\ldots;\hat{\mathbf{R}}_M]$，$\bar{\mathbf{R}}\in\mathbb{R}^{Mr\times n}$。假设对 $\bar{\mathbf{R}}$ 进行 SVD 得到 $\bar{\mathbf{R}}=\mathbf{U}\mathbf{\Lambda}\mathbf{P}^{\mathrm{T}}$，其中 $\mathbf{U}$ 和 $\mathbf{P}$ 分别定义为 $\mathbf{U}^{\mathrm{T}}\mathbf{U}=\mathbf{I}$ 和 $\mathbf{P}^{\mathrm{T}}\mathbf{P}=\mathbf{I}$。则可以发现，$\bar{\mathbf{R}}$ 的右奇异向量等于 $\bar{\mathbf{S}}$ 的特征向量。
+\end{proposition}
+
+\begin{proof}[证明]
+总之，我们有
+\begin{equation}\label{eq:c15}\tag{15}
+\fitmath{\bar{\mathbf{S}}=\sum_{m=1}^{M}\mathbf{S}_m=\sum_{m=1}^{M}\hat{\mathbf{R}}_m^{\mathrm{T}}\hat{\mathbf{R}}_m=\bar{\mathbf{R}}^{\mathrm{T}}\bar{\mathbf{R}}=(\mathbf{U}\mathbf{\Lambda}\mathbf{P}^{\mathrm{T}})^{\mathrm{T}}(\mathbf{U}\mathbf{\Lambda}\mathbf{P}^{\mathrm{T}})=\mathbf{P}\mathbf{\Lambda}^2\mathbf{P}^{\mathrm{T}}}
+\end{equation}
+因此，我们可以证明上述命题 1。
+\end{proof}
+
+我们对维度较小的 $\bar{\mathbf{R}}$（$Mr\times n$）执行 SVD，而不是对 $\bar{\mathbf{S}}$（$n\times n$）执行 SVD。这不仅大幅减少了时间消耗，还避免了构造 $\mathbf{S}_m$ 和 $\bar{\mathbf{S}}$ 所带来的巨大存储开销。
+
+\subsection{优化}
+
+在这一部分，我们详细描述所提出方法的优化过程。具体而言，我们采用交替迭代方法来优化式~\eqref{eq:c11}。为方便起见，引入一个中间变量 $\mathcal{\Phi}=\mathcal{R}$，目标函数可重写如下：
+\begin{equation}\label{eq:c16}\tag{16}
+\fitrow{&\min_{\mathbf{B}_m,\mathcal{\Phi},\mathbf{H}_m,\mathbf{W}_m,\mathbf{R}_m}\ \sum_{m=1}^{M}\|\mathbf{X}_m-\mathbf{B}_m\mathbf{H}_m\|_F^2+\lambda\sum_{m=1}^{M}\|\mathbf{H}_m-\mathbf{W}_m\mathbf{R}_m\|_F^2\\
+&\quad +\alpha\|\mathcal{\Phi}\|_{\gamma,\circledast}\\
+&\ \mathrm{s.t.}\quad \mathbf{B}_m^{\mathrm{T}}\mathbf{B}_m=\mathbf{I}_{d_h},\ \mathbf{W}_m^{\mathrm{T}}\mathbf{W}_m=\mathbf{I}_r,\ \mathbf{R}_m\geq 0,\ \mathbf{R}_m^{\mathrm{T}}\mathbf{1}=1,\\
+&\quad\quad\ \mathcal{R}=\mathcal{\Phi}}
+\end{equation}
+
+则式~\eqref{eq:c16} 相应的增广拉格朗日函数表示为：
+\begin{equation}\label{eq:c17}\tag{17}
+\fitrow{&\min_{\mathbf{B}_m,\mathcal{\Phi},\mathbf{H}_m,\mathbf{W}_m,\mathbf{R}_m}\ \sum_{m=1}^{M}\|\mathbf{X}_m-\mathbf{B}_m\mathbf{H}_m\|_F^2+\lambda\sum_{m=1}^{M}\|\mathbf{H}_m-\mathbf{W}_m\mathbf{R}_m\|_F^2\\
+&\quad +\alpha\|\mathcal{\Phi}\|_{\gamma,\circledast}+\Gamma^{\mathrm{T}}(\mathcal{Y},\mathcal{R}-\mathcal{\Phi})\\
+&\ \mathrm{s.t.}\quad \mathbf{B}_m^{\mathrm{T}}\mathbf{B}_m=\mathbf{I}_{d_h},\ \mathbf{W}_m^{\mathrm{T}}\mathbf{W}_m=\mathbf{I}_r,\ \mathbf{R}_m\geq 0,\ \mathbf{R}_m^{\mathrm{T}}\mathbf{1}=1,\\
+&\quad\quad\ \mathcal{R}=\mathcal{\Phi}}
+\end{equation}
+其中 $\Gamma^{\mathrm{T}}(\mathcal{X},\mathcal{Y})=\langle\mathcal{X},\mathcal{Y}\rangle+\frac{\mu}{2}\|\mathcal{Y}\|_F^2$，其中 $\mu$ 和 $\mathcal{Y}$ 分别为惩罚因子和拉格朗日乘子。为优化式~\eqref{eq:c17}，我们引入一种交替最小化策略，可分解为以下子问题。
+
+（1）更新 $\mathbf{B}_m$：固定 $\mathbf{H}_m$ 以更新 $\mathbf{B}_m$。则更新 $\mathbf{B}_m$ 可写为如下子问题：
+\begin{equation}\label{eq:c18}\tag{18}
+\fitrow{&\min_{\mathbf{B}_m}\ \mathcal{L}(\mathbf{B}_m)=\|\mathbf{X}_m-\mathbf{B}_m\mathbf{H}_m\|_F^2\\
+&\ \mathrm{s.t.}\quad \mathbf{B}_m^{\mathrm{T}}\mathbf{B}_m=\mathbf{I}_{d_h}}
+\end{equation}
+$\mathbf{B}_m$ 的优化解通过将 Frobenius 范数转化为迹形式来求解，从而式~\eqref{eq:c18} 可转化为如下形式：
+\begin{equation}\label{eq:c19}\tag{19}
+\fitrow{&\max_{\mathbf{B}_m}\ \mathrm{Tr}(\mathbf{B}_m^{\mathrm{T}}\mathbf{C}_m)\\
+&\ \mathrm{s.t.}\quad \mathbf{B}_m^{\mathrm{T}}\mathbf{B}_m=\mathbf{I}_{d_h}}
+\end{equation}
+其中 $\mathbf{C}_m=\mathbf{X}_m\mathbf{H}_m^{\mathrm{T}}$。假设 $\mathbf{C}_m$ 的 SVD 结果为 $\mathbf{U}_C\mathbf{\Sigma}_C\mathbf{V}_C^{\mathrm{T}}$，则 $\mathbf{B}_m$ 的最优解可通过计算 $\mathbf{U}_C\mathbf{V}_C^{\mathrm{T}}$ 获得。
+
+（2）更新 $\mathbf{H}_m$：固定 $\mathbf{B}_m$、$\mathbf{W}_m$ 和 $\mathbf{R}_m$ 以更新 $\mathbf{H}_m$，我们有
+\begin{equation}\label{eq:c20}\tag{20}
+\mathcal{L}(\mathbf{H}_m)=\|\mathbf{X}_m-\mathbf{B}_m\mathbf{H}_m\|_F^2+\lambda\|\mathbf{H}_m-\mathbf{W}_m\mathbf{R}_m\|_F^2
+\end{equation}
+通过对 $\mathbf{H}_m$ 求一阶偏导数，我们得到如下方程：
+\begin{equation}\label{eq:c21}\tag{21}
+\fitmath{\frac{\partial\mathcal{L}(\mathbf{H}_m)}{\partial\mathbf{H}_m}=-2\mathbf{B}_m^{\mathrm{T}}(\mathbf{X}_m-\mathbf{B}_m\mathbf{H}_m)+2\lambda(\mathbf{H}_m-\mathbf{W}_m\mathbf{R}_m)}
+\end{equation}
+然后令 $\frac{\partial\mathcal{L}(\mathbf{H}_m)}{\partial\mathbf{H}_m}=0$，我们得到
+\begin{equation}\label{eq:c22}\tag{22}
+\mathbf{H}_m=(2\mathbf{B}_m^{\mathrm{T}}\mathbf{B}_m+2\lambda\mathbf{I}_{d_h})^{-1}(2\mathbf{B}_m^{\mathrm{T}}\mathbf{X}_m+2\lambda\mathbf{W}_m\mathbf{R}_m)
+\end{equation}
+
+（3）更新 $\mathbf{W}_m$：固定 $\mathbf{H}_m$ 和 $\mathbf{R}_m$ 以更新 $\mathbf{W}_m$。式~\eqref{eq:c17} 中与变量 $\mathbf{W}_m$ 相关的更新可表示为：
+\begin{equation}\label{eq:c23}\tag{23}
+\fitrow{&\min_{\mathbf{W}_m}\ \mathcal{L}(\mathbf{W}_m)=\lambda\|\mathbf{H}_m-\mathbf{W}_m\mathbf{R}_m\|_F^2\\
+&\ \mathrm{s.t.}\quad \mathbf{W}_m^{\mathrm{T}}\mathbf{W}_m=\mathbf{I}_r}
+\end{equation}
+类似于 $\mathbf{B}_m$ 的优化，式~\eqref{eq:c23} 可转化为迹形式：
+\begin{equation}\label{eq:c24}\tag{24}
+\fitrow{&\max_{\mathbf{W}_m}\ \mathrm{Tr}(\mathbf{W}_m^{\mathrm{T}}\mathbf{P}_m)\\
+&\ \mathrm{s.t.}\quad \mathbf{W}_m^{\mathrm{T}}\mathbf{W}_m=\mathbf{I}_r}
+\end{equation}
+其中 $\mathbf{P}_m=\lambda\mathbf{H}_m\mathbf{R}_m^{\mathrm{T}}$。因此，$\mathbf{W}_m$ 的最优解等价于 $\mathbf{U}_P\mathbf{V}_P^{\mathrm{T}}$，其中 $\mathbf{P}_m=\mathbf{U}_P\mathbf{\Sigma}_P\mathbf{V}_P^{\mathrm{T}}$。
+
+（4）更新 $\mathbf{R}_m$：固定 $\mathbf{H}_m$ 和 $\mathbf{W}_m$ 以更新 $\mathbf{R}_m$，式~\eqref{eq:c24} 可重写为
+\begin{equation}\label{eq:c25}\tag{25}
+\fitrow{&\min_{\mathbf{R}_m}\ \mathcal{L}(\mathbf{R}_m)=\lambda\|\mathbf{H}_m-\mathbf{W}_m\mathbf{R}_m\|_F^2+\mathrm{Tr}(\mathbf{Y}_m^{\mathrm{T}}(\mathbf{R}_m-\mathbf{Q}_m))\\
+&\quad +\frac{\mu}{2}\|\mathbf{R}_m-\mathbf{Q}_m\|_F^2\\
+&\ \mathrm{s.t.}\quad \mathbf{R}_m^{\mathrm{T}}\mathbf{1}=1,\ \mathbf{R}_m\geq 0}
+\end{equation}
+受文献\cite{ref28}启发，在优化 $\mathbf{R}_m$ 时，嵌入锚图 $\mathbf{R}_m$ 可重写为
+\begin{equation}\label{eq:c26}\tag{26}
+\fitrow{&\min_{\mathbf{R}_m}\ \mathrm{Tr}\big((\mu+2\lambda)\mathbf{R}_m^{\mathrm{T}}\mathbf{R}_m-\mathbf{R}_m^{\mathrm{T}}(2\lambda\mathbf{W}_m^{\mathrm{T}}\mathbf{H}_m+\mu\mathbf{Q}_m-\mathbf{Y}_m)\big)\\
+&\ \mathrm{s.t.}\quad \mathbf{R}_m^{\mathrm{T}}\mathbf{1}=1,\ \mathbf{R}_m\geq 0}
+\end{equation}
+因此，$\mathbf{R}_m$ 的最小化等价于
+\begin{equation}\label{eq:c27}\tag{27}
+\fitrow{&\min_{\mathbf{R}_m}\ \left\|\mathbf{R}_m-\frac{1}{\mu+2\lambda}(2\lambda\mathbf{W}_m^{\mathrm{T}}\mathbf{H}_m+\mu\mathbf{Q}_m-\mathbf{Y}_m)\right\|_F^2\\
+&\ \mathrm{s.t.}\quad \mathbf{R}_m^{\mathrm{T}}\mathbf{1}=1,\ \mathbf{R}_m\geq 0}
+\end{equation}
+令 $\mathbf{E}=\mathbf{R}_m$ 且 $\mathbf{Z}=2\lambda\mathbf{W}_m^{\mathrm{T}}\mathbf{H}_m+\mu\mathbf{Q}_m-\mathbf{Y}_m$，式~\eqref{eq:c27} 可通过闭式解求解\cite{ref39}：
+\begin{equation}\label{eq:c28}\tag{28}
+\fitmath{\mathbf{E}[:,j]=\max\big(\mathbf{Z}[:,j]+\eta_j\mathbf{1},0\big),\quad \mathrm{where}\ \eta_j=\frac{1+\mathbf{Z}^{\mathrm{T}}\mathbf{1}}{n}}
+\end{equation}
+
+（5）更新 $\mathcal{\Phi}$：$\mathcal{\Phi}$ 可通过下式更新：
+\begin{equation}\label{eq:c29}\tag{29}
+\mathcal{\Phi}^{t+1}=\mathop{\mathrm{arg\,min}}_{\mathcal{\Phi}}\ \frac{\alpha}{\mu^t}\|\mathcal{\Phi}\|_{\gamma,\circledast}+\frac{1}{2}\|\mathcal{\Phi}^t-\mathcal{D}^{t+1}\|_F^2
+\end{equation}
+其中 $\mathcal{D}^{t+1}=\mathcal{R}^{t+1}+\frac{\mathcal{Y}^t}{\mu^t}$，$t$ 表示第 $t$ 次迭代。由于广义张量秩近似的非凸性，难以直接获得闭式解。
+
+基于式~\eqref{eq:c9}，我们将式~\eqref{eq:c29} 转化为频域中的 $n$ 个独立子问题，第 $v$ 个问题表示为
+\begin{equation}\label{eq:c30}\tag{30}
+\fitmath{\hat{\mathcal{\Phi}}_v^{t+1}=\mathop{\mathrm{arg\,min}}_{\hat{\mathbf{Q}}_v}\ \frac{\alpha}{\mu^t}\sum_{p=1}^{n}\psi_\gamma\big(\delta_p(\hat{\mathcal{\Phi}}_v)\big)+\frac{1}{2}\|\hat{\mathcal{\Phi}}_v-\hat{\mathcal{D}}_v^{t+1}\|_F^2}
+\end{equation}
+由于式~\eqref{eq:c9} 中非凸函数梯度的反单调性以及奇异值的降序排列，成立 $0\leq\nabla\psi_\gamma(\delta_1^t)\leq\nabla\psi_\gamma(\delta_2^t)\leq\cdots\leq\nabla\psi_\gamma(\delta_p^t)$。于是我们得到
+\begin{equation}\label{eq:c31}\tag{31}
+\psi_\gamma\big(\delta_p(\hat{\mathcal{\Phi}}_v)\big)\leq\psi_\gamma(\delta_p^t)+\nabla\psi_\gamma(\delta_p^t)\big(\delta_p(\hat{\mathcal{\Phi}}_v)-\delta_p^t\big)
+\end{equation}
+其中 $\delta_p^t$ 表示 $\hat{\mathcal{\Phi}}_v^t$ 的第 $p$ 个奇异值，$\nabla\psi_\gamma(\delta_p^t)$ 为 $\psi_\gamma(\hat{\mathcal{\Phi}}_v)$ 在 $\delta_p^t$ 处的梯度。利用该不等式，式~\eqref{eq:c30} 可放宽为
+\begin{equation}\label{eq:c32}\tag{32}
+\fitrow{&\hat{\mathcal{\Phi}}_v^{t+1}=\mathop{\mathrm{arg\,min}}_{\hat{\mathbf{Q}}_v}\ \frac{\alpha}{\mu^t}\sum_{p=1}^{n}\Big[\psi_\gamma(\delta_p^t)+\nabla\psi_\gamma(\delta_p^t)\big(\delta_p(\hat{\mathcal{\Phi}}_v)-\delta_p^t\big)\Big]\\
+&\quad +\frac{1}{2}\|\hat{\mathcal{\Phi}}_v-\hat{\mathcal{D}}_v^{t+1}\|_F^2\\
+&=\mathop{\mathrm{arg\,min}}_{\hat{\mathbf{Q}}_v}\ \frac{\alpha}{\mu^t}\sum_{p=1}^{n}\nabla\psi_\gamma(\delta_p^t)\delta_p(\hat{\mathcal{\Phi}}_v)+\frac{1}{2}\|\hat{\mathcal{\Phi}}_v-\hat{\mathcal{D}}_v^{t+1}\|_F^2}
+\end{equation}
+该问题可视为由加权核范数正则化的问题，可使用广义加权奇异值阈值算子求解\cite{ref40}，即
+\begin{equation}\label{eq:c33}\tag{33}
+\mathcal{\Phi}_v^{t+1}=\mathbf{U}\,\hbar_{\frac{\alpha\nabla\psi_\gamma}{\mu^t}}(\mathbf{\Sigma})\,\mathbf{V}^{\mathrm{T}}
+\end{equation}
+其中 $\mathbf{U}\mathbf{\Sigma}\mathbf{V}^{\mathrm{T}}$ 为 $\mathcal{D}_v^{t+1}$ 的 SVD，且 $\hbar_{\frac{\alpha\nabla\psi_\gamma}{\mu^t}}(\mathbf{\Sigma})=\mathrm{diag}\big(\max(0,\mathbf{\Sigma}_{p,p}-\alpha\nabla\psi_\gamma(\delta_p^t)/\mu^t)\big)$。
+
+（6）更新 $\mathcal{Y}$：在每次迭代结束时，拉格朗日乘子 $\mathcal{Y}$ 和惩罚参数 $\mu$ 可按如下方式更新：
+\begin{equation}\label{eq:c34}\tag{34}
+\mathcal{Y}^{t+1}=\mathcal{Y}^t+\mu(\mathcal{R}^{t+1}-\mathcal{\Phi}^{t+1})
+\end{equation}
+\begin{equation}\label{eq:c35}\tag{35}
+\mu^{t+1}=\min(\delta\mu^t,\mu_{\max})
+\end{equation}
+其中 $\delta$ 为常数。
+
+通过上述迭代交替优化，变量 $\mathbf{B}_m$、$\mathbf{H}_m$、$\mathbf{W}_m$、$\mathbf{R}_m$、$\mathcal{\Phi}$、$\mu$ 和 $\mathcal{Y}$ 不断更新直至收敛。在算法 1 中，我们总结了 ETEAL 的所有优化步骤。
+
+\begin{algorithm}[!htbp]
+\caption{基于增强张量嵌入锚点学习的多视图聚类（ETEAL）}
+\label{alg:a1}
+\begin{algorithmic}[1]
+\State \textbf{输入：}原始多视图数据集 $\{\mathbf{X}_1,\ldots,\mathbf{X}_M\}$，超参数 $\lambda$、$\alpha$ 和 $\gamma$，嵌入子空间维度 $d_h$，锚点数量 $r$，以及聚类数量 $k$。
+\State \textbf{初始化：}对所有 $m$，$\mathbf{H}_m=\mathbf{B}_m=\mathbf{W}_m=\mathbf{R}_m=0$，$\mu_{\max}=1e^{-3}$，$\delta=1.3$。
+\Repeat
+  \State 根据式~\eqref{eq:c19} 更新 $\{\mathbf{B}_m\}_{m=1}^{M}$；
+  \State 根据式~\eqref{eq:c22} 更新 $\{\mathbf{H}_m\}_{m=1}^{M}$；
+  \State 根据式~\eqref{eq:c24} 更新 $\{\mathbf{W}_m\}_{m=1}^{M}$；
+  \State 根据式~\eqref{eq:c27}--\eqref{eq:c28} 更新 $\{\mathbf{R}_m\}_{m=1}^{M}$；
+  \State 根据式~\eqref{eq:c33} 更新 $\mathcal{\Phi}$；
+  \State 根据式~\eqref{eq:c34} 更新 $\mathcal{Y}$；
+  \State 根据式~\eqref{eq:c35} 更新 $\mu$；
+\Until{收敛}
+\State 根据式~\eqref{eq:c14} 构造 $\bar{\mathbf{R}}$。
+\State \textbf{输出：}执行 $k$-means 以获得最终聚类结果。
+\end{algorithmic}
+\end{algorithm}
+
+\subsection{复杂度分析}
+
+下面分析所提出 ETEAL 方法的时间复杂度。对于更新投影矩阵 $\mathbf{B}_m$ 和嵌入锚点矩阵 $\mathbf{W}_m$，需要在潜在嵌入空间中进行 SVD，其时间复杂度分别为 $O(nd_hd_m+d_md_h^2)$ 和 $O(nrd_h+d_hr^2)$。对于更新 $\mathbf{H}_m$，需要求矩阵的逆并求解 Sylvester 方程，时间复杂度为 $O(d_h^3)$。对于更新嵌入锚图 $\mathbf{R}_m$，需要的时间复杂度为 $O(nr^2)$。对于更新增强张量 $\mathcal{\Phi}$，需要进行 FFT 和逆 FFT，时间复杂度为 $O(Mnr\log(Mn)+M^2rn)$。因此，ETEAL 的总复杂度为 $O\big((Mnr^2\log(Mn)+M^2rn+d_h^3+nd_hd_m+d_md_h^2+nrd_h+d_hr^2)t\big)$，其中 $t$ 为迭代次数。总之，ETEAL 模型的计算复杂度几乎与样本规模呈线性关系。
+
+\section{实验}
+\label{sec:exp}
+
+在本节中，我们在八个真实数据集上进行实验，并将其与七种流行的基于锚点的 MVC 方法进行比较，以验证 ETEAL 的可行性与优越性。我们还对 ETEAL 的参数敏感性和收敛性进行了实验分析。
+
+\subsection{数据集}
+
+在我们的实验中，采用了八个广泛使用的基准数据集，即 ORL\cite{ref9}、BBC4view\cite{ref5}、UCI\cite{ref37}、Notting-Hill\cite{ref9}、MNIST-10k\cite{ref41}、YTF10\cite{ref42}、YTF20\cite{ref42}和 YTF50\cite{ref42}。为清晰起见，这些数据集的相应统计量列于表~\ref{tab:t2} 中。这些数据集的详细描述如下。
+
+\begin{table}[!htbp]
+\centering
+\caption{基准数据集的统计信息}
+\label{tab:t2}
+\small
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lccc}
+\toprule
+数据集 & \#样本数 & \#视图数 & \#聚类数 \\
+\midrule
+ORL & 400 & 3 & 40 \\
+BBC4view & 685 & 4 & 5 \\
+UCI & 2000 & 3 & 10 \\
+Notting-Hill & 4660 & 3 & 5 \\
+MNIST-10k & 10000 & 3 & 10 \\
+YTF10 & 38654 & 4 & 10 \\
+YTF20 & 63896 & 4 & 20 \\
+YTF50 & 126054 & 4 & 50 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{itemize}
+  \item ORL\cite{ref9}：ORL 是一个人脸数据集，包含 40 个人的 400 幅图像，其中每个人的照片是在不同光照条件或一天中的不同时间拍摄的。
+  \item BBC4view\cite{ref5}：BBC4view 数据集由来自 BBC 体育网站的 685 篇文档组成，涉及五个领域的体育新闻，即科技、体育、政治、娱乐和商业。
+  \item UCI\cite{ref37}：UCI 数据集由手写数字图像组成，包含 10 个类别的 2000 个样本。每幅图像具有三种不同的特征，即傅里叶系数、像素均值和形态学特征。
+  \item Notting-Hill\cite{ref9}：Notting-Hill 是一个人脸数据集，由从电影《诺丁山》中五个角色的照片里提取的 4660 张人脸组成。它包含三种特征，即 Gabor、局部二值模式（local binary pattern，LBP）和强度（intensity）。
+  \item MNIST-10k\cite{ref41}：MNIST-10k 是一个数字数据集，由来自 MNIST 数据集的 10000 个样本组成，MNIST 是一个灰度图像数据集，每幅图像仅包含一个手写数字。
+  \item YTF10\cite{ref42}：YTF10 数据集是来自 YouTube 的具有不同人脸的视频子集。它包含四个视图，即 LBP、方向梯度直方图（histogram of oriented gradients，HOG）、全局信息（GIST）和纹理（Gabor）。
+  \item YTF20\cite{ref42}：YTF20 数据集与 YTF10 类似。它是一个丰富的人脸视频数据集的子集，包含 1595 个不同人物的 3425 段视频。
+  \item YTF50\cite{ref42}：YTF50 数据集与 YTF10 和 YTF20 类似。它平均每人有 2.15 个视频片段，最短的视频片段有 48 帧，最长的有 6070 帧。
+\end{itemize}
+
+\subsection{对比方法}
+
+作为所提出 ETEAL 方法的基线，采用了以下八种流行的竞争方法，包括 K-means\cite{ref43}、LMVSC\cite{ref10}、FPMVS-CAG\cite{ref44}、SMVSC\cite{ref26}、OMSC\cite{ref45}、FESRL\cite{ref46}、FDAGF\cite{ref28} 和 ORTH-NTF\cite{ref47}。这些对比方法的详细描述如下。值得注意的是，所选对比方法的计算复杂度均约为 $O(n)$。
+
+\begin{itemize}
+  \item K-means\cite{ref43}：我们在每个视图上执行经典的 K-means 算法，并记录最佳结果。
+  \item LMVSC\cite{ref10}：LMVSC 使用少量选取的锚点样本为每个视图学习一个小的亲和力锚图，旨在以线性复杂度高效处理大规模数据。
+  \item FPMVS-CAG\cite{ref44}：FPMVS-CAG 学习由一致亲和力锚图引导的子空间表示，并在无需额外超参数的情况下优化子空间图。
+  \item SMVSC\cite{ref26}：SMVSC 从原始多视图数据中学习共享锚图，以准确反映原始潜在数据分布，并使用权重来确定不同视图的重要性。
+  \item OMSC\cite{ref45}：OMSC 通过投影矩阵和正交约束自适应地学习一致的亲和力图，使统一锚图更具判别性。
+  \item FESRL\cite{ref46}：FESRL 是一种多视图聚类方法，能有效利用不同视图之间的互补信息和一致信息。
+  \item FDAGF\cite{ref28}：FDAGF 根据为每个视图选取的锚点数量学习不同规模的锚图。此外，它采用多规模锚图融合策略来降低存储成本。
+  \item UDBGL\cite{ref13}：UDBGL 是一种基于锚学习的 MVC 模型，同时考虑所学习二部图的统一性和离散性。为确保二部图的离散性，它引入拉普拉斯秩来约束共识二部图。
+  \item OMVCDR\cite{ref19}：OMVCDR 是一种基于矩阵分解的 MVC 方法，可应用于大规模数据。它提出将每个视图投影到不同的潜在空间以获得更全面的信息。同时，通过对每个视图的信息矩阵执行自动加权，直接获得最终的聚类标签。
+  \item ORTH-NTF\cite{ref47}：ORTH-NTF 对从原始数据获得的锚图执行矩阵分解，可显著降低时间复杂度。
+\end{itemize}
+
+\subsection{性能比较结果}
+
+为评估 ETEAL 的性能，我们采用 PUR（纯度，purity）、NMI（归一化互信息，normalized mutual information）、ACC（准确率，accuracy）和 F-score 作为评价指标。在这些指标中，NMI 用于评估最终聚类结果与真实标签的一致性，ACC 用于评估模型对样本分类的准确性，F-score 是用于评估模型综合性能的调和均值，PUR 用于确定聚类结果中所有簇里正确分类样本的比例。指标值越接近 1，聚类性能越好。对于所有对比方法，我们在预先设定的阈值范围内调整参数，并记录每个指标的均值和标准差。不同方法的结果列于表~\ref{tab:t3} 和表~\ref{tab:t4} 中。对于每个数据集，最佳结果以粗体显示，次优结果以下划线显示。由上表可得出以下发现：
+
+\begin{table*}[!t]
+\centering
+\caption{在 ORL、BBC4view、UCI 和 Notting-Hill 数据集上的聚类性能}
+\label{tab:t3}
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{llcccc}
+\toprule
+数据集 & 方法 & ACC & NMI & PUR & F-score \\
+\midrule
+\multirow{11}{*}{ORL}
+& K-means    & 0.6022($\pm$0.0314) & 0.7796($\pm$0.0190) & 0.6478($\pm$0.0493) & 0.4829($\pm$0.0496) \\
+& LMVSC      & 0.5500($\pm$0.0000) & 0.7625($\pm$0.0000) & 0.6975($\pm$0.0000) & 0.4521($\pm$0.0000) \\
+& FPMVS-CAG  & 0.6024($\pm$0.0000) & 0.8019($\pm$0.0000) & 0.6125($\pm$0.0000) & 0.4893($\pm$0.0000) \\
+& SMVSC      & 0.8075($\pm$0.0000) & 0.9204($\pm$0.0000) & 0.8325($\pm$0.0000) & 0.7661($\pm$0.0000) \\
+& OMSC       & 0.5725($\pm$0.0000) & 0.7715($\pm$0.0000) & 0.6125($\pm$0.0000) & 0.4215($\pm$0.0000) \\
+& FESRL      & 0.6475($\pm$0.0000) & 0.8501($\pm$0.0000) & 0.7125($\pm$0.0000) & 0.5159($\pm$0.0000) \\
+& FDAGF      & 0.6450($\pm$0.0000) & 0.8533($\pm$0.0000) & 0.7650($\pm$0.0000) & 0.5627($\pm$0.0000) \\
+& UDBGL      & 0.7415($\pm$0.0000) & 0.5550($\pm$0.0000) & 0.6075($\pm$0.0000) & 0.4209($\pm$0.0000) \\
+& OMVCDR     & 0.5975($\pm$0.0000) & 0.7726($\pm$0.0000) & 0.6225($\pm$0.0000) & 0.5347($\pm$0.0000) \\
+& ORTH-NTF   & 0.6725($\pm$0.0000) & 0.8079($\pm$0.0000) & 0.6900($\pm$0.0000) & 0.5126($\pm$0.0000) \\
+& ETEAL      & 0.8750($\pm$0.0000) & 0.9328($\pm$0.0000) & 0.9025($\pm$0.0000) & 0.8244($\pm$0.0000) \\
+\midrule
+\multirow{11}{*}{BBC4view}
+& K-means    & 0.6051($\pm$0.0476) & 0.4056($\pm$0.0231) & 0.6212($\pm$0.0385) & 0.4685($\pm$0.0265) \\
+& LMVSC      & 0.4277($\pm$0.0000) & 0.2486($\pm$0.0000) & 0.7255($\pm$0.0000) & 0.5333($\pm$0.0000) \\
+& FPMVS-CAG  & 0.5869($\pm$0.0000) & 0.3480($\pm$0.0000) & 0.6263($\pm$0.0000) & 0.5248($\pm$0.0000) \\
+& SMVSC      & 0.6846($\pm$0.0000) & 0.4633($\pm$0.0000) & 0.6846($\pm$0.0000) & 0.5213($\pm$0.0000) \\
+& OMSC       & 0.3591($\pm$0.0000) & 0.2686($\pm$0.0000) & 0.4058($\pm$0.0000) & 0.2875($\pm$0.0000) \\
+& FESRL      & 0.6671($\pm$0.0000) & 0.5050($\pm$0.0000) & 0.6671($\pm$0.0000) & 0.4945($\pm$0.0000) \\
+& FDAGF      & 0.6584($\pm$0.0000) & 0.4689($\pm$0.0000) & 0.7387($\pm$0.0000) & 0.5467($\pm$0.0000) \\
+& UDBGL      & 0.3430($\pm$0.0000) & 0.1711($\pm$0.0000) & 0.4204($\pm$0.0000) & 0.3799($\pm$0.0000) \\
+& OMVCDR     & 0.4949($\pm$0.0000) & 0.3382($\pm$0.0000) & 0.5358($\pm$0.0000) & 0.3799($\pm$0.0000) \\
+& ORTH-NTF   & 0.4453($\pm$0.0000) & 0.2736($\pm$0.0000) & 0.4861($\pm$0.0000) & 0.3683($\pm$0.0000) \\
+& ETEAL      & 0.8657($\pm$0.0000) & 0.7067($\pm$0.0000) & 0.8657($\pm$0.0000) & 0.7999($\pm$0.0000) \\
+\midrule
+\multirow{11}{*}{UCI}
+& K-means    & 0.7433($\pm$0.0082) & 0.7411($\pm$0.0063) & 0.7873($\pm$0.0069) & 0.6964($\pm$0.0091) \\
+& LMVSC      & 0.7140($\pm$0.0000) & 0.7052($\pm$0.0000) & 0.7910($\pm$0.0000) & 0.6309($\pm$0.0000) \\
+& FPMVS-CAG  & 0.7225($\pm$0.0000) & 0.7446($\pm$0.0000) & 0.7335($\pm$0.0000) & 0.6828($\pm$0.0000) \\
+& SMVSC      & 0.8345($\pm$0.0000) & 0.8132($\pm$0.0000) & 0.8345($\pm$0.0000) & 0.7865($\pm$0.0000) \\
+& OMSC       & 0.7595($\pm$0.0000) & 0.7243($\pm$0.0000) & 0.7720($\pm$0.0000) & 0.6756($\pm$0.0000) \\
+& FESRL      & 0.9235($\pm$0.0000) & 0.8530($\pm$0.0000) & 0.9235($\pm$0.0000) & 0.8562($\pm$0.0000) \\
+& FDAGF      & 0.7810($\pm$0.0000) & 0.7210($\pm$0.0000) & 0.8005($\pm$0.0000) & 0.6749($\pm$0.0000) \\
+& UDBGL      & 0.6792($\pm$0.0000) & 0.7000($\pm$0.0000) & 0.7245($\pm$0.0000) & 0.6165($\pm$0.0000) \\
+& OMVCDR     & 0.4375($\pm$0.0000) & 0.4700($\pm$0.0000) & 0.3254($\pm$0.0000) & 0.4096($\pm$0.0000) \\
+& ORTH-NTF   & 0.7670($\pm$0.0000) & 0.7667($\pm$0.0000) & 0.7885($\pm$0.0000) & 0.6919($\pm$0.0000) \\
+& ETEAL      & 0.8790($\pm$0.0000) & 0.7926($\pm$0.0000) & 0.8790($\pm$0.0000) & 0.7886($\pm$0.0000) \\
+\midrule
+\multirow{11}{*}{Notting-Hill}
+& K-means    & 0.8471($\pm$0.0770) & 0.7459($\pm$0.0582) & 0.8621($\pm$0.0456) & 0.7849($\pm$0.0740) \\
+& LMVSC      & 0.7255($\pm$0.0000) & 0.6748($\pm$0.0000) & 0.8261($\pm$0.0000) & 0.7022($\pm$0.0000) \\
+& FPMVS-CAG  & 0.8084($\pm$0.0000) & 0.7570($\pm$0.0000) & 0.8088($\pm$0.0000) & 0.7935($\pm$0.0000) \\
+& SMVSC      & 0.8723($\pm$0.0000) & 0.7575($\pm$0.0000) & 0.8723($\pm$0.0000) & 0.7979($\pm$0.0000) \\
+& OMSC       & 0.7146($\pm$0.0000) & 0.6695($\pm$0.0000) & 0.7837($\pm$0.0000) & 0.6922($\pm$0.0000) \\
+& FESRL      & 0.8233($\pm$0.0000) & 0.7429($\pm$0.0000) & 0.8233($\pm$0.0000) & 0.7374($\pm$0.0000) \\
+& FDAGF      & 0.7240($\pm$0.0000) & 0.6610($\pm$0.0000) & 0.8032($\pm$0.0000) & 0.6923($\pm$0.0000) \\
+& UDBGL      & 0.9075($\pm$0.0000) & 0.8583($\pm$0.0000) & 0.9075($\pm$0.0000) & 0.8818($\pm$0.0000) \\
+& OMVCDR     & 0.9066($\pm$0.0000) & 0.8154($\pm$0.0000) & 0.9066($\pm$0.0000) & 0.8748($\pm$0.0000) \\
+& ORTH-NTF   & 0.4395($\pm$0.0000) & 0.2496($\pm$0.0000) & 0.4672($\pm$0.0000) & 0.3216($\pm$0.0000) \\
+& ETEAL      & 0.9148($\pm$0.0000) & 0.8295($\pm$0.0000) & 0.9148($\pm$0.0000) & 0.8853($\pm$0.0000) \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{table*}[!t]
+\centering
+\caption{在 MNIST-10k、YTF10、YTF20 和 YTF50 数据集上的聚类性能}
+\label{tab:t4}
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{llcccc}
+\toprule
+数据集 & 方法 & ACC & NMI & PUR & F-score \\
+\midrule
+\multirow{11}{*}{MNIST-10k}
+& K-means    & 0.6855($\pm$0.0305) & 0.4841($\pm$0.0211) & 0.6855($\pm$0.0417) & 0.5119($\pm$0.0333) \\
+& LMVSC      & 0.4474($\pm$0.0000) & 0.4287($\pm$0.0000) & 0.5549($\pm$0.0000) & 0.4120($\pm$0.0000) \\
+& FPMVS-CAG  & 0.6258($\pm$0.0000) & 0.5929($\pm$0.0000) & 0.6864($\pm$0.0000) & 0.5419($\pm$0.0000) \\
+& SMVSC      & 0.6776($\pm$0.0000) & 0.5911($\pm$0.0000) & 0.7134($\pm$0.0000) & 0.5677($\pm$0.0000) \\
+& OMSC       & 0.6415($\pm$0.0000) & 0.5853($\pm$0.0000) & 0.6956($\pm$0.0000) & 0.5582($\pm$0.0000) \\
+& FESRL      & 0.6637($\pm$0.0000) & 0.6431($\pm$0.0000) & 0.7181($\pm$0.0000) & 0.6230($\pm$0.0000) \\
+& FDAGF      & 0.6258($\pm$0.0000) & 0.5929($\pm$0.0000) & 0.6864($\pm$0.0000) & 0.5419($\pm$0.0000) \\
+& UDBGL      & 0.6061($\pm$0.0000) & 0.5811($\pm$0.0000) & 0.6533($\pm$0.0000) & 0.5278($\pm$0.0000) \\
+& OMVCDR     & 0.5988($\pm$0.0000) & 0.5518($\pm$0.0000) & 0.6429($\pm$0.0000) & 0.5004($\pm$0.0000) \\
+& ORTH-NTF   & 0.7446($\pm$0.0000) & 0.7457($\pm$0.0000) & 0.7616($\pm$0.0000) & 0.6524($\pm$0.0000) \\
+& ETEAL      & 0.8075($\pm$0.0000) & 0.7002($\pm$0.0000) & 0.8075($\pm$0.0000) & 0.6857($\pm$0.0000) \\
+\midrule
+\multirow{11}{*}{YTF10}
+& K-means    & 0.7647($\pm$0.0421) & 0.7717($\pm$0.0228) & 0.8051($\pm$0.0238) & 0.7067($\pm$0.0334) \\
+& LMVSC      & 0.6912($\pm$0.0000) & 0.7442($\pm$0.0000) & 0.7668($\pm$0.0000) & 0.7002($\pm$0.0000) \\
+& FPMVS-CAG  & 0.7325($\pm$0.0000) & 0.7740($\pm$0.0000) & 0.7621($\pm$0.0000) & 0.6959($\pm$0.0000) \\
+& SMVSC      & 0.7921($\pm$0.0000) & 0.8006($\pm$0.0000) & 0.8134($\pm$0.0000) & 0.7238($\pm$0.0000) \\
+& OMSC       & 0.7820($\pm$0.0000) & 0.8275($\pm$0.0000) & 0.8298($\pm$0.0000) & 0.7456($\pm$0.0000) \\
+& FESRL      & 0.7576($\pm$0.0000) & 0.7967($\pm$0.0000) & 0.7955($\pm$0.0000) & 0.7280($\pm$0.0000) \\
+& FDAGF      & 0.7304($\pm$0.0000) & 0.7924($\pm$0.0000) & 0.8127($\pm$0.0000) & 0.6943($\pm$0.0000) \\
+& UDBGL      & 0.5945($\pm$0.0000) & 0.6934($\pm$0.0000) & 0.6813($\pm$0.0000) & 0.7436($\pm$0.0000) \\
+& OMVCDR     & 0.7882($\pm$0.0000) & 0.8072($\pm$0.0000) & 0.8156($\pm$0.0000) & 0.7436($\pm$0.0000) \\
+& ORTH-NTF   & N/A & N/A & N/A & N/A \\
+& ETEAL      & 0.8340($\pm$0.0000) & 0.8242($\pm$0.0000) & 0.8387($\pm$0.0000) & 0.7747($\pm$0.0000) \\
+\midrule
+\multirow{11}{*}{YTF20}
+& K-means    & 0.6876($\pm$0.0271) & 0.7707($\pm$0.0084) & 0.7412($\pm$0.0155) & 0.6156($\pm$0.0224) \\
+& LMVSC      & 0.7092($\pm$0.0000) & 0.7751($\pm$0.0000) & 0.7614($\pm$0.0000) & 0.6268($\pm$0.0000) \\
+& FPMVS-CAG  & 0.6948($\pm$0.0000) & 0.7790($\pm$0.0000) & 0.7259($\pm$0.0000) & 0.6261($\pm$0.0000) \\
+& SMVSC      & 0.7125($\pm$0.0000) & 0.7913($\pm$0.0000) & 0.7700($\pm$0.0000) & 0.6518($\pm$0.0000) \\
+& OMSC       & 0.7446($\pm$0.0000) & 0.8170($\pm$0.0000) & 0.7731($\pm$0.0000) & 0.6835($\pm$0.0000) \\
+& FESRL      & 0.6360($\pm$0.0000) & 0.7589($\pm$0.0000) & 0.7119($\pm$0.0000) & 0.4702($\pm$0.0000) \\
+& FDAGF      & 0.6978($\pm$0.0000) & 0.7894($\pm$0.0000) & 0.7812($\pm$0.0000) & 0.6009($\pm$0.0000) \\
+& UDBGL      & 0.6898($\pm$0.0000) & 0.7866($\pm$0.0000) & 0.7402($\pm$0.0000) & 0.6140($\pm$0.0000) \\
+& OMVCDR     & 0.7418($\pm$0.0000) & 0.7831($\pm$0.0000) & 0.7771($\pm$0.0000) & 0.6391($\pm$0.0000) \\
+& ORTH-NTF   & N/A & N/A & N/A & N/A \\
+& ETEAL      & 0.7528($\pm$0.0000) & 0.7969($\pm$0.0000) & 0.7824($\pm$0.0000) & 0.6500($\pm$0.0000) \\
+\midrule
+\multirow{11}{*}{YTF50}
+& K-means    & 0.6840($\pm$0.0150) & 0.8091($\pm$0.0088) & 0.7355($\pm$0.0115) & 0.6150($\pm$0.0271) \\
+& LMVSC      & 0.6825($\pm$0.0000) & 0.8098($\pm$0.0000) & 0.7688($\pm$0.0000) & 0.5794($\pm$0.0000) \\
+& FPMVS-CAG  & 0.6851($\pm$0.0000) & 0.8364($\pm$0.0000) & 0.7140($\pm$0.0000) & 0.6381($\pm$0.0000) \\
+& SMVSC      & 0.6681($\pm$0.0000) & 0.8258($\pm$0.0000) & 0.6936($\pm$0.0000) & 0.6157($\pm$0.0000) \\
+& OMSC       & 0.7152($\pm$0.0000) & 0.8527($\pm$0.0000) & 0.7657($\pm$0.0000) & 0.6758($\pm$0.0000) \\
+& FESRL      & 0.6455($\pm$0.0000) & 0.7794($\pm$0.0000) & 0.6803($\pm$0.0000) & 0.2505($\pm$0.0000) \\
+& FDAGF      & 0.6786($\pm$0.0000) & 0.8221($\pm$0.0000) & 0.7730($\pm$0.0000) & 0.5767($\pm$0.0000) \\
+& UDBGL      & 0.6411($\pm$0.0000) & 0.8073($\pm$0.0000) & 0.7071($\pm$0.0000) & 0.5436($\pm$0.0000) \\
+& OMVCDR     & 0.7183($\pm$0.0000) & 0.8194($\pm$0.0000) & 0.7732($\pm$0.0000) & 0.6410($\pm$0.0000) \\
+& ORTH-NTF   & N/A & N/A & N/A & N/A \\
+& ETEAL      & 0.7291($\pm$0.0000) & 0.8684($\pm$0.0000) & 0.7823($\pm$0.0000) & 0.6438($\pm$0.0000) \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{itemize}
+  \item 与其他聚类方法相比，ETEAL 在大多数情况下取得了更优的聚类结果。具体而言，在 BBC4view 数据集上，与次优的竞争方法相比，ETEAL 的聚类性能在四个指标上分别提升了 0.1811、0.2017、0.1270 和 0.2532。类似地，在 ORL、Notting-Hill、MNIST-10k、YTF10、YTF20 和 YTF50 数据集上，我们的模型取得了最优或次优的结果。这可能是由于 ETEAL 能够根据数据集的固有特征为每个数据集学习最合适的潜在空间，从而滤除原始空间中的噪声和无关特征。同时，我们将每个视图的嵌入潜在空间维度选取和锚点选取整合到一个统一的优化框架中，显著降低了额外开销并提升了聚类性能。
+  \item 一些在原始空间中进行锚点学习的方法（LMVSC、SMVSC、FDAGF、UDBGL、OMVCDR 和 ORTH-NTF）的聚类指标相对较低。这一结果表明，在原始空间中选取锚点并执行锚图学习可能不是处理大规模数据的有效策略。此外，一些在锚点学习中引入投影的 MVC 方法（OMSC 和 FPMVS-CAG）的聚类性能稍差。这可能是因为这些方法只是使用预定义的投影矩阵将所选锚点通过投影矩阵映射到原始空间，而没有涉及显式潜在嵌入空间的学习或冗余特征的去除。与这些方法相比，所提出的 ETEAL 基于所学习嵌入空间的特征来选取锚点，既保持了大规模数据的聚类效果，又滤除了原始空间中的噪声和冗余特征，从而获得了更纯净、质量更高、更具代表性的嵌入锚图。
+  \item 与基于锚点学习的方法相比，我们提出的 ETEAL 模型在所有聚类指标上始终取得最优或次优结果。这可能归因于我们所采用的新型增强张量正则化约束，它在考虑视图之间高阶关系的同时，能够增强嵌入锚图的全局低秩性质并降低近似的偏差。值得注意的是，在 UCI 数据集上，FESRL 优于所提出的 ETEAL，但差距并不大。原因可能是我们没有考虑所学习亲和力图的普通解。
+  \item 最后，我们的实验中涉及了所有类型的数据集，包括文本、人脸、手写数字和新闻故事。在这些数据集上，ETEAL 始终取得最高或第二高的聚类性能。这证明了我们模型的通用性，它可应用于现实世界中广泛的数据类型。
+\end{itemize}
+
+\subsection{消融实验}
+
+本节旨在验证 ETEAL 重要组件的有效性。具体而言，我们考察了在潜在嵌入空间中的锚点学习以及增强张量低秩约束的作用。我们得到 ETEAL 的两个变体，即 ETEAL$_1$ 和 ETEAL$_2$。
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.75\linewidth]{fig2.png}
+\caption{ETEAL 及其变体的聚类性能比较。}
+\label{fig:fig2}
+\end{figure}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.75\linewidth]{fig3.png}
+\caption{不同数据集上 ETEAL 关于 $\alpha$ 和 $\lambda$ 的 ACC 结果。}
+\label{fig:fig3}
+\end{figure}
+
+\begin{itemize}
+  \item ETEAL$_1$：为验证在潜在嵌入空间中进行锚点学习是否有效，我们将式~\eqref{eq:c11} 的第一部分设为零，以得到在原始空间中进行锚点学习的聚类指标。
+  \item ETEAL$_2$：为验证增强张量低秩约束的有效性，我们在式~\eqref{eq:c11} 中令 $\alpha=0$。
+\end{itemize}
+
+图~\ref{fig:fig2} 展示了所提出 ETEAL 方法及其两个变体的 ACC 和 NMI 结果。由图可以发现，ETEAL 在所有数据集上均优于两个变体。因此，可以得出结论：ETEAL 同时受益于潜在嵌入空间中的锚点学习以及对嵌入锚图施加的增强张量低秩约束。
+
+\subsection{参数分析}
+
+为研究参数 $\alpha$ 和 $\lambda$、嵌入空间维度 $d_h$ 以及 ETEAL 模型中锚点数量 $r$ 的影响，我们开展了参数敏感性实验。对于所提出的 ETEAL，我们将参数 $\alpha$ 和 $\lambda$ 的搜索范围设置为 $10^{-5}$ 至 $10^{5}$。为验证不同潜在空间维度对聚类精度的影响，我们将 $d_h$ 的范围设置为 60 至 200。为分析锚点数量对聚类精度的影响，我们选择 $r$ 的范围为 1k 至 5k。图~\ref{fig:fig3} 和图~\ref{fig:fig4} 显示了最优范围内不同参数的 ACC 和 NMI 结果。图~\ref{fig:fig5} 展示了在 ORL、BBC4view、Notting-Hill 和 MNIST-10k 数据集上不同潜在空间维度的聚类性能。此外，图~\ref{fig:fig6} 展示了在最优潜在空间维度下不同锚点数量的聚类性能。由这些图我们得到以下发现：
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.75\linewidth]{fig4.png}
+\caption{不同数据集上 ETEAL 关于 $\alpha$ 和 $\lambda$ 的 NMI 结果。}
+\label{fig:fig4}
+\end{figure}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.85\linewidth]{fig5.png}
+\caption{ETEAL 在 ORL、BBC4view、Notting-Hill 和 MNIST-10K 数据集上关于 $d_h$ 的聚类性能。}
+\label{fig:fig5}
+\end{figure}
+
+\begin{itemize}
+  \item 在所提出的框架中，参数 $\alpha$ 和 $\lambda$ 用于调节潜在嵌入空间的表示并增强张量低秩的学习。当处理手写数据集（如 UCI）时，参数范围设为 $[10,10^{5}]$。当处理体育新闻数据集（如 BBC4view）时，参数范围设为 $[10^{-2},10^{2}]$。当处理人脸数据集（如 YTF10）时，参数范围设为 $[10^{-5},10^{3}]$。值得注意的是，所提出模型中每一项的权重是通过调整对应约束项的参数来控制的。在此情况下，较大的参数表示该项更为重要。鉴于不同类型数据集的特征各异，有必要为不同类型的数据集设置不同的参数，以获得最优的聚类性能。
+  \item 图~\ref{fig:fig5} 表明，$d_h$ 对 ETEAL 的影响可能取决于不同数据集的内在特征。不同类型数据集的数据分布和特征关系可能有很大差异。因此，认为维度越大效果越好的想法是错误的。事实上，无端地增加维度可能会引入来自原始空间的残余噪声，从而影响聚类的稳定性和准确性。因此，显然在选择最优嵌入潜在空间时，必须分析不同数据集的判别性特征信息，以避免引入多余的特征。
+  \item 由图~\ref{fig:fig6} 可以看出，在最优潜在空间维度下，不同数量的锚点获得不同的聚类结果。当锚点数量为 1k 时，ORL、BBC4view、Notting-Hill 和 MNIST-10k 的聚类性能较为理想。此外，我们可以发现聚类指标并不随锚点数量线性增加。所观察到的聚类性能差异可能归因于不同数据集的固有特征，这些特征导致对锚点的敏感度不同。某些数据集只对有限且精确数量的锚点敏感，无端引入更多锚点可能会带来不必要的复杂性，并对聚类性能产生不利影响。在某些情况下，可能需要大量锚点才能实现聚类性能的显著提升。因此，选择最优的锚点数量而非仅仅增加锚点数量，更有可能提升聚类性能。
+\end{itemize}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.85\linewidth]{fig6.png}
+\caption{ETEAL 在 ORL、BBC4view、Notting-Hill 和 MNIST-10K 数据集上关于 $r$ 的聚类性能。}
+\label{fig:fig6}
+\end{figure}
+
+\subsection{收敛性分析}
+
+为验证 ETEAL 的收敛性质，我们绘制了 ETEAL 在八个数据集上的收敛曲线。结果如图~\ref{fig:fig7} 所示。由图可以清楚地看出，在 30 次迭代过程中，目标函数曲线迅速下降并收敛到稳定结果，从而验证了所提出 ETEAL 模型的收敛性。
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.75\linewidth]{fig7.png}
+\caption{ETEAL 的收敛曲线。}
+\label{fig:fig7}
+\end{figure}
+
+\subsection{可视化}
+
+本节使用 t-SNE\cite{ref48} 对 ETEAL 的聚类结果进行可视化。我们以 UCI 和 BBC4view 数据集为例。结果如图~\ref{fig:fig8} 和图~\ref{fig:fig9} 所示。由图可以观察到，所提出的 ETEAL 方法具有令人满意的聚类结果。
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.85\linewidth]{fig8.png}
+\caption{BBC4view 数据集各视图的可视化及最终聚类结果。}
+\label{fig:fig8}
+\end{figure}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.85\linewidth]{fig9.png}
+\caption{UCI 数据集各视图的可视化及最终聚类结果。}
+\label{fig:fig9}
+\end{figure}
+
+\section{结论}
+\label{sec:concl}
+
+本文提出了一种新的基于锚点的多视图聚类模型，即增强型张量嵌入锚点学习（ETEAL）。其核心思想是通过在嵌入空间中选取锚点来消除原始空间中的噪声和无关特征。随后，我们将增强张量低秩约束集成到嵌入锚图的框架中，从而挖掘视图之间的高阶关系并恢复嵌入锚图的全局低秩性质。此外，为降低传统图融合需要构造完整图的存储成本，我们直接融合每个视图的锚图。在八个基准数据集上的全面实验结果验证了 ETEAL 的有效性和优越性。
+
+需要注意的是，所提出的模型在最终聚类之前仍需要对多个学习到的锚图进行后处理。为降低后处理的时间和空间成本，我们未来希望研究是否可以通过直接从锚图中学习伪标签来进一步提升聚类性能。
+
+\section*{作者贡献声明}
+Beihua Yang：撰写——初稿，验证，软件，方法，研究，数据整理。Peng Song：撰写——审阅与编辑，监督，方法，资金获取。Yuanbo Cheng：撰写——审阅与编辑，研究。Shixuan Zhou：撰写——审阅与编辑。Zhaowei Liu：撰写——审阅与编辑。
+
+\section*{利益冲突声明}
+作者声明，不存在可能影响本文所报道工作的已知竞争性经济利益或个人关系。
+
+\section*{致谢}
+本工作得到山东省自然科学基金（批准号 ZR2023MF063）和烟台大学研究生创新基金（GIFYTU）的资助。
+
+\section*{数据可用性}
+数据可应要求提供。
+
+\begin{thebibliography}{99}
+\bibitem{ref1} S. Zhou, P. Song, Consistency--exclusivity guided unsupervised multi-view feature selection, Neurocomputing 569 (2024) 127119.
+\bibitem{ref2} H. Lu, H. Xu, Q. Wang, Q. Gao, M. Yang, X. Gao, Efficient multi-view k-means for image clustering, IEEE Trans. Image Process. (2023).
+\bibitem{ref3} G. Chao, S. Sun, J. Bi, A survey on multiview clustering, IEEE Transactions on Artificial Intelligence 2(2) (2021) 146--168.
+\bibitem{ref4} W. Zhao, Q. Li, H. Xu, Q. Gao, Q. Wang, X. Gao, Anchor graph-based feature selection for one-step multi-view clustering, IEEE Trans. Multimed. (2024).
+\bibitem{ref5} Y. Chen, S. Wang, C. Peng, Z. Hua, Y. Zhou, Generalized nonconvex low-rank tensor approximation for multi-view subspace clustering, IEEE Trans. Image Process. 30 (2021) 4022--4035.
+\bibitem{ref6} Z. Li, C. Tang, X. Zheng, X. Liu, W. Zhang, E. Zhu, High-order correlation preserved incomplete multi-view subspace clustering, IEEE Trans. Image Process. 31 (2022) 2067--2080.
+\bibitem{ref7} Q. Zheng, J. Zhu, Z. Tian, Z. Li, S. Pang, X. Jia, Constrained bilinear factorization multi-view subspace clustering, Knowl.-Based Syst. 194 (2020) 105514.
+\bibitem{ref8} W. Hao, S. Pang, B. Yang, J. Xue, Tensor-based multi-view clustering with consistency exploration and diversity regularization, Knowl.-Based Syst. 252 (2022) 109342.
+\bibitem{ref9} Z. Liu, P. Song, Deep low-rank tensor embedding for multi-view subspace clustering, Expert Syst. Appl. 237 (2024) 121518.
+\bibitem{ref10} Z. Kang, W. Zhou, Z. Zhao, J. Shao, M. Han, Z. Xu, Large-scale multi-view subspace clustering in linear time, in: Proceedings of the AAAI Conference on Artificial Intelligence, vol. 34, 2020, pp. 4412--4419.
+\bibitem{ref11} J. You, Z. Ren, X. You, H. Li, Y. Yao, Priori anchor labels supervised scalable multi-view bipartite graph clustering, in: Proceedings of the AAAI Conference on Artificial Intelligence, vol. 37, 2023, pp. 10972--10979.
+\bibitem{ref12} Z. Chen, X.-J. Wu, T. Xu, J. Kittler, Fast self-guided multi-view subspace clustering, IEEE Trans. Image Process. (2023) 1--13.
+\bibitem{ref13} S.-G. Fang, D. Huang, X.-S. Cai, C.-D. Wang, C. He, Y. Tang, Efficient multi-view clustering via unified and discrete bipartite graph learning, IEEE Trans. Neural Netw. Learn. Syst. (2023) 1--12.
+\bibitem{ref14} W. Cai, H. Zhou, L. Xu, A multi-view co-training clustering algorithm based on global and local structure preserving, IEEE Access 9 (2021) 29293--29302.
+\bibitem{ref15} C. Lu, J. Feng, Z. Lin, T. Mei, S. Yan, Subspace clustering by block diagonal representation, IEEE Trans. Pattern Anal. Mach. Intell. 41(2) (2018) 487--501.
+\bibitem{ref16} X. Cao, C. Zhang, H. Fu, S. Liu, H. Zhang, Diversity-induced multi-view subspace clustering, in: Proceedings of the IEEE Conference on Computer Vision and Pattern Recognition, 2015, pp. 586--594.
+\bibitem{ref17} J. Wu, Z. Lin, H. Zha, Essential tensor learning for multi-view spectral clustering, IEEE Trans. Image Process. 28(12) (2019) 5910--5922.
+\bibitem{ref18} C. Zhang, H. Fu, Q. Hu, X. Cao, Y. Xie, D. Tao, D. Xu, Generalized latent multi-view subspace clustering, IEEE Trans. Pattern Anal. Mach. Intell. 42(1) (2018) 86--99.
+\bibitem{ref19} X. Wan, J. Liu, X. Gan, X. Liu, S. Wang, Y. Wen, T. Wan, E. Zhu, One-step multi-view clustering with diverse representation, IEEE Trans. Neural Netw. Learn. Syst. (2024) 1--12.
+\bibitem{ref20} J. Peng, Y. Mi, Z. Ren, Y. Kang, One-step multi-view clustering via deep-level semantics exploiting, J. Inf. Sci. (2024) 01655515241233742.
+\bibitem{ref21} A. Ali, V. Hulipalled, S. Patil, R. Adbulkader, Consensus pattern selection from structured profile using multiobjective algorithm, Int. J. Adv. Sci. Technol. 28(8) (2019) 294--305.
+\bibitem{ref22} J. Mu, P. Song, Y. Yu, W. Zheng, Tensor-based consensus learning for incomplete multi-view clustering, Expert Syst. Appl. 234 (2023) 121013.
+\bibitem{ref23} Q. Zheng, J. Zhu, Multi-view subspace clustering with view correlations via low-rank tensor learning, Comput. Electr. Eng. 100 (2022) 107939.
+\bibitem{ref24} S. Huang, Y. Liu, I. W. Tsang, Z. Xu, J. Lv, Multi-view subspace clustering by joint measuring of consistency and diversity, IEEE Trans. Knowl. Data Eng. (2022) 8270--8281.
+\bibitem{ref25} W. Lan, T. Yang, Q. Chen, S. Zhang, Y. Dong, H. Zhou, Y. Pan, Multiview subspace clustering via low-rank symmetric affinity graph, IEEE Trans. Neural Netw. Learn. Syst. (2023) 1--17.
+\bibitem{ref26} M. Sun, P. Zhang, S. Wang, S. Zhou, W. Tu, X. Liu, E. Zhu, C. Wang, Scalable multi-view subspace clustering with unified anchors, in: Proceedings of the 29th ACM International Conference on Multimedia, 2021, pp. 3528--3536.
+\bibitem{ref27} L. Li, S. Wang, X. Liu, E. Zhu, L. Shen, K. Li, K. Li, Local sample-weighted multiple kernel clustering with consensus discriminative graph, IEEE Trans. Neural Netw. Learn. Syst. (2022) 1--13.
+\bibitem{ref28} P. Zhang, S. Wang, L. Li, C. Zhang, X. Liu, E. Zhu, Z. Liu, L. Zhou, L. Luo, Let the data choose: flexible and diverse anchor graph fusion for scalable multi-view clustering, in: Proceedings of the AAAI Conference on Artificial Intelligence, vol. 37, 2023, pp. 11262--11269.
+\bibitem{ref29} W. Feng, Z. Wang, T. Xiao, M. Yang, Adaptive weighted dictionary representation using anchor graph for subspace clustering, Pattern Recognit. (2024) 110--350.
+\bibitem{ref30} B. Yang, X. Zhang, Z. Li, F. Nie, F. Wang, Efficient multi-view k-means clustering with multiple anchor graphs, IEEE Trans. Knowl. Data Eng. (2022) 6887--6900.
+\bibitem{ref31} W. Hao, S. Pang, X. Bai, J. Xue, Tensor-based incomplete multi-view clustering with low-rank data reconstruction and consistency guidance, IEEE Trans. Circuits Syst. Video Technol. 33(12) (2023) 7156--7169.
+\bibitem{ref32} B. Xiong, H. Chen, T. Li, X. Yang, Robust multi-view clustering in latent low-rank space with discrepancy induction, Appl. Intell. 53(20) (2023) 23655--23674.
+\bibitem{ref33} T. Wu, S. Feng, J. Yuan, Low-rank kernel tensor learning for incomplete multi-view clustering, in: Proceedings of the AAAI Conference on Artificial Intelligence, vol. 38, 2024, pp. 15952--15960.
+\bibitem{ref34} Y. Zhang, X. Sun, H. Cai, H. Wang, J. Chen, E. Guo, F. Qi, J. Li, Collaborative embedding learning via tensor integration for multi-view clustering, IEEE Transactions on Emerging Topics in Computational Intelligence (2024) 1841--1852.
+\bibitem{ref35} P. Zhou, C. Lu, Z. Lin, C. Zhang, Tensor factorization for low-rank tensor completion, IEEE Trans. Image Process. 27(3) (2017) 1152--1163.
+\bibitem{ref36} X. Wan, X. Liu, J. Liu, S. Wang, Y. Wen, W. Liang, E. Zhu, Z. Liu, L. Zhou, Auto-weighted multi-view clustering for large-scale data, arXiv preprint, arXiv:2303.01983, 2023.
+\bibitem{ref37} C. Zhang, H. Li, W. Lv, Z. Huang, Y. Gao, C. Chen, Enhanced tensor low-rank and sparse representation recovery for incomplete multi-view clustering, in: Proceedings of the AAAI Conference on Artificial Intelligence, vol. 37, 2023, pp. 11174--11182.
+\bibitem{ref38} W. Liu, J. He, S.-F. Chang, Large graph construction for scalable semi-supervised learning, in: Proceedings of the 27th International Conference on Machine Learning (ICML-10), Citeseer, 2010, pp. 679--686.
+\bibitem{ref39} F. Nie, X. Wang, H. Huang, Clustering and projected clustering with adaptive neighbors, in: Proceedings of the 20th ACM SIGKDD International Conference on Knowledge Discovery and Data Mining, 2014, pp. 977--986.
+\bibitem{ref40} C. Lu, C. Zhu, C. Xu, S. Yan, Z. Lin, Generalized singular value thresholding, in: Proceedings of the AAAI Conference on Artificial Intelligence, vol. 29, 2015, pp. 1805--1811.
+\bibitem{ref41} J. Xu, J. Han, F. Nie, X. Li, Re-weighted discriminatively embedded $k$-means for multi-view clustering, IEEE Trans. Image Process. 26(6) (2017) 3016--3027.
+\bibitem{ref42} D. Huang, C.-D. Wang, J.-H. Lai, Fast multi-view clustering via ensembles: towards scalability, superiority, and simplicity, IEEE Trans. Knowl. Data Eng. (2023) 11388--11402.
+\bibitem{ref43} D. Cai, Litekmeans: the fastest Matlab implementation of kmeans, Software available at \url{http://www.zjucadcg.cn/dengcai/Data/Clustering.html}, 2011, p. 311.
+\bibitem{ref44} S. Wang, X. Liu, X. Zhu, P. Zhang, Y. Zhang, F. Gao, E. Zhu, Fast parameter-free multi-view subspace clustering with consensus anchor guidance, IEEE Trans. Image Process. 31 (2021) 556--568.
+\bibitem{ref45} M.-S. Chen, C.-D. Wang, D. Huang, J.-H. Lai, P. S. Yu, Efficient orthogonal multi-view subspace clustering, in: Proceedings of the 28th ACM SIGKDD Conference on Knowledge Discovery and Data Mining, 2022, pp. 127--135.
+\bibitem{ref46} Q. Zheng, Large-scale multi-view clustering via fast essential subspace representation learning, IEEE Signal Process. Lett. 29 (2022) 1893--1897.
+\bibitem{ref47} J. Li, Q. Gao, Q. Wang, M. Yang, W. Xia, Orthogonal non-negative tensor factorization based multi-view clustering, in: Proceedings of the 37th Conference on Neural Information Processing Systems, 2024, pp. 1--17.
+\bibitem{ref48} L. Vander Maaten, G. Hinton, Visualizing data using t-SNE, J. Mach. Learn. Res. 9(11) (2008).
+\end{thebibliography}
+
+\end{document}

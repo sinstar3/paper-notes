@@ -1,0 +1,306 @@
+% !TEX program = xelatex
+% 中文译文：Partial Multi-View Clustering (AAAI 2014)
+% 原作者：Shao-Yuan Li, Yuan Jiang, Zhi-Hua Zhou
+\documentclass[UTF8,twocolumn]{ctexart}
+\usepackage[a4paper,margin=2.5cm]{geometry}
+\usepackage{amsmath,amssymb,amsfonts,amsthm,mathtools}
+\usepackage{graphicx}
+\usepackage{adjustbox}
+\usepackage{booktabs,array,multirow,tabularx}
+\usepackage{algorithm}
+\usepackage{algorithmicx}
+\usepackage{algpseudocode}
+\usepackage[normalem]{ulem}
+\usepackage{float}
+\usepackage{rotating}
+\usepackage[hidelinks]{hyperref}
+
+\graphicspath{{images/}}
+
+\setlength\emergencystretch{6em}
+\newcommand{\fitmath}[1]{\adjustbox{max width=\linewidth,center}{$\displaystyle #1$}}
+\newcommand{\fitrow}[1]{\fitmath{\begin{aligned}#1\end{aligned}}}
+
+\newtheorem{definition}{定义}
+\newtheorem{theorem}{定理}
+\newtheorem{proposition}{命题}
+\newtheorem{corollary}{推论}
+\newtheorem{lemma}{引理}
+\newtheorem{assumption}{假设}
+\theoremstyle{remark}
+\newtheorem*{remark}{注}
+
+\title{部分多视图聚类}
+\author{Shao-Yuan Li\quad Yuan Jiang\quad Zhi-Hua Zhou}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+真实数据往往具有多种模态或来自多个通道，而多视图聚类为从这类数据生成簇提供了一套自然的表述。已有研究假设每个样本出现在所有视图中，或者至少存在一个视图包含全部样本。然而在实际任务中，常常是每个视图都不同程度地缺失部分数据，从而产生大量部分样本，即某些视图缺失的样本。本文或许是关于部分多视图聚类的首次研究。我们提出的方法 PVC 通过建立一个潜在子空间来发挥作用：在该子空间中，同一样本在不同视图下对应的实例彼此接近，而同一视图中的相似实例（属于不同样本）则被良好地聚拢。在双视图数据上的实验验证了所提方法的优势。
+\end{abstract}
+
+\section{引言}
+在许多任务中，数据具有多种模态或来自多个通道。多视图聚类为这类数据的聚类提供了自然的表述，其中每个视图对应一种模态或一个信息通道。例如，在网页分组中，网页内容与其链接信息可视为两个视图；在网络图像检索中，图像的视觉信息及其文本标签可视为两个视图。
+
+这里，每个视图实际上是一个特征集。形式化地，给定数据集 $D=\{(\mathbf{x}_i^1,\mathbf{x}_i^2,\cdots,\mathbf{x}_i^v,y_i), i=1,\ldots,N\}$，其中 $X_i=(\mathbf{x}_i^1,\mathbf{x}_i^2,\cdots,\mathbf{x}_i^v)$ 是第 $i$ 个样本，$y_i\in\mathcal{Y}$ 是其簇标签，$\mathbf{x}_i^j$ 是第 $i$ 个样本在第 $j$ 个视图中的实例。多视图聚类旨在将 $X_i$ 归入其对应的簇 $y_i$，其中簇的数目通常是预先给定的。注意，在多视图聚类中，每个视图是一组特征，所利用的是``特征分组''信息。这使其与每个维度为单个特征的多维聚类显著不同。
+
+已经提出了许多多视图聚类方法。粗略地说，它们可分为谱方法与子空间方法。前者借助某种相似度度量从单视图谱聚类扩展而来（de Sa 2005\cite{ref4}；Zhou 和 Burges 2007\cite{ref31}；Kumar 和 Daum\'e 2011\cite{ref13}；Kumar 等 2011\cite{ref14}），而后者则试图跨多个视图识别一个潜在子空间（Hardoon 和 Shawe-taylor 2009\cite{ref8}；Chaudhuri 等 2009\cite{ref3}；Shon 等 2006\cite{ref23}；Salzmann 等 2010\cite{ref22}；White 等 2012\cite{ref28}；Guo 2013\cite{ref7}；Liu 等 2013\cite{ref18}）。
+
+值得注意的是，以往关于多视图聚类的研究要么假设所有样本在所有视图中都具有完整信息，要么假设存在至少一个视图包含全部样本，即存在某个 $g\in\{1,\ldots,v\}$ 使得全部样本 $\mathbf{x}_1^g,\mathbf{x}_2^g,\cdots,\mathbf{x}_N^g$ 均可用。然而在实际任务中，每个视图常常都存在信息缺失，从而产生大量部分样本。例如，在疾病诊断中，血液检查与神经影像可视为每个人的两个视图，而某些个体往往只愿意做其中一项检查；在双语文档分组中，两种语言可视为两个视图，许多文档仅包含单一语言部分；在依据视听外观对说话人分组时，音频与视频可视为说话人的两个视图，而有些说话人只有音频或只有视频信息。
+
+若想把现有的多视图聚类方法应用于部分样本，可以删除存在信息缺失的样本，或者通过先填补缺失信息对部分样本进行预处理。第一种策略显然与聚类的目标相悖——聚类旨在将所有样本分配到其对应的簇中；而我们的实验表明，第二种策略也不是一个好的选择。本文中，我们提出 PVC（Partial multi-View Clustering，部分多视图聚类）方法来处理此类数据：它基于非负矩阵分解（NMF）学习一个潜在子空间，使得属于同一实例的各组实例彼此接近，同时同一视图中的相似实例能够被良好地分组。遵循（Piyush 等 2010\cite{ref20}；Eaton 等 2010\cite{ref5}），本文聚焦双视图数据，实验结果验证了 PVC 方法的优势。
+
+下文先简要回顾相关工作，然后提出 PVC 方法并报告实验结果，最后总结全文。
+
+\section{相关工作}
+对多种模态或多个通道信息的利用已引起广泛关注。例如，Blum 和 Mitchell（1998）\cite{ref2}将网页内容与链接作为网页分类中的两个信息源；Li 等（2009）\cite{ref16}将图像的视觉信息与周边文本作为图像检索中的两个信息源；在语音识别中，音频与视觉信息被联合用作两个信息源（Ngiam 等 2011\cite{ref19}；Potamianos 等 2004\cite{ref21}）。
+
+多视图学习为这类多源数据的学习提供了自然的表述。许多研究关注不同视图间信息的相容性，以利用未标记数据进行学习。协同训练（Co-training，Blum 和 Mitchell 1998\cite{ref2}）或许是多视图半监督学习中最著名的代表：它分别从每个视图构建一个学习器，然后让它们为对方提供伪标签。一些研究（Wang 和 Zhou 2007\cite{ref25}；2010b\cite{ref27}）揭示，这类基于分歧的方法（Zhou 和 Li 2010\cite{ref32}）实际上并不真正需要多视图的存在，学习器之间的多样性才是本质所在。然而，在合适的多视图条件下，即便只有一个已标记样本，半监督学习也被证明是可行的（Zhou 等 2007\cite{ref34}）。此外，多视图的存在能使不可实现情形下的主动学习获得指数级的样本复杂度改进（Wang 和 Zhou 2010a\cite{ref26}）。在主动学习（Zhou 等 2006\cite{ref33}）、多任务学习（He 和 Lawrence 2011\cite{ref10}）、多示例学习（Zhang 等 2013\cite{ref30}）等具体研究中，利用多源信息同样被证明非常有用。
+
+出于利用多视图信息获得更好聚类结果的期望，人们提出了多种多视图聚类方法。大致可分为谱方法与子空间方法。借助样本间某种相似度度量，谱聚类（von Luxburg 2007\cite{ref24}）被扩展到多视图数据。de Sa（2005）\cite{ref4}构造二部相似度图，并基于最小化分歧的思想提出其谱聚类算法；Zhou 和 Burges（2007）\cite{ref31}在各视图的相似度图上定义马尔可夫链的混合，将谱聚类推广到多视图；Kumar 和 Daum\'e（2011）\cite{ref13}提出一种协同训练方法，其中一个视图的相似度矩阵受另一个视图谱嵌入的约束；Kumar 等（2011）\cite{ref14}进一步提出两种协同正则化方法，以促使不同视图上的聚类假设彼此一致。
+
+子空间方法假设多个视图由同一个公共子空间生成，旨在学习一个潜在的本征子空间，使相似样本在各视图中的表示彼此接近。典型地，CCA（Hotelling 1936\cite{ref11}）是最早应用于双视图数据的技术之一，通过寻找两组变量的两个投影使投影空间中的相关性最大化；它被进一步推广为核版本 Kernel CCA（Hardoon 和 Shawe-taylor 2009\cite{ref8}）以及多于两个视图的数据（Chaudhuri 等 2009\cite{ref3}；Hardoon 等 2004\cite{ref9}）。还有若干方法将每个视图分解为共享潜在表示与视图特有部分的线性组合：Salzmann 等（2010）\cite{ref22}引入视图私有部分的正交性约束以惩罚视图间冗余；White 等（2012）\cite{ref28}与 Guo（2013）\cite{ref7}将子空间学习表述为带稀疏范数正则化的凸优化问题。作为单视图潜在子空间聚类中最有效的技术之一，非负矩阵分解（NMF，Lee 和 Seung 1999\cite{ref15}）近来被引入多视图场景（Greene 和 Cunningham 2009\cite{ref6}；Akata 等 2011\cite{ref1}；Liu 等 2013\cite{ref18}），并表现出良好的性能。
+
+上述所有多视图聚类研究均假设所有样本出现在所有视图中。Piyush 等（2010）\cite{ref20}提出用一个视图的核矩阵作为相似度矩阵，并用拉普拉斯正则化补全缺失视图的核；显然，该方法要求至少存在一个包含全部样本的视图。Eaton 等（2010）\cite{ref5}研究了给定必连与勿连约束的半监督多视图聚类，而本文方法可通过类似策略扩展到半监督设定。
+
+据我们所知，本文首次提出能够处理``每个视图都存在信息缺失且存在大量部分样本''情形的多视图聚类方法。
+
+\section{所提出的 PVC 方法}
+为便于讨论，假设处理的是双视图数据，即给定 $N$ 个实例的数据集 $D=\{(X,y)\}=\{(X^1,X^2,y)\}=\{(X_i,y_i), i=1,\ldots,N\}$，其中 $X_i=(\mathbf{x}_i^1,\mathbf{x}_i^2)$ 是第 $i$ 个双视图样本，$y_i\in\mathcal{Y}$ 为其簇标签，$\mathbf{x}_i^1\in\mathbb{R}^{1\times d_1}$（$\mathbf{x}_i^2\in\mathbb{R}^{1\times d_2}$）是第 $i$ 个样本在第一（第二）视图中维度为 $d_1$（$d_2$）的实例。在部分视图设定下，给出的是部分视图样本集 $\hat{X}=\{\hat{X}^{(1,2)},\hat{X}^{(1)},\hat{X}^{(2)}\}$ 而非 $X$，其中 $\hat{X}^{(1,2)}$、$\hat{X}^{(1)}$、$\hat{X}^{(2)}$ 分别表示同时出现在两个视图中、仅出现在第一视图中、仅出现在第二视图中的样本。部分视图聚类的目标与普通多视图聚类相同，即把样本归入其对应的簇。我们假设簇的数目由用户预先给定。
+
+\subsection{问题表述}
+假设同时出现在两个视图中、仅出现在第一视图中、仅出现在第二视图中的样本数分别为 $c$、$m$、$n$，即 $\hat{X}^{(1,2)}=[(\mathbf{x}_1^1,\mathbf{x}_1^2);\ldots;(\mathbf{x}_c^1,\mathbf{x}_c^2)]\in\mathbb{R}^{c\times(d_1+d_2)}$，$\hat{X}^{(1)}=[\mathbf{x}_{c+1}^1;\ldots;\mathbf{x}_{c+m}^1]\in\mathbb{R}^{m\times d_1}$，$\hat{X}^{(2)}=[\mathbf{x}_{c+m+1}^2;\ldots;\mathbf{x}_{c+m+n}^2]\in\mathbb{R}^{n\times d_2}$，且 $N=c+m+n$。
+
+在部分视图设定下，$\hat{X}^{(1,2)},\hat{X}^{(1)},\hat{X}^{(2)}$ 由维度分别为 $(d_1+d_2)$、$d_1$、$d_2$ 的异质特征表示，这使得直接聚类并不容易。但从视图角度来看，在每个单独视图内，它们的实例共享同一特征空间；而两个不同视图则由共同样本桥接。如果我们能为两个视图学习一个公共潜在子空间——如同以往基于子空间的多视图学习那样，使属于同一样本的不同实例彼此接近，同时在每个视图内相似实例被聚拢这一簇性质也在潜在子空间中被良好刻画——那么就可以直接在该子空间上应用任意标准单视图聚类方法（如 $k$ 均值），而无需考虑是否补全部分视图样本。
+
+令 $\hat{X}^{(1,2)}=[X_c^1,X_c^2]$，其中 $X_c^1\in\mathbb{R}^{c\times d_1}$、$X_c^2\in\mathbb{R}^{c\times d_2}$ 为来自两个视图的实例。于是每个视图的实例可记为 $\bar{X}^1=[X_c^1;\hat{X}^{(1)}]\in\mathbb{R}^{(c+m)\times d_1}$，$\bar{X}^2=[X_c^2;\hat{X}^{(2)}]\in\mathbb{R}^{(c+n)\times d_2}$。由于实验中处理的是网页聚类任务，对这类文本数据，非负矩阵分解（NMF，Lee 和 Seung 1999\cite{ref15}）是单视图聚类中极为有效的技术，它实际上假设观测实例由一组隐含基的加性组合生成。NMF 与我们的问题高度契合：我们试图学习的潜在子空间（隐含基）正是 NMF 所求。将 NMF 技术引入问题后，每个视图的潜在子空间学习可表述为：
+\begin{equation}\label{eq:c1}
+\fitmath{\min_{U^1\ge 0,\bar{P}^1\ge 0}\ \|\bar{X}^1-\bar{P}^1U^1\|_F^2+\lambda\Omega(\bar{P}^1)}
+\end{equation}
+\begin{equation}\label{eq:c2}
+\fitmath{\min_{U^2\ge 0,\bar{P}^2\ge 0}\ \|\bar{X}^2-\bar{P}^2U^2\|_F^2+\lambda\Omega(\bar{P}^2)}
+\end{equation}
+其中 $U^1\in\mathbb{R}^{t\times d_1}$、$U^2\in\mathbb{R}^{t\times d_2}$ 是每个视图潜在空间的基矩阵，$\bar{P}^1=[P_c^1;\hat{P}^{(1)}]\in\mathbb{R}^{(c+m)\times t}$、$\bar{P}^2=[P_c^2;\hat{P}^{(2)}]\in\mathbb{R}^{(c+n)\times t}$ 是实例在潜在空间中的表示。两个视图共享相同的潜在空间维数 $t$。$\lambda$ 是正则项 $\Omega(P)$ 的权衡参数。由式\eqref{eq:c1}与式\eqref{eq:c2}，潜在空间基 $U$ 与相应的实例潜在表示 $P$ 被同时学习以最小化实例重构误差，这促使每个单独视图中的所有实例在潜在空间中被平滑地聚拢。
+
+到目前为止，每个视图的潜在空间是独立学习的。在部分视图设定下，对同时出现在两个视图中的样本 $X_c^1,X_c^2$，其潜在表示 $P_c^1,P_c^2$ 也应当接近。结合这一思想与式\eqref{eq:c1}、式\eqref{eq:c2}，通过强制 $P_c^1=P_c^2=P_c$，得到如下最小化问题：
+\begin{equation}\label{eq:c3}
+\fitmath{\begin{aligned}
+\min_{\{U^v,\bar{P}^v\}_{v=1}^2} O\equiv&\ \left\|\begin{bmatrix}X_c^1\\ \hat{X}^{(1)}\end{bmatrix}-\begin{bmatrix}P_c\\ \hat{P}^{(1)}\end{bmatrix}U^1\right\|_F^2+\lambda\|\bar{P}^1\|_1\\
+&+\left\|\begin{bmatrix}X_c^2\\ \hat{X}^{(2)}\end{bmatrix}-\begin{bmatrix}P_c\\ \hat{P}^{(2)}\end{bmatrix}U^2\right\|_F^2+\lambda\|\bar{P}^2\|_1\\
+\mathrm{s.t.}\ &\ U^1\ge 0,\ U^2\ge 0,\ \bar{P}^1\ge 0,\ \bar{P}^2\ge 0,
+\end{aligned}}
+\end{equation}
+其中 $\bar{P}^1=[P_c;\hat{P}^{(1)}]$、$\bar{P}^2=[P_c;\hat{P}^{(2)}]$ 为两个视图中实例的潜在表示。由此，无论样本原本是否为部分样本，我们都能为所有样本得到同质化的特征表示 $P=[P_c;\hat{P}^{(1)};\hat{P}^{(2)}]\in\mathbb{R}^{(c+m+n)\times t}$，并可对其应用任意标准聚类方法。注意，式\eqref{eq:c3}不同于以往基于子空间的多视图聚类方法：后者要么要求 $\bar{P}^1$ 与 $\bar{P}^2$ 完全相同，要么不要求二者共享任何公共部分。在式\eqref{eq:c3}中，$\bar{P}^1$ 与 $\bar{P}^2$ 共享同一个部分 $P_c$，同时又各有自身独立的部分 $\hat{P}^{(1)},\hat{P}^{(2)}$。此外，利用每个视图的所有可用实例学习得到的基矩阵 $U^1$ 与 $U^2$ 通过公共的 $P_c$ 相互关联。本文采用 Lasso 作为 $\Omega(P)$，这是文本分析中最常用的正则化之一。
+
+\subsection{算法}
+为求解式\eqref{eq:c3}中的优化问题——它在给定基矩阵 $U^v$ 时对潜在表示 $P_c,\hat{P}^{(v)}$ 是凸的，反之亦然，但对两者并不联合凸——我们提出一种迭代更新过程并证明其收敛性。首先通过初始化步骤得到基矩阵，然后重复以下两步直至收敛：1）固定 $U^v$，对 $P_c,\hat{P}^{(v)}$ 最小化 $O$；2）固定 $P_c,\hat{P}^{(v)}$，对 $U^v$ 最小化 $O$。
+
+\textbf{初始化：}由于迭代交替优化（AO）过程的效率受初始化步骤影响很大，本文学习 $U^v$ 的初值，而非随机分配：
+\begin{equation}\label{eq:c4}
+\fitmath{\begin{aligned}
+\min_{U^1,U^2,P_c}\ O_{\mathrm{init}}\equiv&\ \|X_c^1-P_cU^1\|_F^2+\|X_c^2-P_cU^2\|_F^2+\lambda\|P_c\|_1\\
+\mathrm{s.t.}\ &\ U^1\ge 0,\ U^2\ge 0,\ P_c\ge 0.
+\end{aligned}}
+\end{equation}
+可以看出，$U^1,U^2$ 本质上是通过在无部分视图的样本上应用传统 NMF 多视图聚类方法完成初始化的。该初始化同样通过迭代 AO 优化求解。每次迭代中，$O_{\mathrm{init}}$ 交替对 $P_c$ 与 $U^v$ 最小化。固定 $P_c$ 时，$U^1$ 与 $U^2$ 可独立优化：
+\begin{equation}\label{eq:c5}
+\fitmath{\min_{U^1\ge 0}\ O_{\mathrm{init}}(U^1)\equiv\|X_c^1-P_cU^1\|_F^2}
+\end{equation}
+\begin{equation}\label{eq:c6}
+\fitmath{\min_{U^2\ge 0}\ O_{\mathrm{init}}(U^2)\equiv\|X_c^2-P_cU^2\|_F^2}
+\end{equation}
+固定 $U^1,U^2$ 时，优化 $P_c$：
+\begin{equation}\label{eq:c7}
+\fitmath{\min_{P_c\ge 0}\ O_{\mathrm{init}}(P_c)\equiv\|X_c^1-P_cU^1\|_F^2+\|X_c^2-P_cU^2\|_F^2+\lambda\|P_c\|_1}
+\end{equation}
+
+\textbf{1）固定 $U^v$ 时对 $P_c,\hat{P}^{(v)}$ 最小化 $O$：}给定每个视图的基矩阵 $U^v$，$P_c,\hat{P}^{(v)}$ 的计算互不依赖，因此式\eqref{eq:c3}退化为：
+\begin{equation}\label{eq:c8}
+\fitmath{\min_{\hat{P}^{(1)}\ge 0}\ O(\hat{P}^{(1)})\equiv\|\hat{X}^{(1)}-\hat{P}^{(1)}U^1\|_F^2+\lambda\|\hat{P}^{(1)}\|_1}
+\end{equation}
+\begin{equation}\label{eq:c9}
+\fitmath{\min_{\hat{P}^{(2)}\ge 0}\ O(\hat{P}^{(2)})\equiv\|\hat{X}^{(2)}-\hat{P}^{(2)}U^2\|_F^2+\lambda\|\hat{P}^{(2)}\|_1}
+\end{equation}
+\begin{equation}\label{eq:c10}
+\fitmath{\min_{P_c\ge 0}\ O(P_c)\equiv\|X_c^1-P_cU^1\|_F^2+\|X_c^2-P_cU^2\|_F^2+\lambda\|P_c\|_1}
+\end{equation}
+注意式\eqref{eq:c10}与式\eqref{eq:c7}形式相同，因此在第一次迭代时 $P_c$ 已由初始化步骤得到。
+
+\begin{algorithm}[!htbp]
+\caption{PVC 方法}
+\label{alg:a1}
+\begin{algorithmic}[1]
+\State \textbf{输入：}数据集 $\{\hat{X}^{(1,2)},\hat{X}^{(1)},\hat{X}^{(2)}\}$；参数 $\{t,\lambda\}$
+\State \textbf{输出：}基矩阵 $\{U^1,U^2\}$；潜在表示 $\{P_c,\hat{P}^{(1)},\hat{P}^{(2)}\}$
+\State 由式\eqref{eq:c4}初始化 $U^1,U^2$
+\Repeat
+  \State 固定 $U^1,U^2$，由式\eqref{eq:c8}--\eqref{eq:c10}更新 $\hat{P}^{(1)},\hat{P}^{(2)},P_c$
+  \State 固定 $\hat{P}^{(1)},\hat{P}^{(2)},P_c$，由式\eqref{eq:c11}--\eqref{eq:c12}更新 $U^1,U^2$
+\Until{式\eqref{eq:c3}收敛}
+\end{algorithmic}
+\end{algorithm}
+
+\textbf{2）固定 $P_c,\hat{P}^{(v)}$ 时对 $U^v$ 最小化 $O$：}给定 $P_c,\hat{P}^{(v)}$，各视图实例的潜在表示可写作 $\bar{P}^1=[P_c;\hat{P}^{(1)}]$ 与 $\bar{P}^2=[P_c;\hat{P}^{(2)}]$，此时对 $U^v$ 最小化 $O$ 独立地化为：
+\begin{equation}\label{eq:c11}
+\fitmath{\min_{U^1\ge 0}\ O(U^1)\equiv\|\bar{X}^1-\bar{P}^1U^1\|_F^2}
+\end{equation}
+\begin{equation}\label{eq:c12}
+\fitmath{\min_{U^2\ge 0}\ O(U^2)\equiv\|\bar{X}^2-\bar{P}^2U^2\|_F^2}
+\end{equation}
+
+为求解式\eqref{eq:c5}--\eqref{eq:c12}中的优化问题（它们是固定一个因子的（lasso 正则化）NMF），本文采用 Hsieh 和 Dhillon（2011）\cite{ref12}提出的 GCD（greedy coordinate descent，贪心坐标下降）方法，其速度约为循环坐标下降方案的 10 倍，且已被证明收敛。为使不同数据集上的稀疏权衡参数保持稳定，优化过程中按数据规模对 $\lambda$ 归一化，即对式\eqref{eq:c8}、\eqref{eq:c9}、\eqref{eq:c10}（及\eqref{eq:c7}），$\lambda$ 分别乘以系数 $(d_1+d_2)/t$、$d_1/t$、$d_2/t$。算法\ref{alg:a1}总结了 PVC 方法。
+
+\subsection{收敛性质}
+我们证明算法\ref{alg:a1}中的 PVC 方法收敛到局部极小解。
+
+\begin{theorem}
+在算法\ref{alg:a1}的优化过程下，式\eqref{eq:c3}的目标函数值非增。
+\end{theorem}
+
+\begin{lemma}[Hsieh 和 Dhillon 2011\cite{ref12}]
+对于最小二乘 NMF，若基矩阵与潜在表示对序列 $\{(U_j,P_j)\}$ 由 GCD 生成，则该序列的每个极限点都是驻点。
+\end{lemma}
+
+\textbf{定理 1 的证明：}为证明定理 1，只需证明式\eqref{eq:c3}的目标函数值在第 3、4 行每一步之后均非增。固定 $U^1,U^2$ 时，式\eqref{eq:c3}关于 $\hat{P}^{(1)},\hat{P}^{(2)},P_c$ 的目标函数值等于式\eqref{eq:c8}--\eqref{eq:c10}目标函数值之和；固定 $\hat{P}^{(1)},\hat{P}^{(2)},P_c$ 时，式\eqref{eq:c3}关于 $U^1,U^2$ 的目标值等于式\eqref{eq:c11}--\eqref{eq:c12}之和。由引理 1，式\eqref{eq:c8}--\eqref{eq:c12}的目标函数值保证收敛到某个局部极小值。因此式\eqref{eq:c3}的目标函数值在第 3、4 行每一步之后保证非增。$\blacksquare$
+
+\section{实验}
+本节在四个网页数据集上将 PVC 方法与六种基线方法进行比较。
+
+\subsection{数据集与设置}
+WebKB 数据集\footnote{http://membres-liglab.imag.fr/grimal/data.html}（Blum 和 Mitchell 1998\cite{ref2}）已广泛用于多视图学习（Guo 2013\cite{ref7}；Zhang 和 Huan 2012\cite{ref29}），包含来自 Cornell、Texas、Washington 和 Winsconsin 四所大学收集的网页。网页分布于五个类别：student、project、course、staff 和 faculty，并由两个视图描述：内容视图与引用视图。每个网页在内容视图中由 1703 个词描述，在引用视图中由与其他页面之间的引用链接数描述。数据集统计见表\ref{tab:t1}。
+
+\begin{table}[!htbp]
+\centering
+\caption{四个网页数据集的统计信息。\#size、\#view、\#cluster 分别表示每个数据集的样本数、视图数和簇数；\#featCon 与 \#featCit 分别表示内容视图与引用视图中的特征数。}
+\label{tab:t1}
+\footnotesize\setlength{\tabcolsep}{2pt}
+\begin{tabularx}{\linewidth}{@{}lccccc@{}}
+\toprule
+DataSet & \#size & \#view & \#cluster & \#featCon & \#featCit \\
+\midrule
+Cornell    & 195 & 2 & 5 & 1703 & 195 \\
+Texas      & 187 & 2 & 5 & 1703 & 187 \\
+Washington & 230 & 2 & 5 & 1703 & 230 \\
+Winsconsin & 265 & 2 & 5 & 1703 & 265 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+为模拟部分视图设定，我们随机选取一定比例的网页作为部分样本，即它们仅由内容视图或引用视图描述，而非两者兼有；其余样本同时出现在内容与引用视图中。遵循问题表述部分，本文考虑两种部分样本设定：第一种是 $m>0$ 且 $n>0$，即两个视图都存在网页信息缺失；第二种是 $m=0$ 或 $n=0$，即至少一个视图（内容视图或引用视图）不存在信息缺失，是``完整视图''。注意第二种设定正是 Piyush 等（2010）\cite{ref20}所考虑的情形，是本文部分视图设定的特例。为简化第一种设定中部分样本向对应视图的分配，实验中将其均匀分配到两个视图。对于第二种设定，每个数据集执行两项任务，分别以内容视图或引用视图作为``完整视图''。每次随机选取 $10\%$ 至 $90\%$ 的样本作为部分样本，间隔 $20\%$，该过程重复 10 次，记录平均值与标准差。
+
+\subsection{基线算法}
+基线包括两种基于子空间的多视图聚类方法 CCA、ConvexSub 以及四种谱多视图聚类方法\footnote{除 CCA（Kernel CCA）外，其余基线均使用作者提供的实现代码。}：
+
+\textbf{CCA：}使用 LSCCA 软件包\footnote{http://www.public.asu.edu/jye02/Software/CCA/index.html}实现 CCA 与核 CCA，先提取潜在表示，再执行 $k$ 均值；记录二者中性能较好的结果。
+
+\textbf{ConvexSub：}Guo（2013）\cite{ref7}提出的基于子空间的多视图聚类方法。
+
+\textbf{MinDisSC：}de Sa（2005）\cite{ref4}提出的多视图谱聚类方法。
+
+\textbf{CentroidSC：}Kumar 等（2011）\cite{ref14}提出的质心多视图谱方法。
+
+\textbf{PairwiseSC：}Kumar 等（2011）\cite{ref14}提出的成对多视图谱聚类方法。
+
+\textbf{SingleView：}关于每个单视图内的聚类结果，当部分样本比例降为零（即所有样本均为完整样本）时，我们分别在内容视图与引用视图上运行谱聚类（von Luxburg 2007\cite{ref24}），记为 VconSC 与 VcitSC，作为部分视图聚类的上界。
+
+注意，对第一种部分样本设定，Piyush 等（2010）\cite{ref20}的方法无法用于帮助基线处理部分样本；为公平比较，本实验中借助 ALM（Augmented Lagrange Multipliers，增广拉格朗日乘子）矩阵补全方法\footnote{http://perception.csl.illinois.edu/matrix-rank/home.html}（Lin 等 2010\cite{ref17}）先填补部分样本的缺失信息。对第二种部分样本设定，则用 Piyush 等（2010）\cite{ref20}的方法辅助核 CCA 与四种谱方法。
+
+对于基于核的方法（核 CCA 与四种谱基线），采用高斯核，宽度参数设为样本间成对距离的中位数。基线参数均仔细调优以取得最佳性能（与其原文推荐值一致）。对 PVC，潜在维数 $t$ 设为簇数，这是多数子空间方法的默认选择；稀疏权衡参数 $\lambda$ 在所有数据集上固定为 $0.01$。实验中 PVC 运行 20 轮迭代，经验表明这已足以几乎收敛并获得足够好的聚类性能；参数研究与收敛过程将在后文讨论。对 PVC 与 CCA，在潜在表示上运行 $k$ 均值算法得到最终聚类结果。由于 $k$ 均值可能对初始化敏感，重复运行 20 次并记录平均结果。
+
+本文采用归一化互信息（NMI，Kumar 等 2011\cite{ref14}；Guo 2013\cite{ref7}）作为聚类评价指标。两种不同设定的结果分别见图\ref{fig:f1}与图\ref{fig:f2}、图\ref{fig:f3}。
+
+\subsection{结果}
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.95\linewidth]{fig1.png}
+\caption{当两个视图都存在样本信息缺失时，四个数据集上的 NMI（越高越好）结果，部分样本被均匀分配到内容视图与引用视图。$PER$（partial example ratio，部分样本比例）为部分样本所占比例。（图中图例与坐标轴为英文原文，正文图注已译为中文。）}
+\label{fig:f1}
+\end{figure*}
+
+图\ref{fig:f1}汇总了第一种设定（内容视图与引用视图均存在信息缺失）下四个数据集在 $PER$ 从 $10\%$ 到 $90\%$（间隔 $20\%$）变化时的结果（均值与标准差）。作为各比较方法的上界，同时给出了 $PER=0\%$（所有方法的所有样本均同时由内容与引用视图描述）时的结果。
+
+从图\ref{fig:f1}可见，在四个数据集上，比较两个完整单视图的谱聚类结果，VconSC 始终优于 VcitSC，这符合我们的预期：内容视图比引用视图包含更多信息。当部分样本比例 $PER$ 为 $0\%$ 时，数据实际上退化为每个样本都出现在所有视图中的传统多视图数据；此时 PVC 仍能优于大多数基线，仅逊于 ConvexSub，后者专门设计了凸优化算法，其原作者实验已验证优于直接 AO 优化。当 $PER$ 从 $10\%$ 变化到 $90\%$ 时，PVC 始终取得所有方法中的最佳性能。尽管矩阵补全在恢复低秩矩阵的缺失值方面很强大，但 ALM 在视图缺失情形下效果欠佳；这可能是由于部分视图数据集的缺失是分块发生的，而矩阵补全要求缺失位置是随机的。
+
+从图\ref{fig:f1}中我们还能得到或许最具启发性的发现：即便 $PER$ 高达 $90\%$，即多达 $90\%$ 的样本为部分样本，PVC 仍能在完整的单一引用视图上取得优于 VcitSC 的性能。此外，对于 $PER=0\%$ 的 Cornell，出于意料之外，专门设计的多视图方法甚至比单视图方法 VconSC 更差。这两点提示了多视图聚类中的一个有趣问题：样本的视图选择（view selection）。
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.95\linewidth]{fig2.png}
+\caption{当引用视图完整、仅内容视图存在样本信息缺失时，四个数据集上的 NMI（越高越好）结果。$PER$（部分样本比例）为部分样本所占比例。}
+\label{fig:f2}
+\end{figure*}
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.95\linewidth]{fig3.png}
+\caption{当内容视图完整、仅引用视图存在样本信息缺失时，四个数据集上的 NMI（越高越好）结果。$PER$（部分样本比例）为部分样本所占比例。}
+\label{fig:f3}
+\end{figure*}
+
+第二种特殊部分样本设定（即引用视图或内容视图之一为``完整视图''）下，PVC 与基线的类似结果见图\ref{fig:f2}--\ref{fig:f3}。由于 Piyush 等（2010）\cite{ref20}的方法在很大程度上依赖由完整视图构造的相似度矩阵，它仅在完整视图具有足够信息量时才有帮助，如图\ref{fig:f3}中完整的内容视图。否则性能并不令人满意。然而，即便完整视图信息量较少，如图\ref{fig:f2}中完整的引用视图，只要 $PER$ 不超过 $70\%$，PVC 仍然显著优于所有基线。
+
+\subsection{参数研究}
+上文实验中 PVC 参数是固定的。这里考察稀疏权衡参数 $\lambda$ 对聚类性能的影响。将 $\lambda$ 在 $\{10^{-6},10^{-5},\ldots,10^{-1},1\}$ 范围内调优，针对三种不同的部分样本比例 $30\%$、$50\%$、$70\%$，由于版面限制，仅在图\ref{fig:f4}中给出第一种部分样本设定（两个视图均存在信息缺失）的结果。
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\linewidth]{fig4.png}
+\caption{稀疏参数 $\lambda$ 在三个不同部分样本比例 $PER$ 下对四个数据集的影响。}
+\label{fig:f4}
+\end{figure}
+
+从图\ref{fig:f4}可见，当 $\lambda$ 在 $10^{-2}$ 附近时 PVC 取得稳定且良好的性能，这正是实验中所用的取值。所有数据集对参数 $\lambda$ 具有相同偏好并不奇怪，因为我们在每个优化步骤中都按数据集规模进行了归一化。
+
+\subsection{收敛性研究}
+上一节已证明 PVC 目标函数收敛。由于版面限制，这里仅给出第一种部分样本设定（两个视图均存在信息缺失）、部分样本比例 $70\%$ 下的收敛曲线及相应 NMI 性能，见图\ref{fig:f5}。可以看出，目标函数值随迭代轮数增加而单调下降。尽管需要较多轮次才能完全收敛，但每轮中的 GCD 运行极快，实际上 20 轮就足以获得良好的聚类结果。
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\linewidth]{fig5.png}
+\caption{当部分样本比例 $PER=70\%$ 时，PVC 的目标函数值收敛曲线及相应 NMI 性能曲线与迭代轮数的关系。}
+\label{fig:f5}
+\end{figure}
+
+\section{结论}
+本文或许首次尝试处理每个视图都可能存在数据缺失的部分视图多视图聚类问题。基于 NMF，所提出的 PVC 方法建立了一个潜在子空间，使同一样本在不同视图下对应的实例彼此接近，且同一视图内（属于不同样本的）实例被良好地分组。实验结果验证了 PVC 的有效性。本文聚焦双视图数据；实际任务中的视图数通常少于五个，扩展应用我们的方法并不困难。然而扩展到更多视图会面临计算问题。未来我们将研究如何把这一基于子空间的部分视图学习思想扩展到更多视图的数据，以及非线性潜在子空间的情形。
+
+\begin{thebibliography}{99}
+\bibitem{ref1} Akata, Z.; Thurau, C.; and Bauckhage, C. 2011. Non-negative matrix factorization in multimodality data for segmentation and label prediction. In Proceedings of the 16th Computer Vision Winter Workshop.
+\bibitem{ref2} Blum, A., and Mitchell, T. 1998. Combining labeled and unlabeled data with co-training. In Proceedings of the 11th Annual Conference on Computational Learning Theory, 92--100.
+\bibitem{ref3} Chaudhuri, K.; Kakade, S.; Livescu, K.; and Sridharan, K. 2009. Multi-view clustering via canonical correlation analysis. In Proceedings of the 26th International Conference on Machine Learning, 129--136.
+\bibitem{ref4} de Sa, V. 2005. Spectral clustering with two views. In Proceedings of the International Conference on Machine Learning Workshop on Learning with Multiple Views.
+\bibitem{ref5} Eaton, E.; Desjardins, M.; and Jacob, S. 2010. Multi-view clustering with constraint propagation for learning with an incomplete mapping between views. In Proceedings of the 19th ACM International Conference on Information and Knowledge Management, 389--398.
+\bibitem{ref6} Greene, D., and Cunningham, P. 2009. A matrix factorization approach for integrating multiple data views. In Proceedings of the 2009 European Conference on Machine Learning and Knowledge Discovery in Databases I, 423--438.
+\bibitem{ref7} Guo, Y. 2013. Convex subspace representation learning from multi-view data. In Proceedings of 27th AAAI Conference on Artificial Intelligence, 387--393.
+\bibitem{ref8} Hardoon, D., and Shawe-taylor, J. 2009. Convergence analysis of kernel canonical correlation analysis: theory and practice. Machine Learning 74:23--38.
+\bibitem{ref9} Hardoon, D.; Szedmak, S.; and Shawe-taylor, J. 2004. Canonical correlation analysis: an overview with application to learning methods. Neural Computation 16(12):2639--2664.
+\bibitem{ref10} He, J., and Lawrence, R. 2011. A graph-based framework for multi-task multi-view learning. In Proceedings of the 28th International Conference on Machine Learning, 25--32.
+\bibitem{ref11} Hotelling, H. 1936. Relations between two sets of variates. Biometrika 28(3/4):321--377.
+\bibitem{ref12} Hsieh, C., and Dhillon, I. 2011. Fast coordinate descent methods with variable selection for non-negative matrix factorization. In Proceedings of the 17th ACM SIGKDD International Conference on Knowledge Discovery and Data Mining, 1064--1072.
+\bibitem{ref13} Kumar, A., and Daum\'e, H. 2011. A co-training approach for multi-view spectral clustering. In Proceedings of the 28th International Conference on Machine Learning, 393--400.
+\bibitem{ref14} Kumar, A.; Rai, P.; and Daum\'e, H. 2011. Co-regularized multi-view spectral clustering. In Advances in Neural Information Processing Systems, 1413--1421.
+\bibitem{ref15} Lee, D., and Seung, H. 1999. Learning the parts of objects by non-negative matrix factorization. Nature 401(6755):788--791.
+\bibitem{ref16} Li, M.; Xue, X.-B.; and Zhou, Z.-H. 2009. Exploiting multi-modal interactions: a unified framework. In Proceedings of the 21st International Joint Conference on Artificial Intelligence, 1120--1125.
+\bibitem{ref17} Lin, Z.; Chen, M.; and Ma, Y. 2010. The augmented lagrange multiplier method for exact recovery of corrupted low-rank matrices. http://arxiv.org/abs/1009.5055.
+\bibitem{ref18} Liu, J.; Wang, C.; Gao, J.; and Han, J. 2013. Multi-view clustering via joint nonnegative matrix factorization. In Proceedings of the 13th SIAM International Conference on Data Mining, 252--260.
+\bibitem{ref19} Ngiam, J.; Khosla, A.; Kim, M.; Nam, J.; Lee, H.; and Ng, A. 2011. Multimodal deep learning. In Proceedings of the 28th International Conference on Machine Learning, 689--696.
+\bibitem{ref20} Piyush, R.; Anusua, T.; Daum\'e, H.; and Scott, L. 2010. Multiview clustering with incomplete views.
+\bibitem{ref21} Potamianos, G.; Neti, C.; Luettin, J.; and Matthews, I. 2004. Audio-visual automatic speech recognition: An overview. Issues in Visual and Audio-Visual Speech Processing 22:23.
+\bibitem{ref22} Salzmann, M.; Ek, C.; Urtasun, R.; and Darrell, T. 2010. Factorized orthogonal latent spaces. In Proceedings of the 13th International Conference on Artificial Intelligence and Statistics, 701--708.
+\bibitem{ref23} Shon, A.; Grochow, K.; Hertzmann, A.; and Rao, R. 2006. Learning shared latent structure for image synthesis and robotic imitation. In Advances in Neural Information Processing Systems, 1233--1240.
+\bibitem{ref24} von Luxburg, U. 2007. A tutorial on spectral clustering. Statistics and Computing 17(4):395--416.
+\bibitem{ref25} Wang, W., and Zhou, Z.-H. 2007. Analyzing co-training style algorithms. In Proceedings of the 18th European Conference on Machine Learning, 454--465.
+\bibitem{ref26} Wang, W., and Zhou, Z.-H. 2010a. Multi-view active learning in the non-realizable case. In Advances in Neural Information Processing Systems, 2388--2396.
+\bibitem{ref27} Wang, W., and Zhou, Z.-H. 2010b. A new analysis of co-training. In Proceedings of the 27th International Conference on Machine Learning, 1135--1142.
+\bibitem{ref28} White, M.; Zhang, X.; Schuurmans, D.; and Yu, Y. 2012. Convex multi-view subspace learning. In Advances in Neural Information Processing Systems, 1682--1690.
+\bibitem{ref29} Zhang, J., and Huan, J. 2012. Inductive multi-task learning with multiple view data. In Proceedings of the 18th ACM SIGKDD International Conference on Knowledge Discovery and Data Mining, 543--551.
+\bibitem{ref30} Zhang, D.; He, J.; and Lawrence, R. 2013. Mi2ls: multi-instance learning from multiple information sources. In Proceedings of the 19th ACM SIGKDD International Conference on Knowledge Discovery and Data Mining, 149--157.
+\bibitem{ref31} Zhou, D., and Burges, C. 2007. Spectral clustering and transductive learning with multiple views. In Proceedings of the 24th International Conference on Machine Learning, 1159--1166.
+\bibitem{ref32} Zhou, Z.-H., and Li, M. 2010. Semi-supervised learning by disagreement. Knowledge and Information Systems 24(3):415--439.
+\bibitem{ref33} Zhou, Z.-H.; Chen, K.-J.; and Dai, H.-B. 2006. Enhancing relevance feedback in image retrieval using unlabeled data. ACM Transactions on Information Systems 24(2):219--244.
+\bibitem{ref34} Zhou, Z.-H.; Zhan, D.-C.; and Yang, Q. 2007. Semi-supervised learning with very few labeled training examples. In Proceedings of the 22nd AAAI Conference on Artificial Intelligence, 675--680.
+\end{thebibliography}
+
+\end{document}

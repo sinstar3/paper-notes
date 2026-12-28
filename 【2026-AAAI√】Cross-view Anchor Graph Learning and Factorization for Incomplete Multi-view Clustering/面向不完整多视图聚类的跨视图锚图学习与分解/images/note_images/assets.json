@@ -1,0 +1,53 @@
+{
+  "source_pdf": "Cross-view Anchor Graph Learning and Factorization for Incomplete Multi-view.pdf",
+  "source_sha256": "e5bf81308d858010077993448a5e4886e58489d8e98ee5e14e892260102d591f",
+  "coordinate_system": "displayed-page PDF points, one-based page numbers",
+  "scale": 3.0,
+  "assets": [
+    {
+      "file": "original-table-1.png",
+      "page": 5,
+      "bbox": [
+        50,
+        270,
+        285,
+        374
+      ],
+      "label": "Table 1",
+      "description": "Description of used multi-view datasets (6 datasets: samples/clusters/views)",
+      "width": 705,
+      "height": 312,
+      "sha256": "73bde82bcaafba838c6cf1ffcdabb20cab9167a5ea497fab8b50511e33aed5f4"
+    },
+    {
+      "file": "original-table-2.png",
+      "page": 6,
+      "bbox": [
+        50,
+        55,
+        562,
+        320
+      ],
+      "label": "Table 2",
+      "description": "Average clustering performance of all methods on six datasets (ACC/NMI/Purity, OM; best/second best)",
+      "width": 1536,
+      "height": 795,
+      "sha256": "019143085a232d6343d3225c06551485bfb8fb99a59d1969a4924c946f845f17"
+    },
+    {
+      "file": "original-table-3.png",
+      "page": 7,
+      "bbox": [
+        318,
+        55,
+        558,
+        144
+      ],
+      "label": "Table 3",
+      "description": "Ablation study on MSRCv1 dataset (AGLF w/o CSL, w/o TS, full, at ω=0.3/0.5/0.7)",
+      "width": 720,
+      "height": 267,
+      "sha256": "c877fd7197337fcdba123c606f0fee8607e91f4426b200134e91d0c8d464290d"
+    }
+  ]
+}

@@ -1,0 +1,73 @@
+{
+  "source_pdf_sha256": "8787524118ef01f1e57107a5f0e0de4c9ac6d12806d350456e1e22857de26e07",
+  "assets": [
+    {
+      "file": "table1.png",
+      "page": 6,
+      "bbox": [
+        108,
+        363,
+        505,
+        479
+      ],
+      "label": "Table 1: General Statistics of Datasets",
+      "size": [
+        1191,
+        348
+      ],
+      "ink_ratio": 0.0819,
+      "sha256": "cc96ea18aa7800192cd5a7a2d952cd9ca0e2ab3613d80c60ed29016dad4e3b95"
+    },
+    {
+      "file": "table2.png",
+      "page": 7,
+      "bbox": [
+        108,
+        78,
+        505,
+        392
+      ],
+      "label": "Table 2: Clustering Results on Datasets",
+      "size": [
+        1191,
+        942
+      ],
+      "ink_ratio": 0.1434,
+      "sha256": "631d0fae09a1b8533864fa1ed2ee0207ff99b0160636c313c543c2562789cd30"
+    },
+    {
+      "file": "table3.png",
+      "page": 8,
+      "bbox": [
+        108,
+        309,
+        505,
+        623
+      ],
+      "label": "Table 3: Clustering Results on Datasets",
+      "size": [
+        1191,
+        942
+      ],
+      "ink_ratio": 0.129,
+      "sha256": "39cfd27a98e9367dc1241b41bb3564839d9170642d684d596bdb05bb8bf58e74"
+    },
+    {
+      "file": "table4.png",
+      "page": 9,
+      "bbox": [
+        108,
+        78,
+        505,
+        180
+      ],
+      "label": "Table 4: Hypergraph Ablation Results",
+      "size": [
+        1191,
+        306
+      ],
+      "ink_ratio": 0.1392,
+      "sha256": "9ca5548f24762ede8253be77677721d3e1e3b2bb4e82eca0a9732aa45458ee41"
+    }
+  ]
+}

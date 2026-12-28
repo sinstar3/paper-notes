@@ -1,0 +1,17 @@
+[
+  {
+    "seed": 0,
+    "missing_view_entries": 0.49047619047619045,
+    "incomplete_samples": 0.9666666666666667
+  },
+  {
+    "seed": 1,
+    "missing_view_entries": 0.4961904761904762,
+    "incomplete_samples": 0.9904761904761905
+  },
+  {
+    "seed": 2,
+    "missing_view_entries": 0.5028571428571429,
+    "incomplete_samples": 0.9714285714285714
+  }
+]

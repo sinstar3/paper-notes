@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>一种基于学习干净低秩表示张量的新型非凸多视图子空间聚类方法</title>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="katex/katex.min.css">
+<style>
+.content{min-width:0;overflow-wrap:anywhere}
+.content img{max-width:100%;height:auto}
+.content .table-scroll{max-width:100%;overflow-x:auto}
+.content .katex-display{max-width:100%;overflow-x:auto;overflow-y:hidden;padding-bottom:.25em}
+.content h2{scroll-margin-top:54px}
+</style>
+<script defer src="katex/katex.min.js"></script>
+<script defer src="katex/contrib/auto-render.min.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  renderMathInElement(document.querySelector('main'), {
+    delimiters: [{left:'$$',right:'$$',display:true},{left:'\\(',right:'\\)',display:false}],
+    throwOnError: false
+  });
+  const button = document.getElementById('navtoggle');
+  const sidebar = document.getElementById('sidebar');
+  function setOpen(open) {
+    sidebar.classList.toggle('open',open);
+    button.setAttribute('aria-expanded',String(open));
+  }
+  button.addEventListener('click',()=>setOpen(!sidebar.classList.contains('open')));
+  sidebar.querySelectorAll('a').forEach(link=>link.addEventListener('click',()=>setOpen(false)));
+  document.addEventListener('keydown',event=>{if(event.key==='Escape')setOpen(false)});
+});
+</script>
+</head>
+<body>
+<button id="navtoggle" aria-controls="sidebar" aria-expanded="false">☰ 目录</button>
+<nav id="sidebar" aria-label="文章目录"><div class="brand">论文阅读笔记</div><ul><li><a href="#一-主要研究内容">一、主要研究内容</a></li><li><a href="#二-主要贡献">二、主要贡献</a></li><li><a href="#三-主要动机">三、主要动机</a></li><li><a href="#四-具体算法">四、具体算法</a></li><li><a href="#五-实验与结果分析">五、实验与结果分析</a></li><li><a href="#六-总结">六、总结</a></li><li><a href="#来源">来源</a></li></ul></nav>
+<main class="content"><h1>一种基于学习干净低秩表示张量的新型非凸多视图子空间聚类方法</h1>
+<h2 id="一-主要研究内容">一、主要研究内容</h2>
+<p>这篇论文解决<strong>张量式多视图子空间聚类（MSC）中表示张量被噪声污染、亲和矩阵不够干净</strong>的问题。多视图数据把同一个样本写成多个视图，每个视图都来自若干低维子空间的并集；张量自表示类方法把各视图的表示系数堆叠成三阶张量，再用张量核范数（TNN）近似张量多秩以强制跨视图一致性[18]。论文指出这条路线有三处具体困难。</p>
+<p>其一，<strong>TNN 是张量多秩的凸松弛，对噪声鲁棒性弱</strong>。观测中的噪声与离群值会进入表示张量，降秩后的表示不再是“干净”的低秩结构，直接由它构造的亲和矩阵因此被污染[18]。其二，<strong>表示误差与样本维误差没有被分离</strong>。TRPCA 把观测张量分解为低秩部分加稀疏误差[20,26]，但把它照搬到 MSC 时，模型既要处理特征重构误差，又要处理表示系数自身的误差，这两种误差在已有模型里混在一起。其三，<strong>低秩约束只刻画全局结构</strong>。子空间聚类的数据常位于非线性流形，单纯的低秩/核范数约束难以保留局部几何；已有工作用超图拉普拉斯刻画高阶关系[22,33]，但与非凸低秩、干净表示的组合仍未解决。</p>
+<p>论文提出 <strong>NMSC-CLRT（Nonconvex Multi-view Subspace Clustering via Learning a Clean Low-rank Representation Tensor）</strong>。整体链条是：先在各视图上用自表示模型 \(X^{(v)}=X^{(v)}Z^{(v)}+E_x^{(v)}\) 分离样本维稀疏误差，再对每个视图的表示系数做 \(Z^{(v)}=S^{(v)}+E_z^{(v)}\) 分离表示误差，把所有 \(S^{(v)}\) 堆叠成表示张量 \(\mathcal S\)；对 \(\mathcal S\) 施加新的非凸张量多秩正则 \(\|\mathcal S\|_\theta\)，同时用高阶（超图）流形正则约束各视图的 \(S^{(v)}\)，最后用“干净”的 \(\mathcal S\) 构造统一亲和矩阵并做谱聚类[48]。非凸函数取 \(\Psi_\theta(x)=x+\theta e^{-x/\theta}-\theta\)，论文证明它连续、凹、非减，且当 \(\theta\to0\) 时相应伪范数收敛到张量多秩，因而比 TNN 更紧凑地逼近秩函数。求解用 ADMM 把五个变量子问题交替更新，其中表示张量 \(G\) 的子问题在傅里叶域用 Moreau–Yosida 邻近算子与差凸（DC）线性化求解。</p>
+<h2 id="二-主要贡献">二、主要贡献</h2>
+<ol>
+<li>
+<p><strong>干净低秩表示张量的联合建模。</strong> 在自表示约束上再拆一层 \(Z^{(v)}=S^{(v)}+E_z^{(v)}\)，并用 \(\ell_{2,1}\) 范数分别约束特征重构误差 \(E_x\) 与表示误差 \(E_z\)。这样 \(\mathcal S\) 是被双重“清洗”后的表示张量，后续亲和矩阵直接由它构造，而不是由含噪的 \(Z\) 构造[13,19]。</p>
+</li>
+<li>
+<p><strong>新的非凸张量多秩伪范数。</strong> 用 \(\Psi_\theta(x)=x+\theta e^{-x/\theta}-\theta\) 替代 TNN 中逐奇异值的线性惩罚，定义 \(\|\mathcal X\|_\theta=\frac{1}{N_3}\sum_{n_3}\sum_{i}\Psi_\theta(\sigma_i(\hat{\mathcal X}_{n_3}))\)。论文给出三项性质：\(\theta\to0\) 时退化为张量多秩 \(\frac{1}{N_3}\sum_{n_3}\operatorname{rank}(\hat{\mathcal X}_{n_3})\)；对正交变换不变；非负且仅在 \(\mathcal X=0\) 时为零。图 1 用曲线对比说明它比 TNN、MCP、LogDet 等代理更贴近秩函数。</p>
+</li>
+<li>
+<p><strong>高阶流形正则与干净亲和矩阵。</strong> 对各视图引入超图拉普拉斯 \(L_h^{(v)}=D_v-HWH^T\)（原文式(7)的 \(D_e^{-1}\) 归一化形式见下），用 \(\sum_v\operatorname{tr}\big(S^{(v)}L_h^{(v)}(S^{(v)})^T\big)\) 保留局部几何；迭代结束后按 \(\hat S=\frac1V\sum_v\big(|(S^{(v)})^T|+|S^{(v)}|\big)\) 融合各视图，再做谱聚类[33,48]。全局低秩与局部流形由此同时进入同一个目标。</p>
+</li>
+<li>
+<p><strong>可分解的 ADMM 求解与收敛保证。</strong> 引入辅助变量 \(G=\mathcal S\) 后，五个子问题（\(Z\)、\(S\)、\(E_z\)、\(G\)、\(E_x\)）各有更新式，其中 \(Z\)、\(S\)、\(E_z\)、\(E_x\) 都有闭式解，\(G\) 在傅里叶域逐切片求解。论文用三个引理证明迭代序列有界，并证明任意聚点都是增广拉格朗日函数的稳定 KKT 点。实验在八个基准数据集上比较八种方法，并用表 10 的消融逐项检验“非凸”“清洗”“流形”三块的贡献。</p>
+</li>
+</ol>
+<h2 id="三-主要动机">三、主要动机</h2>
+<ol>
+<li>
+<p><strong>凸代理对奇异值的过度惩罚。</strong> TNN 对所有正面切片的核范数求和、对每个奇异值施加线性惩罚，论文指出这可能使某些奇异值受到过度惩罚[23–27]。与“同等对待每个奇异值”不同，作者改用凹的非减函数 \(\Psi_\theta\) 调控奇异值：其导数 \(\Psi_\theta&#x27;(x)=1-e^{-x/\theta}\) 随 \(x\) 增大趋于饱和，缓解线性惩罚的过度压制；\(\theta\to0\) 时精确退化为秩。图 1 的曲线对比显示它比 TNN、MCP、LogDet 等代理更紧凑地逼近秩函数，这是从“凸松弛的固有偏差”到“非紧凑代理”的直接设计链[18,19]。</p>
+</li>
+<li>
+<p><strong>误差来源不同，应分开处理。</strong> 样本维的重构误差 \(E_x\) 来自原始特征 \(X^{(v)}\) 被污染，表示维的误差 \(E_z\) 来自用干净低秩结构近似 \(Z^{(v)}\) 时的残差。若只做一个误差项，低秩部分会同时吸收两种误差，导致 \(\mathcal S\) 不干净。论文因此在自表示与低秩约束之间插入 \(Z^{(v)}=S^{(v)}+E_z^{(v)}\)，使低秩正则只作用于 \(S^{(v)}\)，两类误差各由其 \(\ell_{2,1}\) 项约束[20]。</p>
+</li>
+<li>
+<p><strong>低秩只给全局，流形补局部。</strong> 子空间结构在数据空间中往往是非线性的，仅有张量多秩约束会忽略样本之间的局部邻接关系。超图能把一个样本同时连接到多个邻居构成的高阶关系，其拉普拉斯 \(L_h\) 可作为 penalty 加入目标，从而在学习表示的同时保留数据的局部几何；这也是 NMSC-CLRT 与只做低秩的 t-SVD、只做干净表示矩阵的 CAMR 的区别[22,33]。</p>
+</li>
+<li>
+<p><strong>非凸方法已有的收益与代价。</strong> LogDet、NMSC-MCP 等非凸 MSC 方法已被证明优于凸的 t-SVD[4,19]，但 NMSC-MCP 的每轮复杂度约 \(O(VN^3)\)，在大数据集上代价高。NMSC-CLRT 希望同时获得非凸正则的表示收益与约 \(O(VN^2\log N)\) 的每轮开销，这一权衡由图 2 的 CPU 时间与主结果表共同检验。</p>
+</li>
+</ol>
+<h2 id="四-具体算法">四、具体算法</h2>
+<p><strong>输入</strong>：\(V\) 个视图的特征矩阵 \(\{X^{(v)}\in\mathbb R^{N\times d_v}\}_{v=1}^V\)，簇数 \(K\)，参数 \(\lambda_1,\lambda_2,\tau,\theta\)，最大迭代次数或收敛阈值 \(\varepsilon\)。
+<strong>输出</strong>：\(N\) 个样本的簇标签。</p>
+<h3 id="1-模型">1 模型</h3>
+<h4 id="1-1-核心符号">1.1 核心符号</h4>
+<div class="table-scroll"><table>
+<thead>
+<tr>
+<th>符号</th>
+<th>含义与维度</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>\(N,V,K\)</td>
+<td>样本数、视图数、簇数</td>
+</tr>
+<tr>
+<td>\(X^{(v)}\in\mathbb R^{N\times d_v}\)</td>
+<td>第 \(v\) 个视图的特征，行为样本</td>
+</tr>
+<tr>
+<td>\(Z^{(v)}\in\mathbb R^{N\times N}\)</td>
+<td>第 \(v\) 个视图的自表示系数</td>
+</tr>
+<tr>
+<td>\(S^{(v)},E_z^{(v)}\in\mathbb R^{N\times N}\)</td>
+<td>干净表示与表示误差，\(Z^{(v)}=S^{(v)}+E_z^{(v)}\)</td>
+</tr>
+<tr>
+<td>\(E_x^{(v)}\in\mathbb R^{N\times d_v}\)</td>
+<td>特征重构误差，\(X^{(v)}=X^{(v)}Z^{(v)}+E_x^{(v)}\)</td>
+</tr>
+<tr>
+<td>\(\mathcal S\in\mathbb R^{N\times N\times V}\)</td>
+<td>由 \(\{S^{(v)}\}\) 沿第三维堆叠的表示张量，\(\mathcal S=\Phi(\{S^{(v)}\})\)</td>
+</tr>
+<tr>
+<td>\(\hat{\mathcal S}_{n_3}\)</td>
+<td>\(\mathcal S\) 沿第三维做 FFT 后第 \(n_3\) 个切片</td>
+</tr>
+<tr>
+<td>\(\sigma_i(\cdot)\)</td>
+<td>矩阵第 \(i\) 个奇异值；\(\tilde n=\min(N_1,N_2)\)</td>
+</tr>
+<tr>
+<td>\(H,W,D_v,D_e\)</td>
+<td>超图关联矩阵、超边权对角阵、顶点度对角阵、超边度对角阵</td>
+</tr>
+</tbody>
+</table></div>
+<h4 id="1-2-非凸张量多秩伪范数">1.2 非凸张量多秩伪范数</h4>
+<p>先定义标量函数（原文式(10)）：</p>
+<p>$$
+\Psi_\theta(x)=x+\theta e^{-x/\theta}-\theta,\qquad \theta&gt;0,\ x\ge 0.
+\tag{10}
+$$</p>
+<p>\(\Psi_\theta\) 在 \([0,\infty)\) 上连续、凹、非减，且 \(\Psi_\theta(0)=0\)、\(\Psi_\theta&#x27;(x)=1-e^{-x/\theta}\ge0\)、\(\Psi_\theta&#x27;&#x27;(x)=-\tfrac1\theta e^{-x/\theta}\le0\)。图 1 把它与 TNN 的线性惩罚、MCP、LogDet 等代理画在一起：\(\theta\) 越小，\(\Psi_\theta\) 越接近“非零即计数”的秩函数。</p>
+<p>把它作用到张量每个正面切片的奇异值上，得到（原文式(11)）：</p>
+<p>$$
+\|\mathcal X\|_\theta=\frac1{N_3}\sum_{n_3=1}^{N_3}\sum_{i=1}^{\tilde n}\Psi_\theta\!\big(\sigma_i(\hat{\mathcal X}_{n_3})\big),
+\qquad \tilde n=\min(N_1,N_2).
+\tag{11}
+$$</p>
+<p>论文给出的三条性质是：\(\lim_{\theta\to0}\|\mathcal X\|_\theta=\frac1{N_3}\sum_{n_3}\operatorname{rank}(\hat{\mathcal X}_{n_3})\)（张量多秩[18]）；对任意正交变换 \(U,V\) 有 \(\|U\mathcal X V\|_\theta=\|\mathcal X\|_\theta\)；\(\|\mathcal X\|_\theta\ge0\) 且等号仅当 \(\mathcal X=0\)。</p>
+<h4 id="1-3-完整目标">1.3 完整目标</h4>
+<p>高阶流形项用超图拉普拉斯构造。关联矩阵 \(H\in\mathbb R^{N\times M}\)（\(M\) 为超边数）取 \(h(v_i,e_j)=1\) 当且仅当顶点 \(v_i\) 属于超边 \(e_j\)，顶点度 \(d(v_i)=\sum_j w(e_j)h(v_i,e_j)\)，超边度 \(d(e_j)=\sum_i h(v_i,e_j)\)（原文式(4)–(6)），于是</p>
+<p>$$
+L_h=D_v-HWD_e^{-1}H^T .
+\tag{7}
+$$</p>
+<p>NMSC-CLRT 的完整目标为（原文式(13)）：</p>
+<p>$$
+\begin{aligned}
+\min_{Z,S,E_x,E_z}\ &amp;\lambda_1\|E_x\|_{2,1}+\|\mathcal S\|_\theta+\lambda_2\|E_z\|_{2,1}
++\tau\sum_{v=1}^V\operatorname{tr}\!\big(S^{(v)}L_h^{(v)}(S^{(v)})^T\big)\\
+\text{s.t.}\ &amp; X^{(v)}=X^{(v)}Z^{(v)}+E_x^{(v)},\quad
+Z^{(v)}=S^{(v)}+E_z^{(v)},\quad
+\mathcal S=\Phi(\{S^{(v)}\}).
+\end{aligned}
+\tag{13}
+$$</p>
+<p>其中 \(E_x,E_z\) 分别是把各视图 \(E_x^{(v)},E_z^{(v)}\) 沿行拼成的矩阵。第一项约束特征重构误差的稀疏性，第二项迫使干净表示张量低秩，第三项迫使表示误差稀疏，第四项保留每个视图的局部几何。</p>
+<h3 id="2-求解步骤">2 求解步骤</h3>
+<h4 id="2-1-变量拆分与增广拉格朗日">2.1 变量拆分与增广拉格朗日</h4>
+<p>由于 \(\|\mathcal S\|_\theta\) 非凸且耦合各视图，算法引入辅助变量 \(G=\mathcal S\)，把目标写成含三组等式约束的形式，并用乘子 \(Y\)（对应 \(X=XZ+E_x\)）、\(Q\)（对应 \(Z=S+E_z\)）、\(H_m\)（对应 \(S=G\)）构造增广拉格朗日（原文式(14)）：</p>
+<p>$$
+\begin{aligned}
+\mathcal L={}&amp;\lambda_1\|E_x\|_{2,1}+\|G\|_\theta+\lambda_2\|E_z\|_{2,1}
++\tau\sum_v\operatorname{tr}(S^{(v)}L_h^{(v)}(S^{(v)})^T)\\
+&amp;+\big\langle Y,\ X-XZ-E_x\big\rangle+\big\langle Q,\ Z-S-E_z\big\rangle
++\big\langle H_m,\ S-G\big\rangle\\
+&amp;+\frac{\rho}{2}\Big(\|X-XZ-E_x\|_F^2+\|Z-S-E_z\|_F^2+\|S-G\|_F^2\Big).
+\end{aligned}
+\tag{14}
+$$</p>
+<p>\(\rho&gt;0\) 为惩罚参数。三组残差分别衡量自表示重构、\(Z\) 的清洗分解、\(G\) 与 \(S\) 的一致性；算法在每轮依次更新 \(Z,S,E_z,G,E_x\)，再更新乘子与 \(\rho\)。这种拆分让前四个子问题相互解耦并多数可闭式求解。</p>
+<h4 id="2-2-各子问题的闭式更新">2.2 各子问题的闭式更新</h4>
+<p><strong>（1）\(Z\) 子问题。</strong> 固定其余变量，对 \(Z^{(v)}\) 求导并令零，得（原文式(16)）：</p>
+<p>$$
+Z^{(v)}=(A^k)^{-1}B^k,\quad
+A=(X^{(v)})^TX^{(v)}+I,\quad
+B=(X^{(v)})^T\big(X^{(v)}-E_x^k+Y^k/\rho+S^k+E_z^k-Q^k/\rho\big).
+\tag{16}
+$$</p>
+<p>\(A\in\mathbb R^{N\times N}\) 与视图无关地加上 \(I\) 保证可逆，每个视图各解一个 \(N\) 阶线性系统；\(Z^{(v)}\) 的维度为 \(N\times N\)。</p>
+<p><strong>（2）\(S\) 子问题。</strong> 目标含二次项与流形项，对 \(S^{(v)}\) 求导得（原文式(19)）：</p>
+<p>$$
+S^{(v)}=C^k(D^k)^{-1},\quad
+D=2\tau L_h^{(v)}+2\rho I,\quad
+C=\rho\big(Z^{(v)}-E_z^{(v)}+G^{(v)}+Q^{(v)}-H_m^{(v)}\big).
+\tag{19}
+$$</p>
+<p>\(D\in\mathbb R^{N\times N}\) 由流形拉普拉斯与 \(\rho I\) 组成，\(\tau\) 越大局部几何约束越强；这里得到的是闭式解。</p>
+<p><strong>（3）\(E_z\) 子问题。</strong> 只有 \(\ell_{2,1}\) 项与二次项耦合，按行做软阈值（原文式(21)）：</p>
+<p>$$
+E_z^{(v)}=\mathcal S_{\lambda_2/\rho}\big(Z^{(v)}-S^{(v)}+Q^{(v)}/\rho\big),
+\qquad \mathcal S_t(a)=\max\big(1-t/\|a\|_2,\,0\big)a .
+\tag{21}
+$$</p>
+<p>阈值为 \(\lambda_2/\rho\)，按行（样本）收缩，保持行稀疏。</p>
+<p><strong>（4）\(G\) 子问题。</strong> 这是非凸部分。目标为 \(\min_G\|G\|_\theta+\frac{\rho}{2}\|S-G+H_m/\rho\|_F^2\)。对张量沿第三维做 FFT，问题逐个正面切片解耦；对 \(\Psi_\theta\) 用 Moreau–Yosida 邻近算子并作 DC 线性化（原文式(22)–(26)），内层对第 \((i,i)\) 个傅里叶域矩阵元素迭代：</p>
+<p>$$
+\sigma^{k,l+1}=\max\!\Big(\hat\Lambda(i,i)-\frac{\nabla\Psi_\theta(\sigma^{k,l})}{\rho^k},\ 0\Big),
+\tag{26}
+$$</p>
+<p>其中 \(\hat\Lambda\) 是待近似的切片矩阵，\(\nabla\Psi_\theta(\sigma)=1-e^{-\sigma/\theta}\)。该内层循环把凹惩罚的一阶展开留在近似的收敛侧，避免直接最小化凹函数；外层再更新 \(G\)。这是五个子问题中唯一需要内层迭代的一个。</p>
+<p><strong>（5）\(E_x\) 子问题。</strong> 与 \(E_z\) 同构，按行软阈值（原文式(28)）：</p>
+<p>$$
+E_x^{(v)}=\mathcal S_{\lambda_1/\rho}\big(X^{(v)}-X^{(v)}Z^{(v)}+Y^{(v)}/\rho\big).
+\tag{28}
+$$</p>
+<p><strong>（6）乘子与步长。</strong> 三组乘子按残差做梯度上升更新，惩罚参数按比例放大（原文式(29)）：</p>
+<p>$$
+Y\!\leftarrow\! Y+\rho\,(X-XZ-E_x),\quad
+Q\!\leftarrow\! Q+\rho\,(Z-S-E_z),\quad
+H_m\!\leftarrow\! H_m+\rho\,(S-G),\quad
+\rho\!\leftarrow\!\beta\rho,\ \beta=1.7 .
+\tag{29}
+$$</p>
+<h4 id="2-3-初始化-停止与输出">2.3 初始化、停止与输出</h4>
+<p>初始化取 \(\rho=10^{-3}\)、\(\beta=1.7\)、\(\varepsilon=10^{-7}\)；超图由 \(|S^{(v)}|+|S^{(v)}|^T\) 上的 8 近邻加高斯核权重构造，每轮用当前 \(S^{(v)}\) 更新。停止判据为三组等式约束残差的最大值不超过 \(\varepsilon\)（算法 1）。收敛后按</p>
+<p>$$
+\hat S=\frac1V\sum_{v=1}^V\big(|(S^{(v)})^T|+|S^{(v)}|\big)
+$$</p>
+<p>融合各视图得到统一亲和矩阵，再做谱聚类[48]输出标签。复杂度：每轮主要开销来自傅里叶域切片 SVD（\(O(VN^2\log N)\)）、\(N\times N\) 线性系统（\(O(VN^3)\) 最坏情形，论文按结构优化后给出总式）与矩阵乘法，论文给出的每轮总式约为 \(O(3kVN^2\log N+kN^2V^2+kVN(d+N))\)（\(k\) 为外层迭代数），结论中概述为约 \(O(VN^2\log N)\)；NMSC-MCP 约 \(O(VN^3)\)。理论方面，引理 1–3 证明 \(\{Z^k,S^k,E_z^k,G^k,E_x^k\}\) 与乘子序列有界，定理 1 证明任意聚点都是增广拉格朗日(14)的稳定 KKT 点。</p>
+<h2 id="五-实验与结果分析">五、实验与结果分析</h2>
+<p>实验在 Matlab R2021a、Intel Xeon Gold 6250、128 GB RAM 上完成。对比八种方法：LRR[6]（单视图低秩表示）、LMSC[47]（潜在多视图表示）、CAMR[29]（干净亲和矩阵）、t-SVD[18]（张量多秩卷积）、WTNNM[28]（加权 TNN）、LogDet[4]（非凸对数行列式）、HLR-M²VS[22]（超拉普拉斯 + TNN）、NMSC-MCP[19]（非凸 MCP）。每种方法独立运行 10 次，报告均值±标准差，六项指标为 NMI、ACC、AR、F-score、Precision、Recall（AR 在原文记作 Adjusted Rank Index），最优值加粗。</p>
+<p><strong>数据集与配置（原文表 1）</strong> 如下，表中给出样本数、簇数和各视图特征维度。</p>
+<p><a href="assets/nmscclrt/original-table-1.png"><img src="assets/nmscclrt/original-table-1.png" alt="表 1 · 八个聚类数据集的样本数、簇数与各视图维度" /></a></p>
+<p><em>表 1 · 八个聚类数据集的描述（\(d\) 表示维度）。</em></p>
+<p>八个数据集覆盖人脸（Extended YaleB、ORL）、物体（ALOI、Caltech-101）、场景（MITIndoor-67）、文本（WebKB）、植物（100leaves）与手写数字（Hdigit），视图数从 2 到 4，样本数从 400 到 10800。NMSC-CLRT 在八个数据集上采用各自调好的参数（\(\theta\in\{1,5,20\}\)，\(\lambda_1,\lambda_2\in\{0.001,\ldots,1\}\)，\(\tau\in\{0.01,\ldots,100\}\)），具体取值写在各结果表标题中。</p>
+<p><strong>主结果（表 2–9）</strong> 先在两个小规模数据集上检验“完美聚类”。在 Extended YaleB（表 2，\(\lambda_1=0.01,\tau=0.5,\lambda_2=0.001\)）与 ORL（表 3，\(\lambda_1=0.01,\tau=0.2,\lambda_2=0.005\)）上，NMSC-CLRT 的六项指标全部为 \(1.0000\pm0.0000\)；同时 NMSC-MCP 在这两个数据集上也达到六项全 \(1.0000\)（两行均加粗），因此这里是<strong>并列最优</strong>而非本文方法独占。</p>
+<p><a href="assets/nmscclrt/original-table-2.png"><img src="assets/nmscclrt/original-table-2.png" alt="表 2 · Extended YaleB 上的聚类结果" /></a></p>
+<p><em>表 2 · Extended YaleB 上的聚类结果（\(\lambda_1=0.01,\tau=0.5,\lambda_2=0.001\)）。列顺序为 ACC、AR、NMI、F-score、Precision、Recall。</em></p>
+<p><a href="assets/nmscclrt/original-table-3.png"><img src="assets/nmscclrt/original-table-3.png" alt="表 3 · ORL 上的聚类结果" /></a></p>
+<p><em>表 3 · ORL 上的聚类结果（\(\lambda_1=0.01,\tau=0.2,\lambda_2=0.005\)）。</em></p>
+<p>在其余六个数据集上，NMSC-CLRT 在 ACC 列取得的表内最优值（均值）为：ALOI 0.8063（表 4）、100leaves 0.9491（表 5）、Hdigit 0.9998（表 6）、MITIndoor-67 0.9726（表 7）、WebKB 0.9981（表 8）、Caltech-101 0.7234（表 9）。这些是“在本文比较的九种方法、各自调参口径下”的结果，并非脱离设置的普遍排序。原文概括称在 100leaves、Hdigit、WebKB、MITIndoor-67 上“多数指标超过 95%”：按表内数值，Hdigit 六项均高于 0.999，MIT-67 六项落在 0.9624–0.9900，WebKB 六项在 0.9769–0.9987，而 100leaves 的 Precision 为 0.9189，故“多数”一词需按具体指标理解。</p>
+<p><a href="assets/nmscclrt/original-table-4.png"><img src="assets/nmscclrt/original-table-4.png" alt="表 4 · ALOI 上的聚类结果" /></a></p>
+<p><em>表 4 · ALOI 上的聚类结果（\(\lambda_1=0.001,\tau=100,\lambda_2=0.001\)）。</em></p>
+<p><a href="assets/nmscclrt/original-table-5.png"><img src="assets/nmscclrt/original-table-5.png" alt="表 5 · 100leaves 上的聚类结果" /></a></p>
+<p><em>表 5 · 100leaves 上的聚类结果（\(\lambda_1=0.05,\tau=0.45,\lambda_2=0.01\)）。</em></p>
+<p><a href="assets/nmscclrt/original-table-6.png"><img src="assets/nmscclrt/original-table-6.png" alt="表 6 · Hdigit 上的聚类结果" /></a></p>
+<p><em>表 6 · Hdigit 上的聚类结果（\(\lambda_1=0.001,\tau=0.01,\lambda_2=0.001\)）。</em></p>
+<p><a href="assets/nmscclrt/original-table-7.png"><img src="assets/nmscclrt/original-table-7.png" alt="表 7 · MITIndoor-67 上的聚类结果" /></a></p>
+<p><em>表 7 · MITIndoor-67 上的聚类结果（\(\lambda_1=0.005,\tau=0.01,\lambda_2=0.001\)）。</em></p>
+<p><a href="assets/nmscclrt/original-table-8.png"><img src="assets/nmscclrt/original-table-8.png" alt="表 8 · WebKB 上的聚类结果" /></a></p>
+<p><em>表 8 · WebKB 上的聚类结果（\(\lambda_1=0.003,\tau=0.75,\lambda_2=0.01\)）。</em></p>
+<p><a href="assets/nmscclrt/original-table-9.png"><img src="assets/nmscclrt/original-table-9.png" alt="表 9 · Caltech-101 上的聚类结果" /></a></p>
+<p><em>表 9 · Caltech-101 上的聚类结果（\(\lambda_1=0.001,\tau=0.01,\lambda_2=0.001\)）。</em></p>
+<p>按原文第 5 节的横向比较：MSC 方法整体优于单视图 LRR；基于张量自表示的 MSC（t-SVD、HLR-M²VS、WTNNM、LogDet、NMSC-MCP、NMSC-CLRT）整体优于潜在表示法 LMSC；非凸 MSC（LogDet、NMSC-MCP、NMSC-CLRT）优于凸的 t-SVD。NMSC-CLRT 相对 NMSC-MCP、CAMR 的收益，作者归因于 TRPCA 式误差分离、非凸张量多秩与高阶流形正则的共同作用；相对只学干净表示<strong>矩阵</strong>的 CAMR，本文学的是干净表示<strong>张量</strong>并显式加入流形约束。</p>
+<p><strong>效率与可视化。</strong> 图 2 比较各张量自表示方法的 CPU 时间：t-SVD、WTNNM、LogDet、HLR-M²VS 与 NMSC-CLRT 每轮约 \(O(VN^2\log N)\)，NMSC-MCP 约 \(O(VN^3)\)，因此 NMSC-MCP 在大数据集上时间成本显著更高，尽管其聚类结果为次优。图 3（Hdigit）与图 4（WebKB）画出学到的亲和矩阵，NMSC-CLRT 的块对角结构更清晰，对应更干净的簇划分。图 5 的敏感性分析显示 \(\lambda_1,\lambda_2,\tau\) 取适中值时表现较优，调参区间为 \(\lambda_1\in[0.005:0.005:0.1]\)、\(\lambda_2\in[0.005:0.005:0.1]\)、\(\tau\in[0.05:0.05:1]\)。图 6 的收敛曲线显示残差约在 10 次迭代趋于稳定、约 20 次迭代收敛。</p>
+<p><strong>消融（表 10）。</strong> 表 10 在八个数据集上比较五种正则组合：MSC-TNN（仅 TNN）、NMSC（非凸多秩）、MSC-TNN\(_{\text{clear}}\)（TRPCA+核范数）、NMSC\(_{\text{clear}}\)（TRPCA+非凸）、完整 NMSC-CLRT（再加流形正则），指标为 NMI/ACC/AR/F-score。趋势是非凸优于 TNN、清洗优于未清洗、完整模型整体最优。以 ACC 行为例，NMSC-CLRT 在 YaleB、ORL 为 1，WebKB 0.9981、100leaves 0.9491、Hdigit 0.9998、ALOI 0.8063、MIT-67 0.9726、Caltech 0.7234；这些数值与主结果表 2–9 的 ACC 逐项一致，构成交叉验证。需要说明的是，Hdigit 的 NMI（0.9997）与 F-score（0.9998）在表 10 中未被加粗，NMSC\(_{\text{clear}}\) 在同列同为 0.9993/0.9996 级别，故“几乎所有数据集与指标最优”应按表中加粗范围理解。</p>
+<p><a href="assets/nmscclrt/original-table-10.png"><img src="assets/nmscclrt/original-table-10.png" alt="表 10 · 不同正则化组合的性能比较" /></a></p>
+<p><em>表 10 · 不同正则化的性能比较（NMI/ACC/AR/F-score × 八个数据集）。</em></p>
+<h2 id="六-总结">六、总结</h2>
+<ol>
+<li><strong>干净表示来自双重误差分离。</strong> 模型把特征重构误差 \(E_x\) 与表示误差 \(E_z\) 分别用 \(\ell_{2,1}\) 约束，低秩正则只作用于 \(S^{(v)}\)，因此由 \(\mathcal S\) 构造的亲和矩阵比直接由 \(Z\) 构造的更干净；表 10 的 \(\text{clear}\) 变体对照支持这一环节。</li>
+<li><strong>非凸代理改善秩逼近且保持可解。</strong> \(\Psi_\theta\) 在 \(\theta\to0\) 退化为张量多秩，比 TNN 更紧凑；它在 ADMM 中通过 Moreau–Yosida 邻近算子与 DC 线性化逐切片求解，只有 \(G\) 子问题需要内层迭代。表 10 中 NMSC 优于 MSC-TNN 支持非凸环节。</li>
+<li><strong>全局低秩与局部流形互补。</strong> 超图拉普拉斯项保留各视图局部几何，与张量多秩共同作用；表 10 中完整 NMSC-CLRT 相对 NMSC\(_{\text{clear}}\) 的提升对应流形正则这一环节，图 3/4 的块对角亲和矩阵为其提供可视化证据。</li>
+<li><strong>性能陈述限定在本文设置内。</strong> 在所比较的九种方法与八个数据集上，NMSC-CLRT 在多数数据集取得最高 ACC 或并列最高（YaleB、ORL 与 NMSC-MCP 同为 1.0000）；效率上每轮约 \(O(VN^2\log N)\)，低于 NMSC-MCP 的 \(O(VN^3)\)。作者指出方法仅在完整多视图数据上验证，对不完整多视图数据不保证优越，未来工作包括扩展到不完整数据与用张量随机分解加速。</li>
+</ol>
+<h2 id="来源">来源</h2>
+<ul>
+<li>Xiaoqing Zhang, Xiaofeng Guo, Jianyu Pan. 2024. <em>A new nonconvex multi-view subspace clustering via learning a clean low-rank representation tensor</em>. Inverse Problems, 40(12):125007. <a href="https://doi.org/10.1088/1361-6420/ad847a">DOI: 10.1088/1361-6420/ad847a</a>.</li>
+</ul>
+
+</main>
+</body>
+</html>

@@ -1,0 +1,2111 @@
+
+========== PAGE 1 ==========
+Implicit Neural Representations with Periodic
+Activation Functions
+VincentSitzmann∗ JulienN.P.Martel∗ AlexanderW.Bergman
+sitzmann@cs.stanford.edu jnmartel@stanford.edu awb@stanford.edu
+DavidB.Lindell GordonWetzstein
+lindell@stanford.edu gordon.wetzstein@stanford.edu
+StanfordUniversity
+vsitzmann.github.io/siren/
+Abstract
+Implicitlydefined,continuous,differentiablesignalrepresentationsparameterized
+byneuralnetworkshaveemergedasapowerfulparadigm,offeringmanypossible
+benefitsoverconventionalrepresentations. However,currentnetworkarchitectures
+for such implicit neural representations are incapable of modeling signals with
+finedetail,andfailtorepresentasignal’sspatialandtemporalderivatives,despite
+thefactthattheseareessentialtomanyphysicalsignalsdefinedimplicitlyasthe
+solutiontopartialdifferentialequations. Weproposetoleverageperiodicactivation
+functionsforimplicitneuralrepresentationsanddemonstratethatthesenetworks,
+dubbedsinusoidalrepresentationnetworksorSIRENs,areideallysuitedforrepre-
+sentingcomplexnaturalsignalsandtheirderivatives. WeanalyzeSIRENactivation
+statisticstoproposeaprincipledinitializationschemeanddemonstratetherepresen-
+tationofimages,wavefields,video,sound,andtheirderivatives. Further,weshow
+howSIRENscanbeleveragedtosolvechallengingboundaryvalueproblems,such
+asparticularEikonalequations(yieldingsigneddistancefunctions),thePoisson
+equation,andtheHelmholtzandwaveequations. Lastly,wecombineSIRENswith
+hypernetworkstolearnpriorsoverthespaceofSIRENfunctions. Pleaseseethe
+projectwebsiteforavideooverviewoftheproposedmethodandallapplications.
+1 Introduction
+WeareinterestedinaclassoffunctionsΦthatsatisfyequationsoftheform
+F x,Φ, Φ, 2Φ,... =0, Φ:x Φ(x). (1)
+∇ x ∇x (cid:55)→
+Thisimplicitproblemformu(cid:0)lationtakesasinputt(cid:1)hespatialorspatio-temporalcoordinatesx R m
+∈
+and,optionally,derivativesofΦwithrespecttothesecoordinates. Ourgoalisthentolearnaneural
+networkthatparameterizesΦtomapxtosomequantityofinterestwhilesatisfyingtheconstraint
+presentedinEquation(1). Thus,ΦisimplicitlydefinedbytherelationdefinedbyF andwereferto
+neuralnetworksthatparameterizesuchimplicitlydefinedfunctionsasimplicitneuralrepresentations.
+Asweshowinthispaper,asurprisinglywidevarietyofproblemsacrossscientificfieldsfallintothis
+form,suchasmodelingmanydifferenttypesofdiscretesignalsinimage,video,andaudioprocessing
+usingacontinuousanddifferentiablerepresentation,learning3Dshaperepresentationsviasigned
+distancefunctions[1–4],and,moregenerally,solvingboundaryvalueproblems,suchasthePoisson,
+Helmholtz,orwaveequations.
+∗Theseauthorscontributedequallytothiswork.
+Preprint.Underreview.
+0202
+nuJ
+71
+]VC.sc[
+1v16690.6002:viXra
+========== PAGE 2 ==========
+Acontinuousparameterizationoffersseveralbenefitsoveralternatives,suchasdiscretegrid-based
+representations.Forexample,duetothefactthatΦisdefinedonthecontinuousdomainofx,itcanbe
+significantlymorememoryefficientthanadiscreterepresentation,allowingittomodelfinedetailthat
+isnotlimitedbythegridresolutionbutbythecapacityoftheunderlyingnetworkarchitecture. Being
+differentiableimpliesthatgradientsandhigher-orderderivativescanbecomputedanalytically,for
+exampleusingautomaticdifferentiation,whichagainmakesthesemodelsindependentofconventional
+gridresolutions. Finally,withwell-behavedderivatives,implicitneuralrepresentationsmayoffera
+newtoolboxforsolvinginverseproblems,suchasdifferentialequations.
+For these reasons, implicit neural representations have seen significant research interest over the
+lastyear(Sec.2). MostoftheserecentrepresentationsbuildonReLU-basedmultilayerperceptrons
+(MLPs). While promising, these architectures lack the capacity to represent fine details in the
+underlyingsignals,andtheytypicallydonotrepresentthederivativesofatargetsignalwell. This
+is partly due to the fact that ReLU networks are piecewise linear, their second derivative is zero
+everywhere,andtheyarethusincapableofmodelinginformationcontainedinhigher-orderderivatives
+ofnaturalsignals. Whilealternativeactivations,suchastanhorsoftplus,arecapableofrepresenting
+higher-orderderivatives,wedemonstratethattheirderivativesareoftennotwellbehavedandalso
+failtorepresentfinedetails.
+Toaddresstheselimitations,weleverageMLPswithperiodicactivationfunctionsforimplicitneural
+representations. Wedemonstratethatthisapproachisnotonlycapableofrepresentingdetailsinthe
+signalsbetterthanReLU-MLPs,orpositionalencodingstrategiesproposedinconcurrentwork[5],
+butthatthesepropertiesalsouniquelyapplytothederivatives,whichiscriticalformanyapplications
+weexploreinthispaper.
+Tosummarize,thecontributionsofourworkinclude:
+A continuous implicit neural representation using periodic activation functions that fits
+•
+complicatedsignals,suchasnaturalimagesand3Dshapes,andtheirderivativesrobustly.
+Aninitializationschemefortrainingtheserepresentationsandvalidationthatdistributions
+•
+oftheserepresentationscanbelearnedusinghypernetworks.
+Demonstration of applications in: image, video, and audio representation; 3D shape re-
+•
+construction; solving first-order differential equations that aim at estimating a signal by
+supervisingonlywithitsgradients;andsolvingsecond-orderdifferentialequations.
+2 RelatedWork
+Implicitneuralrepresentations. Recentworkhasdemonstratedthepotentialoffullyconnected
+networksascontinuous,memory-efficientimplicitrepresentationsforshapeparts[6,7],objects[1,4,
+8,9],orscenes[10–13]. Theserepresentationsaretypicallytrainedfromsomeformof3Ddataas
+eithersigneddistancefunctions[1,4,8–12]oroccupancynetworks[2,14].Inadditiontorepresenting
+shape,someofthesemodelshavebeenextendedtoalsoencodeobjectappearance[3,5,10,15,16],
+whichcanbetrainedusing(multiview)2Dimagedatausingneuralrendering[17]. Temporallyaware
+extensions [18]andvariantsthataddpart-levelsemanticsegmentation[19]havealsobeenproposed.
+Periodicnonlinearities. Periodicnonlinearitieshavebeeninvestigatedrepeatedlyoverthepast
+decades,buthavesofarfailedtorobustlyoutperformalternativeactivationfunctions. Earlywork
+includes Fourier neural networks, engineered to mimic the Fourier transform via single-hidden-
+layernetworks[20,21]. Otherworkexploresneuralnetworkswithperiodicactivationsforsimple
+classification tasks [22–24] and recurrent neural networks [25–29]. It has been shown that such
+modelshaveuniversalfunctionapproximationproperties[30–32]. Compositionalpatternproducing
+networks [33, 34] also leverage periodic nonlinearities, but rely on a combination of different
+nonlinearities via evolution in a genetic algorithm framework. Motivated by the discrete cosine
+transform,Kloceketal.[35]leveragecosineactivationfunctionsforimagerepresentationbutthey
+do not study the derivatives of these representations or other applications explored in our work.
+Inspiredbytheseandotherseminalworks,weexploreMLPswithperiodicactivationfunctionsfor
+applicationsinvolvingimplicitneuralrepresentationsandtheirderivatives,andweproposeprincipled
+initializationandgeneralizationschemes.
+2
+========== PAGE 3 ==========
+Ground Truth ReLU Tanh ReLU P.E. RBF-ReLU SIREN
+60
+50
+40
+30
+20
+10
+0 5,000 10,000 15,000
+Iterations
++
+0
+RNSP
+ReLU Tanh
+ReLU P.E. RBF-ReLU
+SIREN
+30
+20
+10
+Iterations 500
+RNSP
+0
+Figure1:Comparisonofdifferentimplicitnetworkarchitecturesfittingagroundtruthimage(topleft).
+Therepresentationisonlysupervisedonthetargetimagebutwealsoshowfirst-andsecond-order
+derivativesofthefunctionfitinrows2and3,respectively.
+NeuralDESolvers. Neuralnetworkshavelongbeeninvestigatedinthecontextofsolvingdiffer-
+entialequations(DEs)[36],andhavepreviouslybeenintroducedasimplicitrepresentationsforthis
+task[37]. Earlyworkonthistopicinvolvedsimpleneuralnetworkmodels,consistingofMLPsor
+radialbasisfunctionnetworkswithfewhiddenlayersandhyperbolictangentorsigmoidnonlinear-
+ities[37–39]. Thelimitedcapacityoftheseshallownetworkstypicallyconstrainedresultsto1D
+solutionsorsimple2Dsurfaces. Modernapproachestothesetechniquesleveragerecentoptimization
+frameworksandauto-differentiation,butusesimilararchitecturesbasedonMLPs. Still,solvingmore
+sophisticatedequationswithhigherdimensionality,moreconstraints,ormorecomplexgeometries
+isfeasible[40–42]. However,weshowthatthecommonlyusedMLPswithsmooth,non-periodic
+activationfunctionsfailtoaccuratelymodelhigh-frequencyinformationandhigher-orderderivatives
+evenwithdensesupervision.
+NeuralODEs[43]arerelatedtothistopic,butareverydifferentinnature. Whereasimplicitneural
+representationscanbeusedtodirectlysolveODEsorPDEsfromsupervisiononthesystemdynamics,
+neuralODEsallowforcontinuousfunctionmodelingbypairingaconventionalODEsolver(e.g.,
+implicitAdamsorRunge-Kutta)withanetworkthatparameterizesthedynamicsofafunction. The
+proposedarchitecturemaybecomplementarytothislineofwork.
+3 Formulation
+Our goal is to solve problems of the form presented in Equation (1). We cast this as
+a feasibility problem, where a function Φ is sought that satisfies a set of M constraints
+(a(x),Φ(x), Φ(x),...) M , each of which relate the function Φ and/or its derivatives to
+{C m ∇ }m=1
+quantitiesa(x):
+findΦ(x) subjectto a(x),Φ(x), Φ(x),... =0, x Ω , m=1,...,M (2)
+m m
+C ∇ ∀ ∈
+Thisproblemcanbecastinalossfunctionthatpenalizesdeviationsfromeachoftheconstraintson
+(cid:0) (cid:1)
+theirdomainΩ :
+m
+M
+= 1 (x) (a(x),Φ(x), Φ(x),...) dx, (3)
+L
+Ωm
+(cid:107)C
+m
+∇ (cid:107)
+(cid:90)Ωm=1
+(cid:88)
+with the indicator function 1 (x) = 1 when x Ω and 0 when x Ω . In practice, the
+Ωm
+∈
+m
+(cid:54)∈
+m
+loss function is enforced by sampling Ω. A dataset = (x ,a (x)) is a set of tuples of
+i i i
+D { }
+coordinates x Ω along with samples from the quantities a(x ) that appear in the constraints.
+i i
+∈
+Thus, the loss in Equation (3) is enforced on coordinates x sampled from the dataset, yielding
+i
+theloss ˜= M (a(x ),Φ(x ), Φ(x ),...) . Inpractice,thedataset issampled
+L i m=1(cid:107)C m i i ∇ i (cid:107) D
+dynamicallyattr∈aDiningtime,approximating betterasthenumberofsamplesgrows,asinMonte
+Carlointegrat(cid:80)ion. (cid:80) L
+WeparameterizefunctionsΦ asfullyconnectedneuralnetworkswithparametersθ,andsolvethe
+θ
+resultingoptimizationproblemusinggradientdescent.
+3
+========== PAGE 4 ==========
+3.1 PeriodicActivationsforImplicitNeuralRepresentations
+WeproposeSIREN,asimpleneuralnetworkarchitectureforimplicitneuralrepresentationsthatuses
+thesineasaperiodicactivationfunction:
+Φ(x)=W (φ φ ... φ )(x)+b , x φ (x )=sin(W x +b ). (4)
+n n 1 n 2 0 n i i i i i i
+− ◦ − ◦ ◦ (cid:55)→
+Here,φ i :R Mi R Ni istheithlayerofthenetwork. Itconsistsoftheaffinetransformdefinedby
+theweightmatri (cid:55)→ xW i R Ni× Mi andthebiasesb i R Ni appliedontheinputx i R Mi,followed
+∈ ∈ ∈
+bythesinenonlinearityappliedtoeachcomponentoftheresultingvector.
+Interestingly,anyderivativeofaSIRENisitselfaSIREN,asthederivativeofthesineisacosine,i.e.,
+aphase-shiftedsine(seesupplemental). Therefore,thederivativesofaSIRENinherittheproperties
+of SIRENs, enabling us to supervise any derivative of SIREN with “complicated” signals. In our
+experiments,wedemonstratethatwhenaSIRENissupervisedusingaconstraint
+m
+involvingthe
+C
+derivativesofφ,thefunctionφremainswellbehaved,whichiscrucialinsolvingmanyproblems,
+includingboundaryvalueproblems(BVPs).
+WewillshowthatSIRENscanbeinitializedwithsomecontroloverthedistributionofactivations,
+allowing us to create deep architectures. Furthermore, SIRENs converge significantly faster than
+baselinearchitectures,fitting,forinstance,asingleimageinafewhundrediterations,takingafew
+secondsonamodernGPU,whilefeaturinghigherimagefidelity(Fig.1).
+TG
+NERIS
+29.90(1.08)dB
+ULeR
+A simple example: fitting an im-
+age. Consider the case of finding
+the function Φ : R 2 R 3,x
+(cid:55)→ →
+Φ(x) that parameterizes a given dis-
+crete image f in a continuous fash-
+ion. The image defines a dataset
+= (x ,f(x )) of pixel coordi- i i i
+D { }
+nates x = (x ,y ) associated with
+i i i
+theirRGBcolorsf(x ).Theonlycon-
+i
+straint enforcesisthatΦshallout-
+C 25.12(1.16)dB
+putimagecolorsatpixelcoordinates,
+solely depending on Φ (none of its Figure2: ExampleframesfromfittingavideowithSIREN
+derivatives)andf(x ),withtheform andReLU-MLPs. Ourapproachfaithfullyreconstructsfine
+i
+(f(x ),Φ(x)) = Φ(x ) f(x ) detailslikethewhiskers. Mean(andstandarddeviation)of
+i i i
+w C hichcanbetranslatedinto − theloss thePSNRoverallframesisreported.
+˜= Φ(x ) f(x ) 2. InFig.1,
+L i(cid:107) i − i (cid:107)
+wefitΦ usingcomparablenetworkarchitectureswithdifferentactivationfunctionstoanatural
+θ
+image(cid:80). Wesupervisethisexperimentonlyontheimagevalues,butalsovisualizethegradients f
+∇
+andLaplacians∆f. Whileonlytwoapproaches,aReLUnetworkwithpositionalencoding(P.E.)[5]
+andourSIREN,accuratelyrepresentthegroundtruthimagef(x),SIRENistheonlynetworkcapable
+ofalsorepresentingthederivativesofthesignal. Additionally,werunasimpleexperimentwhere
+wefitashortvideowith300framesandwitharesolutionof512 512pixelsusingbothReLUand
+×
+SIREN MLPs. AsseeninFigure2, ourapproachissuccessfulinrepresentingthisvideowithan
+averagepeaksignal-to-noiseratiocloseto30dB,outperformingtheReLUbaselinebyabout5dB.
+WealsoshowtheflexibilityofSIRENsbyrepresentingaudiosignalsinthesupplement.
+3.2 Distributionofactivations,frequencies,andaprincipledinitializationscheme
+WepresentaprincipledinitializationschemenecessaryfortheeffectivetrainingofSIRENs. While
+presentedinformallyhere,wediscussfurtherdetails,proofsandempiricalvalidationinthesupple-
+mentalmaterial. Thekeyideainourinitializationschemeistopreservethedistributionofactivations
+throughthenetworksothatthefinaloutputatinitializationdoesnotdependonthenumberoflayers.
+Note that building SIRENs with not carefully chosen uniformly distributed weights yielded poor
+performancebothinaccuracyandinconvergencespeed.
+Tothisend,letusfirstconsidertheoutputdistributionofasinglesineneuronwiththeuniformly
+distributed input x ( 1,1). The neuron’s output is y = sin(ax+b) with a,b R. It
+can be shown that fo ∼ r a U ny − a > π, i.e. spanning at least half a period, the output of th ∈ e sine is
+2
+y arcsine( 1,1),aspecialcaseofaU-shapedBetadistributionandindependentofthechoiceof
+∼ −
+4
+========== PAGE 5 ==========
+Ground truth Fitting Fitting Image 1 Image 2 Estimated composite image
+Composite
+gradients GT Fitting
+Gradients Laplacian Gradients Laplacian Gradients Laplacian
+noitcurtsnoceR
+egamI
+nossioP
+gnitidE
+egamI
+nossioP
+Figure 3: Poisson image reconstruction: An image (left) is reconstructed by fitting a SIREN,
+supervisedeitherbyitsgradientsorLaplacians(underlinedingreen). Theresults,showninthecenter
+andright,respectively,matchboththeimageanditsderivativeswell. Poissonimageediting: The
+gradientsoftwoimages(top)arefused(bottomleft). SIRENallowsforthecomposite(right)tobe
+reconstructedusingsupervisiononthegradients(bottomright).
+b. Wecannowreasonabouttheoutputdistributionofaneuron. Takingthelinearcombinationofn
+inputsx R n weightedbyw R n,itsoutputisy =sin wTx+b . Assumingthisneuronisin
+∈ ∈
+thesecondlayer,eachofitsinputsisarcsinedistributed. Wheneachcomponentofwisuniformly
+distributedsuchasw
+i
+( c/√n,c/√n),c R,weshow (cid:0) (seesupp (cid:1) lemental)thatthedotproduct
+convergestothenorm ∼ ald U ist − ributionwTx ∈ (0,c2/6)asngrows. Finally,feedingthisnormally
+∼N
+distributeddotproductthroughanothersineisalsoarcsinedistributedforanyc>√6. Notethatthe
+weightsofaSIRENcanbeinterpretedasangularfrequencieswhilethebiasesarephaseoffsets. Thus,
+largerfrequenciesappearinthenetworksforweightswithlargermagnitudes. For wTx < π/4,
+| |
+thesinelayerwillleavethefrequenciesunchanged,asthesineisapproximatelylinear. Infact,we
+empiricallyfindthatasinelayerkeepsspatialfrequenciesapproximatelyconstantforamplitudes
+suchas wTx <π,andincreasesspatialfrequenciesforamplitudesabovethisvalue2.
+| |
+Hence,weproposetodrawweightswithc=6sothatw ( 6/n, 6/n). Thisensuresthat
+i
+∼U −
+theinputtoeachsineactivationisnormaldistributedwithastandarddeviationof1. Sinceonlya
+(cid:112) (cid:112)
+fewweightshaveamagnitudelargerthanπ,thefrequencythroughoutthesinenetworkgrowsonly
+slowly. Finally,weproposetoinitializethefirstlayerofthesinenetworkwithweightssothatthe
+sinefunctionsin(ω Wx+b)spansmultipleperiodsover[ 1,1]. Wefoundω = 30towork
+0 0
+· −
+wellforalltheapplicationsinthiswork. Theproposedinitializationschemeyieldedfastandrobust
+convergenceusingtheADAMoptimizerforallexperimentsinthiswork.
+4 Experiments
+Inthissection,weleverageSIRENstosolvechallengingboundaryvalueproblemsusingdifferenttypes
+ofsupervisionofthederivativesofΦ. WefirstsolvethePoissonequationviadirectsupervisionofits
+derivatives. WethensolveaparticularformoftheEikonalequation,placingaunit-normconstraint
+on gradients, parameterizing the class of signed distance functions (SDFs). SIREN significantly
+outperforms ReLU-based SDFs, capturing large scenes at a high level of detail. We then solve
+the second-order Helmholtz partial differential equation, and the challenging inverse problem of
+full-waveforminversion. Finally,wecombineSIRENswithhypernetworks,learningaprioroverthe
+spaceofparameterizedfunctions. Allcodeanddatawillbemadepubliclyavailable.
+4.1 SolvingthePoissonEquation
+Wedemonstratethattheproposedrepresentationisnotonlyabletoaccuratelyrepresentafunction
+anditsderivatives,butthatitcanalsobesupervisedsolelybyitsderivatives,i.e.,themodelisnever
+presentedwiththeactualfunctionvalues,butonlyvaluesofitsfirstorhigher-orderderivatives.
+An intuitive example representing this class of problems is the Poisson equation. The Poisson
+equationisperhapsthesimplestellipticpartialdifferentialequation(PDE)whichiscrucialinphysics
+2FormalizingthedistributionofoutputfrequenciesthroughoutSIRENsprovestobeahardtaskandisoutof
+thescopeofthiswork.
+5
+========== PAGE 6 ==========
+ReLU (baseline) SIREN (ours) ReLU (baseline) SIREN (ours)
+Figure4: Shaperepresentation. Wefitsigneddistancefunctionsparameterizedbyimplicitneural
+representationsdirectlyonpointclouds. ComparedtoReLUimplicitrepresentations,ourperiodic
+activationssignificantlyimprovedetailofobjects(left)andcomplexityofentirescenes(right).
+andengineering,forexampletomodelpotentialsarisingfromdistributionsofchargesormasses.
+Inthisproblem,anunknowngroundtruthsignalf isestimatedfromdiscretesamplesofeitherits
+gradients f orLaplacian∆f = f as
+∇ ∇·∇
+= Φ(x) f(x) dx, or = ∆Φ(x) ∆f(x) dx. (5)
+grad. x x lapl.
+L (cid:107)∇ −∇ (cid:107) L (cid:107) − (cid:107)
+(cid:90)Ω (cid:90)Ω
+Poissonimagereconstruction. SolvingthePoissonequationenablesthereconstructionofimages
+fromtheirderivatives.WeshowresultsofthisapproachusingSIRENinFig.3.Supervisingtheimplicit
+representation with either ground truth gradients via or Laplacians via successfully
+grad. lapl.
+L L
+reconstructstheimage. Remainingintensityvariationsareduetotheill-posednessoftheproblem.
+Poisson image editing. Images can be seamlessly fused in the gradient domain [44]. For this
+purpose, Φ is supervised using of Eq. (5), where f(x) is a composite function of the
+grad. x
+L ∇
+gradientsoftwoimagesf : f(x)=α f (x)+(1 α) f (x), α [0,1]. Fig.3shows
+1,2 x 1 2
+∇ ·∇ − ·∇ ∈
+twoimagesseamlesslyfusedwiththisapproach.
+4.2 RepresentingShapeswithSignedDistanceFunctions
+Inspired by recent work on shape representation with differentiable signed distance functions
+(SDFs) [1, 4, 9], we fit SDFs directly on oriented point clouds using both ReLU-based implicit
+neuralrepresentationsand SIRENs. ThisamountstosolvingaparticularEikonalboundaryvalue
+problemthatconstrainsthenormofspatialgradients Φ tobe1almosteverywhere. Notethat
+x
+|∇ |
+ReLUnetworksareseeminglyidealforrepresentingSDFs,astheirgradientsarelocallyconstantand
+theirsecondderivativesare0. Adequatetrainingproceduresforworkingdirectlywithpointclouds
+weredescribedinpriorwork[4,9]. WefitaSIRENtoanorientedpointcloudusingalossoftheform
+= Φ(x) 1 dx+ Φ(x) + 1 Φ(x),n(x) dx+ ψ Φ(x) dx, (6)
+sdf x x
+L |∇ |− (cid:107) (cid:107) −(cid:104)∇ (cid:105)
+(cid:90)Ω
+(cid:13) (cid:13)
+(cid:90)Ω0
+(cid:0) (cid:1)
+(cid:90)Ω
+\
+Ω0
+(cid:0) (cid:1)
+Here,ψ(x)(cid:13)=exp( α Φ((cid:13)x)),α 1penalizesoff-surfacepointsforcreatingSDFvaluesclose
+− ·| | (cid:29)
+to0. Ωisthewholedomainandwedenotethezero-levelsetoftheSDFasΩ . ThemodelΦ(x)is
+0
+supervisedusingorientedpointssampledonamesh,wherewerequiretheSIRENtorespectΦ(x)=0
+anditsnormalsn(x)= f(x). Duringtraining,eachminibatchcontainsanequalnumberofpoints
+∇
+onandoffthemesh,eachonerandomlysampledoverΩ. AsseeninFig.4,theproposedperiodic
+activations significantly increase the details of objects and the complexity of scenes that can be
+represented by these neural SDFs, parameterizing a full room with only a single five-layer fully
+connectedneuralnetwork. Thisisincontrasttoconcurrentworkthataddressesthesamefailureof
+conventionalMLParchitecturestorepresentcomplexorlargescenesbylocallydecodingadiscrete
+representation,suchasavoxelgrid,intoanimplicitneuralrepresentationofgeometry[11–13].
+4.3 SolvingtheHelmholtzandWaveEquations
+The Helmholtz and wave equations are second-order partial differential equations related to the
+physical modeling of diffusion and waves. They are closely related through a Fourier-transform
+relationship,withtheHelmholtzequationgivenas
+H(m)Φ(x)= f(x), withH(m)= ∆+m(x)w2 . (7)
+−
+(cid:0) (cid:1)
+6
+========== PAGE 7 ==========
+Scene
+0.5
+-0.5 0 2
+-0.5 0.5
+laer
+Grid
+.gami
+SIREN RBF Tanh ReLU Scene
+-0.30.3
+0.0
+-0.2
+-0.5
+-0.5 0.0 0.5
+laer
+revloSdirG
+Direct
+NERIS
+FWI
+MSE:1.7e-02 MSE:2.6e-05
+MSE:7.9e-06 MSE:8.6e-03 MSE:1.0e-04
+noisrevnItceriD
+IWFlarueN
+Figure5: DirectInversion: WesolvetheHelmholtzequationforasinglepointsourceplacedat
+thecenterofamedium(greendot)withuniformwavepropagationvelocity(topleft). TheSIREN
+solutioncloselymatchesaprincipledgridsolver[45]whileothernetworkarchitecturesfailtofindthe
+correctsolution. NeuralFull-WaveformInversion(FWI):Ascenecontainsasource(green)anda
+circularwavevelocityperturbationcenteredattheorigin(topleft). Withthescenevelocityknown
+apriori,SIRENdirectlyreconstructsawavefieldthatcloselymatchesaprincipledgridsolver[45]
+(bottom left, middle left). For FWI, the velocity and wavefields are reconstructed with receiver
+measurements(bluedots)fromsourcestriggeredinsequence(green,reddots). TheSIRENvelocity
+modeloutperformsaprincipledFWIsolver[46],accuratelypredictingwavefields. FWIMSEvalues
+arecalculatedacrossallwavefieldsandthevisualizedrealwavefieldcorrespondstothegreensource.
+Here,f(x)representsaknownsourcefunction,Φ(x)istheunknownwavefield,andthesquared
+slownessm(x)=1/c(x)2 isafunctionofthewavevelocityc(x). Ingeneral,thesolutionstothe
+Helmholtzequationarecomplex-valuedandrequirenumericalsolverstocompute. AstheHelmholtz
+andwaveequationsfollowasimilarform,wediscusstheHelmholtzequationhere,withadditional
+resultsanddiscussionforthewaveequationinthesupplement.
+Solvingforthewavefield. WesolveforthewavefieldbyparameterizingΦ(x)withaSIREN. To
+accommodateacomplex-valuedsolution,weconfigurethenetworktooutputtwovalues,interpreted
+astherealandimaginaryparts. Trainingisperformedonrandomlysampledpointsxwithinthe
+domain Ω = x R 2 x < 1 . The network is supervised using a loss function based
+on the Helmho
+{
+ltz
+∈
+equati
+|
+o
+(cid:107)
+n,
+(cid:107)∞ }
+= λ(x) H(m)Φ(x) + f(x) dx, with λ(x) = k, a
+L Helmholtz Ω (cid:107) (cid:107) 1
+hyperparameter,whenf(x)=0(correspondingtotheinhomogeneouscontributiontotheHelmholtz
+(cid:54) (cid:82)
+equation)andλ(x)=1otherwise(forthehomogenouspart). Eachminibatchcontainssamplesfrom
+bothcontributionsandkissetsothelossesareapproximatelyequalatthebeginningoftraining. In
+practice,weuseaslightlymodifiedformofEquation(7)toincludetheperfectlymatchedboundary
+conditionsthatarenecessarytoensureauniquesolution[45](seesupplementfordetails).
+ResultsareshowninFig.5forsolvingtheHelmholtzequationintwodimensionswithspatially
+uniform wave velocity and a single point source (modeled as a Gaussian with σ2 = 10 4). The
+−
+SIRENsolutioniscomparedwithaprincipledsolver[45]aswellasotherneuralnetworksolvers. All
+evaluatednetworkarchitecturesusethesamenumberofhiddenlayersasSIRENbutwithdifferent
+activationfunctions. InthecaseoftheRBFnetwork,weprependanRBFlayerwith1024hidden
+unitsanduseatanhactivation. SIRENistheonlyrepresentationcapableofproducingahigh-fidelity
+reconstructionofthewavefield. Wealsonotethatthetanhnetworkhasasimilararchitecturetorecent
+workonneuralPDEsolvers[41],exceptweincreasethenetworksizetomatchSIREN.
+Neural full-waveform inversion (FWI). In many wave-based sensing modalities (radar, sonar,
+seismicimaging,etc.),oneattemptstoprobeandsenseacrossanentiredomainusingsparselyplaced
+sources(i.e.,transmitters)andreceivers. FWIusestheknownlocationsofsourcesandreceiversto
+jointlyrecovertheentirewavefieldandotherphysicalproperties,suchaspermittivity,density,or
+wavevelocity. Specifically,theFWIproblemcanbedescribedas[47]
+N
+argmin X (Φ (x) r (x))2dxs.t.H(m)Φ (x)= f (x), 1 i N, x Ω, (8)
+r i i i i
+| − | − ≤ ≤ ∀ ∈
+m,Φ i=1(cid:90)Ω
+(cid:88)
+wherethereareN sources,X samplesthewavefieldatthereceiverlocations,andr (x)models
+r i
+receiverdatafortheithsource.
+WefirstuseaSIRENtodirectlysolveEq.7foraknownwavevelocityperturbation,obtainingan
+accuratewavefieldthatcloselymatchesthatofaprincipledsolver[45](seeFig.5,right). Without
+7
+========== PAGE 8 ==========
+Number of context pixels
+10 100 1000 512 GT
+detniapnI
+txetnoC
+segamI
+10 100 1000 512 GT
+Figure6: GeneralizingacrossimplicitfunctionsparameterizedbySIRENsontheCelebAdataset[49].
+ImageinpaintingresultsareshownforvariousnumbersofcontextpixelsinO .
+j
+aprioriknowledgeofthevelocityfield,FWIisusedtojointlyrecoverthewavefieldsandvelocity.
+Here,weuse5sourcesandplace30receiversaroundthedomain,asshowninFig.5. Usingthe
+principledsolver,wesimulatethereceivermeasurementsforthe5wavefields(oneforeachsource)
+atasinglefrequencyof3.2Hz,whichischosentoberelativelylowforimprovedconvergence. We
+pre-trainSIRENtooutput5complexwavefieldsandasquaredslownessvalueforauniformvelocity.
+Then,weoptimizeforthewavefieldsandsquaredslownessusingapenaltymethodvariation[47]
+ofEq.8(seethesupplementforadditionaldetails). InFig.5,wecomparetoanFWIsolverbased
+on the alternating direction method of multipliers [46, 48]. With only a single frequency for the
+inversion,theprincipledsolverispronetoconvergetoapoorsolutionforthevelocity. Asshownin
+Fig.5,SIRENconvergestoabettervelocitysolutionandaccuratesolutionsforthewavefields. All
+reconstructionsareperformedorshownat256 256resolutiontoavoidnoticeablestair-stepping
+×
+artifactsinthecircularvelocityperturbation.
+4.4 LearningaSpaceofImplicitFunctions
+Apowerfulconceptthathasemergedforimplicitrepresentationsistolearnpriorsoverthespace
+offunctionsthatdefinethem[1,2,10]. Herewedemonstratethatthefunctionspaceparameterized
+bySIRENsalsoadmitsthelearningofpowerfulpriors. EachoftheseSIRENsΦ
+j
+arefullydefined
+bytheirparametersθ j R l. Assumingthatallparametersθ j ofaclassexistinak-dimensional
+∈
+subspaceofR l,k <l,thentheseparameterscanbewellmodeledbylatentcodevectorsinz R k.
+∈
+Likeinneuralprocesses[50–52],weconditiontheselatentcodevectorsonpartialobservationsof
+thesignalO R mthroughanencoder
+∈
+C :R m R k, O j C(O j )=z j , (9)
+→ (cid:55)→
+anduseaReLUhypernetwork[53],tomapthelatentcodetotheweightsofaSIREN,asin[10]:
+Ψ:R k R l, z j Ψ(z j )=θ j . (10)
+→ (cid:55)→
+Wereplicatedtheexperimentfrom [50]ontheCelebAdataset[49]usingasetencoder. Additionally,
+we show results using a convolutional neural network encoder which operates on sparse images.
+Interestingly, this improves the quantitative and qualitative performance on the inpainting task.
+Table1: QuantitativecomparisontoConditionalNeural
+At test time, this enables reconstruc-
+Processes[50](CNPs)onthe32 32CelebAtestset.
+tion from sparse pixel observations, and,
+×
+Metricsarereportedinpixel-wisemeansquarederror.
+thereby,inpainting. Fig.6showstest-time
+reconstructionsfromavaryingnumberof
+NumberofContextPixels 10 100 1000
+pixelobservations. Notethattheseinpaint-
+ing results were all generated using the CNP[50] 0.039 0.016 0.009
+samemodel,withthesameparameterval- SetEncoder+Hypernet. 0.035 0.013 0.009
+ues. Tab.1reportsaquantitativecompari- CNNEncoder+Hypernet. 0.033 0.009 0.008
+sonto [50],demonstratingthatgeneraliza-
+tionoverSIRENrepresentationsisatleastequallyaspowerfulasgeneralizationoverimages.
+8
+========== PAGE 9 ==========
+5 DiscussionandConclusion
+The question of how to represent a signal is at the core of many problems across science and
+engineering. Implicitneuralrepresentationsmayprovideanewtoolformanyofthesebyoffering
+a number of potential benefits over conventional continuous and discrete representations. We
+demonstratethatperiodicactivationfunctionsareideallysuitedforrepresentingcomplexnatural
+signalsandtheirderivativesusingimplicitneuralrepresentations. Wealsoprototypeseveralboundary
+valueproblemsthatourframeworkiscapableofsolvingrobustly. Thereareseveralexcitingavenues
+forfuturework,includingtheexplorationofothertypesofinverseproblemsandapplicationsinareas
+beyondimplicitneuralrepresentations,forexampleneuralODEs[43].
+Withthiswork,wemakeimportantcontributionstotheemergingfieldofimplicitneuralrepresentation
+learninganditsapplications.
+BroaderImpact
+The proposed SIREN representation enables accurate representations of natural signals, such as
+images,audio,andvideoinadeeplearningframework. Thismaybeanenablerfordownstream
+tasksinvolvingsuchsignals,suchasclassificationforimagesorspeech-to-textsystemsforaudio.
+Suchapplicationsmaybeleveragedforbothpositiveandnegativeends. SIRENmayinthefuture
+furtherenablenovelapproachestothegenerationofsuchsignals. Thishaspotentialformisusein
+impersonatingactorswithouttheirconsent. Foranin-depthdiscussionofsuchso-calledDeepFakes,
+wereferthereadertoarecentreviewarticleonneuralrendering[17].
+AcknowledgmentsandDisclosureofFunding
+Vincent Sitzmann, Alexander W. Bergman, and David B. Lindell were supported by a Stanford
+Graduate Fellowship. Julien N. P. Martel was supported by a Swiss National Foundation (SNF)
+Fellowship(P2EZP2181817). GordonWetzsteinwassupportedbyanNSFCAREERAward(IIS
+1553333),aSloanFellowship,andaPECASEfromtheARO.
+References
+[1] JeongJoonPark,PeterFlorence,JulianStraub,RichardNewcombe,andStevenLovegrove. Deepsdf:
+Learningcontinuoussigneddistancefunctionsforshaperepresentation. Proc.CVPR,2019.
+[2] LarsMescheder,MichaelOechsle,MichaelNiemeyer,SebastianNowozin,andAndreasGeiger.Occupancy
+networks:Learning3dreconstructioninfunctionspace. InProc.CVPR,2019.
+[3] ShunsukeSaito,ZengHuang,RyotaNatsume,ShigeoMorishima,AngjooKanazawa,andHaoLi. Pifu:
+Pixel-alignedimplicitfunctionforhigh-resolutionclothedhumandigitization. InProc.ICCV,pages
+2304–2314,2019.
+[4] MatanAtzmonandYaronLipman. Sal:Signagnosticlearningofshapesfromrawdata. InProc.CVPR,
+2020.
+[5] BenMildenhall,PratulPSrinivasan,MatthewTancik,JonathanTBarron,RaviRamamoorthi,andRenNg.
+Nerf:Representingscenesasneuralradiancefieldsforviewsynthesis. arXivpreprintarXiv:2003.08934,
+2020.
+[6] KyleGenova,ForresterCole,DanielVlasic,AaronSarna,WilliamTFreeman,andThomasFunkhouser.
+Learningshapetemplateswithstructuredimplicitfunctions. InProc.ICCV,pages7154–7164,2019.
+[7] KyleGenova, ForresterCole, AvneeshSud, AaronSarna, andThomasFunkhouser. Deepstructured
+implicitfunctions. arXivpreprintarXiv:1912.06126,2019.
+[8] MateuszMichalkiewicz,JhonyKPontes,DominicJack,MahsaBaktashmotlagh,andAndersEriksson.
+Implicitsurfacerepresentationsaslayersinneuralnetworks. InProc.ICCV,pages4743–4752,2019.
+[9] AmosGropp,LiorYariv,NivHaim,MatanAtzmon,andYaronLipman. Implicitgeometricregularization
+forlearningshapes. arXivpreprintarXiv:2002.10099,2020.
+[10] VincentSitzmann,MichaelZollhöfer,andGordonWetzstein. Scenerepresentationnetworks:Continuous
+3d-structure-awareneuralscenerepresentations. InProc.NeurIPS,2019.
+[11] ChiyuJiang,AvneeshSud,AmeeshMakadia,JingweiHuang,MatthiasNießner,andThomasFunkhouser.
+Localimplicitgridrepresentationsfor3dscenes. InProc.CVPR,pages6001–6010,2020.
+9
+========== PAGE 10 ==========
+[12] SongyouPeng,MichaelNiemeyer,LarsMescheder,MarcPollefeys,andAndreasGeiger. Convolutional
+occupancynetworks. arXivpreprintarXiv:2003.04618,2020.
+[13] RohanChabra,JanEricLenssen,EddyIlg,TannerSchmidt,JulianStraub,StevenLovegrove,andRichard
+Newcombe. Deeplocalshapes:Learninglocalsdfpriorsfordetailed3dreconstruction. arXivpreprint
+arXiv:2003.10983,2020.
+[14] ZhiqinChenandHaoZhang. Learningimplicitfieldsforgenerativeshapemodeling. InProc.CVPR,
+pages5939–5948,2019.
+[15] MichaelOechsle,LarsMescheder,MichaelNiemeyer,ThiloStrauss,andAndreasGeiger. Texturefields:
+Learningtexturerepresentationsinfunctionspace. InProc.ICCV,2019.
+[16] MichaelNiemeyer,LarsMescheder,MichaelOechsle,andAndreasGeiger. Differentiablevolumetric
+rendering:Learningimplicit3drepresentationswithout3dsupervision. InProc.CVPR,2020.
+[17] AyushTewari,OhadFried,JustusThies,VincentSitzmann,StephenLombardi,KalyanSunkavalli,Ricardo
+Martin-Brualla,TomasSimon,JasonSaragih,MatthiasNießner,etal. Stateoftheartonneuralrendering.
+Proc.Eurographics,2020.
+[18] MichaelNiemeyer,LarsMescheder,MichaelOechsle,andAndreasGeiger. Occupancyflow:4drecon-
+structionbylearningparticledynamics. InProc.ICCV,2019.
+[19] AmitKohli,VincentSitzmann,andGordonWetzstein. Inferringsemanticinformationwith3dneural
+scenerepresentations. arXivpreprintarXiv:2003.12673,2020.
+[20] R.GallantandH.White. Thereexistsaneuralnetworkthatdoesnotmakeavoidablemistakes. InIEEE
+Int.ConferenceonNeuralNetworks,pages657–664,1988.
+[21] AbylayZhumekenov,MalikaUteuliyeva,OlzhasKabdolov,RustemTakhanov,ZhenisbekAssylbekov,
+andAlejandroJCastro. Fourierneuralnetworks:Acomparativestudy. arXivpreprintarXiv:1902.03011,
+2019.
+[22] JosepMSopena,EnriqueRomero,andReneAlquezar. Neuralnetworkswithperiodicandmonotonic
+activationfunctions:acomparativestudyinclassificationproblems. InProc.ICANN,1999.
+[23] Kwok-woWong,Chi-singLeung,andSheng-jiangChang. Handwrittendigitrecognitionusingmultilayer
+feedforwardneuralnetworkswithperiodicandmonotonicactivationfunctions. InObjectrecognition
+supportedbyuserinteractionforservicerobots,volume3,pages106–109.IEEE,2002.
+[24] GiambattistaParascandolo,HeikkiHuttunen,andTuomasVirtanen. Tamingthewaves:sineasactivation
+functionindeepneuralnetworks. 2016.
+[25] PengLiu,ZhigangZeng,andJunWang. Multistabilityofrecurrentneuralnetworkswithnonmonotonic
+activationfunctionsandmixedtimedelays. IEEETrans.onSystems,Man,andCybernetics:Systems,46
+(4):512–523,2015.
+[26] RenéeKoplonandEduardoDSontag.Usingfourier-neuralrecurrentnetworkstofitsequentialinput/output
+data. Neurocomputing,15(3-4):225–248,1997.
+[27] MHishamChoueiki,ClarkAMount-Campbell,andStanleyCAhalt. Implementingaweightedleast
+squaresprocedureintraininganeuralnetworktosolvetheshort-termloadforecastingproblem. IEEE
+Trans.onPowersystems,12(4):1689–1694,1997.
+[28] René Alquézar Mancho. Symbolic and connectionist learning techniques for grammatical inference.
+UniversitatPolitècnicadeCatalunya,1997.
+[29] JMSopenaandRAlquezar. Improvementoflearninginrecurrentnetworksbysubstitutingthesigmoid
+activationfunction. InProc.ICANN,pages417–420.Springer,1994.
+[30] EmmanuelJCandès. Harmonicanalysisofneuralnetworks. AppliedandComputationalHarmonic
+Analysis,6(2):197–218,1999.
+[31] ShaoboLin,XiaofeiGuo,FeilongCao,andZongbenXu.Approximationbyneuralnetworkswithscattered
+data. AppliedMathematicsandComputation,224:29–35,2013.
+[32] Sho Sonoda and Noboru Murata. Neural network with unbounded activation functions is universal
+approximator. AppliedandComputationalHarmonicAnalysis,43(2):233–268,2017.
+[33] KennethOStanley. Compositionalpatternproducingnetworks: Anovelabstractionofdevelopment.
+Geneticprogrammingandevolvablemachines,8(2):131–162,2007.
+[34] AlexanderMordvintsev,NicolaPezzotti,LudwigSchubert,andChrisOlah. Differentiableimageparame-
+terizations. Distill,3(7):e12,2018.
+[35] SylwesterKlocek,ŁukaszMaziarka,MaciejWołczyk,JacekTabor,JakubNowak,andMarekS´mieja.
+Hypernetworkfunctionalimagerepresentation. InProc.ICANN,pages496–510.Springer,2019.
+[36] HyukLeeandInSeokKang.Neuralalgorithmforsolvingdifferentialequations.JournalofComputational
+Physics,91(1):110–131,1990.
+10
+========== PAGE 11 ==========
+[37] IsaacELagaris,AristidisLikas,andDimitriosIFotiadis. Artificialneuralnetworksforsolvingordinary
+andpartialdifferentialequations. IEEETrans.onneuralnetworks,9(5):987–1000,1998.
+[38] ShoulingHe,KonradReif,andRolfUnbehauen. Multilayerneuralnetworksforsolvingaclassofpartial
+differentialequations. Neuralnetworks,13(3):385–396,2000.
+[39] NamMai-DuyandThanhTran-Cong. Approximationoffunctionanditsderivativesusingradialbasis
+functionnetworks. AppliedMathematicalModelling,27(3):197–220,2003.
+[40] JustinSirignanoandKonstantinosSpiliopoulos. Dgm: Adeeplearningalgorithmforsolvingpartial
+differentialequations. JournalofComputationalPhysics,375:1339–1364,2018.
+[41] MaziarRaissi,ParisPerdikaris,andGeorgeEKarniadakis. Physics-informedneuralnetworks:Adeep
+learning framework for solving forward and inverse problems involving nonlinear partial differential
+equations. JournalofComputationalPhysics,378:686–707,2019.
+[42] Jens Berg and Kaj Nyström. A unified deep artificial neural network approach to partial differential
+equationsincomplexgeometries. Neurocomputing,317:28–41,2018.
+[43] TianQiChen,YuliaRubanova,JesseBettencourt,andDavidKDuvenaud. Neuralordinarydifferential
+equations. InProc.NIPS,pages6571–6583,2018.
+[44] PatrickPérez,MichelGangnet,andAndrewBlake. Poissonimageediting. ACMTrans.onGraphics,22
+(3):313–318,2003.
+[45] ZhongyingChen,DongshengCheng,WeiFeng,andTingtingWu. Anoptimal9-pointfinitedifference
+schemeforthehelmholtzequationwithpml. InternationalJournalofNumericalAnalysis&Modeling,10
+(2),2013.
+[46] HosseinSAghamiry,AliGholami,andStéphaneOperto. Improvingfull-waveforminversionbywavefield
+reconstructionwiththealternatingdirectionmethodofmultipliers. Geophysics,84(1):R139–R162,2019.
+[47] TristanVanLeeuwenandFelixJHerrmann. Mitigatinglocalminimainfull-waveforminversionby
+expandingthesearchspace. GeophysicalJournalInternational,195(1):661–667,2013.
+[48] StephenBoyd,NealParikh,EricChu,BorjaPeleato,JonathanEckstein,etal. Distributedoptimization
+andstatisticallearningviathealternatingdirectionmethodofmultipliers. FoundationsandTrendsR in
+(cid:13)
+Machinelearning,3(1):1–122,2011.
+[49] ZiweiLiu,PingLuo,XiaogangWang,andXiaoouTang. Deeplearningfaceattributesinthewild. InProc.
+ICCV,December2015.
+[50] Marta Garnelo, Dan Rosenbaum, Chris J Maddison, Tiago Ramalho, David Saxton, Murray Shana-
+han,YeeWhyeTeh,DaniloJRezende,andSMEslami. Conditionalneuralprocesses. arXivpreprint
+arXiv:1807.01613,2018.
+[51] SMAliEslami,DaniloJimenezRezende,FredericBesse,FabioViola,AriSMorcos,MartaGarnelo,
+AvrahamRuderman,AndreiARusu,IvoDanihelka,KarolGregor,etal. Neuralscenerepresentationand
+rendering. Science,360(6394):1204–1210,2018.
+[52] HyunjikKim,AndriyMnih,JonathanSchwarz,MartaGarnelo,AliEslami,DanRosenbaum,OriolVinyals,
+andYeeWhyeTeh. Attentiveneuralprocesses. Proc.ICLR,2019.
+[53] DavidHa,AndrewDai,andQuocVLe. Hypernetworks. InProc.ICLR,2017.
+11
+========== PAGE 12 ==========
+Implicit Neural Representations with Periodic
+Activation Functions
+–Supplementary Material–
+VincentSitzmann∗ JulienN.P.Martel∗ AlexanderW.Bergman
+sitzmann@cs.stanford.edu jnmartel@stanford.edu awb@stanford.edu
+DavidB.Lindell GordonWetzstein
+lindell@stanford.edu gordon.wetzstein@stanford.edu
+StanfordUniversity
+vsitzmann.github.io/siren/
+Contents
+1 InitializationandDistributionofActivations 3
+1.1 Informalstatement . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 3
+1.2 Preliminaryresults . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 3
+1.3 Formalstatementandproofoftheinitializationscheme . . . . . . . . . . . . . . . 6
+1.4 Empiricalevaluation . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 6
+1.5 Aboutω . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 6
+0
+2 EvaluatingtheGradientofaSIRENisEvaluatinganotherSIREN 6
+3 SolvingthePoissonEquation 8
+3.1 ArchitectureComparisons . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 8
+3.2 Implementation&ReproducibilityDetails . . . . . . . . . . . . . . . . . . . . . . 9
+4 RepresentingShapeswithSignedDistanceFunctions 9
+5 SolvingtheHelmholtzandWaveEquations 10
+5.1 HelmholtzPerfectlyMatchedLayerFormulation . . . . . . . . . . . . . . . . . . 10
+5.2 Full-WaveformInversion . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 11
+5.3 HelmholtzImplementation&ReproducibilityDetails . . . . . . . . . . . . . . . . . 11
+5.4 WaveEquationFormulation . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 12
+5.5 SolvingtheWaveEquation . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 12
+5.6 WaveEquationImplementation&ReproducibilityDetails . . . . . . . . . . . . . 12
+∗Theseauthorscontributedequallytothiswork.
+Preprint.Underreview.
+========== PAGE 13 ==========
+6 ApplicationtoImageProcessing 13
+6.1 Formulation . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 13
+6.2 ImageFitting. . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 13
+6.3 ImageInpainting . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 14
+6.4 Implementation&ReproducibilityDetails . . . . . . . . . . . . . . . . . . . . . . 14
+7 RepresentingVideo 16
+7.1 Reproducibility&ImplementationDetails . . . . . . . . . . . . . . . . . . . . . . 16
+8 RepresentingAudioSignals 17
+8.1 Reproducibility&ImplementationDetails . . . . . . . . . . . . . . . . . . . . . . 18
+9 LearningaSpaceofImplicitFunctions 18
+9.1 Reproducibility&ImplementationDetails . . . . . . . . . . . . . . . . . . . . . . 18
+9.2 AdditionalResults . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 20
+10 References 21
+2
+========== PAGE 14 ==========
+1 InitializationandDistributionofActivations
+1.1 Informalstatement
+Initialization schemes have been shown to be crucial in the training procedure of deep neural
+networks[20,18]. Here,weproposeaninitializationschemeforSIRENthatpreservesthedistribution
+ofactivationsthroughitslayersandthusallowsustobuilddeeparchitectures.
+Statement of the initialization scheme. We propose to draw weights according to a uniform
+distributionW ( 6/fan_in, 6/fan_in). Weclaimthatthisleadstotheinputofeachsine
+∼ U −
+activation being Gauss-Normal distributed, and the output of each sine activation approximately
+p p
+arcsine-distributedwithastandarddeviationof0.5. Further,weclaimthattheformaswellasthe
+momentsofthesedistributionsdonotchangeasthedepthofthenetworkgrows.
+Overviewoftheproof. Ourinitializationschemereliesonthefactthatiftheinputtoaneuronina
+layerisdistributedthesamewayasitsoutput,thenbyasimplerecursiveargumentwecanseethat
+thedistributionswillbepreservedthroughoutthenetwork.
+Hence, weconsideraninputintheinterval[ 1,1]. Weassumeitisdrawnuniformlyatrandom,
+−
+sinceweinterpretitasa“normalizedcoordinate"inourapplications. WefirstshowinLemma1.1,
+thatpushingthisinputthroughasinenonlinearityyieldsanarcsinedistribution. Thesecondlayer
+(and,aswewillshow,allfollowinglayers),computesalinearcombinationofsucharcsinedistributed
+outputs (of known variance, Lemma 1.3). Following Lindeberg’s condition for the central limit
+theorem,thislinearcombinationwillbenormaldistributedLemma1.5,withavariancethatcanbe
+calculatedusingthevarianceoftheproductofrandomvariables(Lemma1.4). Itremainstoshow
+thatpushingaGaussiandistributionthroughthesinenonlinearityagainyieldsanarcsinedistributed
+outputLemma1.6,andthereby,wemayapplythesameargumenttothedistributionsofactivations
+ofthefollowinglayers.
+We formally present the lemmas and their proof in the next section before formally stating the
+initializationschemeandprovingitinSection1.3. Weshowempiricallythatthetheorypredictsvery
+wellthebehaviouroftheinitializationschemeinSection1.4.
+1.2 Preliminaryresults
+Firstletusnotethatthesinefunctionisperiodic,ofperiod2πandodd: sin( x)= sin(x),i.e. it
+− −
+issymmetricwithrespecttotheorigin. Sinceweareinterestedinmapping“coordinates”through
+SIREN,wewillconsideraninputasarandomvariableX uniformlydistributedin[-1,1]. Wewillthus
+study,withoutlossofgenerality,thefrequencyscaledSIRENthatusestheactivationsin πx . Which
+2
+ishalfaperiod(notethatthedistributiondoesnotchangeonafullperiod,itis“just”considering
+(cid:0) (cid:1)
+twicethehalfperiod).
+Definition 1.1. The arcsine distribution is defined for a random variable X by its cumulative
+distributionfunction(CDF)F suchas
+X
+2 x a
+X Arcsin(a,b),withCDF:F (x)= arcsin − ,withb>a.
+X
+∼ π b a
+(cid:18)r − (cid:19)
+Lemma1.1. GivenX ( 1,1),andY =sin πX wehaveY Arcsin( 1,1).
+∼U − 2 ∼ −
+(cid:0) (cid:1)
+Proof. Thecumulativedistributionfunction(CDF)F
+X
+(x) = P(X x)isdefined,forarandom
+≤
+variable that admits a continuous probability density function (PDF), f as the integral F (x) =
+X
+x f(t)dt. Hence, for the uniform distribution ( 1,1) which is f(x) = 1 over the interval
+U − 2
+[ − 1 ∞ ,1]and0everywhereelse,itiseasytoshowthat: F (x)= 1x+ 1.
+R− X 2 2
+WeareinterestedinthedistributionoftheoutputY =sin πX . Notingthatsin π isbijectiveon
+2 2
+[ 1,1],wehave
+− (cid:0) (cid:1) (cid:0) (cid:1)
+π 2 2
+F
+Y
+(y)=P(sin X y)=P(X arcsiny)=F
+X
+( arcsiny),
+2 ≤ ≤ π π
+(cid:16) (cid:17)
+3
+========== PAGE 15 ==========
+SubstitutingtheCDFF ,notingitistheuniformdistributionwhichhasacompactsupport(thisis
+X
+[-1,1]),wehave
+1 1
+F (y)= arcsiny+ .
+Y
+π 2
+Usingtheidentityarcsin√x= 1arcsin(2x 1)+ π,weconclude:
+2 − 4
+F (y) Arcsin( 1,1).
+Y
+∼ −
+ThePDFcanbefound,derivingthecdf: f (y)= d F (y)= 1 1 .
+Y dy Y π√1 y2
+−
+Lemma1.2. ThevarianceofmX+nwithXarandomvariableandm R +,n RisVar[mX+
+∈ /0 ∈
+n]=m2Var[X].
+Proof. For any random variable with a continuous pdf f , its expectation is defined as E[X] =
+X
+∞ f X (x)dx. ThevarianceisdefinedasVar[X]=E[(X E[X])2]=E[X2] E[X]2. Thus,we
+− −
+h − av ∞ eVar[mX+n]=E[(mX+n)2] E[mX+n]2 =E[m2X2+2mnX+n2] (mE[X]+n)2 =
+R m2(E[X2] E[X]2)=m2Var[X]. − −
+−
+Lemma1.3. ThevarianceofX Arcsin(a,b)isVar[X]= 1(b a)2.
+∼ 8 −
+Proof. FirstweprovethatifZ Arcsin(0,1)thenVar[Z]= 1. WehaveE[Z]= 1 bysymmetry,
+∼ 8 2
+andVar[Z]=E[Z2] E[Z]2 =E[Z2] 1. Remainstocompute:
+− − 4
+1 1 2 1 t4 2 π/2 3
+E[Z2]= z2 dz = dt= sin4udu= ,
+· π z(1 z) π √1 t2 π 8
+Z0
+−
+Z0
+−
+Z0
+using a first change of varipable: z = t2, dz = 2tdt and then a second change of variable t =
+sin(u),dt=cos(u)du. Theintegralofsin4(u)iscalculatedremarkingitis(sin2(u))2,andusing
+theformulasofthedoubleangle: cos(2u)=2cos2(u) 1=1 2sin2(u).
+− −
+Second,weprovethatifX Arcsin(α,β)thenthelinearcombinationmX+n Arcsin(αm+
+∼ ∼
+n,βm+n)withm R/0 ,n R,(usingthesamemethodasinLemma1.1withY =mX+n).
+∈ ∈
+PosingX =mZ+nandusingn=aandm=b a,wehaveX Arcsin(m 0+n,m 1+n)=
+Arcsin(a,b). Finally,Var[X]=Var[m Z+n]= − m2 Var[Z]= ∼ (b a)2 1· (Lemma · 1.2).
+· · − · 8
+Lemma1.4. FortwoindependentrandomvariablesXandY
+Var[X Y]=Var[X] Var[Y]+E[Y]2 Var[X]+E[X]2 Var[Y].
+· · · ·
+Proof. See[19].
+Theorem 1.5. Central Limit Theorem with Lindeberg’s sufficient condition. Let X k , k N be
+∈
+independent random variables with expected values E[X ] = µ and variances Var[X ] = σ .
+k k k k
+Posings2 = n σ2. IftheX statisfytheLindenbergcondition:
+n k=1 k k
+P 1 n
+lim E[(X µ )2 1(X µ >(cid:15)s )]=0 (1)
+n s2 k − k · | k − k | n
+→∞ n k=1
+X
+(cid:15)>0,thentheCentralLimitTheorem(CLT)holds. Thatis,
+∀
+n
+1
+S = (X µ ), (2)
+n k k
+s −
+n
+k=1
+X
+convergesindistributiontothestandardnormaldistributionasn .
+→∞
+Proof. See[26,2].
+Lemma 1.6. Given a Gaussian distributed random variable X (0,1) and Y = sinπX we
+∼ N 2
+haveY Arcsin( 1,1).
+∼ −
+4
+========== PAGE 16 ==========
+Figure 1: Top left: A plot of the standard normal distribution on [ 3,3] as well as the graph
+of y = sinπx and its three reciprocal bijections y = 2 arcsin( x − 2), y = 2 arcsinx and
+2 π − − π
+y = 2 arcsin(2 x)coveringtheinterval[ 3,3]inwhich99.7%oftheprobabilitymassofthe
+π − −
+standardnormaldistributionlies. Bottomleft: PlotoftheapproximationoftheCDFofthestandard
+normalwithalogisticfunction. Right: ComparisonofthetheoreticallyderivedCDFoftheoutputof
+asinenonlinearity(green)andtheground-truthArcsineCDF(red),demonstratingthatastandard
+normaldistributedinputfedtoasineindeedyieldsanapproximatelyArcsinedistributedoutput.
+Proof. ForarandomvariableX normallydistributedwecanapproximatetheCDFofitsnormal
+distributionwiththelogisticfunction,asin[10]:
+1 1 x
+F (x)= + erf( )
+X
+2 2 √2
+1
+1+exp( α x) −
+≈ − ·
+1 1
+(cid:0) + tanh(β x)(cid:1),
+≈ 2 2 ·
+withα=1.702andβ =0.690. SimilartotheproofofLemma(1.1),wearelookingfortheCDFof
+therandomvariableY sin πX . However,thenormaldistributiondoesnothavecompactsupport.
+∼ 2
+ThisinfinitesupportyieldsaninfiniteseriesdescribingtheCDFofY.
+(cid:0) (cid:1)
+Hence,wemakeasecondapproximationthatconsistsinapproximatingtheCDFofYontheinterval
+[ 3,3].BecauseX (0,1),weknowthat99.7%oftheprobabilitymassofXliesonthecompact
+− ∼N
+set[ 3,3]. Thus,ignoringtheothercontributions,wehave:
+−
+π
+F
+Y
+(y)=P(sin X y)
+2 ≤
+(cid:16) (cid:17) 2 2 2
+=F (3) F 2 arcsinx +F arcsinx F arcsinx 2 .
+X X X X
+− − π π − − π −
+Usingthelogisticapproxima(cid:0)tionoftheCDF(cid:1)ofX,th(cid:0)isis: (cid:1) (cid:0) (cid:1)
+1
+F (x)= tanh(3β)
+X
+2
+1 2β 1 1
++ tanh z tanh 2β(1 z) tanh 2β(1+ z) ,
+2 π − − π − − π
+(cid:16) (cid:18) (cid:19) (cid:18) (cid:19) (cid:18) (cid:19)(cid:17)
+withz =arcsinx. Usingataylorexpansioninz =0(andnotingthatarcsin0=0)wehave:
+1 1
+0
+F (x)= tanh(3β)+ arcsinx,
+X
+2 π ·
+whichapproximatesX Arcsin( 1,1). Figure1illustratesthedifferentstepsoftheproofsandthe
+∼ −
+approximationswemade.
+Lemma1.7. ThevarianceofX ( a,b)isVar[X]= 1 (b a)2
+∼U − 12 −
+Proof. E[X] = a+
+2
+b. Var[X] = E[X2]
+−
+E[X]2 =
+b
+1
+a
+[x
+3
+3 ]b
+a −
+(a+
+2
+b)2 =
+b
+1
+a
+b3
+−3
+a3
+−
+(a+
+2
+b)2,
+developingthecubeasb3 a3 =(b a)(a2+ab+b2−)andsimplifyingyields − theresult.
+− −
+5
+========== PAGE 17 ==========
+1.3 Formalstatementandproofoftheinitializationscheme
+Theorem 1.8. For a uniform input in [ 1,1], the activations throughout a SIREN are standard
+−
+normaldistributedbeforeeachsinenonlinearityandarcsine-distributedaftereachsinenonlinearity,
+irrespectiveofthedepthofthenetwork,iftheweightsaredistributeduniformlyintheinterval[ c,c]
+−
+withc= 6/fan_inineachlayer.
+p
+Proof. Assemblingallthelemma,asketchoftheproofis:
+Each output X for the layer l is X Arcsin( 1,1) (first layer: from a uniform distribution
+l l
+• Lemma1.1,nextlayers: fromastanda ∼ rd-normal − Lemma1.6)andVar[X
+l
+]= 1
+2
+(Lemma1.3).
+Theinputtothelayerl+1iswTX = nw X (biasdoesnotchangedistributionforhigh
+• l l i i,l i,l
+enoughfrequency). Usingweightswl ( c,c)wehaveVar[wTX ] = Var[w ] Var[X ] =
+i ∼PU − l l l · l
+1 (2c)2 1 = 1c2 (from the variance of a uniform distribution Lemma 1.7, and an arcsine
+12 · 2 6
+distributionLemma1.3,aswellastheirproductLemma1.4).
+Choosing c = 6, with the fan-in n (see dot product above) and using the CLT with weak
+• n
+Lindenberg’scoqnditionwehaveVar[w
+l
+TX
+l
+]=n
+·
+1
+6n
+6 =1Lemma1.5andw
+l
+TX
+l ∼N
+(0,1)
+Thisholdstrueforalllayers,sincenormaldistributionthroughthesinenon-linearityyieldsagain
+•
+thearcsinedistributionLemma1.2,Lemma1.6
+1.4 Empiricalevaluation
+Wevalidateourtheoreticalderivationwithanexperiment. Weassemblea6-layer,single-inputSIREN
+with2048hiddenunits,andinitializeitaccordingtotheproposedinitializationscheme. Wedraw
+28inputsinalinearrangefrom 1to1andplotthehistogramofactivationsaftereachlinearlayer
+−
+andaftereachsineactivation. Wefurthercomputethe1DFastFourierTransformofallactivations
+inalayer. Lastly, wecomputethesumofactivationsinthefinallayerandcomputethegradient
+of this sum w.r.t. each activation. The results can be visualized in Figure 2. The distribution of
+activationsnearlyperfectlymatchesthepredictedGauss-Normaldistributionaftereachlinearlayer
+andthearcsinedistributionaftereachsinenonlinearity. Asdiscussedinthemaintext,frequency
+componentsofthespectrumsimilarlyremaincomparable,withthemaximumfrequencygrowingonly
+slowly. Weverifiedthisinitializationschemeempiricallyfora50-layerSIRENwithsimilarresults.
+Finally,similartothedistributionofactivations,weplotthedistributionofgradientsandempirically
+demonstratethatitstaysalmostperfectlyconstantacrosslayers,demonstratingthatSIRENdoesnot
+sufferfromeithervanishingorexplodinggradientsatinitialization. Weleaveaformalinvestigation
+ofthedistributionofgradientstofuturework.
+1.5 Aboutω 0
+As discussed above, we aim to provide each sine nonlinearity with activations that are standard
+normaldistributed,exceptinthecaseofthefirstlayer,whereweintroducedafactorω thatincreased
+0
+thespatialfrequencyofthefirstlayertobettermatchthefrequencyspectrumofthesignal. However,
+wefoundthatthetrainingofSIRENcanbeacceleratedbyleveragingafactorω
+0
+inalllayersofthe
+SIREN,byfactorizingtheweightmatrixWasW=Wˆ
+∗
+ω
+0
+,choosingWˆ
+∼U
+(
+− ω 0
+c
+2n
+,
+ω 0
+c
+2n
+).
+Thiskeepsthedistributionofactivationsconstant,butboostsgradientstotheweighqtmatrixqWˆ by
+thefactorω whileleavinggradientsw.r.t. theinputofthesineneuronunchanged.
+0
+2 EvaluatingtheGradientofa SIREN isEvaluatinganother SIREN
+WecanwritealossLbetweenatargetandaSIRENoutputas:
+L target,(W φ φ ...φ )(x)+b . (3)
+n n 1 n 2 0 n
+◦ − ◦ −
+(cid:0) (cid:1)
+6
+========== PAGE 18 ==========
+Activation Distribution Activation Spectrum Gradient Distribution
+5e-1 5e+3
+0e+0 0e+0
+-1e+0 -5e-1 0e+0 5e-1 1e+0 0e+01e+12e+13e+14e+15e+1
+2e+7
+1e-2 5e+5
+0e+0 0e+0 0e+0
+-5e+1-2e+1 0e+0 2e+1 5e+1 0e+01e+12e+13e+14e+15e+1 -5e-6 0e+0 5e-6
+5e+0
+2e+5 5e+6
+0e+0 0e+0 0e+0
+-1e+0 -5e-1 0e+0 5e-1 1e+0 0e+01e+12e+13e+14e+15e+1 -2e-7 0e+0 2e-7
+2e-1 2e+5 5e+5
+0e+0 0e+0 0e+0
+-4e+0-2e+00e+0 2e+0 4e+0 0e+01e+12e+13e+14e+15e+1 -5e-6 0e+0 5e-6
+2e+5
+5e+6
+2e+0
+0e+0 0e+0 0e+0
+-1e+0 -5e-1 0e+0 5e-1 1e+0 0e+01e+12e+13e+14e+15e+1 -2e-7 0e+0 2e-7
+2e-1 5e+5 5e+5
+0e+0 0e+0 0e+0
+-4e+0-2e+0 0e+0 2e+0 4e+0 0e+01e+12e+13e+14e+15e+1 -7e-6-5e-6-2e-60e+02e-6 5e-6
+5e+5
+2e+0 5e+6
+0e+0 0e+0 0e+0
+-1e+0 -5e-1 0e+0 5e-1 1e+0 0e+01e+12e+13e+14e+15e+1 -2e-7-1e-70e+01e-7 2e-7 3e-7
+5e+5
+2e-1 5e+5
+0e+0 0e+0 0e+0
+-4e+0-2e+0 0e+0 2e+0 4e+0 0e+01e+12e+13e+14e+15e+1 -5e-6 0e+0 5e-6
+2e+0 2e+5 5e+6
+0e+0 0e+0 0e+0
+-1e+0 -5e-1 0e+0 5e-1 1e+0 0e+01e+12e+13e+14e+15e+1 -2e-7 -1e-7 0e+0 1e-7 2e-7
+2e-1 2e+5 5e+5
+0e+0 0e+0 0e+0
+-4e+0 -2e+0 0e+0 2e+0 4e+0 0e+01e+12e+13e+14e+15e+1 -5e-6 -2e-6 0e+0 2e-6 5e-6
+2e+5
+2e+0 5e+6
+0e+0 0e+0 0e+0
+-1e+0 -5e-1 0e+0 5e-1 1e+0 0e+01e+12e+13e+14e+15e+1 -2e-7 -1e-7 0e+0 1e-7 2e-7
+2e+5
+2e-1 5e+5
+0e+0 0e+0 0e+0
+-4e+0 -2e+0 0e+0 2e+0 4e+0 0e+01e+12e+13e+14e+15e+1 -5e-6 -2e-6 0e+0 2e-6 5e-6
+1e+5 2e+0 5e+6
+0e+0 0e+0 0e+0
+-1e+0 -5e-1 0e+0 5e-1 1e+0 0e+01e+12e+13e+14e+15e+1 -2e-7 -1e-7 0e+0 1e-7 2e-7
+tupnI
+reyal
+ts1
+reyal
+dn2
+reyal
+dr3
+reyal
+ht4
+reyal
+ht5
+reyal
+ht6
+retfa
+retfa
+retfa
+retfa
+retfa
+retfa
+retfa
+retfa
+retfa
+retfa
+retfa
+retfa
+tcudorp
+tod
+ytiraenil
+non
+tcudorp
+tod
+ytiraenil
+non
+tcudorp
+tod
+ytiraenil
+non
+tcudorp
+tod
+ytiraenil
+non
+tcudorp
+tod
+ytiraenil
+non
+tcudorp
+tod
+ytiraenil
+non
+1e+4
+0e+0
+-5e-5 0e+0 5e-5
+Figure2: Activationandgradientstatisticsatinitializationfora6-layerSIREN. Increasinglayers
+fromtoptobottom. Orangedottedlinevisualizesanalyticallypredicteddistributions. Notehow
+theexperimentcloselymatchestheory,activationdistributionsstayconsistentfromlayertolayer,
+themaximumfrequencythroughoutlayersgrowsonlyslowly,andgradientstatisticssimilarlystay
+consistentfromlayertolayer.
+7
+========== PAGE 19 ==========
+ReLU P.E. Tanh
+Ground truth Fitting Fitting Ground truth Fitting Fitting
+Gradients Laplacian Gradients Laplacian Gradients Laplacian Gradients Laplacian Gradients Laplacian Gradients Laplacian
+Figure3: PoissonimagereconstructionusingtheReLUP.E.(left)andtanh(right)networkarchitec-
+tures. Forbotharchitectures,imagereconstructionfromthegradientisoflowerqualitythanSIREN,
+whilereconstructionfromtheLaplacianisnotatallaccurate.
+Asinelayerisdefinedas:
+φ (x)=(sin T )(x), withT :x W x+b =Wˆ xˆ, (4)
+i i i i i i
+◦ 7→
+definingWˆ =[W,b]andxˆ =[x,1]forconvenience.
+Thegradientofthelosswithrespecttotheinputcanbecalculatedusingthechainrule:
+∂L ∂y ∂y ∂y T
+n 1 0
+L= ...
+x
+∇ ∂y · ∂y · ∂y · ∂x
+n n 1 0
+(cid:16) − (cid:17)
+=(Wˆ 0 T · sin0(y 0 )) · ... · (Wˆ n T − 1· sin0(y n − 1 )) · Wˆ n T · L 0 (y n ) (5)
+wherey (xˆ)isdefinedasthenetworkevaluatedoninputxˆ stoppingbeforethenon-linearityoflayer
+l
+l,(xˆ isimplicitinEquation(5)forthesakeofreadability):
+y (xˆ)=Wˆ xˆ
+0 0
+y (xˆ)=(Wˆ sin)(y )=(Wˆ sin ...Wˆ )(xˆ) (6)
+l l l 1 l 0
+◦ − ◦ ◦
+Remarking that the derivative sin0(y
+l
+) = cos(y
+l
+) = sin y
+l
++ π
+2
+, and that we can absorb the π
+2
+phaseoffsetinthebiasbydefiningthenewweightmatrixWˇ =[W,b+ π]. Thegradientcanbe
+(cid:0) (cid:1) 2
+rewritten:
+∇ x L=(Wˆ 0 T · sin(yˇ 0 )) · ... · (Wˆ n T − 1· sin(yˇ n − 1 )) · Wˆ n T · L 0 (y n ) (7)
+withyˇ theactivationsusingtheweightsWˇ
+l l
+yˇ (xˆ)=Wˇ xˆ
+0 0
+yˇ (xˆ)=(Wˇ sin)(y )=(Wˇ sin ...Wˇ )(xˆ) (8)
+l l l 1 l 0
+◦ − ◦ ◦
+whichisaforwardpassevaluatingaslightlydifferentSIRENinwhichallthebiaseshavebeenshifted
+by π.
+2
+Furthermore,inEquation(7)sinceeverytermoftheformsin(y
+l
+)isaSIREN,andthosetermsare
+multipliedbyweightmatricesbetweenthem,thisshowsthatthegradientofaSIRENcanbeevaluated
+byyetanotherSIREN. ItalsoshowsthataSIRENofLlayers,requirestheevaluationofaSIRENof
+L · (L+1) layers.
+2
+3 SolvingthePoissonEquation
+3.1 ArchitectureComparisons
+Toshowthatourrepresentationisuniqueinbeingabletorepresentsignalswhilebeingsupervised
+solelybytheirderivatives,wetestotherneuralnetworkarchitecturesandactivationfunctionson
+thePoissonimagereconstructiontask. WeshowthattheperformanceoftheReLUP.E.network
+8
+========== PAGE 20 ==========
+Table 1: Quantitative comparison of reconstructed image, gradient image, and Laplace image in
+thePoissonimagereconstructiontaskonthestarfishimage. Reconstructionaccuracyisreportedin
+PSNRaftertheimageshavebeencolorizedandnormalized.
+Model Tanh ReLUP.E. SIREN
+Supervisedon Grad. Laplacian Grad. Laplacian Grad. Laplacian
+ReconstructedImage 25.79 7.11 26.35 11.14 32.91 14.95
+ReconstructedGrad. 19.11 11.14 19.33 11.35 46.85 23.45
+ReconstructedLaplacian 18.59 16.35 14.24 18.31 19.88 57.13
+architecture,whichperformedbestonthesingleimagefittingtaskbesidesSIREN,isnotasaccurate
+insupervisingonderivatives. ThisisshowninFig.3. Additionally,inTab.1,wecomparethePSNR
+ofthereconstructedimage,gradientimage,andLaplaceimagebetweenvariousarchitecturesfor
+Poissonimagereconstruction.
+OneinterestingobservationfromTab.1isthatotherarchitecturessuchasReLUP.E.havetrouble
+fittingtheLaplaceandgradientimagesevenwhendirectlysupervisedonthem,despitebeingableto
+fitimagesrelativelyaccurately. ThismaybebecausethegroundtruthgradientandLaplaceimages
+havemanyhighfrequencyfeatureswhicharechallengingtorepresentwithanyarchitecturebesides
+SIRENs. Inthenormalizedandcolorizedimages(whichPSNRiscomputedupon),thegradientimage
+fitwithReLUP.E.has“grainy”effectswhicharemorenoticeableongradientandLaplacianimages
+thanonnaturalimages.
+3.2 Implementation&ReproducibilityDetails
+Data. WeusetheBSDS500[33],whichwecenter-cropto321 321andresizeto256 256. The
+× ×
+starfishimageisthe19thimagefromthisdataset. Wewillmakethebearandpyramidimagesusedin
+thePoissonimageeditingexperimentpubliclyavailablewithourcode. Thegroundtruthgradient
+imageiscomputedusingtheSobelfilter,andisscaledbyaconstantfactorof10fortraining. The
+groundtruthLaplaceimageiscomputedusingaLaplacefilter,andisscaledbyaconstantfactorof
+10,000fortraining.
+Architecture. We use the same 5-layer SIREN MLP for all experiments on fitting images and
+gradients.
+Hyperparameters. Wetrainfor10,000iterations,andateachiterationfitoneverypixelinthe
+gradientorLaplacianimage. WeusetheAdamoptimizerwithalearningrateof1 10 4 forall
+−
+×
+experiments,includingthePoissonimageeditingexperiments.
+Runtime. Wetrainfor10,000iterations,requiringapproximately90minutestofitandevaluatea
+SIREN.
+Hardware. The networks are trained using NVIDIA Quadro RTX 6000 GPUs with 24 GB of
+memory.
+4 RepresentingShapeswithSignedDistanceFunctions
+WeperformedanadditionalbaselineusingtheReLUpositionalencoding[35]showninFigure4.
+SimilartotheresultsweobtainedusingtheReLUpositionalencodingonimages,zero-levelsetof
+theSDF,inwhichtheshapeisencodedfeatureshigh-frequenciesthatarenotpresentwhilethelevel
+ofdetailsremainslow(despitebeingmuchhigherthatinReLU,seemainpaper).
+Data. We use the Thai statue from the The Stanford 3D Scanning Repository
+(http://graphics.stanford.edu/data/3Dscanrep/). TheroomisaFree3DmodelfromTurbosquid.com.
+Wesampleeachmeshbysubdividingituntilweobtain10millionpointsandtheirnormals. Those
+arethenconvertedin.xyzformatsweloadfromourcode.
+9
+========== PAGE 21 ==========
+SIREN (ours) ReLU PE (baseline)
+Figure4: AcomparisonofSIRENusedtofitaSDFfromanorientedpointclouseagainstthesame
+fittingperformedbyanMLPusingaReLUPE(proposedin[35]).
+Architecture. Weusethesame5-layerSIRENMLPforallexperimentsonSDF,using256unitsin
+eachlayerforthestatueand1024unitsineachlayerfortheroom.
+Hyperparameters. Wetrainfor50,000iterations,andateachiterationfitoneveryvoxelofthe
+volume. WeusetheAdamoptimizerwithalearningrateof1 10 4forallexperiments. Weusethe
+−
+×
+costdescribedinourpaper:
+=λ Φ(x) 1 dx+ λ Φ(x) +λ 1 Φ(x),n(x) dx+λ ψ Φ(x) dx,
+sdf 1 x 2 3 x 2
+L |∇ |− k k −h∇ i
+ZΩ
+(cid:13) (cid:13)
+ZΩ0
+(cid:0) (cid:1)
+ZΩ
+\
+Ω0
+(cid:0) ((cid:1)9)
+(cid:13) (cid:13)
+withtheEikonalconstraint(gradient=1)multipliedbyλ =5 101,thesigneddistancefunction
+1
+constraintaswellastheoff-surfacepenalization(theregularizer)m · ultipliedbyλ =3 103,andthe
+2
+orientedsurface/normalconstraintmultipliedbyλ =1 102. ·
+3
+·
+Runtime. Wetrainfor50,000iterations,requiringapproximately6hhourstofitandevaluatea
+SIREN.Though,weremarkthatSIRENconvergealreadyverywellafteraround5,000-7,000iterations,
+muchmoreiterationsareneededforthebaselines,hencethenumberof50,000iterations.
+Hardware. ThenetworksaretrainedusingNVIDIAGTXTitanXGPUswith12GBofmemory.
+5 SolvingtheHelmholtzandWaveEquations
+The Helmholtz and wave equations are second-order partial differential equations related to the
+physical modeling of diffusion and waves. They are closely related through a Fourier-transform
+relationship,withtheHelmholtzequationgivenas
+( 2+m(x)w2)Φ(x)= f(x). (10)
+∇ −
+H(m)
+Here,f(x)representsaknowns|ourcef{uznction,}Φ(x)istheunknownwavefield,andthesquared
+slownessm(x) = 1/c(x)2 isafunctionofthewavevelocityc(x). Ingeneral,thesolutionstothe
+Helmholtzequationarecomplex-valuedandrequirenumericalsolverstocompute.
+5.1 HelmholtzPerfectlyMatchedLayerFormulation
+TosolvetheHelmholtzequationuniquelyoverafinitedomain,weuseaperfectlymatchedlayer
+formulation,whichattenuateswavesontheboundaryofthedomain. FollowingChenetal.[13]we
+rewritetheHelmholtzequationas
+∂ e ∂Φ(x) ∂ e ∂Φ(x)
+x2 + x1 +e e k2Φ(x)= f(x) (11)
+∂x e ∂x ∂x e ∂x
+x1 x2
+−
+1 (cid:18) x1 1 (cid:19) 2 (cid:18) x2 2 (cid:19)
+10
+========== PAGE 22 ==========
+wherex=(x ,x ) Ω,e =1 j
+σxi,k
+=ω/c,and
+1 2 ∈ xi − ω
+2
+l
+a ω
+xi
+x ∂Ω
+0 i
+L ∈
+σ = (cid:18) PML(cid:19) .
+xi a
+ω
+l
+xi
+2
+else
+0
+L
+(cid:18) PML(cid:19)
+Here,a
+0
+controlstheamountofwave
+
+attenuation(weusea
+0
+= 5),l
+xi
+isthedistancetothePML
+boundaryalongthex axis,andL isthewidthofthePML.NotethatthePMLisappliedonlyto
+i PML
+theboundaryofourdomain∂Ω = x 0.5 < x < 1 andthattheequationisidenticaltothe
+originalHelmholtzequationelsewhe { re. | Totrain k S k I ∞ REN,w } eoptimizeEq.11usingthelossfunction
+describedinthemainpaperwithλ(x)=k =batchsize/5 103.
+×
+5.2 Full-WaveformInversion
+Forknownsourcepositionsandsparselysampledwavefields,full-waveforminversion(FWI)canbe
+usedtojointlyrecoverthewavefieldandsquaredslownessovertheentiredomain. Specifically,FWI
+involvessolvingtheconstrainedpartialdifferentialequation
+argmin X (Φ (x) r (x))2dx s.t. H(m)Φ (x)= f (x) 1 i N, x Ω,
+r i i i i
+| − | − ≤ ≤ ∀ ∈
+m,Φ 1 i NZΩ
+≤X≤
+(12)
+wherethereareN sources,X samplesthewavefieldatthereceiverlocations,andr isthemeasured
+r i
+receiverdatafortheithsource.
+We solve this equation with a principled method based on the alternating direction method of
+multipliers [11, 1]. To perform FWI with SIREN, we first pre-train the network to solve for the
+wavefieldsgivenauniformvelocitymodel. Thisisconsistentwiththeprincipledsolver,whichis
+initializedwithauniformvelocity. Thispre-trainingprocessupdatesSIRENtominimize
+= +λ (13)
+FWI,pretrain Helmholtz slowness slowness
+L L L
+wherethefirsttermisasdescribedinthemainpaper,andthelasttermissimply m(x) m .
+0 1
+k − k
+m(x)isparameterizedusingasingleoutputofSIRENandweuseaninitialsquaredslownessvalue
+ofm =1inourexperiments. Thelossterm iscalculatedoverallsampledlocationsxin
+0 slowness
+L
+eachminibatch. WealsoparameterizethemultiplewavefieldswithadditionalSIRENoutputs. Thisis
+accommodatedinthelossfunctionbysamplingallsourcelocationsateachoptimizationiterationand
+applyingthelossfunctiontothecorrespondingwavefieldoutputs. Finally,wesetk =batchsize/104
+andλ =batchsize.
+slowness
+Afterpre-training,weperformFWIusingSIRENwithapenaltymethodvariation[43]ofEq.12asa
+lossfunction. Thisisformulatedas
+= +λ (14)
+FWI Helmholtz data data
+L L L
+where = Φ (x) r (x) ,andΩ isthesetofreceivercoordinates. Inotherwords,
+data i i 1 r
+weadd L aweighP i te k dlosste − rmusin k g(cid:12)
+(cid:12)
+t x h ∈ e Ω ( r PML)Helmholtzformulationonthereceivercoordinates.
+Hereweusethesamevaluesofkan(cid:12)dλ asforpre-training.
+slowness
+5.3 HelmholtzImplementation&ReproducibilityDetails
+Data. ThedatasetconsistsofrandomlysampledcoordinatesandaGaussiansourcefunction,as
+describedpreviously. ForneuralFWI,thedatatermofthelossfunctionusesthesampledwavefield
+valuesfromtheoutputoftheprincipledsolverusingthesamesourceandreceiverlocations,butwith
+accesstothegroundtruthvelocity.
+Architecture. ForallHelmholtzexperiments,theSIRENarchitecture(andbaselines)use5layers
+withahiddenlayersizeof256.
+Hyperparameters. Wesetthelossfunctionhyperparameterstothepreviouslydescribedvaluesin
+ordertomakeeachcomponentofthelossapproximatelyequalduringthebeginningoftraining. The
+Adamoptimizerwithalearningrateof2 10 5wasusedforallexperiments.
+−
+×
+11
+========== PAGE 23 ==========
+Runtime. Thesingle-sourceHelmholtzexperimentsweretrainedfor50,000iterationsrequiring
+approximately 3 hours (ReLU), 8 hours (tanh, SIREN), or 24 hours (RBF). For FWI, pretraining
+required80,000(22hours)iterationsinordertosuitablyfitthe5wavefieldswithasinglenetwork,
+andthenweperformedfull-waveforminversionfor10,000iterations(5hours)untilthelossappeared
+toconverge. WesetthebatchsizetofilltheGPUmemory;generally,wefoundthatlargebatchsizes
+rangingfrom3000to13000samplesworkedwell.
+Hardware. The experiments are conducted on a NVIDIA Quadro RTX 6000 GPU (24 GB of
+memory).
+5.4 WaveEquationFormulation
+Thewaveequationisgivenby
+∂Φ ∂Φ
+c2 =0. (15)
+∂t − ∂x
+NotethatincontrasttotheHelmholtzequation,thewaveequationisdependentontime. Thus,we
+parameterizethereal-valuedwavefieldasafunctionoftwospatialdimensionsandtime: Φ(t,x). We
+areinterestedinsolvinganinitialvalueproblemwiththefollowinginitialconditions
+∂Φ(0,x)
+=0 (16)
+∂t
+Φ(0,x)=f(x). (17)
+Inthecaseoftheacousticwaveequation,thefirstconditionstatesthattheinitialparticlevelocityis
+zero,andinthesecondcondition,f(x)isaninitialpressuredistribution.
+5.5 SolvingtheWaveEquation
+WesolvethewaveequationbyparameterizingΦ(t,x)withSIREN.Trainingisperformedonrandomly
+sampledpointsxwithinthedomainΩ= x R 2 x <1 . Thenetworkissupervisedusinga
+lossfunctionbasedonthewaveequation:
+{ ∈ |k k∞ }
+∂Φ ∂Φ ∂Φ
+= c2 +λ (x) +λ (x) Φ f(x) dx. (18)
+L wave ∂t − ∂x 1 ∂t 2 k − k1
+ZΩ (cid:13) (cid:13)1 (cid:13) (cid:13)1
+Here,λ andλ arehype(cid:13)rparameters,a(cid:13)ndarenon-(cid:13)zero(cid:13)onlyfort = 0. Totrainthenetwork,we
+1 2 (cid:13) (cid:13) (cid:13) (cid:13)
+samplevaluesofxuniform(cid:13)lyfromΩand(cid:13)slowlyincr(cid:13)easet(cid:13)hevalueoftlinearlyastrainingprogresses,
+startingfromzero. Thisallowstheinitialconditiontoslowlypropagatetoincreasingtimevalues. We
+setλ =batchsize/100andλ =batchsize/10andletc=1.
+1 2
+ResultsareshowninFig.5forsolvingthewaveequationwithf(x)equaltoaGaussiancenteredat
+theoriginwithavarianceof5 10 4. Wealsocomparetoabaselinenetworkwithtanhactivations
+−
+×
+(similartorecentworkonneuralPDEsolvers[37]),andadditionalvisualizationsareshowninthe
+video. SIRENachievesasolutionthatisclosetothatofaprincipledsolver[40]whilethetanhnetwork
+failstoconvergetoameaningfulresult.
+5.6 WaveEquationImplementation&ReproducibilityDetails
+Data. The dataset is composed of randomly sampled coordinates 3D coordinates as described
+previously. WeuseaGaussiansourcefunctiontoapproximateapointsource,andclipthesupport
+tovaluesgreaterthan1e-5. Duringtraining,wescalethemaximumvalueoftheGaussianto0.02,
+whichwefindimprovesconvergence.
+Architecture. To fit over the 3 dimensions of the wave equation, we increase the size of the
+architecture,stillusing5layers,butwithahiddenlayersizeof512.
+Hyperparameters. Thelossfunctionhyperparametersaresetsothateachcomponentofthelossis
+approximatelyequalastrainingprogresses. Wegrowtheintervaloftfromwhichtrainingcoordinates
+aresampledlinearlyover100,000iterations(roughly25hours)from0.0to0.4,whichwefindallows
+asufficientnumberofiterationsforthenetworktofitthewavefunctionasitexpands. Forallwave
+equationexperiments,weusedtheADAMoptimizerandalearningrateof2 10 5. Abatchsizeof
+−
+×
+115,000isused,whichfillstheGPUmemory.
+12
+========== PAGE 24 ==========
+TG
+-1.0 1.0
+t=0.00 t=0.07 t=0.14 t=0.21 t=0.29 t=0.36
+NERIS
+1.51e-04 1.67e-04 1.90e-04 2.12e-04 2.30e-04 2.52e-04
+hnaT
+9.56e-03 9.52e-03 1.01e-02 1.02e-02 1.01e-02 9.61e-03
+Figure5: Solvingthewaveequationinitialvalueproblem. Foraninitialconditioncorrespondingto
+aGaussianpulse,SIRENrecoversawavefieldthatcorrespondscloselytoagroundtruthwavefield
+computed using a principled wave solver [40]. A similar network using tanh activations fails to
+convergetoagoodsolution. MSEvaluesareshownforeachframe,wherethetimevalueisindicated
+inthetoprow.
+Hardware. The experiments are conducted on a NVIDIA Quadro RTX 6000 GPU (24 GB of
+memory).
+6 ApplicationtoImageProcessing
+6.1 Formulation
+Asshownpreviously,oneexampleofsignalthatSIRENscanbeusedtorepresentarenaturalimages.
+A continuous representation of natural images with a SIREN introduces a new way to approach
+imageprocessingtasksandinverseproblems. Consideramappingfromcontinuousimplicitimage
+representationΦ(x,y)todiscreteimageb
+b=X(h Φ (x,y)), (19)
+θ
+∗
+whereXisthesamplingsamplingoperator,hisadownsamplingfilterkernel,andΦ(x,y)isthe
+continuousimplicitimagerepresentationdefinedbyitsparametersθ. Usingthisrelationship,wecan
+fitacontinuousSIRENrepresentationgivenadiscretenaturalimagebbysupervisingonthesampled
+discreteimage.
+Many image processing problems can be solved by formulating an optimization problem which
+minimizesdatafidelitywithpartialornoisymeasurementsofbandsomepriorovernaturalimages.
+Inourcase,ourpriorisoverthespaceofSIRENrepresentationsofnaturalimages. Thistakesthe
+form:
+minimize (X(h Φ (x,y)),b)+λγ(Φ (x,y)), (20)
+θ θ
+θ L ∗
+{ }
+whereγ isaregularizationfunctiondefinedonthecontinuousfunction,andλistheweightofthe
+regularizer.
+6.2 ImageFitting.
+Aspreviouslyshown,themostsimplerepresentationtaskinvolvessimplyfittinganimplicitneural
+representation Φ : R 2 R 3,x Φ(x) to an image. Simply fitting the image proves to be
+7→ →
+challengingformanyarchitectures,andfittinghigher-orderderivativesisonlypossibleusingSIRENs.
+InadditiontothecomparisonswithReLU,tanh,ReLUP.E.,andReLUwithRBFinputlayershown
+inthepaper,weshowaqualitativecomparisonwithadditionalneuralnetworkarchitecturesinFig.6.
+13
+========== PAGE 25 ==========
+Ground Truth Softplus ELU SELU ReLU P.E. (L=4) SIREN
++
+0
+Figure6: Comparisonofdifferentimplicitnetworkarchitecturesfittingagroundtruthimage(top
+left). Therepresentationisonlysupervisedonthetargetimagebutwealsoshowfirst-andsecond-
+orderderivativesofthefunctionfitinrows2and3,respectively. Wecomparewitharchitectures
+implementedusingSoftplus,ELU,SELU,andReLUP.E.(L=4)onthecameramanimage. Thevalue
+ofLdictatesthenumberofpositionalencodingsconcatenatedforeachinputcoordinate,andachoice
+ofL=4wasmadeforimagesin[35].
+6.3 ImageInpainting
+Traditionalapproachestothesingleimageinpaintingtaskhaveeitherfocusedondiffusion-based[8,5,
+7]orpatchbasedreconstruction[6,24,15]. Withtheadventofdeeplearning,aslewofnewmethods
+havetakenadvantageoflargeamountsofdatatolearncomplexstatisticsofnaturalimagesused
+inreconstructionproblems. Theseinpaintingmethodsarebasedonconvolutionalneuralnetworks
+(CNNs)[27,38]andgenerativeadversarialnetworks(GANs)[22,44,28,32]. Additionally,neural
+networkarchitecturesforimagerecoverylikeCNNshavebeenshowntothemselvesactasaprior[41]
+fornaturalimages,allowingforsolvinginverseproblemswithouttheuseoftrainingdata.
+WeshowthecapabilityofSIRENstosolveinverseproblemsthroughtheexampleofsingleimage
+inpainting. ByfittingaSIRENtoanimageandenforcingapriorontherepresentation,wecansolvea
+singleimagereconstructionproblem. Examplesofsingleimageinpaintingwithandwithoutpriors
+areshowninFig.7,wherewecompareperformanceontextureimagesversusDeepImagePrior[41],
+Navier-Stokes,FluidDynamicsImageInpainting[7](Diffusion),and SIRENswithnoprior,total
+variationprior(TV),andFrobeniusnormofHessian[31,30]priors(FH)respectively. InTab.2,
+wedescribeourquantitativeresultswithmeanandstandarddeviationovermanyindependentruns.
+TheseresultsshowthatSIRENrepresentationscanbeusedtoachievecomparableperformanceto
+otherbaselinemethodsforimageinverseproblems.
+Notethatthisformulationoflossfunctioncanbeequivalentlyformulatedinacontinuouspartial
+differentialequation,anddependingonchoiceofprior,adiffusionbasedupdaterulecanbederived.
+Formoredetailsonthis,seetheRudin–Osher–Fatemimodelinimageprocessing[4,3,17].
+6.4 Implementation&ReproducibilityDetails
+Data. Theexperimentswererunontextureimages,includingtheartimageofresolution513 513
+×
+andtilesimageofresolution355 533 3. Theseimageswillbemadepubliclyavailablewithour
+× ×
+code. Thesamplingmaskisgeneratedrandomly,withanaverageof10%ofpixelsbeingsampled.
+Wewillmaketheexamplemaskforwhichtheseresultsweregeneratedpubliclyavailablewithour
+code. Asinallotherapplications,theimagecoordinatesx R 2arenormalizedtobeintherangeof
+[ 1,1]2. Forevaluation,imagesarescaledintherangeof ∈ [0,1]andlargervaluesareclipped.
+−
+Architectures. ForthesingleimageinpaintingtaskwithSIRENs,weusea5-layerMLP.Forsingle
+imagefittingonthecameramanimage,weuse5-layerMLPsforallactivationfunctions. Forthe
+14
+========== PAGE 26 ==========
+Inputs Results
+Ground Truth Sampling Mask Deep Image Prior Diffusion SIREN (no prior) SIREN (TV prior) SIREN (FH prior)
+36.24 dB 23.11 dB 31.48 dB 34.88 dB 27.32 dB
+18.26 dB 17.61 dB 15.59 dB 17.34 dB 17.71 dB
+Figure7: Comparisonofvariousmethodsandpriorsonthesingleimageinpaintingtask. Wesample
+10%ofpixelsfromthegroundtruthimagefortraining,learningarepresentationwhichcaninpaint
+the missing values. Note that for the image in the first row, where the TV prior is known to be
+accurate,includingtheTVpriorimprovesinpaintingperformance.
+RBF-InputandReLUP.E.models,weaddanadditionalfirstlayerwith256activations(inthecase
+ofRBF-Input)orpositionalencodingconcatenationwithpositionalencodingsinusoidfrequenciesof
+2iπfor0 i<L=7(inthecaseofReLUP.E.).
+≤
+LossFunctions. Inordertoevaluateapriorloss,wemustenforcesomeconditiononthehigher-
+order derivatives of the SIREN. This is done by sampling N random points x
+i
+[ 1,1]2, and
+∈ −
+enforcingtheprioronthesepoints. Wesamplehalfasmanypointsforthepriorastherearepixelsin
+theimage. InthecaseofTVregularization,thisconsistsofaL1normonthegradient
+N
+1
+γ = Φ (x ), (21)
+TV N |∇ θ i |
+i=1
+X
+whileinthecaseofFHregularization,thisconsistsofL1normonallsampledpoints’Frobenius
+normoftheirHessianmatrix
+N
+1
+γ = Hess(Φ (x )) . (22)
+FH N k θ i k F
+i=1
+X
+Thepriorlossisweightedwitharegularizationweightλ,andcombinedwiththeMSElossonthe
+reconstructedsampledandblurredimagepoints,
+= X(h Φ (x,y)) b 2. (23)
+img θ
+L k ∗ − k
+DownsamplingKernelImplementation. Samplingimagesfromacontinuousfunctionrequires
+convolutionwithadownsamplingkerneltoblurhighfrequenciesandpreventaliasing. Sincewe
+cannotperformacontinuousconvolutiononaSIRENwemustinsteadapproximatewithMonteCarlo
+samplingofthe SIREN toapproximatefittingtheblurredfunction. Considerthe2Dimagesignal
+wherex=(x,y):
+N
+1
+(h Φ)(x,y)= Φ(x 0 ,y 0 ) h(x x 0 ,y y 0 )dy 0 dx 0 Φ(x+x i ,y+y i ) (24)
+∗ · − − ≈ N
+Zx0Zy0 i=1
+X
+wherex ,y aresampledfromthekernelhasanormalizedprobabilitydensityfunction. Forexample,
+i i
+abilineardownsamplingkernelisgivenbyh(x,y) = max(0,1 x)max(0,1 y ). Thus,we
+samplex ,y fromaprobabilitydensityfunctionofp(x ,y )=
+1−
+m
+|
+ax
+|
+(0,1 x)
+−
+m
+|
+ax
+|
+(0,1 y ).
+i i i i 2 −| | −| |
+In our implementation, we found that not using a downsampling kernel resulted in equivalent
+performanceontheinpaintingandimagefittingtask. However,itmaybenecessaryincaseswhere
+weaimtoreconstructourimageatmultipleresolutions(i.e. superresolution). Weonlysampleone
+blurredpoint,i.e. N =1,periterationandtrainformanyiterations. Thisisdoneforcomputational
+efficiency,asotherwiseitisnecessarytobackpropagatethelossfromallsampledcoordinates.
+Hyperparameters. Fortheimagefittingexperiment, wetrainallarchitecturesusingtheAdam
+optimizerandalearningrateof1 10 4. Hyperparameterswerenotrigorouslyoptimizedandwere
+−
+×
+15
+========== PAGE 27 ==========
+Table2: MeanandstandarddeviationofthePSNRofthetilestextureandarttextureimagesfor
+SIRENswithvariouspriors. Thestatisticsarecomputedover10independentruns.
+NoPrior NoPrior TVPrior TVPrior FHPrior FHPrior
+Image MeanPSNR Std. PSNR MeanPSNR Std. PSNR MeanPSNR Std. PSNR
+Tiles 15.45 0.180 17.40 0.036 17.68 0.051
+Art 32.41 0.283 34.44 0.222 27.18 0.116
+TG
+NERIS
+32.88(2.41)dB
+ULeR
+26.01(2.54)dB
+Figure8: ExampleframesfromfittingavideowithSIRENandReLUMLPs. SIRENmoreaccurately
+reconstructsfinedetailsinthevideo. Mean(andstandarddeviation)ofthePSNRoverallframesis
+reported.
+foundbyrandomexperimentationintherangeof[1 10 6,1 10 4]. Wetrainfor15,000iterations,
+− −
+× ×
+fittingallpixelvaluesateachiteration.
+Fortheimageinpaintingexperiments,weusethepublishedandOpenCV[12]implementationsfor
+thebaselinemethods,anduseanAdamoptimizerwithalearningrateof5 10 − 5 forall SIREN
+×
+methods. Wetrainfor5,000iterations,fittingallpixelvaluesateachiteration. FortheTVprior,we
+usearegularizationweightofλ=1 10 4,whilefortheFHprior,weusearegularizationweight
+−
+ofλ=1 10 6. ×
+−
+×
+Central Tendencies of Metrics. In Tab. 2, we show the central tendencies (mean and standard
+deviation)ofthequantitativePSNRscoresobtainedontheimageinpaintingexperiment. Inpainting
+withSIRENsishighlystableandnotsensitivetothespecificpixelmasksampled.
+Hardware&Runtime. WerunallexperimentsonaNVIDIAQuadroRTX6000GPU(24GBof
+memory). Thesingleimagefittingandregularizationexperimentsrequireapproximately1hourto
+run.
+7 RepresentingVideo
+WefitvideosusingSIRENandabaselineReLUarchitectureasdescribedinthemainpaperandvideo.
+Wealsofitasecondvideo,whichconsistsofvariousvehiclesmovingintrafficandoutdoorscenes,
+showninFig.8. Again, SIREN showsimprovedrepresentationoffinedetailsinthescene. Inthe
+followingweprovideadditionalimplementationdetails.
+7.1 Reproducibility&ImplementationDetails
+Data. The first dataset consists of a video of a cat, which is permissively li-
+censed and available at the time of this writing from https://www.pexels.com/video/
+the-full-facial-features-of-a-pet-cat-3040808/. The second dataset is the “bikes
+sequence” available from the scikit-video Python package described here http://www.
+scikit-video.org/stable/datasets.html. We crop and downsample the cat video to 300
+framesof512 512resolution.Theseconddatasetconsistsof250framesfitattheoriginalresolution
+×
+of272 640pixels.
+×
+Architecture. TheSIRENandReLUarchitecturesuse5layerswithahiddenlayersizeof1024.
+16
+========== PAGE 28 ==========
+Bach
+SIREN ReLU ReLU P.E.
+Ground Truth
+Predicted
+Error
+Counting
+SIREN ReLU ReLU P.E.
+Ground Truth
+Predicted
+Error
+Figure9: Fittedwaveformsanderrorforvariousimplicitneuralrepresentationarchitectures. Wefit
+thenetworktothefirst7secondsofBach’sCelloSuiteNo. 1: Prelude(Bach)andtoa12secondclip
+ofamaleactorcounting0-9(Counting). OnlySIRENrepresentationscapturethewaveformstructure.
+Hyperparameters. TheAdamoptimizerwithalearningrateof1 10 − 4wasusedforallexperi-
+×
+ments. WesetthebatchsizetofillthememoryoftheGPUs(roughly160,000).
+Runtime. Wetrainthevideosfor100,000iterations,requiringapproximately15hours.
+Hardware. ThenetworksaretrainedusingNVIDIATitanX(Pascal)GPUswith12GBofmem-
+ory.
+8 RepresentingAudioSignals
+Variousmethodsexistforaudiosignalrepresentation. Earlyworkconsistsofrepresentingaudio
+signalsusingvariousspectralfeatures[25,9,23]. Spectrograms,representationsofthespectrumof
+frequenciesofasignalasitvarieswithtime,havebeenusedinmachinelearningapplicationsdue
+totheeaseofapplyingwidelysuccessfulimageprocessingCNNarchitecturestothem[21,14,39].
+Morerecently,neuralnetworkarchitectureshavebeendevelopedwhichcanoperateonrawaudio
+waveforms[42,14,34].
+TodemonstratetheversatilityofSIRENsasimplicitneuralrepresentations,weshowthattheycan
+efficientlymodelaudiosignals. Duetothehighlyperiodicnatureofaudiosignalswithstructureat
+varioustimescales,weexpectthatSIRENscouldaccuratelyrepresentsuchsignalsefficientlyand
+provideanalternativerepresentationforaudiosignals. WeevaluateSIRENperformanceonrawaudio
+waveformsofvaryinglengthclipsofmusicandspeech. Whileotherneuralnetworkarchitecturesfail
+toaccuratelymodelwaveforms,SIRENsareabletoquicklyconvergetoarepresentationwhichcanbe
+replayedwithminimaldistortion. WefitaSIRENtoasampledwaveformausingalossoftheform:
+= X (Φ(x)) a(x) 2dx. (25)
+a
+L k − k
+ZΩ
+whereX
+a
+samplestheSIRENatthewaveformmeasurementlocations.
+Fig. 9 displays the fit waveform to music and speech data respectively. We see that other neural
+networkarchitecturesarenotabletorepresentrawaudiowaveformsatall,whileSIRENsproducean
+accuratewaveform. Additionally,wenotethatthenumberofparametersinoutSIRENisfarlessthan
+thenumberofsamplesinthegroundtruthwaveform. Thisabilitytocompresssignalssupportsour
+claimthatperiodicSIRENrepresentationsarewellsuitedtorepresentingaudiosignals,andperhaps
+17
+========== PAGE 29 ==========
+Table3: Meansquarederrorofrepresentingtherawaudiowaveformscaledintherange[ 1,1]with
+−
+aSIREN. ThemeanandvarianceofthereconstructionMSEareevaluatedover10independentruns
+offitting. Eacharchitectureisfittedfor5000iterations.
+Bach Bach Counting Counting
+Architecture MSEMean MSEStandardDev. MSEMean MSEStandardDev.
+ReLU 2.504 10 2 1.706 10 3 7.466 10 3 8.217 10 5
+− − − −
+ReLUP.E. 2.380 × 10 2 3.946 × 10 4 9.078 × 10 3 9.627 × 10 4
+− − − −
+SIREN 1.101 × 10 − 5 2.539 × 10 − 6 3.816 × 10 − 4 1.632 × 10 − 5
+× × × ×
+lossycompressionalgorithmsforaudiocouldbedesignedusingSIRENs. Oursupplementalvideo
+containsaudiofromthe SIREN, whichisaccurateandrecognizable. Tab.3showstheconverged
+SIRENmean-squarederrorontheoriginalaudiosignalandstatisticsonthesemetrics(thesewere
+feasibletoevaluateduetotherelativelyshorttrainingtimeofSIRENsonaudiosignals). Thisshows
+SIRENsarehighlystableinconvergence.
+8.1 Reproducibility&ImplementationDetails
+Data. For music data, we use the first 7 seconds from Bach’s Cello Suite No.
+1: Prelude available at https://www.yourclassical.org/story/2017/04/04/
+daily-download-js-bach--cello-suite-no-1-prelude and for the speech we use
+stock audio of a male actor counting from 0 to 9 available at http://soundbible.com/
+2008-0-9-Male-Vocalized.html. Thesewaveformsarehaveasamplingrateof44100samples
+persecond. Aspre-processing,theyarenormalizedtobeintherangeof[ 1,1]. Weusetheentire
+−
+setofsamplestofitourSIRENineachbatch.
+Architecture. Weusethesame5-layerMLPwithsinenonlinearitiesasforallotherSIRENapplica-
+tions.
+FrequencyScaling. Toaccountforthehighsamplingrateofaudiosignals,wescalethedomain
+x [ 100,100]insteadof[ 1,1]. Thisisequivalenttoaddingaconstantmultiplicationtermtothe
+∈ − −
+weightsoftheinputlayeroftheSIREN.
+Hyperparameters. WeusetheAdamoptimizerwithalearningrateof5 10 − 5 togeneratethe
+results. Weevaluatedbothlearningratesof5 10 5and1 10 4,finding × that5 10 5worked
+− − −
+× × ×
+slightlybetter. Wetrainfor9,000iterationsforthefiguresgenerated,and5,000iterationsforthe
+quantitativeresultslisteninthetable(themodelislargelyconvergedafteronly2,000iterations).
+Hardware&Runtime. TheexperimentsareconductedonaNVIDIAQuadroRTX6000GPU(24
+GBofmemory),wheretrainingfor9000iterationstakesroughly20minutesfortheBachsignaland
+30minutesforthecountingsignal.
+9 LearningaSpaceofImplicitFunctions
+AstrongprioroverthespaceofSIRENfunctionsenablesapplicationssuchasreconstructionfrom
+noisyorfewobservations. WedemonstratethatthiscanbedoneoverthefunctionspaceofSIRENs
+representingfacesintheCelebAdataset[29]. Weusethelearnedpriortoperformimageinpainting
+ofmissingpixels.
+9.1 Reproducibility&ImplementationDetails
+Data. Partialobservations(referredtoascontext)oftheinputimageconsistofcoordinatesand
+pixelvaluesO = { (x i ,c i ) } N i=0 sampledfromanimageb ∈ R H × W × 3. Likein [16],b ∈ R 32 × 32 × 3
+is center-cropped and downsampled from the images in the CelebA training dataset, containing
+162,770images. Weevaluateourtestperformanceonasimilarlycenter-croppedanddownsampled
+versionoftheCelebAtestdataset,containing19,962images.
+18
+========== PAGE 30 ==========
+Context Encoder. The results presented in the main paper use a convolutional neural network
+encoderwhichoperatesonsparseimages. Morespecifically,thepartialobservationsarecombined
+into sparse images O R 32 × 32 × 3, where observed pixel locations are either their value c i and
+∈
+maskedpixellocationsaregivenavalueof0. TheencoderC operatesonthesesparseimages,andis
+parameterizedasastandardconvolutionalneuralnetwork(CNN)withaninputconvolutionallayer
+followedbyfourresidualblockswithReLUnonlinearities. Eachintermediatefeaturemaphas256
+channels. Thisoutputsper-pixelembeddingsinR 256,whichareaggregatedtogetherintoasingle
+contextembeddingusingafullyconnectedlayer.
+Wealsodescribetheuseofasetencoderasin [16]forencodingthepartialobservations. Inthiscase,
+partialobservationsconsistofalistofcoordinatesandpixelvaluesO = { (x i ,c i ) } N i=0 ,(x i ,c i ) ∈ R 5.
+TheencoderC isanMLPwhichoperatesoneachoftheseobservationsindependently. TheMLP
+consistsoftwohiddenlayerswithsinenonlinearities,andoutputsanembeddingperpixelinR 256.
+Theembeddingsareaggregatedtogetherusingameanoperation.Sinceeachembeddingdependsonly
+onthecontextpixel,andthemeanoperationissymmetric,thissetencoderispermutationinvariant.
+WeconsideronefinalencoderC basedonpartialconvolutions[27]. Partialconvolutionsaredesigned
+tooperateonsparseimages,conditioningoutputsofeachlayeronlyonvalidinputpixels. Inthis
+case,thepartialobservationsarecombinedintoasparseimageandmask,muchlikeintheCNN
+encoder case. However, the encoder is implemented using an input partial convolution followed
+byfourpartialconvolutionresiduallayerswithReLUnonlinearities. Eachintermediatemapalso
+has256channels. Theoutputper-pixelembeddingsaresimilarlyaggregatedtogheterintoasingle
+contextembeddingusingafullyconnectedlayer.
+Hypernetwork. Weuseahypernetworkasourdecoder,whichmapsthelatentcodetotheweights
+ofa5-layerSIRENwithhiddenfeaturesofsize256(asinallotherexperiments). Thishypernetwork
+isaReLUMLPwithonehiddenlayerwith256hiddenfeatures.
+LossFunction. WetraintheencoderCandhypernetworkΨoperatingoncontextObyminimizing
+thelossfunction:
+1 1 1
+= Φ(x) b 2+λ z 2+λ θ 2 (26)
+L HWk − k2 1 kk k2 2 lk k2
+Limg Llatent Lweights
+| {z } | {z } | {z }
+where(H,W)arethespatialdimensionsoftheimagesinthedataset,Φ=(Ψ C)(O)isthepredicted
+◦
+SIRENrepresentationfromthehypernetwork,bisthegroundtruthimage,kisthedimensionalityof
+theembeddingz,andlistheamountofweightsΦintheSIRENΦ.
+img enforcestheclosenessofimagerepresentedbythe SIREN toground-truth, latent enforcesa
+L L
+Gaussianprioronlatentcodez,and isaregularizationtermontheweightsofΦwhichcan
+weights
+L
+be interpreted as encouraging a lower frequency representation of the image. The regularization
+termsarenecessarysincetherearemanypossibleSIRENrepresentationsforanimage,soweneedto
+encourageuniquesolutions(lowestpossiblefrequency)whichlieinamorecompactlatentspace
+(Gaussian). Forallofourresults,weuseregularizationweightingparametersofλ =1 10 1and
+1 −
+λ =1 102. ×
+2
+×
+HypernetworkInitialization. Inordertoimproveperformance,wedeviseaheuristicinitialization
+schemeforthehypernetworkwhichdeviatesfromthedefaultKaiminginitializationforReLUMLP
+networks[20]. Althoughaformaltheoreticalanalysisofthisinitializationhasnotbeenwellstudied,
+wefoundthattheinitializationledtoconvergenceofourencoderandhypernetworkmodels. We
+onlymodifythedefaultReLUMLPinitializationinthefinallayerofthehypernetworkbyscaling
+theKaiminginitializedweightsby1 10 2,andinitializingthebiasesuniformlyintherangeof
+−
+×
+[ 1/n,1/n]wherenisthenumberofinputstothelayeroftheSIRENbeingpredicted.
+−
+Themotivationforthisschemeisthattheinitializationofthebiasesofthehypernetworkisaheuristic
+initialization of SIRENs which leads to high quality convergence results. Thus, initializing the
+weightsofthehypernetworkwithasmallmagnitudeensuresthatthe SIREN weightsoutputtedat
+initializationofthehypernetworkareclosetoainitializationofasingleSIREN,regardlessofinputto
+thehypernetwork.
+19
+========== PAGE 31 ==========
+detniapnI
+txetnoC
+segamI
+Number of contextpixels
+10 100 1000 512 GT
+detniapnI
+detniapnI
+txetnoC
+segamI
+txetnoC
+segamI
+10 100 1000 512 GT
+detniapnI
+txetnoC
+segamI
+Figure10: AdditionalresultsusingtheCNNencoderwithhypernetworkdecoder.
+TrainingProcedure. Inordertoencourageinvariancetothenumberofpartialobservations,we
+randomlysamplefrom10to1000contextpixelstoinputintotheconvolutionalorpartialconvolutional
+encoder.Inthecaseofthesetencoderwhichispermutationinvariant,wemimicthetrainingprocedure
+of [16]byvaryingfrom10to200sampledcontextpixels.
+Hyperparameters. As mentioned, we use loss parameters λ 1 = 1 10 − 1 and λ 2 = 1 102.
+For all experiments, we use the Adam optimizer with a learning rate × of 5 10 5, a batc × h size
+−
+×
+of200images,andtrainfor175epochsonthetrainingdataset. Wefoundthesehyperparameters
+by trial and error, having tested values of λ [10 3,10 1], λ [101,104], learning rates of
+1 − − 2
+5 10 5,1 10 4,andabatchsizeof200and ∈ 1000. ∈
+− −
+× ×
+Runtime. Wetrainthevideosfor175epochsonthedownsampledCelebAtrainingset,requiring
+approximately24hours.
+Hardware. The networks are trained using NVIDIA Quadro RTX 6000 GPUs with 24 GB of
+memory.
+9.2 AdditionalResults
+WeshowadditionalresultsfromtheconvolutionalencoderinFig.10
+WealsoshowresultsfromthesetencoderwithsinenonlinearitiesinFig.11,setencoderwithReLU
+nonlinearities(asintheoriginalCNParchitecture)inFig.12,andconvolutionalencoderbasedon
+partialconvolutionsinFig.13. Alloftheseimplementationsusethesamehypernetworkarchitecture
+asadecoderfromlatentcodestoSIRENweights. Tab.4showscomparisonsbetweenarchitectures
+fortheencoder.
+Interestingly, the partial convolutional encoder performs worse than both the set encoders and
+convolutional encoder. We suspect that the convolutional encoder has an easier time capturing
+complexspatialrelationshipsbetweenthecontextpixelsandusinginformationfromthemasked
+pixelsinsteadofonlyconditioningonvalidpixels. Regardlessofencoderarchitecture,someprior
+20
+========== PAGE 32 ==========
+detniapnI
+txetnoC
+segamI
+Number of contextpixels
+10 100 1000 512 GT
+detniapnI
+detniapnI
+txetnoC
+segamI
+txetnoC
+segamI
+10 100 1000 512 GT
+detniapnI
+txetnoC
+segamI
+Figure 11: Additional results using the set encoder with sine nonlinearities witha hypernetwork
+decoder.
+Table 4: Quantitative comparison of inpainting on the CelebA test dataset. Metrics are reported
+in pixel-wise mean squared error for varying numbers of context pixels. All of the methods for
+generalizingoverSIRENsuseahypernetworkasadecoderfromlatentcodetoSIRENweights. CNP
+doesnotreportquantitativemetricsonhalforfullimagesgivenascontext.
+NumberofContextPixels 10 100 1000 512(Half) 1024
+CNP[16] 0.039 0.016 0.009 - -
+SineSetEncoder+Hypernet. 0.035 0.013 0.009 0.022 0.009
+ReLUSetEncoder+Hypernet. 0.040 0.018 0.012 0.026 0.012
+PConvCNNEncoder+Hypernet. 0.046 0.020 0.018 0.060 0.019
+CNNEncoder+Hypernet. 0.033 0.009 0.008 0.020 0.008
+overthespaceofSIRENshasbeenlearnedwhichcanbeusedtoperforminpaintingcomparablyto
+methodssuchasCNP[16]operatingonimagesdirectly.
+10 References
+[1] H.S.Aghamiry,A.Gholami,andS.Operto.Improvingfull-waveforminversionbywavefieldreconstruction
+withthealternatingdirectionmethodofmultipliers. Geophysics,84(1):R139–R162,2019.
+[2] R.B.Ash,B.Robert,C.A.Doleans-Dade,andA.Catherine. Probabilityandmeasuretheory. Academic
+Press,2000.
+[3] G.AubertandJ.-F.Aujol. ModelingVeryOscillatingSignals.ApplicationtoImageProcessing. Applied
+MathematicsandOptimization,51:163––182,2005.
+[4] G.AubertandP.Kornprobst. MathematicalProblemsinImageProcessing:PartialDifferentialEquations
+andtheCalculusofVariations. SpringerPublishingCompany,Incorporated,2ndedition,2010.
+[5] C.Ballester,M.Bertalmio,V.Caselles,G.Sapiro,andJ.Verdera.Filling-inbyjointinterpolationofvector
+fieldsandgraylevels. IEEETrans.onImageProcessing,10(8):1200–1211,2001.
+[6] C.Barnes,E.Shechtman,A.Finkelstein,andD.B.Goldman. Patchmatch:Arandomizedcorrespondence
+algorithmforstructuralimageediting. ACMTrans.onGraphics,28(3),2009.
+21
+========== PAGE 33 ==========
+detniapnI
+txetnoC
+segamI
+Number of contextpixels
+10 100 1000 512 GT
+detniapnI
+detniapnI
+txetnoC
+segamI
+txetnoC
+segamI
+10 100 1000 512 GT
+detniapnI
+txetnoC
+segamI
+Figure12: AdditionalresultsusingthesetencoderwithReLUnonlinearitieswithahypernetwork
+decoder.
+detniapnI
+txetnoC
+segamI
+Number of contextpixels
+10 100 1000 512 GT
+detniapnI
+detniapnI
+txetnoC
+segamI
+txetnoC
+segamI
+10 100 1000 512 GT
+detniapnI
+txetnoC
+segamI
+Figure13: AdditionalresultsusingaCNNwithpartialconvolutionencoderwithahypernetwork
+decoder.
+22
+========== PAGE 34 ==========
+[7] M.Bertalmio,A.L.Bertozzi,andG.Sapiro.Navier-stokes,fluiddynamics,andimageandvideoinpainting.
+InProc.CVPR,volume1,2001.
+[8] M.Bertalmio,G.Sapiro,V.Caselles,andC.Ballester. Imageinpainting. InProc.AnnualConferenceon
+ComputerGraphicsandInteractiveTechniques,page417–424,2000.
+[9] A.Bertrand,K.Demuynck,V.Stouten,andH.Vanhamme. Unsupervisedlearningofauditoryfilterbanks
+usingnon-negativematrixfactorisation. InProc.ICASSP,pages4713–4716,2008.
+[10] S. R. Bowling, M. T. Khasawneh, S. Kaewkuekool, and B. R. Cho. A logistic approximation to the
+cumulativenormaldistribution. JournalofIndustrialEngineeringandManagement,2(1),2009.
+[11] S.Boyd,N.Parikh,E.Chu,B.Peleato,J.Eckstein,etal. Distributedoptimizationandstatisticallearning
+via the alternating direction method of multipliers. Foundations and TrendsR in Machine learning,
+(cid:13)
+3(1):1–122,2011.
+[12] G.Bradski. TheOpenCVLibrary. Dr.Dobb’sJournalofSoftwareTools,2000.
+[13] Z.Chen,D.Cheng,W.Feng,andT.Wu. Anoptimal9-pointfinitedifferenceschemeforthehelmholtz
+equationwithpml. InternationalJournalofNumericalAnalysis&Modeling,10(2),2013.
+[14] C.Donahue,J.McAuley,andM.Puckette. Adversarialaudiosynthesis. InProc.ICLR,2019.
+[15] A.A.EfrosandW.T.Freeman. Imagequiltingfortexturesynthesisandtransfer. InProc.Conferenceon
+ComputerGraphicsandInteractiveTechniques,SIGGRAPH’01,page341–346,2001.
+[16] M.Garnelo, D. Rosenbaum, C.J.Maddison, T.Ramalho, D.Saxton, M. Shanahan, Y. W. Teh, D. J.
+Rezende,andS.Eslami. Conditionalneuralprocesses. arXivpreprintarXiv:1807.01613,2018.
+[17] P.Getreuer. Rudin-Osher-FatemiTotalVariationDenoisingusingSplitBregman. ImageProcessingOn
+Line,2:74–95,2012.
+[18] X.GlorotandY.Bengio. Understandingthedifficultyoftrainingdeepfeedforwardneuralnetworks.
+InProceedingsofthethirteenthinternationalconferenceonartificialintelligenceandstatistics,pages
+249–256,2010.
+[19] L.A.Goodman. Ontheexactvarianceofproducts. JournaloftheAmericanstatisticalassociation,
+55(292):708–713,1960.
+[20] K.He,X.Zhang,S.Ren,andJ.Sun. Delvingdeepintorectifiers:Surpassinghuman-levelperformanceon
+imagenetclassification. InProc.ICCV,pages1026–1034,2015.
+[21] S.Hershey,S.Chaudhuri,D.P.W.Ellis,J.F.Gemmeke,A.Jansen,R.C.Moore,M.Plakal,D.Platt,
+R.A.Saurous,B.Seybold,M.Slaney,R.J.Weiss,andK.Wilson. Cnnarchitecturesforlarge-scaleaudio
+classification. InProc.ICASSP,pages131–135,2017.
+[22] S.Iizuka,E.Simo-Serra,andH.Ishikawa. GloballyandLocallyConsistentImageCompletion. ACM
+Trans.onGraphics,36(4):107:1–107:14,2017.
+[23] Q. Kong, Y. Xu, W. Wang, and M. D. Plumbley. Audio set classification with attention model: A
+probabilisticperspective. InProc.ICASSP,pages316–320,2018.
+[24] V.Kwatra,I.Essa,A.Bobick,andN.Kwatra. Textureoptimizationforexample-basedsynthesis. ACM
+Trans.onGraphics,24(3):795–802,2005.
+[25] H.Lee,P.Pham,Y.Largman,andA.Y.Ng. Unsupervisedfeaturelearningforaudioclassificationusing
+convolutionaldeepbeliefnetworks. InY.Bengio,D.Schuurmans,J.D.Lafferty,C.K.I.Williams,and
+A.Culotta,editors,Proc.NIPS,pages1096–1104.2009.
+[26] J. W. Lindeberg. Eine neue herleitung des exponentialgesetzes in der wahrscheinlichkeitsrechnung.
+MathematischeZeitschrift,15(1):211–225,1922.
+[27] G.Liu,F.A.Reda,K.J.Shih,T.-C.Wang,A.Tao,andB.Catanzaro. Imageinpaintingforirregularholes
+usingpartialconvolutions. InProc.ECCV,September2018.
+[28] H.Liu,B.Jiang,Y.Xiao,andC.Yang. Coherentsemanticattentionforimageinpainting. InProc.ICCV,
+July2019.
+[29] Z.Liu,P.Luo,X.Wang,andX.Tang. Deeplearningfaceattributesinthewild. InProc.ICCV,December
+2015.
+[30] M. Lysaker. Iterative image restoration combining total variation minimization and a second-order
+functional. InternationalJournalofComputerVision,66:5–18,2006.
+[31] M.Lysaker,A.Lundervold,andXue-ChengTai. Noiseremovalusingfourth-orderpartialdifferential
+equationwithapplicationstomedicalmagneticresonanceimagesinspaceandtime.IEEETrans.onImage
+Processing,12(12):1579–1590,2003.
+[32] Y.Ma,X.Liu,S.Bai,L.Wang,A.Liu,D.Tao,andE.Hancock. Region-wisegenerativeadversarialimage
+inpaintingforlargemissingareas,2019.
+23
+========== PAGE 35 ==========
+[33] D.Martin,C.Fowlkes,D.Tal,andJ.Malik. Adatabaseofhumansegmentednaturalimagesandits
+applicationtoevaluatingsegmentationalgorithmsandmeasuringecologicalstatistics. InProc.ICCV,July
+2001.
+[34] S.Mehri,K.Kumar,I.Gulrajani,R.Kumar,S.Jain,J.Sotelo,A.C.Courville,andY.Bengio. Samplernn:
+Anunconditionalend-to-endneuralaudiogenerationmodel. InProc.ICLR,2017.
+[35] B.Mildenhall,P.P.Srinivasan,M.Tancik,J.T.Barron,R.Ramamoorthi,andR.Ng. Nerf:Representing
+scenesasneuralradiancefieldsforviewsynthesis. arXivpreprintarXiv:2003.08934,2020.
+[36] J.M.H.Olmsted. Realvariables:Anintroductiontothetheoryoffunctions. Appleton-Century-Crofts,
+1959.
+[37] M.Raissi, P.Perdikaris, andG.E.Karniadakis. Physics-informedneuralnetworks: Adeeplearning
+frameworkforsolvingforwardandinverseproblemsinvolvingnonlinearpartialdifferentialequations.
+JournalofComputationalPhysics,378:686–707,2019.
+[38] Y.Ren,X.Yu,R.Zhang,T.H.Li,S.Liu,andG.Li. Structureflow:Imageinpaintingviastructure-aware
+appearanceflow. InProc.ICCV,2019.
+[39] J.Shen,R.Pang,R.J.Weiss,M.Schuster,N.Jaitly,Z.Yang,Z.Chen,Y.Zhang,Y.Wang,R.Skerrv-Ryan,
+R.A.Saurous,Y.Agiomvrgiannakis,andY.Wu. Naturalttssynthesisbyconditioningwavenetonmel
+spectrogrampredictions. InProc.ICASSP,pages4779–4783,2018.
+[40] B.E.TreebyandB.T.Cox.k-wave:Matlabtoolboxforthesimulationandreconstructionofphotoacoustic
+wavefields. Journalofbiomedicaloptics,15(2):021314,2010.
+[41] D.Ulyanov,A.Vedaldi,andV.Lempitsky. Deepimageprior,2018.
+[42] A.vandenOord,S.Dieleman,H.Zen,K.Simonyan,O.Vinyals,A.Graves,N.Kalchbrenner,A.Senior,
+andK.Kavukcuoglu. WaveNet:AGenerativeModelforRawAudio. InArxiv,2016.
+[43] T.VanLeeuwenandF.J.Herrmann. Mitigatinglocalminimainfull-waveforminversionbyexpandingthe
+searchspace. GeophysicalJournalInternational,195(1):661–667,2013.
+[44] J.Yu,Z.Lin,J.Yang,X.Shen,X.Lu,andT.S.Huang.Free-formimageinpaintingwithgatedconvolution.
+InProc.ICCV,October2019.
+24

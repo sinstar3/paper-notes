@@ -1,0 +1,321 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>用于不完整多视图聚类与缺失视图推断的统一张量框架</title>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="katex/katex.min.css">
+<style>
+.content{min-width:0;overflow-wrap:anywhere}
+.content img{max-width:100%;height:auto}
+.content .table-scroll{max-width:100%;overflow-x:auto}
+.content .katex-display{max-width:100%;overflow-x:auto;overflow-y:hidden;padding-bottom:.25em}
+.content h2{scroll-margin-top:54px}
+</style>
+<script defer src="katex/katex.min.js"></script>
+<script defer src="katex/contrib/auto-render.min.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  renderMathInElement(document.querySelector('main'), {
+    delimiters: [{left:'$$',right:'$$',display:true},{left:'\\(',right:'\\)',display:false}],
+    throwOnError: false
+  });
+  const button = document.getElementById('navtoggle');
+  const sidebar = document.getElementById('sidebar');
+  function setOpen(open) {
+    sidebar.classList.toggle('open',open);
+    button.setAttribute('aria-expanded',String(open));
+  }
+  button.addEventListener('click',()=>setOpen(!sidebar.classList.contains('open')));
+  sidebar.querySelectorAll('a').forEach(link=>link.addEventListener('click',()=>setOpen(false)));
+  document.addEventListener('keydown',event=>{if(event.key==='Escape')setOpen(false)});
+});
+</script>
+</head>
+<body>
+<button id="navtoggle" aria-controls="sidebar" aria-expanded="false">☰ 目录</button>
+<nav id="sidebar" aria-label="文章目录"><div class="brand">论文阅读笔记</div><ul><li><a href="#一-主要研究内容">一、主要研究内容</a></li><li><a href="#二-主要贡献">二、主要贡献</a></li><li><a href="#三-主要动机">三、主要动机</a></li><li><a href="#四-具体算法">四、具体算法</a></li><li><a href="#五-实验与结果分析">五、实验与结果分析</a></li><li><a href="#六-总结">六、总结</a></li><li><a href="#来源">来源</a></li></ul></nav>
+<main class="content"><h1>用于不完整多视图聚类与缺失视图推断的统一张量框架</h1>
+<h2 id="一-主要研究内容">一、主要研究内容</h2>
+<p>这篇论文解决<strong>多视图数据中部分视图缺失</strong>时的聚类问题：当某个样本在某个视图上不可观测时，既丢失了该视图的特征，也丢失了由该视图支撑的样本间相似关系，使直接的多视图聚类失效。论文指出已有两条路线的具体不足。其一，<strong>&quot;先补齐、再聚类&quot;的两阶段做法</strong>把缺失视图的恢复误差带进后续建图，恢复质量与聚类目标彼此脱节。其二，<strong>许多不完整多视图方法先分别在每个视图上学习相似度再做融合</strong>，缺少对跨视图高层相关性的统一刻画，也难以保证各视图对同一批样本给出一致的簇决策。</p>
+<p>论文提出<strong>用于不完整多视图聚类与缺失视图推断的统一张量框架（IMVTSC-MVI）</strong>。它把缺失视图恢复与所有视图的图学习放进一个联合优化：用先验矩阵 \(W^{(v)}\) 把恢复出的缺失实例 \(E^{(v)}\) 映射回填到原视图的对应位置，得到一个对齐的完整视图 \(Y^{(v)}=X^{(v)}+E^{(v)}W^{(v)}\)；在 \(Y^{(v)}\) 上同时做基于低秩表示的图学习。为刻画跨视图相关性，它把各视图的相似图 \(Z^{(v)}\) 堆叠成三阶张量 \(\mathcal Z\)，施加张量核范数 \(\|\mathcal Z\|_\circledast\)；为刻画视图间语义一致性，它加入 \(\lambda_3\sum_v\|Z^{(v)}-\frac{1}{l}\sum_k Z^{(k)}\|_F^2\)，把每个视图的图拉向平均图。最终在平均图 \(Z^*=\frac{1}{l}\sum_v Z^{(v)}\) 上做谱聚类得到标签。作者用 ADMM 求解，各主要子问题都有闭式解，并在五个数据集上以 ACC/NMI/Purity 与十余种方法比较。</p>
+<p><a href="note_images/figure1.png"><img src="note_images/figure1.png" alt="图 1 · IMVTSC-MVI 的流程" /></a></p>
+<p><em>图 1 · IMVTSC-MVI 的流程：先恢复缺失视图并对齐，再联合学习带张量低秩与语义一致性的多视图相似图，最后在平均图上聚类。</em></p>
+<h2 id="二-主要贡献">二、主要贡献</h2>
+<ol>
+<li>
+<p><strong>恢复与聚类的统一框架。</strong> 论文把缺失视图恢复 \(E^{(v)}\) 与所有视图的相似度图 \(Z^{(v)}\) 放进同一个目标函数联合优化，而不是先恢复再聚类。恢复出的缺失实例通过先验矩阵 \(W^{(v)}\) 嵌回 \(X^{(v)}\) 的对应位置，使 \(Y^{(v)}=X^{(v)}+E^{(v)}W^{(v)}\) 成为一个自然对齐的完整视图（第 4.1 节式(2)、式(3)）。这一步让恢复误差直接受聚类图学习的约束，而不是独立产生后再传递。</p>
+</li>
+<li>
+<p><strong>张量低秩约束刻画跨视图相关性。</strong> 各视图的相似图 \(Z^{(v)}\in\mathbb R^{n\times n}\) 被收集为三阶张量 \(\mathcal Z\in\mathbb R^{n\times n\times l}\)，并施加基于 t-SVD 的张量核范数 \(\|\mathcal Z\|_\circledast\)（第 4.1 节式(2)）。论文用它捕获单视图低秩表示无法表达的视图间高层相关性，使不同视图共享同一份低秩结构。</p>
+</li>
+<li>
+<p><strong>语义一致性约束与平均图聚类。</strong> 目标中加入 \(\lambda_3\|Z^{(v)}-\frac{1}{l}\sum_k Z^{(k)}\|_F^2\)，把每个视图的图向平均图靠拢（第 4.1 节式(4)）；聚类直接在平均图 \(Z^*=\frac{1}{l}\sum_v Z^{(v)}\) 上进行。论文据此让所有视图对同一批样本给出一致的簇决策，并桥接特征空间与流形空间。</p>
+</li>
+<li>
+<p><strong>可分离的 ADMM 求解与实验验证。</strong> 通过引入辅助变量 \(P^{(v)}\)，把张量核范数项与图约束分离，使 \(Z^{(v)}\)、\(P\)、\(E^{(v)}\)、\(B^{(v)}\) 四个子问题都有闭式解（第 4.2 节式(5)–(20)）。论文在五个数据集上的比较中报告本文方法在多数设置下取得最佳：例如 Caltech7 缺失率 30% 时 NMI 为 53.84±2.72，高于次优 IMVSC-AGL 的 42.61±1.92（表 3）。</p>
+</li>
+</ol>
+<h2 id="三-主要动机">三、主要动机</h2>
+<ol>
+<li>
+<p><strong>缺失会同时破坏特征与图。</strong> 传统基于低秩表示的多视图图学习（式(1)）要求每个视图完整，且每个视图各自求图后简单融合。样本在某个视图缺失时，该视图的自表示 \(X^{(v)}=X^{(v)}Z^{(v)}+B^{(v)}\) 无法直接建立，互补信息也无从利用。因此论文需要在模型内部先恢复缺失实例，再进行图学习，而不是把缺视图样本丢弃或简单补零。</p>
+</li>
+<li>
+<p><strong>两阶段做法让恢复误差传入聚类。</strong> 先独立恢复缺失视图、再用恢复结果建图的路线，恢复阶段并不以聚类为目标，恢复偏差会变成图里的边。论文把恢复项 \(\frac{\lambda_1}{2}\|E^{(v)}\|_F^2\) 与图学习放在同一目标中联合优化，让恢复直接服务于获得更高质量的图，并用语义一致性约束保证各视图图的簇结构一致。</p>
+</li>
+<li>
+<p><strong>单视图低秩不足以刻画跨视图相关性。</strong> 对每个视图分别施加矩阵核范数只能利用视图内信息。论文把各视图图堆叠成张量并施加张量核范数 \(\|\mathcal Z\|_\circledast\)，用 t-SVD 在低秩结构上联合所有视图，捕获视图间的高层相关性——这正是从&quot;逐视图低秩&quot;走向&quot;张量统一低秩&quot;的设计动因。</p>
+</li>
+</ol>
+<h2 id="四-具体算法">四、具体算法</h2>
+<p><strong>输入</strong>：\(l\) 个视图的不完整数据 \(\{X^{(v)}\}_{v=1}^{l}\)，其中缺失实例位置用零向量填充；对应的先验矩阵 \(\{W^{(v)}\}_{v=1}^{l}\)（指示每个视图的可用与缺失位置）；簇数 \(c\)；惩罚参数 \(\lambda_1,\lambda_2,\lambda_3\)；ADMM 参数 \(\mu=0.01\)、\(\mu^0=10^8\)、\(\rho=1.2\)。
+<strong>输出</strong>：\(n\) 个样本的簇标签（在平均图 \(Z^*=\frac{1}{l}\sum_v Z^{(v)}\) 上谱聚类得到）。</p>
+<h3 id="1-模型">1 模型</h3>
+<h4 id="1-1-核心符号">1.1 核心符号</h4>
+<div class="table-scroll"><table>
+<thead>
+<tr>
+<th>符号</th>
+<th>含义与维度</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>\(l,\,n,\,c\)</td>
+<td>视图数、样本数、簇数</td>
+</tr>
+<tr>
+<td>\(X^{(v)}\)</td>
+<td>第 \(v\) 个视图的可用与缺失实例集合，\(\in\mathbb R^{m_v\times n}\)，缺失位置为零向量；\(m_v\) 为该视图特征维度</td>
+</tr>
+<tr>
+<td>\(E^{(v)}\)</td>
+<td>第 \(v\) 视图要恢复的缺失实例，\(\in\mathbb R^{m_v\times n_v}\)，\(n_v\) 为该视图缺失实例数</td>
+</tr>
+<tr>
+<td>\(W^{(v)}\)</td>
+<td>先验（映射）矩阵，\(\in\mathbb R^{n_v\times n}\)，把 \(E^{(v)}\) 嵌回 \(X^{(v)}\) 的对应位置</td>
+</tr>
+<tr>
+<td>\(Y^{(v)}\)</td>
+<td>对齐后的完整视图，\(Y^{(v)}=X^{(v)}+E^{(v)}W^{(v)}\)，\(\in\mathbb R^{m_v\times n}\)</td>
+</tr>
+<tr>
+<td>\(Z^{(v)}\)</td>
+<td>第 \(v\) 视图的相似图，\(\in\mathbb R^{n\times n}\)，非负、对角为零、行和为 1</td>
+</tr>
+<tr>
+<td>\(\mathcal Z\)</td>
+<td>由 \(\{Z^{(v)}\}_{v=1}^l\) 堆叠的三阶张量，\(\in\mathbb R^{n\times n\times l}\)，\(\|\cdot\|_\circledast\) 为其张量核范数</td>
+</tr>
+<tr>
+<td>\(B^{(v)}\)</td>
+<td>稀疏噪声（重构误差）矩阵，\(\in\mathbb R^{m_v\times n}\)</td>
+</tr>
+<tr>
+<td>\(P^{(v)},\mathcal P\)</td>
+<td>辅助变量及其张量，\(\mathcal P\in\mathbb R^{n\times n\times l}\)，用于分离张量核范数项</td>
+</tr>
+<tr>
+<td>\(A^{(v)},C^{(v)}\)</td>
+<td>ADMM 拉格朗日乘子，分别对应 \(Z^{(v)}=P^{(v)}\) 与重构约束</td>
+</tr>
+<tr>
+<td>\(\lambda_1,\lambda_2,\lambda_3,\mu\)</td>
+<td>恢复项、稀疏噪声项、语义一致性项的权重与惩罚参数，均为正</td>
+</tr>
+</tbody>
+</table></div>
+<h4 id="1-2-按论文机制命名">1.2 按论文机制命名</h4>
+<p><strong>（a）逐视图低秩表示基线。</strong> 朴素的多视图低秩图学习为每个视图求相似度 \(Z^{(v)}\)，形式为</p>
+<p>$$
+\min_{\{Z^{(v)},B^{(v)}\}_{v=1}^{l}}\ \sum_{v=1}^{l}\Big(\|Z^{(v)}\|_*+\lambda_v\psi\big(B^{(v)}\big)\Big),
+\quad \mathrm{s.t.}\ X^{(v)}=X^{(v)}Z^{(v)}+B^{(v)} .
+\tag{1}
+$$</p>
+<p>其中 \(\psi(\cdot)\) 刻画不同噪声类型。该模型要求所有视图完整，且忽略视图间的互补信息。</p>
+<p><strong>（b）缺失视图恢复与先验映射。</strong> 设先验矩阵</p>
+<p>$$
+W^{(v)}_{i,j}=\begin{cases}1,&amp; \text{若第 } i \text{ 个缺失实例为 } x^{(v)}_j,\\ 0,&amp; \text{其他}.\end{cases}
+\tag{3}
+$$</p>
+<p>把恢复出的 \(E^{(v)}\) 映射回 \(X^{(v)}\) 的对应位置，得到对齐的完整视图 \(Y^{(v)}=X^{(v)}+E^{(v)}W^{(v)}\)。将其代入自表示并加入恢复项与张量低秩约束，得到</p>
+<p>$$
+\begin{aligned}
+\min_{\{E^{(v)},Z^{(v)},B^{(v)}\}} &amp;\sum_{v=1}^{l}\Big(\tfrac{\lambda_1}{2}\|E^{(v)}\|_F^2+\lambda_2\|B^{(v)}\|_1\Big)+\|\mathcal Z\|_\circledast,\\
+\mathrm{s.t.}\quad &amp;Y^{(v)}=Y^{(v)}Z^{(v)}+B^{(v)},\\
+&amp; Z^{(v)}\geq 0,\ \mathrm{diag}(Z^{(v)})=0,\ Z^{(v)}\mathbf 1=1 .
+\end{aligned}
+\tag{2}
+$$</p>
+<p>约束 \(Z^{(v)}\geq0\) 强制表示系数作为图权重，\(\mathrm{diag}(Z^{(v)})=0\) 避免样本表示自身，\(Z^{(v)}\mathbf 1=1\) 保证每个样本至少与一个样本相连。</p>
+<p><strong>（c）语义一致性约束。</strong> 不同视图共享语义一致性，即对同一批样本给出相同簇决策。论文加入每个视图图到平均图的距离：</p>
+<p>$$
+\begin{aligned}
+\min_{\{E^{(v)},Z^{(v)},B^{(v)}\}} &amp;\sum_{v=1}^{l}\Big(\tfrac{\lambda_1}{2}\|E^{(v)}\|_F^2+\lambda_2\|B^{(v)}\|_1
++\lambda_3\big\|Z^{(v)}-\tfrac{1}{l}\textstyle\sum_{k=1}^{l}Z^{(k)}\big\|_F^2\Big)+\|\mathcal Z\|_\circledast,\\
+\mathrm{s.t.}\quad &amp;Y^{(v)}=Y^{(v)}Z^{(v)}+B^{(v)},\quad Z^{(v)}\geq 0,\ \mathrm{diag}(Z^{(v)})=0,\ Z^{(v)}\mathbf 1=1 .
+\end{aligned}
+\tag{4}
+$$</p>
+<p>这就是最终的 IMVTSC-MVI 模型。它同时利用视图内（自表示、稀疏噪声）与视图间（张量低秩、语义一致性）信息。</p>
+<h3 id="2-求解步骤">2 求解步骤</h3>
+<p>论文用 ADMM 优化非凸问题式(4)。为使问题可分离，引入辅助变量 \(P^{(v)}\)，把张量核范数从图约束中拆出：</p>
+<p>$$
+\begin{aligned}
+\min_{\Psi} &amp;\sum_{v=1}^{l}\Big(\tfrac{\lambda_1}{2}\|E^{(v)}\|_F^2+\lambda_2\|B^{(v)}\|_1
++\lambda_3\big\|Z^{(v)}-\tfrac{1}{l}\textstyle\sum_{k=1}^{l}Z^{(k)}\big\|_F^2\Big)+\|\mathcal P\|_\circledast,\\
+\mathrm{s.t.}\quad &amp;Y^{(v)}=Y^{(v)}Z^{(v)}+B^{(v)},\quad Z^{(v)}=P^{(v)},\quad Z^{(v)}\geq 0,\ \mathrm{diag}(Z^{(v)})=0,\ Z^{(v)}\mathbf 1=1 ,
+\end{aligned}
+\tag{5}
+$$</p>
+<p>其中 \(\mathcal P\in\mathbb R^{n\times n\times l}\) 收集所有 \(P^{(v)}\)，\(\Psi=\{E^{(v)},Z^{(v)},B^{(v)},P^{(v)}\}_{v=1}^{l}\)。其增广拉格朗日函数为</p>
+<p>$$
+\mathcal L(\Psi)=\|\mathcal P\|_\circledast+\sum_{v=1}^{l}\bigg(
+\tfrac{\lambda_1}{2}\|E^{(v)}\|_F^2+\lambda_2\|B^{(v)}\|_1
++\lambda_3\big\|Z^{(v)}-\tfrac{1}{l}\textstyle\sum_{k=1}^{l}Z^{(k)}\big\|_F^2
++\tfrac{\mu}{2}\big\|Y^{(v)}-Y^{(v)}Z^{(v)}-B^{(v)}+\tfrac{C^{(v)}}{\mu}\big\|_F^2
++\tfrac{\mu}{2}\big\|Z^{(v)}-P^{(v)}+\tfrac{A^{(v)}}{\mu}\big\|_F^2
+\bigg).
+\tag{6}
+$$</p>
+<p>其中 \(A^{(v)},C^{(v)}\) 为乘子，\(\mu&gt;0\) 为惩罚参数。交替最小化以下子问题：</p>
+<p><strong>第 1 步：更新 \(Z^{(v)}\)。</strong> 求 \(Z^{(v)}=\arg\min_{Z^{(v)}\mathbf 1=1,Z^{(v)}\geq0,\mathrm{diag}(Z^{(v)})=0}\mathcal L(Z^{(v)})\)，其中</p>
+<p>$$
+\mathcal L\big(Z^{(v)}\big)=\tfrac{\mu}{2}\big\|Y^{(v)}-Y^{(v)}Z^{(v)}-B^{(v)}+\tfrac{C^{(v)}}{\mu}\big\|_F^2
++\lambda_3\big\|Z^{(v)}-\tfrac{1}{l}\textstyle\sum_k Z^{(k)}\big\|_F^2
++\tfrac{\mu}{2}\big\|Z^{(v)}-P^{(v)}+\tfrac{A^{(v)}}{\mu}\big\|_F^2 .
+\tag{7}
+$$</p>
+<p>令 \(\partial\mathcal L(Z^{(v)})/\partial Z^{(v)}=0\)，得中间量</p>
+<p>$$
+\tilde Z^{(v)}=\Big(\tfrac{2\lambda_3(l-1)^2}{l^2}I+\mu I+\mu (Y^{(v)})^\top Y^{(v)}\Big)^{-1}
+\Big(\tfrac{2\lambda_3}{l^2}\textstyle\sum_{k\neq v}Z^{(k)}+\mu P^{(v)}-A^{(v)}+H^{(v)}\Big),
+\tag{8}
+$$</p>
+<p>其中 \(H^{(v)}=(Y^{(v)})^\top\big(Y^{(v)}-B^{(v)}+\frac{C^{(v)}}{\mu}\big)\)。再解投影问题</p>
+<p>$$
+Z^{(v)}=\arg\min_{Z^{(v)}\mathbf 1=1,Z^{(v)}\geq0,\mathrm{diag}(Z^{(v)})=0}\ \|Z^{(v)}-\tilde Z^{(v)}\|_F^2 ,
+\tag{9}
+$$</p>
+<p>其闭式解为</p>
+<p>$$
+Z^{(v)}_{i,j}=\begin{cases}0,&amp; i=j,\\ \big(\tilde Z^{(v)}_{i,j}+\eta\big)^+,&amp; i\neq j,\end{cases}
+\tag{10}
+$$</p>
+<p>其中 \((\cdot)^+\) 将负元素置零，\(\eta\) 由行和为 1 的约束确定：</p>
+<p>$$
+\eta=\frac{1}{n-1}-\frac{1}{n-1}\sum_{j\neq i}^{n}\tilde Z^{(v)}_{i,j} .
+\tag{11}
+$$</p>
+<p><strong>第 2 步：更新 \(P\)。</strong> 解张量核范数最小化</p>
+<p>$$
+\mathcal P=\arg\min_{\mathcal P}\ \|\mathcal P\|_\circledast+\tfrac{\mu}{2}\big\|\mathcal Z-\mathcal P+\tfrac{\mathcal A}{\mu}\big\|_F^2 ,
+\tag{12}
+$$</p>
+<p>这是基于 t-SVD 的闭式解</p>
+<p>$$
+\mathcal P=\mathcal U*\phi_{\tilde\mu}(\mathcal S)*\mathcal V^\top,\qquad \tilde\mu=n\mu ,
+\tag{13}
+$$</p>
+<p>其中 \(\mathcal Z+\mathcal A/\mu=\mathcal U*\mathcal S*\mathcal V^\top\) 由 t-SVD 得到；\(\phi_{\tilde\mu}(\mathcal S)=\mathcal S*\mathcal J\)，对角张量 \(\mathcal J\) 在傅里叶域的对角元为 \(\max\big(1-\tilde\mu/\mathcal S^{(j)}_f(i,i),\,0\big)\)。</p>
+<p><strong>第 3 步：更新 \(E^{(v)}\)。</strong> 最小化</p>
+<p>$$
+E^{(v)}=\arg\min_{E^{(v)}}\ \tfrac{\mu}{2}\big\|Y^{(v)}-Y^{(v)}Z^{(v)}-B^{(v)}+\tfrac{C^{(v)}}{\mu}\big\|_F^2+\tfrac{\lambda_1}{2}\|E^{(v)}\|_F^2 ,
+\tag{14}
+$$</p>
+<p>令导数为零得闭式解</p>
+<p>$$
+E^{(v)}=\mu\, Q^{(v)}\big(R^{(v)}\big)^\top\big(\mu\, R^{(v)}\big(R^{(v)}\big)^\top+2\lambda_1 I\big)^{-1},
+\tag{15}
+$$</p>
+<p>其中 \(Q^{(v)}=W^{(v)}\big(X^{(v)}Z^{(v)}-X^{(v)}+B^{(v)}-\frac{C^{(v)}}{\mu}\big)\)，\(R^{(v)}=W^{(v)}-W^{(v)}Z^{(v)}\)。</p>
+<p><strong>第 4 步：更新 \(B^{(v)}\)。</strong> 解</p>
+<p>$$
+\min\ \lambda_2\|B^{(v)}\|_1+\tfrac{\mu}{2}\big\|Y^{(v)}-Y^{(v)}Z^{(v)}-B^{(v)}+\tfrac{C^{(v)}}{\mu}\big\|_F^2 ,
+\tag{16}
+$$</p>
+<p>闭式解为收缩算子</p>
+<p>$$
+B^{(v)}=S_{\lambda_2/\mu}\Big(Y^{(v)}-Y^{(v)}Z^{(v)}+\tfrac{C^{(v)}}{\mu}\Big) .
+\tag{17}
+$$</p>
+<p><strong>第 5 步：更新乘子与 \(\mu\)。</strong></p>
+<p>$$
+A^{(v)}=A^{(v)}+\mu\big(Z^{(v)}-P^{(v)}\big),\qquad
+C^{(v)}=C^{(v)}+\mu\big(Y^{(v)}-Y^{(v)}Z^{(v)}-B^{(v)}\big),\qquad
+\mu=\min(\mu\rho,\ \mu^{0}) .
+\tag{18,19,20}
+$$</p>
+<p>初始化时 \(E^{(v)},B^{(v)},A^{(v)},C^{(v)}\) 置零，\(Z^{(v)}\) 初始化为由 \(X^{(v)}\) 得到的二值 KNN 图（缺失位置置零），循环上述五步至收敛，最后在平均图 \(Z^*=\frac{1}{l}\sum_v Z^{(v)}\) 上做谱聚类。论文把复杂目标拆成四个凸子问题，交替更新时目标值单调下降（见第 5 节收敛分析）。</p>
+<p><strong>复杂度。</strong> 论文给出的每轮主要开销：第 1 步求逆约 \(O(ln^3)\)；第 2 步 t-SVD 中 FFT/IFFT 约 \(O(ln^2\log n)\)、张量奇异值计算约 \(O(l^2n^2)\)。设迭代次数为 \(\tau\)，总复杂度为</p>
+<p>$$
+O\big(\tau\,(ln^3+ln^2\log n+l^2n^2)\big) .
+$$</p>
+<h2 id="五-实验与结果分析">五、实验与结果分析</h2>
+<h3 id="1-实验设置">1 实验设置</h3>
+<p>论文在五个数据集上评估（表 1）：Handwritten（10 类、5 视图、2000 样本）、Caltech7（7 类、6 视图、1474 样本）、MNIST（10 类、2 视图、4000 样本）、NUSWIDE（31 类、5 视图、2170 样本）、NH face（5 类、3 视图、4660 样本）。</p>
+<p><a href="note_images/table1.png"><img src="note_images/table1.png" alt="表 1 · 数据集描述" /></a></p>
+<p><em>表 1 · 数据集描述（类别数、视图数、样本数与各视图特征维度）。</em></p>
+<p>缺失构造：MNIST 随机选取 \(p\%\) 的&quot;全视图配对&quot;样本，其余样本分成两组分别删除第一/第二个视图；其他数据集对每个视图随机删除 \(p\%\) 的实例，并保证每个样本至少保留一个视图。缺失率 \(p\in\{10\%,30\%,50\%,70\%\}\)。评价指标为 ACC、NMI、Purity。对比方法包括 BSV、Concat、PMVC、IMG、IMVC_GRMF、MIC、OMVC、DAIMC、OPIMC、UEAF、IMKKM-IK-MKC、IMVSC_AGL、PMVC_CGAN 等；其中 PMVC_CGAN 的数值引自其原论文（Wang 等 2018, 2020a），表 2 中以 &quot;--&quot; 表示未报告项。</p>
+<h3 id="2-主实验结果">2 主实验结果</h3>
+<p><a href="note_images/table2.png"><img src="note_images/table2.png" alt="表 2 · Handwritten、MNIST、NUSWIDE 上的结果" /></a></p>
+<p><em>表 2 · 各方法在 Handwritten、MNIST、NUSWIDE 上的 ACC/NMI/Purity（均值±标准差），缺失率 0.1/0.3/0.5/0.7。</em></p>
+<p><a href="note_images/table3.png"><img src="note_images/table3.png" alt="表 3 · Caltech7 与 NH face 上的结果" /></a></p>
+<p><em>表 3 · 各方法在 Caltech7 与 NH face 上的 ACC/NMI/Purity（均值±标准差），缺失率 0.1/0.3/0.5。</em></p>
+<p>作者报告的四点结论（表 2、表 3）：</p>
+<ol>
+<li>
+<p><strong>本文方法总体最佳。</strong> 在 Caltech7 缺失率 30% 时 NMI 达 53.84±2.72，次优 IMVSC_AGL 为 42.61±1.92，提升约 11 个百分点；在 Handwritten 缺失率 30% 时 NMI 达 98.21±0.35，次优 IMVSC_AGL 为 90.55±0.76，提升约 8 个百分点。</p>
+</li>
+<li>
+<p><strong>缺失率越高，各方法结果越低。</strong> 例如 Handwritten 上缺失率从 10% 升到 70% 时，BSV 的 ACC 从 68.27 降到 27.15（降约 41%），Concat 从 75.06 降到 28.31（降约 47%）。</p>
+</li>
+<li>
+<p><strong>高缺失下仍优于次优方法。</strong> NH face 缺失率 50% 时本文 ACC 为 95.21±2.34，IMVSC_AGL 为 81.21±8.96，高约 14 个百分点。作者据此认为相对 IMVSC_AGL，本文能得到捕获各视图内在结构、质量更高的图。</p>
+</li>
+<li>
+<p><strong>优于两种基于视图恢复的方法。</strong> UEAF 与 PMVC_CGAN 都先恢复视图再聚类；本文方法在多数设置下更高，作者据此认为其在缺失视图恢复与隐藏信息挖掘上更有优势。</p>
+</li>
+</ol>
+<h3 id="3-参数敏感性">3 参数敏感性</h3>
+<p><a href="note_images/figure2.png"><img src="note_images/figure2.png" alt="图 2 · 参数敏感性" /></a></p>
+<p><em>图 2 · Caltech7 缺失率 30% 下 ACC 随 (a) \(\lambda_2,\lambda_3\)（固定 \(\lambda_1=10^{-5}\)）与 (b) \(\lambda_1\)（固定 \(\lambda_2=5\times10^{-3},\lambda_3=5\times10^{-3}\)）的变化。</em></p>
+<p>作者报告：方法对 \(\lambda_2\) 有一定敏感性，最佳值在 \(\lambda_2=0.005\)，说明为稀疏噪声项选择合适权重较重要；对 \(\lambda_1\)、\(\lambda_3\) 相对不敏感，\(\lambda_1\in[10^{-5},10^{-2}]\)、\(\lambda_3\in[10^{-3},10^{-2}]\) 范围内都能保证较好性能。</p>
+<h3 id="4-视图推断与图恢复">4 视图推断与图恢复</h3>
+<p><a href="note_images/figure3.png"><img src="note_images/figure3.png" alt="图 3 · 缺失视图恢复" /></a></p>
+<p><em>图 3 · 缺失视图恢复效果：(a) 前两列为 Handwritten 第一视图的缺失实例、后两列为 NH face 第二视图的缺失实例；(b) 为本文方法恢复的对应实例。作者说明 (a) 中图像未参与模型学习阶段，且为便于展示把原始向量特征重塑为图像并重新归一化。</em></p>
+<p>作者报告本文方法能以与原数据相同的轮廓、姿态和表情恢复缺失视图，验证了缺失视图推断的有效性。</p>
+<p><a href="note_images/figure4.png"><img src="note_images/figure4.png" alt="图 4 · 恢复的相似图" /></a></p>
+<p><em>图 4 · Handwritten 缺失率 30% 下由本文方法得到的 (a) 第一、(b) 第三、(c) 第五视图的相似图。</em></p>
+<p>作者报告：各视图图都有清晰的块对角结构，块数等于簇数；缺失视图对应的连接权重也被补全，说明方法能从不完整数据中发现视图一致的图。</p>
+<h3 id="5-收敛分析">5 收敛分析</h3>
+<p><a href="note_images/figure5.png"><img src="note_images/figure5.png" alt="图 5 · 目标函数随迭代变化" /></a></p>
+<p><em>图 5 · NH face (a) 与 Caltech7 (b) 缺失率 30% 下目标函数损失随迭代的变化。</em></p>
+<p>作者报告：拆分的四个子问题均为凸，交替更新使目标值单调下降；图 5 中损失单调下降并快速收敛到稳定点，验证了优化算法的收敛性。</p>
+<h2 id="六-总结">六、总结</h2>
+<ol>
+<li>
+<p><strong>模型面向缺失视图与不完整聚类的联合求解。</strong> IMVTSC-MVI 通过 \(W^{(v)}\) 映射把恢复的缺失视图对齐回填，并在统一目标中联合学习各视图相似图，避免两阶段做法把恢复误差传入聚类。</p>
+</li>
+<li>
+<p><strong>视图内与视图间信息同时利用。</strong> 张量低秩约束 \(\|\mathcal Z\|_\circledast\) 捕获跨视图高层相关性，语义一致性约束把各视图图拉向平均图，二者把特征空间与流形空间连接起来；聚类在平均图上进行。</p>
+</li>
+<li>
+<p><strong>求解具备闭式结构。</strong> 引入 \(P^{(v)}\) 后各子问题均有闭式解，ADMM 交替更新使目标单调下降，论文给出的每轮复杂度为 \(O(\tau(ln^3+ln^2\log n+l^2n^2))\)。</p>
+</li>
+<li>
+<p><strong>实验按作者报告的口径理解。</strong> 主实验在五个数据集、四档（Caltech7/NH face 为三档）缺失率上比较，本文方法在多数设置下最佳；参数分析表明 \(\lambda_2\) 较敏感而 \(\lambda_1,\lambda_3\) 相对不敏感；视图恢复、图恢复与收敛实验分别支持推断有效性、块对角图结构与快速收敛的结论。</p>
+</li>
+</ol>
+<h2 id="来源">来源</h2>
+<ul>
+<li>Jie Wen, Zheng Zhang, Zhao Zhang, Lei Zhu, Lunke Fei, Bob Zhang, and Yong Dong Xu. 2021. <em>Unified Tensor Framework for Incomplete Multi-view Clustering and Missing-view Inferring</em>. Proceedings of the AAAI Conference on Artificial Intelligence (AAAI 2021). DOI: <a href="https://doi.org/10.1609/aaai.v35i11.17231">10.1609/aaai.v35i11.17231</a>.</li>
+</ul>
+
+</main>
+</body>
+</html>

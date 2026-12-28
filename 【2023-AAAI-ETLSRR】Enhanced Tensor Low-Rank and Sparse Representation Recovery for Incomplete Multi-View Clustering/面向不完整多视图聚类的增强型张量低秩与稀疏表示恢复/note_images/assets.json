@@ -1,0 +1,23 @@
+{
+  "source_pdf": "Enhanced Tensor Low-Rank and Sparse Representation Recovery for Incomplete Multi-View Clustering.pdf",
+  "source_sha256": "13c9b1b3633cc020579b30c302c462cd73b7174293ae048fa12d48813085e7c7",
+  "coordinate_system": "displayed-page PDF points, one-based page numbers",
+  "scale": 3.0,
+  "assets": [
+    {
+      "file": "table1.png",
+      "page": 6,
+      "bbox": [
+        54,
+        50,
+        558,
+        500
+      ],
+      "label": "Table 1",
+      "description": "Clustering results (%) of different methods on five datasets; full-width table spanning both columns, with all headers, values and caption",
+      "width": 1512,
+      "height": 1350,
+      "sha256": "86882018b252d296664aa468ec1e618bdd0f8f30534c6686fffc6156652b1725"
+    }
+  ]
+}

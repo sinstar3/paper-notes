@@ -1,0 +1,89 @@
+# =============================================================================
+# DSC-Net 深度子空间聚类网络 — 默认配置文件
+# =============================================================================
+# 用法：
+#   python main.py                              # 使用此默认配置
+#   python main.py --config configs/my_exp.yaml # 使用自定义配置
+#   命令行参数会覆盖 YAML 中对应的值
+# =============================================================================
+
+# ==================== 全局训练参数 ====================
+seed: 42                   # 随机种子，确保实验可复现
+mode: finetune             # 执行模式: pretrain / finetune / full / evaluate
+dataset: COIL20            # 数据集: COIL20 / COIL100 / OR / EYaleB
+
+# ==================== 评估模式参数 ====================
+evaluate_model: finetune   # 评估的模型类型: pretrain / finetune
+evaluate_samples: 10       # 评估时显示的样本数量
+evaluate_save_path: null   # 重构对比图保存路径（null 则仅显示不保存）
+evaluate_c: true          # 是否同时评估 C 矩阵（热力图、谱聚类、打印）
+
+# ==================== 早停 & 保存配置 ====================
+patience: 200              # 早停耐心值：连续 patience 轮损失不下降则停止
+save_interval_pretrain: 100   # 预训练定期保存间隔：每隔多少 epoch 保存一次
+save_interval_finetune: 100   # 微调定期保存间隔：每隔多少 epoch 保存一次
+
+# ==================== 训练轮数 ====================
+epoch_pretrain: -1         # 预训练最大轮数（-1 表示无限制，由 EarlyStopping 决定）
+epoch_finetune: 10000         # 微调最大轮数（-1 表示无限制，由 EarlyStopping 决定）
+
+# ==================== 学习率 ====================
+lr_pretrain: 0.001         # 预训练学习率
+lr_finetune: 0.001         # 微调学习率
+
+# ==================== 损失函数权重 ====================
+reg1: 1000.0                  # 系数矩阵正则化权重 (lambda1)
+reg2: 1                # 自表达损失权重 (lambda2)
+
+# ==================== 评估配置 ====================
+eval_interval: 1000             # 谱聚类评估间隔（每隔多少epoch评估一次）
+
+# ==================== 数据集专用配置 ====================
+datasets:
+  COIL20:
+    n_input: [32, 32]           # 输入图像尺寸 [高, 宽]
+    kernel_size: [3]            # 各层卷积核大小
+    n_hidden: [15]              # 各层隐藏通道数
+    num_class: 20               # 类别数量
+    alpha: 0.04                 # 系数矩阵阈值比例
+    subspace_dim: 12            # 子空间维度 d
+    affinity_alpha: 8           # 亲和矩阵幂次
+    data_path: Data/COIL20.mat
+    pretrain_model_path: weight/pretrain-model-COIL20/model.pth
+    finetune_model_path: weight/finetune-model-COIL20/model.pth
+
+  COIL100:
+    n_input: [32, 32]
+    kernel_size: [3]
+    n_hidden: [15]
+    num_class: 100
+    alpha: 0.04
+    subspace_dim: 12
+    affinity_alpha: 8
+    data_path: Data/COIL100.mat
+    pretrain_model_path: weight/pretrain-model-COIL100/model.pth
+    finetune_model_path: weight/finetune-model-COIL100/model.pth
+
+  OR:
+    n_input: [32, 32]
+    kernel_size: [3]
+    n_hidden: [15]
+    num_class: 40
+    alpha: 0.04
+    subspace_dim: 12
+    affinity_alpha: 8
+    data_path: Data/ORL_32x32.mat
+    pretrain_model_path: weight/pretrain-model-OR/model.pth
+    finetune_model_path: weight/finetune-model-OR/model.pth
+
+  EYaleB:
+    n_input: [48, 42]           # 非对称图像 48x42
+    kernel_size: [5, 3, 3]      # 3 层卷积
+    n_hidden: [10, 20, 30]      # 3 层通道数
+    num_class: 38
+    alpha: 0.04
+    subspace_dim: 12
+    affinity_alpha: 8
+    data_path: Data/YaleBCrop025.mat
+    pretrain_model_path: weight/pretrain-model-EYaleB/model-102030-48x42-yaleb.pth
+    finetune_model_path: weight/finetune-model-EYaleB/model.pth

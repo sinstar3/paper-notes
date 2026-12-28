@@ -1,0 +1,9 @@
+{
+  "assets": [
+    {"file": "original-table-1.png", "page": 5, "bbox": [47, 223, 301, 366], "label": "Table I", "description": "复杂度分析：SOTA IMVC 方法的空间与时间复杂度"},
+    {"file": "original-table-2.png", "page": 5, "bbox": [311, 56, 564, 180], "label": "Table II", "description": "实验中使用的大规模不完整多视图数据集"},
+    {"file": "original-table-3.png", "page": 6, "bbox": [48, 56, 564, 372], "label": "Table III", "description": "七个基准数据集上各算法 ACC/NMI/Purity/Fscore 汇总比较"},
+    {"file": "original-table-4.png", "page": 6, "bbox": [65, 526, 562, 638], "label": "Table IV", "description": "固定锚点与本方法的聚类性能比较"},
+    {"file": "original-table-5.png", "page": 9, "bbox": [73, 327, 537, 434], "label": "Table V", "description": "相同缺失率下不同初始化的 ACC"}
+  ]
+}

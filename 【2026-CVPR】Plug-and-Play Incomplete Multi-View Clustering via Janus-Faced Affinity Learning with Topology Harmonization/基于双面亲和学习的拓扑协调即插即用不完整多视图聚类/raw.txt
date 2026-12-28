@@ -1,0 +1,1073 @@
+
+========== PAGE 1 ==========
+This CVPR paper is the Open Access version, provided by the Computer Vision Foundation.
+Except for this watermark, it is identical to the accepted version;
+the final published version of the proceedings is available on IEEE Xplore.
+Plug-and-Play Incomplete Multi-View Clustering via Janus-Faced Affinity
+Learning with Topology Harmonization
+ShengjuYu1, SuyuanLiu1, WenhaoShao2, SiweiWang3*,
+KeLiang1, XihongYang1, TiejunLi1*, XinwangLiu1*
+1NationalUniversityofDefenseTechnology,
+2GuangxiUniversity,3IntelligentGameandDecisionLab
+yu-shengju@foxmail.com, {siweiwang13,xinwangliu,tjli}@nudt.edu.cn
+Abstract tentialstructuresandyieldinginterpretableinsights[2,5,9,
+17, 19, 25, 45, 52–54]. Nevertheless, in many real-world
+Prevailing incomplete multi-view clustering (IMVC) ap- scenarios, factors such as sensor malfunctions, transmis-
+proaches typically fail to account for the interference of sioninaccuracies,orcollectionomissionsfrequentlyresult
+view-exclusiveartifactswhenlearningview-consensusrep- in partial data absence across one or more views, accord-
+resentations,whichcouldcompromisethefidelityofthere- ingly inducing the challenging problem known as incom-
+sulting similarity measure. Moreover, inconsistencies in pletemulti-viewclustering(IMVC)[11,13,34,44,46,51].
+anchor order across views may distort the graph struc- Effectively addressing IMVC requires not only leveraging
+ture,impairingtheclusteringperformance. Therelianceon theavailablemulti-viewinformationbutalsomitigatingthe
+carefully-tuned regularization hyper-parameters also usu- potentialnegativeeffectscausedbymissingviews,render-
+ally undermines the model’s practical utility. To allevi- ing it an active and significant research topic in machine
+atetheseissues,weproposeaplug-and-playIMVCframe- learninganddatamining[12,13,15,18,41,43,50].
+work named PJFTH that incorporates Janus-faced affinity
+learningwithtopologyharmonization. Itexplicitlymodels In pursuit of effective solutions for IMVC, a variety of
+theexclusive-to-consensusinterplay,derivesaview-private methodshavebeendevelopedinrecentyears[3,4,27,30,
+graphfromeachview,andadaptivelyintegratesthemintoa 38, 49]. For example, Gu et al. [7] introduce an enhanced
+globalconsensusaffinityaccordingtotherespectiveview’s dictionary learning mechanism to reconstruct missing en-
+intrinsiccharacteristics.Furthermore,apermutationtrans- tries, and employ a Gaussian error rank criterion to facili-
+formationwithunaryencodingconstraintsisappliedtoan- tate the extraction of representations embedded in the ten-
+chor matrix, realigning anchor topology while preserving sor structure. In contrast to local pairwise sample interac-
+thevalues. Thisprocesssynchronizesanchororderpriorto tions, Wen et al. [31] leverage a confidence-aware graph
+similarity integration and maintains original anchor prop- to model the underlying group-wise structure, and directly
+erties. Notably,allcomponentsarecoupledseamlesslyand learn a unified relationship matrix that serves as a con-
+optimizedinajointmanner. Also,theprovableoveralllin- sistent clustering target. Xu et al. [39] investigate clus-
+earcomplexityfurtherenlargesitsscalabilityandpractical- ter patterns through mutual information maximization to
+ity. ExperimentalresultsconfirmthatPJFTHreceivescom- strengthen feature discrimination, and simultaneously de-
+petitiveperformancecomparedtoseveralleadingmethods. creasedistributiondivergencetoimprovefeaturecorrespon-
+dence. While these approaches have advanced the field
+fromvariousperspectives,theyshareseveralcommonlim-
+1.Introduction itations. A primary shortcoming is their widespread ne-
+glectoftheinterferencecausedbyview-exclusiveartifacts
+The rapid evolution of information technology has signifi-
+during the consensus representation learning stage, which
+cantlyfacilitatedtheacquisitionofdatafromheterogeneous
+couldpollutethesimilaritymeasure. Inaddition,inconsis-
+sourcesormodalities, givingrisetowhatiscommonlyre-
+tenciesinanchororderacrossdifferentviewstendtodisrupt
+ferredtoasmulti-viewdata[6,8,21,23,24,28,36,42,55].
+thegraph-buildingprocess, adverselyaffectingthecluster-
+Clustering has established itself as an effective methodol-
+ing performance. Moreover, the practical deployment of
+ogyforanalyzingsuchdata, enablingthediscoveryofpo-
+these models is often hindered by a reliance on carefully
+*CorrespondingAuthors. calibratedregularizationhyper-parameters.
+3594
+========== PAGE 2 ==========
+Incomplete View 1
+Incomplete View 2
+Incomplete View 𝑉
+…
+Topology Consensus
+Harmonization Learning
+View-exclusive Spectrum Clustering
+Dataset Anchors Artifact Learning Generation Results
+Figure1. SchematicdiagramofPJFTH.ItemploysaJanus-facedaffinitylearningparadigmtoexplicitlycharacterizeandexcludeview-
+exclusiveartifactsduringconsensusrepresentationlearning,whileutilizingatopologyharmonizationmechanismtosynchronizeanchor
+orderacrossviewsandtherebyprovideconsistentstructures.Allcomponentsarejointlylearnedinanend-to-end,non-parametricmanner.
+To alleviate these limitations, we introduce Janus-faced tovalidateitseffectiveness,weconductextensivecompara-
+affinitylearningwithtopologyharmonizationinthiswork, tiveexperimentsonmultiplebenchmarkdatasetswithvary-
+anddevelopaplug-and-playIMVCmethodnamedPJFTH. ing incompleteness percentages. Results demonstrate that
+Fig.1presentsitsoverallschematicdiagram.Tobespecific, PJFTHachievescompetitiveperformanceacrossmosteval-
+inspired by view-wise learning paradigm, we explicitly uationscenarios. Inshort,thecontributionsofthisworkare
+characterizeview-exclusiveartifactsthroughaffinitygraph asfollows,
+learning applied to each individual view, which is then • We develop an IMVC method, PJFTH, which incorpo-
+adaptivelyincorporatedintotheconsensuslearningprocess rates Janus-faced affinity learning with topology harmo-
+accordingtoviewitselfintrinsiccharacteristics.ThisJanus- nizationintoaunified,plug-and-playframework. Itsep-
+faceddesignencouragestostripawayandtherebysuppress arates view-exclusive artifacts from consensus represen-
+the interference of the respective view’s unfavorable fac- tation learning, while synchronizing anchor order across
+tors (like biases induced by incompleteness, signals irrel- views,allwithoutrequiringanyhyper-parameters.
+evant to consensus semantics, etc.) during the consensus • Wederiveanefficientsix-stepiterativeupdatingrulewith
+affinity generation. Subsequently, given that inconsisten- alinearcomplexity, furtherboostingthemethod’sscala-
+cies in anchor order is caused by the disorganized anchor bilityandpracticalutilityinreal-worldapplications.
+topology, we build a permutation transformation equipped • We organize extensive experiments on several datasets
+with unary encoding constraints to harmonize the anchor underarangeofincompletenessratiosettingstovalidate
+topology. This mechanism aims at synchronizing anchor theeffectivenessandsuperiorityofPJFTH.
+orderpriortosimilarityintegrationandmeanwhilepreserv-
+ingtheoriginallylearnedanchorvalues. Notably,ourpro-
+2.RelatedWork
+posedmethodoperateswithoutinvolvinganyregularization
+hyper-parameters, making it readily applicable as a plug-
+In recent years, a series of algorithms have been carefully
+and-playmoduleinvariousscenarios. Inadditiontothese,
+developed for IMVC, progressively advancing the field
+allcomponentsarejointlyoptimizedthroughasix-stepiter-
+from various methodological angles. For instance, Wang
+ative updating rule derived for the objective function, pro-
+et al. [29] exploit consistent subspace representation via a
+moting mutually reinforcing interactions among modules.
+self-expression layer regularized by ℓ -norm to improve
+1,2
+Besides,theresultingalgorithmexhibitslinearcomplexity,
+intra-cluster cohesion. Lin et al. [20] jointly conduct fea-
+furtherenhancingitsscalabilityandpracticalutility. Then,
+tureinferenceandtensorre-couplingbyat-SVD-basednu-
+3595
+========== PAGE 3 ==========
+clear norm to extract high-order view correlations. To en- whereW
+v
+∈Rnv×nv istheself-expressionsimilaritygen-
+hance robustness, Qin et al. [26] model missing patterns eratedonviewv,andW ∈ Rn×n istheunifiedsimilarity.
+using an assumed probabilistic distribution, and adopt an ψ(·,·)denotescertainfusionschemes,andfuses{W }V
+v v=1
+explicit quality calibration to mitigate the inherent biases togenerateW. ηistheregularizationhyper-parameter.
+introduced by varying data quality across samples. Like- TheoperationE W E⊤servestotransformtheincom-
+v v v
+wise, Yuan et al. [47] incorporate a prototype contrastive pletesimilarityW withthesizeofn ×n intoonewith
+v v v
+loss to mitigate the impact of false positive samples, and thesamesizeasW,therebyenablingthesuccessfulaggre-
+leverageanimputationstrategybasedondataspecificityto gationofallviewinformationviafusion. Theclusteringre-
+strengthenoverallrobustness.Yangetal.[40]buildpositive sultsareobtainedbyexecutingspectralpartitioningonW.
+pairs from available data via random cross-view sampling
+3.2. ConsensusLearningforIMVC
+to alleviate false negative effects. Beyond methods cen-
+tered on isolated sample pairs, Wong et al. [35] introduce Whilethelearningparadigm(1)deliverspromisingresults,
+theconceptofneighborgroupstoformulaterelationalcon- itgenerallysuffersfromatleastcubiccomputationalover-
+texts.Lietal.[14],ontheotherhand,enhanceclusteringby head. Moreover, the fusion process may compromise cer-
+directly exploiting existing subgraphs through a three-step tain similarity components and bring about structural dis-
+process that extracts basic information, separates refined tortions, impairing the clustering performance. In light of
+graphstructuresfrombiasederrorsviatensornuclearnorm, theselimitations,anchorbasedconsensuslearningisdevel-
+andcompletesthemwithcross-viewlearning. Inakernel- oped. It chooses to construct bipartite affinity with small
+based direction, Zhang et al. [48] extract low-rank tensor size instead of self-expression matrix with full size, and
+by combining kernel learning and subspace learning, and learnstodirectlygenerateaconsensusaffinityforallviews.
+iterativelyimputemissingkernelsviaaself-expressivefor- Theframeworkcanbeformulatedas
+mulationtoimproveclustercharacterization. Heetal.[10] V
+bridgeinter-viewcorrelationsviapairedlandmarkstoover- min (cid:88) ∥D E −C HE ∥2 +ηϕ(H)
+comeinformationscarcityinincompletedata.Additionally, H v v v v F (2)
+v=1
+Xiaetal.[37]leverageinter-viewsimilaritiestoexploitspa- s.t. H⊤1 =1 ,H≥0,
+m n
+tialstructure,andapplyconnectivityconstraintsonsimilar-
+itymatricessuchthattheresultinggraphexhibitslow-rank whereC v ∈Rdv×m denotesanchormatrix,constructedby
+structure and accurately reflects relationships among ob- heuristic sampling or random sampling. H ∈ Rm×n de-
+serveddata.Despitetheseadvances,thewidespreadneglect notesconsensusaffinity. ϕ(·)denotescertainregularizers.
+ofview-exclusiveartifactsduringconsensuslearningcould By leveraging a small set of anchors to represent the
+corruptsimilaritymeasures,andinconsistentanchororders original data, this paradigm constructs a bipartite affinity
+across views disrupt graph construction. Practically, the graph that captures essential similarity patterns. Not only
+hyper-parameterreliancealsohindersbroaddeployment. does this strategy decrease computational overhead, but it
+also mitigates the risk of fusion-induced distortions, lead-
+3.Method ingtomorerobustandscalableclusteringoutcomes.
+3.1.Preliminaries 3.3.View-exclusiveArtifactLearning
+In this work, we denote {D
+v
+∈ Rdv×n}V
+v=1
+as an incom- Despite its merits, during the construction of consensus
+plete multi-view dataset consisting of n instances across affinityH,(2)doesnotaccountfortheinterferencecaused
+V views, with index vectors {m
+v
+∈ Rnv}V
+v=1
+. d
+v
+is the by view-exclusive artifacts, which may corrupt the simi-
+feature dimension and n is the number of observed sam- larity measurement. To this end, we explicitly model the
+v
+ples on view v. Then, we can build the indicator matrices exclusive-to-consensus interplay to decrease such artifact-
+{E
+v
+∈ Rn×nv}V
+v=1
+where[E
+v
+]
+i,j
+issetto1when[m
+v
+]
+j
+is inducedperturbations. Specifically,inspiredby(1),weuti-
+equal to i otherwise as 0. Accordingly, we can obtain that lize affinity learning conducted on each individual view to
+D
+v
+E
+v
+∈ Rdv×nv denotes the collection of available sam- characterize view-exclusive artifacts, and then adaptively
+plesonviewv. Onthebasisofthis,theIMVClearningcan incorporateitintotheconsensuslearningprocess. Accord-
+beformulatedas ingly,weformulatetheframeworkas
+V V
+min (cid:88) ∥D E −D E W ∥2 +ηψ (cid:0) W,E W E⊤(cid:1) min (cid:88) ∥D E −θ C HE +(θ −1)C H E ∥2
+v v v v v F v v v v v v v v v v v v F
+Wv,W
+v=1
+H,Hv,θvv=1
+s.t. W⊤1 =1 ,W≥0,W =0, i=1,··· ,n, s.t. 0≤θ ≤1,H⊤1 =1 ,H≥0,
+n n i,i v m n
+W⊤1 =1 ,W ≥0,[W ] =0, j =1,··· ,n , H⊤1 =1 ,H ≥0,
+v nv nv v v j,j v v m n v
+(1) (3)
+3596
+========== PAGE 4 ==========
+whereH ∈Rm×ndenotestheview-exclusiveartifactma- DenoteUandVasthesingularvectormatricesoftheitem
+v
+trix that captures interference unique to view v. θ v serves D v E v (θ v Q v HE v −(θ v −1)H v E v )⊤, and then we have
+asabalancingfactortoadaptivelyregulateHandH v . This thattheoptimalsolutionofC v isUV⊤.
+Janus-facedlearningparadigmencouragestoextractamore
+Remark 1. Combined with the matrix size, i.e., D ∈
+purifiedandrobustconsensusaffinity. v
+Rdv×n, E
+v
+∈ Rn×nv, Q
+v
+∈ Rm×m, H ∈ Rm×n
+3.4.TopologyHarmonization and H ∈ Rm×n, we have that constructing this item
+v
+willrequireatleastO(d nn +m2n+mnn +d n m)
+In addition to overlooking artifact interference, the anchor v v v v v
+computational complexity. Evidently, when the incomplete
+orderacrossviewsin(2)couldbeinconsistent,whicharises
+percentage is low, i.e., n is close to n, this complexity
+from the inherent lack of supervision in clustering setting. v
+will be approach O(n2). Such high cost is not benefi-
+Suchinconsistencieswillcausebrokensemanticcorrespon-
+cial for large-scale deployment. To reduce it to linear,
+dencebetweenviews. Toremedythis,weintroduceaspace
+we observe that D E (θ Q HE −(θ −1)H E )⊤ is
+transformation to harmonize the anchor topology. Spe- v v v v v v v v
+equal to D E E⊤(θ Q HE −(θ −1)H )⊤ and that
+cially,buildingupon(2),weextendtheframeworkas v v v v v v v v
+E E⊤ is diagonal. Further, we have D E E⊤ can be
+v v v v v
+V
+min (cid:88) ∥D v E v −C v Q v HE v ∥2 F e [ (cid:80) qu n iv v al [ e E ntl ] y ex ; p · r · e · ss ; e (cid:80) d n a v s [ D E v ] ⊙ B ]⊤ v . , C w o h n e s r t e ru B ct v ing is D 1 dv ⊙ ·
+H,Qvv=1
+(4) B
+j
+(
+=
+θ
+1
+Q
+v
+H
+1,
+−
+j
+(θ −1)
+j
+H
+=1
+)⊤
+v
+w
+n
+i
+,
+l
+j
+l
+n
+take O(m2n+d n
+v
+m)
+s.t. H⊤1 =1 ,H≥0, v v v v v v
+m n cost. Therefore,wecanconductsingularvaluedecomposi-
+Q⊤ v 1 m =1 m ,Q v 1 m =1 m ,Q v ∈{0,1}, tiononD v ⊙B v (θ v Q v H−(θ v −1)H v )⊤togeneratethe
+whereQ ∈ Rm×m withunaryencodingconstraintsserve singularvectormatricesUandV.
+v
+to synchronize anchor order and meanwhile preserve their OnthebasisofRemark1,wehavethatthetotalcomput-
+originalvalues. ingcostaboutoptimizingC isO(m2n+d nm+d m2),
+v v v
+whichislineartonsinced isaconstantandmisgenerally
+3.5.FrameworkOverview v
+largelysmallerthann.
+Giventhatdifferentviewsusuallyexhibitvaryinglevelsof ▲ With fixed C , H, H , θ and β , the problem (5)
+v v v v
+importance or contribution, we associate each view with a regardingthevariableQ canbetransformedas
+v
+weightingcoefficienttodynamicallycalibrateitscontribu-
+(cid:16) (cid:17)
+tion. In conjunction with (3) and (4), therefore, we design maxTr HE (D E +(θ −1)C H E )⊤C Q
+v v v v v v v v v
+theoverallobjectivefunctionas
+Qv
+s.t. Q⊤1 =1 ,Q 1 =1 ,Q ∈{0,1}.
+V v m m v m m v
+min (cid:88) β2∥D E −θ C Q HE +(θ −1)C H E ∥2 (8)
+Ω v v v v v v v v v v v F By introducing the matrix-vectorization operation Vec, we
+v=1
+canequivalentlytransformtheobjectiveof(8)as
+s.t. β ≥0,β⊤1=1,0≤θ ≤1,C⊤C =I ,
+v v v m
+H⊤1 =1 ,H≥0,H⊤1 =1 ,H ≥0, (cid:32) (cid:32)(cid:18) (cid:16) (cid:17)⊤ (cid:19)⊤ (cid:33)(cid:33)⊤
+m n v m n v max Vec HE
+v
+G(cid:98)v +A(cid:98)v C
+v
+Vec(Q
+v
+),
+Q⊤
+v
+1
+m
+=1
+m
+,Q
+v
+1
+m
+=1
+m
+,Q
+v
+∈{0,1}, Qv
+(5) (9)
+whereΩ={C
+v
+,Q
+v
+,H,H
+v
+,θ
+v
+,β
+v
+}. whereG(cid:98)v =D
+v
+E
+v
+andA(cid:98)v =(θ
+v
+−1)C
+v
+H
+v
+E
+v
+.
+3.6.OptimizationProcess Remark 2. In conjunction with the feasible domain, af-
+ter matrix-vectorization transformation, we have that this
+Weemployanalternatingminimizationstrategytoaddress
+problemisexpressedasabinaryprogramming,andaccord-
+theobjective(5).
+inglycanbesolvedefficientlybyexistingsoftwarepackages.
+▲ With fixed Q , H, H , θ and β , the problem (5)
+v v v v
+regardingthevariableC v canbeequivalentlysimplifiedas During optimizing (9), it needs to build the item
+(cid:16) (cid:17)⊤
+min ∥D v E v −θ v C v Q v HE v +(θ v −1)C v H v E v ∥2 F HE v G(cid:98)v +A(cid:98)v C v , which requires O(d v nn v +
+C⊤
+v
+Cv=Im
+d mn+mnn +mn d +m2d )computingcost. Thisis
+(6) v v v v v
+closetoO(n2). Todecreaseit,wetransform(9)as
+ExpandingF-normthroughtraceoperation,wecanfurther
+transform(6)as (cid:16) (cid:16)(cid:16) (cid:17) (cid:17)(cid:17)⊤
+(cid:16) (cid:17)
+max Vec C⊤
+v
+D
+v
+E
+v
+E⊤
+v
++B(cid:98)v E⊤
+v
+H⊤ Vec(Q
+v
+),
+max Tr D E (θ Q HE −(θ −1)H E )⊤C⊤ . Qv
+v v v v v v v v v (10)
+C⊤
+v
+Cv=Im
+(7) whereB(cid:98)v =(θ
+v
+−1)H
+v
+E
+v
+.
+3597
+========== PAGE 5 ==========
+Remark3. FollowingtheskillhandlingtheitemD E E⊤ Combinedwiththecolumnsumconstraint, wecanfurther
+v v v
+in optimizing C , we can express H E E⊤ as H ⊙G . get
+v v v v v v
+G isequalto1 ·[ (cid:80)nv [E ] ;··· ; (cid:80)nv [E ] ]⊤. s⊤1+mσ =1. (17)
+v m j=1 v 1,j j=1 v n,j n j
+Therefore,wecanfurthertransform(10)as Thus,wehave
+(cid:16) (cid:16)(cid:16) (cid:17) (cid:17)(cid:17)⊤ (cid:18) 1−1⊤s (cid:19)
+m
+Q
+a
+v
+x Vec C⊤
+v
+(D
+v
+⊙B
+v
+)+C(cid:98)v H⊤ Vec(Q
+v
+). H
+:,j
+=max
+m
+j1+s
+j
+,0 . (18)
+(11)
+wh B er u e il C(cid:98) di v ng = (cid:0) ( C θ v ⊤ v − (D 1) v ( ⊙ H v B ⊙ v ) G + v ( ) θ . v −1)(H v ⊙G v ) (cid:1) H⊤ bec W om he e n s (cid:80)V v=1 β v 2θ v 2(cid:80)n i= v 1 [E v ] j,i = 0, (13) equivalently
+onlyneedsO(md n+m2n)computingoverhead. There-
+v
+fore
+▲
+,t
+W
+he
+it
+c
+h
+om
+fix
+p
+e
+u
+d
+ta
+C
+tion
+,
+a
+Q
+lco
+,
+m
+H
+ple
+,
+x
+θ
+ity
+a
+o
+n
+f
+d
+up
+β
+da
+,
+t
+t
+i
+h
+n
+e
+gQ
+pr
+v
+ob
+is
+le
+O
+m
+(n
+(5
+)
+)
+. min −H⊤
+:,j
+(cid:20) (cid:88) V β
+v
+2θ
+v
+Q⊤
+v
+M(cid:99)v (cid:21) , (19)
+regardingthevariab v leH v can v bee v xpresse v das H⊤ :,j 1m=1,H:,j≥0 v=1 :,j
+which is a linear programming problem, and can be easily
+V
+(cid:88) (cid:16) (cid:16) (cid:17) (cid:17) addressedbyexistingsoftware.
+m H in v=1 β v 2Tr H⊤θ v 2HE v E⊤ v −2θ v Q⊤ v J(cid:98)v +C(cid:98)v H⊤ Whenthecoefficient (cid:80)V v=1 β v 2θ v 2(cid:80)n i= v 1 [E v ] j,i ̸= 0,the
+problem (13) has a closed-form solution. It only needs to
+s.t. H⊤1 =1 ,H≥0,
+m n constructthevectors ,whichtakesO(md n+m2n)com-
+(12) j v
+putingcost. When
+(cid:80)V β2θ2(cid:80)nv
+[E ] = 0, itneeds
+whereJ(cid:98)v =C⊤
+v
+(D
+v
+⊙B
+v
+).
+O(m3n)costvialinea
+v
+r
+=
+p
+1
+rog
+v
+ra
+v
+mm
+i
+i
+=
+n
+1
+gto
+v
+up
+j,
+d
+i
+ateH. There-
+Leveraging the characteristics inherent to feasible do-
+fore,thecomputationalcomplexityofupdatingHisO(n).
+main, wecanoptimizeHbycolumn. Thus, wecantrans-
+▲ With fixed C , Q , H, θ and β , the problem (5)
+form(12)as v v v v
+regardingthevariableH canequivalentlybecome
+v
+m
+H:
+i
+,
+n
+j
+H⊤
+:,j
+(cid:88)
+v
+V
+=1
+β
+v
+2θ
+v
+2 (cid:88)
+i
+n
+=
+v
+1
+[E
+v
+]
+j,i
+H
+:,j
+−2H⊤
+:,j
+(cid:34) (cid:88)
+v
+V
+=1
+β
+v
+2θ
+v
+M(cid:99)v (cid:35)
+:,j m H i v nTr
+(cid:18)
+(θ v −1)2H⊤ v H v E v E⊤ v +2(θ v −1)·
+s.t.H⊤ :,j 1 m =1,H :,j ≥0, H⊤(cid:0) C⊤D E E⊤−θ Q HE E⊤(cid:1) (cid:19) (20)
+(13) v v v v v v v v v
+(cid:16) (cid:17)
+whereM(cid:99)v =Q⊤ v J(cid:98)v +C(cid:98)v . s.t. H⊤1 =1 ,H ≥0.
+v m n v
+Remark 4. Due to the incompleteness, the coefficient
+Remark 5. Constructing the item Q HE E⊤ takes
+(cid:80)V β2θ2(cid:80)nv [E ] may be zero in some scenarios. v v v
+v=1 v v i=1 v j,i O(m2n+mn2)computingoverhead.Toreduceit,withthe
+Accordingly, the objective in (13) becomes linear if it is
+strategy tackling the matrix product D E E⊤ in optimiz-
+zero,andquadraticotherwise. v v v
+ingC ,wecanequivalentlyexpressHE E⊤ asH⊙G ,
+v v v v
+When
+(cid:80)V β2θ2(cid:80)nv
+[E ] ̸= 0, we can equiva-
+whereG
+v
+hasbeenconstructedinoptimizingQ
+v
+.
+v=1 v v i=1 v j,i
+lentlytransform(13)as
+TogetherwiththecolumnsumconstraintsofH andthe
+v
+unaryencodingcharacteristicsofE ,wecanfurthertrans-
+(cid:13) (cid:104) (cid:105) (cid:13)2 v
+(cid:13) (cid:13) (cid:80)V v=1 β v 2θ v M(cid:99)v (cid:13) (cid:13) form(20)as
+min(cid:13)H − :,j (cid:13)
+H:,j (cid:13) (cid:13) (cid:13) :,j (cid:80)V v=1 β v 2θ v 2(cid:80)n i= v 1 [E v ] j,i (cid:13) (cid:13) (cid:13) F (14) min [H v ]⊤ :,j (θ v −1)2 (cid:88) nv [E v ] j,i [H v ] :,j +2(θ v −1)·
+s.t. H⊤ :,j 1 m =1,H :,j ≥0. [Hv] :,j i=1
+[H ]⊤ (cid:2) C⊤(D ⊙B )−θ Q (H⊙G ) (cid:3)
+Tosolveit,wewriteitsLagrangefunctionas v :,j v v v v v v :,j
+s.t. [H ]⊤ 1 =1,[H ] ≥0.
+v :,j m v :,j
+L= 1 ∥H −s ∥2 −H⊤ϕ−σ (cid:0) H⊤1 −1 (cid:1) , (15) (21)
+2 :,j j F :,j :,j m Whenthecoefficient(θ −1)2(cid:80)nv [E ] isnon-zero,
+v i=1 v j,i
+inconjunctionwiththeskilltackling(13),wecanderive
+wheres =
+[(cid:80)V
+v=1
+β
+v
+2θvM(cid:99)v ]
+:,j . Then,wecanget
+j (cid:80)V v=1 β v 2θ v 2(cid:80)n i= v 1 [Ev] j,i (cid:32) 1+1⊤tv (cid:33)
+[H ] =max j1−tv,0 , (22)
+H =s +ϕ+σ1 , H ⊙ϕ=0. (16) v :,j m j
+:,j j m :,j
+3598
+========== PAGE 6 ==========
+wheretv = [C⊤ v (Dv⊙Bv)−θvQv(H⊙Gv)] :,j. Algorithm1TheProposedPJFTHAlgorithm
+When j (θ −1)2 ( (cid:80) θv− nv 1)(cid:80) [E n i= v ] 1 [Ev is ] j, z i ero,(21)becomesalin- Input: Dataset{D v }V v=1 ,indexvectors{m v }V v=1 ,
+v i=1 v j,i Initialize: C ,Q ,H,H ,θ ,β ;
+earprogramming,andcanbesolvedviaexistingsoftware. v v v v v
+The construction of C⊤(D ⊙B ) and Q (H⊙G ) 1: repeat
+v v v v v
+takes O(md n) and O(m2n) overhead, respectively. The 2: UpdateC v via(7);
+v
+linear programming takes O(m3n) overhead. Therefore, 3: UpdateQ v via(11);
+updatingH requiresO(n)computationalcomplexity. 4: UpdateHvia(18)or(19);
+v
+▲ With fixed C , Q , H, H and β , the problem (5) 5: UpdateH v via(21);
+v v v v
+regardingthevariableθ equivalentlyreducesto 6: Updateθ v via(26);
+v
+(cid:18) (cid:16) (cid:17) (cid:16) (cid:17)⊤ 7: Updateβ v via(28);
+min Tr θ
+v
+2 L(cid:98)v −P(cid:98)v · L(cid:98)v −P(cid:98)v + 8: until convergent
+0≤θv≤1
+(23)
+Output: SpectralclusteringonH;
+(cid:16) (cid:17)(cid:16) (cid:17)⊤ (cid:19)
+2θ
+v
+L(cid:98)v −P(cid:98)v D
+v
+E
+v
+−L(cid:98)v ,
+q is ∥D E −θ C Q HE +(θ −1)C H E ∥2, a
+v v v v v v v v v v v F
+whereL(cid:98)v =C v H v E v ,P(cid:98)v =C v Q v HE v . constant about β v . With Cauchy inequality, we can obtain
+Remark 6. The objective in (23) is a quadratic func- theoptimalsolutionofβ v is q 1 v / (cid:80)V v=1 q 1 v .
+tion about θ , and consequently, without considering con-
+v
+Remark 7. Constructing q needs O(d nn +
+straints,theoptimalsolutionis v v v
+d m2 + d mn) computing overhead, which is
+(cid:18)(cid:16) (cid:17)(cid:16) (cid:17)⊤ (cid:19) cl v ose to O(n v 2). Noticing that each column of E
+Tr L(cid:98)v −C
+v
+Q
+v
+HE
+v
+L(cid:98)v −D
+v
+E
+v
+v
+consists of a single 1 and all other entries are
+. (24)
+(cid:18)(cid:16) (cid:17)(cid:16) (cid:17)⊤ (cid:19) 0, we can derive that ∥D E ∥2 is equivalent to
+Tr L(cid:98)v −C
+v
+Q
+v
+HE
+v
+L(cid:98)v −C
+v
+Q
+v
+HE
+v (cid:13) (cid:13)D v E v E⊤ v (cid:13) (cid:13) 2 F . Further, we ha
+v
+ve
+v
+tha
+F
+t q v is equivalent to
+With Remark 6, building C v H v E v −C v Q v HE v and (cid:13) (cid:13)D v E v E⊤ v −θ v C v Q v HE v E⊤ v +(θ v −1)C v H v E v E⊤ v (cid:13) (cid:13) 2 F
+C H E −D E takesO(d m2+d mn+d nn )and
+v v v v v v v v v
+O(d mn+d nn )computingoverhead,respectively. Ev- On the basis of Remark 7, in conjunction with
+v v v
+the strategies handling D , H, H with E E⊤, we
+idently, it is close to a quadratic cost with respect to the v v v v
+samplesizen. can derive that q v can be equivalently expressed as
+(cid:13) (cid:13)2
+Todecreaseit,wecanequivalentlyconvertthenumera- (cid:13)
+(cid:13)
+D
+v
+⊙B
+v
+−θ
+v
+C
+v
+Q
+v
+(H⊙G
+v
+)+F(cid:98)v (cid:13)
+(cid:13)
+, where F(cid:98)v =
+toranddenominatorof(24),respectively,to F
+(θ −1)C (H ⊙G ). Therefore,wehave
+v v v v
+Tr (cid:16)(cid:0) H ⊙G −C⊤(D ⊙B ) (cid:1) (H −Q H)⊤ (cid:17)
+v v v v v v v 1
+and β =
+∥Dv⊙Bv−θvCvQv(H⊙Gv)+F(cid:98)v ∥2
+F . (28)
+v (cid:80)V 1
+(cid:16) (cid:17)
+Tr (H
+v
+⊙G
+v
+−Q
+v
+(H⊙G
+v
+))(H
+v
+−Q
+v
+H)⊤ . v=1 ∥Dv⊙Bv−θvCvQv(H⊙Gv)+F(cid:98)v ∥2
+F
+(25)
+(cid:13) (cid:13)2
+Building (cid:0) H v ⊙G v −C⊤ v (D v ⊙B v ) (cid:1) (H v −Q v H)⊤ Constructing(cid:13) (cid:13) D v ⊙B v −θ v C v Q v (H⊙G v )+F(cid:98)v (cid:13) (cid:13)
+F
+and (H v ⊙G v −Q v (H⊙G v ))(H v −Q v H)⊤ takes requiresO(d v m2+d v mn)computingoverhead. Besides,
+O(md v n + m2n) and O(m2n) computing overhead the data dimension d v is irrelevant to n, and m is largely
+respectively, both of which are linear to the sample size. smaller than n. As a result, updating β takes O(dmn)
+v
+DenoteK(cid:98)v =H v ⊙G v andE(cid:98)v =H v −Q v H. Combined overheadtotallywheredisequalto (cid:80)V v=1 d v . Thatis,the
+withtheconstraintconditionsonθ v ,thus,wehave computationalcomplexityofoptimizingβ v isO(n).
+ (cid:16)(cid:16) (cid:17) (cid:17)  Algorithm1 outlinesthecompleteworkflowofPJFTH.
+Tr K(cid:98)v −C⊤
+v
+(D
+v
+⊙B
+v
+) E(cid:98)⊤
+v
+θ
+v
+=clip
+(cid:16)(cid:16) (cid:17) (cid:17)
+,0,1.
+Remark 8. The overall computational complexity of our
+Tr K(cid:98)v −Q
+v
+(H⊙G
+v
+) E(cid:98)⊤
+v PJFTHisdominatedbytheupdatesofC ,Q ,H,H ,θ
+v v v v
+(26)
+andβ ,andaccordinglyislinearaboutthesamplesizen.
+▲ With fixed C , Q , H, H and θ , the problem (5) v
+v v v v
+regardingthevariableβ becomes Remark9. TheoverallspacecomplexityofPJFTHisalso
+v
+linearsinceduringupdatingeachvariable,itonlyinvolves
+V
+min (cid:88) β2q . (27) linearstorageoverhead.
+v v
+β≥0,β⊤1=1
+v=1
+3599
+========== PAGE 7 ==========
+Table1.ClusteringResultsComparison.Thebestresultsarehighlightedinblack.
+Dataset WASHING ORLR
+MissingRatio 30% 60% 80% 30% 60% 80%
+Method NH ACC PUR FSC ACC PUR FSC ACC PUR FSC ACC PUR FSC ACC PUR FSC ACC PUR FSC
+HCMSC 3 40.87 50.83 39.24 30.43 49.13 29.25 30.00 46.96 28.54 30.39 33.25 10.13 24.55 26.33 7.64 20.21 21.45 5.09
+LSIVC 2 47.39 48.26 48.47 45.82 48.01 48.53 45.27 47.89 47.83 13.52 12.25 14.85 13.05 12.13 14.17 13.11 12.02 13.93
+LRIVC 2 36.87 50.43 34.77 26.78 47.72 26.36 29.28 48.57 27.40 39.80 42.51 24.44 35.83 38.31 18.98 35.18 37.60 18.58
+AGIMC 2 44.35 47.39 46.67 42.61 46.52 45.39 41.30 46.52 44.18 42.25 44.50 10.91 27.25 30.00 5.66 30.50 33.75 6.58
+IVCBG 1 49.45 43.11 32.10 45.64 40.01 24.08 43.66 38.36 22.66 51.79 55.03 43.32 43.70 46.70 34.67 32.56 34.65 28.21
+PIMVC 2 42.11 46.52 44.56 43.04 48.22 44.87 43.89 47.72 45.70 36.66 40.44 18.82 30.58 33.83 13.91 29.51 32.46 13.36
+GRIMC 3 27.24 46.65 25.55 28.93 47.07 26.36 25.37 46.52 24.84 16.43 17.31 2.36 29.63 31.65 12.75 22.21 23.58 6.37
+UIMC 0 27.39 46.52 24.45 28.26 46.01 25.16 25.65 46.25 24.64 18.50 19.25 3.28 18.00 19.00 3.30 16.00 16.75 2.22
+OSIMC 1 53.48 61.61 44.83 48.26 57.30 40.09 48.70 55.43 40.16 50.75 55.25 34.95 40.50 43.75 23.11 32.25 35.00 15.68
+USETL 2 43.24 47.33 44.54 45.59 47.96 46.82 46.24 48.41 47.03 31.83 37.84 7.98 31.74 36.29 6.59 28.49 32.49 5.63
+LBIVC 1 32.17 46.52 29.95 31.30 47.39 29.41 41.74 48.70 36.30 33.50 36.25 16.81 31.00 32.75 13.85 35.00 36.50 17.34
+HCLGL 1 47.83 51.30 47.20 47.14 51.47 47.11 46.92 50.67 46.53 42.54 46.66 10.64 30.53 35.54 7.16 29.91 34.18 6.62
+Ours 0 53.91 59.52 49.81 52.91 57.93 49.31 50.13 54.13 48.44 57.13 60.31 42.47 52.31 55.36 35.84 44.51 47.69 28.33
+NUSCENE NUJECTEN
+HCMSC 3 9.36 31.38 6.42 9.48 31.74 6.53 9.21 31.20 6.36 21.56 29.31 16.06 22.40 29.70 15.70 20.79 28.82 15.30
+LSIVC 2 11.28 33.90 7.30 11.43 33.16 7.21 10.33 32.61 6.81 25.08 31.23 19.48 22.40 30.21 19.32 22.37 30.14 18.40
+LRIVC 2 11.20 34.16 6.90 9.80 32.68 6.50 9.44 32.36 6.40 25.03 32.17 19.26 23.83 31.03 19.63 22.22 30.37 18.64
+AGIMC 2 12.24 31.43 9.28 12.55 31.53 10.12 12.72 31.74 10.09 22.13 30.02 15.57 20.98 28.32 14.42 19.42 29.42 15.43
+IVCBG 1 6.53 3.98 9.77 6.40 3.91 9.50 6.35 3.87 9.13 22.59 31.96 16.36 22.05 30.00 15.79 21.04 30.53 15.63
+PIMVC 2 10.71 34.02 6.88 10.65 33.02 6.80 10.24 33.41 6.72 24.29 31.07 18.13 23.98 30.92 18.20 23.48 30.88 17.75
+GRIMC 3 11.24 33.32 7.13 11.55 32.87 7.47 10.61 32.62 7.19 25.03 32.23 18.51 22.47 30.87 17.28 22.66 30.03 17.39
+UIMC 0 7.13 30.13 5.89 6.92 31.47 5.73 7.02 30.05 5.93 18.39 24.13 18.01 17.87 24.35 17.43 18.24 23.81 17.12
+OSIMC 1 10.82 32.77 7.64 9.16 31.09 6.41 8.35 30.28 6.09 21.88 31.34 16.83 20.27 30.14 15.18 18.91 30.00 15.00
+USETL 2 11.57 29.48 11.59 12.49 29.50 11.02 10.58 29.78 10.61 18.12 25.56 16.30 18.93 25.37 18.76 20.09 25.46 20.25
+LBIVC 1 9.74 30.55 6.79 9.26 30.84 6.78 9.30 30.89 6.54 18.59 29.00 15.10 18.11 29.15 15.22 18.56 29.10 14.60
+HCLGL 1 12.02 33.58 7.53 11.29 32.94 7.47 11.59 32.20 7.32 21.93 30.68 17.14 20.42 30.19 16.66 19.74 29.57 16.98
+Ours 0 14.02 30.12 11.66 13.87 30.00 11.55 13.73 29.82 11.63 25.16 27.82 23.71 24.33 26.23 23.66 23.74 26.52 22.86
+NUSWDBJ YOUBESEL
+HCMSC 3 - - - - - - - - - - - - - - - - - -
+LSIVC 2 - - - - - - - - - - - - - - - - - -
+LRIVC 2 - - - - - - - - - - - - - - - - - -
+AGIMC 2 - - - - - - - - - - - - - - - - - -
+IVCBG 1 12.69 18.90 7.78 11.73 18.14 7.30 11.78 21.10 7.23 16.89 26.85 8.23 14.90 25.39 8.13 13.74 25.79 8.20
+PIMVC 2 - - - 13.80 23.11 9.30 12.79 22.94 8.73 - - - - - - - - -
+GRIMC 3 - - - - - - - - - - - - - - - - - -
+UIMC 0 - - - - - - - - - - - - - - - - - -
+OSIMC 1 8.20 14.97 5.83 8.36 15.36 5.48 7.90 15.72 5.20 10.38 26.62 7.35 13.34 26.43 10.59 15.24 26.12 12.37
+USETL 2 - - - - - - - - - - - - - - - - - -
+LBIVC 1 8.91 18.53 6.63 8.59 18.17 6.38 8.76 17.97 6.07 - - - - - - - - -
+HCLGL 1 - - - - - - - - - - - - - - - - - -
+Ours 0 14.36 19.36 10.28 12.53 16.84 9.85 13.04 17.79 9.88 18.16 26.83 13.78 18.67 26.68 14.53 17.38 26.63 13.48
+4.ExperimentsandAnalysis Table2.DetailsofDatasets
+4.1.ComparisonMethodsandBenchmarkDatasets
+Dataset Samples Views Dimensions Clusters
+Toevaluatetheclusteringperformance,sixdatasetsareused WASHING 230 4 230,230,1703,230 5
+ORLR 400 2 288,1024 40
+inexperiments. TheirdetailsarelistedinTable2. Thefol-
+NUSCENE 4095 5 128,73,225,64,144 33
+lowing twelve algorithms serve as comparison algorithms: NUJECTEN 6251 5 129,145,74,65,226 10
+HCMSC [16], LSIVC [22], LRIVC [3], AGIMC [33], NUSWDBJ 30000 5 65,145,226,129,74 31
+YOUBESEL 101499 5 64,647,838,64,512 31
+IVCBG [30], PIMVC [4], GRIMC [14], UIMC [20], OS-
+IMC[51],USETL[1],LBIVC[32],andHCLGL[31]. We
+organizeexperimentsundermultiplemissingratios,includ-
+theproposedPJFTHiseffectiveinaddressingIMVCtasks.
+ing30%,60%,80%. Theclusteringresultsarepresentedin
+2.AgainstLSIVC,AGIMC,GRIMCthatsolveIMVCtasks
+Table1whereNHmeansthenumberofhyper-parameters.
+bysubspaceorkernel,ouranchor-basedschememakesbet-
+terresults,illustratingthatouranchorstrategyisworking.
+4.2.Observations
+3. Forsuboptimalresults,apotentialreasonisthatwefirst
+SeveralobservationscanbedrawnfromTable1: formulate the spectral embedding and then perform parti-
+1. Ourmethodproducessuperiorresultsinmostcases,for tioningratherthandirectlyderivingdiscreteclusterlabels.
+example on ORLR and YOUBESEL, which suggests that Moreobservationsareinsupplementarymaterial,Section5.
+3600
+========== PAGE 8 ==========
+Figure2.RunningTime
+(a)NUSCENE (b)NUJECTEN (a)NUSCENE (b)NUJECTEN
+Figure3.MemoryOverheadComparison Figure4.LossValueEvolution
+Table3.AblationStudy
+state,whichillustratestheconvergencepropertyofPJFTH.
+WASHING ORLR NUSCENE
+Ablation
+5.Limitations
+ACC PUR FSC ACC PUR FSC ACC PUR FSC
+OVAL 50.35 54.80 48.56 51.45 54.55 35.02 13.51 29.41 10.99
+OTH 50.43 54.59 48.54 51.59 53.94 35.27 13.12 29.23 11.01 Theorthogonalconstrainthelpsimprovethediscriminabil-
+Ours 52.91 57.93 49.31 52.31 55.36 35.84 13.87 30.00 11.55 ity of the learned anchors, while it may cause anchors to
+NUJECTEN NUSWDBJ YOUBESEL deviate from the space characteristics of the original data.
+OVAL 23.22 25.32 22.43 11.60 16.28 9.15 17.96 26.12 14.37
+Constructing the anchors that have similar distributions to
+OTH 23.68 24.34 23.29 11.15 16.04 9.24 18.21 25.93 14.29
+Ours 24.33 26.23 23.66 12.53 16.84 9.85 18.67 26.68 14.53 originaldatawouldfurtherenhanceclusteringperformance.
+Besides,thetwo-stagepipelinethatfirstbuildsaffinityma-
+trixandthenconductsspectralpartitioningcouldexacerbate
+4.3. ResourceOverheadComparison
+clusteringvariance. Directlyformulatingclusterindicators
+TimeOverhead. Fig.2illustratesthatinmostcases,were- fromoriginaldataisapromisingwaytoboostthestability.
+quire less runtime, revealing the efficiency of our method.
+6.Conclusion
+Besides, we can execute on all these datasets, while meth-
+ods like HCMSC, LSIVC, LRIVC, etc, do not have this
+In the work, an IMVC method named PJFTH is specifi-
+ability. Accordingly,ourmethodhasawiderapplicability.
+cally designed to alleviate key challenges including view-
+Memory Overhead. Fig. 3 shows that we achieve a no-
+exclusive artifact interference, anchor order inconsistency,
+tablereductioninspacestorageagainstseveralcompetitors,
+regularization hyper-parameter reliance. It introduces a
+whichmainlybenefitsfromtheusedbipartitegraphscheme.
+Janus-facedaffinitylearningmechanismthatexplicitlysep-
+arates and suppresses the artifact interference, and em-
+4.4.AblationStudy
+ploys a permutation transformation with unary encoding
+The ablation results are reported in Table 3 where OVAL constraints to harmonize anchor topology and meanwhile
+andOTHdenotenotinvolvingview-exclusiveartifactlearn- maintain the originally learned anchor values. The entire
+ing (VAL) and topology harmonization (TH), respectively. pipelineoperateswithoutanyhyper-parameters, offeringa
+Asseen,afterVALandTH,theperformanceisimproved. practicalplug-and-playfunctionality.Moreover,allcompo-
+nents are jointly optimized under a unified objective func-
+4.5.Convergence
+tion,andthelinearcomplexityensureshighscalabilityand
+Fig.4displaysthatwithincreasingiterations,theobjective usability. Experimentalevaluationsfrommultipleperspec-
+valuegraduallydeclinesandeventuallyapproachesastable tivesshowtheeffectivenessandcompetitivenessofPJFTH.
+3601
+========== PAGE 9 ==========
+Acknowledgments [13] XingfengLi,QuansenSun,ZhenwenRen,andYinghuiSun.
+Dynamicincompletemulti-viewimputingandclustering. In
+This work was supported by the National Natural Science
+Proceedings of the 30th ACM International Conference on
+FoundationofChina(No.62325604,62276271,62406329, Multimedia,pages3412–3420,2022.
+and62476280). [14] Xiang-LongLi,Man-ShengChen,Chang-DongWang,and
+Jian-Huang Lai. Refining graph structure for incomplete
+References multi-view clustering. IEEE Transactions on Neural Net-
+worksandLearningSystems,35(2):2300–2313,2024.
+[1] JieChen,YingkeChen,ZhuWang,HaixianZhang,andXi
+[15] YanLietal. Averticalfederatedmultiviewfuzzyclustering
+Peng. Spectralembeddingfusionforincompletemultiview
+method for incomplete data. IEEE Transactions on Fuzzy
+clustering. IEEE Transactions on Image Processing, 33:
+Systems,33(5):1510–1524,2025.
+4116–4130,2024.
+[16] ZhenglaiLietal. High-ordercorrelationpreservedincom-
+[2] ZhaoliangChen,LeleFu,JieYao,WenzhongGuo,Claudia
+pletemulti-viewsubspaceclustering. IEEETransactionson
+Plant,andShipingWang.Learnablegraphconvolutionalnet-
+ImageProcessing,31:2067–2080,2022.
+workandfeaturefusionformulti-viewlearning.Information
+[17] KeLiangetal. Fromconcretetoabstract: Multi-viewclus-
+Fusion,95:109–119,2023.
+teringonrelationalknowledge. IEEETransactionsonPat-
+[3] Jinrong Cui, Yulu Fu, Cheng Huang, and Jie Wen. Low-
+ternAnalysisandMachineIntelligence,47(10):9043–9060,
+rankgraphcompletion-basedincompletemultiviewcluster-
+2025.
+ing. IEEETransactionsonNeuralNetworksandLearning
+[18] Weixuan Liang et al. Consistency of multiple kernel clus-
+Systems,35(6):8064–8074,2024.
+tering. In International Conference on Machine Learning,
+[4] ShijieDeng, JieWen, ChengliangLiu, KeYan, GehuiXu, pages20650–20676.PMLR,2023.
+andYongXu. Projectiveincompletemulti-viewclustering.
+[19] Weixuan Liang et al. On the consistency and large-scale
+IEEE Transactions on Neural Networks and Learning Sys-
+extensionofmultiplekernelclustering. IEEETransactions
+tems,2023.
+onPatternAnalysisandMachineIntelligence,46(10):6935–
+[5] ZhibinDongetal. Cross-viewgraphmatchingforunsuper- 6947,2024.
+visedlearningwithunalignedmulti-viewclustering. IEEE [20] Jia-QiLin,Xiang-LongLi,Man-ShengChen,Chang-Dong
+Transactions on Knowledge and Data Engineering, 38(4): Wang,andHaizhangZhang. Incompletedatameetsuncou-
+2221–2233,2026. pledcase:Achallengingtaskofmultiviewclustering. IEEE
+[6] Sichao Fu, Songren Peng, Bin Zou, Xiao-Yuan Jing, Wei TransactionsonNeuralNetworksandLearningSystems,35
+Yu,QinmuPeng,andXingeYou. Unsupervisedmultimodal (6):8097–8110,2024.
+graphcompletionnetworkswithmulti-levelcontrastiveness [21] YijieLin,MouxingYang,PengHu,JianchengLv,HaoChen,
+formodality-missingconversationunderstanding. Informa- andXiPeng.Learningwithpartialandnoisycorrespondence
+tionFusion,page104197,2026. ingraphmatching. IEEETransactionsonPatternAnalysis
+[7] Zhibin Gu, Zhendong Li, and Songhe Feng. Edison: En- andMachineIntelligence,2026.
+hanceddictionary-inducedtensorizedincompletemulti-view [22] Chengliang Liu, ZhihaoWu, Jie Wen, YongXu, andChao
+clusteringwithgaussianerrorrankminimization. InInter- Huang. Localizedsparseincompletemulti-viewclustering.
+national Conference on Machine Learning, pages 16548– IEEETransactionsonMultimedia,25:5539–5551,2023.
+16567.PMLR,2024. [23] Jielong Lu, Zhihao Wu, Luying Zhong, Zhaoliang Chen,
+[8] Renxiang Guan et al. Structure-adaptive multi-view graph HongZhao,andShipingWang. Generativeessentialgraph
+clustering for remote sensing data. In Proceedings of the convolutionalnetworkformulti-viewsemi-supervisedclas-
+AAAI Conference on Artificial Intelligence, pages 16933– sification.IEEETransactionsonMultimedia,26:7987–7999,
+16941,2025. 2024.
+[9] RenxiangGuanetal. Samplingenhancedcontrastivemulti- [24] Huimin Ma et al. Symmetric multi-view subspace cluster-
+view remote sensing data clustering with long-short range ingwithautomaticneighbordiscovery. IEEETransactions
+informationmining. IEEETransactionsonKnowledgeand onCircuitsandSystemsforVideoTechnology,34(9):8766–
+DataEngineering,pages1–15,2025. 8778,2024.
+[10] Wenjue He, Zheng Zhang, Yongyong Chen, and Jie Wen. [25] Huimin Ma et al. Automatic and aligned anchor learning
+Structured anchor-inferred graph learning for universal in- strategy for multi-view clustering. In Proceedings of the
+complete multi-view clustering. World Wide Web, 26(1): 32nd ACM International Conference on Multimedia, pages
+375–399,2023. 5045–5054,2024.
+[11] JiaqiJinetal. Deepincompletemulti-viewclusteringwith [26] Yalan Qin, Chuan Qin, Xinpeng Zhang, Donglian Qi, and
+distributiondual-consistencyrecoveryguidance.InProceed- GuoruiFeng.Nim-nets:Noise-awareincompletemulti-view
+ings of the IEEE/CVF International Conference on Com- learningnetworks.IEEETransactionsonImageProcessing,
+puterVision,pages1016–1026,2025. 32:175–189,2023.
+[12] HaobinLi,YijieLin,PengHu,MouxingYang,andXiPeng. [27] YalanQin,GuoruiFeng,andXinpengZhang. Scalableone-
+Community-aware multi-view representation learning with pass incomplete multi-view clustering by aligning anchors.
+incompleteinformation.IEEETransactionsonPatternAnal- InProceedingsoftheAAAIConferenceonArtificialIntelli-
+ysisandMachineIntelligence,2025. gence,pages20042–20050,2025.
+3602
+========== PAGE 10 ==========
+[28] TianjiaoWanetal. Dynamicconfidencevarianceforgener- data. In Proceedings of the AAAI Conference on Artificial
+alizedcoresetinactivelearning. IEEETransactionsonCir- Intelligence,pages16558–16567,2024.
+cuits and Systems for Video Technology, 36(3):3231–3245, [43] Shengju Yu, Siwei Wang, Yi Wen, Ziming Wang, Zhigang
+2026. Luo, En Zhu, and Xinwang Liu. How to construct corre-
+[29] QianqianWangetal. icmsc: Incompletecross-modalsub- spondinganchorsforincompletemultiviewclustering.IEEE
+spaceclustering. IEEETransactionsonImageProcessing, TransactionsonCircuitsandSystemsforVideoTechnology,
+30:305–317,2021. 34(4):2845–2860,2024.
+[30] Siwei Wang et al. Highly-efficient incomplete large-scale [44] Shengju Yu, Siwei Wang, Pei Zhang, Miao Wang, Ziming
+multi-viewclusteringwithconsensusbipartitegraph.InPro- Wang, Zhe Liu, Liming Fang, En Zhu, and Xinwang Liu.
+ceedingsoftheIEEE/CVFConferenceonComputerVision Dvsai:Diverseview-sharedanchorsbasedincompletemulti-
+andPatternRecognition,pages9776–9785,2022. viewclustering. InProceedingsoftheAAAIConferenceon
+[31] Jie Wen, Chengliang Liu, Gehui Xu, Zhihao Wu, Chao ArtificialIntelligence,pages16568–16577,2024.
+Huang, Lunke Fei, and Yong Xu. Highly confident lo- [45] ShengjuYu,SuyuanLiu,SiweiWang,ChangTang,Zhigang
+calstructurebasedconsensusgraphlearningforincomplete Luo,XinwangLiu,andEnZhu.Sparselow-rankmulti-view
+multi-viewclustering.InProceedingsoftheIEEE/CVFCon- subspaceclusteringwithconsensusanchorsandunifiedbi-
+ferenceonComputerVisionandPatternRecognition,pages partite graph. IEEE Transactions on Neural Networks and
+15712–15721,2023. LearningSystems,36(1):1438–1452,2025.
+[46] Honglin Yuan et al. Robust prototype completion for in-
+[32] Jie Wen, Gehui Xu, Chengliang Liu, Lunke Fei, Chao
+complete multi-view clustering. In Proceedings of the
+Huang, Wei Wang, and Yong Xu. Localized and balanced
+efficient incomplete multi-view clustering. In Proceedings 32nd ACM International Conference on Multimedia, pages
+of the 31st ACM International Conference on Multimedia, 10402–10411,2024.
+pages2927–2935,2023. [47] HonglinYuanetal. Prototypematchinglearningforincom-
+plete multi-view clustering. IEEE Transactions on Image
+[33] JieWenetal. Adaptivegraphcompletionbasedincomplete
+Processing,2025.
+multi-view clustering. IEEE Transactions on Multimedia,
+[48] Guang-Yu Zhang, Dong Huang, and Chang-Dong Wang.
+23:2493–2504,2021.
+Tensorized incomplete multi-view kernel subspace cluster-
+[34] Jie Wen et al. Graph regularized and feature aware ma-
+ing. NeuralNetworks,179:106529,2024.
+trix factorization for robust incomplete multi-view cluster-
+[49] Junpu Zhang et al. Learning the anchors with similar dis-
+ing. IEEE Transactions on Circuits and Systems for Video
+tributionstooriginaldataformulti-viewclustering. InPro-
+Technology,34(5):3728–3741,2024.
+ceedingsofthe33rdACMInternationalConferenceonMul-
+[35] WaiKeungWongetal. Neighborgroupstructurepreserving
+timedia,pages857–866,2025.
+based consensus graph learning for incomplete multi-view
+[50] YuanyangZhang,YijieLin,WeiqingYan,LiYao,Xinhang
+clustering. InformationFusion,100:101917,2023.
+Wan,GuangyuanLi,ChaoZhang,GuanzhouKe,andJieXu.
+[36] Zhihao Wu, Xincan Lin, Zhenghong Lin, Zhaoliang Chen,
+Incomplete multi-view clustering via diffusion contrastive
+Yang Bai, and Shiping Wang. Interpretable graph convo-
+generation. InProceedingsoftheAAAIConferenceonArti-
+lutional network for multi-view semi-supervised learning.
+ficialIntelligence,pages22650–22658,2025.
+IEEETransactionsonMultimedia,25:8593–8606,2023.
+[51] YiZhangetal. One-stageincompletemulti-viewclustering
+[37] Wei Xia et al. Tensor completion-based incomplete multi-
+vialatefusion.InProceedingsofthe29thACMInternational
+viewclustering. IEEETransactionsonCybernetics,52(12):
+ConferenceonMultimedia,pages2717–2725,2021.
+13635–13644,2022.
+[52] Yi Zhang et al. Regularized instance weighting multiview
+[38] Jie Xu et al. Deep incomplete multi-view clustering via
+clusteringvialatefusionalignment. IEEETransactionson
+mining cluster complementarity. In Proceedings of the
+Neural Networks and Learning Systems, 36(5):8926–8938,
+AAAI Conference on Artificial Intelligence, pages 8761–
+2024.
+8769,2022.
+[53] YiZhangetal.Dleft-mkc:Dynamiclatefusionmultipleker-
+[39] Jie Xu et al. Adaptive feature projection with distribution nel clustering with robust tensor learning via min-max op-
+alignmentfordeepincompletemulti-viewclustering. IEEE timization. In The Thirteenth International Conference on
+TransactionsonImageProcessing,32:1354–1366,2023. LearningRepresentations,2025.
+[40] MouxingYangetal. Robustmulti-viewclusteringwithin- [54] TaichunZhou,ZhibinDong,SiweiWang,KeLiang,Miao-
+completeinformation. IEEETransactionsonPatternAnaly- miao Li, Xinwang Liu, En Zhu, and Xiangjun Dong.
+sisandMachineIntelligence,45(1):1055–1069,2023. Dpfmvc: Dynamic progressive fusion for multi-view clus-
+[41] ShengjuYu,ZhibinDong,SiweiWang,XinhangWan,Yue tering. InProceedingsofthe33rdACMInternationalCon-
+Liu,WeixuanLiang,PeiZhang,WenxuanTu,andXinwang ferenceonMultimedia,pages1102–1111,2025.
+Liu.Towardsresource-friendly,extensibleandstableincom- [55] Taichun Zhou, Siwei Wang, Zhibin Dong, Jiaqi Jin, Ke
+pletemulti-viewclustering. InInternationalConferenceon Liang,BailiXiao,MiaomiaoLi,XinwangLiu,andEnZhu.
+MachineLearning,pages57415–57440.PMLR,2024. Hierarchicalcross-viewalignmentformulti-viewclustering
+[42] Shengju Yu, Siwei Wang, Zhibin Dong, Wenxuan Tu, viadecoupledinformationdistillation.InProceedingsofthe
+SuyuanLiu,ZhaoLv,PanLi,MiaoWang,andEnZhu. A AAAI Conference on Artificial Intelligence, pages 29000–
+non-parametric graph clustering framework for multi-view 29008,2026.
+3603

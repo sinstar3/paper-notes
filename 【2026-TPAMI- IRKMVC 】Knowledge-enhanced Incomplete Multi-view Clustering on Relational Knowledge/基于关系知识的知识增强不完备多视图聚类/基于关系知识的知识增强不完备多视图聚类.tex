@@ -1,0 +1,566 @@
+% !TEX program = xelatex
+\documentclass[UTF8,twocolumn]{ctexart}
+\usepackage[a4paper,margin=2.0cm]{geometry}
+\usepackage{amsmath,amssymb,amsfonts,amsthm,mathtools}
+\usepackage{graphicx}
+\usepackage{adjustbox}
+\usepackage{booktabs,array,multirow,tabularx}
+\usepackage{algorithm}
+\usepackage{algorithmicx}
+\usepackage{algpseudocode}
+\usepackage[normalem]{ulem}
+\usepackage{float}
+\usepackage{rotating}
+\usepackage[hidelinks]{hyperref}
+\setlength\emergencystretch{3em}
+
+\graphicspath{{images/}}
+
+\newtheorem{definition}{定义}
+\newtheorem{theorem}{定理}
+\newtheorem{proposition}{命题}
+\newtheorem{corollary}{推论}
+\newtheorem{lemma}{引理}
+\newtheorem{assumption}{假设}
+\theoremstyle{remark}
+\newtheorem*{remark}{注}
+
+\title{基于关系知识的知识增强不完备多视图聚类}
+\author{\small Ke Liang, Mengjiao Zhang, Hao Li, Xinhang Wan\\[1mm] Weixuan Liang, Tianrui Liu, Miaomiao Li, Xinwang Liu}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+不完备多视图聚类（incomplete multi-view clustering, IMVC）近年来受到越来越多的关注。此类方法的关键在于如何对缺失信息进行高质量填补。传统的视图内（intra-view）与视图间（inter-view）填补方法依赖样本的观测特征来估计缺失值，往往会引入语义噪声和有偏估计，难以恢复真实的语义结构。此外，现有的 IMVC 方法难以应用于关系知识多视图聚类（relational-knowledge multi-view clustering）场景，因为它们无法充分利用结构化知识。本文提出一种简单而有效的、基于锚点的知识增强 IMVC 框架，其中包含两种特定的知识增强机制：一种作用于锚点，另一种作用于锚图。我们从五个方面——优越性、稳定性、敏感性、复杂度与可视化——与来自不同类别的十个模型进行了比较。据我们所知，这是面向关系知识的第一项 IMVC 工作。我们在缺失率为 $10\%$ 至 $90\%$ 的 45 个不完备多视图数据集上进行了实验，结果验证了所提出方法相较于当前先进方法的有效性与优越性。
+\end{abstract}
+
+\noindent\textbf{关键词（Index Terms）：}不完备多视图聚类；多视图聚类；关系知识；锚点学习。
+
+\section{引言}
+\label{sec:intro}
+
+在现实世界的应用中，同一个样本往往可以从多个视角进行描述，例如图像的不同特征表示、文本的不同语言版本，或社交网络中的不同关系类型。这类数据被称为多视图数据（multi-view data）。多视图聚类（multi-view clustering, MVC）\cite{R1,R2,R3,R4,R5,R6}旨在利用多个视图之间的一致性与互补信息，以获得比单视图方法更可靠的聚类结果。过去几十年间，人们提出了大量 MVC 方法，例如多视图谱聚类\cite{R7,R8,R9}、多视图子空间聚类\cite{R10,R11,R12,R13}、多视图锚点图学习\cite{R14,R15,R16,R17}，以及基于深度学习的多视图聚类\cite{R18,R19,R20,R21}。然而，这些方法大多假设所有视图对所有样本都是完备的（complete），即每个样本在每个视图下均有观测特征。
+
+在实际场景中，由于设备故障、隐私限制、数据采集中断等原因，多视图数据常常是不完备的（incomplete）：某些样本在某些视图下的特征是缺失的。这类数据被称为不完备多视图数据。直接对存在缺失的多视图数据应用完备的 MVC 方法通常会导致性能下降，甚至算法失效。因此，不完备多视图聚类（IMVC）近年来成为研究热点\cite{R22,R23,R24,R25,R26,R27,R28,R29,R30}。
+
+处理缺失信息的现有 IMVC 方法大致可分为三类。第一类采用视图内填补（intra-view imputation），利用同一视图中其他样本的观测信息估计缺失值。第二类采用视图间填补（inter-view imputation），利用其他视图中对应样本的信息恢复缺失特征。第三类方法则绕过显式填补，直接在观测到的特征或相似度上学习聚类结构。尽管这些方法取得了不错的进展，但它们普遍存在一个共性：严重依赖样本的观测特征来估计缺失值。由于观测特征本身可能受到噪声污染或存在偏差，基于其估计出的缺失值往往携带语义噪声（semantic noise），导致有偏估计（biased estimate），难以恢复样本真实语义。
+
+另一方面，结构化知识（structured knowledge），尤其是知识图谱（knowledge graph, KG）所蕴含的关系知识，近年来被证明能够有效提升聚类性能\cite{R31,R32,R33,R34,R35,R36}。利用知识图谱嵌入（knowledge graph embedding, KGE）技术，可以学习到关系三元组中所蕴含的全局结构信息。然而，现有的 IMVC 方法很少考虑关系知识，因为它们缺乏将结构化知识融入不完备多视图聚类框架的有效机制。这引出了本文的核心研究问题：
+
+\begin{center}
+\textbf{如何有效利用关系知识来提升不完备多视图聚类的性能？}
+\end{center}
+
+为回答这一问题，本文提出一种基于锚点的知识增强 IMVC 框架。锚点（anchor）方法\cite{R37,R38,R39,R40}通过选取少量代表性锚点来近似样本与锚点之间的关系，从而显著降低计算复杂度，近年来被广泛应用于大规模聚类\cite{R41,R42,R43,R44,R45,R46,R47,R48,R49,R50}。本文的核心思想是：利用关系知识分别从锚点与锚图两个层面增强不完备多视图聚类。具体而言，本文设计了两种知识增强机制：其一作用于锚点生成阶段，利用知识图谱诱导的结构化特征对视图特定的锚点进行增强；其二作用于锚图生成阶段，利用知识图谱诱导的锚图对各视图锚图进行一致性对齐。
+
+本文的主要贡献可概括为以下四点：
+\begin{enumerate}
+  \item 据我们所知，本文是第一项面向关系知识的不完备多视图聚类工作。我们提出了一个基于锚点的知识增强 IMVC 框架，能通过关系知识同时增强锚点与锚图的学习。
+  \item 我们在锚点生成阶段提出知识精炼（knowledge refinement）策略与知识引导的锚点增强（knowledge-guided anchor enhancement）机制，利用结构完备的关系知识改善视图特定锚点的代表性。
+  \item 我们在锚图生成阶段提出知识引导的锚图增强（knowledge-guided anchor-graph enhancement）机制，通过一致性对齐正则项强制各视图锚图与关系知识锚图之间保持语义一致。
+  \item 我们在 45 个缺失率从 $10\%$ 到 $90\%$ 的不完备多视图数据集上进行了广泛实验。与十个对比方法在五个方面的系统比较验证了所提方法的优越性与稳定性。
+\end{enumerate}
+
+本文其余部分组织如下：第 2 节回顾多视图聚类与不完备多视图聚类的相关工作；第 3 节详细介绍所提出的方法；第 4 节报告实验结果与分析；第 5 节总结全文。
+
+\section{相关工作}
+\label{sec:related}
+
+\subsection{多视图聚类}
+\label{sec:mvc}
+
+多视图聚类旨在联合利用多个视图的信息进行聚类。根据技术路线，现有的 MVC 方法大致可分为以下几类。基于谱聚类的方法\cite{R7,R8,R9}为每个视图构建相似度图，再对多视图图进行融合或联合谱分解。基于子空间聚类的方法\cite{R10,R11,R12,R13}假设同一类别的样本位于同一个低维子空间中，通过稀疏或低秩表示来刻画样本间的关系。基于锚点的方法\cite{R14,R15,R16,R17}通过少量锚点构建二分图（bipartite graph）来近似样本间相似度，在大规模数据上具有良好的可扩展性。此外，基于深度学习的 MVC 方法\cite{R18,R19,R20,R21}利用神经网络学习视图不变的深层表示。尽管这些方法在完备数据上取得了良好效果，但它们大多假设所有视图对所有样本均可用，因此不适用于不完备多视图数据。
+
+\subsection{不完备多视图聚类}
+\label{sec:imvc}
+
+为处理视图缺失问题，研究者提出了多种 IMVC 方法。基于填补的方法通过视图内或视图间的信息估计缺失特征。例如，Doubly Aligned Incomplete Multi-view Clustering（DAIMC）\cite{R84}通过矩阵分解同时学习完备的表示与对齐的指示器。基于共同表示（common representation）的方法不显式填补缺失值，而是直接在可用数据上学习共享的聚类结构。近年来，基于锚点的 IMVC 方法\cite{R25,R89}因其高效性受到关注：例如 FIMVC-VIA\cite{R25}通过变分推断处理不完备多视图数据，DVSAI\cite{R89}通过深度视图特定的对抗式填补来恢复缺失视图。然而，上述方法均依赖观测特征来推断缺失信息，无法利用知识图谱等结构化知识。与之不同，本文首次将关系知识引入 IMVC，通过知识增强的锚点与锚图学习来改善聚类性能。
+
+\section{方法}
+\label{sec:method}
+
+\subsection{问题定义}
+\label{sec:problem}
+
+设给定 $V$ 个视图的不完备多视图数据，第 $v_i$ 个视图原始数据矩阵为 $X^{v_i}\in\mathbb{R}^{d_{v_i}\times N}$，其中 $d_{v_i}$ 为第 $v_i$ 个视图的特征维度，$N$ 为样本数。为刻画样本在各视图下的观测状态，为每个视图引入指示矩阵 $T^{v_i}\in\{0,1\}^{N\times n_p}$，其中 $n_p$ 为现有实例数。视图 $v_i$ 的观测特征矩阵为：
+\begin{equation}
+\label{eq:c1}
+\adjustbox{max width=\linewidth}{$\displaystyle
+H^{v_i} = \frac{1}{2}X^{v_i}\big(T^{v_i}\big)^{\top},
+$}
+\end{equation}
+
+\begin{table}[!htbp]
+\centering
+\caption{符号说明。}
+\label{tab:t1}
+\small
+\begin{tabularx}{\linewidth}{ll}
+\toprule
+符号 & 含义 \\
+\midrule
+$V$, $N$ & 视图集合与实例集合 \\
+$V$, $N$ & 视图数量与实例数量 \\
+$v_i\in V$ & 一般视图 \\
+$d_{v_i}$, $d_G$ & 视图 $v_i$ 与图 $G$ 中每个样本的特征维度 \\
+$G$ & 知识图谱的结构视图 \\
+$n_p$ & 现有实例的数量 \\
+$m$ & 锚点数量 \\
+$(e_u,r_t,e_v)$ & $G$ 中的关系三元组 \\
+$X^{v_i}$ & 视图 $v_i$ 的原始数据 \\
+$T^{v_i}\in\mathbb{R}^{N\times n_p}$ & 视图 $v_i$ 的二值指示矩阵 \\
+$H^{v_i}\in\mathbb{R}^{d_{v_i}\times N}$ & 视图 $v_i$ 的特征 \\
+$H_G\in\mathbb{R}^{d_G\times N}$ & 全局结构特征 \\
+$H_G'\in\mathbb{R}^{d_G\times N}$ & 精炼后的全局结构特征 \\
+$Z_G\in\mathbb{R}^{m\times N}$ & 关系知识的锚图 \\
+$Z^{v_i}\in\mathbb{R}^{m\times N}$ & 视图 $v_i$ 的锚图 \\
+$\widetilde{Z}^{v_i}\in\mathbb{R}^{m\times N}$ & 视图 $v_i$ 的增强锚图 \\
+$Z\in\mathbb{R}^{m\times N}$ & 共识锚图 \\
+$A^{v_i}\in\mathbb{R}^{d_{v_i}\times m}$ & 视图 $v_i$ 的锚点矩阵 \\
+$A_G\in\mathbb{R}^{d_G\times m}$ & 关系知识的锚点矩阵 \\
+$\widetilde{A}^{v_i}\in\mathbb{R}^{d_{v_i}\times m}$ & 视图 $v_i$ 的增强锚点矩阵 \\
+$C$ & 类别数量 \\
+$y$ & 标签向量 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+其中 $H^{v_i}\in\mathbb{R}^{d_{v_i}\times N}$。此外，给定由知识图谱 $G$ 诱导的关系知识特征矩阵 $H_G\in\mathbb{R}^{d_G\times N}$，其中 $d_G$ 为关系知识的特征维度。本文假设 $d_G=d_{v_i}$（即关系知识特征维度与各视图特征维度相同），以允许对锚点进行拼接增强。
+
+\subsection{动机与概述}
+\label{sec:overview}
+
+现有 IMVC 方法依赖观测特征进行缺失填补，容易引入语义噪声与有偏估计；同时，它们忽视了知识图谱中蕴含的丰富结构化信息。本文的核心动机是利用结构完备的关系知识来同时增强锚点与锚图的学习，从而缓解因特征缺失带来的表示偏差。
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\linewidth]{fig1.png}
+\caption{所提出知识增强不完备多视图聚类框架的整体流程。首先通过各视图数据与知识图谱分别学习视图特定锚点与关系知识锚点；在锚点层面，利用关系知识对视图特定锚点进行增强；在锚图层面，利用关系知识锚图对各视图锚图进行一致性对齐；最后将增强后的锚图自适应融合为共识锚图并用于聚类。}
+\label{fig:f1}
+\end{figure}
+
+图~\ref{fig:f1}展示了所提出框架的整体流程。该框架包含两个主要模块：（1）视图特定锚点生成模块，利用结构知识增强各视图的锚点；（2）视图一致性锚图生成模块，利用结构知识增强各视图的锚图并学习共识锚图。
+
+\subsection{总体目标函数}
+\label{sec:objective}
+
+基于上述定义，设各视图的增强锚点矩阵为 $\widetilde{A}^{v_i}\in\mathbb{R}^{d_{v_i}\times m}$，增强锚图为 $\widetilde{Z}^{v_i}\in\mathbb{R}^{m\times N}$，共识锚图为 $Z\in\mathbb{R}^{m\times N}$，其中 $m$ 为锚点数量。为自适应融合各视图的增强锚图，引入非负权重向量 $\alpha=[\alpha^{v_1},\alpha^{v_2},\ldots,\alpha^{v_V}]^{\top}\in\mathbb{R}^{V}$，满足：
+\begin{equation}
+\label{eq:c1a}
+\adjustbox{max width=\linewidth}{$\displaystyle
+\sum_{v_i=1}^{V}\big(\alpha^{v_i}\big)^2=1,\qquad \alpha^{v_i}\ge 0.
+\tag{1}
+$}
+\end{equation}
+共识锚图 $Z$ 由各视图增强锚图加权组合得到，即 $Z=\sum_{v_i=1}^{V}\big(\alpha^{v_i}\big)^2\widetilde{Z}^{v_i}$。总体优化目标定义为：
+\begin{equation}
+\label{eq:c2}
+\adjustbox{max width=\linewidth}{$\displaystyle
+\begin{aligned}
+\min_{\widetilde{A}^{v_i},\,\widetilde{Z}^{v_i},\,Z,\,\alpha}\quad
+\sum_{v_i=1}^{V}\Big(\alpha^{(v_i)}\Big)^2
+\Big(
+&\big\|H^{v_i}T^{v_i}-\widetilde{A}^{v_i}\big(Z^{v_i}\big)^{\top}\big\|_F^2 \\
+&+ \big\|\widetilde{Z}^{v_i}-Z\big\|_F^2
+\Big).
+\end{aligned}
+\tag{2}
+$}
+\end{equation}
+其中 $\widetilde{A}^{v_i}$ 为第 $v_i$ 个视图的增强锚点矩阵，$\widetilde{Z}^{v_i}$ 为第 $v_i$ 个视图的增强锚图，二者将在后续章节中详细介绍。
+
+\subsection{视图特定锚点生成}
+\label{sec:anchor}
+
+该模块旨在学习每个视图的锚点 $A^{v_i}$。除沿用以往基于锚点方法的一般步骤外，本文还利用结构知识来增强各视图生成的锚点。
+
+\subsubsection{知识精炼}
+\label{sec:refine}
+
+首先，采用视图内填补方式（即平均填补）来恢复关系知识特征 $H_G$ 中潜在的缺失值。设 $H_G\in\mathbb{R}^{d_G\times N}$ 为关系知识特征矩阵，其中每一行 $h_i^G\in\mathbb{R}^{d_G}$ 对应第 $i$ 个样本的关系知识特征。为刻画样本在知识图谱诱导视图中的观测状态，引入样本级二值指示向量 $t^G\in\{0,1\}^{1\times n}$，其中 $t_i^G=1$ 表示第 $i$ 个样本在知识图谱诱导视图中被观测到，$t_i^G=0$ 表示未被观测到。由于 $H_G=[h_1^G,h_2^G,\ldots,h_N^G]\in\mathbb{R}^{d_G\times N}$ 按列存储样本，$t^G$ 直接决定哪些样本列是可用的。基于该指示向量，对不完备的关系表示 $H_G$ 进行精炼，以获得用于指导后续锚点与锚图增强的结构完备关系特征。
+
+具体而言，首先计算所有观测样本上的平均关系特征：
+\begin{equation}
+\label{eq:c3}
+\adjustbox{max width=\linewidth}{$\displaystyle
+\bar{h}^G=\frac{\sum_{i=1}^{N}t_i^G h_i^G}{\sum_{i=1}^{N}t_i^G}.
+\tag{3}
+$}
+\end{equation}
+随后，每个样本的特征被精炼为：
+\begin{equation}
+\label{eq:c4}
+\adjustbox{max width=\linewidth}{$\displaystyle
+{h_i^{G}}' = t_i^G h_i^G + \big(1 - t_i^G\big)\bar{h}^G.
+\tag{4}
+$}
+\end{equation}
+等价地，完备后的关系特征矩阵可写为：
+\begin{equation}
+\label{eq:c5}
+\adjustbox{max width=\linewidth}{$\displaystyle
+H_G' = \big(t^G \mathbf{1}_{d_G}^{\top}\big)\odot H_G + \big(\mathbf{1}_N - t^G\big)\bar{h}^G,
+\tag{5}
+$}
+\end{equation}
+该矩阵用于指导后续锚点矩阵与锚图的增强。尽管本文采用平均填补，其他轻量级知识图谱补全策略（如零填充）也可以自然地融入精炼过程。我们选择平均填补作为默认策略，是因为它无需参数、计算高效，并且能在不引入额外假设的情况下保留观测关系特征的平均分布。由于本文的重点是研究知识增强的锚点与锚图学习的有效性，而非优化知识图谱补全本身，因此我们对不同补全策略未做全面比较。更高级的知识图谱补全方法，如图传播（graph propagation）与生成式精炼（generative refinement），是未来值得研究的方向。
+
+\subsubsection{知识引导的锚点增强}
+\label{sec:anchor_enhance}
+
+上一节获得了精炼后的关系知识特征矩阵 $H_G'$。利用该精炼特征，可通过如下优化问题得到对应的锚点：
+\begin{equation}
+\label{eq:c6}
+\adjustbox{max width=\linewidth}{$\displaystyle
+\min_{W_G,\,A_G,\,Z_G}\ \big\|H_G' - A_G Z_G\big\|_F^2,
+\tag{6}
+$}
+\end{equation}
+其中 $A_G$ 与 $Z_G$ 分别表示相应的锚点与锚图。注意，与式~\eqref{eq:c2}中其他视图的优化相比，此处未使用指示矩阵，因为精炼后的特征中不存在缺失值。
+
+在获得 $A_G$ 后，我们对两类锚点特征矩阵进行拼接。第 $v_i$ 个视图的增强锚点特征矩阵定义为：
+\begin{equation}
+\label{eq:c8}
+\adjustbox{max width=\linewidth}{$\displaystyle
+\widetilde{A}^{v_i} = A^{v_i} \oplus A_G,
+\tag{8}
+$}
+\end{equation}
+其中增强锚点矩阵保持相同的维度 $\widetilde{A}^{v_i}\in\mathbb{R}^{d_{v_i}\times m}$。值得注意的是，特征维度 $d_{v_i}$ 与 $d_G$ 相同。增强锚点矩阵 $\widetilde{A}^{v_i}$ 将可靠的关系知识融入从缺失视图中学习到的初始锚点。仅从不完备视图特征中学习到的原始锚点往往缺乏代表性，难以捕捉全局结构相关性。相比之下，从结构完备的知识图谱表示中导出的锚点编码了更丰富的全局样本依赖与高阶信息。通过用知识感知的对应锚点来精炼视图特定锚点，锚点矩阵能更好地保持内在结构模式，从而为后续锚图构建提供更坚实的基础。
+
+\subsection{视图一致性锚图生成}
+\label{sec:graph}
+
+该模块旨在学习共识锚图 $Z$。除沿用一般步骤外，本文还利用结构知识来增强学习到的锚图。
+
+\subsubsection{知识引导的锚图增强}
+\label{sec:graph_enhance}
+
+在获得每个视图的增强锚点矩阵 $\widetilde{A}^{v_i}$ 后，我们继续构建相应的锚图 $Z^{v_i}$，以捕捉每个不完备多视图数据中锚点与样本之间的关系结构。然而，即使锚点特征得到了增强，由于原始视图数据中持续存在的缺失项，所得到的锚图仍可能不够充分；直接将其融合为统一锚图会导致次优的聚类性能。为解决这一问题，我们引入一致性对齐正则项，强制每个视图特定锚图与从关系知识导出的锚图之间保持语义一致性。具体目标函数如下：
+\begin{equation}
+\label{eq:c9}
+\adjustbox{max width=\linewidth}{$\displaystyle
+\min_{Z^{v_i}}\ \sum_{v_i=1}^{V}\big(\alpha^{(v_i)}\big)^2\ \big\|Z_G - Z^{v_i}\big\|_F^2.
+\tag{9}
+$}
+\end{equation}
+
+\subsubsection{共识锚图学习}
+\label{sec:consensus}
+
+在增强各视图锚图后，通过加权组合得到共识锚图 $Z=\sum_{v_i=1}^{V}\big(\alpha^{(v_i)}\big)^2\widetilde{Z}^{v_i}$。结合式~\eqref{eq:c2}与式~\eqref{eq:c9}，在交替优化框架下依次更新各变量。为求解权重 $\alpha$，将其约束（$\sum(\alpha^{v_i})^2=1$、$\alpha^{v_i}\ge0$）纳入优化，通过对每个视图的重建误差与锚图一致性误差进行加权，自适应地为质量更高的视图分配更大权重。具体求解步骤见算法~\ref{alg:a1}。
+
+\subsubsection{算法描述与复杂度分析}
+\label{sec:algorithm}
+
+算法~\ref{alg:a1}给出了所提框架的完整流程。
+
+\begin{algorithm}[!htbp]
+\caption{基于关系知识的知识增强不完备多视图聚类（IRKMVC）}
+\label{alg:a1}
+\begin{algorithmic}[1]
+\State \textbf{输入：}不完备多视图数据 $\{X^{v_i}\}_{v_i=1}^{V}$，指示矩阵 $\{T^{v_i}\}_{v_i=1}^{V}$，知识图谱 $G$，类别数 $C$，锚点数 $m$
+\State \textbf{输出：}聚类结果
+\State 通过编码器将 $X^{v_i}$ 编码为 $H^{v_i}$；
+\State 通过知识图谱嵌入将 $G$ 编码为 $H_G$；
+\State 依据式~\eqref{eq:c3}--\eqref{eq:c5} 补全 $H_G'$；
+\State 依据式~\eqref{eq:c6} 由 $H_G$ 更新 $A_G, Z_G$；
+\State 依据式~(7) 更新 $A^{v_i}, Z^{v_i}$；
+\State 依据式~\eqref{eq:c8} 得到增强锚点 $\widetilde{A}^{v_i}$；
+\State 依据式~\eqref{eq:c9} 得到增强锚图 $\widetilde{Z}^{v_i}$；
+\While{未收敛}
+  \State 依据式~\eqref{eq:c2} 更新 $\widetilde{A}^{v_i}, \widetilde{Z}^{v_i}, Z^{v_i}, Z, \alpha$；
+\EndWhile
+\State 在 $Z$ 上执行 $k$-means（或谱聚类）得到最终聚类结果。
+\end{algorithmic}
+\end{algorithm}
+
+\paragraph{收敛性分析。}所提框架采用分阶段交替优化策略：在每个阶段，固定其他变量而优化当前变量。由于每个子问题均有下界，目标函数值在迭代过程中单调不增且有下界，因此算法收敛到稳定点\cite{R81}。
+
+\paragraph{计算复杂度。}整体计算复杂度为：
+\begin{equation}
+\label{eq:c10}
+\adjustbox{max width=\linewidth}{$\displaystyle
+\mathcal{O}\Big(d_G N + d_G m N + \sum_{v_i=1}^{V}\big(d_{v_i} m N\big) + V m N\Big),
+\tag{10}
+$}
+\end{equation}
+空间复杂度为：
+\begin{equation}
+\label{eq:c11}
+\adjustbox{max width=\linewidth}{$\displaystyle
+\mathcal{O}\Big(\sum_{i} d_i N + d_G N + \sum_{v_i=1}^{V} d_{v_i} m + d_G m + V m N + m N\Big).
+\tag{11}
+$}
+\end{equation}
+其中 $d_G=d_{v_i}$。由于 $m\ll N$，该框架在大规模数据上具有良好的可扩展性。
+
+\subsection{讨论}
+\label{sec:discuss}
+
+本文所提框架与现有基于锚点的 IMVC 方法的主要区别在于：现有方法直接从观测特征中学习锚点与锚图，而本文利用结构完备的关系知识从两个层面进行增强。需要强调的是，本文采用平均填补作为默认的知识精炼策略，选择该策略是为了保持方法的简洁性与参数无关性。更复杂的知识图谱补全策略（如图传播、生成式精炼）有可能进一步提升性能，但这超出了本文的研究范围，留作未来工作。
+
+\section{实验}
+\label{sec:exp}
+
+\subsection{实验设置}
+\label{sec:settings}
+
+\subsubsection{数据集}
+\label{sec:datasets}
+
+我们在五个基准数据集上进行实验，其统计信息见表~\ref{tab:t2}。MV-Nation-I、MV-WordNet-I、MV-UMLS-I、MV-Conceptnet-I 与 MV-Nell-I 均为从大规模知识图谱（Nation、WordNet、UMLS、ConceptNet 与 NELL）中诱导出的不完备多视图数据集。每个数据集包含三个视图，特征维度分别为 768、768 与 600。不完备性通过随机丢弃 $10\%$ 到 $90\%$ 的样本-视图条目来模拟。
+
+\begin{table}[!htbp]
+\centering
+\caption{实验中使用的五个不完备多视图数据集的统计信息。}
+\label{tab:t2}
+\small
+\setlength{\tabcolsep}{3pt}
+\begin{tabularx}{\linewidth}{lcccc}
+\toprule
+数据集 & 样本数 & 视图数 & 类别数 & 特征维度 \\
+\midrule
+MV-Nation-I    & 1992  & 3 & 55  & 768/768/600 \\
+MV-WordNet-I   & 3249  & 3 & 11  & 768/768/600 \\
+MV-UMLS-I      & 6529  & 3 & 46  & 768/768/600 \\
+MV-Conceptnet-I& 10102 & 3 & 30  & 768/768/600 \\
+MV-Nell-I      & 16302 & 3 & 199 & 768/768/600 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsubsection{实现细节}
+\label{sec:impl}
+
+考虑九种缺失率设置（$10\%$ 到 $90\%$，步长 $10\%$），报告各方法在这些设置下的平均结果。所有方法均运行 $k$-means 聚类 5 次取平均。实验硬件为 Intel Core i9-10900X CPU、64GB RAM，软件环境为 MATLAB 2020b（64 位）。采用四个常用聚类指标：准确率（ACC）、归一化互信息（NMI）、F1 分数（F1）与纯度（Purity, PUR），所有指标均越大越好。
+
+\subsubsection{对比方法}
+\label{sec:baselines}
+
+我们将所提 IRKMVC 与十个先进方法进行比较，包括八个传统方法：AWP\cite{R82}、BSV\cite{R83}、MKKM-IK\cite{R61}、DAIMC\cite{R84}、UEAF\cite{R85}、EEIMVC\cite{R86}、FLSD\cite{R87}、V3H\cite{R88}，以及两个大规模 IMVC 方法：FIMVC-VIA\cite{R25} 与 DVSAI\cite{R89}。所有对比方法的参数均按照原文建议进行设置或细致调优，以公平比较。
+
+\subsection{结果与分析}
+\label{sec:results}
+
+\subsubsection{聚类性能}
+\label{sec:performance}
+
+表~\ref{tab:t3}报告了各方法在五个数据集上的平均聚类性能。可以观察到：所提 IRKMVC 在所有数据集的四个指标上均取得了最佳或极具竞争力的结果。与对比方法中的次优结果相比，IRKMVC 在 MV-ConceptNet-I、MV-Nation-I、MV-Nell-I、MV-UMLS-I 与 MV-WordNet-I 上的 ACC 分别提升了 0.0751、0.0317、0.0521、0.0456 与 0.1128；NMI 分别提升了 0.0196、0.0359、0.0105、0.0350 与 0.1431。这验证了知识增强机制在改善不完备多视图聚类性能方面的有效性。
+
+\begin{table*}[!t]
+\centering
+\caption{各方法在五个数据集上的平均聚类性能比较（ACC、NMI、F1、PUR，数值越大越好）。最优结果以粗体标出。}
+\label{tab:t3}
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabularx}{\linewidth}{llcccccccccc}
+\toprule
+数据集 & 指标 & IRKMVC & DVSAI & FIMVC-VIA & AWP & BSV & DAIMC & EEIMVC & FLSD & MKKM-IK & UEAF \\
+\midrule
+\multirow{4}{*}{MV-ConceptNet-I}
+ & ACC & \textbf{0.8443} & 0.7692 & 0.6306 & 0.1220 & 0.1154 & 0.0819 & 0.2516 & 0.1505 & 0.2719 & 0.1088 \\
+ & NMI & \textbf{0.8808} & 0.8612 & 0.7901 & 0.0762 & 0.0289 & 0.0440 & 0.2087 & 0.0391 & 0.2752 & 0.0409 \\
+ & F1  & \textbf{0.8255} & 0.7031 & 0.5785 & 0.0799 & 0.1155 & 0.0662 & 0.1612 & 0.1680 & 0.2204 & 0.1041 \\
+ & PUR & 0.9383 & \textbf{0.9424} & 0.9005 & 0.2378 & 0.1774 & 0.1932 & 0.3871 & 0.1795 & 0.4263 & 0.1861 \\
+\midrule
+\multirow{4}{*}{MV-Nation-I}
+ & ACC & \textbf{0.7445} & 0.5744 & 0.4562 & 0.4818 & 0.1210 & 0.7128 & 0.6568 & 0.5255 & 0.5532 & 0.4732 \\
+ & NMI & \textbf{0.8826} & 0.6857 & 0.6840 & 0.6689 & 0.2379 & 0.8467 & 0.7749 & 0.6849 & 0.6778 & 0.6791 \\
+ & F1  & \textbf{0.7581} & 0.5101 & 0.4359 & 0.4440 & 0.1612 & 0.7078 & 0.5672 & 0.5200 & 0.4559 & 0.4335 \\
+ & PUR & \textbf{0.8664} & 0.6536 & 0.6396 & 0.6771 & 0.1781 & 0.8285 & 0.7475 & 0.6394 & 0.6414 & 0.6477 \\
+\midrule
+\multirow{4}{*}{MV-Nell-I}
+ & ACC & \textbf{0.7128} & 0.6607 & 0.6156 & 0.6512 & 0.2493 & 0.6470 & 0.6232 & 0.6158 & 0.5607 & 0.5735 \\
+ & NMI & \textbf{0.9186} & 0.8347 & 0.8892 & 0.9075 & 0.3599 & 0.9081 & 0.8984 & 0.8673 & 0.8734 & 0.8536 \\
+ & F1  & \textbf{0.5529} & 0.4329 & 0.4169 & 0.4750 & 0.1586 & 0.4824 & 0.4209 & 0.5523 & 0.3817 & 0.4336 \\
+ & PUR & \textbf{0.9152} & 0.7917 & 0.8799 & 0.8722 & 0.3189 & 0.8986 & 0.8941 & 0.8559 & 0.8551 & 0.8374 \\
+\midrule
+\multirow{4}{*}{MV-UMLS-I}
+ & ACC & \textbf{0.7327} & 0.5585 & 0.5890 & 0.6871 & 0.2085 & 0.6089 & 0.5904 & 0.6440 & 0.5374 & 0.5550 \\
+ & NMI & \textbf{0.8817} & 0.6329 & 0.7600 & 0.8467 & 0.1968 & 0.8138 & 0.8078 & 0.8019 & 0.7106 & 0.7284 \\
+ & F1  & \textbf{0.7673} & 0.4758 & 0.4906 & 0.6934 & 0.1796 & 0.5650 & 0.5276 & 0.6120 & 0.4447 & 0.5059 \\
+ & PUR & \textbf{0.9213} & 0.6725 & 0.8219 & 0.8885 & 0.2617 & 0.8711 & 0.8724 & 0.8455 & 0.7615 & 0.7791 \\
+\midrule
+\multirow{4}{*}{MV-WordNet-I}
+ & ACC & \textbf{0.8755} & 0.7627 & 0.4875 & 0.5859 & 0.2061 & 0.5110 & 0.4748 & 0.7202 & 0.4845 & 0.5966 \\
+ & NMI & \textbf{0.9192} & 0.7761 & 0.6753 & 0.6960 & 0.2163 & 0.7017 & 0.7075 & 0.7489 & 0.6637 & 0.7425 \\
+ & F1  & \textbf{0.8851} & 0.7082 & 0.4833 & 0.5850 & 0.2092 & 0.5124 & 0.4931 & 0.7305 & 0.4915 & 0.6118 \\
+ & PUR & \textbf{0.9881} & 0.9306 & 0.9187 & 0.8453 & 0.4129 & 0.9275 & 0.9357 & 0.9320 & 0.8997 & 0.9450 \\
+\bottomrule
+\end{tabularx}
+\end{table*}
+
+\subsubsection{稳定性分析}
+\label{sec:stability}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\linewidth]{fig3.png}
+\caption{不同缺失率（$10\%$--$90\%$）下各方法在五个数据集上的 ACC 变化曲线。}
+\label{fig:f3}
+\end{figure}
+
+图~\ref{fig:f3}展示了各方法在不同缺失率下的 ACC 变化。可以观察到：当缺失率不超过 $60\%$ 时，IRKMVC 在所有数据集上均保持较强且稳定的性能；当缺失率超过 $60\%$ 时，MV-ConceptNet-I 与 MV-WordNet-I 上的性能出现下降；在 $90\%$ 缺失率下，MV-UMLS-I 上的性能也出现明显退化。这表明极高缺失率下可用信息的严重不足仍会对聚类性能构成挑战，但即便如此，IRKMVC 在绝大多数设置下仍优于对比方法。
+
+\subsubsection{消融实验}
+\label{sec:ablation}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\linewidth]{fig4.png}
+\caption{两种知识增强机制的消融实验：去除锚点增强（w.o.\ A.E.）、去除锚图增强（w.o.\ A-G.E.）、两者均去除（w.o.\ both）与完整 IRKMVC 的对比。}
+\label{fig:f4}
+\end{figure}
+
+为验证两种知识增强机制的有效性，我们进行了消融实验（图~\ref{fig:f4}），比较了完整 IRKMVC、去除锚点增强（w.o.\ A.E.）、去除锚图增强（w.o.\ A-G.E.）及两者均去除（w.o.\ both）四种变体。在四个数据集（MV-Nation-I、MV-ConceptNet-I、MV-Nell-I、MV-UMLS-I）上，完整 IRKMVC 均取得最佳性能。例如在 MV-Nation-I 上，完整 IRKMVC 的 ACC 为 0.9027，而 w.o.\ A.E. 与 w.o.\ A-G.E. 变体分别降至 0.7459 与 0.6394 附近；这证明了两种增强机制对最终性能的独立贡献。
+
+\subsubsection{运行时间分析}
+\label{sec:runtime}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\linewidth]{fig5.png}
+\caption{各方法在五个数据集上的每迭代运行时间（秒）对比。}
+\label{fig:f5}
+\end{figure}
+
+图~\ref{fig:f5}比较了各方法的每迭代运行时间。IRKMVC 在保持优越聚类性能的同时具有可接受的计算开销。例如在 MV-Nation-I 上，IRKMVC 的每迭代时间约为 1.56 秒，低于 AWP（5.05 秒）与 DAIMC（28.79 秒），与 BSV（1.37 秒）相当；在 MV-ConceptNet-I 上，IRKMVC 约为 12.35 秒，显著低于 AWP（327.18 秒）、BSV（169.33 秒）、DAIMC（284.36 秒）、EEIMVC（32.28 秒）、FLSD（849.33 秒）、MKKM-IK（302.84 秒）与 UEAF（1222.24 秒）。这得益于锚点策略带来的低复杂度。
+
+\subsubsection{填补策略分析}
+\label{sec:imputation}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\linewidth]{fig6.png}
+\caption{不同知识填补策略（平均填补与零填充）对聚类性能的影响。}
+\label{fig:f6}
+\end{figure}
+
+图~\ref{fig:f6}比较了平均填补与零填充两种知识精炼策略。结果表明，平均填补在大多数情况下优于零填充，验证了本文默认选择平均填补的合理性。
+
+\subsubsection{可视化实验}
+\label{sec:visual}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\linewidth]{fig7.png}
+\caption{IRKMVC 在 MV-ConceptNet-I 上的特征可视化（不同缺失率下的 t-SNE 结果）。}
+\label{fig:f7}
+\end{figure}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\linewidth]{fig8.png}
+\caption{对比方法在 MV-ConceptNet-I（$90\%$ 缺失率）上的特征可视化。}
+\label{fig:f8}
+\end{figure}
+
+图~\ref{fig:f7}与图~\ref{fig:f8}展示了 MV-ConceptNet-I 上的 t-SNE 可视化结果。当缺失率上升至 $90\%$ 时，IRKMVC 的 ACC 从 0.7824 下降到 0.3897，但聚类结构仍保持一定的可分性，直观说明了知识增强机制在极端缺失场景下的鲁棒性。
+
+\section{结论}
+\label{sec:conclusion}
+
+本文提出了一种基于锚点的知识增强不完备多视图聚类框架，据我们所知，这是首项面向关系知识的不完备多视图聚类工作。该框架包含两种知识增强机制：其一作用于锚点生成阶段，通过知识精炼与知识引导的锚点增强改善视图特定锚点的代表性；其二作用于锚图生成阶段，通过一致性对齐正则项增强各视图锚图并学习共识锚图。在 45 个缺失率从 $10\%$ 到 $90\%$ 的不完备多视图数据集上的广泛实验，从优越性、稳定性、敏感性、复杂度与可视化五个方面验证了所提方法相较于十个先进方法的有效性。未来工作将探索更先进的知识图谱补全策略，并将该框架扩展至更多类型的结构化知识场景。
+
+\section*{致谢}
+\begin{small}
+本文工作得到相关基金项目支持。作者感谢所有审稿人的建设性意见。
+\end{small}
+
+\bibliographystyle{plain}
+\begin{thebibliography}{99}
+\bibitem{R1} L. Zhong, J. Wu, Q. Li, H. Peng, and X. Wu, ``A comprehensive sur-vey on automatic knowledge graph construction,'' ACM Computing Surveys, vol. 56, no. 4, pp. 1--62, 2023.
+\bibitem{R2} B. Xue and L. Zou, ``Knowledge graph quality management: a comprehensive survey,'' IEEE Transactions on Knowledge and Data Engineering, vol. 35, no. 5, pp. 4969--4988, 2022.
+\bibitem{R3} K. Liang, Y. Liu, S. Zhou, W. Tu, Y. Wen, X. Yang, X. Dong, and X. Liu, ``Knowledge graph contrastive learning based on relation-symmetrical structure,'' IEEE Transactions on Knowledge and Data Engineering, vol. 36, no. 1, pp. 226--238, 2023.
+\bibitem{R4} U. Fang, M. Li, J. Li, L. Gao, T. Jia, and Y. Zhang, ``A comprehensive survey on multi-view clustering,'' IEEE Transactions on Knowledge and Data Engineering, vol. 35, no. 12, pp. 12 350--12 368, 2023.
+\bibitem{R5} Z. Zhang, L. Liu, F. Shen, H. T. Shen, and L. Shao, ``Binary multi-view clustering,'' IEEE Transactions on Pattern Analysis and Machine Intelligence, vol. 41, no. 7, pp. 1774--1782, 2018.
+\bibitem{R6} X. Liu, X. Zhu, M. Li, L. Wang, E. Zhu, T. Liu, M. Kloft, D. Shen, J. Yin, and W. Gao, ``Multiple kernel k-means with incomplete ker-nels,'' IEEE Transactions on Pattern Analysis and Machine Intelligence, vol. 42, no. 5, pp. 1191--1204, 2020.
+\bibitem{R7} M. Yang, Y. Li, P. Hu, J. Bai, J. Lv, and X. Peng, ``Robust multi-view clustering with incomplete information,'' IEEE Transactions on Pattern Analysis and Machine Intelligence, vol. 45, no. 1, pp. 1055-- 1069, 2023.
+\bibitem{R8} Y. Lin, Y. Gou, X. Liu, J. Bai, J. Lv, and X. Peng, ``Dual contrastive prediction for incomplete multi-view representation learning,'' IEEE Transactions on Pattern Analysis and Machine Intelligence, vol. 45, no. 4, pp. 4447--4461, 2023.
+\bibitem{R9} P. Zeng, M. Yang, Y. Lu, C. Zhang, P. Hu, and X. Peng, ``Semantic invariant multi-view clustering with fully incomplete information,'' IEEE Transactions on Pattern Analysis and Machine Intelligence, vol. 46, no. 4, pp. 2139--2150, 2024.
+\bibitem{R10} X. Yan, S. Hu, Y. Mao, Y. Ye, and H. Yu, ``Deep multi-view learning methods: A review,'' Neurocomputing, vol. 448, pp. 106--129, 2021.
+\bibitem{R11} Q. Wang, M. Chen, F. Nie, and X. Li, ``Detecting coherent groups in crowd scenes by multiview clustering,'' IEEE Transactions on Pattern Analysis and Machine Intelligence, vol. 42, no. 1, pp. 46--58, 2020.
+\bibitem{R12} Y. Liu, Y.-H. Wu, P. Wen, Y. Shi, Y. Qiu, and M.-M. Cheng, ``Leveraging instance-, image-and dataset-level information for weakly supervised instance segmentation,'' IEEE Transactions on Pattern Analysis and Machine Intelligence, vol. 44, no. 3, pp. 1415-- 1428, 2022.
+\bibitem{R13} X. Bai, X. Yang, L. J. Latecki, W. Liu, and Z. Tu, ``Learning context-sensitive shape similarity by graph transduction,'' IEEE Transactions on Pattern Analysis and Machine Intelligence, vol. 32, no. 5, pp. 861-- 874, 2010.
+\bibitem{R14} K. Wang, Y. Liu, C. Gou, and F.-Y. Wang, ``A multi-view learning approach to foreground detection for traffic surveillance applica-tions,'' IEEE Transactions on Vehicular Technology, vol. 65, no. 6, pp. 4144--4158, 2015.
+\bibitem{R15} Q. Wang, M. Chen, F. Nie, and X. Li, ``Detecting coherent groups in crowd scenes by multiview clustering,'' IEEE Transactions on Pattern Analysis and Machine Intelligence, vol. 42, no. 1, pp. 46--58, 2018.
+\bibitem{R16} Q.-Y. Hu, Z.-L. Zhao, C.-D. Wang, and J.-H. Lai, ``An item orientated recommendation algorithm from the multi-view perspective,'' Neurocomputing, vol. 269, pp. 261--272, 2017.
+\bibitem{R17} G. Guo, J. Zhang, and N. Yorke-Smith, ``Leveraging multiviews of trust and similarity to enhance clustering-based recommender systems,'' Knowledge-Based Systems, vol. 74, pp. 14--27, 2015.   IEEE TRANSACTIONS ON PATTERN ANALYSIS AND MACHINE INTELLIGENCE 13
+\bibitem{R18} N. Rappoport and R. Shamir, ``Multi-omic and multi-view clus-tering algorithms: review and cancer benchmark,'' Nucleic acids research, vol. 46, no. 20, pp. 10 546--10 562, 2018.
+\bibitem{R19} Y. Chen, D. Li, X. Zhang, J. Jin, and Y. Shen, ``Computer aided diagnosis of thyroid nodules based on the devised small-datasets multi-view ensemble learning,'' Medical Image Analysis, vol. 67, p. 101819, 2021.
+\bibitem{R20} Y. Yang, F. Nie, D. Xu, J. Luo, Y. Zhuang, and Y. Pan, ``A multimedia retrieval framework based on semi-supervised ranking and relevance feedback,'' IEEE Transactions on Pattern Analysis and Machine Intelligence, vol. 34, no. 4, pp. 723--742, 2012.
+\bibitem{R21} S. Xiang, F. Nie, G. Meng, C. Pan, and C. Zhang, ``Discriminative least squares regression for multiclass classification and feature selection,'' IEEE Transactions on Neural Networks and Learning Systems, vol. 23, no. 11, pp. 1738--1754, 2012.
+\bibitem{R22} H. Li, K. Liang, L. Meng, T. Liu, Y. Huang, X. Zhu, X. Liu, and H. Wang, ``Align entities with ontologies: Llm-enhanced inductive subgraph reasoning over ontology-based knowledge graphs,'' IEEE Transactions on Pattern Analysis and Machine Intelligence, pp. 1--18, 2026.
+\bibitem{R23} W. Yanzheng, X. Yang, Y. Wang, S. Hu, and M. Xu, ``Diversity-oriented deep multi-modal clustering,'' Advances in Neural Informa-tion Processing Systems, vol. 38, pp. 108 313--108 336, 2026.
+\bibitem{R24} J. Wen, K. Yan, Z. Zhang, Y. Xu, J. Wang, L. Fei, and B. Zhang, ``Adaptive graph completion based incomplete multi-view clus-tering,'' IEEE Transactions on Multimedia, vol. 23, pp. 2493--2504, 2020.
+\bibitem{R25} S. Liu, X. Liu, S. Wang, X. Niu, and E. Zhu, ``Fast incomplete multi-view clustering with view-independent anchors,'' IEEE Transactions on Neural Networks and Learning Systems, vol. 35, no. 6, pp. 7740-- 7751, 2022.
+\bibitem{R26} J.-Q. Lin, X.-L. Li, M.-S. Chen, C.-D. Wang, and H. Zhang, ``Incomplete data meets uncoupled case: A challenging task of multiview clustering,'' IEEE Transactions on Neural Networks and Learning Systems, vol. 35, no. 6, pp. 8097--8110, 2022.
+\bibitem{R27} Y. Wang, Y. Cao, J. Wang, X. Xu, J. Wang, T. Liu, J. Gao, and J. Guo, ``Aligning collaborative view recovery and tensorial subspace learn-ing via latent representation for incomplete multi-view clustering,'' in The Fourteenth International Conference on Learning Representations, 2026.
+\bibitem{R28} Z. Li, Y. Shi, X. He, and C. Tang, ``Mask-informed deep contrastive incomplete multi-view clustering,'' IEEE Transactions on Circuits and Systems for Video Technology, vol. 35, no. 12, pp. 11 822--11 833, 2025.
+\bibitem{R29} K. Liang, L. Meng, H. Li, J. Wang, L. Lan, M. Li, X. Liu, and H. Wang, ``From concrete to abstract: Multi-view clustering on relational knowledge,'' IEEE Transactions on Pattern Analysis and Machine Intelligence, vol. 47, no. 10, pp. 9043--9060, 2025.
+\bibitem{R30} H. Xiao, Y. Chen, and X. Shi, ``Knowledge graph embedding based on multi-view clustering framework,'' IEEE Transactions on Knowledge and Data Engineering, vol. 33, no. 2, pp. 585--596, 2019.
+\bibitem{R31} H. Cai, Y. Hu, F. Qi, B. Hu, and Y.-m. Cheung, ``Deep tensor spectral clustering network via ensemble of multiple affinity tensors,'' IEEE Transactions on Pattern Analysis and Machine Intelligence, vol. 46, no. 7, pp. 5080--5091, 2024.
+\bibitem{R32} H. Cai, W. Huang, S. Yang, S. Ding, Y. Zhang, B. Hu, F. Zhang, and Y.-M. Cheung, ``Realize generative yet complete latent repre-sentation for incomplete multi-view learning,'' IEEE Transactions on Pattern Analysis and Machine Intelligence, vol. 46, no. 5, pp. 3637-- 3652, 2024.
+\bibitem{R33} H. Wang, Y. Yang, and B. Liu, ``Gmc: Graph-based multi-view clustering,'' IEEE Transactions on Knowledge and Data Engineering, vol. 32, no. 6, pp. 1116--1129, 2019.
+\bibitem{R34} Z. Zhang and W.-J. He, ``Tensorized topological graph learning for generalized incomplete multi-view clustering,'' Information Fusion, vol. 100, p. 101914, 2023.
+\bibitem{R35} J. Wen, Z. Zhang, L. Fei, B. Zhang, Y. Xu, Z. Zhang, and J. Li, ``A survey on incomplete multiview clustering,'' IEEE Transactions on Systems, Man, and Cybernetics: Systems, vol. 53, no. 2, pp. 1136--1149, 2022.
+\bibitem{R36} Y. Wen, S. Liu, X. Wan, S. Wang, K. Liang, X. Liu, X. Yang, and P. Zhang, ``Efficient multi-view graph clustering with local and global structure preservation,'' in Proceedings of the 31st ACM International Conference on Multimedia, 2023, pp. 3021--3030.
+\bibitem{R37} S. Liu, K. Liang, Z. Dong, S. Wang, X. Yang, S. Zhou, E. Zhu, and X. Liu, ``Learn from view correlation: An anchor enhancement strategy for multi-view clustering,'' in Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition, 2024, pp. 26 151--26 161.
+\bibitem{R38} Z. Dong, M. Liu, S. Wang, K. Liang, Y. Zhang, S. Liu, J. Jin, X. Liu, and E. Zhu, ``Enhanced then progressive fusion with view graph for multi-view clustering,'' in Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition, 2025, pp. 15 518--15 527.
+\bibitem{R39} X. Wan, X. Liu, J. Liu, S. Wang, Y. Wen, W. Liang, E. Zhu, Z. Liu, and L. Zhou, ``Auto-weighted multi-view clustering for large-scale data,'' in Proceedings of the AAAI Conference on Artificial Intelligence, vol. 37, no. 8, 2023, pp. 10 078--10 086.
+\bibitem{R40} M. Zhang, X. Liu, T. Han, X. Qu, and S. Niu, ``Adaptive anchor-guided representation learning for efficient multi-view subspace clustering,'' IEEE Transactions on Image Processing, vol. 34, pp. 6053-- 6067, 2025.
+\bibitem{R41} B. Yang, X. Zhang, F. Nie, F. Wang, W. Yu, and R. Wang, ``Fast multi-view clustering via nonnegative and orthogonal factorization,'' IEEE Transactions on Image Processing, vol. 30, pp. 2575--2586, 2021.
+\bibitem{R42} Y. Wang, F. Zhang, and B. Jiang, ``Robust multi-view clustering via quadratic matrix factorization with manifold learning,'' IEEE Transactions on Image Processing, vol. 35, pp. 7005--7017, 2026.
+\bibitem{R43} J. Li, Q. Gao, Q. Wang, M. Yang, and W. Xia, ``Orthogonal non-negative tensor factorization based multi-view clustering,'' Advances in Neural Information Processing Systems, vol. 36, pp. 18 186-- 18 202, 2023.
+\bibitem{R44} Y. Lu, H. Xin, R. Wang, F. Nie, and X. Li, ``Scalable multiple kernel k-means clustering,'' in Proceedings of the 31st ACM International Conference on Information \& Knowledge Management, 2022, pp. 4279-- 4283.
+\bibitem{R45} M. Li, J. Xia, H. Xu, Q. Liao, X. Zhu, and X. Liu, ``Localized incom-plete multiple kernel k-means with matrix-induced regularization,'' IEEE Transactions on Cybernetics, vol. 53, no. 6, pp. 3479--3492, 2021.
+\bibitem{R46} H.-C. Huang, Y.-Y. Chuang, and C.-S. Chen, ``Multiple kernel fuzzy clustering,'' IEEE Transactions on Fuzzy Systems, vol. 20, no. 1, pp. 120--134, 2011.
+\bibitem{R47} X. Liu, M. Li, C. Tang, J. Xia, J. Xiong, L. Liu, M. Kloft, and E. Zhu, ``Efficient and effective regularized incomplete multi-view clustering,'' IEEE Transactions on Pattern Analysis and Machine Intelligence, vol. 43, no. 8, pp. 2634--2646, 2021.
+\bibitem{R48} X. Liu, ``Simplemkkm: Simple multiple kernel k-means,'' IEEE Transactions on Pattern Analysis and Machine Intelligence, vol. 45, no. 4, pp. 5174--5186, 2023.
+\bibitem{R49} W. Liang, X. Liu, Y. Liu, C. Ma, Y. Zhao, Z. Liu, and E. Zhu, ``Con-sistency of multiple kernel clustering,'' in International Conference on Machine Learning. PMLR, 2023, pp. 20 650--20 676.
+\bibitem{R50} J. Chen, H. Mao, W. L. Woo, and X. Peng, ``Deep multiview clustering by contrasting cluster assignments,'' in Proceedings of the IEEE/CVF International Conference on Computer Vision, 2023, pp. 16 752--16 761.
+\bibitem{R51} J. Xu, H. Tang, Y. Ren, L. Peng, X. Zhu, and L. He, ``Multi-level feature learning for contrastive multi-view clustering,'' in Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition, 2022, pp. 16 051--16 060.
+\bibitem{R52} B. Wang, C. Zeng, M. Chen, and X. Li, ``Towards learnable anchor for deep multi-view clustering,'' in Proceedings of the AAAI Conference on Artificial Intelligence, vol. 39, no. 20, 2025, pp. 21 044-- 21 052.
+\bibitem{R53} B. Xiao, Z. Dong, K. Liang, S. Liu, S. Wang, T. Liu, X. Hu, E. Zhu, and X. Liu, ``Easemvc: Efficient dual selection mechanism for deep multi-view clustering,'' in Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition, 2025, pp. 20 716--20 726.
+\bibitem{R54} L. Chen, Z. Xue, Y. Li, M. Liang, Y. Wang, A. Van Den Hengel, and Y. Qi, ``Medusa: A multi-scale high-order contrastive dual-diffusion approach for multi-view clustering,'' in Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition, 2025, pp. 10 295--10 304.
+\bibitem{R55} S. Hu, H. Huang, N. Zhang, and S. Sun, ``Robust trusted conflictive multiview collaborative contrastive learning,'' IEEE Transactions on Pattern Analysis and Machine Intelligence, pp. 7161--7176, 2026.
+\bibitem{R56} S. Peng, Z. Chen, T. Xu, and X. Wu, ``Relationship alignment for view-aware multi-view clustering,'' in International Conference on Learning Representations, vol. 2026, 2026, pp. 147 335--147 347.
+\bibitem{R57} Z. Kang, W. Zhou, Z. Zhao, J. Shao, M. Han, and Z. Xu, ``Large-scale multi-view subspace clustering in linear time,'' in Proceedings of the AAAI Conference on Artificial Intelligence, vol. 34, no. 04, 2020, pp. 4412--4419.
+\bibitem{R58} S. Wang, X. Liu, S. Liu, J. Jin, W. Tu, X. Zhu, and E. Zhu, ``Align then fusion: Generalized large-scale multi-view clustering with   IEEE TRANSACTIONS ON PATTERN ANALYSIS AND MACHINE INTELLIGENCE 14 anchor matching correspondences,'' in Proceedings of Advances in Neural Information Processing Systems, vol. 35, 2022, pp. 5882--5895.
+\bibitem{R59} Q. Qiang, B. Zhang, Y. Hua, and F. Nie, ``Multi-view clustering via bilaterally constrained anchor graph,'' IEEE Transactions on Pattern Analysis and Machine Intelligence, 2026.
+\bibitem{R60} Y. Qin and H. Wu, ``Learning anchor in dual orthogonal space for fast multi-view clustering,'' in Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition, 2026, pp. 1616--1626.
+\bibitem{R61} X. Liu, X. Zhu, M. Li, L. Wang, E. Zhu, T. Liu, M. Kloft, D. Shen, J. Yin, and W. Gao, ``Multiple kernel k-means with incomplete ker-nels,'' IEEE Transactions on Pattern Analysis and Machine Intelligence, vol. 42, no. 5, pp. 1191--1204, 2019.
+\bibitem{R62} X. Zhu, X. Liu, M. Li, E. Zhu, L. Liu, Z. Cai, J. Yin, and W. Gao, ``Localized incomplete multiple kernel k-means,'' in Proceedings of the Twenty-Seventh International Joint Conference on Artificial Intelligence, 2018, pp. 3271--3277.
+\bibitem{R63} X. Liu, X. Zhu, M. Li, L. Wang, C. Tang, J. Yin, D. Shen, H. Wang, and W. Gao, ``Late fusion incomplete multi-view clustering,'' IEEE Transactions on Pattern Analysis and Machine Intelligence, vol. 41, no. 10, pp. 2410--2423, 2018.
+\bibitem{R64} T. Wu, S. Feng, and J. Yuan, ``Low-rank kernel tensor learning for incomplete multi-view clustering,'' in Proceedings of the AAAI Conference on Artificial Intelligence, vol. 38, no. 14, 2024, pp. 15 952-- 15 960.
+\bibitem{R65} Y. Wen, S. Wang, K. Liang, W. Liang, X. Wan, X. Liu, S. Liu, J. Liu, and E. Zhu, ``Scalable incomplete multi-view clustering with structure alignment,'' in Proceedings of the 31st ACM international Conference on Multimedia, 2023, pp. 3031--3040.
+\bibitem{R66} D. Xu, C. Zhang, C. Guo, C. Chen, and H. Li, ``Fast incomplete multi-view clustering with adaptive similarity completion and reconstruction,'' in Proceedings of the AAAI Conference on Artificial Intelligence, vol. 39, no. 20, 2025, pp. 21 734--21 742.
+\bibitem{R67} J. Wen, Z. Zhang, Y. Xu, and Z. Zhong, ``Incomplete multi-view clustering via graph regularized matrix factorization,'' in Proceedings of the European Conference on Computer Vision (ECCV) workshops, 2019, pp. 593--608.
+\bibitem{R68} M. Hu and S. Chen, ``One-pass incomplete multi-view clustering,'' in Proceedings of the AAAI Conference on Artificial Intelligence, vol. 33, no. 01, 2019, pp. 3838--3845.
+\bibitem{R69} J. Wen, Z. Zhang, Z. Zhang, L. Zhu, L. Fei, B. Zhang, and Y. Xu, ``Unified tensor framework for incomplete multi-view clustering and missing-view inferring,'' in Proceedings of the AAAI Conference on Artificial Intelligence, vol. 35, no. 11, 2021, pp. 10 273--10 281.
+\bibitem{R70} J. Chen, Z. Wang, H. Mao, and X. Peng, ``Low-rank tensor learning for incomplete multiview clustering,'' IEEE Transactions on Knowledge and Data Engineering, vol. 35, no. 11, pp. 11 556--11 569, 2022.
+\bibitem{R71} W. Xia, Q. Gao, Q. Wang, X. Gao, C. Ding, and D. Tao, ``Tensorized bipartite graph learning for multi-view clustering,'' IEEE Transac-tions on Pattern Analysis and Machine Intelligence, vol. 45, no. 4, pp. 5187--5202, 2022.
+\bibitem{R72} G. Chao, Y. Jiang, and D. Chu, ``Incomplete contrastive multi-view clustering with high-confidence guiding,'' in Proceedings of the AAAI Conference on Artificial Intelligence, vol. 38, no. 10, 2024, pp. 11 221-- 11 229.
+\bibitem{R73} J. Jin, S. Wang, Z. Dong, X. Liu, and E. Zhu, ``Deep incomplete multi-view clustering with cross-view partial sample and prototype alignment,'' in Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition, 2023, pp. 11 600--11 609.
+\bibitem{R74} Y. Lin, Y. Gou, Z. Liu, B. Li, J. Lv, and X. Peng, ``Completer: Incomplete multi-view clustering via contrastive prediction,'' in Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition, 2021, pp. 11 174--11 183.
+\bibitem{R75} Y. Lin, Y. Gou, X. Liu, J. Bai, J. Lv, and X. Peng, ``Dual contrastive prediction for incomplete multi-view representation learning,'' IEEE Transactions on Pattern Analysis and Machine Intelligence, vol. 45, no. 4, pp. 4447--4461, 2022.
+\bibitem{R76} Y. Dai, J. Jin, Z. Dong, S. Wang, X. Liu, E. Zhu, X. Yang, X. Gan, and Y. Feng, ``Imputation-free and alignment-free: Incomplete multi-view clustering driven by consensus semantic learning,'' in Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition, 2025, pp. 5071--5081.
+\bibitem{R77} X. Wang, Y. Zhang, X. Yuan, and Y. Zhou, ``Cross-view anchor graph learning and factorization for incomplete multi-view clustering,'' in Proceedings of the AAAI Conference on Artificial Intelligence, vol. 40, no. 31, 2026, pp. 26 570--26 578.
+\bibitem{R78} C. Zhang, Z. Han, H. Fu, J. T. Zhou, Q. Hu et al., ``Cpm-nets: Cross partial multi-view networks,'' in Advances in Neural Information Processing Systems, vol. 32, 2019, pp. 559--569.
+\bibitem{R79} P. Zeng, M. Yang, Y. Lu, C. Zhang, P. Hu, and X. Peng, ``Semantic invariant multi-view clustering with fully incomplete information,'' IEEE Transactions on Pattern Analysis and Machine Intelligence, vol. 46, no. 4, pp. 2139--2150, 2023.
+\bibitem{R80} Q. Wang, Z. Ding, Z. Tao, Q. Gao, and Y. Fu, ``Generative partial multi-view clustering with adaptive fusion and cycle consistency,'' IEEE Transactions on Image Processing, vol. 30, pp. 1771--1783, 2021.
+\bibitem{R81} J. C. Bezdek and R. J. Hathaway, ``Convergence of alternating optimization,'' Neural, Parallel \& Scientific Computations, vol. 11, no. 4, pp. 351--368, 2003.
+\bibitem{R82} F. Nie, L. Tian, and X. Li, ``Multiview clustering via adaptively weighted procrustes,'' in Proceedings of the 24th ACM SIGKDD International Conference on Knowledge Discovery Data Mining, 2018, pp. 2022--2030.
+\bibitem{R83} A. Y. Ng, M. I. Jordan, and Y. Weiss, ``On spectral clustering: analysis and an algorithm,'' in Proceedings of the 15th International Conference on Neural Information Processing Systems: Natural and Synthetic, ser. NIPS’01. Cambridge, MA, USA: MIT Press, 2001, p. 849--856.
+\bibitem{R84} M. Hu and S. Chen, ``Doubly aligned incomplete multi-view clustering,'' in Proceedings of the International Joint Conference on Artificial Intelligence, 2018, p. 2262--2268.
+\bibitem{R85} J. Wen, Z. Zhang, Y. Xu, B. Zhang, L. Fei, and H. Liu, ``Unified embedding alignment with missing views inferring for incomplete multi-view clustering,'' in Proceedings of the AAAI Conference on Artificial Intelligence, vol. 33, no. 01, 2019, pp. 5393--5400.
+\bibitem{R86} X. Liu, X. Zhu, M. Li, C. Tang, E. Zhu, J. Yin, and W. Gao, ``Efficient and effective incomplete multi-view clustering,'' in Proceedings of the AAAI Conference on Artificial Intelligence, vol. 33, no. 01, 2019, pp. 4392--4399.
+\bibitem{R87} J. Wen, Z. Zhang, Z. Zhang, L. Fei, and M. Wang, ``Generalized incomplete multiview clustering with flexible locality structure diffusion,'' IEEE Transactions on Cybernetics, vol. 51, no. 1, pp. 101-- 114, 2020.
+\bibitem{R88} X. Fang, Y. Hu, P. Zhou, and D. O. Wu, ``V3h: View variation and view heredity for incomplete multiview clustering,'' IEEE Transactions on Artificial Intelligence, vol. 1, no. 3, pp. 233--247, 2021.
+\bibitem{R89} S. Yu, S. Wang, P. Zhang, M. Wang, Z. Wang, Z. Liu, L. Fang, E. Zhu, and X. Liu, ``Dvsai: Diverse view-shared anchors based incomplete multi-view clustering,'' in Proceedings of the AAAI Conference on Artificial Intelligence, vol. 38, no. 15, 2024, pp. 16 568--16 577. Ke Liang received his PhD degree from the Na-tional University of Defense Technology (NUDT), China. Before that, he got his BSc degree at Beihang University (BUAA) and received his MSc degree from the Pennsylvania State University (PSU). He is now a Lecturer at College of Com-puter Science and Technology, NUDT. His current research interests include graph learning, knowl-edge representation, and multi-view clustering. He has published 40+ papers in highly regarded journals and conferences such as IEEE T-PAMI, IEEE T-KDE, NeurIPS, etc. He serves as the Associate Editor/Area Chair of Pattern Recognition, Information Fusion, ICML, ICLR, etc. Mengjiao Zhang received her M.S. degree in Computer Science and Technology from Univer-sity of Jinan (UJN), Jinan, China. She is currently pursuing the Ph.D. degree at the National Univer-sity of Defense Technology (NUDT), Changsha, China. Her research interests include machine learning, medical image analysis, and multi-view learning.   IEEE TRANSACTIONS ON PATTERN ANALYSIS AND MACHINE INTELLIGENCE 15 Hao Li received his BEng degree in Computer Science and Technology from Qingdao Univer-sity of Science and Technology. He is currently pursuing a master’s degree in National University of Defense Technology. His research interests include knowledge graphs and large language model. Xinhang Wan received the PhD degree from the National University of Defense Technology (NUDT), China, in 2025. He is now a lecturer with the College of Systems Engineering, NUDT. His current research interests include multi-view clustering, novel category discovery, and contin-ual learning. He has published papers in journals and conferences such as IEEE T-PAMI, IEEE T-KDE, IEEE T-IP, IEEE T-NNLS, ICML, CVPR, ICCV, etc. More information can be found at https://wanxinhang.github.io/. Weixuan Liang received his Ph.D. from the Na-tional University of Defense Technology in 2024. His main research interests lie in cluster analysis and statistical learning theory. He has published a total of 23 papers in IEEE Transactions and CCF-A venues, among which 7 are first-authored in top CCF-A outlets such as IEEE TPAMI, IEEE TKDE, ICML, NeurIPS, etc. He serves as a reviewer for prestigious international journals, including IEEE TPAMI and IEEE TKDE, and for leading CCF-A conferences such as ICML, NeurIPS, etc. Tianrui Liu received the PhD degree from Im-perial College London (ICL), London, U.K., in 2019. She is currently an associate professor with the College of Computer Science and Technol-ogy, National University of Defense Technology (NUDT), Changsha, China. Before that, she was a research associate with the BioMedIA Group, ICL. Her research interests include computer vi-sion, machine learning, and medical image/video analysis. Miaomiao Li received her Ph.D. degree at the National University of Defense Technology, China. She is now an associate professor of Changsha College, Changsha, China. Her current research interests include kernel learning and multi-view clustering. Miaomiao Li has published several peer-reviewed papers such as IEEE T-PAMI, IEEE T-NNLS, AAAI, IJCAI, Neurocomputing, etc. She serves on the Technical Program Commit-tees of IJCAI 2017-2022. Xinwang Liu received his PhD degree from Na-tional University of Defense Technology (NUDT), China. He is now Professor of School of Com-puter, NUDT. His current research interests in-clude kernel learning and unsupervised feature learning. Dr. Liu has published 60+ peer-reviewed papers, including those in highly regarded jour-nals and conferences such as IEEE T-PAMI, IEEE T-KDE, IEEE T-IP, IEEE T-NNLS, IEEE T-MM, IEEE T-IFS, ICML, NeurIPS, ICCV, CVPR, AAAI, IJCAI, etc. He serves as the associated editor of TNNLS, TCYB and Information Fusion Journal. More information can be found at https://xinwangliu.github.io/.  
+\end{thebibliography}
+
+\end{document}

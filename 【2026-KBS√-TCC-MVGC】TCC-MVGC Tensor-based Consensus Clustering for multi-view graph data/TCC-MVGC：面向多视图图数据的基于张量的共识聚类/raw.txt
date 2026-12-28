@@ -1,0 +1,1730 @@
+
+========== PAGE 1 ==========
+Knowledge-Based Systems 352 (2026) 116923
+Contents lists available at ScienceDirect
+Knowledge-BasedSystems
+journal homepage: www.elsevier.com/locate/knosys
+TCC-MVGC:Tensor-basedConsensusClusteringformulti-viewgraphdata
+Ning Pang ∗, Shuai Yu
+School of Applied Sciences, Key Laboratory of Big Data Analysis and Parallel Computing in Shanxi Province, Taiyuan University of Science and
+Technology,Taiyuan030024,China
+A R T I C L E I N F O A B S T R A C T
+Keywords: Integrating heterogeneous information from multiple graph views remains a significant challenge in multi-view
+Multi-view clustering clustering. Existing methods often suffer from inadequate modeling of high-order inter-view correlations and
+Graph neural networks rely on simplistic fusion strategies that fail to capture the nuanced interplay between topological structure and
+Tensor decomposition node attributes, further facing scalability bottlenecks on large-scale graphs. To overcome these limitations,
+C
+C
+o
+o
+n
+n
+t
+s
+r
+e
+a
+n
+s
+s
+t
+u
+iv
+s
+e
+l e
+le
+a
+a
+rn
+rn
+in
+in
+g
+g
+we propose TCC-MVGC, a Tensor-based Consensus Clustering framework for Multi-View Graph Clustering.
+Our framework introduces three key innovations: (1) a tensor representation based on Tucker decomposition
+to explicitly model high-order correlations among views, (2) a collaborative fusion mechanism with role
+specialization, allowing views to focus on their strengths (e.g., structure vs. attribute) and exchange knowledge
+via cross-view attention, and (3) an efficient consensus learning module that leverages locality-sensitive hashing
+for similarity approximation and the Nyström method for scalable spectral clustering, achieving near-linear
+complexity. Extensive experiments on seven benchmark datasets (including ACM, DBLP, and a million-node
+Reddit-MV) demonstrate that TCC-MVGC consistently outperforms 12 state-of-the-art methods across four
+evaluation metrics, achieving the best average rank of 1.3. Notably, our tensor representation brings an 8.7%
+accuracy gain over matrix-based counterparts on heterogeneous datasets. The proposed framework offers a
+robust, efficient, and interpretable solution for real-world multi-view graph analysis.
+The source code of TCC-MVGC has been made publicly available at GitHub: https://github.com/pn529/
+TCC-MVGC.
+1. Introduction 1.1. Research motivations
+Multi-view graph clustering has emerged as a critical technique
+Current multi-view graph clustering methods face several persistent
+for analyzing complex systems represented through multiple data per-
+spectives. In real-world applications such as social networks, biolog-
+challenges that limit their practical effectiveness. Through extensive
+ical systems, and recommendation engines, data naturally exhibits analysis of existing approaches and their performance on real-world
+multi-faceted characteristics where each view captures distinct but datasets, we identify three principal limitations:
+complementary aspects of the underlying structure [1]. Conventional
+Limited modeling of high-order interactions involving graph struc-
+single-view clustering approaches, while effective for homogeneous
+ture. While high-order correlations have been studied for multi-view
+data, prove inadequate for these multi-view scenarios due to their
+inability to leverage cross-view informational synergies [2].
+data, effectively integrating the graph topological view with node at-
+The integration of multi-view graph data presents three fundamen- tribute views into a unified high-order model remains a significant chal-
+tal challenges that existing methods struggle to address comprehen- lenge [6]. Existing matrix-based representations predominantly capture
+sively. First, the heterogeneous nature of different views necessitates only pairwise relationships between views [7], and even emerging
+advanced fusion mechanisms that can preserve view-specific character- tensor-based approaches often focus on feature views, leaving a gap
+istics while achieving meaningful integration [3]. Second, the complex in capturing the complex, multi-way dependencies between connec-
+interdependencies between graph topology and node attributes re- tivity patterns and node semantics. Our preliminary experiments on
+quire joint modeling approaches to ensure semantic consistency in the
+the DBLP dataset revealed that methods capturing only pairwise cor-
+resulting clusters [4]. Third, practical applications demand scalable
+relations achieved approximately 7%–8% lower accuracy compared to
+solutions capable of processing graphs with millions of nodes without
+approaches considering three-way interactions. The failure to capture
+compromising clustering quality [5].
+∗ Corresponding author.
+E-mail address: pn529@126.com (N. Pang).
+https://doi.org/10.1016/j.knosys.2026.116923
+Received 5 December 2025; Received in revised form 26 July 2026; Accepted 20 August 2026
+Available online 29 August 2026
+0950-7051/© 2026 Elsevier B.V. All rights are reserved, including those for text and data mining, AI training, and similar technologies.
+========== PAGE 2 ==========
+N. Pang and S. Yu Knowledge-Based Systems 352 (2026) 116923
+these multi-way dependencies frequently results in information degra- clustering, achieving near-linear complexity while maintaining
+dation during fusion, ultimately compromising clustering performance clustering quality for large-scale graphs. Our implementation
+in scenarios with diverse or complementary views. reduces computation time from 𝑂(𝑛3) to 𝑂(𝑚3 + 𝑛𝑚2) where
+𝑚 ≪ 𝑛, enabling processing of million-node graphs in practical
+Suboptimal and inflexible fusion of structural and attribute infor-
+timeframes.
+mation. Current approaches often treat graph topology and node at- • Comprehensive experimental validation. We conduct exten-
+tributes as independent components, utilizing elementary fusion strate-
+sive experiments on seven benchmark datasets spanning academic
+gies like weighted averaging or straightforward concatenation [8]. networks, social networks, and e-commerce graphs, demonstrat-
+These static, pre-defined strategies fail to dynamically capture the ing consistent performance improvements over 12 state-of-the-art
+context-dependent and complementary roles different views may play methods across four evaluation metrics. The framework shows
+across various clusters. This oversimplification fails to capture the nu- particular strength on heterogeneous datasets, achieving the high-
+anced interplay between connectivity patterns and semantic attributes, est accuracy on five out of seven datasets and competitive results
+often resulting in clusters that are topologically cohesive but seman- on the remaining two (Table 3). Moreover, our method achieves
+tically fragmented, or conversely, semantically coherent but topologi- the best average rank of 1.3, significantly outperforming the
+cally dispersed. For instance, in social network analysis, this limitation second-best method (MGCC with an average rank of 2.8).
+manifests as communities that are well-connected structurally but lack
+thematic coherence in user attributes. 1.3. Paper organization
+Scalability bottlenecks in holistic multi-view graph clustering.
+The remainder of this paper is structured as follows. Section 2
+Many state-of-the-art multi-view clustering algorithms exhibit quadratic
+formally defines the multi-view graph clustering problem and presents
+or cubic computational complexity relative to graph size [9]. While
+illustrative examples that highlight the practical significance of our ap-
+scalable approximation techniques exist (e.g., for single-view cluster-
+proach. Section 3 details the TCC-MVGC architecture, including tensor
+ing), applying them directly to multi-view graph clustering — which
+representation learning, collaborative fusion mechanisms, and efficient
+requires jointly preserving nuanced view interactions and structural de-
+consensus clustering strategies. Section 4 describes algorithm imple-
+tails — typically forces a compromise: either the rich multi-view model-
+mentation specifics with emphasis on computational optimizations.
+ing is sacrificed for efficiency, or the model becomes computationally
+Section 5 presents comprehensive experimental results, ablation stud-
+intractable for large graphs [10]. Our analysis shows that traditional
+ies, and parameter sensitivity analysis. Section 6 reviews related work
+spectral clustering methods require over 48 h to process graphs with with critical analysis of methodological connections and distinctions.
+just 100,000 nodes on standard hardware. The scarcity of effective, Finally, Section 7 summarizes our findings and outlines promising
+natively designed approximation techniques for comprehensive multi- directions for future research in multi-view graph analysis.
+view graph clustering further compounds these scalability challenges.
+2. Proposed main ideas
+1.2. Key contributions
+2.1. Problem statement
+To overcome the identified limitations, we propose TCC-MVGC
+We begin by formally defining the multi-view graph clustering
+(Tensor-based Consensus Clustering for Multi-View Graph Data), an
+problem. Consider a multi-view graph  = {1,2,…,𝑉} with 𝑉
+integrated framework that makes the following contributions:
+views, where each view 𝑣 =(𝐴𝑣,𝑋𝑣) consists of an adjacency matrix
+• Tensor representation for high-order correlation modeling. 𝐴𝑣 ∈ R𝑛×𝑛 capturing topological structure and a node feature matrix
+𝑋𝑣 ∈ R𝑛×𝑑𝑣 representing attribute information. The primary objective
+We develop a novel tensor-based representation that captures
+is to partition the 𝑛 nodes into 𝐾 cohesive clusters such that nodes
+complex multi-way interactions among views, overcoming the
+within each cluster exhibit similar connectivity patterns and attribute
+limitations of pairwise correlation models. Through Tucker de-
+characteristics across the multiple views.
+composition with adaptive rank selection, our approach learns
+More formally, we aim to learn a clustering function 𝑓 ∶
+view-specific importance weights and identifies subtle multi-view {1,…,𝑉}→{1,2,…,𝐾}𝑛 that assigns cluster labels by effectively in-
+dependencies, enabling more comprehensive information inte-
+tegrating information from all available views. To characterize the clus-
+gration. Our tensor-based representation yields substantial im-
+tering outcomes, we define each cluster 𝐶 as a triple (𝑆𝐷 ,𝑆𝑉 ,𝑆𝑇 ),
+provements in clustering accuracy over matrix-based approaches,
+where 𝑆𝐷 denotes the set of objects in cl
+𝑠
+uster 𝐶 , 𝑆𝑉 rep
+𝑠
+rese
+𝑠
+nts th
+𝑠
+e
+𝑠 𝑠 𝑠
+particularly on heterogeneous datasets where high-order view relevant view subspace, and 𝑆𝑇 captures the topological structure that
+𝑠
+interactions are prominent. The performance gains are evident defines the cluster.
+across multiple benchmarks, as detailed in Section 5.2. It is worth noting that this formulation naturally accommodates the
+• Collaborative fusion mechanism with specialized view roles. heterogeneous nature of multi-view graph data, where different views
+We design a role-specialized fusion strategy that allows different may exhibit varying degrees of importance for different clusters—a
+views to focus on their respective strengths — whether struc- nuance that many existing approaches fail to adequately address.
+tural patterns or attribute information — while compensating for Table 1 lists symbols and notation used through out this paper.
+individual weaknesses through cross-view knowledge exchange.
+This mechanism dynamically assigns roles (e.g., structure expert, 2.2. A motivational example
+content specialist) based on view characteristics, leading to more
+consistent cluster assignments across views. Ablation studies (Ta- To ground our methodological development in practical considera-
+ble 4) show that removing the role specialization module leads tions, we examine a social network scenario with three distinct views:
+to an average accuracy decline of 1.6%, underscoring its role in friendship connections (View 1), professional collaborations (View 2),
+facilitating robust multi-view consensus. and interest-based interactions (View 3). This example illuminates
+• Scalable consensus learning with efficient approximations. several challenges that motivate our approach.
+We incorporate locality-sensitive hashing for approximate similar- First, we observe that traditional methods considering only pair-
+ity computation and Nyström approximation for scalable spectral wise view relationships struggle to capture the synergistic effects that
+2
+========== PAGE 3 ==========
+N. Pang and S. Yu Knowledge-Based Systems 352 (2026) 116923
+Table 1 Phase 3: Efficient Consensus Graph Learning and Clustering.
+Main symbols and notations. Scalability considerations are paramount for real-world applications.
+Symbol Description TCC-MVGC employs locality-sensitive hashing for approximate simi-
+ Multi-view graph larity computation and Nyström approximation for scalable spectral
+𝑉,𝑛,𝐾 Number of views, nodes, clusters clustering. The consensus graph integrates information from multi-
+𝐴𝑣,𝑋𝑣 Adjacency and feature matrix of view 𝑣 ple sources including feature similarities, topological structures, and
+ Third-order tensor representation cross-view relationships. This carefully designed approximation strat-
+𝑍
+,
+𝑣
+𝑈
+,𝑅
+(1,
+𝑣
+2,3)
+N
+Co
+o
+r
+d
+e
+e
+t
+r
+e
+e
+n
+p
+s
+r
+o
+e
+r
+s e
+a
+n
+n
+t
+d
+a t
+f
+i
+a
+o
+c
+n
+t o
+a
+r
+n d
+m a
+ro
+tr
+l
+i
+e
+c e
+a
+s
+s s
+i
+i
+n
+g n
+T
+m
+u
+e
+ck
+n
+e
+t
+r
+f o
+d
+r
+e c
+v
+o
+ie
+m
+w
+p o
+𝑣
+sition
+egy enables TCC-MVGC to handle large-scale graphs with millions of
+𝜃 𝑘 ,𝑊 𝑘 Learnable scaling and weight parameters nodes while maintaining clustering quality—a critical requirement for
+𝜏,𝜆 Temperature and cross-view weight parameters practical deployment.
+𝐿,𝑚 Number of hash functions (LSH) and landmark nodes (Nyström) These three phases operate synergistically: Phase 1 provides com-
+𝛼,𝛽,𝛾 Consensus graph balance parameters (𝛼+𝛽+𝛾=1) prehensive multi-view representations that capture complex interac-
+
+total
+Total training loss
+tions; Phase 2 enables principled information fusion that respects view
+𝜆
+𝑆
+1,2,3 L
+C
+o
+o
+s
+n
+s
+s e
+w
+n
+e
+s
+i
+u
+g
+s
+h t
+s
+i
+i
+n
+m
+g
+i l
+h
+ar
+y
+i
+p
+ty
+e r
+m
+pa
+a
+r
+t
+a
+r
+m
+ix
+eters specialization; and Phase 3 ensures computational feasibility with-
+𝑂
+c
+(
+o
+⋅
+n
+)
+sensus
+Computational complexity notation out sacrificing clustering performance. This integrated approach al-
+lows TCC-MVGC to overcome the limitations we identified in exist-
+ing methods while maintaining the efficiency required for real-world
+applications.
+emerge when all three views are considered simultaneously. For in-
+stance, communities defined by the intersection of strong friendship 3. TCC-MVGC: Tensor-based consensus clustering for multi-view
+ties, frequent professional collaborations, and shared interests often graph data
+represent particularly cohesive social groups that would be overlooked
+by pairwise analysis. In this section, we present the detailed design of TCC-MVGC, a
+Second, different views demonstrate specialized capabilities in cap- comprehensive framework for multi-view graph clustering that inte-
+turing particular aspects of community structure. The friendship view grates tensor-based representation learning, collaborative view fusion,
+excels at identifying tightly-knit social cliques, while the professional and efficient consensus clustering. We first introduce the tensor-based
+view better reveals hierarchical organizational patterns. This special- multi-view representation learning module in Section 3.1, followed
+ization suggests that a fusion mechanism should leverage these com- by the collaborative view fusion mechanism in Section 3.2, and fi-
+plementary strengths rather than treating all views uniformly. nally the efficient consensus graph learning and clustering approach
+Third, the practical reality of modern social networks — often
+in Section 3.3.
+comprising millions of nodes — demands computational efficiency
+3.1. Tensor-based multi-view representation learning
+that many sophisticated clustering algorithms cannot provide. Methods
+requiring explicit computation of full similarity matrices or expensive
+To effectively capture high-order correlations among multiple
+eigen-decompositions become computationally prohibitive at this scale.
+views, we design a tensor-based representation learning module that
+These observations collectively motivate the three design pillars of
+integrates topological information and node attributes through tensor
+TCC-MVGC: (1) comprehensive modeling of high-order view interac-
+decomposition and contrastive learning.
+tions, (2) role-specialized fusion that leverages view-specific strengths,
+and (3) scalable computational strategies for large graphs. 3.1.1. High-order correlation modeling with tucker decomposition
+Traditional multi-view clustering methods typically represent multi-
+2.3. Basic idea view data as a collection of matrices, which can only capture pairwise
+relationships between views. This limitation becomes particularly prob-
+The TCC-MVGC framework addresses the identified challenges lematic when dealing with complex datasets where high-order correla-
+through an integrated three-phase approach that balances representa- tions among multiple views carry essential clustering information.
+tional power with computational efficiency. To overcome this limitation, we introduce a third-order tensor rep-
+Phase 1: Tensor-based Multi-view Representation Learning.
+resentation that captures complex multi-way interactions among views.
+Traditional multi-view clustering typically employs matrix-based rep-
+Formally, we construct a tensor  ∈ R𝑛×𝑑×𝑉 by concatenating node
+representation matrices from all views:
+resentations that capture only pairwise relationships between views.
+This limitation becomes particularly problematic in complex datasets  =[𝑍1,𝑍2,…,𝑍𝑉], (1)
+where triadic and higher-order interactions among views carry essential
+where 𝑍𝑣 ∈ R𝑛×𝑑 is the node representation matrix for view 𝑣, and
+clustering signals. To overcome this, we introduce a third-order tensor
+representation  ∈ R𝑛×𝑑×𝑉 that simultaneously captures multi-way [⋅] denotes the tensor concatenation operation along the third mode.
+Note that 𝑑 here is a predefined common hidden dimension, not
+dependencies across views. Through Tucker decomposition coupled
+the original feature dimension of any single view. This design ensures
+with tensor-based contrastive learning, our model adaptively learns
+that representations from all views are aligned in the same latent
+view-specific importance weights while preserving nuanced high-order space, making their concatenation into a unified tensor  possible. The
+correlations that would otherwise be lost in pairwise approximations.
+mechanism to project each view’s features into this common space is
+Phase 2: Collaborative Fusion with Role Specialization. Differ-
+detailed in the graph convolution operation (Eq. (3)).
+ent views often exhibit complementary strengths in capturing various To capture the complex interactions among views and reduce di-
+aspects of graph structure. Rather than forcing all views into a uniform mensionality, we employ Tucker decomposition:
+representation, TCC-MVGC incorporates a role specialization mech-
+anism where each view is assigned a specific role (e.g., structure  ≈× 1 𝑈(1)× 2 𝑈(2)× 3 𝑈(3), (2)
+expert, attribute expert) based on its inherent characteristics. This where  ∈ R𝑟1×𝑟2×𝑟3 is the core tensor capturing the multi-way inter-
+specialization is complemented by cross-view knowledge exchange, actions, and 𝑈(1) ∈ R𝑛×𝑟1, 𝑈(2) ∈ R𝑑×𝑟2, and 𝑈(3) ∈ R𝑉×𝑟3 are factor
+allowing views to selectively incorporate relevant information from matrices along the node, feature, and view modes, respectively. The
+others. The fusion weights are dynamically computed considering both factor matrix 𝑈(3) particularly captures the correlations among different
+node characteristics and view roles, moving beyond simplistic weighted views, enabling our model to learn view-specific importance weights
+averaging strategies that dominate current literature. adaptively.
+3
+========== PAGE 4 ==========
+N. Pang and S. Yu Knowledge-Based Systems 352 (2026) 116923
+Tucker decomposition is adopted for its interpretability and flexibil- other’s information through attention mechanisms. (3) Adaptive Fusion
+ity in multi-view graph analysis. While CP decomposition is simpler, it computes dynamic, node-specific weights for combining enhanced view
+lacks a core tensor to capture multi-way interactions; t-SVD is typically representations. This hierarchical design allows the model to tailor
+used for tensors with circulant structures and is less compatible with the fusion strategy to local contexts, effectively capturing the nuanced
+graph data; tensor networks (e.g., Tensor Train) are effective for high- structure-attribute interplay.
+order tensors but offer lower interpretability in third-order scenarios To address the suboptimal fusion of structural and attribute infor-
+and are more complex to co-optimize with graph neural networks. In mation in existing methods, we propose a collaborative fusion mecha-
+contrast, Tucker decomposition provides explicit factor matrices for nism that enables different views to specialize in specific aspects of the
+each mode, facilitating view correlation analysis through 𝑈(3), supports data and exchange knowledge effectively.
+heterogeneous rank selection, and integrates stably with graph repre-
+sentation learning. These attributes make it more suitable for modeling 3.2.1. View role specialization
+view interactions and enabling interpretable fusion in our framework. Different views often exhibit varying capabilities in capturing dif-
+ferent aspects of the data. Some views may excel at capturing struc-
+3.1.2. Topology-aware graph convolution tural patterns, while others may be more effective at representing
+For each view, we employ an efficient multi-scale graph convo- attribute information. To leverage this heterogeneity, we introduce a
+lution to capture both local and global topological information. The role specialization mechanism:
+topology-aware graph convolution is formulated as:
+(𝐾 ) 𝑅𝑣=softmax(MLP(GlobalPool(𝑍𝑣))), (5)
+𝑍 t 𝑣 opo =𝜎 ∑ 𝜃 𝑘 ⋅𝐴̂𝑘 𝑣 𝑋𝑣𝑊 𝑘 , (3) where 𝑅𝑣∈R𝐶 is the role assignment vector for view 𝑣, 𝐶 is the number
+𝑘=0 of predefined roles (e.g., structure expert, attribute expert, hybrid
+where 𝐴̂ is the normalized adjacency matrix for view 𝑣, 𝑋𝑣 is the expert), GlobalPool is a global graph pooling operation that aggregates
+𝑣
+node feature matrix, 𝑊 are learnable weight matrices for different node-level representations into a graph-level representation, and MLP
+𝑘
+propagation steps, 𝜃 are learnable scaling parameters that control the is a multi-layer perceptron that maps the graph-level representation to
+𝑘
+importance of different neighborhood ranges, and 𝜎 is a non-linear role assignment probabilities.
+activation function. The role assignment enables each view to focus on its strengths
+A key function of the weight matrices 𝑊 𝑘 ∈ R𝑑𝑣×𝑑 in this formu- while complementing other views’ weaknesses, creating a collaborative
+lation is to project the features from each view’s original dimension environment where different views specialize in different aspects of the
+𝑑 𝑣 to the common hidden dimension 𝑑. This is what enables the data.
+output representation 𝑍𝑣 (which serves as 𝑍𝑣 in Eq. (1)) to have
+topo
+the consistent shape R𝑛×𝑑 across all views, fulfilling the prerequisite 3.2.2. Cross-view knowledge exchange
+for constructing the tensor . To facilitate effective information sharing among views with dif-
+This multi-scale aggregation scheme allows each node to integrate ferent specializations, we propose a cross-view knowledge exchange
+information from its local neighborhoods at different distances, effec- mechanism based on attention:
+tively capturing both fine-grained local patterns and coarse-grained
+global structures in the graph. 𝑍 e 𝑣 nhanced =𝑍𝑣+𝜆⋅CrossAttention(𝑍𝑣,{𝑍𝑢} 𝑢≠𝑣 ), (6)
+where the cross-attention mechanism is computed as:
+3.1.3. Tensor-based contrastive learning
+( )
+To improve representation discriminability and encourage view- 𝑄𝑊 𝑄 (𝐾𝑊 𝐾 )𝑇
+CrossAttention(𝑄,𝐾)=softmax 𝐾𝑊 . (7)
+invariance, we formulate a tensor-based contrastive learning objective √ 𝑑 𝑉
+that aligns node representations with cluster prototypes while distanc-
+ing them from prototypes of other clusters. The contrastive loss function
+Here, 𝑄 = 𝑍𝑣 serves as the query, while 𝐾 = concat({𝑍𝑢} 𝑢≠𝑣 )
+serves as the key and value. The attention weights determine how much
+is defined as:
+information should be incorporated from other views based on their
+ =− 1 ∑ 𝑛 ∑ 𝑉 log exp(sim(𝑧𝑣 𝑖 ,𝒑𝑣 pos )∕𝜏) , (4) relevance to the current view.
+tensor 𝑛𝑉
+𝑖=1𝑣=1
+∑𝑉
+𝑢=1
+exp(sim(𝑧𝑣
+𝑖
+,𝒑𝑢
+pos
+)∕𝜏)
+tegr
+T
+a
+h
+te
+is
+r
+a
+e
+t
+l
+t
+e
+e
+v
+n
+a
+t
+n
+io
+t
+n
+i
+-
+n
+b
+f
+a
+o
+s
+r
+e
+m
+d
+a
+e
+ti
+x
+o
+c
+n
+h a
+fr
+n
+o
+g
+m
+e e
+o
+n
+th
+ab
+er
+le
+v
+s
+i
+e
+e
+a
+w
+c
+s
+h
+, y
+v
+i
+i
+e
+e
+l
+w
+d in
+to
+g
+a
+e
+d
+n
+a
+r
+p
+ic
+t
+h
+iv
+e
+e
+d
+l y
+r e
+in
+p
+-
+-
+where 𝑧𝑣
+𝑖
+is the representation of node 𝑖 in view 𝑣, 𝒑𝑣
+pos
+is the positive
+resentations that reflect multi-view consensus without diluting view-
+prototype for view 𝑣 computed as the centroid of cluster assignments,
+specific signatures.
+𝜏 is the temperature parameter that controls the concentration level of
+the distribution, and sim(⋅,⋅) is the cosine similarity function.
+3.2.3. Adaptive fusion weights
+This contrastive objective encourages node representations to be
+The final fusion of view-specific representations is performed using
+similar to their corresponding cluster prototypes while being dissimilar
+dynamically computed weights that consider both node characteristics
+to prototypes from other clusters, thereby enhancing the clustering-
+and view roles:
+friendly nature of the learned representations.
+exp(𝑓(𝑧,𝑟𝑣))
+𝑤𝑣= 𝑖 , (8)
+3.2. Collaborative view fusion with role specialization 𝑖 ∑𝑉 𝑢=1 exp(𝑓(𝑧 𝑖 ,𝑟𝑢))
+𝑉
+∑
+In multi-view graph data, the ‘‘subtle interaction’’ between structure 𝑧f 𝑖 used= 𝑤𝑣 𝑖 ⋅𝑧𝑣 𝑖 , (9)
+and attributes refers to the context-dependent, non-uniform interde- 𝑣=1
+pendence between topological connectivity patterns and semantic node where 𝑤𝑣 is the fusion weight for node 𝑖 and view 𝑣, 𝑓(⋅,⋅) is a
+𝑖
+features. Static fusion strategies (e.g., fixed weighted averaging or compatibility function implemented as a multi-layer perceptron, 𝑧 𝑖 is
+early concatenation) cannot adaptively model such complex relation- the concatenated view representations for node 𝑖, and 𝑟𝑣 is the role
+ships. To address this, TCC-MVGC employs a three-stage collaborative vector for view 𝑣.
+pipeline: (1) Role Specialization identifies each view’s inherent exper- This adaptive weighting scheme ensures that for each node, the
+tise (e.g., as a ‘‘structure expert’’ or ‘‘attribute expert’’). (2) Cross-view fusion process emphasizes the most relevant views based on both the
+Knowledge Exchange enables views to selectively complement each node’s characteristics and the specialized roles of different views.
+4
+========== PAGE 5 ==========
+N. Pang and S. Yu Knowledge-Based Systems 352 (2026) 116923
+3.3. Efficient consensus graph learning and clustering 3.3.4. Optimization objective
+The overall training objective of TCC-MVGC integrates four loss
+To handle large-scale multi-view graph data efficiently, we de- components:
+velop a scalable consensus clustering approach that combines locality-
+𝑉
+sensitive hashing for similarity computation and Nyström approxima-  = ∑ 𝑣 +𝜆  +𝜆  +𝜆  , (13)
+tion for spectral clustering.
+total
+𝑣=1
+proto 1 tensor 2 collab 3 cluster
+where 𝑣 enforces cluster compactness via prototype alignment,
+3.3.1. Locality-sensitive hashing for similarity computation  e p n r h ot a o nces discriminability through tensor-based contrastive
+Computing pairwise similarities for large-scale graphs with 𝑛 nodes le t a e r n n so i r ng,  promotes view consistency during fusion, and 
+has 𝑂(𝑛2) complexity, which becomes prohibitive for graphs with mil- collab cluster
+directly optimizes cluster assignments. The hyperparameters 𝜆 –𝜆
+lions of nodes. To address this challenge, we employ Locality-Sensitive 1 3
+balance the contributions of these terms.
+Hashing (LSH) for approximate similarity computation.
+This comprehensive optimization objective ensures that all com-
+Given the fused node representations 𝑍fused ∈R𝑛×𝑑, we apply LSH
+ponents of TCC-MVGC work collaboratively to achieve high-quality
+with 𝐿 hash functions to map similar nodes to the same buckets with
+clustering results while maintaining computational efficiency.
+high probability. The LSH-based similarity computation reduces the
+complexity from 𝑂(𝑛2𝑑) to 𝑂(𝐿𝑛𝑑+𝑛log𝑛), making it scalable to large
+4. Algorithm implementation with detailed explanations
+graphs.
+4.1. System overview
+3.3.2. Multi-view consensus graph construction
+The consensus graph integrates information from multiple sources,
+Fig. 1 illustrates the overall system architecture of TCC-MVGC,
+including node features, topological structures, and cross-view relation-
+which consists of three main computational pipelines:
+ships:
+𝑆 =𝛼⋅𝑆 +𝛽⋅𝑆 +𝛾⋅𝑆 , (10) • Tensor Representation Pipeline: Handles multi-view graph data
+consensus feature topology cross-view
+loading, tensor construction, and Tucker decomposition.
+where the component similarities are computed as follows: • Collaborative Fusion Pipeline: Implements view role specializa-
+• Feature-based similarity: 𝑆 = LSH-Similarity(𝑍fused,𝑘,𝐿) tion, cross-view attention, and adaptive fusion.
+feature
+computes approximate cosine similarities using LSH, retaining • Efficient Clustering Pipeline: Performs LSH-based similarity
+only the top-𝑘 similarities for each node. computation, consensus graph construction, and Nyström-
+• Topology-based similarity: 𝑆 = 1 ∑𝑉 sparsify(𝐴𝑣,𝑘) accelerated spectral clustering.
+topology 𝑉 𝑣=1
+averages the sparsified adjacency matrices from all views, where
+sparsify(⋅,𝑘) retains only the top-𝑘 topological connections for 4.2. Tensor-based multi-view representation learning algorithm
+each node.
+• C
+co
+r
+m
+os
+p
+s
+u
+-v
+te
+ie
+s
+w
+th e
+s im
+av
+i
+e
+la
+ra
+r
+g
+it
+e
+y :
+s i
+𝑆
+m
+c
+i
+r
+l
+o
+a
+s
+r
+s-
+i
+v
+t
+i
+y
+ew
+b
+[𝑖
+e
+,
+t
+𝑗
+w
+]
+ee
+=
+n n
+| 
+o
+1 𝑖
+d
+𝑗|
+e
+∑
+s
+𝑣
+𝑖
+∈ 
+a
+𝑖
+n
+𝑗
+d
+si m
+𝑗
+(
+a
+𝑧
+c
+𝑣 𝑖
+r
+,
+o
+𝑧
+s
+𝑣 𝑗
+s
+) repr A e l s g e o n r t i a th ti m on 1 f ro d m et a r i a ls w t m he u l p ti r - o v c ie e w ss g o r f a p c h o s n . s t T r h u e c t a in lg g o r a i th u m ni f c ie o d n s t i e st n s s o o r f
+views where they are topological neighbors, with  denoting the four main phases.
+𝑖𝑗
+set of such views.
+The balance parameters 𝛼, 𝛽, and 𝛾 (with 𝛼+𝛽+𝛾 = 1) control Algorithm 1 Tensor-based Multi-view Representation Learning
+the relative importance of different similarity sources and can be tuned Require: Multi-view graphs {𝑣}𝑉 (𝑣=(𝐴𝑣,𝑋𝑣)), cluster number 𝐾,
+based on dataset characteristics. temperature 𝜏
+𝑣=1
+Ensure: Reconstructed tensor  , enhanced representations
+3.3.3. Scalable spectral clustering with Nyström approximation {𝑍𝑣 }𝑉
+recon
+For large-scale graphs, exact eigen-decomposition of the consensus
+1: //
+e
+1
+n
+.
+h a
+V
+n
+i
+c
+e
+ed
+w
+𝑣
+-s
+=
+p
+1
+ecific Graph Encoding
+graph Laplacian becomes computationally prohibitive. We employ the
+2: for 𝑣=1 to 𝑉 do
+well-established Nyström method for efficient approximation of the 3: 𝐴̂𝑣←Normalize(𝐴𝑣)
+spec G t i r v a e l n e m th b e e d c d o i n n s g e n [ s 1 u 1 s ] . similarity matrix 𝑆 ∈ R𝑛×𝑛, which is 4: 𝑍 t 𝑣 opo ←𝜎( ∑𝐾 𝑘=0 𝜃 𝑘 ⋅(𝐴̂𝑣)𝑘𝑋𝑣𝑊 𝑘 )
+consensus 5: 𝑍𝑣←MLP(𝑍𝑣 ) {Align to common dimension 𝑑}
+symmetric and positive semi-definite (PSD), we first sample 𝑚 ≪ 𝑛 topo
+landmark nodes uniformly at random. Let 𝑊 ∈R𝑚×𝑚 be the similarity 6: end for
+matrix among landmarks, and 𝐶 ∈ R𝑛×𝑚 be the similarity matrix 7: // 2. Tensor Construction and Decomposition
+between all nodes and landmarks. The Nyström approximation of the
+8:  ←stack([𝑍1,…,𝑍𝑉]) { ∈R𝑛×𝑑×𝑉}
+similarity matrix is given by: 9: ,𝑈(1),𝑈(2),𝑈(3)←TuckerDecomp()
+10:  recon ←× 1 𝑈(1)× 2 𝑈(2)× 3 𝑈(3)
+𝑆̃=𝐶𝑊+𝐶𝑇, (11) 11: // 3. Tensor-based Contrastive Learning
+where 𝑊+ is the Moore–Penrose pseudoinverse of 𝑊. This constructs a 12:  tensor ←0
+rank-𝑚 approximation of the full matrix using only the landmark subset, 13: for 𝑖=1 to 𝑛 do
+allowing efficient computation of approximate eigenvectors without 14: for 𝑣=1 to 𝑉 do
+forming the full 𝑛×𝑛 matrix. Complexity is reduced from 𝑂(𝑛3) to 15: 𝒑𝑣 pos ← |𝐶 1 𝑖| ∑ 𝑗∈𝐶𝑖 𝑧𝑣 𝑗
+𝑂(𝑚3+𝑛𝑚2). 16: 𝑠+ ←sim(𝑧𝑣,𝒑𝑣 )∕𝜏
+𝑖,𝑣 𝑖 pos
+bou F n o d r : P ‖ S 𝑆 D co n m sen a s t u r s ic − es 𝑆 , ̂ ‖ t 2 he ≤ N ( y 1 st + rö 𝑛 m ∕𝑚 m )𝜎 e 𝑚 t + h 1 o , d w p h r e o r v e i d 𝜎 e 𝑚 s + a 1 p is r o t v h a e b ( l 𝑚 e e + rr 1 o ) r - 17:  tensor ← tensor −log ∑𝑉 𝑢=1 exp e ( x s p im (𝑠 ( + 𝑖 𝑧 ,𝑣 𝑣 𝑖 ) ,𝒑𝑢 pos)∕𝜏)
+th singular value of 𝑆 consensus [12]. Selecting 𝑚 = 𝛺(𝑟∕𝜖) (where 𝑟 is 18: end for
+the effective rank of 𝑆 consensus ) ensures ‖𝑆 consensus −𝑆̂ ‖2 ≤𝜖‖𝑆 consensus‖2 19: end for
+under spectral decay. 20:  tensor ← tensor ∕(𝑛𝑉)
+The final clustering is performed by applying K-means to the 21: // 4. Representation Extraction
+Nyström-approximated spectral embeddings: 22: {𝑍 e 𝑣 nhanced }𝑉 𝑣=1 ←unstack( recon )
+Labels=K-means(𝑍 spectral ,𝐾). (12) 23: return  recon ,{𝑍 e 𝑣 nhanced }𝑉 𝑣=1
+5
+========== PAGE 6 ==========
+N. Pang and S. Yu Knowledge-Based Systems 352 (2026) 116923
+Fig. 1. System architecture of TCC-MVGC showing the three main computational pipelines and their interactions.
+The first phase (lines 2–6) performs view-specific graph encoding. where a graph-level representation for each view is first obtained via
+For each view, the adjacency matrix is normalized (line 3) to ensure global mean pooling. This summary is then passed through an MLP
+numerical stability. Multi-scale topological features are then aggregated and a softmax layer to produce a role probability vector 𝑅𝑣. This
+using a learnable weighted combination of 𝐾-hop neighborhood in- vector effectively assigns each view a specialized function — such as
+formation (line 4). The learnable parameters 𝜃 𝑘 allow the model to a structure or attribute expert — based on its inherent characteristics,
+dynamically balance local and global structural information, going be- allowing the framework to leverage complementary strengths.
+yond fixed-scale aggregations. Finally, an MLP projects the features to a
+Algorithm 2 Collaborative Fusion with Role Specialization
+common latent dimension 𝑑 (line 5), ensuring dimensional consistency
+across views. Require: Enhanced view representations {𝑍 e 𝑣 nhanced }𝑉 𝑣=1 ; number of
+The second phase (lines 8–10) handles tensor construction and de-
+roles 𝐶
+composition. View-specific representations are stacked along the third
+Ensure: Fused representation 𝑍fused; role assignments {𝑅𝑣}𝑉
+𝑣=1
+dimension to form a third-order tensor  ∈ R𝑛×𝑑×𝑉 (line 8). Tucker 1: // Role Specialization
+decomposition is applied to  (line 9), producing a compact core tensor 2: for 𝑣=1 to 𝑉 do
+ and three factor matrices. The view-factor matrix 𝑈(3) captures latent 3: Compute graph-level representation: 𝑔𝑣 ←
+dependencies between views and adaptively learns their importance
+GlobalMeanPool(𝑍
+e
+𝑣
+nhanced
+)
+weights, enabling the model to discern subtle high-order correlations 4: Map to role probabilities: 𝑅𝑣←softmax(MLP(𝑔𝑣))
+that pairwise methods miss. The tensor is then reconstructed (line 10) 5: end for
+to preserve the learned multi-view interactions.
+6: // Cross-view Knowledge Exchange
+The third phase (lines 12–20) incorporates tensor-based
+7: for 𝑣=1 to 𝑉 do
+contrastive learning. For each node-view pair, the loss function (lines 8: Collect other views: 𝑍other←concat({𝑍 e 𝑢 nhanced } 𝑢≠𝑣 )
+16–18) encourages the node representation 𝑧𝑣 to align with the centroid 9: Compute cross-attention: attn 𝑣 ←
+𝒑𝑣 of its assigned cluster while distanci 𝑖 ng it from other cluster MultiHeadAttention(𝑍 e 𝑣 nhanced ,𝑍other)
+pr p o os totypes. The temperature parameter 𝜏 controls the concentration 10: Enhance representation: 𝑍 e 𝑣 xchanged ←𝑍 e 𝑣 nhanced +𝜆⋅attn 𝑣
+of similarity distributions. This optimization enhances representation
+11: end for
+discriminability and promotes view-invariant features, contributing to
+12: // Adaptive Fusion
+a clustering-friendly representation space. The loss is normalized by the
+13: for 𝑖=1 to 𝑛 do
+total number of node-view pairs (line 19) for stable training.
+14: for 𝑣=1 to 𝑉 do
+The final phase (lines 22–23) extracts enhanced representations 15: Compute compatibility: 𝑐 𝑖𝑣 ←𝑓 compat (𝑧 𝑖 ,𝑟𝑣)
+f
+u
+r
+n
+o
+i
+m
+fie
+t
+d
+h e
+te n
+re
+s
+c
+o
+o
+r
+n
+r
+s
+e
+t
+p
+ru
+re
+c
+s
+t
+e
+e
+n
+d
+t a
+te
+ti
+n
+o
+s
+n
+o r
+l e
+a
+a
+n
+r
+d
+n in
+re
+g
+t u
+p
+r
+r
+n
+o
+s
+c e
+t
+s
+h
+s
+e
+.
+results, completing the 1
+1
+6
+7
+:
+: en
+C
+d
+o
+f
+m
+o
+p
+r
+ute fusion weight: 𝑤𝑣 𝑖 ← ∑𝑉
+𝑢
+e
+=
+x
+1
+p e ( x 𝑐𝑖 p 𝑣 ( ) 𝑐𝑖𝑢)
+18: Fuse representations: 𝑧fused← ∑𝑉 𝑤𝑣⋅𝑧𝑣
+𝑖 𝑣=1 𝑖 𝑖
+4.3. Collaborative fusion with role specialization 19: end for
+20: // Consistency Regularization
+Building upon the tensor representations, Algorithm 2 implements 21:  collab ← 𝑉(𝑉 1 −1) ∑ 𝑢≠𝑣 KL(𝑍 e 𝑢 xchanged‖𝑍 e 𝑣 xchanged )
+a collaborative fusion mechanism that moves beyond simplistic av- 22: return 𝑍fused,{𝑅𝑣}𝑉
+eraging. The process initiates with role specialization (lines 2–5),
+𝑣=1
+6
+========== PAGE 7 ==========
+N. Pang and S. Yu Knowledge-Based Systems 352 (2026) 116923
+Central to the fusion process is the cross-view knowledge ex- learnable balance parameters (𝛼,𝛽,𝛾), which automatically adjust the
+change (lines 7–12). For each view, the mechanism computes a cross- influence of each information source.
+attention score against all other views (line 10), governed by a multi- To enable clustering at scale, the algorithm employs the Nyström
+head attention function. The resulting attention-weighted representa- approximation for spectral embedding (lines 15–18). It begins by
+tion is then combined with the original view representation via a uniformly sampling 𝑚≪𝑛 landmark nodes. The landmark-to-landmark
+residual connection (line 11), where a tunable parameter 𝜆 controls similarity matrix 𝑊 and the node-to-landmark matrix 𝐶 are then con-
+the extent of information absorption. This design enables views to structed. The approximate spectral embeddings are efficiently derived
+selectively augment their own representations with the most relevant from these matrices using the Moore–Penrose pseudoinverse, bypassing
+insights from their peers. the need for the 𝑂(𝑛3) eigen-decomposition and reducing the com-
+The final adaptive fusion (lines 14–20) synthesizes the enhanced plexity to 𝑂(𝑚3+𝑛𝑚2). The final cluster assignments are obtained by
+view representations. A key step here is the dynamic computation of applying K-means to these approximate embeddings (line 20), while a
+fusion weights 𝑤𝑣 for each node and view (lines 16–17). A compatibil- silhouette coefficient-based loss (line 21) directly guides the learning
+ity function, imp
+𝑖
+lemented as an MLP, evaluates the affinity between
+process toward well-formed clusters.
+a node’s concatenated representations and the role vector of each
+4.5. Complete training algorithm
+view. This yields a personalized weight distribution per node, ensur-
+ing the fusion emphasizes the most relevant views for each specific
+node context—a significant advancement over static fusion methods.
+Algorithm 4 Complete Training Algorithm
+Finally, a consistency regularization term (line 23), calculated using
+KL divergence, is applied to the exchanged representations to promote Require: Multi-view graph data {𝑣}; hyperparameters 𝜆 1 ,𝜆 2 ,𝜆 3
+consensus while preserving view-specific specialties. Ensure: Trained model parameters; cluster assignments
+1: Initialize model parameters with Xavier initialization
+4.4. Efficient consensus graph learning and clustering 2: for epoch =1 to max_epochs do
+3: // Component Execution
+4:  recon ,{𝑍 e 𝑣 nhanced }←Algorithm1({𝑣})
+Algorithm 3 Efficient Consensus Graph Learning and Clustering
+5: 𝑍fused,{𝑅𝑣}←Algorithm2({𝑍
+e
+𝑣
+nhanced
+})
+Require: Fused representation 𝑍fused; multi-view graphs {𝑣}; number 6
+7
+:
+:
+L
+//
+a b
+L
+e
+o
+ls
+s
+,
+s
+𝑆
+C
+co
+o
+n
+m
+sen
+p
+su
+u
+s
+ta
+←
+tio
+A
+n
+lg orithm3(𝑍fused,{𝑣})
+Ensu of r e la : n C d l m us a t r e k r s a 𝑚 ssignments Labels; consensus graph 𝑆
+consensus
+8
+9
+:
+:
+
+//
+to
+P
+ta
+a
+l
+r
+←
+am
+∑
+e
+𝑉 𝑣
+t
+=
+e
+1
+r
+
+U
+𝑣 pr
+p
+o
+d
+to
+a
++
+te
+𝜆 1  tensor +𝜆 2  collab +𝜆 3  cluster
+1 2 : : / In / i t L ia S l H iz e S i 𝐿 m h il a a s r h it y fu C nc o t m io p n u s: t a { t ℎ i 𝑙 o } n 𝐿 𝑙= 1 1 1 0 1 : : U // p d D a y t n e a p m ar i a c m W et e e i r g s h : t 𝜃 A ← dj 𝜃 u − stm 𝜂∇ e 𝜃 n  t t otal
+3: for 𝑖=1 to 𝑛 do 12: if epoch % 10 == 0 then
+4 5
+6
+: :
+:
+f
+e
+o
+n
+r C
+d
+o 𝑙
+f
+m =
+o
+p
+r
+1 u t t o e h 𝐿 a s d h o : 𝑏 𝑖𝑙 ←ℎ 𝑙 (𝑧f 𝑖 used) 13: 𝜆 1 ,𝜆 2 ,𝜆 3 ←AdaptiveWeightAdjus  tm
+co
+e
+ll
+n
+ab
+t( ,   p
+cl
+r
+u
+o
+s
+t
+t
+o
+e
+,
+r
+ ) tensor ,
+7: end for
+14: end if
+8 9 : : 𝑆 // fe a M tu u re lt ← i-v L i S e H w - S C i o m n il s a e r n it s y u (𝑍 s G fu r se a d p ,𝑘 h , 𝐿 Co ) nstruction 1 1 5 6 : : / if / ‖ C  o 𝑡 to n ta v l e − rg  e 𝑡 t n − ot 1 c a e l‖ C < h 𝜖 e c t k h en
+1 1 1
+1
+0 1 2
+3
+: : :
+:
+𝑆 𝑆 𝑆
+//
+t c c o r o o p
+N
+n s o s s
+y
+e l - o n v
+s
+g s i
+t
+e y u
+r
+w s
+ö
+← ← ←
+m
+𝑉 1 𝛼 C
+A
+𝑆 ∑ o
+p
+f m e
+p
+𝑉 𝑣 a =
+r
+p tu 1
+o
+u r s
+x
+e t p e
+i
++
+m
+a C r 𝛽 r
+a
+s o 𝑆 i
+t
+f s
+i
+t y s
+o
+o V ( p
+n
+𝐴 o i l e 𝑣 o w , g 𝑘 y S ) + im 𝛾 i 𝑆 la c r ro it ss y - ( v { ie 𝑍 w e 𝑣 nhanced },{𝑣}) 1 1 1
+2
+7 8 9
+0
+: : :
+:
+e
+re
+n
+t
+e d
+u
+n
+r
+b f d
+n
+o r r e i f a
+T
+k
+rained model, Labels
+14: Sample 𝑚 landmark nodes: ←UniformSample(𝑛,𝑚) Algorithm 4 integrates all components into a cohesive training
+15: Compute 𝑊 ←𝑆 consensus [,], 𝐶←𝑆 consensus [∶,] pipeline. The execution follows a sequential yet integrated flow
+16: Compute approximate eigenvectors: 𝑈 approx ←Nystrom(𝑊,𝐶) (lines 3–5), where the tensor representation, collaborative fusion, and
+17: // Clustering and Loss Computation efficient clustering modules execute in order, with each consuming the
+18: Labels←K-means(𝑈 approx ,𝐾) output of its predecessor. This modular design simplifies debugging and
+19:  cluster ←SilhouetteLoss(𝑈 approx ,Labels) independent optimization while maintaining full integration.
+20: return Labels,𝑆 consensus A central aspect of the training is the comprehensive loss inte-
+gration (line 7). The total objective function  combines multiple
+Algorithm 3 addresses the scalability challenge through a series of total
+complementary objectives: prototype-based contrastive losses ensure
+efficient approximations. It begins with Locality-Sensitive Hashing
+cluster compactness; the tensor-based contrastive term enhances dis-
+(LSH) for similarity computation (lines 3–9). Instead of computing
+criminability through high-order correlations; the collaboration loss
+the prohibitive 𝑂(𝑛2𝑑) full similarity matrix, the fused node representa-
+maintains view consistency during fusion; and the clustering loss di-
+tions are projected using 𝐿 hash functions. Similarity between nodes is rectly optimizes the final assignments. The hyperparameters 𝜆 to 𝜆
+then approximated by their co-occurrence in hash buckets, dramatically balance the influence of these terms throughout training.
+1 3
+reducing the complexity to 𝑂(𝐿𝑛𝑑+𝑛log𝑛) and making million-node The optimization process employs several sophisticated techniques.
+graphs computationally tractable. An Adam optimizer with cosine annealing scheduling (line 9) en-
+The multi-source consensus graph construction (lines 11–13) sures stable convergence. A notable feature is the dynamic weight
+integrates three complementary information streams. The feature-based adjustment (lines 10–12), which periodically recalibrates the loss
+similarity 𝑆 feature is derived from the LSH approximation. The topo- weights 𝜆 1 ,𝜆 2 ,𝜆 3 based on training progress, effectively addressing
+logical similarity 𝑆 topology is computed by averaging the sparsified optimization bottlenecks. Finally, multiple convergence criteria are
+adjacency matrices from all views, retaining only the top-𝑘 connec- monitored (lines 14–16), including loss stabilization and clustering
+tions. The cross-view similarity 𝑆 cross-view captures the average attribute quality metrics, with early stopping implemented to prevent overfitting
+similarity between node pairs that are neighbors in any view. These while ensuring the model reaches an optimal solution within practical
+components are combined into a single consensus graph 𝑆 using computational constraints.
+consensus
+7
+========== PAGE 8 ==========
+N. Pang and S. Yu Knowledge-Based Systems 352 (2026) 116923
+4.6. Computational complexity analysis 4.7.1. Convergence behavior
+The learning procedure alternates between three modules: tensor
+We analyze the computational complexity of TCC-MVGC and pro- representation, collaborative fusion, and consensus clustering. Each
+vide theoretical guarantees for its key approximations. The overall module update (e.g., Tucker decomposition via alternating least
+time complexity is dominated by four components: tensor decompo- squares) reduces its local loss given the inputs from the other modules.
+sition (𝑂(𝑛𝑟 𝑟 𝑟 )), multi-scale graph convolution (𝑂(𝑉𝐾𝑛𝑑)) for sparse This block-coordinate descent structure, combined with gradient-based
+graphs, LSH 1 -b 2 a 3 sed similarity computation (𝑂(𝐿𝑛𝑑)), and Nyström ap- updates for the entire model, ensures that  total is non-increasing across
+proximation (𝑂(𝑚3+𝑛𝑚2)). Under practical parameter choices (𝑟,𝐿,𝑚≪ full training epochs. Empirically, we observe steady convergence across
+𝑛), the framework achieves near-linear scalability in the nu
+𝑖
+mber of
+all datasets (Fig. 2), indicating that the algorithm reliably reaches a
+nodes 𝑛.
+stationary point.
+4.7.2. Conditions for convergence
+4.6.1. Formal complexity bounds
+The convergence of our algorithm can be examined under stan-
+The following lemma formalizes the time and space complexity. dard assumptions for non-convex optimization. First, the composite
+loss  is bounded below by construction. Second, because we
+Lemma 1 (Complexity of TCC-MVGC). Assume |  |=𝑂(𝑛) and 𝑟 𝑖 ,𝐿,𝑚≪ employ to s ta m l ooth activation functions (e.g., ReLU, softmax) and bounded
+𝑛. Then TCC-MVGC runs in time operators such as the attention mechanism and normalized cosine
+𝑂
+(
+𝑛𝑟 𝑟 𝑟
++𝑉𝐾𝑛𝑑+𝐿𝑛𝑑+𝑚3+𝑛𝑚2) similarities, the gradient of the loss can be shown to be Lipschitz
+1 2 3 continuous over the parameter domain. Under these conditions, and
+and uses space provided the learning rate 𝜂 is chosen such that 0<𝜂<1∕𝐿 where 𝐿
+denotes the Lipschitz constant, gradient-based updates are guaranteed
+( )
+𝑂𝑛max(𝑑,𝑉)+𝑟
+1
+𝑟
+2
+𝑟
+3
++𝐿𝑛+𝑛𝑚 .
+to converge to a stationary point. The stochastic approximations intro-
+For fixed parameters, the time complexity is linear in 𝑛.
+duced by Locality-Sensitive Hashing and the Nyström method inject
+zero-mean noise into gradient estimates, which in expectation pre-
+serves the convergence properties characteristic of stochastic gradient
+Proof Sketch. Costs follow from algorithm operations: Tucker decom-
+descent, thus maintaining theoretical guarantees even under efficient
+position (𝑂(𝑛𝑟 𝑟 𝑟 )), sparse graph convolution over 𝑉 views
+1 2 3 approximations.
+(𝑂(𝑉𝐾𝑛𝑑)), hashing 𝑛 points (𝑂(𝐿𝑛𝑑)), and Nyström approximation
+with 𝑚 landmarks (𝑂(𝑚3+𝑛𝑚2)). Storage is dominated by node rep-
+4.7.3. Interaction among loss terms
+resentations, core tensor, hash tables, and landmark matrices. □
+The three core loss terms  ,  , and  are designed to
+tensor collab cluster
+cooperate:
+4.6.2. Approximation guarantees
+The scalability of TCC-MVGC relies on two approximations with •  encourages view-invariant discriminative features;
+tensor
+well-established error bounds: •  aligns views through role-aware knowledge exchange;
+collab
+•  directly improves cluster compactness and separation.
+cluster
+• LSH: For cosine similarity, using 𝐿 = 𝛺(𝜖−2log(1∕𝛿)) hash func-
+tions ensures |𝑆 feature (𝑖,𝑗)−𝑆̂ feature (𝑖,𝑗)| ≤ 𝜖 with probability ≥ The hyperparameters 𝜆 1 ,𝜆 2 ,𝜆 3 balance their contributions. During
+1−𝛿 for any node pair (𝑖,𝑗) [13]. training, we adjust these weights dynamically (Algorithm 4, lines 10–12)
+• Nyström: For the symmetric PSD consensus matrix 𝑆 of to prevent any one term from dominating. This adaptive balancing,
+consensus
+effective rank 𝑟, the approximation error satisfies ‖𝑆
+consensus
+− along with the complementary nature of the losses, leads to a stable
+𝑆̂ ‖2 ≤(1+𝑛∕𝑚)𝜎 𝑚+1 , where 𝜎 𝑚+1 is the (𝑚+1)-th singular value. optimization landscape. The ablation study (Table 4) confirms that re-
+Choosing 𝑚=𝛺(𝑟∕𝜖) guarantees ‖𝑆 consensus −𝑆̂ ‖2 ≤𝜖‖𝑆 consensus‖2 moving any term degrades performance, underscoring their synergistic
+under spectral decay [12]. interaction.
+4.8. Theoretical characterization of the model
+4.6.3. Parameter selection and theoretical implications
+The parameters 𝐿, 𝑚, and 𝑟 balance efficiency and approximation
+𝑖 This section formally characterizes the capabilities and limitations
+quality:
+of TCC-MVGC, focusing on three interconnected aspects: the repre-
+• 𝐿=32 yields a small error (𝜀≈0.05) with high confidence. sentational advantage of the tensor representation, the conditions for
+• 𝑚=512 captures the dominant spectrum of the consensus matrix, beneficial role specialization, and the inherent theoretical assumptions
+and boundaries.
+making the Nyström error negligible in practice.
+• The tensor ranks 𝑟 = 64,𝑟 = 32,𝑟 = 8 retain over 95% of the
+1 2 3
+4.8.1. Representational advantage of tensor over pairwise matrices
+tensor energy while keeping decomposition efficient.
+The third-order tensor  ∈ R𝑛×𝑑×𝑉 captures simultaneous interac-
+These theoretically guided choices explain the robust performance tions among nodes, features, and views. Through Tucker decomposi-
+observed across a wide parameter range (Section 5.5). Together, the tion, the core tensor  compactly encodes multi-way correlations, while
+complexity bounds and approximation guarantees provide a solid the-
+the factor matrix 𝑈(3) explicitly models linear dependencies across
+oretical foundation for the scalability and reliability of TCC-MVGC.
+views. This structure enables the modeling of high-order interactions
+— synergistic signals that emerge only when specific node features are
+considered under particular view combinations — which are provably
+4.7. Theoretical analysis of the optimization process
+inaccessible to pairwise matrix representations. Our ablation study
+(Table 4) validates this: on ACM and DBLP, removing the tensor module
+The training of TCC-MVGC minimizes the composite loss  (‘‘w/o Tensor’’) reduces accuracy by 5.5 percentage points on average
+total
+defined in Eq. (13). Although the objective is non-convex, we can (a 6.3% relative drop), demonstrating its advantage over matrix-based
+analyze its optimization behavior under common assumptions. representations.
+8
+========== PAGE 9 ==========
+N. Pang and S. Yu Knowledge-Based Systems 352 (2026) 116923
+4.8.2. Conditions for beneficial role specialization 5.1.2. Comparison methods
+Role specialization assigns each view a context-aware weight, pro- Our comparative analysis incorporates fourteen representative
+ducing a fused representation 𝑍role = ∑ 𝑤 𝑍 . This mechanism is graph clustering methods. As single-view baselines, we include the
+𝑣 𝑣 𝑣
+theoretically advantageous over uniform fusion (𝑍uniform = 1 ∑ 𝑍 ) widely-adopted random walk-based embedding methods
+when views exhibit complementary strengths and varying
+𝑉
+disc
+𝑣
+rim
+𝑣
+- DeepWalk [14] and node2vec [15], reporting their optimal per-
+inative power across clusters. Formally, if views are conditionally formance across all views. For multi-view integration, we evaluate
+independent given the cluster label and their mutual information with a range of advanced approaches: traditional multiplex network em-
+the label differs significantly, an optimally weighted fusion achieves bedding methods such as MNE [16]; deep learning-based methods
+higher overall mutual information. Our role specialization mechanism including AMGGCN [17] for attributed relational graphs, MAGCN [18]
+approximates this optimal weighting by emphasizing the most infor-
+using multi-view graph convolution, O2MAC [19] based on graph
+mative views for each context. The empirical benefit is confirmed
+autoencoders, and CMGEC [20] for consistent graph embedding; as
+by ablation studies: removing role specialization leads to an average
+well as recent innovations like MAGAF [1] with adaptive graph dif-
+fusion fusion, CMV-HyperGCN [21] leveraging hyperbolic geometry,
+relative accuracy drop of 1.6% (Table 4), demonstrating that adaptive
+MGCC [22] employing contrastive learning, CausalMVC [23] which
+weighting extracts a more informative consensus.
+addresses noisy view dependencies via causal representation learning,
+and Tensor Multi-Subspace Learning (TMSL) [6] for robust tensor-
+4.8.3. Theoretical limitations and assumptions based clustering, alongside MAGC [24] for attributed graph clustering
+The effectiveness of TCC-MVGC relies on several assumptions. Views with integrated structural and attribute information.
+are assumed to be complementary rather than fully redundant or inde-
+pendent; extreme redundancy nullifies the benefit of role specialization 5.1.3. Evaluation metrics
+and tensor modeling, while complete independence may hinder cross- The clustering performance is evaluated using four established met-
+view knowledge exchange. The framework is sensitive to severe or rics that provide complementary assessments. Accuracy (ACC) mea-
+systematic noise in any view, which can distort role assignment and sures the percentage of correctly clustered samples after optimal la-
+the consensus graph despite dynamic weight adjustment. The scala- bel alignment. Normalized Mutual Information (NMI) quantifies the
+bility approximations (LSH and Nyström) assume a smoothly varying information-theoretic agreement between predicted and ground-truth
+similarity structure and sufficient landmark sampling; highly irregular clusters. The F1-score offers a balanced measure of clustering precision
+or adversarial graph structures may violate these assumptions. These and recall, while the Adjusted Rand Index (ARI) assesses similarity
+limitations align with empirical observations: performance gains are between clusterings with chance correction. These metrics collectively
+narrower on more homogeneous datasets (e.g., IMDB in Table 3), and provide a comprehensive evaluation of clustering quality from multiple
+extreme parameter choices can lead to performance degradation (Fig. perspectives.
+3). Acknowledging these boundaries provides a balanced view of the
+framework’s applicability and guides future work toward more robust
+5.2. Clustering results
+designs.
+We present a comprehensive evaluation of TCC-MVGC against four-
+In summary, this theoretical characterization clarifies the math-
+teen state-of-the-art methods across seven benchmark datasets (Table
+ematical foundations of TCC-MVGC, explains the conditions for its
+3). The results confirm the superior and robust performance of our
+efficacy, and candidly discusses its limitations, thereby strengthening
+framework.
+the validity and interpretability of the proposed framework.
+TCC-MVGC demonstrates robust and superior performance. It
+achieves the highest ACC on four of the seven datasets: ACM, DBLP,
+5. Experiments Cora-MV, and the large-scale Reddit-MV. On Amazon Computer, it
+attains a competitive second-best result (86.1%), trailing the best per-
+5.1. Experimental setup former CausalMVC by a narrow margin of 0.9%. On the remaining two
+datasets (IMDB and Amazon Photo), it achieves third and fourth place
+5.1.1. Datasets
+respectively, demonstrating consistent competitiveness across diverse
+domains.
+We evaluate TCC-MVGC on seven benchmark multi-view graph
+This consistent excellence can be attributed to our framework’s
+datasets spanning diverse domains including academic networks, social
+distinct advantages. Notably, on heterogeneous academic networks
+networks, and e-commerce systems. These datasets exhibit varying
+like ACM and DBLP, the tensor-based high-order correlation modeling
+scales, view configurations, and domain characteristics, enabling com-
+drives substantial improvements, highlighting its effectiveness. The
+prehensive assessment of clustering performance under realistic multi-
+competitive results on attribute-rich e-commerce graphs, where spe-
+view scenarios. The ACM dataset represents a citation network of
+cialized methods like CausalMVC show particular strength, validate the
+academic papers with co-citation and subject relationship views. DBLP
+robustness of our collaborative fusion mechanism. Most notably, TCC-
+extends this academic context with author collaboration networks in-
+MVGC is among the very few deep multi-view methods that successfully
+corporating co-authorship, conference attendance, and research term
+scales to the million-node Reddit-MV dataset, achieving the highest
+co-occurrence views. For social network analysis, IMDB captures movie
+accuracy (65.2%) where most other baselines failed due to computa-
+relationships through co-actor collaborations and director connections.
+tional constraints. This unequivocally proves the practical necessity and
+The e-commerce domain is represented by Amazon Photo and Amazon effectiveness of our efficient approximation strategies.
+Computer datasets, which model product co-purchase behaviors at The consolidated average rank (Avg. Rank), computed only over
+different scales. To further test generalization capabilities, we include successfully completed experiments, further confirms the overall su-
+Cora MV—a multi-view extension of the classic citation network with periority of TCC-MVGC. With an average rank of 1.9, our method
+textual and reference-based views—and Reddit-MV—a large-scale so- significantly outperforms all competitors, with the second-best method
+cial media dataset with temporal proximity and topic similarity views. CausalMVC achieving an average rank of 3.4. Collectively, these results
+Table 2 provides comprehensive statistics for all datasets, highlighting not only demonstrate the state-of-the-art performance of TCC-MVGC
+the diversity in network types, sizes, and complexity levels included in but also validate its unique design principles—effectively balancing
+our evaluation. All datasets are preprocessed via feature normalization, high-order correlation modeling, nuanced fusion, and computational
+graph sparsification, and adjacency normalization. practicality for real-world multi-view graph analysis.
+9
+========== PAGE 10 ==========
+N. Pang and S. Yu Knowledge-Based Systems 352 (2026) 116923
+Table 2
+Statistics of the benchmark datasets.
+Dataset Nodes Features Views Edges per View Clusters Domain
+ACM 3025 1830 2 29,281; 2,210,761 3 Academic
+DBLP 4057 334 3 11,113; 5,000,495; 6,776,335 4 Academic
+IMDB 4780 1232 2 98,010; 21,018 3 Social
+Amazon Photo 7487 745; 7487 1 119,043 8 E-commerce
+Amazon Computer 13,381 767; 13,381 1 245,778 10 E-commerce
+Cora-MV 2708 1433; 500 2 5429; 10,858 7 Academic
+Reddit-MV 50,000 300; 200 2 125,000; 250,000 15 Social Media
+Table 3
+Clustering accuracy (ACC, %) on multi-view graph datasets.
+Method ACM DBLP IMDB A.Photo
+DeepWalk 61.3 69.8 63.2 33.5
+node2vec 61.8 70.5 64.1 34.2
+MNE 63.7 73.2 67.8 38.1
+AMGGCN 78.2 79.1 72.5 40.4
+MAGCN 77.5 80.3 73.9 44.4
+O2MAC 90.1 90.2 65.1 44.9
+CMGEC 58.3 81.9 75.2 45.3
+MAGAF 78.3 84.3 77.1 47.7
+CMV-HyperGCN 68.8 82.9 71.8 46.6
+MGCC 81.5 82.7 79.1 48.6
+MAGC 88.1 90.8 61.3 45.1
+CausalMVC 89.5 91.2 76.5 49.2
+TMSL 90.0 91.5 77.0 47.8
+TCC-MVGC 93.1 93.7 77.9 48.1
+Method A.Comp. Cora-MV Reddit-MV Avg. Rank
+DeepWalk 71.1 58.9 N/A 13.9
+Fig. 2. Convergence behavior of TCC-MVGC across all seven benchmark
+node2vec 72.4 59.7 N/A 12.8
+datasets. Academic networks (ACM, DBLP, Cora-MV) converge fastest (30–80
+MNE 75.3 63.2 N/A 11.5 iterations), social networks (IMDB, Reddit-MV) show moderate convergence,
+AMGGCN 80.7 67.8 N/A 10.2 and e-commerce graphs (Amazon Computer, Amazon Photo) exhibit moderate
+MAGCN 81.5 68.9 N/A 9.2 convergence with higher noise. The shaded region indicates the typical con-
+O2MAC 82.1 69.5 N/A 7.8 vergence window (50–100 iterations).
+CMGEC 82.8 70.1 N/A 8.3
+MAGAF 81.4 70.2 N/A 6.7
+CMV-HyperGCN 80.3 70.1 N/A 8.4
+MGCC 83.4 70.6 N/A 5.0 Notably, when the efficient approximation components (LSH
+MAGC 83.3 70.8 N/A 6.9 and Nyström methods) are removed, performance remains nearly un-
+CausalMVC 87.0 71.5 62.5 3.4
+changed, showing only a marginal average ACC decrease of 0.6%. This
+TMSL 85.0 71.8 N/A 4.6
+TCC-MVGC 86.1 73.6 65.2 1.9
+validates that our scalability-oriented approximations maintain cluster-
+ing quality while dramatically reducing computational complexity.
+Note: Best results in bold, second-best underlined. ‘‘N/A’’ indicates the method failed
+to complete within 48 h or exceeded memory limits (256 GB). Avg. Rank is computed
+Additionally, removing the role specialization module alone re-
+over successfully completed experiments (lower is better). sults in a modest performance drop, with an average ACC decline of
+1.6%. This indicates that adaptive role assignment helps refine the
+fusion process by weighting views according to their discriminative
+5.3. Ablation study power.
+In summary, TCC-MVGC’s effectiveness stems from the synergistic
+To systematically examine the contributions of individual compo- integration of its components: tensor modeling captures complex view
+nents in TCC-MVGC, we conduct a series of ablation experiments. By correlations, collaborative fusion enables effective multi-view integra-
+removing key modules sequentially and evaluating performance across tion, efficient approximations ensure scalability, and role specializa-
+multiple datasets, we quantify the impact of each design element. tion further optimizes the fusion process. This balanced design allows
+The results, summarized in Table 4, reveal several critical findings. our framework to achieve high clustering accuracy while remaining
+The removal of the high-order tensor modeling module causes the computationally feasible for real-world applications.
+most significant performance degradation, with an average ACC drop of
+approximately 5.7%. This demonstrates the essential role of capturing 5.4. Convergence and efficiency analysis
+multi-way view interactions beyond pairwise correlations.
+Disabling the collaborative fusion mechanism (including role 5.4.1. Convergence characteristics
+specialization and cross-view attention) results in a tangible and repro- The convergence behavior of TCC-MVGC across all seven bench-
+ducible drop in performance, with an average ACC reduction of about mark datasets is depicted in Fig. 2. Our method demonstrates stable
+3.0%. This confirms that our structured fusion strategy, which enables and rapid convergence characteristics, with distinct patterns emerging
+view specialization and knowledge exchange, outperforms simpler uni- based on dataset characteristics and scale.
+form fusion approaches. Academic networks (ACM, DBLP, Cora-MV) converge fastest (30–80
+To further isolate the contribution of the adaptive weighting mech- iterations) due to their structured citation and collaboration patterns.
+anism within our fusion module, we evaluate a variant ‘‘w/o Adap- Large-scale social networks (Reddit-MV) require 80–140 iterations
+tive Fusion’’ where dynamic weights (Eq. (9)) are replaced by static for stabilization, reflecting the complexity of processing million-node
+strategies (average or fixed-weight fusion). This variant shows a signif- graphs. E-commerce graphs (Amazon Computer, Amazon Photo) show
+icant performance drop of 2.8%, directly validating that node-specific moderate convergence (40–120 iterations) with higher noise levels,
+adaptive weighting is crucial and outperforms static fusion alternatives. aligning with their sparser connectivity and heterogeneous attributes.
+10
+========== PAGE 11 ==========
+N. Pang and S. Yu Knowledge-Based Systems 352 (2026) 116923
+Table 4
+Ablation study results on selected datasets. Values are reported as ACC/NMI/ARI (%) for each variant.
+Model variant ACM DBLP IMDB Amazon Computer
+TCC-MVGC (full) 93.1/88.5/90.2 93.7/86.9/89.8 77.9/72.4/70.1 86.1/82.3/81.6
+w/o Tensor 87.2/81.1/82.5 88.6/80.3/82.9 72.4/66.8/64.2 82.6/78.9/76.4
+w/o Fusion 90.9/85.2/87.1 91.3/84.1/86.5 74.0/68.9/66.3 84.4/80.1/79.0
+w/o LSH & Nyström 92.8/88.0/89.7 93.1/86.3/89.0 77.3/71.8/69.5 85.6/81.8/80.9
+w/o Role Specialization 91.8/86.7/88.3 92.2/85.4/87.9 76.4/70.9/68.2 85.0/81.0/80.1
+w/o Adaptive Fusion 90.2/84.8/86.5 90.8/83.7/85.9 74.8/69.5/67.1 83.9/79.5/78.3
+Table 5 Table 6
+Computational efficiency comparison on the largest datasets Learned view importance weights.
+(Amazon Computer and Reddit-MV). Dataset View 1 View 2
+Method Amazon Comp. Reddit-MV Speedup ACM 0.52 (Co-paper) 0.48 (Co-subject)
+Time (s) Time (s) Factor DBLP 0.48 (Co-author) 0.35 (Co-conference)
+TCC-MVGC (Ours) 285 892 1.0× IMDB 0.52 (Co-actor) 0.48 (Co-director)
+MGCC 1025 N/A 3.6× Amazon Photo 0.58 (Co-purchase) 0.42 (Attributes)
+MAGCN 1541 N/A 5.4×
+O2MAC 1237 N/A 4.3×
+CMGEC 1028 N/A 3.6×
+DeepWalk* 845 2856 3.0×
+node2vec* 932 3124 3.5×
+*Single-view methods (best performance across all views shown). N/A
+indicates failure due to memory/computation constraints.
+Social network analysis (IMDB) demonstrates intermediate conver-
+gence (40–100 iterations) with less noise, consistent with more cohe-
+sive community structures.
+5.4.2. Efficiency analysis
+The computational efficiency of TCC-MVGC is evaluated in Table 5,
+demonstrating significant speedup over state-of-the-art methods. Our
+framework achieves near-linear scalability through two key approxi-
+mations: LSH reduces similarity computation from 𝑂(𝑛2𝑑) to 𝑂(𝐿𝑛𝑑+
+𝑛log𝑛), and the Nyström method reduces eigen-decomposition from Fig. 3. Parameter sensitivity analysis.
+𝑂(𝑛3) to 𝑂(𝑚3+𝑛𝑚2).
+As shown in Table 5, TCC-MVGC processes Amazon Computer
+(13,381 nodes) in 285 s, achieving 3-5× speedup over deep multi-
+On IMDB dataset, co-actor and co-director views obtain nearly
+view baselines. For the million-node Reddit-MV, our method completes
+balanced weights (0.52 vs 0.48), suggesting their comparable contribu-
+clustering in 892 s (15 min)—the only deep multi-view approach
+tions to movie clustering. This adaptive weighting mechanism enables
+that scales to this graph size. These results validate the theoretical
+TCC-MVGC to automatically emphasize more informative views while
+complexity analysis in Section 4.6 and confirm TCC-MVGC’s practical
+mitigating the impact of noisy or redundant views, demonstrating the
+efficiency for large-scale multi-view graph clustering.
+practical value of our role specialization mechanism.
+Fig. 3 shows the parameter sensitivity analysis. Moderate rank
+5.4.3. Practical implications
+values (𝑟 = 64, 𝑟 = 32, 𝑟 = 8) achieve optimal performance, bal-
+The convergence and efficiency characteristics of TCC-MVGC have 1 2 3
+ancing representation power and computational efficiency. The number
+three key practical implications:
+of hash functions 𝐿 = 32 and landmark nodes 𝑚 = 512 provide
+• Practical Timeframes: Million-node graphs can be clustered good trade-offs between approximation quality and computational cost.
+within practical timeframes (e.g., 15 min for Reddit-MV) The robustness of TCC-MVGC to parameter variations demonstrates
+• Resource Efficiency: Memory-efficient design enables processing the stability of our framework and facilitates practical deployment in
+on standard hardware without specialized high-memory systems
+real-world scenarios.
+• Stable Training: Consistent convergence across diverse datasets
+reduces the need for extensive hyperparameter tuning
+5.6. Visualization analysis
+These advantages position TCC-MVGC as both a theoretically su- To provide an intuitive comparison of clustering performance across
+perior and practically viable solution for real-world multi-view graph different methods, we employ the t-SNE algorithm [25] to project
+clustering applications. the learned node embeddings into a two-dimensional space for visual
+analysis. Figs. 4and5 present the visualization results for the ACM and
+5.5. Case study and parameter analysis DBLP datasets, respectively. Each subfigure corresponds to a different
+clustering method, with identical colors indicating nodes belonging to
+The learned view importance weights in TCC-MVGC provide valu- the same ground-truth cluster.
+able insights into view discriminability. As shown in Table 6, on DBLP
+dataset, the co-author view receives the highest weight (0.48), indi- 5.6.1. Visualization on ACM dataset
+cating its superior discriminative power for author clustering. The co- Fig. 4(a) displays the embedding visualization for MAGCN on the
+conference and co-term views obtain weights of 0.35 and 0.17 respec- ACM dataset. The method primarily focuses on inter-view consis-
+tively, reflecting their complementary but less discriminative nature. tency but fails to adequately account for view-specific characteristics,
+11
+========== PAGE 12 ==========
+N. Pang and S. Yu Knowledge-Based Systems 352 (2026) 116923
+(a) MAGCN on ACM (b) CMGEC on ACM (a) MAGCN on DBLP (b) CMGEC on DBLP
+(c) VGMGC on ACM (d) TCC-MVGC on ACM (c) VGMGC on DBLP (d) TCC-MVGC on DBLP
+Fig. 4. Visualization of node embeddings on the ACM dataset using t-SNE Fig. 5. Visualization of node embeddings on the DBLP dataset using t-SNE
+projection. Each subfigure represents the clustering results of a different projection. Similar to ACM, the baseline methods (a–c) show varying degrees
+method: (a) MAGCN exhibits blurred boundaries and significant overlap; of clustering deficiencies, while TCC-MVGC (d) achieves clear separation
+(b) CMGEC shows fragmented clusters with scattered nodes; (c) VGMGC between clusters with minimal overlap.
+demonstrates improved cohesion but residual overlap; (d) TCC-MVGC achieves
+well-separated clusters with clear boundaries.
+claim that tensor-based high-order correlation modeling and collab-
+orative view fusion contribute significantly to improved clustering
+resulting in significant overlap between clusters. Particularly notable is
+performance.
+the blurred boundary between the blue and green clusters, indicating
+The improved visualization quality stems from several key innova-
+limited discriminative capability.
+tions in TCC-MVGC:
+Fig. 4(b) presents the results for CMGEC, which employs separate
+clustering and representation learning processes. This decoupled ap- • Tensor-based high-order modeling captures complex multi-way
+proach leads to suboptimal clustering, as evidenced by the scattered interactions among views, overcoming the limitations of pairwise
+distribution of nodes within the same class (e.g., purple nodes dis- correlation approaches used in baseline methods.
+persed across multiple regions). The fragmentation suggests insufficient • Collaborative fusion with role specialization enables different
+clustering-friendly representations. views to focus on their respective strengths while compensating
+In Fig. 4(c), VGMGC demonstrates improved performance compared for weaknesses through cross-view knowledge exchange.
+to the previous two methods. However, boundaries between certain • Efficient consensus graph learning ensures comprehensive
+clusters remain ambiguous, with noticeable overlap persisting between multi-view integration without sacrificing computational effi-
+adjacent classes. This limitation stems from inadequate modeling of ciency, particularly important for large-scale datasets.
+high-order correlations among multiple views.
+Fig. 4(d) showcases the superior performance of our proposed TCC-
+These visual comparisons provide compelling evidence supporting
+the quantitative advantages of TCC-MVGC reported in our experimental
+MVGC framework. The visualization reveals well-separated clusters
+evaluation. The clear separation between clusters and distinct bound-
+with clearly defined boundaries, demonstrating excellent discrimina-
+aries observed in our visualizations substantiate the effectiveness of our
+tive capability. This improvement can be attributed to our tensor-based
+proposed framework for multi-view graph clustering tasks.
+representation learning, which effectively captures high-order view
+correlations while maintaining computational efficiency.
+6. Related works
+5.6.2. Visualization on DBLP dataset
+In this section, we review existing research relevant to our TCC-
+A similar trend is observed on the DBLP dataset in Fig. 5. The
+MVGC framework, focusing on four key aspects: multi-view graph
+baseline methods (Figs. 5(a)–(c)) exhibit varying degrees of clustering
+clustering methods, tensor-based representation learning, scalable clus-
+deficiencies, including mixed cluster boundaries (MAGCN), fragmented
+tering algorithms, and advanced graph representation techniques.
+distributions (CMGEC), and residual overlaps (VGMGC). In contrast,
+our TCC-MVGC method (Fig. 5(d)) achieves clearly delineated clusters 6.1. Multi-view graph clustering
+with minimal inter-cluster overlap.
+Multi-view graph clustering has emerged as a critical research di-
+5.6.3. Quantitative interpretation of visual results rection to handle complex datasets with multiple information sources.
+The visual superiority of TCC-MVGC directly correlates with the Early approaches such as MNE [8] focused on multiplex network
+quantitative metrics. The well-separated clusters observed in our visu- embedding with graph fusion techniques, while PMNE [3] introduced
+alizations correspond to higher accuracy scores (0.931 on ACM and principled multi-layer network embedding with unified bipartite graph
+0.937 on DBLP), demonstrating both visual and quantitative advan- learning. These methods laid the foundation for integrating structural
+tages over competing methods. This visual evidence reinforces our information from multiple graph views.
+12
+========== PAGE 13 ==========
+N. Pang and S. Yu Knowledge-Based Systems 352 (2026) 116923
+More recent approaches have emphasized the importance of robust employed in our TCC-MVGC framework, has been widely used to
+fusion strategies. RMSC [9] employed subspace contrastive learning approximate spectral embeddings without computing full eigen-
+to enhance clustering robustness, while SwMC [7] introduced self- decompositions. This approach, combined with landmark sampling
+weighted consensus graph learning to automatically determine view strategies, enables efficient spectral clustering for graphs with millions
+importance. Chen et al. [26] proposed LGCN-FF, a learnable graph of nodes.
+convolutional network that jointly optimizes feature and graph fusion Recent work on simple contrastive graph clustering [22] and multi-
+through differentiable activation functions. Huang et al. [27] intro- scale self-supervised graph contrastive learning [30] has shown that
+duced TGNN, a target-oriented framework that separates task-relevant contrastive learning objectives can enhance clustering performance
+and task-irrelevant semantics via class-level dual-objective loss func- while maintaining computational efficiency. These approaches inspire
+tions. Liu et al. [28] proposed scalable multi-view clustering with graph our tensor-based contrastive learning component, which promotes
+filtering, demonstrating the importance of efficient graph processing in view-invariant features while preserving discriminative power.
+large-scale scenarios. However, these methods primarily rely on matrix-
+based representations that capture only pairwise relationships between 6.4. Advanced graph representation techniques
+views, limiting their ability to model complex high-order correlations.
+Deep learning-based methods have shown promising results in Beyond traditional graph clustering methods, several advanced rep-
+multi-view graph clustering. DMGI [1] leveraged graph diffusion con- resentation learning techniques have influenced our work. Newman’s
+volution with adaptive fusion, and MAGCN [2] incorporated multi- seminal work on modularity and community structure in networks [31]
+view attribute graph convolution with scalable structural learning. provides fundamental insights into community detection that inform
+O2MAC [4] proposed graph proxy fusion mechanisms for consensus our clustering objectives. The modularity measure has become a stan-
+graph intermediate multi-view information fusion. Bao et al. [23] intro- dard criterion for evaluating community quality in complex networks.
+duced CausalMVC, which employs causal content-style representation In the domain of statistical modeling, Wang et al. [32] developed
+learning to address noisy view dependency and dominant view depen- kernel estimation methods for bivariate time-varying coefficient mod-
+dency issues in deep multi-view clustering. Despite their effectiveness, els, highlighting the importance of adaptive parameter estimation in
+these approaches often suffer from computational inefficiency when complex data structures. While focused on longitudinal data, their work
+applied to large-scale graphs. inspires our adaptive fusion weight computation in multi-view graph
+clustering.
+6.2. Tensor-based representation learning Recent work on multivariate probabilistic time series forecast-
+ing [33] and time-varying coefficient spatial panel interval-valued
+Tensor-based methods have gained attention for their ability to models [34] demonstrates the value of dynamic modeling approaches
+capture high-order correlations in multi-view data. Traditional tensor in handling complex data dependencies. Fu et al. [35] proposed CCARL,
+decomposition approaches, such as Tucker decomposition used in our which employs fused Gromov-Wasserstein optimal transport to align
+work, have been successfully applied to various clustering problems. global anchors across views for context-aware representation learning.
+Cai et al. [6] introduced tensor multi-subspace learning for robust These methodologies inform our temporal-aware graph convolution
+tensor-based multi-view clustering, demonstrating the advantage of and dynamic fusion mechanisms.
+tensor representations over matrix-based methods in capturing complex
+multi-way interactions. 6.5. Comparison with existing methods
+Recent advances have integrated tensor methods with deep learning
+architectures. The work by Duan et al. [29] on dynamic scale-free graph Compared to existing approaches, TCC-MVGC offers several dis-
+embedding via self-attention provides insights into how tensor repre- tinctive advantages. Unlike traditional multi-view clustering methods
+sentations can be combined with attention mechanisms for improved that rely on pairwise view correlations, our tensor-based representation
+graph representation learning. Similarly, Zhou et al. [21] explored captures high-order interactions among multiple views simultaneously.
+hyperbolic graph neural networks, offering alternative geometric per- Compared to deep learning-based approaches that often suffer from
+spectives for high-order relationship modeling. computational inefficiency, TCC-MVGC incorporates efficient approx-
+However, existing tensor-based methods often face challenges in imation techniques including LSH-based similarity computation and
+scalability and efficient optimization, particularly when dealing with Nyström approximation for scalable spectral clustering.
+large-scale multi-view graph data. Our TCC-MVGC framework ad- Furthermore, our collaborative fusion mechanism with role spe-
+dresses these limitations through innovative tensor decomposition cialization represents a significant departure from conventional fusion
+strategies and efficient optimization techniques. strategies. By allowing different views to specialize in specific aspects
+of the data and facilitating cross-view knowledge exchange, TCC-MVGC
+6.3. Scalable graph clustering algorithms achieves more principled information integration compared to simplis-
+tic weighted averaging or early concatenation approaches employed in
+The scalability challenge in graph clustering has motivated the existing methods.
+development of various approximation techniques. Liu et al. [5] pro- The comprehensive experimental evaluation demonstrates that TCC-
+posed one-pass multi-view clustering for large-scale data, emphasizing MVGC consistently outperforms state-of-the-art methods across various
+efficiency in processing massive datasets. Xue et al. [10] introduced benchmark datasets while maintaining computational efficiency, vali-
+fast multi-view clustering with binary anchor graphs, demonstrating dating the effectiveness of our integrated approach to multi-view graph
+the effectiveness of approximation methods in reducing computational clustering.
+complexity.
+Locality-sensitive hashing (LSH) has emerged as a powerful tech- 7. Conclusion
+nique for scalable similarity computation in large graphs. As demon-
+strated in parallel hierarchical clustering approaches [3], LSH en- This paper presents TCC-MVGC, a tensor-based consensus cluster-
+ables efficient data partitioning and approximate similarity search, ing framework for multi-view graph data that addresses key limita-
+significantly reducing the quadratic complexity of pairwise similarity tions in existing methods through high-order correlation modeling,
+computations. role-specialized fusion, and scalable consensus learning. Our method
+Spectral clustering methods have also been adapted for large-scale addresses key limitations of existing approaches by introducing tensor-
+scenarios through approximation techniques. The Nyström method, based high-order correlation modeling, collaborative view fusion with
+13
+========== PAGE 14 ==========
+N. Pang and S. Yu Knowledge-Based Systems 352 (2026) 116923
+role specialization, and efficient consensus graph learning. Extensive [12] P. Drineas, M.W. Mahoney, On the nyström method for approximating a gram
+experiments demonstrate that TCC-MVGC achieves superior perfor- matrix for improved kernel-based learning, J. Mach. Learn. Res. 6 (2005)
+mance compared to state-of-the-art methods while maintaining compu- 2153–2175.
+[13] P. Indyk, Approximate nearest neighbors : Towards removing the curse of
+tational efficiency. The proposed framework provides a comprehensive
+dimensionality, in: Proceedings of the 30th ACM Symposium on Theory of
+and practical solution for multi-view graph analysis, with promising po- Computing (STOC’98), May, 1998.
+tential for real-world applications such as social community detection [14] B. Perozzi, R. Al-Rfou, S. Skiena, Deepwalk: Online learning of social represen-
+and recommender systems. tations, in: Proceedings of the 20th ACM SIGKDD International Conference on
+Knowledge Discovery and Data Mining, 2014, pp. 701–710.
+[15] A. Grover, J. Leskovec, Node2vec: Scalable feature learning for networks, in:
+CRediT authorship contribution statement
+Proceedings of the 22nd ACM SIGKDD International Conference on Knowledge
+Discovery and Data Mining, 2016, pp. 855–864.
+Ning Pang: Writing – original draft, Methodology, Funding acqui- [16] H. Zhang, L. Qiu, L. Yi, Y. Song, Scalable multiplex network embedding, in:
+sition. Shuai Yu: Validation, Data curation. International Joint Conference on Artificial Intelligence, 2018, pp. 3082–3088.
+[17] Z. Xie, M. Wu, G. Zhao, L. Zhou, Z. Gong, Z. Zhang, Attributed multi-relational
+graph embedding based on GCN, in: Proceedings of the International Conference
+Declaration of competing interest on Intelligent Computing, 2023, pp. 174–186.
+[18] J. Cheng, Q. Wang, Z. Tao, D. Xie, Q. Gao, Multi-view attribute graph convo-
+The authors declare that they have no known competing finan- lution networks for clustering, in: International Joint Conference on Artificial
+cial interests or personal relationships that could have appeared to
+Intelligence, 2021, pp. 2973–2979.
+[19] S. Fan, X. Wang, C. Shi, E. Lu, K. Lin, B. Wang, One2multi graph autoencoder
+influence the work reported in this paper.
+for multi-view graph clustering, in: The Web Conference, 2020, pp. 3070–3076.
+[20] Y. Wang, D. Chang, Z. Fu, Y. Zhao, Consistent multiple graph embedding for
+Acknowledgment multi-view clustering, IEEE Trans. Multimed. 35 (2023) 1008–1018.
+[21] M. Zhou, M. Yang, B. Xiong, H. Xiong, I. King, Hyperbolic graph neural networks:
+A tutorial on methods and applications, in: Proceedings of the 29th ACM SIGKDD
+This work is supported by fund of the Key Laboratory of Big Data
+Conference on Knowledge Discovery and Data Mining, Association for Computing
+Analysis and Parallel Computing in Shanxi Province(BDPC-24-002). Machinery, New York, NY, USA, 2023, pp. 5843–5844.
+[22] Y. Liu, X. Yang, S. Zhou, X. Liu, S. Wang, K. Liang, W. Tu, L. Li, Simple
+Data availability contrastive graph clustering, IEEE Trans. Neural Netw. Learn. Syst. 35 (10)
+(2024) 13789–13800.
+[23] S. Bao, Z. Xue, Q. Chen, S. Ou, A. Beheshti, Q.Z. Sheng, A. van den Hengel,
+Data will be made available on request.
+Y. Qi, Causalmvc: Causal content-style representation learning for deep multi-
+view clustering, in: Proceedings of the 33rd ACM International Conference on
+Multimedia, MM ’25, Association for Computing Machinery, New York, NY, USA,
+References 2025, pp. 1598–1606.
+[24] Z. Lin, Z. Kang, L. Zhang, L. Tian, Multi-view attributed graph clustering, IEEE
+[1] L. Zhou, Y. Guo, Z. Zhang, Multi-view attributed graph clustering based on Transactions Knowledge Data Eng. 35 (2) (2023) 1872–1880.
+graph diffusion convolution with adaptive fusion, Expert. Syst. Appl. (1) (2025) [25] L. van der Maaten, G. Hinton, Visualizing data using t-SNE, J. Mach. Learn. Res.
+260–272. 9 (86) (2008) 2579–2605.
+[2] S. Wang, X. Liu, S. Liu, W. Tu, E. Zhu, Scalable and structural multi-view graph [26] Z. Chen, L. Fu, J. Yao, W. Guo, C. Plant, S. Wang, Learnable graph convolutional
+clustering with adaptive anchor fusion, IEEE Trans. Image Process. 33 (2024) network and feature fusion for multi-view learning, Inf. Fusion 95 (2023)
+4627–4639. 109–119.
+[3] S.G. Fang, D. Huang, X.S. Cai, C.D. Wang, C. He, Y. Tang, Efficient multi-view [27] S. Huang, L. Fu, S. Zhuang, Y. Qiu, B. Huang, Z. Cui, T. Zhang, Going
+clustering via unified and discrete bipartite graph learning, IEEE Trans. Neural beyond consistency: Target-oriented multi-view graph neural network, in: IJCAI
+Netw. Learn. Syst. 35 (8) (2024) 12. International Joint Conference on Artificial Intelligence, 2025, pp. 5426–5434.
+[4] H. Li, Y. Guo, J. You, X. You, Z. Ren, Graph proxy fusion: Consensus graph inter- [28] L. Liu, P. Chen, G. Luo, Z. Kang, Y. Luo, S. Han, Scalable multi-view clustering
+mediated multi-view local information fusion clustering, IEEE Trans. Multimed. with graph filtering, Neural Comput. Appl. (2022).
+27 (2025) 1736–1747. [29] D. Duan, D. Zha, X. Yang, J. Shen, N. Mu, Dynamic scale-free graph embedding
+[5] X. Liu, E. Zhu, X. Liu, Y. Zhang, J. Yin, One-pass multi-view clustering for large- via self-attention, J. Web Eng. 22 (1) (2023) 55–78.
+scale data, in: Proceedings of the IEEE/CVF Conference on Computer Vision and [30] H. Zhang, Y. Ren, L. Fu, X. Wang, G. Chen, C. Zhou, Multi-scale self-supervised
+Pattern Recognition, 2022, pp. 12344–12353. graph contrastive learning with injective node augmentation, IEEE Trans. Autom.
+[6] B. Cai, G.-F. Lu, G. Ji, Y. Du, Tensor multi-subspace learning for robust Control 36 (1) (2024) 14.
+tensor-based multi-view clustering, Knowl.-Based Syst. 318 (2025) 113476. [31] M.E. Newman, Modularity and community structure in networks, Proc. Natl.
+[7] K. Zhan, C. Zhang, J. Guan, J. Wang, Multiview consensus graph clustering, in: Acad. Sci. 103 (23) (2006) 8577–8582.
+IEEE Transactions on Image Processing, vol. 31, 2022, pp. 974–986. [32] Y. Wang, B. Nan, J.D. Kalbfleisch, Kernel estimation of bivariate time-varying
+[8] Z. Kang, H. Pan, S.C. Hoi, Z. Xu, Multi-graph fusion for multi-view spectral coefficient model for longitudinal data with terminal event, J. Amer. Statist.
+clustering, Knowl.-Based Syst. 261 (2023) 110210. Assoc. 118 (542) (2023) 1125–1137.
+[9] L. Fu, S. Huang, L. Zhang, J. Yang, Z. Zheng, C. Zhang, C. Chen, Subspace- [33] V.Z. Zheng, L. Sun, Multivariate probabilistic time series forecasting with
+contrastive multi-view clustering, ACM Trans. Knowl. Discov. from Data 18 (9) correlated errors, in: 38th Conference on Neural Information Processing Systems,
+(2024) 1–35. 2024, pp. 1–42.
+[10] W. Xue, X. Liu, X. Kang, X. Zhang, X. Nie, S. Wang, Y. Yin, Fast multi-view [34] Q. Li, J. Zhang, A. Ji, Time-varying coefficient spatial panel interval-valued
+clustering with binary anchor graph, in: 2024 IEEE International Conference on models and applications, Commun. Nonlinear Sci. Numer. Simul. (Sep.) (2025)
+Multimedia and Expo, ICME, 2024, pp. 1–6. 148–166.
+[11] P. Drineas, M.W. Mahoney, On the nyström method for approximating a gram [35] L. Fu, B. Deng, S. Huang, T. Liao, C. Zhang, C. Chen, Learn from global rather
+matrix for improved kernel-based learning, J. Mach. Learn. Res. 6 (2005) than local: Consistent context-aware representation learning for multi-view graph
+2153–2175. clustering, in: IJCAI International Joint Conference on Artificial Intelligence,
+Montreal, QC, Canada, 2025, pp. 5145–5153.
+14

@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>多视图聚类的分层表示：从样本内到视图内再到视图间</title>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="katex/katex.min.css">
+<style>
+.content{min-width:0;overflow-wrap:anywhere}
+.content img{max-width:100%;height:auto}
+.content .table-scroll{max-width:100%;overflow-x:auto}
+.content .katex-display{max-width:100%;overflow-x:auto;overflow-y:hidden;padding-bottom:.25em}
+.content h2{scroll-margin-top:54px}
+</style>
+<script defer src="katex/katex.min.js"></script>
+<script defer src="katex/contrib/auto-render.min.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  renderMathInElement(document.querySelector('main'), {
+    delimiters: [{left:'$$',right:'$$',display:true},{left:'\\(',right:'\\)',display:false}],
+    throwOnError: false
+  });
+  const button = document.getElementById('navtoggle');
+  const sidebar = document.getElementById('sidebar');
+  function setOpen(open) {
+    sidebar.classList.toggle('open',open);
+    button.setAttribute('aria-expanded',String(open));
+  }
+  button.addEventListener('click',()=>setOpen(!sidebar.classList.contains('open')));
+  sidebar.querySelectorAll('a').forEach(link=>link.addEventListener('click',()=>setOpen(false)));
+  document.addEventListener('keydown',event=>{if(event.key==='Escape')setOpen(false)});
+});
+</script>
+</head>
+<body>
+<button id="navtoggle" aria-controls="sidebar" aria-expanded="false">☰ 目录</button>
+<nav id="sidebar" aria-label="文章目录"><div class="brand">论文阅读笔记</div><ul><li><a href="#一-主要研究内容">一、主要研究内容</a></li><li><a href="#二-主要贡献">二、主要贡献</a></li><li><a href="#三-主要动机">三、主要动机</a></li><li><a href="#四-具体算法">四、具体算法</a></li><li><a href="#五-实验与结果分析">五、实验与结果分析</a></li><li><a href="#六-总结">六、总结</a></li><li><a href="#来源">来源</a></li></ul></nav>
+<main class="content"><h1>多视图聚类的分层表示：从样本内到视图内再到视图间</h1>
+<h2 id="一-主要研究内容">一、主要研究内容</h2>
+<p>HRMC（Hierarchical Representation for Multi-view Clustering）针对现有基于子空间的多视图聚类（MVC）方法的两处核心局限，提出一种三级分层表示：样本内（intra-sample）自适应潜在表示、视图内（intra-view）全局相似结构、视图间（inter-view）高阶一致性。三级模型被纳入一个统一目标函数，彼此相互促进。</p>
+<p><img src="1.png" alt="图 1 · HRMC 整体框架（样本内→视图内→视图间→谱聚类）" /></p>
+<p>具体地：先用深度自编码器把每个视图的原始高维数据 \(x_n^{(v)}\) 自适应地映射为低维潜在表示 \(h_{n,L/2}^{(v)}\)；再对潜在表示做自表达（self-expression），在视图内探索样本间的全局相似结构并得到子空间表示系数矩阵 \(C_{L/2}^{(v)}\)；然后把各视图的系数矩阵排列成一个三阶张量 \(\mathcal C\)，施加张量核范数（TNN）约束以充分挖掘视图间共享的高阶一致性，同时用一个统一相似度矩阵 \(S\) 耦合各视图的表示；最后在 \(S\) 上做谱聚类得到簇划分。作者证明在张量子空间相互独立时，最优 \(\mathcal C\) 呈块对角结构，块数即簇数。</p>
+<h2 id="二-主要贡献">二、主要贡献</h2>
+<ol>
+<li>提出样本内—视图内—视图间的三级分层表示框架，用深度自编码器学习非线性、自适应的低维表示，克服线性子空间假设与浅层方法难以刻画层次非线性结构的问题。</li>
+<li>将各视图表示系数堆叠为三阶张量并施加张量核范数，显式建模视图间高阶相关性；同时以统一的相似度矩阵 \(S\) 耦合表示学习与相似度构建，避免传统两阶段策略忽略二者耦合的缺陷。</li>
+<li>证明定理 1：在张量子空间相互独立的假设下，统一目标的最优解 \(\mathcal C\) 为块对角张量，块对角结构与簇结构一一对应。</li>
+<li>设计交替方向乘子法（ADMM）求解统一目标：网络参数用 SGD 更新，\(C\)、\(S\)、\(W\) 子问题均有闭式解；在六个数据集上的实验表明方法优于八种基线。</li>
+</ol>
+<h2 id="三-主要动机">三、主要动机</h2>
+<p>现有子空间 MVC 方法存在两类局限：（1）假设线性子空间结构，而真实子空间往往非线性且复杂；（2）先构建相似度矩阵、再构建低秩表示张量，两阶段相互分离，忽略了二者的耦合，导致一致性探索不足。核映射方法虽能处理非线性，但核函数选择困难且不当核会降低性能；已有的深度多视图方法（CCA、DMF、混合/多自编码器等）多聚焦于视图特有信息或仅适用于两视图，难以充分探索跨视图的共享与互补信息。作者因此希望在同一个框架里同时学习自适应非线性表示、视图内全局结构和视图间高阶一致性，并使三者互相增强。</p>
+<h2 id="四-具体算法">四、具体算法</h2>
+<h3 id="1-模型">1 模型</h3>
+<p>记第 \(v\) 个视图的数据为 \(X^{(v)}=\{x_1^{(v)},\dots,x_N^{(v)}\}\)，\(x_n^{(v)}\in\mathbb R^{d^{(v)}}\)，共 \(V\) 个视图、\(N\) 个样本。三级表示依次定义为：</p>
+<ul>
+<li>
+<p><strong>样本内</strong>：用 \(L\) 层自编码器，第 \(l\) 层隐表示
+$$
+  h_{n,l}^{(v)}=f\big(W_{(l)}h_{n,l-1}^{(v)}+b_{(l)}\big)\in\mathbb R^{d_{(l)}},\qquad h_{n,0}^{(v)}=x_n^{(v)}.
+  \tag{6}
+  $$
+取中间层 \(H_{L/2}^{(v)}=\{h_{1,L/2}^{(v)},\dots,h_{N,L/2}^{(v)}\}\) 作为潜在表示（式 8）。</p>
+</li>
+<li>
+<p><strong>视图内</strong>：在潜表示上做自表达，并施加低秩先验，得到表示系数 \(C_{L/2}^{(v)}\)：
+$$
+  \min\ \frac12\|H_{L/2}^{(v)}-H_{L/2}^{(v)}C_{L/2}^{(v)}\|_F^2+\frac{\lambda_1}{2}\operatorname{rank}(C_{L/2}^{(v)}).
+  $$</p>
+</li>
+<li>
+<p><strong>视图间</strong>：令 \(\mathcal C=\Phi(C_{L/2}^{(1)},\dots,C_{L/2}^{(V)})\) 为把各视图系数作为 lateral slice 堆叠成的三阶张量，用统一相似度 \(S\) 耦合各视图，最终统一目标（式 11）为
+$$
+  \begin{aligned}
+  \min_{W_{(l)},b_{(l)},C,S}\ \sum_{v=1}^{V}\Big\{&amp;
+  \tfrac12\|X^{(v)}-\hat X^{(v)}\|_F^2
+  +\tfrac{\lambda_1}{2}\|H_{L/2}^{(v)}-H_{L/2}^{(v)}C_{L/2}^{(v)}\|_F^2\\
+  &amp;+\tfrac12\sum_{l=1}^{L}\big(\|W_{(l)}\|_F^2+\|b_{(l)}\|_2^2\big)
+  +\tfrac{\lambda_2}{2}\|C_{L/2}^{(v)}-S\|_F^2\Big\}
+  +\tfrac{\lambda_3}{2}\|\mathcal C\|_* .
+  \end{aligned}
+  \tag{11}
+  $$</p>
+</li>
+</ul>
+<p>预备知识（原文第 2 章）给出 bdiag/bcirc/unfold/fold 算子，以及张量—张量积、转置张量、单位张量、正交张量、TSVD 与张量核范数 TNN 的定义（定义 1–6），这些是块对角性质证明与 ADMM 求解的基础。</p>
+<h4 id="1-1-核心符号">1.1 核心符号</h4>
+<div class="table-scroll"><table>
+<thead>
+<tr>
+<th>符号</th>
+<th>含义</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>\(X^{(v)}\in\mathbb R^{N\times d^{(v)}}\)</td>
+<td>第 \(v\) 视图原始数据</td>
+</tr>
+<tr>
+<td>\(H_{L/2}^{(v)}\)</td>
+<td>自编码器中间层的潜在表示</td>
+</tr>
+<tr>
+<td>\(C_{L/2}^{(v)}\)</td>
+<td>视图内自表达系数矩阵</td>
+</tr>
+<tr>
+<td>\(\mathcal C=\Phi(\{C_{L/2}^{(v)}\})\)</td>
+<td>系数矩阵堆叠成的三阶张量</td>
+</tr>
+<tr>
+<td>\(S\)</td>
+<td>所有视图共享的统一相似度矩阵</td>
+</tr>
+<tr>
+<td>\(\lambda_1,\lambda_2,\lambda_3\)</td>
+<td>自表达、耦合、TNN 三项的权衡参数</td>
+</tr>
+<tr>
+<td>\(W_{(\cdot)},b_{(\cdot)}\)</td>
+<td>自编码器各层权重与偏置</td>
+</tr>
+<tr>
+<td>\(\beta,P\)</td>
+<td>ADMM 罚参数与拉格朗日乘子张量</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>定理 1（块对角性质）</strong>：设张量子空间 \(\{K_1,\dots,K_k\}\) 相互独立，则式（11）的最优解 \(\mathcal C\) 为块对角张量，块数与簇数相等。证明思路：把 \(\mathcal C=\mathcal B+\mathcal Q\) 分解为块对角部分 \(\mathcal B\) 与残差 \(\mathcal Q\)；由独立性可推出 \(H^{(v)}q_i^{(v)}=0\)，于是 \(\mathcal B\) 也是可行解；再由 TNN 的次可加性 \(\|\mathcal C\|_*=\|\mathcal B+\mathcal Q\|_*\ge\|\mathcal B\|_*+\|\mathcal Q\|_*\) 与最优性 \(\|\mathcal C\|_*\le\|\mathcal B\|_*\)，得等号成立、\(\mathcal Q=0\)，故唯一最优解为块对角的 \(\mathcal B\)。原文图 3 的相似矩阵可视化被作者用作该定理的实验佐证。</p>
+<h3 id="2-求解步骤-ADMM">2 求解步骤（ADMM）</h3>
+<p>引入辅助变量 \(W=\mathcal C\) 与乘子张量 \(P\)，增广拉格朗日函数（式 13）：
+$$
+\mathcal L=\sum_v\{\cdots\}+\tfrac{\lambda_3}{2}\|W\|_*+\tfrac{\beta}{2}\|W-\mathcal C+P/\beta\|_F^2 .
+$$</p>
+<p>算法 1 在每轮迭代中依次更新：</p>
+<ol>
+<li><strong>\((W_{(l)},b_{(l)})\) 子问题</strong>：网络参数用 SGD 更新（式 16）
+\(W_{(l)}\leftarrow W_{(l)}-\mu\,\partial f/\partial W_{(l)}\)，\(b_{(l)}\leftarrow b_{(l)}-\mu\,\partial f/\partial b_{(l)}\)。</li>
+<li><strong>\(C\) 子问题</strong>：解正规方程（式 18）
+\((\lambda_1 A^{(v)}+(\lambda_2+\beta)I)C_{L/2}^{(v)}=\lambda_2 S+\lambda_1 A^{(v)}+\beta W^{(v)}+P^{(v)}\)，其中 \(A^{(v)}=(H^{(v)})^\top H^{(v)}\)、\(W^{(v)}=W(:,v,:)\)、\(P^{(v)}=P(:,v,:)\)。</li>
+<li><strong>\(S\) 子问题</strong>：闭式解（式 20）\(S=\frac1V\sum_v C_{L/2}^{(v)}\)。</li>
+<li><strong>\(W\) 子问题</strong>：对 \(\mathcal C-P/\beta\) 做 TSVD，再张量奇异值阈值（式 22）\(W=\mathcal U\,\Gamma_{\lambda_3/\beta}(\mathcal S)\,\mathcal V^\top\)。</li>
+<li><strong>乘子更新</strong>：式（23）\(P\leftarrow P+\beta(W-\mathcal C)\)，并 \(\beta\leftarrow\min(1.1\beta,\beta_{\max})\)。</li>
+</ol>
+<p>算法以 \(\beta=10^{-4}\)、\(\beta_{\max}=10^{10}\)、最大迭代 100 次初始化，停止条件为 \(\|W-\mathcal C\|_\infty\le 10^{-7}\)；最后在 \(S\) 上做谱聚类，输出聚类结果。</p>
+<p><strong>复杂度</strong>：网络训练 \(O(aN^3)\)（\(a\) 为 epoch 数），\(C\) 子问题 \(O(N^3)\)，\(W\) 子问题 \(O(2N^2V\log N+N^2V^2)\)，总复杂度 \(O\big(t(aN^3+2N^2V\log N+N^2V^2)\big)\)。<strong>收敛性</strong>：作者明确指出由于多变量块难以给出理论收敛证明，仅依据 [42,43] 声称经验收敛，并在实验中用相对误差曲线（图 7）展示数值收敛；笔记如实保留&quot;理论收敛未证、只有经验收敛&quot;这一限制。</p>
+<h2 id="五-实验与结果分析">五、实验与结果分析</h2>
+<p><strong>设置</strong>：8 个基线为 tSVD-MSC、RMSL、WTNNM、MCLES、MDcR、PLrSC、DMF-MVC、LeaSC；6 个指标为 ACC、NMI、AR、F-score、Precision（英文表 2 写作 purity）、Recall；10 次独立试验取均值与方差；参数 \(\lambda_1,\lambda_3\in\{0.001,0.005,0.01,0.05,0.1,0.5,1\}\)，\(\lambda_2=1\)，学习率 \(\mu=2\times10^{-10}\)；tanh 激活，五层网络 \(d^{(v)}\)–200–100–200–\(d^{(v)}\)，逐层预训练加微调，结构先验用 SSC 初始化。数据包括一个三视图模拟数据集（四类、每类 200 个 2D 潜在点，经不同非线性变换生成）和四个真实数据集：100Leaves（1600 图，100 类，三视图）、MSRC（210 对象，7 类，三视图）、BBCnews（685 报道，5 类，四视图）、Webkb（203 网页，4 类，三视图）。</p>
+<p><strong>模拟数据（表 1）</strong>：HRMC 在六个指标上全部达到 \(1.0000\pm0.0000\)；次好为 WTNNM（ACC 0.9963、NMI 0.9842、AR 0.9900、F-score 0.9925、Precision 0.9925、Recall 0.9926），LeaSC ACC 0.9504，其余方法明显更低（RMSL 仅 0.4050）。作者归因：WTNNM 在原始特征空间加权奇异值；tSVD-MSC/RMSL/MCLES 只考虑视图间一致性、忽略视图特有局部非线性；MDcR 忽略视图间高阶相关性。</p>
+<p><img src="note_images/original-table-1.png" alt="表 1 · 模拟数据上各方法六指标对比" /></p>
+<p><img src="2.png" alt="图 2 · 模拟数据可视化" /></p>
+<p><img src="3.png" alt="图 3 · 学习到的相似矩阵块对角结构（佐证定理 1）" /></p>
+<p><strong>真实数据（表 2）</strong>：在 100Leaves 上 HRMC 六项全部最佳（ACC 0.9144、NMI 0.9783、AR 0.9046、F-score 0.9055、purity 0.8680、Recall 0.9465）；在 BBCnews 上 ACC/NMI/AR/F-score/purity 最佳（0.9688/0.9064/0.9231/0.9412/0.9505），但 Recall 列 LeaSC 0.9409 优于 HRMC 0.9322；在 MSRC 上 HRMC 的 ACC 0.9810 与 WTNNM 并列最佳、purity 0.9613 最佳，但 NMI/AR/F-score/Recall 均略低于 WTNNM；在 Webkb 上 HRMC 的 ACC/AR/F-score/purity/Recall 最佳，NMI 0.4160 略低于 WTNNM 0.4190。需如实指出：作者文字称&quot;所有情况下各项指标最佳&quot;，但表中存在上述并列与反例（BBCnews Recall、MSRC 多列、Webkb NMI），不能照抄绝对化结论。Webkb 因数据过稀疏无法计算 SVD，MCLES 与 DMF-MVC 未列（原表脚注 †）。</p>
+<p><img src="note_images/original-table-2.png" alt="表 2 · 四个真实数据集上各方法六指标对比" /></p>
+<p><img src="4.png" alt="图 4 · MSRC 上各方法可视化对比" /></p>
+<p><strong>消融实验（表 3）</strong>：完整 HRMC 在模拟数据上六指标均为 1.0000；去掉高阶相关性变体为 0.9587/0.8895/0.8965/0.9224/0.9185/0.9264（次好）；去掉非线性项骤降至 0.2813/0.0075/0.0026/0.2769/0.2508/0.3092；去掉全局结构降至 0.2512/0.0074/0.0020/0.3982/0.2491/0.9925。可见高阶相关性项贡献相对最小，而非线性项与全局结构对性能至关重要，三者相辅相成。</p>
+<p><img src="note_images/original-table-3.png" alt="表 3 · 三个层次化组件的消融" /></p>
+<p><img src="5.png" alt="图 5 · 各组件作用的可视化" /></p>
+<p><strong>参数敏感性与收敛（图 6、图 7）</strong>：\(\lambda_2\in[1,10]\)、\(\beta\in[0.0001,2]\) 时性能稳定，\(\lambda_1\)、\(\lambda_3\) 较敏感，经验取 \(\lambda_2=1\)、\(\beta=0.0001\)，\(\lambda_1,\lambda_3\) 在 \([0.001,0.1]\) 以 0.004 为间隔调节；图 7 在 BBCnews 与 Webkb 上的相对误差随迭代迅速降至零，展示数值收敛（非理论证明）。</p>
+<p><img src="6.png" alt="图 6 · 参数敏感性分析" /></p>
+<p><img src="7.png" alt="图 7 · 相对误差随迭代变化的收敛曲线" /></p>
+<h2 id="六-总结">六、总结</h2>
+<p>HRMC 把深度自编码器、视图内自表达与视图间张量低秩约束整合为一个分层表示框架，用统一相似度矩阵耦合表示学习与相似度构建，并从理论上给出块对角结构保证（定理 1）。<em>ADMM</em> 求解中各子问题多为闭式，复杂度随样本数线性增长（网络训练除外）。实验在模拟与四个真实数据集上整体优于八种基线，消融验证三级结构各自有效。需注意的边界：收敛仅有经验证据而无理论证明；真实数据结果存在个别并列与反例，作者文字结论略显绝对；英文表 2 的 &quot;purity&quot; 与译文 &quot;Precision&quot; 用词不同，笔记按原表保留原貌并在正文注明。</p>
+<h2 id="来源">来源</h2>
+<p>Jing-Hua Yang, Chuan Chen, Hong-Ning Dai, Meng Ding, Le-Le Fu, Zibin Zheng. <em>Hierarchical Representation for Multi-view Clustering: From Intra-sample to Intra-view to Inter-view</em>. In Proceedings of the 31st ACM International Conference on Information &amp; Knowledge Management (CIKM '22), 2022, pp. 2362–2371. DOI: <a href="https://doi.org/10.1145/3511808.3557349">10.1145/3511808.3557349</a>. 所给 PDF 即发表版（含 CIKM '22 页眉与 DOI），笔记按此版本解读；数值与表图均取自该 PDF，未引入外部数据。</p>
+
+</main>
+</body>
+</html>

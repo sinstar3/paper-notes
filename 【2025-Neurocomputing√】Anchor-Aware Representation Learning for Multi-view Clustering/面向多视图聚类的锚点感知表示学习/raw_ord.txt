@@ -1,0 +1,5910 @@
+
+========== PAGE 1 ==========
+---- [FULL] ----
+Neurocomputing
+---- [FULL] ----
+Anchor-aware representation learning for multi-view clustering
+---- [FULL] ----
+Haotian Zhang a , Wei Guo e, b,∗ , Ruiyin Liu c, d , Qiang Yang e , Xuefei Xiao e , Jilin Li a , Gang Lei a,
+Gang Chen a iD
+---- [FULL] ----
+a Institute of Carbon Dioxide Capture and Storage & Resource Utilization in Industrialized Cities, Yibin University, Yibin, 644000, China
+b Department of Computer Science, Nanjing University of Science and Technology, Nanjing, 210000, China
+c Guizhou Engineering Research Institute of Oil&Gas Exploration and Development, Guiyang, 550000, China
+d Key Laboratory of Unconventional Natural Gas Evaluation and Development in Complex Tectonic Areas, Ministry of Natural Resources, Guiyang, 550000, China
+e School of Computer Science and Technology, Yibin University, Yibin, 644000, China
+---- [FULL] ----
+Anchor-based multi-view clustering has garnered considerable attention in recent years owing to its ability
+to reduce computational overhead and enable efficient processing of large-scale datasets. However, existing
+anchor-based multi-view clustering models still present limitation: while orthogonality constraints are imposed
+on anchors to enhance their discriminative properties, the inherent relationships among anchors are neglected.
+To address this limitation, a novel Anchor-Aware Representation Learning for Multi-view Clustering (AARLMC)
+model is proposed. Specifically, anchor-wise self-representation learning is implemented, with orthogonality
+constraints applied to the anchor self-representation matrices to uncover intrinsic relationships among anchors.
+Furthermore, enhanced anchor representations are generated through this process. The anchor graphs are stacked
+into a third-order tensor with tensor nuclear norm constraint to explore the high-order correlations among multiview data. Anchor-wise self-representation learning, enhanced anchor representations, and tensor representation
+are integrated into a unified framework. An optimization algorithm is developed to solve the proposed model.
+Comparative experiments on twelve benchmark datasets against thirteen state-of-the-art multi-view clustering
+methods demonstrate that the proposed model achieves superior performance. The source code is available on
+https://github.com/guowei1314/AARLMC.
+---- [FULL] ----
+∗ Corresponding author at: School of Computer Science and Technology, Yibin University, Yibin, 644000, China.
+---- [FULL] ----
+Email addresses: 2019116007@yibinu.edu.cn (H. Zhang), guowei8528@gmail.com (W. Guo), jacoblry@outlook.com (R. Liu), scyangqiang@163.com (Q. Yang),
+15388483912@163.com (X. Xiao), ljlgeology@163.com (J. Li), 929584467@qq.com (G. Lei), 2015116003@yibinu.edu.cn (G. Chen).
+---- [FULL] ----
+https://doi.org/10.1016/j.neucom.2025.131441
+Received 7 April 2025; Received in revised form 14 July 2025; Accepted 30 August 2025
+---- [FULL] ----
+Available online 2 September 2025
+0925-2312/© 2025 Elsevier B.V. All rights are reserved, including those for text and data mining, AI training, and similar technologies.
+---- [L] ----
+A R T I C L E
+I N F O
+---- [L] ----
+A B S T R A C T
+---- [L] ----
+Communicated by C. Deng
+---- [L] ----
+Keywords:
+Multi-view clustering
+Large-scale datasets
+Self-representation learning
+Orthogonality constraints
+Tensor nuclear norm
+---- [L] ----
+1. Introduction
+---- [L] ----
+With the advancement of the Internet of Things (IoT), data is no
+longer confined to single-view representation but increasingly exhibits
+multi-view characteristics. For instance, an image can be described by
+Local Binary Patterns (LBP), Scale-Invariant Feature Transform (SIFT),
+and Histogram of Oriented Gradients (HOG), thereby providing a more
+comprehensive characterization. Multi-view clustering aims to leverage both the consistent and complementary information across multiple
+views to partition samples into distinct clusters, where inter-cluster samples exhibit higher similarity while intra-cluster samples demonstrate
+greater dissimilarity.
+---- [L] ----
+Multi-view clustering methods have attracted significant research
+attention in recent years due to their capability to comprehensively explore structural information in data [1,2]. Existing multi-view clustering
+---- [R] ----
+methods can be fundamentally classified into three categories based
+on their approaches to construct similarity matrices, i.e., graph-based
+methods, deep learning-based methods, and subspace-based methods.
+---- [R] ----
+Graph-based methods construct similarity matrices based on the distance among samples and obtain a consensus graph through graph fusion
+mechanisms [3,4]. For example, Gu et al. [5] derive view-compatible
+latent representations from raw data and construct a consensus graph
+through connectivity constraint. To mitigate the adverse effects caused
+by inconsistent multi-view characteristics, Zhao et al. [6] propose a
+novel latent representation learning method with multi-graph fusion
+module to acquire the unified representation from multi-view features.
+However, these methods only consider the direct relationships between
+samples while neglecting the complex high-order relationships among
+them. Therefore, to explore high-order similarity relationships between
+samples, some high-order graph-based methods are proposed [7,8]. For
+
+========== PAGE 2 ==========
+---- [FULL] ----
+Category
+Models
+#1
+#2
+#3
+#4
+Remarks
+---- [FULL] ----
+Subspace
+MSC-AS [35]
+×
+×
+×
+×
+(1) Adaptive dictionary learning via similarity search
+(2) Extract low-rank and clean affinity matrices
+ELMSC [36]
+×
+×
+×
+×
+(1) Construct an enhanced data matrix to enhance the representation
+(2) Sparse regularization for self-representation matrix
+RLRMVSC [37]
+√
+×
+×
+×
+(1) High-order rank approximation for low-rank representation
+(2) Adaptive noise penalty matrix for robust clustering
+Graph
+RJGMC [4]
+√
+×
+√
+√
+(1) Employ 𝑙 1 -norm to enhance the algorithm’s robustness
+(2) Introduce a novel adaptive weighting scheme
+LTBPL [38]
+√
+√
+×
+×
+(1) Employ low-rank tensor constraint to recover the intrinsic structure
+(2) Incorporate view-specific weights
+EGMVC [39]
+√
+×
+×
+×
+(1) Unify the consensus graph with a consensus data representation
+(2) Integrate spectral embedding and soft clustering into the optimization
+Deep learning
+3MC [11]
+×
+×
+×
+×
+(1) Perform contrastive learning independently on deep features
+(2) Transform the features in each layer into high-level semantic labels
+DMvCGSA [40]
+√
+×
+×
+×
+(1) Capture view-specific features and latent structural relationships
+(2) Align cluster centroids across views to extract task-beneficial consensus
+DMSC-HDOC [41]
+×
+×
+×
+×
+(1) Resample the original features and learn diverse features
+(2) Introduce a feature-to-feature contrastive loss
+Anchor
+DAGF [42]
+×
+×
+×
+√
+(1) Construct view-specific bipartite graphs with diverse anchors
+(2) Sample alignment and anchor fusion mechanism
+SAGL [32]
+√
+×
+×
+√
+(1) Joint learning of consensus anchors and anchor graph
+(2) One-stage clustering via rank-constrained anchor graph
+SFOMVC-TR [43]
+×
+√
+×
+√
+(1) Privacy-preserving training under the coordination of the server
+(2) 𝐿 𝑝,𝑞sparse regularization to mitigate redundancy
+---- [FULL] ----
+Ours
+√
+√
+√
+√
+(1) Anchor-wise self-representation explore the similarity of anchors
+(2) Enhanced anchor representations with geometric and global fusion for
+sample reconstruction
+---- [FULL] ----
+Conditions #1 - #4 respectively represent: (1) adaptive view-weighting, (2) tensor representation, (3) anchor similarity preservation, and (4) near-linear computational
+complexity.
+---- [L] ----
+example, Xin et al. [9] integrate the selection of multi-order graphs and
+the learning of their corresponding weights into a unified framework by
+incorporating the 𝑙 1,2 -norm. To preserve the local structure of the data,
+Zhan et al. [10] integrate first-order and second-order similarities and
+derive optimal embedding representations for multi-view data through
+joint regularizations.
+---- [L] ----
+Deep learning-based methods leverage the powerful nonlinear fitting capability of deep neural networks to extract multi-level features from the data [11,12]. For example, Huang et al. [13] introduce a Transformer-based feature fusion contrastive module for
+low-dimensional feature learning. Du et al. [14] design a consensus
+regularization to learn the common representation and introduce a clustering embedding layer to jointly optimize representation learning and
+clustering tasks. These deep learning-based methods effectively model
+complex nonlinear relationships with efficient adaptability. However,
+they typically require large amounts of training data and often lack
+interpretability.
+---- [L] ----
+Subspace-based methods partition samples into multiple clusters
+by identifying their inherent cluster structures across different dimensions [15–21]. For example, Luo et al. [22] introduce a set of relaxed
+consistency matrices to enable collaborative learning between the selfrepresentation matrices and the global consistency matrices, while
+employing double-sided orthogonal diversity to enhance the discriminability between the relaxed consistency matrices and specificity matrices. Ma et al. [23] propose an automatic neighbor discovery strategy
+that eliminates the need for additional hyperparameters while directly
+exploring the local structure of the consensus matrix. These methods
+effectively eliminate redundancy and noise while enhancing clustering performance. However, they typically require matrix inversion of
+the self-representation matrix, incurring computational complexity of
+𝑂(𝑁 3 ) that severely limits their scalability to large-scale datasets.
+---- [L] ----
+To address the high computational complexity of subspace-based
+clustering methods, numerous anchor-based methods have been proposed in recent years, which reduce computational complexity to 𝑂(𝑁)
+[24,25]. These methods select a subset of points from the original
+---- [L] ----
+Table 1
+Some differences between some existing models and the proposed model.
+---- [R] ----
+data as reference anchors and construct relationships between samples
+and anchors, which significantly reduces computational overhead while
+improving clustering efficiency [26–29]. For example, Wu et al. [30]
+employ non-negative matrix factorization (NMF) to decompose the bipartite graph and utilize the log pseudo-norm to enhance the sparsity of
+embeddings. Ji et al. [31] employ self-paced learning to progressively integrate anchors of varying quality into the learning process and construct
+an anchor graph. However, the anchor graph generation in this method
+is decoupled from the clustering process. To integrate the clustering
+procedure into the optimization framework, some approaches introduce
+graph connectivity constraints [32,33]. For example, Guo et al. [34] integrate discriminative anchor learning and optimal structured anchor
+graph construction into a unified framework.
+---- [R] ----
+While most anchor-based clustering methods achieve promising performance, they still have the following deficiencies. Predefined anchors
+(e.g., via k-means) lack adaptability to global structure of anchors. While
+orthogonality constraint on anchor matrix ensures diversity of anchors,
+which ignores the similarity of anchors. To solve the above limitations,
+a model named Anchor-Aware Representation Learning for Multi-view
+Clustering (AARLMC) is proposed. Specifically, inspired by Local Linear
+Embedding (LLE) algorithm [44], we enhance the latent relationships
+among anchors through anchor-wise self-representation learning, and
+the generated enhanced anchors are used to mine the similarity information of anchors. To enhance the representation capability of anchor
+graphs, the anchor graphs are stacked as the third-order tensor and regularized by the tensor nuclear norm, which exploits the low-rank property
+and high-order relationships of multi-view data. Furthermore, Table 1
+compares the proposed model with some existing multi-view clustering
+methods. It is obvious that advantages of the proposed model over existing models include: adaptive view-weighting, tensor representation,
+anchor similarity preservation, and near-linear computational complexity. Notably, no prior multi-view clustering framework simultaneously
+addresses all these critical aspects. The framework of AARLMC is presented in Fig. 1, and the primary contributions of this work are outlined
+as follows:
+
+========== PAGE 3 ==========
+---- [FULL] ----
+Fig. 1. The framework of the proposed AARLMC.
+---- [L] ----
+• An anchor-wise self-representation mechanism with orthogonal constraints is introduced to model latent anchor relationships while
+enhancing discriminability.
+• The learned self-representation enables enhanced anchor representations, which dynamically capture the relationships of anchors.
+Generated anchor graphs are integrated into a third-order tensor
+with a tensor nuclear norm constraint to exploit low-rank property
+and high-order correlations of the multi-view data.
+• Anchor-wise self-representation, enhanced anchor representations,
+and tensor representation are integrated into a unified framework,
+and an efficient algorithm is designed to solve the proposed model.
+Extensive experiments demonstrate superior clustering performance
+of the proposed model over thirteen baseline methods on twelve
+datasets, with additional validation in cancer subtyping tasks.
+---- [L] ----
+The structure of the paper is as follows: Section 2 introduces the notations and related works. Section 3 explains the methodology behind
+the proposed model. Section 4 presents the experimental results along
+with their analysis. Finally, Section 5 provides the conclusion of the
+study.
+---- [L] ----
+2. Notations and related works
+---- [L] ----
+2.1. Notations and their descriptions
+---- [L] ----
+We define lowercase bold italic letters (e.g., 𝒂) as vectors, uppercase
+bold italic letters (e.g., 𝑨) as matrices, and uppercase bold calligraphic
+italic letters (e.g.,  ∈ R 𝑛 1 ×𝑛 2 ×𝑛 3 ) as third-order tensors,  𝑓 is the
+---- [L] ----
+Fourier tensor of , and 𝑨 (𝑖)
+---- [L] ----
+𝑓is the 𝑖-th frontal slice of  𝑓 . The definitions
+of the remaining notations are outlined in Table 2.
+---- [L] ----
+2.2. Self-representation multi-view clustering
+---- [L] ----
+Subspace clustering aims to partition high-dimensional data into
+multiple subspaces. Its core principle lies in representing samples
+through linear combinations of samples within the dataset, thereby revealing the inherent structure of the data. Given the multi-view dataset
+{𝑿(
+---- [L] ----
+𝑉
+---- [L] ----
+𝑣) }
+---- [L] ----
+𝒙 𝑣 ,
+𝑖
+---- [L] ----
+with 𝑁 samples, each sample is represented as
+𝑣=1
+---- [L] ----
+the goal
+of self-representation
+---- [L] ----
+is to express each sample 𝒙𝑣
+---- [L] ----
+a linear combination of
+---- [L] ----
+as
+∑
+---- [L] ----
+𝑖
+---- [L] ----
+𝑁
+other samples, i.e., 𝒙𝑣
+---- [L] ----
+≈
+𝑗≠𝑖𝑠 𝑣
+---- [L] ----
+𝑗𝑖𝒙 𝑣,
+𝑗
+---- [L] ----
+where 𝑠𝑣
+---- [L] ----
+the
+contribution weight of the 𝑗-th sample to the linear combination of the
+𝑖-th sample. The representation relationships of all samples can be expressed in matrix form, and by using the Frobenius norm to measure
+the representation error, self-representation multi-view clustering can
+---- [L] ----
+represents
+𝑖
+---- [L] ----
+𝑖
+---- [L] ----
+𝑗
+---- [R] ----
+Table 2
+The descriptions of notations.
+---- [R] ----
+Notations
+Meanings
+---- [R] ----
+√∑
+---- [R] ----
+Frobenius norm, ||𝑨||𝐹
+---- [R] ----
+=
+𝑖,𝑗𝑨2
+∑
+𝑖𝑗
+---- [R] ----
+|| ⋅ ||𝐹
+---- [R] ----
+|| ⋅ ||2
+---- [R] ----
+𝑙 2,1 -norm, ||𝑨|| 2,1 =
+---- [R] ----
+||
+𝑗
+𝑨(∶, 𝑗)||
+√
+---- [R] ----
+,1
+|| ⋅ ||2
+---- [R] ----
+∑
+𝑙 -norm,
+---- [R] ----
+|| ||2
+---- [R] ----
+=
+𝑗𝑎2
+---- [R] ----
+𝒂
+---- [R] ----
+𝑗
+∑
+‖𝑨‖ =
+min(𝑛1 ,𝑛)
+Nuclear norm of matrix,
+---- [R] ----
+|| ⋅ ||∗
+---- [R] ----
+𝑗=1
+𝜎(𝑨)
+∑
+∑
+Nuclear norm of tensor, ‖‖
+(
+⊛=
+---- [R] ----
+∗
+---- [R] ----
+𝑛3
+---- [R] ----
+min(𝑛1
+---- [R] ----
+,𝑛 2 )
+---- [R] ----
+𝑘
+---- [R] ----
+𝑘=1
+𝑗=1
+𝜎
+)
+∑
+---- [R] ----
+|| ⋅ ||⊛
+---- [R] ----
+(𝑨
+)
+|
+‖𝑨‖
+---- [R] ----
+𝑗
+---- [R] ----
+|
+∞
+---- [R] ----
+‖⋅‖ ∞
+| ⋅ |
+𝑉
+𝑑 𝑣
+𝑁
+𝑐
+𝑚
+---- [R] ----
+𝑖,𝑗 |𝑨|
+|
+𝑖𝑗|
+Absolute value
+The number of views
+The feature dimension of the 𝑣-th view
+The number of samples
+The number of clusters
+The number of anchors
+---- [R] ----
+= max
+---- [R] ----
+be formulated as follows:
+---- [R] ----
+𝑉∑
+---- [R] ----
+‖𝑿 𝑣 − 𝑿 𝑣 𝑺 𝑣 ‖ 2
+---- [R] ----
+𝐹+ 𝜆𝑓 (𝑺 𝑣 )
+---- [R] ----
+min
+𝒁 𝑣 ,𝑺 𝑣
+---- [R] ----
+(1)
+---- [R] ----
+𝑣=1
+---- [R] ----
+s.t. 𝑺 𝑣 ≥ 0, 𝑺 𝑣 𝟏 = 𝟏,
+---- [R] ----
+𝑣
+where ‖⋅‖
+---- [R] ----
+denotes Frobenius norm, 𝜆 is
+---- [R] ----
+a trade-off parameter, 𝑺
+∈
+R 𝑁×𝑁is the self-representation matrix composed of all elements
+---- [R] ----
+𝐹
+---- [R] ----
+𝑠 𝑣,
+𝑖𝑗
+𝑓(𝑺 𝑣 )
+𝑣
+represents
+---- [R] ----
+the function applied to 𝑺 , thereby better capturing
+the intrinsic structure of the data. The constraints are applied to ensure
+that the elements of the self-representation matrices have probabilistic
+significance.
+---- [R] ----
+Although clustering methods based on model (1) achieve excellent
+clustering performance, the matrix inversion involved in the solution
+process incurs a complexity of 𝑂(𝑁 3 ), making it unsuitable for handling
+large-scale datasets.
+---- [R] ----
+2.3. Anchor-based multi-view clustering
+---- [R] ----
+Self-representation-based clustering methods reconstruct a complete
+dictionary to generate self-representation matrices, which incurs significant computational overhead. Therefore, anchor-based methods have
+been proposed in recent years. The core idea is to select or generate a
+subset of landmarks (i.e., anchors) from the original samples and then
+construct relationship matrices between the anchors and the samples.
+Anchors can be obtained by applying the 𝑘-means to the original data
+or incorporating the anchors into the optimization process of the model.
+
+========== PAGE 4 ==========
+---- [L] ----
+Thus anchor-based multi-view clustering model can be formulated as
+follows:
+---- [L] ----
+∑
+�
+min
+---- [L] ----
+∑
+�
+||�� −
+---- [L] ----
+�||2
+�
+�
+���
++
+�(�
+---- [L] ----
+�
+)
+---- [L] ----
+,�
+�
+�=1
+�=1
+(2)
+---- [L] ----
+�
+�
+---- [L] ----
+s.t. ��
+---- [L] ----
+� � = � , �
+---- [L] ----
+� ≥ 0, � � � = �,
+---- [L] ----
+where
+---- [L] ----
+the �-th view, � ∈ R �� is
+the anchor graph of the �-th view, � is the number of anchors (� ≪ � ),
+�(�
+---- [L] ----
+∈ R �� ×�
+---- [L] ----
+��
+---- [L] ----
+anchor
+�
+×
+is the
+matrix of
+---- [L] ----
+�)
+��
+is a constraint function imposed on
+, � �≥ 0 and � � � = �
+ensure that the elements in each column of the anchor graph have
+---- [L] ----
+�
+��
+probabilistic significance. Let
+denote the -th anchor of
+�
+---- [L] ----
+�� ∈
+---- [L] ----
+R �� ×1
+---- [L] ----
+,
+the
+---- [L] ----
+�
+= � enforces ��
+---- [L] ----
+�
+� � (
+� ≠
+�
+---- [L] ----
+orthogonality
+�
+constraint ��
+---- [L] ----
+�) = 0.
+Geometrically, this constraint maximizes the minimal pairwise angle
+among anchors, i.e., �
+= min
+min
+ar
+�
+---- [L] ----
+) = 90 o, thereby en-
+��
+�
+�
+hancing the discriminability between anchors. Compared with complete
+similarity matrix ��
+---- [L] ----
+≠
+ccos(
+�
+---- [L] ----
+��
+---- [L] ----
+of size � × � ,
+---- [L] ----
+graph � �of size � × �
+significantly reduces the computational complexity. Moreover, the solution process involves a computational complexity of �(�). The linear
+complexity with respect to the number of samples enables anchor-based
+multi-view clustering methods to efficiently handle large-scale dataset.
+---- [L] ----
+anchor
+---- [L] ----
+3. Formulation
+---- [L] ----
+3.1. Anchor-wise self-representation
+---- [L] ----
+The Local Linear Embedding (LLE) algorithm [44] establishes that
+data points on a smooth manifold can be reconstructed through lin­
+ear combinations of their local neighbors, which can be denoted as
+follows:
+---- [L] ----
+∑
+�
+∑
+∑
+�
+min
+---- [L] ----
+�� �
+� −
+�
+� ||
+---- [L] ----
+, s.t.
+� = 1,
+(3)
+�
+��
+�� �=1
+�∈ (�)
+�=1
+---- [L] ----
+||�
+---- [L] ----
+where ||⋅||2 denotes �2-norm, �� denotes the �-th sample vector, the weight
+coefficient ��� quantifies the contribution of neighboring point �� in
+the locally linear reconstruction of data point ��, and  (�) denotes the
+neighborhood of ��. This fundamental insight motivates our anchor-wise
+self-representation module. For each anchor ��
+---- [L] ----
+� , we generalize concept
+of LLE to learn anchors relationships through
+---- [L] ----
+∑
+�
+---- [L] ----
+=
+�� ��
+(4)
+�
+�� �,
+---- [L] ----
+��
+---- [L] ----
+�≠�
+---- [L] ----
+where �� represents the contribution weight of the �-th anchor to the
+��
+linear combination of the �-th anchor, and indicates geometric dependencies between anchors �� and ��
+---- [L] ----
+� . The representation relationships of
+�
+all anchors can be expressed in the matrix form as follows:
+---- [L] ----
+∑
+�
+∑
+�
+min
+�
+||��
+---- [L] ----
+− � �� �− � �||
++
+||� �||
+�
+---- [L] ----
+�
+�
+�
+---- [L] ----
+,1
+,�,�
+�=1
+�=1
+(5)
+---- [L] ----
+�
+---- [L] ----
+�
+�
+�� = �, �� ≥ 0, ��
+s.t.
+---- [L] ----
+� = �,
+---- [L] ----
+R�×�
+where � is a trade-off parameter, �� ∈
+is the anchor-wise
+self-representation matrix of the �-th view, �� represents the selfrepresentation error of the anchors, ||⋅||2,1 denotes �2,1-norm, the term
+||�� − �� �� − ��||2 explicitly models the error of self-representation
+�
+learning, and forces the error �� to be sparse via �2,1-norm. According
+---- [L] ----
+to ��  �� = � and ��  �� = �, we can get
+---- [L] ----
+�
+(���)
+��
+---- [L] ----
+��  ���
+---- [L] ----
+� = ��
+---- [L] ----
+��
+---- [L] ----
+= � .
+(6)
+---- [L] ----
+(
+���)
+---- [L] ----
+�
+=
+---- [L] ----
+Therefore, ��  �� = � enhances the discriminability between (���� )�.
+---- [R] ----
+3.2. Enhanced anchor representations
+---- [R] ----
+Traditional anchor-based methods assume that anchors are mutually independent. However, a single anchor �� merely repre-
+�
+sents an isolated point on the manifold. In contrast, by extending the concept of LLE, for any anchor ��
+---- [R] ----
+� , its neighboring anchors
+{��}
+satisfy the approximate linear relationship via Eq. (4).
+� �∈ (�)
+In the anchor-wise self-representation, the neighbors of anchor ��
+---- [R] ----
+�
+consist of all anchors except �� thus � ∈  (�) is equivalent to
+� ,
+� ≠ �. Each (���� )�
+= ∑
+---- [R] ----
+�≠� �� �� represents a linear combina-
+�� �
+tion of �� ’s neighbors, capturing the geometry structure of anchors
+�
+for representation. Therefore, ���� can be regarded as enhanced
+anchor representations. By combining anchor-wise self-representation
+and enhanced anchor representations, problem (2) is reformulated as
+follows:
+---- [R] ----
+∑
+�
+min
+||
+---- [R] ----
+∑
+�
+---- [R] ----
+�
+---- [R] ----
+� �� �||
++ �
+||� �− � �� �− � �
+||
+� �,� �,� �
+�
+,� �
+�
+�=1
+�=1
+(7)
+∑
+�
+---- [R] ----
+�−
+---- [R] ----
+� �
+---- [R] ----
+s.t. � � �
+---- [R] ----
+,
+---- [R] ----
+�= � , �≥ 0, �
+� = �.
+---- [R] ----
+�= �, � �
+---- [R] ----
++
+||�
+---- [R] ----
+�
+---- [R] ----
+�||
+---- [R] ----
+�
+---- [R] ----
+�
+---- [R] ----
+,
+---- [R] ----
+�=1
+---- [R] ----
+3.3. Proposed model
+---- [R] ----
+Considering the above situations, the proposed model is formulated
+as follows:
+---- [R] ----
+∑
+�
+min
+�
+�
+---- [R] ----
+||�
+---- [R] ----
+�
+� �� �� �||
+�
+||
+� +
+||
+⊛
+� �,��
+---- [R] ----
+−
+---- [R] ----
+,� �,�
+---- [R] ----
+�,� �
+---- [R] ----
+�=1
+---- [R] ----
+∑
+�
++
+---- [R] ----
+∑
+�
+---- [R] ----
+�
+� −
+---- [R] ----
+� �||
++
+(8)
+�
+||� �|| 2,1
+�=1
+�=1
+---- [R] ----
+||
+---- [R] ----
+�
+---- [R] ----
+� �� �
+---- [R] ----
+−
+---- [R] ----
+��   ��
+s.t.
+---- [R] ----
+� ≥ 0, � �  � = �,
+---- [R] ----
+�, ��
+---- [R] ----
+=
+= �, �
+---- [R] ----
+��
+---- [R] ----
+= Θ(�1
+---- [R] ----
+, �2
+---- [R] ----
+, … , �
+---- [R] ----
+�),
+---- [R] ----
+
+---- [R] ----
+where �� is an adaptive trade-off parameter of the �-th view, � and �
+are trade-off parameters.  = Θ(�1 , �2 , … , �� ) stacks all anchor graphs
+into a third-order tensor. ||⋅||⊛ denotes tensor nuclear norm, which re­
+duces the redundant information in the anchor graphs and explores the
+high-order relationships of the multi-view data.
+---- [R] ----
+After solving problem (8), the consensus anchor graph � is con­
+∑�
+structed via � =
+�=1 ��∕� . To perform clustering on �, according
+to [45], Proposition 1 is introduced as follows:
+---- [R] ----
+∈ R�×�
+Proposition 1. Given an anchor graph matrix �
+with singular value decomposition �  = � � �� � �
+---- [R] ----
+, the similarity matrix � = � �
+admits:
+---- [R] ----
+spectral decomposition � = � ��2 �
+1. A
+---- [R] ----
+where:
+�
+∙ Columns of �  are eigenvectors of
+�
+---- [R] ----
+�
+---- [R] ----
+�.
+∙ �2
+---- [R] ----
+corresponding eigenvalues.
+2. An optimal �-dimensional embedding � = � � [∶,
+---- [R] ----
+contains the
+�
+---- [R] ----
+1 ∶ �] for spectral
+clustering, where � is the number of clusters.
+---- [R] ----
+The proof of Proposition 1.
+Part 1. According to � = � �, we have
+---- [R] ----
+(�
+---- [R] ----
+� = �
+---- [R] ----
+)
+---- [R] ----
+= (� � �
+��
+---- [R] ----
+� �
+�
+---- [R] ----
+�
+� )
+�
+(9)
+=
+---- [R] ----
+)(
+---- [R] ----
+�
+---- [R] ----
+�
+= � � �2
+---- [R] ----
+�
+�
+� �� �
+� �
+�
+�
+---- [R] ----
+�
+---- [R] ----
+�
+�
+� ,
+---- [R] ----
+where �2 is diagonal since �� is diagonal. This confirms columns of
+�
+are the eigenvectors of � and �2 contains the eigenvalues of �.
+� �
+�
+
+========== PAGE 5 ==========
+---- [L] ----
+Part 2. The constructed similarity matrix � = �T� admits the
+spectral decomposition:
+---- [L] ----
+�
+---- [L] ----
+= � � ��
+---- [L] ----
+� T
+---- [L] ----
+�
+∑
+=
+---- [L] ----
+(10)
+---- [L] ----
+�
+---- [L] ----
+� �
+��T
+---- [L] ----
+� ,
+---- [L] ----
+�=1
+---- [L] ----
+where �� is the �-th singular value of �T and �� is the �-th column of � � .
+---- [L] ----
+By the Ky Fan’s theorem [46], the � eigenvectors of � (columns of � �
+corresponding to the largest �2) are extracted to construct the spectral
+�
+embedding matrix � ∈ R�×� :
+---- [L] ----
+… , �  ] ∈ R �×�.
+(11)
+�
+---- [L] ----
+, �,
+---- [L] ----
+� = [�
+---- [L] ----
+This embedding preserves the maximal variance in the spectral domain.
+Thus, applying kmeans to � yields the optimal spectral clustering results.
+---- [L] ----
+According to Proposition 1, the implementation procedure for clus­
+tering is as follows:
+---- [L] ----
+1. Compute SVD: �T → � �, ��, � T
+� .
+2. Extract embedding: � = � � [∶, 1 ∶ �].
+3. Apply kmeans to � .
+---- [L] ----
+Remark 1. The tensor representation  ∈ R�×�×� provides fundamen­
+tal improvements over conventional matrix-based approaches through
+its inherent multidimensional structure. During the tensor nuclear norm
+minimization procedure, the following steps are implemented:
+---- [L] ----
+ ∈ R�×� ×�
+1. Tensor rotation: We first rotate  ∈ R�×�×� to ̃
+to
+align the sample dimension for joint analysis.
+2. Frontal slice decomposition: For each sample, we apply SVD to
+its frontal slice with size of � × � .
+---- [L] ----
+Thus, incorporating the third-order tensor with a tensor nuclear norm
+constraint facilitates the exploration of relationships between the �
+views and � samples, thereby capturing high-order connections in the
+multi-view data.
+---- [L] ----
+Remark 2. Compared with existing anchor-based methods, the pro­
+posed model enjoys the following advantages:
+---- [L] ----
+• Existing anchor-based methods treat anchors as independent points,
+neglecting their geometric relationships [47–51]. Inspired by LLE,
+a novel anchor-wise self-representation matrix �� is designed to
+explicitly model linear dependencies among anchors via Eq. (5).
+• Through the construction of ���� , we generate virtual anchors
+���� defined as (�� ��)� = ∑
+---- [L] ----
+�≠� �� �� which are explicit linear
+�� � ,
+combinations of ��’s neighbors, thereby effectively enhancing the
+�
+relationships among anchors.
+---- [L] ----
+3.4. Optimization of the model
+---- [L] ----
+To solve the above multivariable problem (8), an algorithm based
+on Alternating Direction Method of Multipliers (ADMM) is designed.
+We introduce an auxiliary variable , and let  = . Then Augmented
+Lagrange function of problem (8) is formulated as follows:
+---- [L] ----
+∑
+�
+min
+2 ||
+� −
+�
+�
+� ||2
+�
+�
+� � �
++ �
+---- [L] ----
+||
+�
+||
+�
+⊛
+---- [L] ----
+�
+�
+�
+�
+�
+�,
+�
+---- [L] ----
+�,�,
+,� , ,
+,� �=1
+---- [L] ----
+∑
+�
+∑
+(12)
++
+---- [L] ----
+�
+�
+||��
+---- [L] ----
++
+||� � ||
+�
+---- [L] ----
+−
+---- [L] ----
+��
+�
+---- [L] ----
+−
+�||2
+---- [L] ----
+��
+---- [L] ----
+,1
+�=1
+�=1
+�
++
+---- [L] ----
+|| −
+---- [L] ----
+||� + ⟨ − , ⟩ ,
+---- [L] ----
+where ⟨⋅⟩ represents inner product operation, � is the penalty parameter,
+and  is the Lagrangian multiplier.
+---- [R] ----
+Step 1: By fixing all variables except for , problem (12) is transformed
+as follows:
+---- [R] ----
+�
+min
+� ||||  +
+|| − 
+---- [R] ----
+|| ,
+(13)
+
+⊛
+�
+---- [R] ----
+where  = 
+
++
+.
+�
+---- [R] ----
+Theorem 1. [52] Given a third-order tensor  ∈ R�1×�2×�3 , the following
+problem is defined:
+---- [R] ----
+min � ||||  +
+||
+⊛
+---- [R] ----
+− ||2
+---- [R] ----
+� ,
+(14)
+
+---- [R] ----
+the solution of problem (14) is
+---- [R] ----
+⋆ = �
+---- [R] ----
+∗ 
+�3  () ∗T,
+(15)
+�
+---- [R] ----
+3� () =
+---- [R] ----
+
+---- [R] ----
+
+---- [R] ----
+where  =  ∗  ∗ T denotes tensor Singular Value Decomposition (t-
+SVD), and �3� () =  ∗ . Let � be the Fourier tensor of , and �(�) is
+�
+the �-th frontal slice of � . Each diagonal element of the �-th frontal slice of
+the f-diagonal tensor  in the Fourier domain is:
+---- [R] ----
+⎛
+⎞
+(
+�)
+---- [R] ----
+�
+---- [R] ----
+( ) = ⎜
+�3
+---- [R] ----
+�
+---- [R] ----
+�, �
+1 −
+.
+(16)
+�
+⎜
+(
+��)
+---- [R] ----
+⎟
+---- [R] ----
+( ⎟
+⎝
+�, �)
+�
+⎠ +
+---- [R] ----
+According to Theorem 1, problem(13) is solved as follows:
+---- [R] ----
+=  � ∗ 
+---- [R] ----
+�� (� ) ∗ T
+---- [R] ----
+� ,
+(17)
+�
+---- [R] ----
+⋆
+---- [R] ----
+T denotes t-SVD,  �� (� ) = � ∗ � , each
+---- [R] ----
+where  =  � ∗ � ∗ �
+---- [R] ----
+�
+diagonal element of the �-th frontal slice of the f-diagonal tensor � in the
+Fourier domain is:
+---- [R] ----
+⎛
+⎞
+(
+---- [R] ----
+�
+�)
+�� ∕�
+---- [R] ----
+(�, �) = ⎜1
+---- [R] ----
+−
+⎟
+�
+⎜
+---- [R] ----
+.
+(18)
+�
+---- [R] ----
+(
+�
+�)
+---- [R] ----
+⎟
+(
+�
+�, �) ⎠+
+---- [R] ----
+⎝
+---- [R] ----
+�
+---- [R] ----
+Theorem 2. [53] For the following problem:
+---- [R] ----
+(
+)
+max
+---- [R] ----
+�� � T� ,
+(19)
+� T�=�
+---- [R] ----
+the solution of � is
+---- [R] ----
+�
+---- [R] ----
+⋆= � � T,
+(20)
+---- [R] ----
+where � and � represent the left and right singular vectors, respectively, after
+the Singular Value Decomposition (SVD) of � .
+---- [R] ----
+Step 2: By fixing all variables except for �� , problem (12) is transformed
+as follows:
+---- [R] ----
+max
+[��T
+T
+---- [R] ----
+T
+tr
+�
+---- [R] ----
+.
+(21)
+��T
+---- [R] ----
++ �� �(� −
+��
+---- [R] ----
+)T
+---- [R] ----
+� �� ���
+---- [R] ----
+(
+---- [R] ----
+)]
+---- [R] ----
+�
+---- [R] ----
+��
+---- [R] ----
+=�
+---- [R] ----
+According to Theorem 2, ��⋆ is obtained as follows:
+---- [R] ----
+��⋆
+---- [R] ----
+= � �� T
+---- [R] ----
+(22)
+�,
+---- [R] ----
+where � � and � � represent the left and right singular vectors, respectively, after the Singular Value Decomposition (SVD) of (�2����T ��T +
+�
+���(� − ��)T).
+---- [R] ----
+Step 3: By fixing all variables except for �� , problem (12) is transformed
+as follows:
+---- [R] ----
+max
+[��T
+---- [R] ----
+T
+�
+tr
+---- [R] ----
+(
+�T
+�
+---- [R] ----
+T
+---- [R] ----
+.
+(23)
+��T
+---- [R] ----
+� �� �+ ���
+---- [R] ----
+− � �))]
+---- [R] ----
+(��
+---- [R] ----
+�
+---- [R] ----
+��
+---- [R] ----
+=�
+---- [R] ----
+According to Theorem 2, ��⋆ is obtained as follows:
+---- [R] ----
+��⋆
+---- [R] ----
+= � � � � T,
+(24)
+�
+�
+---- [R] ----
+where � � and � � represent the left and right singular vectors, respectively,
+�
+�
+after the Singular Value Decomposition (SVD) of (�2��T �� ��T +���T (��−
+�
+��)).
+
+========== PAGE 6 ==========
+---- [L] ----
+𝑣
+Step 4: By fixing all variables except for 𝒁
+---- [L] ----
+, problem (12) is transformed
+as follows:
+---- [L] ----
+𝜇‖
+𝑣‖2
+min
+𝒀
+‖
+𝑣𝜔𝑣
+---- [L] ----
+‖
+‖
+𝑿 𝑣 −
+---- [L] ----
+𝑨 𝑣𝑸 𝒁 𝑣‖
++
+𝑣
+‖𝒁 𝑣− 𝑮+
+---- [L] ----
+𝑣
+---- [L] ----
+‖
+,
+𝒁
+𝜇‖𝐹
+(25)
+---- [L] ----
+𝐹
+2 ‖
+---- [L] ----
+≥ 0, 𝒁𝑣⊤
+---- [L] ----
+s.t. 𝒁𝑣
+---- [L] ----
+𝟏 = 𝟏.
+---- [L] ----
+Problem (25) can be rewritten as follows:
+---- [L] ----
+[
+(
+)]
+𝜇
+min
+𝑣 ⊤
+𝑡𝑟
++
+---- [L] ----
+[(
+)
+]
+---- [L] ----
+𝑣
+𝜔
+𝒁
+𝒁𝑣 −2𝑡𝑟𝒁𝑣⊤
+---- [L] ----
+𝜇
+---- [L] ----
+𝑣
+𝒀
+−
+---- [L] ----
+⊤
+---- [L] ----
+𝑨𝑣⊤
+---- [L] ----
+𝜔𝑸𝑣
+---- [L] ----
+𝑿𝑣
+---- [L] ----
++
+𝑮
+𝒁
+---- [L] ----
+𝑣
+---- [L] ----
+𝑣
+---- [L] ----
+𝑣
+---- [L] ----
+𝑣≥ 0, 𝒁 𝑣⊤𝟏= 𝟏.
+---- [L] ----
+s.t. 𝒁
+---- [L] ----
+(26)
+---- [L] ----
+𝑣
+as the 𝑗-th column
+---- [L] ----
+Denoting 𝒛𝑣
+---- [L] ----
+vector of 𝒁 , problem (26) can be rewritten
+as follows:
+---- [L] ----
+𝑗
+---- [L] ----
+1 ‖
+‖2
+min
+‖𝒛𝑣−𝒍𝑣‖
+𝒛𝑣≥0 𝒛𝑣⊤
+, s.t.
+𝑣
+---- [L] ----
+,
+1 = 1,
+(27)
+𝑗
+𝑗
+𝒛𝑗
+---- [L] ----
+2 ‖
+‖𝐹
+---- [L] ----
+𝑗
+---- [L] ----
+𝑗
+---- [L] ----
+𝑣
+𝒍𝑣=
+---- [L] ----
+[
+⊤
+𝜔
+---- [L] ----
+⊤
+---- [L] ----
+𝑿 𝑣+ 𝜇𝑮 𝑣− 𝒀
+]
+---- [L] ----
+𝑸 𝑣𝑨𝑣
+---- [L] ----
+𝑣
+---- [L] ----
+where
+𝑖𝑗
+---- [L] ----
+. The Lagrange function of problem (27)
+𝑖𝑗
+𝜇
+𝜔𝑣
+---- [L] ----
++ 2
+is
+---- [L] ----
+𝑣
+1 ‖
+‖2
+(𝒛
+𝑣
+𝑣) =
+‖𝒛𝑣−𝒍𝑣‖
+−
+𝑣(𝒛𝑣⊤
+, 𝜌 , 𝛿
+𝜌
+1 −𝟏) −
+𝑗
+𝛿𝑣⊤
+𝑗
+𝑗
+𝒛𝑣
+(28)
+2 ‖ 𝑗
+𝑗
+,
+‖
+---- [L] ----
+𝑗
+𝑗
+---- [L] ----
+𝑗
+𝐹
+---- [L] ----
+𝑗
+---- [L] ----
+where 𝜌𝑣and
+𝑣 are Lagrange multipliers. According to Karush-Kuhn-Tucker
+𝑗
+---- [L] ----
+𝛿 𝑗
+---- [L] ----
+(KKT) conditions, we have
+---- [L] ----
+{
+---- [L] ----
+𝒛 𝑣 − 𝒍 𝑣−
+𝑣
+𝑗
+𝑗
+---- [L] ----
+𝑣= 0,
+(29)
+𝛿 𝑣 ⊙ 𝒛 𝑣= 0
+𝑗
+𝑗
+.
+---- [L] ----
+𝜌1
+𝑗
+---- [L] ----
+− 𝛿𝑗
+---- [L] ----
+Then we have
+---- [L] ----
+𝒛 𝑣= max(𝒍𝑣+ 𝜌𝑣1, 0),
+(30)
+𝑗
+𝑗
+𝑗
+---- [L] ----
+⊤ 𝟏
+where
+𝑗
+𝑗
+---- [L] ----
+1+𝒍𝑣
+---- [L] ----
+𝜌𝑣=
+---- [L] ----
+.
+𝑁
+---- [L] ----
+𝑣, problem (12) is transformed
+as follows:
+---- [L] ----
+Step 5: By fixing all variables except for 𝑬
+---- [L] ----
+‖𝑬−(
+𝑣
+---- [L] ----
+min ‖𝑬 𝑣 ‖
+𝑣
+---- [L] ----
+𝑨 𝑣− 𝑨𝑣
+---- [L] ----
+𝑸𝑣
+---- [L] ----
+)‖𝐹.
+(31)
+𝑬
+---- [L] ----
+,1 + 𝛾
+---- [L] ----
+Lemma 1. [54]. For the following problem:
+---- [L] ----
+min 𝜏 ‖𝑬‖
+---- [L] ----
+‖
+, +
+𝑬− 𝑴‖𝐹,
+(32)
+𝑬
+---- [L] ----
+the solution of problem (32) is
+---- [L] ----
+⎧‖
+‖
+‖𝑴
+[
+]
+‖
+∶‖
+,𝑖
+−𝜏
+‖
+---- [L] ----
+‖
+‖
+⋆
+⎨
+𝑴
+‖
+---- [L] ----
+‖
+‖
+---- [L] ----
+𝑴∶,𝑖 ,
+if ‖𝑴
+---- [L] ----
+⎪
+𝑬
+=
+‖
+---- [L] ----
+> 𝜏;
+(33)
+⎪⎩0,
+otherwise.
+---- [L] ----
+,𝑖‖2
+---- [L] ----
+∶
+---- [L] ----
+∶
+---- [L] ----
+∶,𝑖
+‖
+,𝑖‖
+---- [L] ----
+According to Lemma 1, 𝑬 𝑣⋆
+---- [L] ----
+is obtained as follows:
+---- [L] ----
+⎧‖
+𝑣‖
+‖𝑲
+‖
+---- [L] ----
+−1
+[
+]
+⎪‖
+∶,𝑖‖2
+---- [L] ----
+𝑲 𝑣
+‖
+---- [L] ----
+2𝛾
+‖
+---- [L] ----
+𝑬
+=
+𝑣
+---- [L] ----
+‖
+‖
+,
+if ‖
+;
+⋆
+𝑲𝑣‖
+---- [L] ----
+>
+‖2
+𝛾
+∶,𝑖
+‖
+∶,𝑖‖2
+---- [L] ----
+‖
+‖
+‖
+⎨
+---- [L] ----
+,𝑖
+𝑲
+---- [L] ----
+∶,𝑖
+∶
+---- [L] ----
+(34)
+⎪⎩0,
+otherwise.
+---- [L] ----
+𝑣
+where 𝑲
+---- [L] ----
+= 𝑨𝑣
+---- [L] ----
+− 𝑨𝑣
+---- [L] ----
+𝑸𝑣
+---- [L] ----
+.
+---- [R] ----
+Step 6: By fixing all variables except for 𝜔 𝑣 , problem (12) is transformed as
+follows:
+---- [R] ----
+∑
+𝑉
+min
+---- [R] ----
+𝜔𝑣
+---- [R] ----
+‖𝑿 𝑣 −
+---- [R] ----
+𝑣𝑸 𝑣𝒁 𝑣‖
+---- [R] ----
+𝐹.
+(35)
+𝜔
+𝑣=1
+---- [R] ----
+𝑨
+---- [R] ----
+𝑣
+---- [R] ----
+ℎ 𝑣= ‖𝑿 𝑣− 𝑨 𝑣𝑸 𝑣𝒁 𝑣‖ ,
+𝐹
+---- [R] ----
+Let
+---- [R] ----
+problem (35) is denoted as follows:
+---- [R] ----
+∑
+𝑉
+min
+---- [R] ----
+𝜔𝑣
+---- [R] ----
+= 1, 𝝎 ≥ 0,
+(36)
+𝜔
+𝑣=1
+---- [R] ----
+𝑣, s.t. 𝝎⊤
+---- [R] ----
+ℎ
+---- [R] ----
+𝑣
+---- [R] ----
+According to Cauchy-Schwarz inequality, 𝜔 𝑣 is updated as follows:
+---- [R] ----
+1∕𝑣
+⋆
+𝜔 𝑣
+ℎ
+= ∑
+---- [R] ----
+.
+𝑉
+1∕
+---- [R] ----
+(37)
+𝑣
+ℎ 𝑣
+=1
+---- [R] ----
+Step 7: By fixing all variables except for  , problem (12) is transformed as
+follows:
+---- [R] ----
+ ⋆ =  + 𝜇( − ).
+(38)
+---- [R] ----
+Step 8: 𝜇 is updated as follows:
+---- [R] ----
+𝜇 ⋆ = max(𝜇 𝑚𝑎𝑥
+---- [R] ----
+, 𝜂𝜇),
+(39)
+---- [R] ----
+where 𝜂 is a nonnegative parameter used to accelerate convergence, and 𝜇 𝑚𝑎𝑥
+is the maximum of 𝜇.
+---- [R] ----
+Step 9: Convergence condition is set as follows:
+---- [R] ----
+‖𝒁 𝑣 − 𝑮 𝑣 ‖ ∞ < 𝜉,
+(40)
+---- [R] ----
+where 𝜉 is the convergence threshold.
+---- [R] ----
+The algorithmic procedure for solving the proposed model is outlined in
+Algorithm 1.
+---- [R] ----
+3.5. Convergence analysis
+---- [R] ----
+𝑡,  𝑡 , 
+---- [R] ----
+The sequence {𝑨𝑣
+---- [R] ----
+𝑡, 𝑸𝑣
+---- [R] ----
+𝑡, 𝒁𝑣
+---- [R] ----
+𝑡, 𝑬𝑣
+---- [R] ----
+} generated from the Algorithm 1
+𝑡
+satisfies the following fundamental properties:
+---- [R] ----
+𝑣
+• Property 1: The sequence {𝑨, 𝑸𝑣, 𝒁𝑣, 𝑬𝑣,  𝑡 ,  𝑡 } remains
+𝑡
+𝑡
+𝑡
+𝑡
+---- [R] ----
+bounded.
+•
+𝑣
+2:
+𝑣
+𝑣
+Property
+Every accumulation point of {𝑨𝑡, 𝑸𝑡, 𝒁𝑡, 𝑬𝑣}
+𝑡,
+𝑡 ,
+𝑡
+converges to a stationary Karush-Kuhn-Tucker (KKT) point.
+---- [R] ----
+Algorithm 1 The process of solving AARLMC.
+---- [R] ----
+𝑉
+,
+,
+, the number of anchors
+.
+𝑣=1
+---- [R] ----
+𝑣) }
+---- [R] ----
+Input: Multi-view data {𝑿(
+---- [R] ----
+𝛼
+𝛽
+𝑚
+---- [R] ----
+𝜔 ( )
+Initialize:
+𝑣
+=
+---- [R] ----
+10 10, 𝜂 = 2, 𝐼𝑡𝑒𝑟 𝑚𝑎𝑥 = 100,
+𝜉
+---- [R] ----
+1∕𝑉 , 𝜇= 0.1, 𝜇 𝑚𝑎𝑥=
+---- [R] ----
+= 10 −4.
+For 𝑣-th view do
+---- [R] ----
+1. Update  by Eq. (17);
+2. Update 𝑨𝑣
+---- [R] ----
+by Eq. (22);
+3. Update 𝑸 𝑣 by Eq. (24);
+4. Update
+---- [R] ----
+𝒁 𝑣by Eq. (30);
+5. Update 𝑬
+---- [R] ----
+𝑣by Eq. (34);
+6. Update 𝜔𝑣
+---- [R] ----
+by Eq. (37);
+7. Update  by Eq. (38);
+8. Update 𝜇 by Eq. (39);
+9. Check the convergence by Eq. (40).
+end
+Output {𝒁 𝑣 }𝑉
+---- [R] ----
+𝑣=1 .
+
+========== PAGE 7 ==========
+---- [L] ----
+Proof of property 1: At the (𝑡 + 1)-th iteration, by considering the
+first-order conditions of , we can derive the following:
+---- [L] ----
+‖
+𝜕‖
+‖
+𝛼
+---- [L] ----
+
++ 𝜇𝑡
+---- [L] ----
+𝑡+1‖⊛
+---- [L] ----
+(
+𝑡
+---- [L] ----
+𝑡+1 − 
+---- [L] ----
+0.
+(41)
+---- [L] ----
+𝜕
+---- [L] ----
+𝑡+1
+)
+---- [L] ----
+−
+=
+---- [L] ----
++1
+---- [L] ----
+𝑡
+𝜇 𝑡
+---- [L] ----
+be the Fourier tensor of 
+𝑘)
+, for
+𝑓
+---- [L] ----
+Let 
+(
+---- [L] ----
+the 𝑘-th frontal slice 𝑮
+,
+𝑓
+---- [L] ----
+we have
+---- [L] ----
+‖
+( )‖
+𝜕‖𝑮𝑘‖
+---- [L] ----
+‖
+𝑓‖∗
+---- [L] ----
+=
+(𝑘)
+( )
+𝑼
+𝑽𝑘
+⊤
+---- [L] ----
+𝑓
+,
+(42)
+---- [L] ----
+𝑓
+---- [L] ----
+(
+𝜕𝑮𝑘)
+---- [L] ----
+𝑓
+---- [L] ----
+(𝑘) =
+(𝑘)
+(𝑘)
+(𝑘)⊤
+(
+‖
+where 𝑮
+𝑼
+𝑶
+𝑽
+---- [L] ----
+‖
+(𝑘)
+---- [L] ----
+𝑘)
+---- [L] ----
+of 𝑮
+, and ‖𝑮
+‖
+---- [L] ----
+‖‖
+---- [L] ----
+denotes nu-
+𝑓
+𝑓
+𝑓
+𝑓
+𝑓
+𝑓
+∗
+(𝑘)
+clear norm of 𝑮
+---- [L] ----
+is the SVD
+---- [L] ----
+(𝑘)
+×
+(𝑘)⊤
+(𝑘)
+(𝑘)⊤
+(𝑘)
+---- [L] ----
+. Since 𝑮
+R
+---- [L] ----
+∈
+𝑚𝑉, 𝑼
+𝑼
+= 𝑰 , and 𝑽
+---- [L] ----
+𝑰 ,
+then we have
+---- [L] ----
+𝑓
+𝑽
+=
+𝑓
+---- [L] ----
+𝑓
+𝑓
+𝑓
+𝑓
+---- [L] ----
+‖ ‖
+(𝑘)‖‖
+---- [L] ----
+‖
+‖‖
+---- [L] ----
+𝜕‖𝑮
+‖
+‖
+---- [L] ----
+‖
+‖
+⊤‖
+‖
+‖
+‖
+‖
+‖
+∗
+‖
+---- [L] ----
+𝑓‖
+---- [L] ----
+≤‖
+(𝑘‖
+‖
+(
+𝑼
+𝑽
+𝑼
+𝑽𝑘)⊤
+---- [L] ----
+‖
+= ‖
+(𝑘)
+(𝑘)
+)
+---- [L] ----
+‖
+---- [L] ----
+‖
+𝑚.
+(43)
+𝑓
+‖
+𝑮
+‖
+𝜕
+---- [L] ----
+=
+---- [L] ----
+‖
+---- [L] ----
+‖
+‖
+---- [L] ----
+(𝑘)
+‖
+‖
+---- [L] ----
+𝑓
+‖
+‖
+---- [L] ----
+‖
+‖
+---- [L] ----
+𝑓‖
+---- [L] ----
+𝑓
+---- [L] ----
+‖
+𝐹
+‖𝐹
+---- [L] ----
+𝐹
+---- [L] ----
+𝐹
+---- [L] ----
+𝑓
+‖
+---- [L] ----
+‖
+(
+𝜕‖𝑮
+𝑘)‖‖
+---- [L] ----
+‖
+𝑓‖∗
+---- [L] ----
+Thus
+is bounded. Furthermore,
+𝑘)
+---- [L] ----
+have
+𝜕𝑮 𝑓
+---- [L] ----
+we
+(
+---- [L] ----
+‖ ∑
+‖
+‖ ‖
+‖
+‖
+‖
+‖
+‖
+‖
+‖
+𝑉
+‖
+‖
+‖(
+(𝑘)
+
+---- [L] ----
+‖
+𝑘)
+‖
+‖
++1‖
+𝑓
+∑
+𝑉𝜕‖(𝑮
+)
+---- [L] ----
+𝜕
+=1
+𝑮
+)
+(
+𝑘
+---- [L] ----
+‖
+𝜕
+---- [L] ----
+‖ ‖
+‖ ‖
+---- [L] ----
+‖
+𝑡
+⊛‖
+‖
+‖
+𝑡+1‖∗‖
+‖
+‖
+𝑓
+𝑡
+---- [L] ----
+‖
+---- [L] ----
+=
++1
+‖
+∗‖
+---- [L] ----
+= ‖
+‖
+---- [L] ----
+‖
+---- [L] ----
+‖‖
+𝜕
+‖
+---- [L] ----
+‖
+‖
++1
+
+‖
+---- [L] ----
+‖
+---- [L] ----
+
+---- [L] ----
+𝑡
+‖𝐹
+---- [L] ----
+‖
+𝜕
+𝑡+1
+‖
+‖
+𝜕
++1
+‖
+‖
+‖𝑘=1
+𝑡
+---- [L] ----
+‖
+𝐹
+---- [L] ----
+‖𝐹
+‖
+‖
+( )
+‖ ‖
+‖
+‖
+( )
+‖
+‖
+∑
+𝑉‖
+---- [L] ----
+(
+𝑘)
+‖ ‖
+‖
+‖(
+𝑘)
+‖
+(
+(𝑘)
+𝑮
+𝑉
+)
+
+‖
+‖
+𝑓
+---- [L] ----
+𝜕‖
+---- [L] ----
+∑
+𝜕
+𝑮
+𝜕𝑮
+‖
+(
+≤
+‖
+𝑡+1‖
+)
+∗
+---- [L] ----
+‖
+𝜕
+‖
+---- [L] ----
+‖
+---- [L] ----
+‖
+‖
+---- [L] ----
+𝑓
+‖
+𝑡+1 ∗
+𝑓
+𝑡+1
+---- [L] ----
+𝑓
+---- [L] ----
+‖
+---- [L] ----
+𝑡+1
+---- [L] ----
+‖
+‖
+---- [L] ----
+=
+---- [L] ----
+‖
+𝑘=1 ‖
+---- [L] ----
+‖
+‖
+---- [L] ----
+‖
+(
+‖
+‖
+𝜕(𝑮𝑘))
+
+
+---- [L] ----
+𝜕
+---- [L] ----
+𝑘=1
+𝜕
+𝑓)
+‖
+𝑡+1
+𝜕
+𝑡+1
+‖
+𝑓
+𝐹
+‖
+𝑡+1
+‖𝐹
+‖
+‖
+(𝑘)
+‖ ‖
+‖
+‖
+∑
+𝑉‖
+---- [L] ----
+𝑡+1
+(
+---- [L] ----
+𝜕(
+(𝑘))
+‖
+‖
+‖
+‖
+---- [L] ----
+𝜕‖(𝑮
+)
+‖ ‖
+---- [L] ----
+‖
+---- [L] ----
+𝑓
+𝑡+1‖
+𝑮
+≤
+∗‖
+‖
+---- [L] ----
++1 ‖
+‖
+‖
+‖
+‖𝚼̂ ‖
+---- [L] ----
+𝑓
+‖
+---- [L] ----
+‖
+𝑡
+---- [L] ----
+‖
+---- [L] ----
+𝑉
+‖
+𝑓
+𝑡+1
+‖
+---- [L] ----
+‖
+𝑘=1 ‖
+---- [L] ----
+(𝑘)
+‖ ‖ 𝜕( )
+---- [L] ----
+‖
+‖
+---- [L] ----
+𝑓𝑡+1 ‖
+---- [L] ----
+𝜕(𝑮
+)
+‖
+‖
+𝐹
+---- [L] ----
+‖𝐹
+‖‖ (
+(
+∑
+𝑉
+𝜕𝑮𝑘)
+‖
+)
+---- [L] ----
+𝐹‖
+---- [L] ----
+‖‖
+---- [L] ----
+‖
+‖
+‖
+---- [L] ----
+𝑓
+---- [L] ----
+=̂
+---- [L] ----
+‖
+𝑡
+,
+‖
+---- [L] ----
+𝚼
++1
+𝑚‖
+---- [L] ----
+‖
+---- [L] ----
+‖
+‖
+‖
+‖
+---- [L] ----
+(44)
+---- [L] ----
+𝑉
+𝐹
+𝜕()
+𝑘=1 ‖
+---- [L] ----
++1 ‖
+‖
+‖𝐹
+---- [L] ----
+𝑓𝑡
+---- [L] ----
+=
+---- [L] ----
+where 𝚼̂
+---- [L] ----
+√ 𝚼 , and
+𝑉
+𝑉
+---- [L] ----
+𝚼 𝑉is
+𝑉
+---- [L] ----
+the discrete Fourier transform matrix
+---- [L] ----
+‖
+𝜕‖
+‖
+𝑡+1‖
+---- [L] ----
+with a size of 𝑉 × 𝑉 . Therefore,
+⊛is bounded.
+𝜕
+---- [L] ----
+By combining Eq.
+𝑡
++1
+(38) and (41), we can get
+---- [L] ----
+‖
+𝜕‖
+‖
+ 𝑡+1 = 𝛼
+---- [L] ----
+𝑡+1‖⊛
+---- [L] ----
+.
+(45)
+𝜕
+---- [L] ----
+𝑡+1
+---- [L] ----
+Thus  𝑡+1 is bounded.
+---- [L] ----
+According to Lagrangian function (12), we have
+---- [L] ----
+(𝑨𝑣
+---- [L] ----
+𝑡+1, 𝒁𝑣
+𝑣
+
+
+𝑡+1, 𝑬𝑡+1,
+𝑡
+---- [L] ----
+𝑡+1, 𝑸𝑣
+---- [L] ----
++1 ,
+𝑡+1 , 𝜇 𝑡+1 )
+---- [L] ----
+= (𝑨𝑣
+---- [L] ----
+𝑡+1, 
+
+𝑡+1 ,
+𝑡
+---- [L] ----
+𝑡+1, 𝑸𝑣
+---- [L] ----
+𝑡+1, 𝒁𝑣
+---- [L] ----
+𝑡+1, 𝑬𝑣
+---- [L] ----
+, 𝜇𝑡 )
+---- [L] ----
+‖
+
+‖2
+‖
+‖2
+𝜇
++
+---- [L] ----
+𝑡+1 ‖
+𝜇
+‖
+−
+---- [L] ----
+𝑡+1 ‖‖
+−
++
+---- [L] ----
+𝑡‖
+𝑡
+---- [L] ----
+‖
+---- [L] ----
+‖
+---- [L] ----
+−
+𝑡
+---- [L] ----
+𝜇
+---- [L] ----
++
+‖
+---- [L] ----
+‖
+𝑡+1
+---- [L] ----
+𝑡+1
+---- [L] ----
+𝑡+1
+---- [L] ----
+‖
+---- [L] ----
++1
+---- [L] ----
+(46)
+‖
+𝑡+1 ‖
+2 ‖
+---- [L] ----
+𝜇 𝑡‖𝐹
+---- [L] ----
+𝐹
+---- [L] ----
+= (𝑨𝑣
+---- [L] ----
+𝑡
+, 𝒁𝑣
+𝑣
+
+
++1
+)
+𝑡+1, 𝑬𝑡+1,
+𝑡+1 ,
+𝑡 , 𝜇 𝑡
+---- [L] ----
+𝑡+1, 𝑸𝑣
+---- [L] ----
+𝜇
++ 𝜇
++
+---- [L] ----
+‖
+‖
+‖2
+‖
+‖2
+‖
+𝑡+1
+---- [L] ----
+𝑡
+‖2
+---- [L] ----
+𝑡+1
+---- [L] ----
+−‖
++
+𝐹
+‖
+
+𝑡
+2𝜇
+𝑡+1‖
+−
+𝐹
+‖
+𝑡‖𝐹,
+---- [L] ----
+𝜇
+---- [L] ----
+𝑡+1
+2𝜇
+---- [L] ----
+𝑡
+𝑡
+---- [L] ----
+which implies:
+---- [L] ----
+(𝑨𝑣
+---- [L] ----
+, 𝑸𝑣
+, 𝒁𝑣
+, 𝑬𝑣
+, 
+,  , 𝜇 ) ≤ (𝑨𝑣, 𝑸𝑣, 𝒁𝑣, 𝑬𝑣
+)
+(47)
+𝑡+1
+𝑡+1
+𝑡+1
+𝑡+1
+𝑡+1
+𝑡
+𝑡
+𝑡
+𝑡
+𝑡
+𝑡,
+𝑡
+---- [L] ----
+,
+𝑡 , 𝜇 𝑡 .
+---- [L] ----
+By combining Eq. (46) and (47), we can get
+---- [L] ----
+(𝑨𝑣
+---- [L] ----
+𝑡+1, 𝑡
+---- [L] ----
+, 𝑡+1 , 𝜇𝑡+1 )
+---- [L] ----
+𝑡+1, 𝑸𝑣
+---- [L] ----
+𝑡+1, 𝒁 𝑣
+---- [L] ----
+𝑡+1, 𝑬𝑣
+---- [L] ----
++1
+---- [L] ----
+𝑡,  𝑡 ,  𝑡
+, 𝜇 𝑡 )
+(48)
+𝜇
++
+---- [L] ----
+≤ (𝑨𝑣, 𝑸 𝑣
+𝑣
+𝑡
+𝑡, 𝒁𝑡, 𝑬𝑣
+---- [L] ----
+𝑡+1 + 𝜇 𝑡‖
+‖2
+‖
+‖2
+−
++
+
+−
+‖‖2
+‖
++1
+---- [L] ----
+,
+---- [L] ----
+𝑡+1‖
+𝜇
+---- [L] ----
+2𝜇
+𝐹
+‖
++1
+2𝜇
+---- [L] ----
+‖
+---- [L] ----
+𝑡‖𝐹
+---- [L] ----
+𝑡‖𝐹
+𝑡
+𝑡
+---- [L] ----
+𝑡
+---- [L] ----
+𝑡
+---- [R] ----
+then
+---- [R] ----
+(𝑨𝑣
+---- [R] ----
++1 , 
+𝑡
+𝑡
+𝑡
+---- [R] ----
++1, 𝑬𝑣
+
++1,
+𝑡
+---- [R] ----
++1, 𝑸𝑣
+𝑡
++1, 𝒁𝑣
+---- [R] ----
+, 𝜇𝑡+1 )
+---- [R] ----
+𝑡+1
+---- [R] ----
+≤ (𝑨𝑣
+𝑣
+0, 𝑸
+---- [R] ----
+0 , 𝒁𝑣
+0, 𝑬𝑣
+0,  0, 
+---- [R] ----
+0 , 𝜇 0 )
+(49)
+∑
+𝑡
+𝜇
++
+---- [R] ----
++ 𝜇𝑙‖
+−‖2
+‖
+𝑙+1
+---- [R] ----
+
+‖
+
+𝑙‖
++
+𝐹
+---- [R] ----
+‖
+‖
+‖
+---- [R] ----
+𝑙+1
+---- [R] ----
+‖
+‖
+‖
+=0
+𝜇
++1‖
+−
+.
+𝜇
+---- [R] ----
+𝑡
+𝐹
+𝑡+1
+2𝜇
+𝑙
+---- [R] ----
+𝐹
+𝑙
+---- [R] ----
+∑𝑡
+𝜇+1+𝜇
+According to [55], the term
+𝑙
+𝑙
+---- [R] ----
+is bounded. In addition,
+𝑙=0
+2 2
+𝜇𝑙
+(𝑨 𝑣, 𝑸𝑣, 𝒁𝑣, 𝑬𝑣
+0,
+0 , 
+---- [R] ----
+0 , 𝜇 0 ) is bounded for any initialization. Therefore,
+Lagrangian function (12) at the (𝑡 + 1)-th iteration is finite, then we have
+---- [R] ----
+(𝑨𝑣
+---- [R] ----
+𝑡+1, 𝑸𝑣
+𝒁𝑣
+𝑡+1,
+𝑡+1, 𝑬 𝑣
+, 
+
+𝑡+1
+𝑡
+---- [R] ----
++1 ,
+𝑡+1 , 𝜇 𝑡+1 )
+---- [R] ----
+∑
+𝑉
+=
+---- [R] ----
+‖
+---- [R] ----
+‖2
+‖
+𝑣−
+𝑣
+𝑣
+𝑣
+‖
++
+‖
+𝒁
+
+‖
+𝜔𝑣+1 𝑿
+𝑨+1𝑸
+‖
++1
++1
+𝛼
+‖
+‖
+𝑡+1‖
+---- [R] ----
+⊛
+𝑣=1
+---- [R] ----
+𝑡
+---- [R] ----
+𝑡
+---- [R] ----
+𝑡
+𝑡
+𝐹
+---- [R] ----
+∑
+𝑉
+‖
+(50)
+𝛾‖𝑨𝑣
+‖
+‖
++
+− 𝑨𝑣
+---- [R] ----
+∑
+𝑉
+---- [R] ----
+𝑸𝑣
+− 𝑬 𝑣
+‖
++
+‖𝑬𝑣
+‖‖
+‖
+𝑡+1
+𝑡+1
+𝑡+1
+𝑡+1‖𝐹
+‖
+𝑡+1‖2,1
+𝑣=1
+𝑣=1
+---- [R] ----
+‖
+𝜇
+‖
+---- [R] ----
+‖
++1
+---- [R] ----
+
+𝑡
+---- [R] ----
+−
++
++1 ‖
++
+𝑡
+‖
+---- [R] ----
+‖
+---- [R] ----
+.
+‖
+---- [R] ----
+𝑡+1
+---- [R] ----
+𝑡+1
+---- [R] ----
+‖
+---- [R] ----
+‖
+---- [R] ----
+𝜇
+---- [R] ----
+𝑡+1 ‖
+---- [R] ----
+𝐹
+---- [R] ----
+Therefore, each term on the right side of problem (50) remains bounded.
+The boundedness of the term ‖‖
+‖
+---- [R] ----
+nsures that all singular values of 
+are bounded, thereby establishing the boundedness
+𝑡+1
+---- [R] ----
+consequently e
+𝑡
+⊛
+---- [R] ----
++1‖
+---- [R] ----
+−
++ 
+‖
+of 𝑡
+---- [R] ----
+‖‖
+---- [R] ----
+‖
++1
+---- [R] ----
+
+𝑡+1
+‖
+𝑡
+---- [R] ----
+𝑡+1
+𝜇
+‖
+is bounded, and
+---- [R] ----
++1 itself. Furthermore, since ‖
+---- [R] ----
+𝑡+1 ‖𝐹
+ +1 and  +1 are bounded, we
+conclu
+𝑡
+---- [R] ----
+can
+de that 
+bounded.
+𝑡+1 is
+𝑡
+---- [R] ----
+‖
+‖2
+Similar to 
+𝑣
+𝑣
+𝑣
+𝑣
+---- [R] ----
+, 𝜔
+‖𝑿−𝑨
+𝑸
+𝒁
+‖
+‖
+‖
+is bounded, so we can con
+𝑡
+𝑣𝑡+1
+---- [R] ----
+-
+---- [R] ----
++1
+---- [R] ----
+𝑡+1
+𝑡+1
+𝑡+1 𝐹
+---- [R] ----
+‖
+and
+‖
+𝑡+1‖𝐹
+is bounded, and 𝑨𝑣
+𝑣
+𝑣
+, and
+are bounded, we can conclude that
+𝑡
+---- [R] ----
+‖
+---- [R] ----
+𝑸𝑣
+𝑣
+clude that
+are bounded. Since
+𝑡+1
+𝑡+1
+‖
+𝑡+1
+𝑡+1
+𝑡+1 − 𝑬
+---- [R] ----
+𝑨𝑣
+---- [R] ----
+𝑸 𝑣
+---- [R] ----
+‖𝑨
+𝑣
+− 𝑨𝑣
+---- [R] ----
+𝑬 𝑡+1
+is
+𝑣
+bounded. Thus the sequence {𝑨𝑡
+---- [R] ----
+𝑸𝑡+1
+---- [R] ----
++1
+---- [R] ----
+𝑡,  𝑡,  𝑡}
+---- [R] ----
+, 𝑸𝑣
+---- [R] ----
+𝑡, 𝒁 𝑣
+---- [R] ----
+𝑡, 𝑬𝑣
+---- [R] ----
+is bounded.
+Proof of property 2: By combining the Bolzano-Weierstrass
+theorem,
+𝑣
+𝑣
+𝑣
+𝑣
+we
+---- [R] ----
+, , } contains
+at least one accumulation point, denoted as {𝑨 𝑣
+---- [R] ----
+establish that the sequence {𝑨 , 𝑸
+---- [R] ----
+, 𝒁
+---- [R] ----
+, 𝑬
+---- [R] ----
+,  ∗ }.
+For analytical simplicity, we consider the case where the sequence
+{𝑨𝑣, 𝑸
+---- [R] ----
+, 𝑸
+
+∗
+---- [R] ----
+𝑣
+∗, 𝒁 𝑣
+---- [R] ----
+∗, 𝑬 𝑣,
+∗
+---- [R] ----
+∗
+---- [R] ----
+𝑣, 𝒁 𝑣 , 𝑬 𝑣, , }
+{𝑨𝑣
+---- [R] ----
+∗,  ∗ ,  ∗ }.
+According to the update rule of  , we have
+---- [R] ----
+, 𝑸 𝑣
+𝑣
+converges to
+∗
+∗
+---- [R] ----
+, 𝒁 ∗, 𝑬 𝑣
+---- [R] ----
+ ∗− 
+---- [R] ----
+∗ = lim {
+
+
+
+→∞
+𝑡
+---- [R] ----
+} = lim{
+𝑡+1 −
+𝑡}∕𝜇𝑡= 0.
+(51)
+𝑡→∞
+---- [R] ----
+−
+𝑡
+---- [R] ----
+𝑡
+---- [R] ----
+At the (𝑡 + 1)
+𝑣
+-th iteration, according to the first-order optimality of 𝑨
+---- [R] ----
+,
+we have
+---- [R] ----
+𝜕(𝑨𝑣
+---- [R] ----
+𝑡, 𝑬𝑣 
+𝑡,
+𝑡
+---- [R] ----
+𝑡+1, 𝑸𝑣
+---- [R] ----
+𝑡, 𝒁𝑣
+---- [R] ----
+,
+𝑡, 𝜇
+---- [R] ----
+𝑡 )
+---- [R] ----
+𝜕𝑨 𝑣
+= 0.
+(52)
+𝑡+1
+---- [R] ----
+→{
+𝑣
+𝑣
+Given the assumptions that lim
+---- [R] ----
+𝑨
+− 𝑨 }
+→
+th
+𝑡
+∞
+and
+𝑡+1
+𝑡
+---- [R] ----
+e
+condition
+that
+the
+sequence
+{𝑨𝑣
+---- [R] ----
+, 𝒁 𝑣 , 𝑬 𝑣 , , }
+converges
+to
+{𝑨 𝑣
+---- [R] ----
+, 𝑸𝑣
+---- [R] ----
+∗, 𝒁 𝑣 , 𝑬 𝑣,  ∗
+---- [R] ----
+,  ∗ }, we consequently obtain:
+∗
+∗
+---- [R] ----
+∗, 𝑸 𝑣
+---- [R] ----
+𝜕(𝑨𝑣
+
+lim
+𝑡+1, 𝑸𝑣
+---- [R] ----
+,  𝑡
+---- [R] ----
+𝑡, 𝒁𝑣
+---- [R] ----
+𝑡, 𝑬𝑣
+---- [R] ----
+𝑡,
+𝑡
+---- [R] ----
+, 𝜇𝑡 )
+---- [R] ----
+𝑡→∞
+𝜕𝑨𝑣
+---- [R] ----
+𝑡
+---- [R] ----
++1
+𝜕(𝜔 2 ‖𝑿𝑣
+---- [R] ----
+𝑸𝑣− 𝑬 𝑣‖
+‖
+∗
+‖
+‖
+∗
+∗
+‖)
+(53)
+=
+𝑣
+𝑡
+𝑡
+𝑡
+𝑡
+𝜕𝑨𝑣
+---- [R] ----
+𝑣
+‖
+𝒁𝑣
++
+‖
+𝑸
+𝛾𝑨𝑣− 𝑨𝑣
+---- [R] ----
+− 𝑨𝑣
+---- [R] ----
+∗
+---- [R] ----
+= 0.
+---- [R] ----
+Similarly, we have
+---- [R] ----
++1, 𝑸𝑣
+𝑣
++1, 𝒁𝑣, 𝑬,  
+𝑡
+𝑡
+𝑡
+𝑡
+𝑡,
+lim
+---- [R] ----
+𝜕(𝑨𝑣
+---- [R] ----
+𝑡 , 𝜇 𝑡 )
+---- [R] ----
+𝑡→∞
+𝜕𝑸𝑣
+---- [R] ----
+𝑡+1
+𝜕(𝜔 2 ‖‖𝑿 𝑣 −
+‖
+𝑨𝑣
+‖
+𝑸 𝑣𝒁 𝑣‖ + 𝛾‖𝑨𝑣
+---- [R] ----
+𝑨 𝑣𝑸 𝑣− 𝑬 ‖
+---- [R] ----
+𝑣
+---- [R] ----
+∗
+−
+=
+𝑣
+∗
+𝑡
+∗
+---- [R] ----
+‖)
+(54)
+∗
+∗
+𝑡
+𝜕𝑸 𝑣
+---- [R] ----
+∗
+= 0.
+
+========== PAGE 8 ==========
+---- [L] ----
+Table 3
+Time complexity and space complexity of subproblems, where 𝑑 is the maximum
+number of features for multi-view data.
+---- [L] ----
+Subproblem
+Time complexity
+Space complexity
+---- [L] ----
+
+𝑂(𝑉 𝑁 log 𝑁)
+𝑂(𝑉 𝑚𝑁)
+𝑨𝑣
+---- [L] ----
+𝑂(𝑉 𝑑𝑚𝑁 + 𝑉 𝑑 2 𝑚)
+𝑂(𝑉𝑑𝑁+ 𝑉𝑚𝑁)
+𝑸 𝑣
+𝑂(𝑉 𝑑𝑚𝑁 + 𝑉 𝑚 2 𝑛 + 𝑉𝑚 3 )
+𝑂(𝑉𝑑𝑁+ 𝑉𝑚𝑁)
+𝒁 𝑣
+𝑂(𝑉 𝑑𝑚𝑁)
+𝑂(𝑉 𝑚 2 + 𝑉 𝑑𝑁)
+𝑬
+---- [L] ----
+𝑣
+𝑂(𝑉 𝑚)
+𝑂(𝑉 𝑑𝑚 + 𝑉 𝑚 2)
+𝜔𝑣
+---- [L] ----
+2𝑑𝑚𝑁)
+𝑂(𝑉 𝑑𝑁 + 𝑉 𝑚𝑁)
+
+𝑂(𝑉 𝑚𝑁)
+𝑂(𝑉 𝑚𝑁)
+Total
+𝑂(𝑉 𝑁 log 𝑁 + 𝑉 𝑑 2 𝑚 + 𝑉
+---- [L] ----
+𝑂(𝑉
+---- [L] ----
+𝑚 2 𝑁 + 𝑉 2 𝑑𝑚𝑁)
+𝑂(𝑉 𝑚𝑁 + 𝑉 𝑑𝑁)
+---- [L] ----
+At
+1)
+𝑣
+the (𝑡+
+-th iteration, according to the first-order optimality of 𝒁
+---- [L] ----
+,
+we have
+---- [L] ----
+𝜕(𝑨𝑣
+𝑣
+𝑡+1, 𝑸𝑡+1, 𝒁𝑣
+---- [L] ----
+𝑡,  
+𝑡,
+---- [L] ----
+𝑡+1, 𝑬𝑣
+---- [L] ----
+𝑡 , 𝜇 𝑡 )
+---- [L] ----
+𝜕𝒁 𝑣
+= 0.
+(55)
+𝑡+1
+---- [L] ----
+Then, according to the first-order optimality of , we have
+---- [L] ----
++1, 
+)
+lim
+---- [L] ----
+𝜕(𝑨𝑣
+,
+𝑣
+𝑣
+𝑣
+𝑡+1 𝑸𝑡+1, 𝒁𝑡, 𝑬𝑡,
+𝑡
+---- [L] ----
+𝑡 , 𝜇 𝑡
+---- [L] ----
+𝑡→∞
+𝜕 𝑡+1
+{
+}
+‖
+𝜕‖
+‖
++1‖
+---- [L] ----
+=
+---- [L] ----
+𝑡
+---- [L] ----
+⊛
+---- [L] ----
+
+---- [L] ----
+𝑡→
+𝛼
+−
+∞
+𝜕
+---- [L] ----
+lim
+---- [L] ----
+𝑡+1
+𝑡+1
+(56)
+‖
+‖
+𝜕‖
+= 𝛼
+---- [L] ----
+∗‖⊛
+---- [L] ----
+ ∗
+---- [L] ----
+−
+𝜕
+---- [L] ----
+∗
+= 0.
+---- [L] ----
+Then, we have
+---- [L] ----
+𝜕(𝑨𝑣
+, 𝑸𝑣
+, 𝒁𝑣
+, 𝑬𝑣, +1, , 𝜇)
+lim
+𝑡+1
+𝑡+1
+𝑡+1
+𝑡
+---- [L] ----
+𝑡
+𝑣
+𝑡→∞
+𝜕𝒁
+---- [L] ----
+𝑡
+---- [L] ----
+𝑡
+---- [L] ----
+𝑡+1
+⎧
+𝜕𝜔2 ‖
+‖
+⎫
+---- [L] ----
+𝑣 − 𝑨 𝑣
+𝑸𝑣
+𝑣
+‖
+𝑡+1
+𝑡+1𝒁
+= lim
+---- [L] ----
+‖
+⎪
+𝑣𝑿
+‖
+---- [L] ----
+𝑡+1‖
+⎪
+---- [L] ----
+𝐹+ 𝒀 𝑣
+⎬
+→∞
+𝜕𝒁 𝑣
+𝑡+1
+𝑡
+⎪
+𝑡+1
+⎪
+(57)
+⎩
+⎭
+{
+}
+‖
+‖
+𝜕
+𝜔𝑣‖𝑿
+---- [L] ----
+⎨
+---- [L] ----
+𝑣
+∗𝑸
+=
+---- [L] ----
+𝑣− 𝑨𝑣
+---- [L] ----
+𝒁 𝑣
+---- [L] ----
+∗
+∗‖
+---- [L] ----
+𝐹
+𝜕𝒁 𝑣
++ 𝒀 𝑣
+---- [L] ----
+∗
+∗
+---- [L] ----
+= 0.
+---- [L] ----
+Similar to Eq. (56), according to the first-order optimality of 𝑬 𝑣 , we have
+---- [L] ----
+𝜕(𝑨𝑣
+𝑣
+
+lim
+𝑡+1, 𝑸
+
+𝑡+1, 𝒁𝑣
+---- [L] ----
+𝑡+1, 𝑬𝑣
+---- [L] ----
+𝑡+1,
+𝑡+1 ,
+𝑡 , 𝜇 𝑡 )
+---- [L] ----
+𝑡→∞
+𝜕𝑬 𝑣
+---- [L] ----
++1
+(58)
+𝑡
+= 0.
+---- [L] ----
+,  ∗ ,  ∗ } satisfies the
+KKT conditions, confirming
+𝑣
+the
+𝑣
+𝑣
+𝑣
+that
+sequence {
+∗
+---- [L] ----
+𝑣
+Therefore, the accumulation point {𝑨 ∗, 𝑸 𝑣
+---- [L] ----
+∗, 𝒁 𝑣
+---- [L] ----
+∗, 𝑬 𝑣
+---- [L] ----
+∗
+---- [L] ----
+∗,  ∗ ,  ∗ } is
+a stationary point of the optimization problem (12).
+---- [L] ----
+𝑨, 𝑸 ∗, 𝒁
+---- [L] ----
+∗, 𝑬
+---- [L] ----
+Through the above analysis, we can conclude that Algorithm 1 has
+theoretically guaranteed convergence properties.
+---- [L] ----
+3.6. Complexity analysis
+---- [L] ----
+Algorithm 1 primarily consists of seven subproblems, with the
+time complexity and space complexity of each subproblem detailed in
+Table 3. If the number of iterations is 𝑡, the total time complexity is
+𝑂(𝑡(𝑉 𝑁 log 𝑁 + 𝑉 𝑑 2 𝑚 + 𝑉 𝑚 2 𝑁 + 𝑉 2 𝑑𝑚𝑁)). If 𝑁 is sufficiently large,
+the complexity of Algorithm 1 approaches 𝑂(𝑁).
+---- [L] ----
+4. Experiments
+---- [L] ----
+4.1. Experimental setup
+---- [L] ----
+Datasets: Twelve different datasets are used in experiments. The
+specific descriptions are as follows:
+---- [R] ----
+Table 4
+The summary of datasets.
+---- [R] ----
+Datasets
+Samples
+Views
+Dimensions
+---- [R] ----
+YaleA
+9+512+50
+Yale
+4096+3304+6750
+Dermatology
+12+22
+NGs
+2000+2000+2000
+Prokaryotic
+393+3+438
+Wikipedia
+128+10
+Pascal
+4096+300
+COIL20
+1440
+1024+3304+6750
+100leaves
+1600
+64+64+64
+ALOI
+10800
+77+13+64+125
+Cifar10
+50000
+512+2048+1024
+Cifar100
+50000
+512+2048+1024
+---- [R] ----
+• YaleA and Yale 1 are facial datasets consisting of 165 images depicting 15 distinct individuals. Each individual is represented by 11
+images, showcasing different facial expressions or configurations.
+Each image of YaleA is described by Color Moment, Global Image
+Structure (GIST), and Local Binary Pattern (LBP). Each image of Yale
+is described by Intensity, LBP, and Gabor.
+• Dermatology 2 comprises 358 samples, encompassing diagnostic information for six types of skin diseases. It includes two views: the
+first view describes the clinical diagnostic information of the cases,
+while the second view details the histopathological information of
+the cases.
+• Prokaryotic 3 includes 551 prokaryotes, categorized into 4 clusters.
+Each sample is represented by textual descriptions, gene reports, and
+proteome comp features.
+• Wikipedia 4 is a collection of articles selected from Wikipedia, comprising 693 documents categorized into 10 classes. Each document
+is represented by two feature descriptors.
+• Pascal 5 is selected from the 2008 Pascal development kit, comprising 1000 images, each accompanied by text descriptions of 5
+sentences, with samples categorized into 20 classes.
+• COIL20 6 contains 1440 images across 20 categories, and each
+sample is described by Intensity, LBP and Gabor features.
+• NGs 7 is a news dataset comprising 500 samples across 5 categories,
+with each sample described by three views.
+• 100leaves 8 is an image dataset comprising 1600 samples across 100
+categories, with each category representing a distinct plant species.
+Each sample is described by shape descriptors, texture histogram,
+and fine-scale margin.
+• ALOI 9 contains 10800 images of 100 small objects. Each sample is
+described by color similarity metrics, Haralick texture features, RGB,
+and HSV.
+• Cifar10 and Cifar100 10 are labeled subsets of the 80 million tiny images dataset, comprising 50000 samples. Cifar10 has 10 classes, and
+Cifar100 has 100 classes. Each sample is described by LBP, Histogram
+of Oriented Gradient (HOG), GIST, and Gabor.
+---- [R] ----
+The numerical descriptions of these datasets are outlined in
+Table 4.
+---- [R] ----
+1 https://cvc.yale.edu/projects/yalefaces/yalefaces.html.
+2 http://archive.ics.uci.edu/ml/datasets/Dermatology.
+3 https://github.com/mbrbic/Multi-view-LRSSC/tree/master/datasets.
+4 http://lig-membres.imag.fr/grimal/data.html.
+5 https://vision.cs.uiuc.edu/pascal-sentences/.
+6 https://git-disl.github.io/GTDLBench/datasets/coil20/.
+7 http://lig-membres.imag.fr/grimal/data.html.
+8 https://archive.ics.uci.edu/dataset/241/one+hundred+plant+species+
+leaves+data+set.
+---- [R] ----
+9 http://staff.science.uva.nl/aloi/.
+10 https://www.cs.toronto.edu/kriz/cifar.html.
+
+========== PAGE 9 ==========
+---- [FULL] ----
+Datsets
+Models
+ACC
+NMI
+Purity
+Fscore
+Precision
+ARI
+---- [FULL] ----
+YaleA
+EMKMC
+41.03±4.58
+48.40±3.34
+42.91±4.21
+24.58±4.15
+22.99±4.02
+19.31±4.47
+LKMSC
+54.49±3.39
+62.20±2.80
+58.18±3.29
+41.31±3.50
+35.74±4.03
+36.84±3.88
+LMVC-MFCG
+72.12 ± 0.00
+77.31 ± 0.00
+73.33 ± 0.00
+62.57 ± 0.00
+56.76 ± 0.00
+59.87 ± 0.00
+MVSC-HFD
+50.30±0.00
+54.20±0.00
+51.52±0.00
+32.13±0.00
+24.33±0.00
+26.18±0.00
+LICGA
+45.46±2.82
+53.29±2.28
+48.67±2.46
+30.84±2.26
+27.68±2.55
+25.79±2.51
+RAMCSF
+66.79±3.60
+74.85±2.91
+67.58±3.39
+60.14±4.38
+49.64±4.76
+56.94±4.80
+UDBGL
+62.55±5.06
+69.81±7.32
+64.79±6.27
+48.35±11.59
+37.88±14.17
+43.56±13.32
+3AMVC
+44.85±0.00
+50.98±0.00
+47.88±0.00
+31.13±0.00
+27.09±0.00
+25.94±0.00
+EOMSC-CA
+43.64±0.00
+48.91±0.00
+44.85±0.00
+27.74±0.00
+19.22±0.00
+20.77±0.00
+MVCC
+35.52±3.30
+39.50±4.49
+35.88±3.69
+25.17±2.15
+15.29±1.60
+16.79±2.58
+MVCF
+71.21±4.41
+76.66±3.07
+73.03±4.04
+60.84±4.30
+55.44±4.78
+58.03±4.64
+SEM
+43.82±1.27
+52.14±0.95
+47.27±1.82
+36.04±1.48
+34.27±1.39
+22.29±0.96
+DDMvC
+28.48±0.00
+37.72±0.00
+28.48±0.00
+29.10±0.00
+20.09±0.00
+12.24±0.00
+Ours
+85.22±0.79
+88.61±0.44
+86.04±0.71
+80.19±0.78
+77.38±0.93
+78.85±0.83
+---- [FULL] ----
+Yale
+EMKMC
+50.67±5.24
+57.81±3.26
+52.67±4.84
+38.25±3.21
+34.25±3.82
+33.71±3.59
+LKMSC
+36.61±2.30
+41.74±2.78
+38.18±2.79
+24.07±1.71
+19.15±1.77
+17.75±1.97
+LMVC-MFCG
+53.33±0.00
+58.89±0.00
+54.55±0.00
+39.89 ± 0.00
+37.83 ± 0.00
+35.76 ± 0.00
+MVSC-HFD
+44.24±0.00
+48.70±0.00
+45.46±0.00
+29.60±0.00
+27.18±0.00
+24.59±0.00
+LICGA
+41.27±3.97
+47.65±2.74
+42.91±3.66
+27.66±2.40
+24.17±2.63
+22.21±2.71
+RAMCSF
+49.15±2.55
+51.19±2.85
+50.00±2.67
+32.46±2.49
+26.65±2.66
+27.02±2.83
+UDBGL
+46.97±3.37
+52.26±5.89
+48.61±3.66
+31.60±7.32
+23.58±8.72
+25.00±9.06
+3AMVC
+46.67±0.00
+53.66±0.00
+48.49±0.00
+31.99±0.00
+29.70±0.00
+27.21±0.00
+EOMSC-CA
+48.49±0.00
+56.05±0.00
+49.70±0.00
+36.14±0.00
+32.87±0.00
+31.55±0.00
+MVCC
+38.85±4.58
+41.28±3.71
+39.64±3.94
+26.01±3.70
+18.17±3.21
+18.87±4.33
+MVCF
+56.00 ± 4.04
+58.92 ± 1.64
+56.85 ± 3.52
+39.63±2.44
+35.28±3.60
+35.16±2.82
+SEM
+37.33±2.54
+42.35±2.15
+40.30±2.73
+29.55±1.69
+30.40±2.57
+13.47±1.15
+DDMvC
+23.03±0.00
+26.28±0.00
+23.03±0.00
+21.67±0.00
+15.52±0.00
+6.53±0.00
+Ours
+65.38±1.01
+68.44±0.52
+66.72±0.79
+51.49±0.84
+49.17±1.07
+48.18±0.91
+---- [L] ----
+Table 5
+The parameters of the proposed method for all datasets.
+---- [L] ----
+Datasets
+𝛼
+𝛾
+𝑚
+---- [L] ----
+YaleA
+3 𝑐
+Yale
+7 𝑐
+Dermatology
+4 𝑐
+NGs
+5 𝑐
+Prokaryotic
+4 𝑐
+Wikipedia
+4 𝑐
+Pascal
+6 𝑐
+COIL20
+6 𝑐
+100leaves
+4 𝑐
+ALOI
+3 𝑐
+Cifar10
+3 𝑐
+Cifar100
+0.1
+4 𝑐
+---- [L] ----
+Comparative models: Thirteen different models are used in experiments. The specific descriptions are as follows:
+---- [L] ----
+• EMKMC [56] constructs an anchor graph for each view and integrates them with enhanced 𝑘-means to obtain clustering results.
+• LKMSC [57] integrates feature and structural information to capture
+correspondences between landmarks.
+• LMVC-MFCG [58] decomposes the consensus graph into a transition
+matrix and a low-dimensional embedding matrix.
+• MVSC-HFD [59] employs hierarchical feature descent and projects
+the data into a common subspace to address discrepancies between
+views.
+• LICGA [60] utilizes a cross-view anchor method to construct similarity matrices for multi-view data and employs a one-step multi-view
+fuzzy clustering approach to directly generate clustering results.
+• RAMCSF [61] decomposes the anchor graph through concept factorization and constrains the factor matrix to be orthogonal to reduce
+the degrees of freedom in the decomposition.
+• UDBGL [62] integrates view-specific bipartite graph learning,
+view-consistent bipartite graph learning, and discrete clustering
+structure learning into a unified framework.
+---- [L] ----
+Table 6
+Experimental results on the YaleA and Yale datasets.
+---- [R] ----
+• 3AMVC [63] adaptively selects an appropriate number of representative anchors in each view and proposes an innovative anchor
+alignment strategy to align anchors of varying quantities across
+different views.
+• EOMSC-CA [64] integrates anchor learning and graph construction into a unified framework and imposes a graph connectivity
+constraint to directly output clustering labels.
+• MVCC [65] integrates local manifold regularization into concept
+factorization to preserve the local geometric structure of the data.
+• MVCF [66] leverages data correlations between views by jointly
+optimizing the graph matrix and employs an adaptive method to
+associate affinity weights for each view.
+• DDMvC [67] learns discriminative projection dictionaries with
+global prior information to enhance the distance between clusters.
+• SEM [68] incorporates a self-supervised reconstruction term to facilitate contrastive learning in acquiring sufficient discriminative
+information from the data.
+---- [R] ----
+Evaluation measures and experimental conditions: Six evaluation measures are utilized to evaluate the clustering performance, i.e., ACC, NMI,
+Purity, Fscore, Precision, and ARI. Results are expressed as percentages,
+and higher values of these metrics indicate better clustering performance. All experiments are conducted using MATLAB 2021 b (deep
+learning methods are conducted using Python 3.8) with Apple M1 processor. For the proposed model, the parameter settings are specified in
+Table 5, while for the comparative methods, the parameters are configured within the recommended ranges from their respective original
+papers.
+---- [R] ----
+4.2. Primary experimental results
+---- [R] ----
+All experiments are repeated ten times, and the mean values and
+standard deviations are recorded. The experimental results of different
+models on 12 datasets are shown in Tables 6–11, where “-” denotes
+either failure to obtain valid experimental results or computation times
+
+========== PAGE 10 ==========
+---- [FULL] ----
+Datsets
+Models
+ACC
+NMI
+Purity
+Fscore
+Precision
+ARI
+---- [FULL] ----
+Dermatology
+EMKMC
+70.48±3.67
+65.63±2.93
+73.49±3.23
+65.54±4.75
+67.63±4.91
+57.24±5.88
+LKMSC
+76.98±4.90
+79.60±4.47
+82.91±1.99
+78.24±6.32
+73.97±4.42
+72.45±7.86
+LMVC-MFCG
+87.15±0.00
+83.34±0.00
+89.11±0.00
+87.56±0.00
+86.42±0.00
+84.40±0.00
+MVSC-HFD
+87.71±0.00
+79.59±0.00
+87.71±0.00
+81.98±0.00
+84.88±0.00
+77.66±0.00
+LICGA
+57.07±4.52
+57.04±3.19
+68.99±3.52
+54.04±3.65
+53.68±5.95
+42.30±4.92
+RAMCSF
+40.67±6.14
+20.67±8.24
+44.27±6.63
+36.26±3.15
+27.38±4.58
+12.52±6.80
+UDBGL
+37.82±2.18
+32.40±6.62
+49.50±4.02
+38.33±2.44
+26.04±2.11
+12.42±4.40
+3AMVC
+69.50±3.52
+55.60±2.00
+70.48±3.10
+64.44±4.91
+63.56±4.08
+55.40±5.94
+EOMSC-CA
+89.94 ± 0.00
+80.16±0.00
+89.94 ± 0.00
+84.99±0.00
+86.82 ± 0.00
+81.33±0.00
+MVCC
+85.36±0.26
+87.69 ± 0.00
+86.59±0.00
+88.05 ± 0.38
+81.07±0.12
+84.73 ± 0.47
+MVCF
+74.64±0.27
+86.01±0.24
+86.26±0.11
+76.90±0.11
+77.46±0.06
+71.16±0.12
+SEM
+47.43±3.70
+34.55±7.70
+55.36±5.20
+42.09±7.09
+43.18±7.37
+23.04±6.49
+DDMvC
+89.11±0.00
+81.61±0.00
+89.11±0.00
+82.52±0.00
+82.95±0.00
+78.16±0.00
+Ours
+92.73±0.01
+88.01±0.02
+92.73±0.01
+89.95±0.02
+90.81±0.02
+87.47±0.03
+---- [FULL] ----
+NGs
+EMKMC
+68.08±8.90
+52.27±9.77
+69.34±8.30
+58.87±8.91
+56.77±9.26
+48.16±11.30
+LKMSC
+56.48±4.21
+34.83±3.97
+57.98±4.18
+45.29±3.55
+41.53±3.36
+30.16±4.25
+LMVC-MFCG
+64.60±0.00
+47.60±0.00
+64.60±0.00
+54.07±0.00
+44.84±0.00
+39.62±0.00
+MVSC-HFD
+49.80±0.00
+27.44±0.00
+49.80±0.00
+43.20±0.00
+34.39±0.00
+23.86±0.00
+LICGA
+24.28±1.45
+4.46±1.38
+24.90±1.99
+32.85±0.21
+20.17±0.27
+0.78±0.60
+RAMCSF
+32.48±3.22
+12.03±3.65
+33.88±3.36
+33.44±1.65
+22.48±1.47
+5.41±2.71
+UDBGL
+37.24±3.28
+12.57±2.05
+38.02±3.18
+33.80±1.66
+25.37±1.61
+9.88±2.18
+3AMVC
+35.56±0.08
+14.75±1.34
+39.68±0.64
+32.64±1.47
+25.66±0.41
+9.92±1.05
+EOMSC-CA
+63.00±0.00
+46.17±0.00
+64.80±0.00
+54.24±0.00
+48.83±0.00
+41.30±0.00
+MVCC
+72.11±3.49
+61.26±5.92
+73.26±3.49
+65.26±6.25
+62.43±4.35
+56.25±7.54
+MVCF
+37.88±0.10
+12.62±0.09
+38.08±0.10
+34.93±0.01
+25.06±0.01
+10.05±0.00
+SEM
+91.90±0.10
+78.68±0.35
+91.90±0.10
+84.98±0.22
+84.92±0.20
+81.02±0.26
+DDMvC
+77.60±0.00
+71.50 ± 0.00
+78.40±0.00
+73.30±0.00
+72.15±0.00
+66.90±0.00
+Ours
+85.47 ± 0.02
+65.95±0.08
+85.47 ± 0.02
+74.14 ± 0.04
+73.97 ± 0.04
+67.72 ± 0.05
+---- [FULL] ----
+Datsets
+Models
+ACC
+NMI
+Purity
+Fscore
+Precision
+ARI
+---- [FULL] ----
+Prokaryotic
+EMKMC
+64.08 ± 3.29
+33.01 ± 4.25
+74.97±3.37
+56.05±4.26
+66.95±3.81
+34.45±5.39
+LKMSC
+52.03±6.13
+27.68±5.63
+65.97±5.60
+46.59±5.64
+52.52±4.07
+18.09±6.30
+LMVC-MFCG
+48.09±0.00
+21.48±0.00
+62.98±0.00
+40.26±0.00
+51.48±0.00
+13.63±0.00
+MVSC-HFD
+61.16±0.00
+30.60±0.00
+65.70±0.00
+47.89±0.00
+56.73±0.00
+20.33±0.00
+LICGA
+55.06±1.45
+27.09±0.96
+66.10±1.37
+43.84±1.13
+54.62±1.19
+17.85±1.50
+RAMCSF
+55.50±4.53
+7.64±8.95
+58.89±3.29
+53.08±5.17
+43.56±7.39
+7.92±12.71
+UDBGL
+52.81±6.22
+19.33±8.44
+62.70±4.93
+48.24±6.93
+47.93±5.85
+12.50±8.43
+3AMVC
+43.56±0.54
+19.27±0.19
+62.34±0.27
+39.16±0.44
+47.94±0.21
+10.27±0.36
+EOMSC-CA
+55.90±0.00
+28.54±0.00
+62.07±0.00
+44.69±0.00
+57.24±0.00
+20.09±0.00
+MVCC
+–
+–
+–
+–
+–
+–
+MVCF
+–
+–
+–
+–
+–
+–
+SEM
+46.55±0.09
+21.51±0.16
+58.99±0.37
+42.94±0.10
+49.55±0.13
+11.25±0.03
+DDMvC
+43.74±0.00
+20.90±0.00
+61.34±0.00
+43.82±0.00
+50.45±0.00
+11.16±0.00
+Ours
+67.33±0.00
+35.18±0.00
+74.05 ± 0.00
+55.27 ± 0.00
+68.00±0.00
+34.18 ± 0.00
+---- [FULL] ----
+Wikipedia
+EMKMC
+45.51±5.69
+38.65±5.09
+48.57±5.24
+35.29±5.60
+34.50±5.82
+27.13±6.34
+LKMSC
+41.96±3.17
+40.30±2.07
+49.78±2.58
+33.99±2.46
+34.26±2.23
+25.97±2.68
+LMVC-MFCG
+33.33±0.00
+20.20±0.00
+36.65±0.00
+22.27±0.00
+22.19±0.00
+12.70±0.00
+MVSC-HFD
+56.85±0.00
+52.92±0.00
+60.90±0.00
+48.53±0.00
+49.80 ± 0.00
+42.40±0.00
+LICGA
+22.22±0.29
+11.40±0.40
+24.89±0.22
+15.55±0.44
+14.30±0.21
+4.16±0.24
+RAMCSF
+44.75±7.46
+38.45±6.44
+46.52±7.98
+38.30±4.85
+30.86±5.52
+28.41±6.40
+UDBGL
+49.38±4.36
+39.79±9.03
+52.64±5.23
+39.62±7.23
+38.18±5.62
+31.98±7.86
+3AMVC
+54.07±0.07
+50.46±0.01
+58.67±0.13
+43.84±0.13
+44.76±0.30
+37.12±0.07
+EOMSC-CA
+56.13±0.00
+52.61±0.00
+61.04 ± 0.00
+48.47±0.00
+49.56±0.00
+42.30±0.00
+MVCC
+59.74±0.42
+50.51±0.87
+60.65±0.36
+50.16 ± 0.73
+49.32±1.27
+43.93 ± 0.89
+MVCF
+56.32±0.32
+53.14 ± 0.33
+60.84±0.44
+48.60±0.30
+48.65±0.08
+42.30±0.30
+SEM
+52.06±0.29
+47.94±1.15
+56.70±0.64
+44.38±0.62
+46.34±0.65
+36.79±0.23
+DDMvC
+58.59±0.00
+49.27±0.00
+58.87±0.00
+47.82±0.00
+47.13±0.00
+42.05±0.00
+Ours
+59.23 ± 0.27
+54.54±0.20
+62.54±0.05
+51.74±0.56
+53.08±0.65
+45.99 ± 0.64
+---- [L] ----
+Table 7
+Experimental results on the Dermatology and NGs datasets.
+---- [L] ----
+Table 8
+Experimental results on the Prokaryotic and Wikipedia datasets.
+---- [L] ----
+surpassing two days. The best results are marked in bold and the secondbest results are underlined. By analyzing experimental results, compared
+with other models, the proposed model achieves the best clustering performance on YaleA, Yale, Dermatology, Pascal, and COIL20 datasets.
+For example, on the YaleA dataset, the proposed model outperforms
+LMVC-MFCG with improvements of 13.1 %, 11.3 %, 12.71 %, 17.62 %,
+20.62 %, and 18.98 % in ACC, NMI, Purity, F-score, Precision, and ARI,
+respectively. Compared to matrix factorization-based models (MVCC
+---- [R] ----
+and MVCF), the proposed model achieves the best results on the majority of datasets. For instance, on the Pascal dataset, the proposed model
+outperforms MVCF by 9.55 %, 11.26 %, 20.62 %, 17.6 %, 24.82 %,
+and 19.04 % in terms of ACC, NMI, Purity, Fscore, Precision, and ARI,
+respectively.
+---- [R] ----
+On large-scale datasets, the proposed model exhibits suboptimal
+performance on certain datasets. For example, on the ALOI dataset,
+our model demonstrates significantly inferior clustering performance
+
+========== PAGE 11 ==========
+---- [FULL] ----
+Datsets
+Models
+ACC
+NMI
+Purity
+Fscore
+Precision
+ARI
+---- [FULL] ----
+Pascal
+EMKMC
+61.44±3.44
+66.27±1.53
+63.01±3.15
+53.46±2.14
+46.34±2.57
+50.67±2.30
+LKMSC
+43.76±2.44
+53.64±1.48
+46.70±2.06
+33.82±2.25
+29.27±2.98
+29.83±2.50
+LMVC-MFCG
+59.33±0.00
+65.52±0.00
+60.22±0.00
+51.32±0.00
+42.07±0.00
+48.23±0.00
+MVSC-HFD
+61.56±0.00
+67.30±0.00
+62.11±0.00
+55.62±0.00
+45.61±0.00
+52.76±0.00
+LICGA
+51.59±1.80
+61.01±0.92
+54.76±1.42
+41.78±2.26
+38.36±2.79
+38.50±2.45
+RAMCSF
+44.54±7.22
+54.47±5.70
+45.68±6.89
+38.86±5.40
+27.94±4.78
+34.35±5.94
+UDBGL
+60.43±4.28
+65.24±2.05
+63.59±4.00
+49.16±2.29
+42.97±3.38
+46.13±2.53
+3AMVC
+62.89±0.00
+63.37±0.00
+64.89±0.00
+49.94±0.00
+47.81±0.00
+47.24±0.00
+EOMSC-CA
+73.11±0.00
+74.50±0.00
+73.44±0.00
+64.83±0.00
+56.89±0.00
+62.76±0.00
+MVCC
+56.83±3.45
+63.09±2.47
+57.12±3.59
+50.92±2.75
+39.85±2.59
+47.64±2.97
+MVCF
+71.13±1.85
+73.28±0.28
+73.93±1.20
+60.85±1.10
+57.10±1.61
+58.70±1.18
+SEM
+39.80±0.90
+12.78±0.75
+62.81±1.31
+39.65±0.75
+48.70±0.97
+6.95±0.42
+DDMvC
+77.89 ± 0.00
+76.58 ± 0.00
+77.89 ± 0.00
+68.58 ± 0.00
+66.75 ± 0.00
+64.81 ± 0.00
+Ours
+80.68±0.17
+76.78±0.16
+80.84±0.23
+68.92±0.28
+66.89±0.29
+67.27±0.29
+---- [FULL] ----
+COIL20
+EMKMC
+29.10±2.96
+36.95±3.49
+31.97±3.12
+21.16±2.96
+19.60±2.81
+16.72±3.14
+LKMSC
+50.64±4.53
+61.78±3.29
+53.56±3.98
+42.72±3.94
+36.93±5.55
+39.20±4.37
+LMVC-MFCG
+56.39±0.00
+75.23±0.00
+62.08±0.00
+54.74±0.00
+45.69±0.00
+51.89±0.00
+MVSC-HFD
+62.71±0.00
+73.82±0.00
+64.65±0.00
+56.53±0.00
+50.08±0.00
+53.90±0.00
+LICGA
+49.90±3.54
+65.05±1.33
+54.67±2.84
+46.22±1.82
+40.93±2.07
+43.04±1.95
+RAMCSF
+50.04±4.60
+61.62±4.64
+51.54±4.75
+42.65±4.23
+31.74±4.57
+38.53±4.72
+UDBGL
+57.68±5.06
+73.48±3.58
+62.80±4.66
+54.10±7.18
+46.61±9.76
+51.21±7.96
+3AMVC
+46.60±0.00
+57.40±0.00
+52.57±0.00
+28.64±0.00
+20.42±0.00
+23.33±0.00
+EOMSC-CA
+57.50±0.00
+70.49±0.00
+59.51±0.00
+50.67±0.00
+42.59±0.00
+47.60±0.00
+MVCC
+65.07 ± 4.79
+76.04±2.68
+67.10±4.52
+60.04 ± 4.05
+53.88 ± 5.08
+57.70 ± 4.36
+MVCF
+63.66±1.60
+76.25 ± 0.08
+70.14 ± 2.06
+56.26±0.97
+47.60±0.67
+53.55±1.02
+SEM
+52.69±1.15
+69.22±1.47
+58.10±1.68
+52.55±1.63
+49.19±2.00
+47.97±1.50
+DDMvC
+53.96±0.00
+67.99±0.00
+55.63±0.00
+56.84±0.00
+48.89±0.00
+31.00±0.00
+Ours
+72.68±0.47
+80.15±0.29
+74.07±0.45
+67.09±0.54
+65.28±0.70
+65.33±0.57
+---- [FULL] ----
+Datsets
+Models
+ACC
+NMI
+Purity
+Fscore
+Precision
+ARI
+---- [FULL] ----
+100leaves
+EMKMC
+29.80±1.35
+59.00±0.69
+31.94±1.25
+15.85±0.96
+14.84±0.98
+15.00±0.98
+LKMSC
+47.08±1.62
+73.59±0.83
+50.27±1.44
+35.95±1.74
+30.93±1.92
+35.24±1.77
+LMVC-MFCG
+36.06±0.00
+64.42±0.00
+39.13±0.00
+19.18±0.00
+10.95±0.00
+17.83±0.00
+MVSC-HFD
+39.56±0.00
+67.74±0.00
+42.00±0.00
+27.38±0.00
+17.88±0.00
+26.32±0.00
+LICGA
+52.18±0.79
+76.31±0.21
+55.92±0.58
+40.61±0.58
+37.21±0.80
+39.99±0.59
+RAMCSF
+23.01±0.67
+50.89±0.58
+25.22±0.77
+11.30±0.52
+7.99±0.38
+10.11±0.53
+UDBGL
+65.22±1.84
+78.34±1.43
+69.09±1.28
+37.55±2.98
+26.61±2.60
+36.71±3.04
+3AMVC
+65.19±2.29
+82.76±0.76
+68.73±1.98
+54.49±2.25
+50.08±2.42
+54.02±2.27
+EOMSC-CA
+32.75±0.00
+62.80±0.00
+35.94±0.00
+20.84±0.00
+12.09±0.00
+19.54±0.00
+MVCC
+33.78±4.22
+59.03±3.54
+34.18±4.33
+23.94±3.38
+16.56±2.83
+22.89±3.50
+MVCF
+53.28±1.11
+74.59±0.83
+57.23±0.73
+33.98±3.58
+25.14±3.84
+33.13±3.67
+SEM
+68.50±0.61
+88.20±0.08
+72.03±0.34
+68.49±0.20
+65.11±0.35
+62.26±0.19
+DDMvC
+26.44±0.00
+60.83±0.00
+28.00±0.00
+27.08±0.00
+19.68±0.00
+15.01±0.00
+Ours
+66.34 ± 0.28
+84.61 ± 0.09
+70.09 ± 0.25
+58.04 ± 0.34
+50.78 ± 0.42
+57.59 ± 0.34
+---- [FULL] ----
+ALOI
+EMKMC
+5.77±0.36
+16.81±1.06
+6.53±0.47
+1.89±0.15
+1.83±0.14
+0.88±0.15
+LKMSC
+–
+–
+–
+–
+–
+–
+LMVC-MFCG
+35.10±0.00
+57.73±0.00
+37.01±0.00
+15.95±0.00
+9.09±0.00
+14.46±0.00
+MVSC-HFD
+35.43±0.00
+59.38±0.00
+37.88±0.00
+18.74±0.00
+11.50±0.00
+17.41±0.00
+LICGA
+52.11±1.07
+71.79±0.34
+55.30±0.76
+42.26±0.76
+37.80±1.00
+41.61±0.77
+RAMCSF
+–
+–
+–
+–
+–
+–
+UDBGL
+53.78±0.50
+62.72±1.09
+56.08±0.46
+12.32±0.72
+6.85±0.43
+10.73±0.74
+3AMVC
+63.57±1.10
+78.77 ± 0.54
+66.31±0.82
+54.21 ± 0.71
+49.58 ± 0.45
+53.71 ± 0.72
+EOMSC-CA
+21.36±0.00
+42.42±0.00
+22.47±0.00
+8.97±0.00
+4.76±0.00
+7.24±0.00
+MVCC
+–
+–
+–
+–
+–
+–
+MVCF
+34.57±3.16
+54.53±2.46
+38.13±3.12
+21.02±2.47
+16.08±2.28
+19.98±2.53
+SEM
+62.40 ± 0.05
+79.66±0.29
+64.24 ± 0.17
+58.08±0.56
+53.47±0.26
+53.94±0.37
+DDMvC
+10.91±0.00
+34.60±0.00
+11.42±0.00
+15.56±0.00
+8.64±0.00
+1.48±0.00
+Ours
+42.49±0.68
+61.94±0.39
+46.62±0.69
+15.95±0.37
+9.20±0.24
+14.47±0.38
+---- [L] ----
+Table 9
+Experimental results on the Pascal and COIL20 datasets.
+---- [L] ----
+Table 10
+Experimental results on the 100leaves and ALOI datasets.
+---- [L] ----
+compared to 3AMVC and SEM. This limitation primarily stems from
+the inherent characteristics of ALOI—while containing a large number of samples (𝑁 = 10800), its extremely low feature dimensionality
+(𝑑 max = 125) creates an excessively sparse feature space that severely
+limits discriminative capability. On the Cifar10 and Cifar100, although
+our model does not achieve optimal clustering performance, it remains
+highly competitive compared to other models.
+---- [R] ----
+Notably, our model consistently outperforms deep learning-based
+methods (DDMvC and SEM) on most small-scale datasets, while showing
+relatively inferior performance on large-scale datasets. This discrepancy
+may stem from deep learning’s requirement for substantial data volumes to adequately cover the underlying manifold and capture true data
+structures.
+
+========== PAGE 12 ==========
+---- [FULL] ----
+Datsets
+Models
+ACC
+NMI
+Purity
+Fscore
+Precision
+ARI
+---- [FULL] ----
+Cifar10
+EMKMC
+69.71±5.41
+63.18±3.04
+70.60±5.00
+62.58±4.29
+56.51±5.50
+57.89±4.95
+LKMSC
+71.02±0.74
+69.08±0.75
+71.05±0.71
+61.19±0.60
+59.85±0.50
+56.77±0.66
+LMVC-MFCG
+98.99±0.00
+97.31±0.00
+98.99±0.00
+98.01±0.00
+98.01±0.00
+97.79±0.00
+MVSC-HFD
+99.09±0.00
+97.51±0.00
+99.09±0.00
+98.20±0.00
+98.20±0.00
+98.00±0.00
+LICGA
+76.33±5.96
+70.65±1.86
+77.69±4.60
+67.17±3.03
+65.17±4.44
+63.38±3.48
+RAMCSF
+51.38±3.03
+49.02±2.93
+52.10±2.84
+44.70±4.22
+34.72±3.51
+36.52±4.90
+UDBGL
+88.77±0.45
+91.81±0.59
+89.25±0.31
+89.04±0.61
+81.93±0.47
+87.70±0.68
+3AMVC
+99.08±0.08
+97.57 ± 0.29
+99.08±0.08
+98.19±0.17
+98.18±0.17
+97.99±0.19
+EOMSC-CA
+99.09±0.00
+97.52±0.00
+99.09±0.00
+98.21±0.00
+98.20±0.00
+98.01±0.00
+MVCC
+86.57±0.00
+73.02±0.00
+86.57±0.00
+75.79±0.00
+75.63±0.00
+73.09±0.00
+MVCF
+–
+–
+–
+–
+–
+–
+SEM
+99.25±0.01
+97.93±0.04
+99.25±0.01
+98.51±0.02
+98.51±0.02
+98.35±0.02
+DDMvC
+99.13 ± 0.00
+97.55±0.00
+99.13 ± 0.00
+98.28 ± 0.00
+98.28 ± 0.00
+98.09 ± 0.00
+Ours
+96.68±0.00
+92.73±0.00
+96.68±0.00
+93.65±0.00
+93.63±0.00
+92.94±0.00
+---- [FULL] ----
+Cifar100
+EMKMC
+48.40±2.21
+72.06±1.13
+51.08±1.90
+41.54±2.07
+35.38±2.12
+40.85±2.10
+LKMSC
+85.38±3.95
+95.67±1.70
+86.68±4.59
+86.51±4.35
+78.22±6.81
+86.36±4.40
+LMVC-MFCG
+81.82±0.00
+94.55±0.00
+82.03±0.00
+84.50±0.00
+73.43±0.00
+84.32±0.00
+MVSC-HFD
+69.34±0.00
+86.02±0.00
+70.14±0.00
+49.45±0.00
+33.28±0.00
+48.69±0.00
+LICGA
+39.28±0.63
+58.74±0.04
+41.91±0.63
+25.87±0.51
+24.91±0.43
+25.09±0.51
+RAMCSF
+53.42±1.26
+77.99±0.42
+55.65±1.41
+48.43±1.87
+37.02±2.41
+47.75±1.91
+UDBGL
+79.79±1.79
+94.42±0.44
+84.75±1.34
+80.65±1.46
+71.33±2.00
+80.43±1.48
+3AMVC
+86.61±0.91
+96.49±0.64
+89.87±1.10
+86.53±2.21
+79.65±3.01
+86.38±2.23
+EOMSC-CA
+85.89±0.00
+95.61±0.00
+85.91±0.00
+87.37±0.00
+77.82±0.00
+87.22±0.00
+MVCC
+89.24±1.91
+96.52±0.57
+91.75±1.27
+89.29±2.02
+85.10±2.21
+89.17±2.04
+MVCF
+–
+–
+–
+–
+–
+–
+SEM
+99.97±0.01
+99.95±0.00
+99.97±0.01
+99.93±0.01
+99.93±0.01
+99.93±0.01
+DDMvC
+97.60 ± 0.00
+99.49 ± 0.00
+97.60 ± 0.00
+98.42 ± 0.00
+97.40 ± 0.00
+97.36 ± 0.00
+Ours
+95.80±0.46
+98.99±0.16
+97.08±0.30
+95.50±1.14
+92.66±2.11
+95.46±1.16
+---- [FULL] ----
+Fig. 2. Radar charts of clustering performance.
+---- [L] ----
+Table 11
+Experimental results on the Cifar10 and Cifar100 datasets.
+---- [L] ----
+4.3. Statistical analysis
+---- [L] ----
+4.3.1. Radar chart analysis
+To comprehensively visualize the performance across all models and
+datasets, we present radar charts summarizing all experimental results
+in Fig. 2. The analysis reveals that the proposed model achieves superior
+---- [R] ----
+clustering performance on the most datasets. While our model fails
+to attain optimal performance on some datasets, it demonstrates remarkable competitiveness against the majority of comparative methods.
+Collectively, the radar chart analysis indicates that, compared to most
+models, our method has superior clustering performance.
+
+========== PAGE 13 ==========
+---- [FULL] ----
+Fig. 3. SRD analyses of all methods on datasets.
+---- [FULL] ----
+Fig. 4. t-SNE visualization of models on Dermatology dataset.
+---- [L] ----
+4.3.2. SRD analysis
+The Sum of Ranking Differences (SRD) [69] tool is widely adopted
+for comparative analysis of different methods, and a smaller SRD value
+indicates better performance. To validate the effectiveness of the SRD approach, the Comparison of Ranks by Random Numbers (CRRN) method
+is employed. CRRN generates random numbers to construct a theoretical
+SRD distribution, which is then used to assess the deviation between actual SRD rankings and random rankings. We calculate SRD values based
+on six evaluation metrics, with results visualized in Fig. 3. The x-axis
+and left y-axis represent SRD values, while the right y-axis displays the
+relative frequency of the theoretical SRD distribution function, where
+XX1, Med, and XX19 correspond to 5 %, 50 %, and 95 % respectively.
+As evidenced by the figure, although the proposed model is not optimal in all metrics, it demonstrates competitive performance compared
+to most methods.
+---- [L] ----
+4.4. t-SNE visualization
+---- [L] ----
+To visually evaluate the clustering distributions of the models, we
+project the feature matrices and predicted labels generated by each
+model on the Dermatology dataset into a 2D space using t-SNE, with
+---- [R] ----
+the results presented in Fig. 4. Points of the same color denote samples from the same cluster. As illustrated in the figure, LICAG, RAMCSF,
+3MVC, and SEM yield highly disordered clustering distributions, indicating their limited capability to effectively capture the underlying
+cluster structure in the Dermatology dataset. In contrast, the proposed
+model demonstrates competitive clustering distributions compared with
+the most methods, exhibiting clustering distributions with pronounced
+intra-cluster compactness and inter-cluster separation.
+---- [R] ----
+4.5. Perturbation experiments
+---- [R] ----
+To assess the clustering effectiveness of the proposed model across
+various interference conditions, we deliberately incorporate two distinct
+forms of perturbations.
+---- [R] ----
+4.5.1. Views are not completely coupled
+To evaluate the robustness of the model under partially view-coupled
+conditions, on the Yale dataset, we introduce cross-view inconsistencies
+by randomly shuffling the correspondences between 10 % of samples in
+the second and third views. Fig. 5 presents the clustering performance of
+different models on the Yale dataset under 10 % uncoupled conditions.
+
+========== PAGE 14 ==========
+---- [L] ----
+Fig. 5. Experimental results on the Yale dataset with 10 % uncoupled samples.
+---- [L] ----
+Fig. 6. Visualization of some samples from the Yale dataset with different
+degrees of rotation.
+---- [L] ----
+Although the proposed model does not achieve optimal performance in
+this scenario, it demonstrates competitive clustering performance compared to most methods. These results demonstrate that the proposed
+model maintains promising clustering performance even under partially
+view-coupled conditions.
+---- [L] ----
+4.5.2. Samples are rotated
+To further validate the model’s robustness to geometric transformations of samples, the Yale dataset samples are subjected to varying
+degrees of rotation 11 (with representative examples shown in Fig. 6),
+simulating potential pose variations that may occur in real-world scenarios. As shown in Fig. 7, the experimental results on rotated Yale datasets
+demonstrate that our model achieves superior clustering performance,
+---- [L] ----
+11 https://vismod.media.mit.edu/vismod/classes/mas622-00/datasets/
+YALE/.
+---- [R] ----
+Fig. 7. Experimental results on the rotated Yale dataset.
+---- [R] ----
+Fig. 8. The survival curves of subtypes identified by the proposed model on the
+LUSC dataset.
+---- [R] ----
+with evaluation metrics significantly outperforming comparative baseline methods. These results demonstrate the model’s robustness against
+rotational perturbations.
+---- [R] ----
+4.6. Application in cancer subtyping
+---- [R] ----
+Cancer subtyping through multi-omic clustering can be formulated
+as a multi-view clustering task, providing deeper insights into disease
+mechanisms. To demonstrate the practical application of the proposed
+model, we apply it to multi-omic cancer subtyping using the Lung
+Squamous Cell Carcinoma (LUSC) 12 dataset from TCGA, which incorporates 337 samples and three omics, including gene expression (20531 d),
+methylation expression (5000 d), and miRNA expression (705 d). For
+clinical validation, we assess survival differences between subtypes using the Cox log-rank 𝑝-value [70]. If the 𝑝-value < 0.05, the difference is
+statistically significant, indicating a notable disparity in survival times
+among different subtypes. Fig. 8 shows the survival probability curves
+at different time points for the subtypes identified by our model. It is
+evident that three subtypes identified by the proposed model exhibit significantly different survival probabilities over most time periods, with
+a 𝑝-value far below 0.05. This indicates that the subtypes identified by
+the proposed model have clinical significance.
+---- [R] ----
+4.7. Ablation study
+---- [R] ----
+Compared to existing models, the proposed model primarily introduces three modules: anchor-wise self-representation learning, enhanced anchor representations, and 𝑙 2,1 -norm. Therefore, three variant
+models are designed to validate the effectiveness of these modules. Three
+variant models are described as follows:
+---- [R] ----
+• Variant-1: To validate the effectiveness of anchor-wise selfrepresentation learning, we set 𝛾 = 0, and remove the fourth term of
+model (8).
+---- [R] ----
+12 http://acgt.cs.tau.ac.il/multi_omic_benchmark/download.html.
+
+========== PAGE 15 ==========
+---- [FULL] ----
+Models
+Datasets
+ACC
+NMI
+Purity
+Fscore
+Precision
+ARI
+Datasets
+ACC
+NMI
+Purity
+Fscore
+Precision
+ARI
+---- [FULL] ----
+Variant-1
+YaleA
+80.97
+85.25
+81.76
+74.26
+70.52
+72.49
+Pascal
+79.67
+76.57
+79.90
+68.17
+66.00
+66.47
+Variant-2
+77.27
+82.26
+78.00
+70.31
+67.36
+68.29
+78.17
+75.90
+78.44
+66.78
+64.57
+65.01
+AARLMC
+85.22
+88.61
+86.04
+80.19
+77.38
+78.85
+80.68
+76.78
+80.84
+68.92
+66.89
+67.27
+Variant-1
+Yale
+58.55
+61.99
+59.21
+43.76
+41.67
+39.91
+COIL20
+68.90
+78.05
+70.23
+63.71
+61.16
+61.74
+Variant-2
+61.76
+66.37
+62.42
+48.52
+46.08
+44.97
+69.50
+79.43
+70.82
+65.34
+62.03
+63.44
+AARLMC
+65.38
+68.44
+66.72
+51.49
+49.17
+48.18
+72.68
+80.15
+74.07
+67.09
+65.28
+65.33
+Variant-1
+Dermatology
+90.92
+83.71
+90.92
+86.79
+88.88
+83.57
+100leaves
+39.98
+65.91
+43.41
+26.12
+22.08
+25.29
+Variant-2
+90.87
+83.66
+90.87
+86.68
+88.80
+83.44
+39.83
+65.70
+43.21
+25.51
+21.41
+24.66
+AARLMC
+92.73
+88.01
+92.73
+89.95
+90.81
+87.47
+66.34
+84.61
+70.09
+58.04
+50.78
+57.59
+Variant-1
+NGs
+85.42
+65.79
+85.42
+74.06
+73.88
+67.62
+ALOI
+35.46
+52.92
+39.61
+9.45
+5.18
+7.77
+Variant-2
+85.34
+65.70
+85.34
+73.94
+73.76
+67.47
+35.63
+53.26
+39.97
+9.49
+5.20
+7.82
+AARLMC
+85.47
+65.95
+85.47
+74.14
+73.97
+67.72
+42.49
+61.94
+46.62
+15.95
+9.20
+14.47
+Variant-1
+Prokaryotic
+58.80
+27.69
+68.66
+48.06
+55.50
+21.13
+Cifar10
+84.42
+88.08
+88.45
+83.89
+79.50
+81.99
+Variant-2
+58.51
+27.60
+68.71
+47.95
+55.33
+20.94
+96.43
+92.41
+96.43
+93.22
+93.21
+92.47
+AARLMC
+67.33
+35.18
+74.05
+55.27
+68.00
+34.18
+96.68
+92.73
+96.68
+93.65
+93.63
+92.94
+Variant-1
+Wikipedia
+56.51
+50.97
+61.07
+48.59
+49.76
+42.45
+Cifar100
+92.64
+97.93
+94.99
+88.81
+81.55
+88.68
+Variant-2
+56.57
+51.15
+61.20
+48.72
+49.83
+42.59
+94.13
+98.46
+95.98
+92.40
+87.44
+92.32
+AARLMC
+59.23
+54.54
+62.54
+51.74
+53.08
+45.99
+95.80
+98.99
+97.08
+95.50
+92.66
+95.46
+---- [L] ----
+Table 12
+Ablation experimental results on datasets.
+---- [L] ----
+Fig. 9. Visualization of some samples from the Yale dataset with different
+densities of outliers noise.
+---- [L] ----
+• Variant-2: To validate the effectiveness of enhanced anchor representations, we fix 𝑸 𝑣 as the identity matrix. Thus the complex
+relationships between anchors are not taken into account in the
+model (8).
+• Variant-3: To validate the effectiveness of 𝑙 2,1-norm, we set the parameter of ‖𝑬 𝑣 ‖ 2,1 to 0, which means that the fourth term of model
+(8) is removed.
+---- [L] ----
+The experimental results of Variant-1, Variant-2, and the proposed
+model on datasets are shown in Table 12, where the best results are
+marked in bold. Compared with the proposed model, two variant models
+exhibit varying degrees of performance degradation in clustering performance across all datasets. For instance, on the Prokaryotic dataset, the
+---- [R] ----
+Fig. 10. Experimental results on the Yale dataset with different densities of
+outliers noise.
+---- [R] ----
+proposed model outperforms Variant-1 with improvements of 8.53 %,
+7.49 %, 5.39 %, 7.21 %, 12.50 %, and 13.05 % in ACC, NMI, Purity, F-
+score, Precision, and ARI, respectively. On the Yale dataset, the proposed
+model outperforms Variant-2 with improvements of 6.86 %, 8.68 %,
+6.65 %, 6.46 %, 4.00 % and 6.65 % in ACC, NMI, Purity, F-score,
+Precision, and ARI, respectively. Therefore, integrating both anchorwise self-representation and enhanced anchor representations into the
+model can effectively improve clustering performance.
+---- [R] ----
+To validate the superiority of the proposed model over Variant-3, we
+add outlier noise to the Yale dataset (visual examples in Fig. 9) with
+increasing noise densities [0.02, 0.05, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7].
+Experimental results are demonstrated in Fig. 10, while both models
+exhibit monotonically decreasing clustering performance (NMI) with
+higher noise levels, and the proposed model consistently outperforms
+Variant-3 across all noise scenarios. This verifies that the 𝑙 2,1 -norm in
+the model (8) effectively suppresses noise interference through sparse
+constraints, thereby maintaining more stable clustering performance.
+---- [R] ----
+4.8. Parameter analysis
+---- [R] ----
+The proposed model incorporates three adjustable parameters, i.e.,
+𝛼, 𝛾 and the number of anchors 𝑚. We systematically investigate the effects of these three parameters on clustering performance. Specifically,
+while keeping parameter 𝑚 fixed, 𝛼 and 𝛾 are adjusted within the ranges
+[10, 20, 30, 40, 50, 60, 70, 80, 90, 100] and [1, 3, 5, 10, 13, 15, 17, 20,
+50, 100], respectively. The clustering results of the proposed model in
+terms of NMI on all datasets are presented in Fig. 11. Notably, clustering performance exhibits insensitivity to variations in parameters 𝛼 and
+
+========== PAGE 16 ==========
+---- [FULL] ----
+Fig. 11. The parameter sensitivity of 𝛼 and 𝛾 across all datasets.
+---- [FULL] ----
+Fig. 12. The parameter sensitivity of 𝑚 across all datasets.
+---- [L] ----
+𝛾. However, on the Dermatology and COIL20 datasets, clustering performance is significantly affected when 𝛼 is set to smaller values. 𝛼 and 𝛾 are
+fixed while 𝑚 is tuned within the range [1 𝑐, 2 𝑐, 3 𝑐, 4 𝑐, 5 𝑐, 6 𝑐, 7 𝑐], where
+𝑐 is the number of clusters. The experimental results across different 𝑚 in
+terms of NMI on all datasets are illustrated in Fig. 12. Clustering performance exhibits insensitivity to variations in parameter 𝑚. However, on
+the NGs dataset, clustering performance decreases significantly when 𝑚
+is less than 3 𝑐. This decline may be attributed to an insufficient number
+of anchors, which could hinder the accurate reconstruction of similarity
+relationships. Empirically, the model demonstrates promising clustering
+performance while maintaining computational efficiency when the parameters are set as 30 < 𝛼 < 100, 10 < 𝛾 < 50, and 𝑚 = 4 𝑐. These
+---- [R] ----
+parameter settings provide a fundamental guideline for the model’s
+application to other datasets.
+---- [R] ----
+4.9. Running time
+---- [R] ----
+To compare the computational efficiency of different models, we
+record the runtime of all models across various datasets, with the results
+shown in Fig. 13. The time unit is seconds, and we use log10(time+1)
+for representation. Compared to other models, the proposed model
+demonstrates moderate computational efficiency. However, it achieves
+superior clustering performance while maintaining significantly higher
+computational efficiency than matrix factorization-based methods on
+
+========== PAGE 17 ==========
+---- [FULL] ----
+Fig. 13. Execution time of all models.
+---- [FULL] ----
+Fig. 14. Convergence results of the proposed model on datasets.
+---- [L] ----
+most datasets. Therefore, the proposed model exhibits near linear
+complexity with respect to the number of samples, and experimental
+results validate its efficient applicability to large-scale datasets.
+---- [L] ----
+4.10. Convergence in experiments
+---- [L] ----
+To validate the convergence of Algorithm 1, we record its iterative
+error ‖𝒁 𝑣 − 𝑮 𝑣 ‖ ∞ . Specifically, we conduct convergence experiments
+on all datasets, with the results shown in Fig. 14. The figure demonstrates that the iterative error decreases rapidly after several oscillations
+and stabilizes after 30 iterations, confirming that the algorithm exhibits
+excellent convergence properties.
+---- [R] ----
+5. Conclusion
+---- [R] ----
+In this work, a novel Anchor-Aware Representation Learning for
+Multi-view Clustering (AARLMC) model is proposed. The model incorporates anchor self-representation learning with orthogonality constraint
+applied to the anchor self-representation matrices, which effectively uncovers intrinsic relationships among anchors and generates enhanced
+anchor representations. The anchor graphs are subsequently stacked into
+a third-order tensor subject to the tensor nuclear norm constraint, enabling the exploitation of high-order correlations in multi-view data.
+Extensive experimental results demonstrate the model’s outstanding
+clustering performance.
+
+========== PAGE 18 ==========
+---- [L] ----
+However, anchors of the proposed model are generated through the
+optimization process, and future work will explore more flexible anchor
+generation schemes. Furthermore, a theoretical analysis of the convergence rate remains challenging due to the non-convex problems, which
+we leave for future work.
+---- [L] ----
+CRediT authorship contribution statement
+---- [L] ----
+Haotian Zhang: Writing – original draft, Methodology, Funding acquisition. Wei Guo: Writing – review & editing, Supervision. Ruiyin Liu:
+Supervision. Qiang Yang: Supervision. Xuefei Xiao: Writing – review
+& editing. Jilin Li: Supervision. Gang Lei: Supervision. Gang Chen:
+Supervision.
+---- [L] ----
+Declaration of Competing Interest
+---- [L] ----
+The authors declare that they have no known competing financial
+interests or personal relationships that could have appeared to influence
+the work reported in this paper.
+---- [L] ----
+Acknowledgments
+---- [L] ----
+This work is supported in part by Key Laboratory of Unconventional
+Natural Gas Evaluation and Development in Complex Tectonic Areas,
+Ministry of Natural Resources (No. NRNG-202404), Guizhou Provincial
+Basic Research Program (Natural Science) MS [2025] 029, Sichuan
+Science and Technology Program (No. 2025YFHZ0021), and Prof.
+Ouyang Minggao Academician Workstation (No. POMAW-202416).
+---- [L] ----
+Data availability
+---- [L] ----
+Data will be made available upon request.
+---- [L] ----
+References
+---- [L] ----
+[1] Y. Gan, Y. You, J. Huang, S. Xiang, C. Tang, W. Hu, S. An, Multi-view clustering
+---- [L] ----
+via multi-stage fusion, in: IEEE Transactions on Multimedia, 2025, pp. 1–13, https:
+//doi.org/10.1109/TMM.2025.3535360.
+[2] Z. Wang, Y. Du, Y. Wang, R. Ning, L. Li, Deep incomplete multi-view clustering via
+---- [L] ----
+multi-level imputation and contrastive alignment, Neural Netw. 181 (2025) 106851.
+[3] H. Yang, X. Li, Y. Chen, Neighbor structure aware based cross-view consensus graph
+---- [L] ----
+learning for incomplete multi-view clustering, Neurocomputing (2025) 129466.
+[4] Y. He, U.K. Yusof, Robust joint graph learning for multi-view clustering, IEEE Trans.
+---- [L] ----
+Big Data 11 (2) (2025) 722–734.
+[5] Z. Gu, S. Feng, J. Yuan, X. Li, Consensus representation-driven structured graph
+---- [L] ----
+learning for multi-view clustering, Appl. Intell. 54 (17) (2024) 8545–8562.
+[6] D. Zhao, J. Bian, H. Yin, Y. Huang, Y. Qin, Multi-view clustering via latent
+---- [L] ----
+consistency multi-graph fusion, Knowl.-Based Syst. 300 (2024) 112106.
+[7] E. Pan, Z. Kang, High-order multi-view clustering for generic data, Inf. Fusion 100
+---- [L] ----
+(2023) 101947.
+[8] Z. Wang, Q. Lin, Y. Ma, X. Ma, Local high-order graph learning for multi-view
+---- [L] ----
+clustering, IEEE Trans. Big Data 11 (2) (2025) 761–773.
+[9] H. Xin, Z. Hao, Z. Sun, R. Wang, Z. Miao, F. Nie, Multi-view and multi-order graph
+---- [L] ----
+clustering via constrained L1, 2-norm, Inf. Fusion 111 (2024) 102483.
+[10] S. Zhan, H. Jiang, D. Shen, Co-regularized optimal high-order graph embedding for
+---- [L] ----
+multi-view clustering, Pattern Recognit. 157 (2025) 110892.
+[11] Z. Chen, X.-J. Wu, T. Xu, H. Li, J. Kittler, Multi-layer multi-level comprehensive
+---- [L] ----
+learning for deep multi-view clustering, Inf. Fusion 116 (2025) 102785.
+[12] J. Xu, M. Meng, J. Liu, J. Wu, Deep multi-view clustering with diverse and
+---- [L] ----
+discriminative feature learning, Pattern Recognit. 161 (2025) 111322.
+[13] X. Huang, R. Zhang, Y. Li, F. Yang, Z. Zhu, Z. Zhou, Mfc-acl: multi-view fusion
+---- [L] ----
+clustering with attentive contrastive learning, Neural Netw. 184 (2025) 107055.
+[14] G. Du, L. Zhou, Z. Li, L. Wang, K. Lu, Neighbor-aware deep multi-view clustering via
+---- [L] ----
+graph convolutional network, Inf. Fusion 93 (2023) 330–343.
+[15] J. Ji, S. Feng, Partition-level fusion induced multi-view subspace clustering with
+---- [L] ----
+tensorial geman rank, Neural Netw. 182 (2025) 106849.
+[16] X. Xiao, Y. Wu, Y.-J. Gong, Relative comparison-based consensus learning for multi-
+---- [L] ----
+view subspace clustering, IEEE Trans. Circuits Syst. Video Technol. 34 (12) (2024)
+12376–12387.
+[17] S. Lan, Q. Zheng, Y. Yu, Double-level view-correlation multi-view subspace cluster-
+---- [L] ----
+ing, Knowl.-Based Syst. 284 (2024) 111271.
+[18] Y. Xu, S. Chen, J. Li, J. Yang, Asymptotics-aware multi-view subspace clustering, in:
+---- [L] ----
+IEEE Transactions on Multimedia, 2025, pp. 1–14, https://doi.org/10.1109/TMM.
+2025.3535402.
+[19] G.-Y. Zhang, C.-B. Guan, D. Huang, Z. Wen, C.-D. Wang, L. Xiao, Scalable tri-
+---- [L] ----
+factorization guided multi-view subspace clustering, Knowl.-Based Syst. (2025)
+113119.
+[20] C. Liu, H. Zhang, H. Fan, Y. Li, Tensorial multi-view subspace clustering based on
+---- [L] ----
+logarithmic n-order penalty, Pattern Recognit. (2025) 111384.
+---- [R] ----
+[21] Y. Wang, Y. Guo, Z. Wang, F. Wang, Joint learning of latent subspace and structured
+---- [R] ----
+graph for multi-view clustering, Pattern Recognit. 154 (2024) 110592.
+[22] Y. Luo, W. Ma, S. Liu, X. Tong, X. Du, Z. Liu, M. Li, H. Jiang, Multi-view subspace
+---- [R] ----
+clustering VIA slack consistency and double-side orthogonal diversity, Expert Syst.
+Appl. (2025) 127118.
+[23] H. Ma, S. Wang, J. Zhang, S. Yu, S. Liu, X. Liu, K. He, Symmetric multi-view sub-
+---- [R] ----
+space clustering with automatic neighbor discovery, IEEE Trans. Circuits Syst. Video
+Technol. 34 (9) (2024) 8766–8778.
+[24] Z. Zhao, F. Nie, R. Wang, Z. Wang, X. Li, An balanced, and scalable graph-
+---- [R] ----
+based multiview clustering method, IEEE Trans. Knowl. Data Eng. 36 (12) (2024)
+7643–7656.
+[25] B. Yang, X. Zhang, J. Wu, F. Nie, Z. Lin, F. Wang, B. Chen, Fast multiview anchor-
+---- [R] ----
+graph clustering, IEEE Trans. Neural Netw. Learn. Syst. 36 (3) (2025) 4947–4958.
+[26] Y. Qin, C. Qin, X. Zhang, G. Feng, Dual consensus anchor learning for fast multi-view
+---- [R] ----
+clustering, IEEE Trans. Image Process. 33 (2024) 5298–5311.
+[27] W. Zhao, Q. Li, H. Xu, Q. Gao, Q. Wang, X. Gao, Anchor graph-based feature selection
+---- [R] ----
+for one-step multi-view clustering, IEEE Trans. Multimed. 26 (2024) 7413–7425.
+[28] S. Wang, X. Liu, Q. Liao, Y. Wen, E. Zhu, K. He, Scalable multi-view graph clustering
+---- [R] ----
+with cross-view corresponding anchor alignment, IEEE Trans. Knowl. Data Eng. 37
+(5) (2025) 2932–2945.
+[29] R. Zhang, S. Hang, Z. Sun, F. Nie, R. Wang, X. Li, Anchor-based fast spectral ensemble
+---- [R] ----
+clustering, Inf. Fusion 113 (2025) 102587.
+[30] J. Wu, B. Yang, S. Yang, X. Zhang, B. Chen, Scalable sparse bipartite graph
+---- [R] ----
+factorization for multi-view clustering, Expert Syst. Appl. 267 (2025) 126192.
+[31] X. Ji, X. Cheng, P. Zhou, Self-paced learning for anchor-based multi-view clustering:
+---- [R] ----
+a progressive approach, Neurocomputing (2025) 129921.
+[32] W. Guo, Z. Wang, W. Shao, Structure anchor graph learning for multi-view cluster-
+---- [R] ----
+ing, Pattern Recognit. (2025) 111880.
+[33] S. Liu, Q. Liao, S. Wang, X. Liu, E. Zhu, Robust and consistent anchor graph learning
+---- [R] ----
+for multi-view clustering, IEEE Trans. Knowl. Data Eng. 36 (8) (2024) 4207–4219.
+[34] J. Guo, Y. Sun, X. Ma, J. Gao, Y. Hu, Y. Wang, B. Yin, Globality meets locality: an an-
+---- [R] ----
+chor graph collaborative learning framework for fast multiview subspace clustering,
+in: IEEE Transactions on Neural Networks and Learning Systems, 2025, pp. 1–15,
+https://doi.org/10.1109/TNNLS.2025.3545435.
+[35] A. Dong, Z. Wu, H. Zhang, Multi-view subspace clustering based on adaptive search,
+---- [R] ----
+Knowl.-Based Syst. 289 (2024) 111553.
+[36] L. Shi, L. Cao, J. Wang, B. Chen, Enhanced latent multi-view subspace clustering,
+---- [R] ----
+IEEE Trans. Circuits Syst. Video Technol. 34 (12) (2024) 12480–12495.
+[37] X. Liu, W. Wu, M. Xie, Adaptive weighted noise constraint-based low-rank repre-
+---- [R] ----
+sentation learning for robust multi-view subspace clustering, Appl. Intell. 55 (11)
+(2025) 1–19.
+[38] M.-S. Chen, C.-D. Wang, J.-H. Lai, Low-rank tensor based proximity learning for
+---- [R] ----
+multi-view clustering, IEEE Trans. Knowl. Data Eng. 35 (5) (2023) 5076–5090.
+[39] F. Dornaika, S.E. Hajjar, An end-to-end approach for graph-based multi-view data
+---- [R] ----
+clustering, IEEE Trans. Big Data 10 (5) (2024) 644–654.
+[40] L. Fei, J. He, Q. Zhu, S. Zhao, J. Wen, Y. Xu, Deep multi-view contrastive clustering
+---- [R] ----
+via graph structure awareness, IEEE Trans. Image Process. 34 (2025) 3805–3816.
+[41] S. Chen, L. Peng, X. Zhang, Y. Chen, E. Wang, Z. Ren, Deep multi-view subspace
+---- [R] ----
+clustering via hierarchical diversity optimization of consensus learning, Inf. Process.
+Manag. 62 (3) (2025) 104081.
+[42] H. Jiang, H. Tao, Z. Jiang, C. Hou, Unaligned multi-view clustering via diversified
+---- [R] ----
+anchor graph fusion, Pattern Recognit. (2025) 111977.
+[43] W. Feng, D. Liu, Q. Wang, W. Liang, Z. Yan, Scalable federated one-step multi-view
+---- [R] ----
+clustering with tensorized regularization, in: Proceedings of the AAAI Conference on
+Artificial Intelligence, vol. 39, 2025, pp. 16586–16594.
+[44] J. Xue, B. Zhang, Q. Qiang, Local linear embedding with adaptive neighbors, Pattern
+---- [R] ----
+Recognit. 136 (2023) 109205.
+[45] Z. Kang, W. Zhou, Z. Zhao, J. Shao, M. Han, Z. Xu, Large-scale multi-view sub-
+---- [R] ----
+space clustering in linear time, in: Proceedings of the AAAI Conference on Artificial
+Intelligence, vol. 34, 2020, pp. 4412–4419.
+[46] W. So, M. Robbiano, N.M.M. de Abreu, I. Gutman, Applications of a theorem by ky
+---- [R] ----
+fan in the theory of graph energy, Linear Algebra Appl. 432 (9) (2010) 2163–2169.
+[47] Z. Chen, M. Zhu, H. Li, T. Xu, Anchor graph learning with double noise removal for
+---- [R] ----
+multi-view clustering, Neural Netw. (2025) 107779.
+[48] Q. Shen, Z. Guo, H. Wang, Y. Xu, Y. Chen, S. Wang, Y. Liang, Reliable entropy-
+---- [R] ----
+induced anchor learning for incomplete multi-view subspace clustering, IEEE Trans.
+Circuits Syst. Video Technol. 35 (6) (2025) 5293–5306.
+[49] F. Wang, G.-F. Lu, Scalable one-pass multi-view clustering with tensorized multiscale
+---- [R] ----
+bipartite graphs fusion, Neural Netw. (2025) 107669.
+[50] P. Song, J. Mu, Y. Cheng, Z. Liu, W. Zheng, Essential anchor graph learning for
+---- [R] ----
+incomplete multi-view clustering, Eng. Appl. Artif. Intell. 145 (2025) 110194.
+[51] S. Yu, S. Wang, P. Zhang, M. Wang, Z. Wang, Z. Liu, L. Fang, E. Zhu, X. Liu, DVSAI:
+---- [R] ----
+diverse view-shared anchors based incomplete multi-view clustering, in: Proceedings
+of the AAAI Conference on Artificial Intelligence, vol. 38, 2024, pp. 16568–16577.
+[52] X.-L. Li, M.-S. Chen, C.-D. Wang, J.-H. Lai, Refining graph structure for incom-
+---- [R] ----
+plete multi-view clustering, IEEE Trans. Neural Netw. Learn. Syst. 35 (2) (2024)
+2300–2313.
+[53] S. Wang, X. Liu, E. Zhu, C. Tang, J. Liu, J. Hu, J. Xia, J. Yin, Multi-View Clustering
+---- [R] ----
+via Late Fusion Alignment Maximization., IJCAI, in, 2019, pp. 3778–3784.
+[54] G. Liu, Z. Lin, S. Yan, J. Sun, Y. Yu, Y. Ma, Robust recovery of subspace structures
+---- [R] ----
+by low-rank representation, IEEE Trans. Pattern Anal. Mach. Intell. 35 (1) (2013)
+171–184.
+[55] H. Yang, Q. Gao, W. Xia, M. Yang, X. Gao, Multiview spectral clustering with
+---- [R] ----
+bipartite graph, IEEE Trans. Image Process. 31 (2022) 3591–3605.
+[56] B. Yang, X. Zhang, Z. Li, F. Nie, F. Wang, Efficient multi-view k-means clustering with
+---- [R] ----
+multiple anchor graphs, IEEE Trans. Knowl. Data Eng. 35 (7) (2023) 6887–6900.
+
+========== PAGE 19 ==========
+---- [L] ----
+[57] Y. Fang, G. Yang, X. Chen, Z. Gong, Y. Yang, C. Chen, Z. Hao, Landmark-based
+---- [L] ----
+k-factorization multi-view subspace clustering, Inf. Sci. 667 (2024) 120480.
+[58] Z. Yang, Y. Tan, T. Yang, Large-scale multi-view clustering VIA matrix factorization
+---- [L] ----
+of consensus graph, Pattern Recognit. 155 (2024) 110716.
+[59] Q. Ou, S. Wang, P. Zhang, S. Zhou, E. Zhu, Anchor-based multi-view subspace
+---- [L] ----
+clustering with hierarchical feature descent, Inf. Fusion 106 (2024) 102225.
+[60] C. Zhang, L. Chen, Z. Shi, W. Ding, Latent information-guided one-step multi-view
+---- [L] ----
+fuzzy clustering based on cross-view anchor graph, Inf. Fusion 102 (2024) 102025.
+[61] B. Yang, J. Wu, X. Zhang, Z. Lin, F. Nie, B. Chen, Robust anchor-based multi-view
+---- [L] ----
+clustering via SPECTRAL EMBEDDED CONCEPT Factorization, Neurocomputing 528
+(2023) 136–147.
+[62] S.-G. Fang, D. Huang, X.-S. Cai, C.-D. Wang, C. He, Y. Tang, Efficient multi-view
+---- [L] ----
+clustering via unified and discrete bipartite graph learning, IEEE Trans. Neural Netw.
+Learn. Syst. 35 (8) (2024) 11436–11447.
+[63] H. Ma, S. Wang, S. Yu, S. Liu, J.-J. Huang, H. Wu, X. Liu, E. Zhu, Automatic and
+---- [L] ----
+aligned anchor learning strategy for multi-view clustering, in: Proceedings of the
+32nd ACM International Conference on Multimedia, 2024, pp. 5045–5054.
+[64] S. Liu, S. Wang, P. Zhang, K. Xu, X. Liu, C. Zhang, F. Gao, Efficient one-pass
+---- [L] ----
+multi-view subspace clustering with consensus anchors, in: Proceedings of the AAAI
+Conference on Artificial Intelligence, vol. 36, 2022, pp. 7576–7584.
+[65] H. Wang, Y. Yang, T. Li, Multi-view clustering via concept factorization with lo-
+---- [L] ----
+cal manifold regularization, in: 2016 IEEE 16th International Conference on Data
+Mining (ICDM), IEEE, 2016, pp. 1245–1250.
+[66] K. Zhan, J. Shi, J. Wang, H. Wang, Y. Xie, Adaptive structure concept factorization
+---- [L] ----
+for multiview clustering, Neural Comput. 30 (4) (2018) 1080–1103.
+[67] Z. Chen, X.-J. Wu, T. Xu, H. Li, J. Kittler, Deep Discriminative Multi-View Clustering,
+---- [L] ----
+IEEE Transactions on Circuits and Systems for Video Technology, 2025, p. 1. https:
+//doi.org/10.1109/TCSVT.2025.3541928.
+[68] J. Xu, S. Chen, Y. Ren, X. Shi, H. Shen, G. Niu, X. Zhu, Self-weighted contrastive learn-
+---- [L] ----
+ing among multiple views for mitigating representation degeneration, Adv. Neural
+Inf. Process. Syst. 36 (2023) 1119–1131.
+[69] K. Héberger, K. Kollár-Hunek, Sum of ranking differences for method discrimination
+---- [L] ----
+and its validation: comparison of ranks with random numbers, J. Chemom. 25 (4)
+(2011) 151–158.
+[70] P. Schober, T.R. Vetter, Survival analysis and interpretation of time-to-event data:
+---- [L] ----
+the tortoise and the hare, Anesth. Analg. 127 (3) (2018) 792–798.
+---- [L] ----
+Author biography
+---- [L] ----
+Haotian Zhang received his B.S. degree in Petroleum
+Engineering (Software Engineering Track) from Chengdu
+University of Technology, Chengdu, China, in 2010, and
+the Ph.D. degree in Geological Resources and Geological
+Engineering from the same university in 2019. Since 2020, he
+has been teaching Programming and Geomechanics in Yibin
+University. His current research centers on intelligent identification and characterization of multi-scale pores and natural
+fractures in oil and gas.
+---- [L] ----
+Wei Guo received his Bachelor’s degree from Yibin University
+in 2022 and Master’s degree from Southwest University in
+2025. He is currently pursuing his doctoral degree at Nanjing
+University of Science and Technology. His research interests
+include multi-view clustering.
+---- [L] ----
+Ruiyin Liu received his Ph.D. degree from the College of
+Energy, Chengdu University of Technology in 2023. Since
+2024, he has been working as a senior engineer at Guizhou
+Engineering Research Institute Of Oil & Gas Exploration And
+Development, engaging in geological exploration research and
+intelligent technology research of coalbed methane and shale
+gas.
+---- [R] ----
+Qiang Yang received the M.S. degree in computer application
+technology from Chengdu University of Technology, Chengdu,
+China, in 2007, and the Ph.D. degree from the School of
+Geophysics, Chengdu University of Technology, in 2015. He is
+currently a Professor with the School of Computer and Artifcial
+Intelligence, Yibin University, Yibin, China, His research interests include image analysis and feature extraction, and pattern
+recognition.
+---- [R] ----
+Xuefei Xiao received the B.E. degree in Data Science and Big
+Data Technology from the School of Computer Science and
+Technology, Yibin University, Yibin, China, in 2025. During
+his undergraduate studies, he was awarded the Youth Talent
+Development Fund of the Academician Ouyang Minggao
+Workstation. His current research interests include machine
+learning, deep learning, and image data processing.
+---- [R] ----
+Jilin Li received the doctor’s degree in Geological Resources
+and
+Geological
+Engineering
+in
+Southwest
+Petroleum
+University in China in 2020. Currently working at the
+Institute of Carbon Dioxide Capture and Storage & Resource
+Utilization in Industrialized Cities of Yibin University in
+China. The current research directions include intelligent
+geology, smart energy, and comprehensive evaluation of fluid
+geology.
+---- [R] ----
+Gang Lei received his Ph.D. in Mining Engineering from
+Northeastern University in 2020. Since then, he has been engaged in research and teaching at Yibin University, focusing on
+geological hazard assessment and mine slope stability analysis.
+His current research centers on intelligent fault identification
+and landslide prediction in the earthquake-prone region of
+southern Sichuan.
+---- [R] ----
+Gang Chen received the B.S. degree in resource prospecting engineering and the M.S. degree in mineral resource
+prospecting and exploration from the Chengdu University of
+Technology (CDUT), Chengdu, China, in 2006 and 2011, respectively, the Ph.D. degree in Geology from China University
+of Petroleum, Beijing, China, in 2015. He has been with Yibin
+University, Yibin, China, since 2015, where he is currently
+an Assistant Professor of resources prospecting and standardization of energy geology. His research interests include
+structural and reservoir intelligent recognition.

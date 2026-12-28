@@ -1,0 +1,38 @@
+{
+  "source_pdf": "Incomplete multi-view clustering via contrastive prediction.pdf",
+  "source_sha256": "cd41f7f4c3dcdf73f8f2dd46f26f360bb964e1b3d6a856dde26dbdaa6455a830",
+  "coordinate_system": "displayed-page PDF points, one-based page numbers",
+  "scale": 3.0,
+  "assets": [
+    {
+      "file": "original-table-1.png",
+      "page": 5,
+      "bbox": [
+        50,
+        68,
+        545,
+        382
+      ],
+      "label": "Table 1",
+      "description": "COMPLETER 主实验：四个数据集上不完整与完整两种设置的聚类性能对比（ACC/NMI/ARI）",
+      "width": 1485,
+      "height": 942,
+      "sha256": "8b683bf1d977389712b2d5a29c07a6498da4abf88536d274b47e644751705968"
+    },
+    {
+      "file": "original-table-2.png",
+      "page": 7,
+      "bbox": [
+        305,
+        66,
+        546,
+        200
+      ],
+      "label": "Table 2",
+      "description": "Caltech101-20 上三项损失分量（Lpre/Lcl/Lrec）的消融实验",
+      "width": 723,
+      "height": 402,
+      "sha256": "67cfd2881780f519e1035179a71584c0b229e4c784ced0d996c08a0d166ed08c"
+    }
+  ]
+}

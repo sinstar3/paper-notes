@@ -1,0 +1,582 @@
+% !TEX program = xelatex
+% 由 pdf-to-chinese-latex 技能生成，生成日期 2026-12-04，版本 v1。
+% 原文：Dual-Correlation-Guided Anchor Learning for Scalable Incomplete Multi-View Clustering
+% 作者：Wen-Jue He, Zheng Zhang, Xiaofeng Zhu；IEEE TNNLS, Vol.36, No.9, Sept. 2025, pp.17336-17349.
+% DOI: 10.1109/TNNLS.2025.3562297
+\documentclass[UTF8,twocolumn]{ctexart}
+\usepackage[a4paper,margin=2.5cm]{geometry}
+\usepackage{amsmath,amssymb,amsfonts,amsthm,mathtools}
+\usepackage{graphicx}
+\usepackage{booktabs,array,multirow,tabularx}
+\usepackage{algorithm}
+\usepackage{algorithmicx}
+\usepackage{algpseudocode}
+\usepackage[normalem]{ulem}
+\usepackage{float}
+\usepackage{rotating}
+\usepackage[hidelinks]{hyperref}
+
+\graphicspath{{images/}}
+
+\newtheorem{definition}{定义}
+\newtheorem{theorem}{定理}
+\newtheorem{proposition}{命题}
+\newtheorem{corollary}{推论}
+\newtheorem{lemma}{引理}
+\newtheorem{assumption}{假设}
+\theoremstyle{remark}
+\newtheorem*{remark}{注}
+
+\title{基于双重相关性引导的锚学习可扩展不完整多视图聚类}
+\author{Wen-Jue He，Zheng Zhang（IEEE 高级会员），Xiaofeng Zhu（IEEE 高级会员）}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+从异构数据中高效学习既具信息量又紧凑的表示，在可扩展不完整多视图聚类（incomplete multi-view clustering, IMC）中仍是一项挑战。当前资源高效的 IMC 模型擅长构建小规模的锚点（anchor），以实现快速的相似度学习与数据划分。然而，现有的基于锚的方法仍存在共同缺陷：1）通过随机选择锚点或无指导的学习过程所生成的锚点不稳定且信息量不足；2）所学习到的锚点在不同视图之间一致性与多样性能力失衡。为缓解这些问题，本文提出一种新颖的双重相关性引导锚学习（dual-correlation-guided anchor learning, DCGA）方法，用于可扩展 IMC，该方法学习信息丰富的锚空间，以同时融合视图内与视图间的相关性。具体而言，视图内锚空间在"将所构想锚点视为瓶颈"（anchors-as-bottleneck, A3B）策略的引导下，通过压缩视图特有数据来构建并稳定化，并配有严格的理论分析。重要的是，本文首次在良定义的信息瓶颈（information bottleneck, IB）原理引导下，为不完整多视图数据构建了一种无监督锚学习方案。因此，我们的模型能够同时消除信息冗余并保留源自每个视图的多样性知识。此外，为赋予所学习锚点一致性，我们施加了一种信息锚约束（informative anchor constraint, IAC），以对齐不同视图间的锚空间。在七个数据集上针对十一种先进 IMC 方法的广泛实验，验证了本方法的有效性与高效性。代码见 https://github.com/DarrenZZhang/TNNLS25-DCGA 。
+\end{abstract}
+
+\noindent\textbf{关键词（Index Terms）：}锚学习，不完整多视图聚类（IMC），无监督学习。
+
+\section{引言}
+\label{sec:intro}
+
+蓬勃发展的多媒体与多感官技术见证并刺激了多视图数据的爆发式增长，其中一个实例可从多个方面加以描述。例如，一个事件可能以文本、图像、音频和视频等格式被报道；病变可通过 X 射线与磁共振成像（MRI）等手段加以检查。与单视图数据相比，多视图数据刻画同一实例的不同特征，并因被认可能带来更优性能而受到关注 \cite{ref1}, \cite{ref2}，其中一致性（coherence）与多样性（versatility）得到了最热烈的讨论。一致性关注相同的信息；例如，一个对象的标签信息在不同视图间是不变的。另一方面，多样性考虑的是视图特有的信息，这些信息同样可能有助于整体任务。例如，图像中的颜色与音频中的声音也可能辅助对象识别。诸如聚类 \cite{ref3}、分类 \cite{ref4}、检索 \cite{ref5} 以及行人重识别 \cite{ref6} 等许多任务，已被扩展到多视图场景，以充分挖掘其潜力。作为一项具有挑战性的无监督任务，多视图聚类（multi-view clustering, MVC）摆脱了繁重的标注过程，并为诸如分割 \cite{ref7} 与疾病诊断 \cite{ref8} 等众多下游任务奠定基础。人们已投入大量努力研究 MVC，以提升其聚类性能以及在不同方案下进行相似度学习的效能 \cite{ref9}, \cite{ref10}。
+
+然而，流行的传统 MVC 方法默认假定所有实例在每个视图中都被完整观测，而由于数据收集、传输与存储相关的内在不确定性，这一前提在现实场景中显然不成立。不完整 MVC（IMC）问题由此产生并被深入研究 \cite{ref11}, \cite{ref12}。当前的 IMC 方法可依据其所采用的方法论加以分类 \cite{ref13}。基于矩阵分解（matrix factorization, MF）的方法 \cite{ref14}, \cite{ref15} 将原始数据空间分解为一个基矩阵与一个软化的标签矩阵，后者指示每个数据点对应的簇。基于图的方法 \cite{ref1}, \cite{ref16} 采用图来刻画实例间的相似度，并通过秩约束、谱聚类等手段将图划分为不同的孤立子图，从而对实例分组。多重不完整核聚类（multiple incomplete kernel clustering, MIKC）方法 \cite{ref17}, \cite{ref18} 基于预先构造的核学习一种共识表示，并可根据处理核矩阵缺失成分所采用的技术，进一步分为基于拉普拉斯的方法 \cite{ref19} 与基于核典型相关分析的方法 \cite{ref18}。
+
+尽管如此，这些 IMC 方法因涉及 $n\times n$ 矩阵（其中 $n$ 表示实例数）以及处理这些矩阵所带来的平方级甚至二次级时间与空间复杂度，而无法扩展到真实世界数据。通常，基于锚的 IMC 已被证明是缓解资源高效型 IMC 问题的最有效方案之一，它在一定程度上缓解了高计算复杂度的缺陷。从技术上讲，基于锚的方法通常用少量实例（称为锚点）来表示子空间中的数据分布，以降低计算开销。由此，一个更为关键的问题也随之浮现：我们如何以合理的方式确定锚点？流行的度量可分为预定义式与可学习式两类。
+
+基于预定义（固定）锚的 IMC 通常采用两阶段学习。第一阶段是锚点生成，随后在给定锚点的情况下进行变量优化。例如，Guo 与 Ye \cite{ref20} 提出取公共实例作为锚点，在每个视图内用高斯核构造二部图，然后依据每个实例出现的次数融合视图内图。Kang 等人 \cite{ref21} 提出基于由 k-means 获得的锚点学习一个共识非对称二部图，并采用快速谱聚类方法将该二部图划分为若干连通分量。然而，由这类两阶段方法生成的锚点通常是次优且不灵活的，因为它们无法随训练过程更新。
+
+为获得更可行的锚点，近期研究将锚点视为一个额外变量，并在训练过程中对其进行优化，其学习方案总结于图 1(a) 与 (b)。例如，Wang 等人 \cite{ref22} 提出将每个视图的原始数据投影到一个公共子空间，并为所有视图学习一个共享锚集。He 等人 \cite{ref23} 通过将共识锚集放宽为视图特有锚集，放松了严格的单子空间约束。Liu 等人 \cite{ref24} 认为共识锚会削弱视图内特征，他们提出为每个视图学习一系列视图特有锚，并使用一个共识二部图来维持多视图的一致性。考虑到各视图未对齐的独立锚点，即相同位置的锚点可能对应不同的簇，Wang 等人 \cite{ref25} 基于特征相似度与结构相似度对锚点进行匹配，取得了良好的聚类性能。
+
+尽管 IMC 中的锚学习已取得进展，现有方法仍存在一些共同缺陷，阻碍其在资源高效场景下产生理想性能。首先，这些方法中的锚点是在没有任何外部引导的情况下独立且随机学习的，导致缺乏灵活性与代表性。其次，现有方法通常只关注视图间的私有信息或共享信息，而缺乏对二者的全面均衡考量，导致对异构多视图数据的挖掘不充分。在本文中，我们提出一种双重相关性引导锚学习（DCGA）方法以缓解这些问题，如图 1(c) 所示，它在锚学习中联合考虑视图内与视图间相关性。具体而言，我们提出将锚点视为信息瓶颈（A3B）策略，以基于信息瓶颈（IB）理论建模从原始数据点到目标共识表示的信息流，其中视图特有锚点被视为瓶颈，投影矩阵充当表示。此外，与仅考虑一致性与多样性协同的现有锚学习方法不同，我们学到的锚点进一步受到一种新颖的信息锚约束（IAC）的调控，从而同时保持公共信息与视图特有特征。
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.75\linewidth]{fig1.png}
+\caption{现有锚学习方法与我们所提出方法的示意图。传统方法要么 (a) 为每个视图学习一个锚集，要么 (b) 学习一个公共锚集并将其投影到所有视图。与现有方法不同，我们的 DCGA 方法 (c) 提出在每个视图内的 A3B 策略与跨视图的 IAC 双重引导下学习锚点，全面融合了一致性与多样性信息。}
+\label{fig:fig1}
+\end{figure}
+
+本文的主要贡献如下。
+\begin{enumerate}
+  \item 我们提出了一种新颖的 IMC 用 DCGA 框架，它在联合考虑视图间与视图内关系的同时，学习信息丰富的锚点与共识表示。重要的是，我们提出了 A3B 策略，将锚点学习为信息流的瓶颈，而非在无任何引导的情况下学习锚点。据我们所知，这是首批借助 IB 原理辅助 IMC 中锚点生成的尝试之一。
+  \item 我们提出了一种新颖的 IAC，赋予所生成锚点保持信息量与跨视图相关性的能力。不同于锚点源自同一集合或独立子空间的现有方法，我们的方法同时寻求多视图数据潜在的、均衡的一致性与多样性。
+  \item 我们提出了一种交替优化算法来求解所产生的问题，具有线性时间与空间复杂度。实验表明，在七个数据集上，我们的 DCGA 优于十一种先进方法。
+\end{enumerate}
+
+本文其余部分组织如下。第二节简要介绍 MVC 中现有的锚学习与基于 IB 的方法。第三节从 IB 理论的原始定义推导所提出方法，并给出优化与分析。第四节开展广泛实验以验证本方法的高效性与有效性，第五节给出结论。
+
+\section{相关工作}
+\label{sec:related}
+
+本节中，我们首先简要介绍基于锚的 MVC 算法，其大致可分为基于共识锚的 MVC 方法与基于视图特有锚的 MVC 方法。随后介绍 IB 原理及与 IB 相关的 MVC 方法。
+
+\subsection{基于共识锚的锚学习}
+这一分支旨在保持跨视图的一致信息，并通过将一个共识锚集投影到不同视图来获得锚点，其中可扩展多视图子空间聚类（scalable multi-view subspace clustering, SMVSC）\cite{ref26} 是先驱工作之一。SMVSC 的框架如下：
+\begin{equation}
+\label{eq:c1}
+\begin{aligned}
+\min_{\alpha_p,W_p,A,Z}\quad & \sum_{p=1}^{V}(\alpha_p)^2\|X_p-W_pAZ\|_F^2+\|Z\|_F^2\\
+\mathrm{s.t.}\quad & \sum_{p=1}^{V}\alpha_p=1,\ (W_p)^\top(W_p)=I,\ A^\top A=I,\\
+& Z\geq 0,\ Z^\top 1=1
+\end{aligned}
+\end{equation}
+其中 $X_p\in\mathbb{R}^{d_p\times n}$ 表示数据点，$A\in\mathbb{R}^{d\times k}$ 是通过旋转矩阵 $W_p\in\mathbb{R}^{d_p\times d}$ 投影到每个视图的共识锚点，$Z\in\mathbb{R}^{k\times n}$ 表示学习到的共识表示，$\alpha_p$ 是一个可学习权重参数，用于自动平衡每个视图的重要性。随后提出了一系列 SMVSC 的变体。例如，具有视图无关锚的快速 IMC（fast IMC with view-independent anchors, FIMVC-VIA）\cite{ref24} 通过用指示矩阵提取观测实例及其对应表示，然后在所提取的项上执行相同学习方案，将 SMVSC 扩展到不完整场景。
+
+\subsection{基于独立锚的锚学习}
+锚学习的另一分支关注视图间的差异，提出从每个视图学习一个独立锚集。典型方法之一是基于锚的不完整多视图谱聚类（anchor-based incomplete multi-view spectral clustering, AIMSC）\cite{ref27}，其框架表示为
+\begin{equation}
+\label{eq:c2}
+\min_{A_p,Z}\ \sum_{p=1}^{V}\|X_p-A_pZ\|+\alpha\|Z\|_F^2,\quad \mathrm{s.t.}\ Z^\top 1=1,\ Z\geq 0
+\end{equation}
+其中 $A_p\in\mathbb{R}^{d_p\times k}$ 是第 $p$ 个视图的锚点。灵活多样锚图融合（flexible and diverse anchor graph fusion, FDAGF）\cite{ref28} 通过多个锚集处理最优锚数不确定的问题：
+\begin{equation}
+\label{eq:c3}
+\begin{aligned}
+\min_{A_p^r,Z_p^r,\beta^r}\ & \sum_{r=1}^{V}\beta_p^r\Big(\sum_{p=1}^{V}\|X_p-A_p^rZ_p^r\|_F^2+\alpha\|Z_p^r\|_F^2\Big)+\lambda\|\beta\|_F^2\\
+\mathrm{s.t.}\ & (A_p^r)^\top A_p^r=I,\ Z_p^r\geq 0,\ Z_p^r 1=1,\ \beta^r 1=1
+\end{aligned}
+\end{equation}
+其中 $A_p^r\in\mathbb{R}^{d\times k_r}$ 与 $Z_p^r\in\mathbb{R}^{k_r\times n}$ 分别表示第 $p$ 个视图上的第 $r$ 个锚集与表示。这样，可学习参数 $\beta_p^r$ 调整不同锚数的权重，更合适的锚数将被赋予更高的重要性。
+
+此外，具有结构对齐的可扩展 IMC（scalable IMC with structure alignment, SIMVC-SA）\cite{ref29} 认识到 (2) 与 (3) 中不同视图的锚点可能未对齐的风险，即相同索引的锚点可能对应不同簇，并通过锚对齐方案加以缓解：
+\begin{equation}
+\label{eq:c4}
+\begin{aligned}
+\min_{\alpha,A_p,Z_p,R_p,F}\ & \sum_{p=1}^{V}(\alpha_p)^2\|X_pH_p-A_pZ_pH_p\|_F^2+\beta\|R_pZ_p-F\|_F^2+\gamma\|Z_p\|_F^2\\
+\mathrm{s.t.}\ & \alpha^\top 1=1,\ (A_p)^\top A_p=I,\ (R_p)^\top R_p=I,\\
+& Z_p\geq 0,\ (Z_p)^\top 1=1,\ FF^\top=I
+\end{aligned}
+\end{equation}
+其中 $A_p\in\mathbb{R}^{d_p\times k}$ 与 $Z_p\in\mathbb{R}^{k\times n}$ 是锚点与表示。视图特有表示通过旋转矩阵 $R_p\in\mathbb{R}^{k\times k}$ 投影到共识表示 $F\in\mathbb{R}^{k\times n}$。$H_p\in\mathbb{R}^{n\times n_p}$ 提取每个视图中的观测实例，使 SIMVC-SA 能够处理不完整问题。这样，通过对齐视图特有锚与原始实例之间的关系，跨视图的锚集被间接校正。
+
+尽管如此，流行锚学习方法的代表性仍面临挑战，因为锚点是在缺乏精细学习方案的情况下学习的。此外，它们只关注跨视图锚点的一致性或多样性之一，而忽略了对二者的综合分析，导致在代表性锚学习中未能充分利用多视图数据。
+
+\subsection{面向 MVC 的 IB 理论}
+IB 原理 \cite{ref30} 的提出旨在尽可能压缩原始冗余信息，同时保留有意义的部分，其理论形式为最大化如下函数：
+\begin{equation}
+R=I(T,Y)-\alpha I(T,X)
+\end{equation}
+其中 $X$、$T$ 与 $Y$ 分别表示源、目标与相关信息。$I(\cdot,\cdot)$ 是度量变量相关性的互信息。通过最大化与 $Y$ 的互信息，相关信息被保留在 $T$ 中；而最小化与 $X$ 的相关性则确保目标信息的紧凑性。近年来，IB 原理已被广泛应用于多视图学习 \cite{ref31}, \cite{ref32}, \cite{ref33}。
+
+各种 MVC 方法也将 IB 思想无缝集成到目标函数中并优化参数，以实现信息压缩。Yan 等人 \cite{ref34} 提出一种基于归一化核 Gram 矩阵的度量，无需变分近似即可直接拟合高维空间的互信息。MSCIB \cite{ref35} 在 IB 原理引导下同时学习视图特有潜在表示与共识表示，并通过对比学习对齐视图特有表示。Wang 等人 \cite{ref36} 提出通过最大化不同视图中同一实例表示之间的互信息来学习跨视图共性，同时最小化表示从原始数据捕获的冗余信息。
+
+与现有方法相比，我们 DCGA 的优势有两方面。1）资源效率：传统方法采用 IB 原理学习降维特征，而我们的方法提出通过减少实例数量（即学习一个锚集）来消除冗余，以保留压缩但具代表性的信息。这样，传统方法中的 $n\times n$ 矩阵被更小的 $n\times k$ 矩阵取代（$k$ 表示锚点数），平方级甚至二次级复杂度被降为线性。2）全面性：在现有方法中，IB 通常只是一个简单组件，仅具有局部影响。相反，我们提出的方法从 IB 引导的学习方案中推导出两个关键问题，以进一步建模该问题。这样，IB 原理成功引导了整个学习过程。
+
+\section{提出的 DCGA 方法}
+\label{sec:method}
+
+本节从 IB 原理严格推导目标函数，随后给出共识表示编码与信息锚生成。接着开发一种迭代优化算法求解该最小化问题，并在本节最后部分对复杂度与收敛性进行详细分析。
+
+\subsection{预备知识}
+在本文中，粗体大写字符（如 $X_p$ 与 $H$）表示矩阵；粗体小写字符（如 $\bar{h}_i$ 与 $h_i^p$）表示向量；常规小写字符（如 $z$ 与 $a_p$）表示随机变量的实例；希腊字母（如 $\alpha$ 与 $\beta$）表示超参数。IMC 的目标是在无标签信息监督的情况下将不完整多视图数据划分为若干簇，其中同一簇内的实例尽可能相似，反之亦然。具体而言，$X=\{X_p\in\mathbb{R}^{d_p\times n}\mid 1\leq p\leq V\}$ 是由从 $V$ 个不同视图收集的 $n$ 个数据点组成的多视图数据，$X_p$ 表示第 $p$ 个视图中第 $j$ 个实例的描述（原文记号 $X_{:,j}^p$）。$d_p$ 表示每个视图中特征的维度。为处理不完整问题，本文用 0 填充缺失数据，并为每个视图定义一个指示矩阵 $W_p\in\mathbb{R}^{n\times n_p}$，以指示某个实例是否被观测，其中 $n_p$ 是第 $p$ 个视图中观测实例的数量：
+\begin{equation}
+\label{eq:c5}
+W^p_{ij}=\left\{
+\begin{array}{ll}
+1, & \text{第 $i$ 个样本是第 $j$ 个观测样本}\\
+0, & \text{其他}
+\end{array}\right.
+\end{equation}
+与单视图数据相比，多视图数据从不同视角描述同一实例，对每个目标包含更丰富的信息。现有研究深入研究了多视图数据的两个重要属性，即一致性与多样性，我们正式定义如下。
+
+\begin{definition}[多视图数据的一致性]
+数据集 $X=\{X^1,X^2,\ldots,X^v\}$ 是严格一致的，如果它能由 $H$ 经一系列投影 $F^v(\cdot)=f_1^v\circ f_2^v\circ\cdots\circ f_{n_v}^v(\cdot)$ 得到，即 $X^v=F^v(H)$。
+\end{definition}
+
+\begin{definition}[多视图数据的多样性]
+数据集 $X=\{X^1,X^2,\ldots,X^v\}$ 是严格多样的，如果对于任意投影 $F^v$ 与公共 $H$，$X^v$ 不能被直接表示，即 $\forall F^v\ \forall H\ \exists \hat{X}^v\ \ X^v=F^v(H)+\hat{X}^v$，满足 $\|\hat{X}^v\|_F^2>0$。
+\end{definition}
+
+定义 1 规定，对于任何一致的多视图数据，总能找到一个所有视图都由其投影而来的共识潜在空间 $H$。相反，对于多样数据，定义 2 假设总存在一个残差矩阵 $\hat{X}^v$，当利用 $H$ 的投影重构 $X^v$ 时无法被完全覆盖。$\hat{X}^v$ 可视为每个视图内的私有信息，是共识对应部分的补充。显然，严格一致性与严格多样性是互斥的。在本文中，我们提出在共识信息与私有信息之间寻找折中，并高效地将二者整合到良定义的锚集中。
+
+\subsection{锚压缩的基本准则}
+如前所述，现有基于锚的方法仍面临若干挑战，包括缺乏高效的锚学习策略，以及忽略锚学习中一致性与多样性的平衡。为缓解上述问题，我们提出一种 A3B 策略作为视图内约束，以学习紧凑且具代表性的锚点。不同于基于单视图的 IB 原理，A3B 将严格的单锚集约束放宽为一系列相互关联的锚空间，并平衡多视图数据的一致性与多样性：
+\begin{equation}
+\label{eq:c6}
+\max_{A_p,Z}\ \mathcal{R}_{IB}(\theta)=\sum_{p=1}^{V}\big[I(A_p,Z)-\alpha I(A_p,X^p)\big]
+\end{equation}
+其中视图特有锚点 $A_p$ 与目标共识表示 $Z$ 最大化其共享信息，以保留尽可能多的必要簇结构；同时最小化 $A_p$ 与 $X^p$ 之间的相关性以减少冗余。换言之，锚点被视为信息流的瓶颈，有效引导锚学习过程。
+
+由 (6) 可推导如下定理。
+\begin{theorem}[A3B 策略的下界]
+令 $q(z|a_p)$ 与 $r(a_p|\bar{h},h^p)$ 分别为 $p(z|a_p)$ 与 $p(a_p|\bar{h},h^p)$ 的变分近似，其中 $\bar{h}$ 与 $h^p$ 表示将在第三节 D 中引入的视图不变与视图特有知识。假设 $X^p$、$A_p$ 与 $Z$ 构成马尔可夫链 $X^p\leftrightarrow A_p\leftrightarrow Z$。则 (6) 中定义的损失具有如下下界：
+\begin{align}
+\mathcal{R}_{IB}(\theta)\ \geq &\ \sum_{p=1}^{V}\Big[\int dX^p da_p dz\ p(x^p)p(z|x^p)p(a_p|z)\log q(z|a_p)\nonumber\\
+&-\alpha\int dX^p da_p\ p(x^p)p(a_p|x^p)\log \frac{p(a_p|x^p)}{r(a_p|\bar{h},h^p)}\Big]=J .\nonumber
+\end{align}
+\end{theorem}
+\begin{proof}
+定理 1 的详细证明见补充材料 A 节。$\blacksquare$
+\end{proof}
+
+按照现有工作 \cite{ref33}, \cite{ref37}，我们使用蒙特卡洛采样 \cite{ref38} 近似定理 1 中关于 $z$ 与 $x$ 的积分：
+\begin{align}
+J\approx \frac{1}{N}\sum_{n=1}^{N}\sum_{p=1}^{V}\Big[&\int da_p\ p(a_p|z^n)\log q(z^n|a_p)\nonumber\\
+&-\alpha\int da_p\ p(a_p|x^p)\log\frac{p(a_p|x^p)}{r(a_p|\bar{h},h^p)}\Big].
+\label{eq:c7}
+\end{align}
+假设 $z=f(a_p,\epsilon_1)$ 且 $x^p=g(a_p,\epsilon_2)$，其中 $\epsilon_1$ 与 $\epsilon_2$ 为高斯变量，则根据重参数化技巧 \cite{ref39}，可重写 $p(a_p|z)da_p=p(\epsilon_1)d\epsilon_1$ 与 $p(a_p|x^p)da_p=p(\epsilon_2)d\epsilon_2$。此外，当样本数足够大时，蒙特卡洛估计量 $N$ 可设为 1 \cite{ref39}。因此，(6) 中的最大化问题等价于最小化如下项：
+\begin{align}
+\mathbb{E}_{\epsilon_1,\epsilon_2}\Big[\sum_{p=1}^{V}&\big(-\log q'(z^n,a_p,x_p^n,\epsilon_1,\epsilon_2)\nonumber\\
+&-\alpha\log r(a_p|\bar{h},h^p,\epsilon_2)\big)\Big],
+\label{eq:c8}
+\end{align}
+其中我们将 $A_p$、原始数据点 $X^p$ 与共识表示 $Z$ 之间的联合关系定义为 $\log q'(z^n,a_p,x_p^n,\epsilon_1,\epsilon_2)=\alpha\log p(a_p|x_p^n,\epsilon_2)-\log q(z^n|a_p,\epsilon_1)$。式 (8) 揭示了我们 IMC 任务的两个关键挑战。1）在缺失实例干扰下，如何桥接视图特有数据点与共识表示之间的鸿沟（在第三节 C 中讨论）？2）如何为每个视图学习相互关联的锚空间，以良好平衡视图特有与视图不变信息（在第三节 D 中讨论）？
+
+\subsection{共识表示编码}
+如第三节所述，$X^p\in\mathbb{R}^{d_p\times n}$ 在 A3B 策略引导下被压缩为视图特有锚集 $A_p\in\mathbb{R}^{d_p\times k}$，其中 $k$ 表示锚点数。按照现有工作 \cite{ref21}, \cite{ref24}，我们采用投影矩阵充当表示矩阵 $Z\in\mathbb{R}^{n\times k}$，因为它刻画原始空间与潜在锚空间之间的相关性。这样，$A_p$、$X^p$ 与 $Z$ 的联合关系建模为
+\begin{equation}
+q'(z^n,a_p,x_p^n,\epsilon_1,\epsilon_2)\propto e^{-\Delta(x_p^n,a_p z^n)},
+\label{eq:c9}
+\end{equation}
+其中 $\Delta(\cdot)$ 是度量原始数据 $X^p$ 与其通过将锚空间投影到数据空间所得近似之间差异的差异函数。按照现有工作 \cite{ref2}, \cite{ref14}, \cite{ref40}，我们选择 Frobenius 范数（F-范数）作为差异函数。因此，编码损失可重写为
+\begin{align}
+\mathcal{L}_{enc}&=\mathbb{E}_{\epsilon_1,\epsilon_2}\Big[-\sum_{p=1}^{V}\log q'(z^n,a_p,x_p^n,\epsilon_1,\epsilon_2)\Big]\nonumber\\
+&\propto \sum_{p=1}^{V}\|X^p-A_pZ\|_F^2 .
+\label{eq:c10}
+\end{align}
+此外，我们对锚空间中的元素施加正交约束，使其彼此独立，从而使所得子簇分离 \cite{ref41} 并能表示数据的不同方面。同时加入正则项以避免平凡解，由此得到如下编码损失：
+\begin{equation}
+\label{eq:c11}
+\begin{aligned}
+\mathcal{L}_{enc}=\sum_{p=1}^{V}\|X^p-A_pZ\|_F^2+\beta\|Z\|_F^2,\quad \mathrm{s.t.}\ A_p^\top A_p=I .
+\end{aligned}
+\end{equation}
+考虑到 $X^p$ 中某些实例可能缺失，对于每个视图，我们提取观测实例来计算目标函数的值：
+\begin{equation}
+\label{eq:c12}
+\begin{aligned}
+\mathcal{L}_{enc}=\sum_{p=1}^{V}\|(X^p-A_pZ)W^p\|_F^2+\beta\|Z\|_F^2,\quad \mathrm{s.t.}\ A_p^\top A_p=I ,
+\end{aligned}
+\end{equation}
+其中 $W^p$ 由 (5) 定义，表示用于选择每个视图中观测实例的指示矩阵。这样，缺失实例不会干扰学习过程，而视图间的一致性使得能够利用其他视图的信息来弥补不完整数据并学习共识表示。
+
+\subsection{信息锚生成}
+为更准确地用锚点与投影矩阵重构原始数据表示，有必要探索不同视图锚点之间的共识与异构信息。受定义 1 与 2 所定义一致性与多样性的启发，我们提出在同时考虑视图不变与视图特有知识的情况下学习锚点，其形式化描述为如下假设。
+\begin{assumption}[信息锚约束]
+设 $A=\{A_p\}_{p=1}^V$ 是多视图数据 $X=\{X^p\}_{p=1}^V$ 的锚集。给定视图不变知识 $\bar{H}=\{\bar{h}_1,\bar{h}_2,\ldots,\bar{h}_q\}$ 与视图特有知识 $H^p=\{h_1^p,h_2^p,\ldots,h_r^p\}$，总存在一个信息丰富的锚集可表示为二者的组合：
+\begin{equation}
+\forall p\ \forall i\ \exists Q\ \exists R\ \ A_i^p=\sum_{j\in R}\Phi^p_j(h_j^p)+\lambda\sum_{j\in Q}\phi^p_j(\bar{h}_j),\nonumber
+\end{equation}
+其中 $Q=\{i\mid 1\leq i\leq q\}$ 与 $R=\{i\mid 1\leq i\leq r\}$ 是两个索引集，$\phi_j(\cdot)$ 与 $\Phi_j(\cdot)$ 表示视图不变与视图特有信息的相应组合，$\lambda$ 为权衡参数。
+\end{assumption}
+
+据此，我们可进一步将 (8) 的第二项建模为
+\begin{equation}
+r(a_p|\bar{h},h^p,\epsilon_2)\propto e^{-\Delta(A_p,\Phi^p(H^p)+\lambda\phi^p(\bar{H}))},
+\label{eq:c13}
+\end{equation}
+其中 $\Delta(\cdot)$ 表示差异函数，在我们的模型中同样用 F-范数表示。此外，不失一般性，我们将 $\phi^p(\cdot)$ 与 $\Phi^p(\cdot)$ 建模为最简单的线性组合，并假设 $H^p$ 与 $\bar{H}$ 中的所有知识都用于锚生成，由此形成知识矩阵 $H^p$ 与 $\bar{H}$。参照现有锚生成度量，知识矩阵 $H^p$ 与 $\bar{H}$ 也可通过包括 k-means \cite{ref21} 与随机选择等多种方式获得。在本文中，遵循现有锚学习策略 \cite{ref26}, \cite{ref28}，我们将知识矩阵视为变量，并在训练过程中迭代更新它们。
+
+因此，锚生成损失可写为
+\begin{align}
+\mathcal{L}_{anc}&=\mathbb{E}_{\epsilon_1,\epsilon_2}\Big[-\sum_{p=1}^{V}\log r(a_p|\bar{h},h^p)\Big]\propto \sum_{p=1}^{V}\Delta(A_p,\Phi^p(H^p)+\lambda\phi^p(\bar{H}))\nonumber\\
+&=\sum_{p=1}^{V}\|A_p-(1-\gamma)H^p\bar{Y}-\gamma R_p\bar{H}Y^p\|_F^2,
+\label{eq:c14}
+\end{align}
+满足 $A_p^\top A_p=I$、$H^p{}^\top H^p=I$、$\bar{H}^\top\bar{H}=I$、$R_p^\top R_p=I$。其中 $H^p\in\mathbb{R}^{d_p\times k_p}$ 与 $\bar{H}\in\mathbb{R}^{d\times\bar{k}}$ 分别表示视图特有与视图不变知识，$\bar{Y}\in\mathbb{R}^{k_p\times k}$ 与 $Y^p\in\mathbb{R}^{\bar{k}\times k}$ 是系数矩阵。$\gamma$ 是平衡视图不变与视图特有知识的参数，在我们所有实验中设为 0.5。由于不同视图锚的维度不同，我们采用 $R_p\in\mathbb{R}^{d_p\times d}$ 将共识知识投影到锚空间。与 (12) 中的设置类似，我们也约束锚点与知识为正交，使其自包含且信息丰富。
+
+\textbf{讨论：}尽管 IAC 假设与多样性定义在数学形式上相似（都包含一系列来自共享信息的投影与一个附加项），但二者的核心思想不同：对于多样性，附加项可视为真实数据与投影特征之间的误差项；而对于 IAC，它是在共享投影矩阵约束下视图特有信息的线性组合，与共享知识协同以动态平衡一致性与多样性。
+
+通过结合 (12) 与 (14)，所提出方法的整体目标函数可写为
+\begin{align}
+\min_{A_p,Z,H^p,\bar{H},Y^p,\bar{Y},R_p}\ &\sum_{p=1}^{V}\Big(\|(X^p-A_pZ)W^p\|_F^2+\alpha\|A_p-(1-\gamma)H^p\bar{Y}-\gamma R_p\bar{H}Y^p\|_F^2\Big)+\beta\|Z\|_F^2\nonumber\\
+\mathrm{s.t.}\ & A_p^\top A_p=I,\ H^p{}^\top H^p=I,\ \bar{H}^\top\bar{H}=I,\ R_p^\top R_p=I .
+\label{eq:c15}
+\end{align}
+式 (15) 由 A3B 约束推导而来，其中锚点被限制为信息流的瓶颈，以压缩冗余信息同时保留多视图异构性。第一项与第三项分别学习与正则化共识目标表示，而第二项约束视图特有锚点以灵活对齐所提出的 IAC 假设。在 A3B 与 IAC 的双重调制下，我们的模型成功获得信息丰富且受约束的锚点，并产生更优性能，将在第四节进一步说明。
+
+\subsection{优化}
+式 (15) 所提出的目标可以迭代方式优化。在每次迭代中，固定所有其他变量后优化每个变量。
+
+\textbf{子问题 Z：}当固定与 $Z$ 无关的所有其他变量时，更新 $Z$ 的子问题为
+\begin{equation}
+\min_{Z}\ \sum_{p=1}^{V}\|(X^p-A_pZ)W^p\|_F^2+\beta\|Z\|_F^2,\quad \mathrm{s.t.}\ A_p^\top A_p=I .
+\label{eq:c16}
+\end{equation}
+去除所有无关项后，(16) 重写为
+\begin{align}
+\min_{Z}\ \sum_{p=1}^{V}\mathrm{tr}\big(-2X^pW^pW^p{}^\top Z^\top A_p^\top\big)+\mathrm{tr}\big(Z^\top ZW^pW^p{}^\top\big)+\beta\,\mathrm{tr}(Z^\top Z).
+\label{eq:c17}
+\end{align}
+为进一步降低内存占用，我们重写 $ZW^pW^p{}^\top=Z\odot\Lambda^p$ \cite{ref22}，其中 $\Lambda^p=1[w_1^p,w_2^p,\ldots,w_n^p]$，$w_j^p=\sum_{i=1}^{n}W^p_{j,i}$，$\odot$ 表示 Hadamard 积。令导数为 0，(17) 具有如下闭式解：
+\begin{equation}
+Z=\Big(\sum_{p=1}^{V}\big((A_p^\top X^p)\odot\Lambda^p\big)\Big)\odot\tilde{\Lambda},
+\label{eq:c18}
+\end{equation}
+其中 $\tilde{\Lambda}_{i,j}=1/\big(\sum_{p=1}^{V}\Lambda^p_{i,j}+\beta\big)$。
+
+\textbf{子问题 $A_p$：}更新 $A_p$ 的子问题可写为
+\begin{equation}
+\min_{A_p}\ \|(X^p-A_pZ)W^p\|_F^2+\alpha\|A_p-B_p\|_F^2,\quad \mathrm{s.t.}\ A_p^\top A_p=I ,
+\label{eq:c19}
+\end{equation}
+其中 $B_p=(1-\gamma)H^p\bar{Y}+\gamma R_p\bar{H}Y^p$。最小化 (19) 等价于最大化下式：
+\begin{equation}
+\max_{A_p}\ \mathrm{tr}\big((Z^\top X^p\odot\Lambda^p)A_p^\top\big)+\mathrm{tr}(\alpha B_p)A_p^\top,\quad \mathrm{s.t.}\ A_p^\top A_p=I .
+\label{eq:c20}
+\end{equation}
+为求解 (20)，我们引入如下定理 \cite{ref42}。
+\begin{theorem}
+假设 $U\in\mathbb{R}^{p\times q}$ 具有秩 $q$ 的奇异值分解 $U=S\Sigma V^\top$，其中 $S\in\mathbb{R}^{p\times q}$，$\Sigma\in\mathbb{R}^{q\times q}$，$V\in\mathbb{R}^{q\times q}$；则下式成立：$\arg\max_Q \mathrm{tr}(Q^\top U)=SV^\top$。
+\end{theorem}
+因此，(20) 具有如下闭式解：
+\begin{equation}
+A_p=S_p^{T}{}^\top V_p^{T}{}^\top ,
+\label{eq:c21}
+\end{equation}
+其中 $T_p=S_p^T\Sigma_p^T V_p^{T}{}^\top$ 是 $T_p=Z^\top X^p\odot\Lambda^p+\alpha B_p$ 的 SVD 分解（原文记号 $T_p=S_p^T\Sigma_p^T V_p^T$）。
+
+\textbf{子问题 $H^p$：}更新 $H^p$ 等价于求解
+\begin{equation}
+\min_{H^p}\ \|C^p-H^p\bar{Y}\|_F^2,\quad \mathrm{s.t.}\ H^p{}^\top H^p=I ,
+\label{eq:c22}
+\end{equation}
+其中 $C^p=(1/(1-\gamma))A_p-(\gamma/(1-\gamma))R_p\bar{H}Y^p$。假设 $C^p\bar{Y}^\top=S_C^p\Sigma_C^p V_C^p{}^\top$ 是 $C^p\bar{Y}^\top$ 的 SVD 分解；根据定理 2，$H^p=S_C^p V_C^p{}^\top$ 是 (22) 的最优解。
+
+\textbf{子问题 $\bar{Y}$：}更新 $\bar{Y}$ 等价于求解
+\begin{equation}
+\min_{\bar{Y}}\ \sum_{p=1}^{V}\|C^p-H^p\bar{Y}\|_F^2,\quad \mathrm{s.t.}\ H^p{}^\top H^p=I .
+\label{eq:c23}
+\end{equation}
+对 (23) 求导并令其为 0，得到其解：
+\begin{equation}
+\bar{Y}=\frac{1}{V}\sum_{p=1}^{V}H^p{}^\top C^p .
+\label{eq:c24}
+\end{equation}
+
+\textbf{子问题 $\bar{H}$：}在保持其他变量不变时，$\bar{H}$ 的子问题可重写为
+\begin{equation}
+\min_{\bar{H}}\ \sum_{p=1}^{V}\|D^p-R_p\bar{H}Y^p\|_F^2,\quad \mathrm{s.t.}\ \bar{H}^\top\bar{H}=I,\ R_p^\top\bar{R}=I ,
+\label{eq:c25}
+\end{equation}
+其中 $D^p=(1/\gamma)A_p-((1-\gamma)/\gamma)H^p\bar{Y}$。优化 (25) 等价于求解
+\begin{equation}
+\max_{\bar{H}}\ \mathrm{tr}\Big(\bar{H}^\top\Big[\sum_{p=1}^{V}R_p^\top D^p Y^p{}^\top\Big]\Big),\quad \mathrm{s.t.}\ \bar{H}^\top\bar{H}=I .
+\label{eq:c26}
+\end{equation}
+根据定理 2，(26) 可通过对 $\sum_{p=1}^{V}R_p^\top D^p Y^p{}^\top$ 执行 SVD 分解来求解。
+
+\textbf{子问题 $Y^p$：}$Y^p$ 的子问题为
+\begin{equation}
+\min_{Y^p}\ \|D^p-R_p\bar{H}Y^p\|_F^2,\quad \mathrm{s.t.}\ \bar{H}^\top\bar{H}=I,\ R_p^\top\bar{R}=I .
+\label{eq:c27}
+\end{equation}
+对 (27) 求导并令其为 0，得到其闭式解：
+\begin{equation}
+Y^p=\bar{H}^\top R_p^\top D^p{}^\top .
+\label{eq:c28}
+\end{equation}
+
+\textbf{子问题 $R_p$：}$R_p$ 的子问题可写为
+\begin{equation}
+\min_{R_p}\ \|D^p-R_p\bar{H}Y^p\|_F^2,\quad \mathrm{s.t.}\ \bar{H}^\top\bar{H}=I,\ R_p^\top\bar{R}=I ,
+\label{eq:c29}
+\end{equation}
+其等价于如下迹形式：
+\begin{equation}
+\max_{R_p}\ \mathrm{tr}\big(D^pY^p{}^\top\bar{H}^\top R_p^\top\big),\quad \mathrm{s.t.}\ R_p^\top\bar{R}=I .
+\label{eq:c30}
+\end{equation}
+式 (30) 同样可通过对 $D^pY^p{}^\top\bar{H}^\top$ 执行 SVD 分解来求解。
+
+(15) 的整体优化过程总结于算法 1。
+
+\begin{algorithm}[!htbp]
+\caption{DCGA 算法}
+\label{alg:a1}
+\begin{algorithmic}[1]
+\State \textbf{输入：}多视图数据 $\{X^p\}_{p=1}^{V}$，参数 $\alpha$、$\beta$、$\gamma$，锚数 $k$、$\bar{k}$、$k_p$，最大迭代次数。
+\State \textbf{输出：}共识表示 $Z$ 与锚集 $\{A_p\}_{p=1}^{V}$。
+\State 初始化 $Z$、$\{A_p\}$、$\{H^p\}$、$\bar{H}$、$\{Y^p\}$、$\bar{Y}$、$\{R_p\}$。
+\While{未收敛}
+  \State 由 (18) 更新共识表示 $Z$；
+  \State 由 (21) 更新视图特有锚点 $A_p$；
+  \State 由 (22) 更新视图特有知识 $H^p$；
+  \State 由 (24) 更新系数矩阵 $\bar{Y}$；
+  \State 由 (26) 更新视图不变知识 $\bar{H}$；
+  \State 由 (28) 更新系数矩阵 $Y^p$；
+  \State 由 (30) 更新旋转矩阵 $R_p$；
+\EndWhile
+\State \Return $Z$，$\{A_p\}$。
+\end{algorithmic}
+\end{algorithm}
+
+\subsection{复杂度分析}
+\textbf{1）时间复杂度：}在每次迭代中，学习共识表示 $Z$ 的时间复杂度为 $O\big(\sum_{p=1}^{V}kd_p n\big)$。中间变量 $B_p$、$C_p$ 与 $D_p$ 每次迭代只计算一次以避免重复运算，其时间复杂度分别为 $O(d_pk_pk+d_pd\bar{k}+d_p\bar{k}k)$、$O(d_pd\bar{k}+d_p\bar{k}k)$ 与 $O(d_pk_pk)$。优化 $A_p$ 时，计算 $Z^\top X^p$、对 $T$ 执行 SVD 分解以及相乘 $S^\top$ 与 $V^\top$ 的开销分别为 $O(knd_p)$、$O(d_pk^2)$ \cite{ref26} 与 $O(d_pk^2)$。类似地，学习视图不变信息 $\bar{H}$、视图特有信息 $H^p$ 与旋转矩阵 $R_p$ 的开销分别为 $O\big(\sum_{p=1}^{V}dd_pk+2d\bar{k}^2\big)$、$O(d_pk k_p+2d_pk_p^2)$ 与 $O(d_pk\bar{k}+d_p\bar{k}d+2d_pd^2)$。学习 $Y^p$ 需 $O(\bar{k}dd_p+\bar{k}d_pk)$，学习 $\bar{Y}$ 需 $O\big(\sum_{p=1}^{V}k_pd_pk\big)$。总之，所提出方法可在关于数据数 $n$ 的线性时间复杂度内优化。
+
+\textbf{2）空间复杂度：}所提出方法的内存占用来自原始数据 $X^p\in\mathbb{R}^{d_p\times n}$ 以及变量 $A_p\in\mathbb{R}^{d_p\times k}$、$Z\in\mathbb{R}^{k\times n}$、$H^p\in\mathbb{R}^{d_p\times k_p}$、$\bar{H}\in\mathbb{R}^{d\times\bar{k}}$、$Y^p\in\mathbb{R}^{\bar{k}\times k}$、$\bar{Y}\in\mathbb{R}^{k_p\times k}$ 与 $R_p\in\mathbb{R}^{d_p\times d}$。因此，我们方法的空间复杂度为 $O\big(n(d_p+k)+k(d_p+\bar{k}+k_p)+d_pk_p+d\bar{k}+d_pd\big)$，与数据规模 $n$ 呈线性关系。
+
+\section{实验}
+\label{sec:exp}
+
+本节在七个数据集上进行实验，将所提出方法与十一种先进方法比较。运行时间、参数与可视化分析进一步反映了我们 DCGA 方法的高效性与可靠性。
+
+\subsection{数据集描述}
+所提出方法与对比方法在七个公开数据集上评估，包括 BBCSport、Caltech101-20、Cifar10、MNIST、MSRC、NGs 与 Wiki。数据集的基本信息总结于表 \ref{tab:t1}，更详细描述见补充材料 C 节。由于上述数据集原本都是完整的，我们通过随机移除每个视图中的一部分样本来人工构造不完整数据集。具体而言，对于一个含 $n$ 个实例的数据集，我们随机选取 $n_u$ 个实例作为未配对数据，并随机删除它们的部分视图 \cite{ref43}。$n_u$ 与 $n$ 之比，即 $(n_u/n)$，记为缺失率（missing rate, MR）。
+
+\begin{table}[!htbp]
+\centering
+\caption{实验中使用的两个数据集描述（"\#"表示"数量"）。由于表格数值在原 PDF 中为栅格图像，此处保留原表截图。}
+\label{tab:t1}
+\includegraphics[width=\linewidth]{../note_images/original-table-1.png}
+\end{table}
+
+\subsection{对比方法}
+为全面说明所提出方法的竞争力，我们将本方法与十一种先进方法比较，可分为以下三类。
+\begin{enumerate}
+  \item \textbf{基线方法：}BSV 对每个视图独立执行 k-means，并选择准确率最高的一个来代表数据集。
+  \item \textbf{具有平方空间复杂度的方法：}MKKM-IK-MKC \cite{ref18}、GIMC FLSD \cite{ref1}、EEIMC \cite{ref44} 与 SCSL \cite{ref45} 构造 $n\times n$ 矩阵来刻画每对实例之间的关系。
+  \item \textbf{基于锚的方法：}FIMVC-VIA \cite{ref24}、AIMSC \cite{ref27}、FastMICE \cite{ref46}、AWMVC \cite{ref47}、FDAGF \cite{ref28} 与 CAMVC \cite{ref48} 利用锚点降低时间与空间复杂度。其中，AIMSC 与 FastMICE 基于预定义锚点，其余方法采用锚学习策略。
+\end{enumerate}
+对所有对比方法，我们从相应作者处获得源代码，并依据其原始论文在推荐范围内调整参数。对于不考虑不完整情形的方法，我们用观测值的平均值填充缺失实例。
+
+\subsection{指标}
+遵循现有工作 \cite{ref24}, \cite{ref48}，我们采用准确率（accuracy, ACC）、归一化互信息（normalized mutual information, NMI）、纯度（purity）与 F-score 四个指标全面评估所测试方法的性能。对每个指标，数值越高表示性能越好。
+
+\subsection{实验结果}
+我们在缺失率 MR 从 0.1 到 0.9 的范围内，在七个公开数据集上测试所有方法。表 \ref{tab:t2} 给出了九个缺失率的平均结果，图 \ref{fig:fig2}–\ref{fig:fig5} 展示了四个评估指标随 MR 的变化。由上表与上图，我们得到如下观察。
+
+\begin{table}[!htbp]
+\centering
+\caption{所测试方法在七个数据集上的实验结果。最优结果加粗，次优结果加下划线。"N/A" 表示该方法在对应数据集上遇到错误（SCSL 在 Wiki 数据集上数组大小不兼容，其他情况为内存溢出）。由于表格数值在原 PDF 中为栅格图像，此处保留原表截图。}
+\label{tab:t2}
+\includegraphics[width=\linewidth]{../note_images/original-table-2.png}
+\end{table}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.75\linewidth]{fig2.png}
+\caption{在五个中等规模数据集上，不同缺失率下所测试方法的 ACC。}
+\label{fig:fig2}
+\end{figure}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.75\linewidth]{fig3.png}
+\caption{在五个中等规模数据集上，不同缺失率下所测试方法的 NMI。}
+\label{fig:fig3}
+\end{figure}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.75\linewidth]{fig4.png}
+\caption{在五个中等规模数据集上，不同缺失率下所测试方法的 Purity。}
+\label{fig:fig4}
+\end{figure}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.75\linewidth]{fig5.png}
+\caption{在五个中等规模数据集上，不同缺失率下所测试方法的 F-score。}
+\label{fig:fig5}
+\end{figure}
+
+1）得益于有效的锚学习策略以及对一致性与多样性信息的联合利用，我们所提出的方法在大多数情况下持续优于其他方法。例如，在 BBCSport 数据集上，我们的 ACC、NMI、Purity 与 F-score 分别比仅考虑这两种属性协同的次优方法高出 0.0474、0.0797、0.0423 与 0.0592。
+
+2）随着 MR 增大，所有测试方法的性能普遍下降，这很直观，因为更高的缺失率导致更多信息损失。与其他方法相比，我们的 DCGA 下降相对平缓。例如，在 NGs 数据集上，我们方法的 ACC 从 0.9780 降至 0.8740，而 CAMVC 则从 0.9160 降至 0.3900，这验证了我们的共识表示 $Z$ 能够借助视图间 IAC 所良好保持的一致性，灵活地综合来自观测视图的信息。
+
+3）与依赖 $n\times n$ 矩阵操作的基于图或基于核的方法（包括 MKKM-IK-MKC、GIMC FLSD、EEIMVC 与 SCSL）相比，我们的方法始终表现出更优性能，凸显了我们基于 IB 的锚学习策略的有效性，因为它能有效减少冗余信息。此外，线性内存使用使我们的方法能够处理大规模数据集，而具有平方空间复杂度的方法则会遇到内存溢出问题。
+
+4）我们提出的 DCGA 也优于其他基于锚的方法，如 FastMICE、AIMSC、FIMVC-VIA 与 FDAGF。FastMICE 与 AIMSC 采用混合代表选择 \cite{ref49} 与 k-means 等预定义策略选择锚点，因此锚点不够灵活。FIMVC-VIA 迭代学习共识锚集并将其投影到不同视图，但缺乏有效的学习引导且忽略视图间的多样性，导致性能下降。另一方面，FDAGF 为每个视图学习不同数量的独立锚集，削弱了多视图数据的一致性并导致较差结果。与流行的基于锚方法不同，我们的方法采用有理论依据的锚学习策略，整合共识与视图特有信息，从而获得更优结果。
+
+\subsection{运行时间分析}
+在表 \ref{tab:t3} 中，我们比较并总结了当缺失率设为 0.5 时，所测试方法在七个基准数据集上的运行时间。根据表 \ref{tab:t3}，可得到如下观察。
+
+\begin{table}[!htbp]
+\centering
+\caption{所测试方法在七个数据集上的运行时间比较。最优、次优与第三优结果分别为加粗、下划线与斜体。"N/A" 表示结果不可用（SCSL 在 Wiki 数据集上数组大小不兼容，其他情况为内存溢出）。由于表格数值在原 PDF 中为栅格图像，此处保留原表截图。}
+\label{tab:t3}
+\includegraphics[width=\linewidth]{../note_images/original-table-3.png}
+\end{table}
+
+1）运行时间随维度与实例数量增加而增长。例如，测试方法的运行在处理 Cifar10 与 MNIST 时比其他数据集更耗时。此外，尽管 BBCSport 与 NGs 规模相当，但在 BBCSport 上运行通常更耗时，因为其维度更高。
+
+2）BSV 很快，因为它直接对每个视图的原始特征执行 k-means，无需任何表示学习过程。然而，随着实例数与视图数增加，其优势减弱，因为它要在大规模数据上反复执行 k-means。我们的方法在 Cifar10 与 MNIST 上分别比 BSV 快 2.32 倍与 5.86 倍。
+
+3）基于锚的方法通常比非锚方法更快。在这些方法中，我们的 DCGA 保持了合理的速度，并良好平衡了运行时间与聚类性能。具体而言，我们的方法在两个最大数据集（即 Cifar10 与 MNIST）上最快，在其他数据集上位列最快方法前三。此外，我们方法的平均运行时间是所有测试方法中最短的。
+
+\subsection{参数分析}
+本节分析超参数对聚类结果的影响，包括权重参数 $\alpha$、$\beta$ 与 $\gamma$，以及锚参数 $k$、$\bar{k}$ 与 $k_p$。图 \ref{fig:fig6} 展示了当缺失率设为 0.5 时，四个数据集上 ACC 随 $\alpha$ 与 $\beta$ 的变化。可以观察到，当 $\alpha$ 与 $\beta$ 处于一定范围内（例如 MSRC 为 $[0.001,1]$，其他三个数据集为 $[0.001,10]$）时，ACC 随参数的波动较小，这表明所提出方法在一定范围内对参数不敏感，可 readily 扩展到未知数据集。然而，当 $\alpha$ 或 $\beta$ 过大时，(15) 中学习共识表示 $Z$ 的第一项作用被削弱，从而导致聚类性能下降。
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.85\linewidth]{fig6.png}
+\caption{四个数据集上 ACC 随 $\alpha$ 与 $\beta$ 取值的变化。}
+\label{fig:fig6}
+\end{figure}
+
+图 \ref{fig:fig7} 展示了平衡视图不变与视图特有信息重要性的 $\gamma$ 在缺失率为 0.5 时，对五个中等规模数据集上 ACC 的影响。可以观察到，ACC 在不同数据集上于不同的 $\gamma$ 处达到峰值，例如在 Caltech101-20 上 $\gamma$ 较大，在 Wiki 上较小，这说明了不同数据集上一致性与多样性之间的折中。同时，波动相对温和。原因在于系数矩阵 $\bar{Y}$ 与 $Y^p$ 可在训练过程中迭代调整 $H^p$ 与 $\bar{H}$ 的权重，将 $\gamma$ 设为固定值即足以产生满意结果，从而减轻了参数调优的负担。
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.75\linewidth]{fig7.png}
+\caption{五个中等规模数据集上 ACC 随 $\gamma$ 取值的变化。}
+\label{fig:fig7}
+\end{figure}
+
+图 \ref{fig:fig8} 与图 \ref{fig:fig9} 展示了锚数对聚类结果的影响。具体而言，有三个参数影响锚学习过程，即锚点数 $k$、共识信息中的实例数 $\bar{k}$ 与视图特有信息中的实例数 $k_p$。遵循现有工作 \cite{ref24}, \cite{ref26}，我们将它们设为簇数 $c$ 的倍数，即 $k,\bar{k},k_p\in\{c,2c,3c,4c,5c\}$。
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.75\linewidth]{fig8.png}
+\caption{五个数据集上 ACC 随 $k$ 取值的变化。}
+\label{fig:fig8}
+\end{figure}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.85\linewidth]{fig9.png}
+\caption{五个数据集上 ACC 随 $\bar{k}$ 与 $k_p$ 取值的变化。}
+\label{fig:fig9}
+\end{figure}
+
+在图 \ref{fig:fig8} 中，ACC 不随锚点数增加而提升，表明相对较小的锚集即足以承载表示学习所需的信息，这与 IB 原理一致。在图 \ref{fig:fig9} 中，当其他变量固定时，视图特有与视图不变信息规模不一定影响聚类结果，可在训练过程中设为固定值。
+
+\subsection{可视化}
+为进一步说明所提出方法的有效性，我们对 BBCSport 数据集上学到的共识表示进行 t-SNE 可视化，如图 \ref{fig:fig10} 所示。在某些方法（如 MKKM-IK-MKC、SCSL、CAMVC 与 FDAGF）的可视化结果中，不同颜色的数据点混合在一起，表明学习过程未有效区分不同类的实例，其聚类结果相应较差。AWMVC 能在一定程度上将数据点区分为两个簇（即红色与紫色），但其余三个簇不可分。相比之下，我们的 DCGA 方法成功分离了红色、蓝色与绿色簇。尽管紫色与黄色之间存在重叠，但其基本簇结构仍可观察到，进一步证明了所提出方法的有效性。
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.65\linewidth]{fig10.png}
+\caption{不同方法在 BBCSport 数据集上的 t-SNE 可视化。}
+\label{fig:fig10}
+\end{figure}
+
+\subsection{收敛分析}
+本节通过实验验证目标函数在两个数据集上的收敛性。如图 \ref{fig:fig11} 所示，ACC 值在最初几次迭代中急剧上升，而目标函数值急剧下降并在十次迭代内趋于平滑。两条曲线在后续迭代中均趋于平缓，充分验证了我们的 DCGA 在合理迭代次数内的收敛特性。收敛性的理论分析见补充材料 B 节。
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.75\linewidth]{fig11.png}
+\caption{目标函数值与 ACC 随迭代次数的变化。}
+\label{fig:fig11}
+\end{figure}
+
+\section{结论}
+\label{sec:conclusion}
+
+本文提出了一种用于高效且可扩展 IMC 的新颖 DCGA 方法。我们的 DCGA 在信息流瓶颈引导下，同时考虑锚学习中的视图内与视图间相关性。从视图内角度看，锚点通过所提出的 A3B 策略被调控为冗余压缩，从而产生稳定且具代表性的锚点。为从视图间角度进一步增强表示能力，提出 IAC 以联合融合视图特有与视图不变知识，平衡多样性与一致性属性。我们在不同缺失率下的七个基准数据集上验证了 DCGA 方法。广泛实验表明，相较于十一种先进 IMC 方法，所提出方法以更低的计算与内存复杂度展现出优越的效率与效能。
+
+\section*{致谢}
+本工作部分得到国家自然科学基金（Grant 62372132）、深圳市科技计划（Grant RCYX20221008092852077）以及中央高校基本科研业务费（Grant HITSZ.DZJJ.2023121）资助。
+
+\begin{thebibliography}{99}
+\bibitem{ref1} J. Wen, Z. Zhang, Z. Zhang, L. Fei, and M. Wang, ``Generalized incomplete multiview clustering with flexible locality structure diffusion,'' IEEE Trans. Cybern., vol. 51, no. 1, pp. 101--114, Jan. 2020.
+\bibitem{ref2} C. Zhang, Z. Han, Y. Cui, H. Fu, J. T. Zhou, and Q. Hu, ``CPM-Nets: Cross partial multi-view networks,'' in Proc. Int. Conf. Neural Inf. Process. Syst., vol. 32, Jan. 2019, pp. 557--567.
+\bibitem{ref3} C. Tang, Z. Li, J. Wang, X. Liu, W. Zhang, and E. Zhu, ``Unified one-step multi-view spectral clustering,'' IEEE Trans. Knowl. Data Eng., vol. 35, no. 6, pp. 6449--6460, Jun. 2023.
+\bibitem{ref4} C. Liu et al., ``Attention-induced embedding imputation for incomplete multi-view partial multi-label classification,'' in Proc. AAAI Conf. Artif. Intell., Mar. 2024, vol. 38, no. 12, pp. 13864--13872.
+\bibitem{ref5} Z. Zhang, H. Luo, L. Zhu, G. Lu, and H. Y. Shen, ``Modality-invariant asymmetric networks for cross-modal hashing,'' IEEE Trans. Knowl. Data Eng., vol. 35, no. 5, pp. 5091--5104, May 2023.
+\bibitem{ref6} D. Tao, Y. Guo, B. Yu, J. Pang, and Z. Yu, ``Deep multi-view feature learning for person re-identification,'' IEEE Trans. Circuits Syst. Video Technol., vol. 28, no. 10, pp. 2657--2666, Oct. 2018.
+\bibitem{ref7} T.-W. Ke, J.-J. Hwang, X. Guo, X. Wang, and S. X. Yu, ``Unsupervised hierarchical semantic segmentation with multiview cosegmentation and clustering transformers,'' in Proc. IEEE/CVF Conf. Comput. Vis. Pattern Recognit. (CVPR), Jun. 2022, pp. 2571--2581.
+\bibitem{ref8} Y. Liu et al., ``Incomplete multi-modal representation learning for Alzheimer's disease diagnosis,'' Med. Image Anal., vol. 69, pp. 1--11, Jan. 2021.
+\bibitem{ref9} W. Yan, Y. Zhang, C. Tang, W. Zhou, and W. Lin, ``Anchor-sharing and cluster-wise contrastive network for multiview representation learning,'' IEEE Trans. Neural Netw. Learn. Syst., vol. 36, no. 2, pp. 3797--3807, Feb. 2025.
+\bibitem{ref10} Y. Zhang et al., ``Regularized instance weighting multiview clustering via late fusion alignment,'' IEEE Trans. Neural Netw. Learn. Syst., early access, Aug. 12, 2024, doi: 10.1109/TNNLS.2024.3434968.
+\bibitem{ref11} H. Wang, L. Zong, B. Liu, Y. Yang, and W. Zhou, ``Spectral perturbation meets incomplete multi-view data,'' in Proc. 28th Int. Joint Conf. Artif. Intell., Aug. 2019, pp. 3677--3683.
+\bibitem{ref12} C. Liu, Z. Wu, J. Wen, Y. Xu, and C. Huang, ``Localized sparse incomplete multi-view clustering,'' IEEE Trans. Multimedia, vol. 25, pp. 5539--5551, 2022.
+\bibitem{ref13} J. Wen et al., ``A survey on incomplete multiview clustering,'' IEEE Trans. Syst. Man, Cybern. Syst., vol. 53, no. 2, pp. 1136--1149, Feb. 2023.
+\bibitem{ref14} S.-Y. Li, Y. Jiang, and Z.-H. Zhou, ``Partial multi-view clustering,'' in Proc. AAAI Conf. Artif. Intell., vol. 28, no. 1, 2014, pp. 1968--1974.
+\bibitem{ref15} W. Shao, L. He, and P. S. Yu, ``Multiple incomplete views clustering via weighted nonnegative matrix factorization with regularization,'' in Proc. Joint Eur. Conf. Mach. Learn. Knowl. Discovery Databases. Cham, Switzerland: Springer, 2015, pp. 318--334.
+\bibitem{ref16} Z. Zhang and W.-J. He, ``Tensorized topological graph learning for generalized incomplete multi-view clustering,'' Inf. Fusion, vol. 100, Dec. 2023, Art. no. 101914.
+\bibitem{ref17} A. Trivedi, P. Rai, H. Daum\'e, and S. L. DuVall, ``Multiview clustering with incomplete views,'' in Proc. NIPS Workshop, 2010, pp. 1--8.
+\bibitem{ref18} X. Liu et al., ``Multiple kernel k-means with incomplete kernels,'' IEEE Trans. Pattern Anal. Mach. Intell., vol. 42, no. 5, pp. 1191--1204, May 2020.
+\bibitem{ref19} W. Shao, X. Shi, and P. S. Yu, ``Clustering on multiple incomplete datasets via collective kernel learning,'' in Proc. IEEE 13th Int. Conf. Data Mining, Dec. 2013, pp. 1181--1186.
+\bibitem{ref20} J. Guo and J. Ye, ``Anchors bring ease: An embarrassingly simple approach to partial multi-view clustering,'' in Proc. AAAI Conf. Artif. Intell., 2019, pp. 118--125.
+\bibitem{ref21} Z. Kang, Z. Lin, X. Zhu, and W. Xu, ``Structured graph learning for scalable subspace clustering: From single view to multiview,'' IEEE Trans. Cybern., vol. 52, no. 9, pp. 8976--8986, Sep. 2022.
+\bibitem{ref22} S. Wang et al., ``Highly-efficient incomplete large-scale multi-view clustering with consensus bipartite graph,'' in Proc. IEEE/CVF Conf. Comput. Vis. Pattern Recognit., Jul. 2022, pp. 9776--9785.
+\bibitem{ref23} W.-J. He, Z. Zhang, and Y. Wei, ``Scalable incomplete multi-view clustering with adaptive data completion,'' Inf. Sci., vol. 649, Nov. 2023, Art. no. 119562.
+\bibitem{ref24} S. Liu, X. Liu, S. Wang, X. Niu, and E. Zhu, ``Fast incomplete multi-view clustering with view-independent anchors,'' IEEE Trans. Neural Netw. Learn. Syst., vol. 35, no. 6, pp. 7740--7751, Jun. 2024.
+\bibitem{ref25} S. Wang et al., ``Align then fusion: Generalized large-scale multi-view clustering with anchor matching correspondences,'' in Proc. Int. Conf. Neural Inf. Process. Syst., vol. 35, Jan. 2022, pp. 5882--5895.
+\bibitem{ref26} M. Sun et al., ``Scalable multi-view subspace clustering with unified anchors,'' in Proc. 29th ACM Int. Conf. Multimedia, Oct. 2021, pp. 3528--3536.
+\bibitem{ref27} J. Yin, R. Cai, and S. Sun, ``Anchor-based incomplete multi-view spectral clustering,'' Neurocomputing, vol. 514, pp. 526--538, Dec. 2022.
+\bibitem{ref28} P. Zhang et al., ``Let the data choose: Flexible and diverse anchor graph fusion for scalable multi-view clustering,'' in Proc. AAAI Conf. Artif. Intell., Jun. 2023, vol. 37, no. 9, pp. 11262--11269.
+\bibitem{ref29} Y. Wen et al., ``Scalable incomplete multi-view clustering with structure alignment,'' in Proc. ACM MM, 2023, pp. 3031--3040.
+\bibitem{ref30} N. Tishby, F. C. Pereira, and W. Bialek, ``The information bottleneck method,'' 2000, arXiv:physics/0004057.
+\bibitem{ref31} X. Tian et al., ``Variational distillation for multi-view learning,'' IEEE Trans. Pattern Anal. Mach. Intell., vol. 46, no. 7, pp. 4551--4566, Jul. 2024.
+\bibitem{ref32} C. Xu, D. Tao, and C. Xu, ``Large-margin multi-view information bottleneck,'' IEEE Trans. Pattern Anal. Mach. Intell., vol. 36, no. 8, pp. 1559--1572, Aug. 2014.
+\bibitem{ref33} Z. Wan, C. Zhang, P. Zhu, and Q. Hu, ``Multi-view information-bottleneck representation learning,'' in Proc. AAAI Conf. Artif. Intell., vol. 35, no. 11, 2021, pp. 10085--10092.
+\bibitem{ref34} X. Yan, Z. Jin, F. Han, and Y. Ye, ``Differentiable information bottleneck for deterministic multi-view clustering,'' in Proc. IEEE/CVF Conf. Comput. Vis. Pattern Recognit. (CVPR), Jun. 2024, pp. 27425--27434.
+\bibitem{ref35} W. Yan, Y. Zhou, Y. Wang, Q. Zheng, and J. Zhu, ``Multi-view semantic consistency based information bottleneck for clustering,'' Knowledge-Based Syst., vol. 288, Mar. 2024, Art. no. 111448.
+\bibitem{ref36} S. Wang, C. Li, Y. Li, Y. Yuan, and G. Wang, ``Self-supervised information bottleneck for deep multi-view subspace clustering,'' IEEE Trans. Image Process., vol. 32, pp. 1555--1567, 2023.
+\bibitem{ref37} A. A. Alemi, I. Fischer, J. V. Dillon, and K. Murphy, ``Deep variational information bottleneck,'' in Proc. Int. Conf. Learn. Represent., Jan. 2016, pp. 1--19.
+\bibitem{ref38} A. Shapiro, ``Monte Carlo sampling methods,'' in Handbooks in Operations Research and Management Science, vol. 10. Amsterdam, The Netherlands: Elsevier, 2003, pp. 353--425.
+\bibitem{ref39} D. P. Kingma and M. Welling, ``Auto-encoding variational Bayes,'' in Proc. Int. Conf. Learn. Represent., 2014, pp. 1--14.
+\bibitem{ref40} M. Hu and S. Chen, ``Doubly aligned incomplete multi-view clustering,'' in Proc. Twenty-Seventh Int. Joint Conf. Artif. Intell., Jul. 2018, pp. 2262--2268.
+\bibitem{ref41} D. Han and J. Kim, ``Unsupervised simultaneous orthogonal basis clustering feature selection,'' in Proc. IEEE Conf. Comput. Vis. Pattern Recognit. (CVPR), Jun. 2015, pp. 5016--5023.
+\bibitem{ref42} S. Wang et al., ``Multi-view clustering via late fusion alignment maximization,'' in Proc. 28th Int. Joint Conf. Artif. Intell., Aug. 2019, pp. 3778--3784.
+\bibitem{ref43} Z. Li, C. Tang, X. Zheng, X. Liu, W. Zhang, and E. Zhu, ``High-order correlation preserved incomplete multi-view subspace clustering,'' IEEE Trans. Image Process., vol. 31, pp. 2067--2080, 2022.
+\bibitem{ref44} X. Liu et al., ``Efficient and effective regularized incomplete multi-view clustering,'' IEEE Trans. Pattern Anal. Mach. Intell., vol. 43, no. 8, pp. 2634--2646, Feb. 2020.
+\bibitem{ref45} S. Liu et al., ``Sample-level cross-view similarity learning for incomplete multi-view clustering,'' in Proc. AAAI Conf. Artif. Intell., Mar. 2024, vol. 38, no. 12, pp. 14017--14025.
+\bibitem{ref46} D. Huang, C.-D. Wang, and J.-H. Lai, ``Fast multi-view clustering via ensembles: Towards scalability, superiority, and simplicity,'' IEEE Trans. Knowl. Data Eng., vol. 35, no. 11, pp. 11388--11402, Nov. 2023.
+\bibitem{ref47} X. Wan, ``Auto-weighted multi-view clustering for large-scale data,'' in Proc. AAAI Conf. Artif. Intell., 2023, pp. 10078--10086.
+\bibitem{ref48} C. Zhang, X. Jia, Z. Li, C. Chen, and H. Li, ``Learning cluster-wise anchors for multi-view clustering,'' in Proc. AAAI Conf. Artif. Intell., Mar. 2024, vol. 38, no. 15, pp. 16696--16704.
+\bibitem{ref49} D. Huang, C.-D. Wang, J.-S. Wu, J.-H. Lai, and C.-K. Kwoh, ``Ultra-scalable spectral clustering and ensemble clustering,'' IEEE Trans. Knowl. Data Eng., vol. 32, no. 6, pp. 1212--1226, Jun. 2020.
+\end{thebibliography}
+
+\end{document}

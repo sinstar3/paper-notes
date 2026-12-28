@@ -1,0 +1,381 @@
+% !TEX program = xelatex
+% 译文说明：根据 CVPR 2021 英文原文翻译，保留原文章节、公式、图表编号与参考文献顺序。
+% 生成日期：2026-12-03；版本：v1（XeLaTeX 两栏 ctexart）；审阅状态：静态检查与编译见 review/审阅记录.md。
+\documentclass[UTF8,twocolumn]{ctexart}
+\usepackage[a4paper,margin=2.5cm]{geometry}
+\usepackage{amsmath,amssymb,amsfonts,amsthm,mathtools}
+\usepackage{graphicx}
+\usepackage{booktabs,array,multirow,tabularx}
+\usepackage{algorithm}
+\usepackage{algorithmicx}
+\usepackage{algpseudocode}
+\usepackage[normalem]{ulem}
+\usepackage{float}
+\usepackage{rotating}
+\usepackage[hidelinks]{hyperref}
+
+\graphicspath{{images/}}
+
+\title{COMPLETER：基于对比预测的不完整多视图聚类}
+\author{Yijie Lin, Yuanbiao Gou, Zitao Liu, Boyun Li, Jiancheng Lv, Xi Peng}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+本文研究不完整多视图聚类分析中的两个挑战性问题：其一，在没有标签辅助的情况下，如何跨不同视图学习到富有信息且一致的表示；其二，如何从数据中恢复缺失的视图。为此，我们从信息论的角度提出了一个新的目标函数，将表示学习与数据恢复纳入一个统一的框架。具体而言，富有信息且一致的表示是通过对比学习最大化不同视图之间的互信息来学习得到的，而缺失视图则是通过对偶预测最小化不同视图之间的条件熵来恢复的。据我们所知，这可能是首个提供一个将一致表示学习与跨视图数据恢复统一起来的理论框架的工作。大量实验结果表明，所提出的方法在四个具有挑战性的数据集上显著优于十种具有竞争力的多视图聚类方法。代码可在 https://pengxi.me 获取。
+\end{abstract}
+
+\noindent\textbf{关键词（Index Terms）：}多视图聚类；不完整多视图；对比学习；互信息；条件熵；数据恢复。
+
+\section{引言}
+\label{sec:intro}
+
+在现实世界中，多视图数据通常表现出异构特性，它们由多种传感器采集或从各种特征提取器中获得。作为最重要的无监督多视图方法之一，多视图聚类（multi-view clustering, MVC）旨在以无监督的方式将数据点划分到不同的簇中~\cite{ref11,ref17,ref20,ref29,ref40,ref54}。为实现这一目标，关键在于探索不同视图之间的一致性，从而学习到一个公共/共享的表示~\cite{ref5,ref12,ref14,ref21,ref33,ref47}。在一致性学习的背后，隐含的假设是各个视图都是完整的，即所有数据点都出现在所有可能的视图中。
+
+然而在实践中，由于数据采集与传输过程的复杂性，数据点的某些视图可能会缺失，这导致了所谓的不完整多视图问题（incomplete multi-view problem, IMP）。例如，在在线会议中，由于传感器故障，某些视频帧可能会丢失视觉信号或音频信号。为了解决 IMP，一些不完整多视图聚类（incomplete multi-view clustering, IMC）算法被提出，它们采用多种数据恢复方法来补全缺失数据，例如基于矩阵分解的方法~\cite{ref10,ref22,ref35,ref46,ref53}和基于生成对抗网络的方法~\cite{ref16,ref41,ref45}。这些工作试图克服以下两个挑战：i）如何跨不同视图学习富有信息且一致的表示？ii）如何消除缺失视图的影响？尽管已经取得了一些有前景的结果，但几乎所有现有工作都将这两个挑战视为两个相互独立的问题，并且缺乏统一的理论理解。
+
+与现有的 IMC 研究不同，我们从理论上表明，跨视图一致性学习与数据恢复可以被视为同一枚硬币的两面，并且这两个具有挑战性的任务可以相互促进。我们的动机来源于文献~\cite{ref38}，如图~\ref{fig:fig1} 所示。需要指出的是，文献~\cite{ref38} 利用预测学习来提升对比学习的性能，而我们的目标是通过对偶预测来恢复缺失数据。此外，我们的理论结果还有另一个不同之处，即数据恢复与一致性学习可以通过对比学习和对偶预测相互促进。
+
+基于我们的观察与理论结果，我们提出了一种新的不完整多视图聚类方法，称为基于对比预测的不完整多视图聚类（inCOMPlete muLti-view clustEring via conTrastivE pRediction, COMPLETER）。具体而言，COMPLETER 将给定数据集投影到一个特征空间中，在该特征空间中通过三个联合学习目标来保证信息一致性和数据可恢复性。更具体地说，使用视图内重构损失来学习特定于视图的表示，从而避免平凡解；在潜在特征空间中，引入对比损失，通过最大化互信息 $I(Z_1,Z_2)$ 来学习跨视图一致性；使用对偶预测损失，通过最小化条件熵 $H(Z_1\mid Z_2)$ 和 $H(Z_2\mid Z_1)$ 来恢复缺失视图。需要指出的是，本文所提及的数据恢复是面向任务的，即只恢复共享信息而非全部信息，以促进诸如 MVC 之类的下游任务。总结如下：
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.75\linewidth]{fig1.png}
+\caption{我们从信息论角度给出的基本观察与理论结果。图中实线矩形和虚线矩形分别表示视图 1（$X_1$）和视图 2（$X_2$）所包含的信息。在数学上，互信息 $I(Z_1,Z_2)$（灰色区域）量化了 $Z_1$ 与 $Z_2$ 共享的信息量，其中 $Z_1$ 和 $Z_2$ 分别是 $X_1$ 和 $X_2$ 的表示。为学习一致表示，我们鼓励最大化 $I(Z_1,Z_2)$。此外，最小化条件熵 $H(Z_i\mid Z_j)$（蓝色区域）将促进缺失视图的恢复，因为当且仅当条件熵 $H(Z_i\mid Z_j)=0$ 时，$Z_i$ 完全由 $Z_j$ 决定，其中 $i=1,j=2$ 或 $i=2,j=1$。微妙之处在于：一方面，$I(Z_1,Z_2)$ 的最大化会增加共享信息的量，从而有益于数据可恢复性，即更容易从一个视图恢复另一个视图；另一方面，由于 $H(Z_i\mid Z_j)$ 量化了以 $Z_j$ 为条件时 $Z_i$ 的信息量，最小化 $H(Z_i\mid Z_j)$ 将鼓励丢弃跨视图的不一致信息，从而进一步提高一致性。基于上述观察，跨视图一致性与数据恢复在上述统一信息论框架下被视为同一枚硬币的两面。}
+\label{fig:fig1}
+\end{figure}
+
+\begin{itemize}
+  \item 我们为该领域提供了一种新的见解，即不完整多视图聚类的数据恢复与一致性学习具有内在联系，可以优雅地统一到信息论框架中。这种理论视角与现有将一致性学习和数据恢复视为两个独立问题的工作显著不同。
+  \item 所提出的 COMPLETER 方法具有一种新的损失函数，它通过对比损失和对偶预测损失实现信息一致性与数据可恢复性。大量实验验证了该损失函数的有效性。
+\end{itemize}
+
+\section{相关工作}
+\label{sec:related}
+
+在本节中，我们简要回顾两个相关主题的最新进展，即不完整多视图聚类和对比学习。
+
+\subsection{不完整多视图聚类}
+\label{sec:imc}
+
+根据利用多视图信息的方式，大多数现有 IMC 方法大致可分为三类，即基于矩阵分解（matrix factorization, MF）的 IMC~\cite{ref10,ref22,ref35,ref53}、基于谱聚类的 IMC~\cite{ref39}和基于核学习的 IMC~\cite{ref26}。简而言之，基于 MF 的方法利用低秩性将不完整数据投影到一个公共子空间中。例如，DAIMC~\cite{ref10} 借助 $\ell_{2,1}$ 范数建立了一个共识基矩阵，IMG~\cite{ref53} 利用 $\ell_F$ 范数来降低缺失数据的影响。作为一种典型的基于谱聚类的方法，PIC~\cite{ref39} 使用从不完整视图构建的 consensus 拉普拉斯图来学习公共表示。EERIMVC~\cite{ref26} 提出使用多核方法，以迭代优化的方式实现 IMC。此外，文献~\cite{ref16,ref41} 等方法利用 cycleGAN~\cite{ref55} 从完整视图生成缺失视图，CDIMC-net~\cite{ref44} 则结合了特定于视图的编码器和图嵌入策略来处理不完整多视图数据。
+
+本研究与现有工作的区别如下。首先，我们的目标是推断缺失数据而非缺失的相似性，因此具有更高的可解释性~\cite{ref26}。其次，我们的方法是深度模型而非浅层模型~\cite{ref10,ref19,ref22,ref26,ref35,ref39,ref53}，因此天然具备处理复杂和大规模数据的能力。第三，几乎所有现有 IMC 方法~\cite{ref10,ref16,ref22,ref26,ref35,ref39,ref41,ref53} 都将数据恢复和一致性学习视为两个独立的问题/步骤，缺乏理论理解。相比之下，我们提出数据恢复与一致性学习可以统一到信息论框架~\cite{ref36} 中。数据恢复与一致性学习都有助于学习公共表示。
+
+\subsection{对比学习}
+\label{sec:cl}
+
+作为最有效的无监督学习范式之一，对比学习~\cite{ref2,ref4,ref8,ref23,ref28,ref30,ref37,ref38} 在表示学习中取得了最先进的性能。对比学习的基本思想是通过最大化正样本对之间的相似度、最小化负样本对之间的相似度，从原始数据中学习一个特征空间。近来，一些研究表明对比学习的成功可归因于互信息的最大化。例如，MoCo~\cite{ref9} 和 CPC~\cite{ref30} 最小化 InfoNCE 损失，这可以被视为最大化互信息的一个下界，即 $I(Z_1,Z_2)\geq \log(N)-\mathcal{L}_{\mathrm{NCE}}$，其中 $N$ 是负样本对的数量，$Z_1$ 和 $Z_2$ 分别是多视图数据 $X_1$ 和 $X_2$ 的潜在表示。
+
+本工作与现有对比学习研究的区别如下。首先，大多数现有对比学习方法~\cite{ref2,ref8,ref9,ref28} 旨在处理单视图数据，并穷举各种数据增强方式来构建不同的视图/增强。相比之下，我们的方法旨在从给定的多视图数据集中学习一致性。据我们所知，这可能是最早的多视图对比学习研究之一。其次，我们的方法专门设计用于处理缺失数据，而现有对比学习方法忽略了这一实际问题。第三，尽管现有对比学习研究表明一致性可以通过最大化不同增强之间的互信息来学习，但它们忽略了一致性（不一致性）学习。在统一的信息论框架下，我们表明不一致性学习可以用条件熵来定义，并且缺失数据可以通过最小化不一致性来恢复。
+
+\section{所提出的方法}
+\label{sec:method}
+
+在本节中，我们提出一种深度多视图聚类方法，称为基于对比预测的不完整多视图聚类（inCOMPlete muLti-view clustEring via conTrastivE pRediction, COMPLETER），用于从一组不完整多视图样本中学习表示。如图~\ref{fig:fig2} 所示，COMPLETER 由三个联合学习目标组成，即视图内重构、跨视图对比学习和跨视图对偶预测。为清晰起见，我们先介绍所提出的损失函数，然后详细阐述每个目标。
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.85\linewidth]{fig2.png}
+\caption{COMPLETER 概览。图中以双视图数据为例。如图所示，我们的方法包含三个联合学习目标，即视图内重构、跨视图对比学习和跨视图对偶预测。具体而言，视图内重构目标旨在以最小的重构损失将所有视图投影到特定于视图的空间中；跨视图对比学习目标通过最大化 $Z_1$ 与 $Z_2$ 之间的互信息来实现；跨视图对偶预测目标利用两个映射 $G^{(1)}$ 和 $G^{(2)}$，通过最小化条件熵 $H(Z_i\mid Z_j)$ 从一个视图恢复另一个视图。}
+\label{fig:fig2}
+\end{figure}
+
+\subsection{目标函数}
+\label{sec:objective}
+
+不失一般性，我们以双视图数据为例。给定一个数据集 $\bar{X}=\{\bar{X}_{1,2},\bar{X}_1,\bar{X}_2\}$，包含 $n$ 个实例，其中 $\bar{X}_{1,2}$、$\bar{X}_1$ 和 $\bar{X}_2$ 分别表示在两个视图中均出现、仅在第一个视图出现、仅在第二个视图出现的样本。令 $m$ 为完整数据的大小，令 $\bar{X}_{1,2}^{v}$ 为 $\bar{X}_{1,2}$ 的第 $v$ 个视图，则 $\bar{X}_{1,2}=\{X_1,X_2\}$。基于上述定义，我们提出如下目标函数：
+\begin{equation}
+\label{eq:c1}
+\mathcal{L}=\mathcal{L}_{cl}+\lambda_1\mathcal{L}_{pre}+\lambda_2\mathcal{L}_{rec},
+\end{equation}
+其中 $\mathcal{L}_{cl}$、$\mathcal{L}_{pre}$ 和 $\mathcal{L}_{rec}$ 分别是跨视图对比损失、对偶预测损失和视图内重构损失。参数 $\lambda_1$ 和 $\lambda_2$ 分别是作用于 $\mathcal{L}_{pre}$ 和 $\mathcal{L}_{rec}$ 的平衡因子。在我们的实验中，简单地将这两个参数固定为 0.1。
+
+\textbf{视图内重构（Within-view Reconstruction）：}对于每个视图，我们将其通过一个自编码器，以最小化
+\begin{equation}
+\label{eq:c2}
+\mathcal{L}_{rec}=\sum_{v=1}^{2}\sum_{t=1}^{m}\left\|X_t^{v}-g^{(v)}\left(f^{(v)}(X_t^{v})\right)\right\|_{2}^{2}
+\end{equation}
+的方式来学习潜在表示 $Z^{v}$，其中 $X_t^{v}$ 表示 $X^{v}$ 的第 $t$ 个样本，$f^{(v)}$ 和 $g^{(v)}$ 分别表示第 $v$ 个视图的编码器和解码器。因此，第 $t$ 个样本在第 $v$ 个视图中的表示为
+\begin{equation}
+\label{eq:c3}
+Z_t^{v}=f^{(v)}(X_t^{v}),
+\end{equation}
+其中 $Z^{v}$ 表示 $X^{v}$ 的表示，$v\in\{1,2\}$。需要指出的是，自编码器结构有助于避免平凡解。
+
+\textbf{跨视图对比学习（Cross-view Contrastive Learning）：}在由 $\mathcal{L}_{rec}$ 参数化的潜在空间中，我们进行对比学习，以学习跨不同视图共享的公共表示。与大多数现有对比学习研究~\cite{ref9,ref30} 通过最大化互信息的下界来最大化所学习表示 $Z_1$ 与 $Z_2$ 之间的一致性不同，我们直接最大化不同视图表示之间的互信息。在数学上，
+\begin{equation}
+\label{eq:c4}
+\mathcal{L}_{cl}=-\sum_{t=1}^{m} I\left(Z_1^{t},Z_2^{t}\right)+\alpha\left[H\left(Z_1^{t}\right)+H\left(Z_2^{t}\right)\right],
+\end{equation}
+其中 $I$ 表示互信息，$H$ 表示信息熵，参数 $\alpha$ 在我们的实验中设为 9，用于正则化熵。我们设计这一目标函数有以下目的。一方面，根据信息论，信息熵是事件所传递的平均信息量~\cite{ref3}，因此较大的熵 $H(Z_i)$ 表示表示 $Z_i$ 富有更多信息。另一方面，最大化 $H(Z_1)$ 和 $H(Z_2)$ 将避免将所有样本分配到同一簇的平凡解。
+
+为构建 $I(Z_1,Z_2)$，我们首先定义变量 $z$ 与 $z'$ 的联合概率分布 $P(z,z')$。由于编码器的最后一层堆叠了 softmax 函数，$Z_1$ 和 $Z_2$ 的类别概率可以视为~\cite{ref13,ref15,ref34} 中的逆聚类。换句话说，$Z_1$ 和 $Z_2$ 可以理解为在 $D$ 个``类''上的两个离散簇分配变量 $z$ 和 $z'$ 的分布，其中 $D$ 是 $Z_1$ 和 $Z_2$ 的维度。因此，$P(z,z')$ 定义为 $P\in\mathbb{R}^{D\times D}$，即
+\begin{equation}
+\label{eq:c5}
+P=\frac{1}{m}\sum_{t=1}^{m} Z_1^{t}\left(Z_2^{t}\right)^{\top}.
+\end{equation}
+令 $P$ 和 $P'$ 分别表示边缘概率分布 $P(z=d)$ 和 $P(z'=d')$，它们可以通过对联合概率分布矩阵 $P$ 的第 $d$ 行和第 $d'$ 列求和得到。期望 $z$ 和 $z'$ 具有相同的重要性，$P$ 进一步计算为 $(P+P^{\top})/2$。对于离散分布，式~\eqref{eq:c4} 给出如下：
+\begin{equation}
+\label{eq:c6}
+\mathcal{L}_{cl}=-\sum_{d=1}^{D}\sum_{d'=1}^{D} P_{dd'}\ln\frac{P_{dd'}}{P_{d}^{\alpha+1} P_{d'}^{\alpha+1}},
+\end{equation}
+其中 $P_{dd'}$ 是 $P$ 的第 $d$ 行第 $d'$ 列的元素，$\alpha$ 是式~\eqref{eq:c4} 中定义的熵的平衡参数。从式~\eqref{eq:c4} 到式~\eqref{eq:c6} 的细节见补充材料。
+
+\textbf{跨视图对偶预测（Cross-view Dual Prediction）：}为了推断缺失视图，我们提出如图~\ref{fig:fig2} 所示的对偶预测机制。具体而言，在由神经网络参数化的潜在空间中，特定于视图的表示将通过最小化熵 $H(Z_i\mid Z_j)$ 来由另一个视图预测，其中 $i=1,j=2$ 或 $i=2,j=1$。这种对偶预测机制具有理论解释，如图~\ref{fig:fig1} 所述。简而言之，当且仅当条件熵 $H(Z_i\mid Z_j)=-\mathbb{E}_{P(Z_i,Z_j)}[\log P(Z_i\mid Z_j)]=0$ 时，$Z_i$ 完全由 $Z_j$ 决定。为解决这一目标，引入一种常见的近似方法是引入变分分布 $Q(Z_i\mid Z_j)$ 并最大化 $\mathbb{E}_{P(Z_i,Z_j)}[\log Q(Z_i\mid Z_j)]$，它是 $\mathbb{E}_{P(Z_i,Z_j)}[\log P(Z_i\mid Z_j)]$ 的下界，即
+\begin{equation}
+\label{eq:c7}
+\begin{aligned}
+\mathbb{E}_{P(Z_i,Z_j)}\left[\log P(Z_i\mid Z_j)\right]=&\ \mathbb{E}_{P(Z_i,Z_j)}\left[\log Q(Z_i\mid Z_j)\right]\\
+&+D_{\mathrm{KL}}\left(P(Z_i\mid Z_j)\,\|\,Q(Z_i\mid Z_j)\right).
+\end{aligned}
+\end{equation}
+这样的变分分布 $Q$ 可以是任意类型，如高斯分布~\cite{ref7}和拉普拉斯分布~\cite{ref55}。在实践中，我们简单地将分布 $Q$ 假设为高斯分布 $\mathcal{N}(Z_i\mid G^{(j)}(Z_j),\sigma I)$，其中 $G^{(j)}(\cdot)$ 可以是一个将 $Z_j$ 映射到 $Z_i$ 的参数化模型，$\sigma I$ 是方差矩阵。通过忽略由高斯分布导出的常数，最大化 $\mathbb{E}_{P(Z_i,Z_j)}[\log Q(Z_i\mid Z_j)]$ 等价于
+\begin{equation}
+\label{eq:c8}
+\min\ \mathbb{E}_{P(Z_i,Z_j)}\left\|Z_i-G^{(j)}(Z_j)\right\|_{2}^{2}.
+\end{equation}
+对于给定的双视图数据集，我们进一步有
+\begin{equation}
+\label{eq:c9}
+\mathcal{L}_{pre}=\left\|G^{(1)}(Z_1)-Z_2\right\|_{2}^{2}+\left\|G^{(2)}(Z_2)-Z_1\right\|_{2}^{2}.
+\end{equation}
+需要注意的是，在没有视图内重构损失的情况下，该目标容易得到平凡解，即 $Z_1$ 和 $Z_2$ 等价于同一个常数。模型收敛后，可以通过上述对偶映射从 $\bar{Z}^{j}$ 轻松预测缺失表示 $\bar{Z}^{i}$，即
+\begin{equation}
+\label{eq:c10}
+\bar{Z}^{i}=G^{(j)}\left(\bar{Z}^{j}\right)=G^{(j)}\left(f^{(j)}(\bar{X}^{j})\right),
+\end{equation}
+其中 $\bar{Z}^{j}$ 表示 $\bar{X}^{j}$ 的表示。
+
+\subsection{实现细节}
+\label{sec:impl}
+
+如图~\ref{fig:fig2} 所示，COMPLETER 由两个训练模块组成，即两个特定于视图的自编码器和两个跨视图预测网络。对于这两个模块，我们简单地采用全连接网络，其中每层之后接一个批归一化层和一个 ReLU 层。在编码器和预测模块的最后一层使用 softmax 激活函数。在补充材料中，给出了我们模型的所有细节。
+
+在训练阶段，我们使用完整数据 $\bar{X}_{1,2}$ 以端到端的方式训练 COMPLETER。具体而言，在最初的 100 个 epoch 中，我们用 $\mathcal{L}_{cl}$ 和 $\mathcal{L}_{rec}$ 训练自编码器，以稳定对偶预测的训练。然后，我们用 $\mathcal{L}$ 训练整个网络 400 个 epoch。网络收敛后，我们将整个数据集输入网络，以获得所有视图（包括缺失视图）的表示。之后，通过简单地将所有特定于视图的表示拼接在一起获得公共表示，并将其输入 k-means 以获得聚类结果，这与传统做法一致~\cite{ref1,ref10,ref22,ref25,ref26,ref32,ref39,ref42,ref43,ref48,ref49,ref53}。
+
+\section{实验}
+\label{sec:exp}
+
+在本节中，我们在四个广泛使用的多视图数据集上评估所提出的 COMPLETER 方法，并与十种多视图聚类方法进行比较。
+
+\subsection{实验设置}
+\label{sec:setup}
+
+我们的实验使用了四个广泛使用的数据集。简而言之，Caltech101-20~\cite{ref24} 包含 2,386 幅图像，涉及 20 个主题，具有 HOG 和 GIST 特征视图。Scene-15~\cite{ref6} 由 4,485 幅图像组成，分布在 15 个场景类别中，具有 PHOG 和 GIST 特征。LandUse-21~\cite{ref50} 包含来自 21 个类别的 2100 幅卫星图像，具有 PHOG 和 LBP 特征。Noisy MNIST~\cite{ref42} 使用原始的 70k MNIST 图像作为视图 1，并随机选择类内图像并添加白色高斯噪声作为视图 2。由于大多数基线方法无法处理如此大的数据集，我们只能使用 Noisy MNIST 的一个子集，该子集由 10k 验证图像和 10k 测试图像组成。
+
+为评估处理不完整多视图数据的性能，我们随机选择一些实例，通过随机移除一个视图使其成为不完整数据。缺失率 $\eta$ 定义为 $\eta=(n-m)/n$，其中 $m$ 是完整样本的数量，$n$ 是整个数据集的数量。为进行综合分析，我们使用了三个广泛使用的聚类指标，包括归一化互信息（Normalized Mutual Information, NMI）、准确率（Accuracy, ACC）和调整兰德指数（Adjusted Rand Index, ARI）。这些指标的值越高，表示聚类性能越好。
+
+我们在 PyTorch 1.2~\cite{ref31} 中实现了 COMPLETER，并在标准的 Ubuntu-18.04 操作系统上使用 NVIDIA 2080Ti GPU 进行所有评估。我们使用 Adam 优化器~\cite{ref18} 的默认参数训练模型，并将初始学习率设为 0.0001。批量大小设为 256，所有数据集的最大训练 epoch 固定为 500。熵参数 $\alpha$ 固定为 9，所有数据集的权衡超参数 $\lambda_1$ 和 $\lambda_2$ 固定为 0.1。在我们的实现环境中，COMPLETER 在 Caltech101-20 上训练一个模型约需 60 秒，在 Scene-15 上约需 80 秒，在 LandUse-15 上约需 50 秒，在 Noisy MNIST 上约需 500 秒。
+
+\subsection{与最新方法的比较}
+\label{sec:sota}
+
+我们将 COMPLETER 与十种多视图聚类方法进行比较，包括深度典型相关分析（Deep Canonically Correlated Analysis, DCCA）~\cite{ref1}、深度典型相关自编码器（Deep Canonically Correlated Autoencoders, DCCAE）~\cite{ref42}、二值多视图聚类（Binary Multi-view Clustering, BMVC）~\cite{ref52}、自编码器中的自编码器网络（Autoencoder in Autoencoder Networks, AE2-Nets）~\cite{ref51}、部分多视图聚类（Partial Multi-View Clustering, PVC）~\cite{ref22}、高效有效正则化不完整多视图聚类（Efficient and Effective Regularized Incomplete Multi-view Clustering, EERIMVC）~\cite{ref26}、双重对齐不完整多视图聚类（Doubly Aligned Incomplete Multi-view Clustering, DAIMC）~\cite{ref10}、不完整多模态视觉数据分组（Incomplete Multi-Modal Visual Data Grouping, IMG）~\cite{ref53}、统一嵌入对齐框架（Unified Embedding Alignment Framework, UEAF）~\cite{ref43}以及面向不完整多视图数据的谱扰动方法（Perturbation-oriented Incomplete Multi-view Clustering, PIC）~\cite{ref39}。前四种方法只能处理完整多视图数据，因此我们用同一视图的均值来填充缺失数据。为公平比较，所有方法均使用推荐的网络结构和参数。简而言之，对于基于 CCA 的方法（即 DCCA 和 DCCAE），我们将隐藏表示维度固定为 10；对于 BMVC，将二值码长度固定为 128；对于 EERIMVC，利用``高斯核''构建核矩阵，并从 $2^{-15}$ 到 $2^{15}$ 以 $2^3$ 为间隔搜索最优 $\lambda$。
+
+我们在两种设置下测试所有方法，即缺失率 $\eta=0.5$（记为 Incomplete）和 $\eta=0$（记为 Complete）。平均聚类结果通过每种方法进行五次随机初始化和数据集划分重复获得。
+
+如表~\ref{tab:t1} 所示，COMPLETER 在所有四个数据集上都以显著的性能优势超越了这些最先进的基线方法。在 Incomplete 设置下，就 NMI 而言，COMPLETER 在 Caltech101-20 上超越最佳基线 3.07\%，在 Scene-15 上超越 4.37\%，在 Noisy MNIST 上超越 14.68\%。此外，在 ARI 方面，COMPLETER 在 Caltech101-20 和 Noisy MNIST 上相比最佳基线取得了超过 50\% 的性能提升。在 Complete 设置下，COMPLETER 也显著优于几乎所有基线方法。这一令人鼓舞的性能证明了由于我们统一的对比学习与对偶预测理论框架，COMPLETER 具有良好的表示能力。
+
+\begin{table*}[!htbp]
+\centering
+\caption{四个具有挑战性数据集上的聚类性能比较。``$-$'' 表示由于内存不足而不可用的结果。第 1/2 佳结果以红色/蓝色标出。}
+\label{tab:t1}
+\small
+\begin{tabular}{lcccccccccccc}
+\toprule
+\multirow{2}{*}{方法} & \multicolumn{3}{c}{Caltech101-20} & \multicolumn{3}{c}{LandUse-21} & \multicolumn{3}{c}{Scene-15} & \multicolumn{3}{c}{Noisy MNIST} \\
+\cmidrule(lr){2-4}\cmidrule(lr){5-7}\cmidrule(lr){8-10}\cmidrule(lr){11-13}
+ & ACC & NMI & ARI & ACC & NMI & ARI & ACC & NMI & ARI & ACC & NMI & ARI \\
+\midrule
+\multicolumn{13}{l}{\textbf{Incomplete}}\\
+AE2Nets~\cite{ref51} & 33.61 & 49.20 & 24.99 & 19.22 & 23.03 & 5.75 & 27.88 & 31.35 & 13.93 & 38.67 & 33.79 & 19.99 \\
+IMG~\cite{ref53} & 42.29 & 58.26 & 33.69 & 15.52 & 22.54 & 3.73 & 23.96 & 25.70 & 9.21 & $-$ & $-$ & $-$ \\
+UEAF~\cite{ref43} & 47.35 & 56.71 & 37.08 & 16.38 & 18.42 & 3.80 & 28.20 & 27.01 & 8.70 & 34.56 & 33.13 & 24.04 \\
+DAIMC~\cite{ref10} & 44.63 & 59.53 & 32.70 & 19.30 & 19.45 & 5.80 & 23.60 & 21.88 & 9.44 & 34.44 & 27.15 & 16.42 \\
+EERIMVC~\cite{ref26} & 40.66 & 51.38 & 27.91 & 22.14 & 25.18 & 9.10 & 33.10 & 32.11 & 15.91 & 54.97 & 44.91 & 35.94 \\
+DCCAE~\cite{ref42} & 40.01 & 52.88 & 30.00 & 14.94 & 20.94 & 3.67 & 31.75 & 34.42 & 15.80 & 61.79 & 59.49 & 33.49 \\
+PVC~\cite{ref22} & 41.42 & 56.53 & 31.00 & 21.33 & 23.14 & 8.10 & 25.61 & 25.31 & 11.25 & 35.97 & 27.74 & 16.99 \\
+BMVC~\cite{ref52} & 32.13 & 40.58 & 12.20 & 18.76 & 18.73 & 3.70 & 30.91 & 30.23 & 10.93 & 24.36 & 15.11 & 6.50 \\
+DCCA~\cite{ref1} & 38.59 & 52.51 & 29.81 & 14.08 & 20.02 & 3.38 & 31.83 & 33.19 & 14.93 & 61.82 & 60.55 & 37.71 \\
+PIC~\cite{ref39} & 57.53 & 64.32 & 45.22 & 23.60 & 26.52 & 9.45 & 38.70 & 37.98 & 21.16 & $-$ & $-$ & $-$ \\
+\textbf{COMPLETER} & 68.44 & 67.39 & 75.44 & 22.16 & 27.00 & 10.39 & 39.50 & 42.35 & 23.51 & 80.01 & 75.23 & 70.66 \\
+\midrule
+\multicolumn{13}{l}{\textbf{Complete}}\\
+AE2Nets~\cite{ref51} & 49.10 & 65.38 & 35.66 & 24.79 & 30.36 & 10.35 & 36.10 & 40.39 & 22.08 & 56.98 & 46.83 & 36.98 \\
+IMG~\cite{ref53} & 44.51 & 61.35 & 35.74 & 16.40 & 27.11 & 5.10 & 24.20 & 25.64 & 9.57 & $-$ & $-$ & $-$ \\
+UEAF~\cite{ref43} & 47.40 & 57.90 & 38.98 & 23.00 & 27.05 & 8.79 & 34.37 & 36.69 & 18.52 & 67.33 & 65.37 & 55.81 \\
+DAIMC~\cite{ref10} & 45.48 & 61.79 & 32.40 & 24.35 & 29.35 & 10.26 & 32.09 & 33.55 & 17.42 & 39.18 & 35.69 & 23.65 \\
+EERIMVC~\cite{ref26} & 43.28 & 55.04 & 30.42 & 24.92 & 29.57 & 12.24 & 39.60 & 38.99 & 22.06 & 65.47 & 57.69 & 49.54 \\
+DCCAE~\cite{ref42} & 44.05 & 59.12 & 34.56 & 15.62 & 24.41 & 4.42 & 36.44 & 39.78 & 21.47 & 81.60 & 84.69 & 70.87 \\
+PVC~\cite{ref22} & 44.91 & 62.13 & 35.77 & 25.22 & 30.45 & 11.72 & 30.83 & 31.05 & 14.98 & 41.94 & 33.90 & 22.93 \\
+BMVC~\cite{ref52} & 42.55 & 63.63 & 32.33 & 25.34 & 28.56 & 11.39 & 40.50 & 41.20 & 24.11 & 81.27 & 76.12 & 71.55 \\
+DCCA~\cite{ref1} & 41.89 & 59.14 & 33.39 & 15.51 & 23.15 & 4.43 & 36.18 & 38.92 & 20.87 & 85.53 & 89.44 & 81.87 \\
+PIC~\cite{ref39} & 62.27 & 67.93 & 51.56 & 24.86 & 29.74 & 10.48 & 38.72 & 40.46 & 22.12 & $-$ & $-$ & $-$ \\
+\textbf{COMPLETER} & 70.18 & 68.06 & 77.88 & 25.63 & 31.73 & 13.05 & 41.07 & 44.68 & 24.78 & 89.08 & 88.86 & 85.47 \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\subsection{不同缺失率下的性能}
+\label{sec:missing}
+
+为进一步研究我们方法的有效性，我们在 Caltech101-20 上将缺失率 $\eta$ 从 0 变化到 0.9，间隔为 0.1 进行实验。当缺失率为 0.9 时，整个训练数据的大小小于一个数据批次，因此我们将批量大小减小到 128。从图~\ref{fig:fig3} 的结果中可以看出：i）在所有缺失率设置下，COMPLETER 都显著优于所有测试的基线方法；ii）随着缺失率的增加，所比较方法的性能退化远大于我们的方法。例如，COMPLETER 和 PIC 在 $\eta=0$ 时分别取得 0.6806 和 0.6793 的 NMI，而随着缺失率的增加，COMPLETER 明显优于 PIC。
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.85\linewidth]{fig3.png}
+\caption{Caltech101-20 上不同缺失率 $\eta$ 下的性能比较。}
+\label{fig:fig3}
+\end{figure}
+
+\subsection{参数分析与消融研究}
+\label{sec:ablation}
+
+在本节中，我们从两个角度分析 Caltech101-20 数据集上的 COMPLETER，即参数敏感性分析和消融研究。在评估中，缺失率 $\eta$ 固定为 0.5。
+
+我们的方法包含三个用户指定的参数，即熵参数 $\alpha$、预测权衡参数 $\lambda_1$ 和重构权衡参数 $\lambda_2$。在以下研究中，我们首先通过将 $\lambda_1$ 和 $\lambda_2$ 固定为 0.1 并改变 $\alpha$ 的值，研究 $\alpha$、表示的信息熵 $H(Z_i)$ 与聚类性能之间的关系。如图~\ref{fig:fig5} 所示，信息熵随 $\alpha$ 同步增长。具体而言，随着信息熵的增加（从左到右），聚类性能（ACC、NMI 和 ARI）先提升后下降。原因可能有以下几方面。一方面，增加的熵（表示中包含的信息）会增大互信息，从而提升聚类性能；另一方面，随着 $\alpha$ 的增加，过度信息化的表示会抑制式~\eqref{eq:c4} 中的互信息项，从而降低一致性。
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.65\linewidth]{fig5.png}
+\caption{Caltech101-20 上随着熵 $\alpha$ 增加时 COMPLETER 的聚类结果。$x$ 轴表示 $\alpha$，左右 $y$ 轴分别表示聚类性能和信息熵。}
+\label{fig:fig5}
+\end{figure}
+
+为评估 $\lambda_1$ 和 $\lambda_2$ 的影响，我们在 $\{0.01,0.1,1,10,100\}$ 范围内改变它们的值。如图~\ref{fig:fig4} 所示，我们的方法对 $\lambda_1$ 的选择具有鲁棒性。此外，一个好的 $\lambda_2$ 选择将显著提升 COMPLETER 的性能。
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.85\linewidth]{fig4.png}
+\caption{Caltech101-20 上的参数分析。}
+\label{fig:fig4}
+\end{figure}
+
+为进一步验证 COMPLETER 中每个模块的重要性，我们进行了如下消融研究。详细而言，设计了以下七个实验来隔离对比损失 $\mathcal{L}_{cl}$、重构损失 $\mathcal{L}_{rec}$ 和对偶预测损失 $\mathcal{L}_{pre}$ 的作用。如表~\ref{tab:t2} 所示，所有损失项在 COMPLETER 中都发挥着不可或缺的作用。需要指出的是，单独优化对偶预测损失 $\mathcal{L}_{pre}$ 可能导致平凡解。为解决此问题，我们在每个全连接层中添加一个批归一化层，并报告相应的结果。
+
+\begin{table}[!htbp]
+\centering
+\caption{Caltech101-20 上的消融研究。表中 ``$\checkmark$'' 表示 COMPLETER 带有该组件。}
+\label{tab:t2}
+\begin{tabular}{ccc|ccc}
+\toprule
+$\mathcal{L}_{pre}$ & $\mathcal{L}_{cl}$ & $\mathcal{L}_{rec}$ & ACC & NMI & ARI \\
+\midrule
+$\checkmark$ & & & 33.65 & 31.60 & 16.43 \\
+& $\checkmark$ & & 38.61 & 37.65 & 26.50 \\
+& & $\checkmark$ & 46.69 & 58.03 & 41.86 \\
+$\checkmark$ & $\checkmark$ & & 55.75 & 59.35 & 58.88 \\
+$\checkmark$ & & $\checkmark$ & 54.70 & 52.63 & 43.49 \\
+& $\checkmark$ & $\checkmark$ & 64.59 & 62.11 & 71.07 \\
+$\checkmark$ & $\checkmark$ & $\checkmark$ & 68.44 & 67.39 & 75.44 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{理论结果的可视化验证}
+\label{sec:vis}
+
+在本节中，我们进行实验以验证图~\ref{fig:fig1} 中给出的理论结果。实验在 Noisy MNIST 数据集上进行，通过可视化恢复的视图和公共表示。在实验中，缺失率 $\eta$ 固定为 0.5。
+
+与大多数现有不完整多视图方法不同，COMPLETER 能够显式推断缺失视图的表示。因此，相应的原始空间中的重构可以通过解码器获得。为展示 COMPLETER 的可恢复性，图~\ref{fig:fig6} 直观展示了一些恢复样本。从结果中，我们可以得到以下观察。在前三行中，恢复的图像（第 3 行）与完整图像（第 1 行）非常相似，同时具有与缺失视图（第 2 行）一样的干净背景。在底部三行中，即使 COMPLETER 从具有干净而非噪声背景的图像中恢复缺失图像，也可以得到类似的观察。简而言之，COMPLETER 能够恢复重要信息，同时丢弃此例中诸如噪声之类的模糊特征。
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.65\linewidth]{fig6.png}
+\caption{Noisy MNIST 上的数据恢复。第 1 行和第 4 行是完整视图，第 2 行和第 5 行是缺失视图，第 3 行和第 6 行是从完整视图恢复的结果。}
+\label{fig:fig6}
+\end{figure}
+
+需要指出的是，此例中的语义信息和噪声背景分别可以视为两个视图的一致性和不一致性。因此，上述观察的原因有两方面。一方面，由于互信息最大化，恢复的视图将包含两个可用视图的共享信息（即语义信息而非噪声）；另一方面，为数据恢复而设计的最小化条件熵可以微妙地丢弃跨视图的不一致信息。因此，缺失视图中的噪声在恢复过程中被抑制。这验证了我们的理论的有效性。
+
+除上述可视化之外，我们还展示了所学习公共表示的 t-SNE~\cite{ref27} 可视化。如图~\ref{fig:fig7} 所示，随着 epoch 的增加，所学习的表示变得更加紧凑和具有判别性。
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.85\linewidth]{fig7.png}
+\caption{随着训练迭代次数增加，在 Noisy MNIST 数据集上的 t-SNE 可视化。(a) 20 epoch (NMI=0.567)，(b) 50 epoch (NMI=0.651)，(c) 100 epoch (NMI=0.707)，(d) 200 epoch (NMI=0.759)。}
+\label{fig:fig7}
+\end{figure}
+
+\subsection{收敛性分析}
+\label{sec:conv}
+
+在本节中，我们通过报告损失值及相应的聚类性能随 epoch 的变化来分析 COMPLETER 的收敛性。如图~\ref{fig:fig8} 所示，可以观察到损失在前 200 个 epoch 中显著下降，同时 ACC、NMI 和 ARI 持续上升。
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.65\linewidth]{fig8.png}
+\caption{Caltech101-20 上随着 epoch 增加 COMPLETER 的聚类性能。$x$ 轴表示训练 epoch，左右 $y$ 轴分别表示聚类性能和相应的损失值。}
+\label{fig:fig8}
+\end{figure}
+
+\section{结论}
+\label{sec:concl}
+
+为了从给定多视图数据中学习公共表示（其中某些视图可能缺失），本文提出了 COMPLETER，它接受了来自信息论的严格数学动机与解释。简而言之，我们将一致性学习和视图补全视为同一枚硬币的两面，而非两个独立的问题。这样一个统一的框架将为社区理解一致性学习和数据恢复提供新的见解。未来，我们计划进一步探索我们的理论框架在其他多视图学习任务（例如目标重识别 ReId）中的潜力。此外，将其扩展以处理图像翻译任务也很有前景。
+
+\section*{致谢}
+本工作部分得到国家重点研发计划（Grant 2020AAA0104500）、中央高校基本科研业务费（Grant YJ201949）、国家自然科学基金（Grant U19A2081, 61625204, 61836006, U19A2078）、四川大学锦江明天基金以及北京市科学技术委员会北京市新星计划（Z201100006820068）的资助。
+
+\begin{thebibliography}{99}
+\bibitem{ref1} Galen Andrew, Raman Arora, Jeff Bilmes, and Karen Livescu. Deep canonical correlation analysis. In ICML, pages 1247--1255, 2013.
+\bibitem{ref2} Ting Chen, Simon Kornblith, Mohammad Norouzi, and Geoffrey Hinton. A simple framework for contrastive learning of visual representations. arXiv:2002.05709, 2020.
+\bibitem{ref3} Thomas M. Cover and Joy A. Thomas. Elements of information theory. 2006.
+\bibitem{ref4} Cheng Deng, Zhaojia Chen, Xianglong Liu, Xinbo Gao, and Dacheng Tao. Triplet-based deep hashing network for cross-modal retrieval. IEEE Transactions on Image Processing, 27(8):3893--3903, 2018.
+\bibitem{ref5} Cheng Deng, Zongting Lv, Wei Liu, Junzhou Huang, Dacheng Tao, and Xinbo Gao. Multi-view matrix decomposition: a new scheme for exploring discriminative information. In IJCAI, 2015.
+\bibitem{ref6} Li Fei-Fei and Pietro Perona. A bayesian hierarchical model for learning natural scene categories. In CVPR, pages 524--531, 2005.
+\bibitem{ref7} Ian Goodfellow, Jean Pouget-Abadie, Mehdi Mirza, Bing Xu, David Warde-Farley, Sherjil Ozair, Aaron Courville, and Yoshua Bengio. Generative adversarial nets. In NeurIPS, pages 2672--2680, 2014.
+\bibitem{ref8} Raia Hadsell, Sumit Chopra, and Yann LeCun. Dimensionality reduction by learning an invariant mapping. In CVPR, pages 1735--1742, 2006.
+\bibitem{ref9} Kaiming He, Haoqi Fan, Yuxin Wu, Saining Xie, and Ross Girshick. Momentum contrast for unsupervised visual representation learning. In CVPR, pages 9729--9738, 2020.
+\bibitem{ref10} Menglei Hu and Songcan Chen. Doubly aligned incomplete multi-view clustering. In IJCAI, pages 2262--2268, 2018.
+\bibitem{ref11} Peng Hu, Dezhong Peng, Yongsheng Sang, and Yong Xi-ang. Multi-view linear discriminant analysis network. IEEE Transactions on Image Processing, 28(11):5352--5365, 2019.
+\bibitem{ref12} Peng Hu, Xi Peng, Hongyuan Zhu, Jie Lin, Liangli Zhen, and Dezhong Peng. Joint versus independent multiview hashing for cross-view retrieval. IEEE Transactions on Cybernetics, 2020.
+\bibitem{ref13} Jiabo Huang, Shaogang Gong, and Xiatian Zhu. Deep semantic clustering by partition confidence maximisation. In CVPR, pages 8849--8858, 2020.
+\bibitem{ref14} Zhenyu Huang, Peng Hu, Joey Tianyi Zhou, Jiancheng Lv, and Xi Peng. Partially view-aligned clustering. In NeurIPS, 2020.
+\bibitem{ref15} Xu Ji, Jo\~ao F Henriques, and Andrea Vedaldi. Invariant information clustering for unsupervised image classification and segmentation. In ICCV, pages 9865--9874, 2019.
+\bibitem{ref16} Yangbangyan Jiang, Qianqian Xu, Zhiyong Yang, Xiaochun Cao, and Qingming Huang. Dm2c: Deep mixed-modal clustering. In NeurIPS, pages 5888--5892, 2019.
+\bibitem{ref17} Zhao Kang, Xinjia Zhao, Chong Peng, Hongyuan Zhu, Joey Tianyi Zhou, Xi Peng, Wenyu Chen, and Zenglin Xu. Partition level multiview subspace clustering. Neural Networks, 122:279--288, 2020.
+\bibitem{ref18} Diederik P Kingma and Jimmy Ba. Adam: A method for stochastic optimization. arXiv:1412.6980, 2014.
+\bibitem{ref19} Bo Li, Risheng Liu, Junjie Cao, Jie Zhang, Yu-Kun Lai, and Xiuping Liu. Online low-rank representation learning for joint multi-subspace recovery and clustering. IEEE Transactions on Image Processing, 27(1):335--348, 2017.
+\bibitem{ref20} Ruihuang Li, Changqing Zhang, Huazhu Fu, Xi Peng, Tianyi Zhou, and Qinghua Hu. Reciprocal multi-layer subspace learning for multi-view clustering. In ICCV, pages 8172--8180, 2019.
+\bibitem{ref21} Sheng Li, Ming Shao, and Yun Fu. Cross-view projective dictionary learning for person re-identification. In IJCAI, pages 2155--2161, 2015.
+\bibitem{ref22} Shao-Yuan Li, Yuan Jiang, and Zhi-Hua Zhou. Partial multi-view clustering. In AAAI, pages 1968--1974, 2014.
+\bibitem{ref23} Yunfan Li, Peng Hu, Zitao Liu, Dezhong Peng, Joey Tianyi Zhou, and Xi Peng. Contrastive clustering. In AAAI, 2021.
+\bibitem{ref24} Yeqing Li, Feiping Nie, Heng Huang, and Junzhou Huang. Large-scale multi-view spectral clustering via bipartite graph. In AAAI, pages 2750--2756, 2015.
+\bibitem{ref25} Weiwei Liu, Xiaobo Shen, and Ivor Tsang. Sparse embedded k-means clustering. In NeurIPS, pages 3319--3327, 2017.
+\bibitem{ref26} Xinwang Liu, Miaomiao Li, Chang Tang, Jingyuan Xia, Jian Xiong, Li Liu, Marius Kloft, and En Zhu. Efficient and effective regularized incomplete multi-view clustering. IEEE Transactions on Pattern Analysis and Machine Intelligence, 2020.
+\bibitem{ref27} Laurens van der Maaten and Geoffrey Hinton. Visualizing data using t-sne. Journal of Machine Learning Research, 9(Nov):2579--2605, 2008.
+\bibitem{ref28} Ishan Misra and Laurens van der Maaten. Self-supervised learning of pretext-invariant representations. In CVPR, pages 6707--6717, 2020.
+\bibitem{ref29} Feiping Nie, Jing Li, Xuelong Li, et al. Self-weighted multi-view clustering with multiple graphs. In IJCAI, pages 2564--2570, 2017.
+\bibitem{ref30} Aaron van den Oord, Yazhe Li, and Oriol Vinyals. Representation learning with contrastive predictive coding. arXiv:1807.03748, 2018.
+\bibitem{ref31} Adam Paszke, Sam Gross, Francisco Massa, Adam Lerer, James Bradbury, Gregory Chanan, Trevor Killeen, Zeming Lin, Natalia Gimelshein, Luca Antiga, et al. Pytorch: An imperative style, high-performance deep learning library. In NeurIPS, pages 8026--8037, 2019.
+\bibitem{ref32} Xi Peng, Jiashi Feng, Shijie Xiao, Wei-Yun Yau, Joey Tianyi Zhou, and Songfan Yang. Structured autoencoders for subspace clustering. IEEE Transactions on Image Processing, 27(10):5076--5086, 2018.
+\bibitem{ref33} Xi Peng, Zhenyu Huang, Jiancheng Lv, Hongyuan Zhu, and Joey Tianyi Zhou. Comic: Multi-view clustering without parameter selection. In ICML, pages 5092--5101, 2019.
+\bibitem{ref34} Xi Peng, Hongyuan Zhu, Jiashi Feng, Chunhua Shen, Haixian Zhang, and Joey Tianyi Zhou. Deep clustering with sample-assignment invariance prior. IEEE Transactions on Neural Networks and Learning Systems, 31(11):4857--4868, 2020.
+\bibitem{ref35} Weixiang Shao, Lifang He, and S Yu Philip. Multiple incomplete views clustering via weighted nonnegative matrix factorization with $\ell_{2,1}$ regularization. In ECML PKDD, pages 318--334, 2015.
+\bibitem{ref36} Karthik Sridharan and Sham M Kakade. An information theoretic framework for multi-view learning. In COLT, pages 403--414, 2008.
+\bibitem{ref37} Yonglong Tian, Dilip Krishnan, and Phillip Isola. Contrastive multiview coding. arXiv:1906.05849, 2019.
+\bibitem{ref38} Yao-Hung Hubert Tsai, Yue Wu, Ruslan Salakhutdinov, and Louis-Philippe Morency. Self-supervised learning from a multi-view perspective. arXiv:2006.05576, 2020.
+\bibitem{ref39} Hao Wang, Linlin Zong, Bing Liu, Yan Yang, and Wei Zhou. Spectral perturbation meets incomplete multi-view data. In IJCAI, pages 3677--3683, 2019.
+\bibitem{ref40} Qi Wang, Mulin Chen, Feiping Nie, and Xuelong Li. Detecting coherent groups in crowd scenes by multiview clustering. IEEE Transactions on Pattern Analysis and Machine Intelligence, 42(1):46--58, 2018.
+\bibitem{ref41} Qianqian Wang, Zhengming Ding, Zhiqiang Tao, Quanxue Gao, and Yun Fu. Partial multi-view clustering via consistent gan. In ICDM, pages 1290--1295, 2018.
+\bibitem{ref42} Weiran Wang, Raman Arora, Karen Livescu, and Jeff Bilmes. On deep multi-view representation learning. In ICML, pages 1083--1092, 2015.
+\bibitem{ref43} Jie Wen, Zheng Zhang, Yong Xu, Bob Zhang, Lunke Fei, and Hong Liu. Unified embedding alignment with missing views inferring for incomplete multi-view clustering. In AAAI, pages 5393--5400, 2019.
+\bibitem{ref44} Jie Wen, Zheng Zhang, Yong Xu, Bob Zhang, Lunke Fei, and Guo-Sen Xie. Cdimc-net: Cognitive deep incomplete multiview clustering network. In IJCAI, pages 3230--3236, 2020.
+\bibitem{ref45} Cai Xu, Ziyu Guan, Wei Zhao, Hongchang Wu, Yunfei Niu, and Beilei Ling. Adversarial incomplete multi-view clustering. In IJCAI, pages 3933--3939, 2019.
+\bibitem{ref46} Chang Xu, Dacheng Tao, and Chao Xu. Multi-view learning with incomplete views. IEEE Transactions on Image Processing, 24(12):5812--5825, 2015.
+\bibitem{ref47} Chang Xu, Dacheng Tao, and Chao Xu. Multi-view self-paced learning for clustering. In IJCAI, pages 3974--3980, 2015.
+\bibitem{ref48} Mouxing Yang, Yunfan Li, Zhenyu Huang, Zitao Liu, Peng Hu, and Xi Peng. Partially view-aligned representation learning with noise-robust contrastive loss. In CVPR, 2021.
+\bibitem{ref49} Yingzhen Yang, Jiashi Feng, Nebojsa Jojic, Jianchao Yang, and Thomas S Huang. $\ell_0$-sparse subspace clustering. In ECCV, pages 731--747, 2016.
+\bibitem{ref50} Yi Yang and Shawn Newsam. Bag-of-visual-words and spatial extensions for land-use classification. In Proceedings of the 18th SIGSPATIAL international conference on advances in geographic information systems, pages 270--279, 2010.
+\bibitem{ref51} Changqing Zhang, Yeqing Liu, and Huazhu Fu. Ae2-nets: Autoencoder in autoencoder networks. In CVPR, pages 2577--2585, 2019.
+\bibitem{ref52} Zheng Zhang, Li Liu, Fumin Shen, Heng Tao Shen, and Ling Shao. Binary multi-view clustering. IEEE Transactions on Pattern Analysis and Machine Intelligence, 41(7):1774--1782, 2019.
+\bibitem{ref53} Handong Zhao, Hongfu Liu, and Yun Fu. Incomplete multi-modal visual data grouping. In IJCAI, pages 2392--2398, 2016.
+\bibitem{ref54} Runwu Zhou and Yi-Dong Shen. End-to-end adversarial-attention network for multi-modal clustering. In CVPR, pages 14619--14628, 2020.
+\bibitem{ref55} Junyan Zhu, Taesung Park, Phillip Isola, and Alexei A Efros. Unpaired image-to-image translation using cycle-consistent adversarial networks. In ICCV, pages 2223--2232, 2017.
+\end{thebibliography}
+
+\end{document}

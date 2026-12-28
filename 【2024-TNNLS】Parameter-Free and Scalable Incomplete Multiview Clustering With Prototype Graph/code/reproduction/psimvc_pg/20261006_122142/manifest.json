@@ -1,0 +1,260 @@
+{
+  "upstream": {
+    "repository": "https://github.com/wangsiwei2010/PSIMVC-PG",
+    "commit": "078b0731c237645da4c2c7a13920ac1e07d40a99",
+    "files": [
+      "missingalgo_qp.m",
+      "findindex.m",
+      "constructA.m",
+      "EProjSimplex_new.m",
+      "NormalizeData.m",
+      "run.m",
+      "README.md"
+    ]
+  },
+  "cases": [
+    {
+      "mask_seed": 0,
+      "permutation_seed": -1,
+      "normalization": "matched_author_l2"
+    },
+    {
+      "mask_seed": 0,
+      "permutation_seed": 0,
+      "normalization": "matched_author_l2"
+    },
+    {
+      "mask_seed": 0,
+      "permutation_seed": 1,
+      "normalization": "matched_author_l2"
+    },
+    {
+      "mask_seed": 0,
+      "permutation_seed": 2,
+      "normalization": "matched_author_l2"
+    },
+    {
+      "mask_seed": 0,
+      "permutation_seed": -1,
+      "normalization": "official_l2"
+    },
+    {
+      "mask_seed": 1,
+      "permutation_seed": -1,
+      "normalization": "matched_author_l2"
+    },
+    {
+      "mask_seed": 1,
+      "permutation_seed": 0,
+      "normalization": "matched_author_l2"
+    },
+    {
+      "mask_seed": 1,
+      "permutation_seed": 1,
+      "normalization": "matched_author_l2"
+    },
+    {
+      "mask_seed": 1,
+      "permutation_seed": 2,
+      "normalization": "matched_author_l2"
+    },
+    {
+      "mask_seed": 1,
+      "permutation_seed": -1,
+      "normalization": "official_l2"
+    },
+    {
+      "mask_seed": 2,
+      "permutation_seed": -1,
+      "normalization": "matched_author_l2"
+    },
+    {
+      "mask_seed": 2,
+      "permutation_seed": 0,
+      "normalization": "matched_author_l2"
+    },
+    {
+      "mask_seed": 2,
+      "permutation_seed": 1,
+      "normalization": "matched_author_l2"
+    },
+    {
+      "mask_seed": 2,
+      "permutation_seed": 2,
+      "normalization": "matched_author_l2"
+    },
+    {
+      "mask_seed": 2,
+      "permutation_seed": -1,
+      "normalization": "official_l2"
+    }
+  ],
+  "data_sha256": "b73b47fc8e729b9ef492364b569f3af950bbc53d522ce588e0970f8cfbf40ea6",
+  "mask_source": "reproduction\\msrc_robust_tucker\\20261006_113905_678598",
+  "mask_hashes": {
+    "0": "49d32352b23d5e020917bbe5f9daf171293eb1beca21eb120c48ca12688b57f2",
+    "1": "4892085f7131f2e5198fb7b6634204fc2f30555e0cbf3e9eac856f793fbe2fcd",
+    "2": "d04e3cf488c738c92279ff3e5476222a47f38f868c8f464843e9663a2f0ca8fb"
+  },
+  "source_sha256": {
+    "third_party\\PSIMVC-PG\\constructA.m": "fdd37f0e91fbfe34b538a1e0ac9514ac47cdd768d2fc7cc2e2505c6857cfe88a",
+    "third_party\\PSIMVC-PG\\EProjSimplex_new.m": "768eac82b208ba7b43b7c702d98448dccf171404ce2fef10f6dcf9ac0beb6d28",
+    "third_party\\PSIMVC-PG\\findindex.m": "777d0728faefdcf8db7b8bf46fb254b92963abb1f816fb8dadeec535958af160",
+    "third_party\\PSIMVC-PG\\missingalgo_qp.m": "1c97c10172c5fffdd9cb5fe0aace835dd654269cad408085813fed7920dfe3e9",
+    "third_party\\PSIMVC-PG\\NormalizeData.m": "ed586c7085d19fa4ffda818d2b5bf5d9814a75cacc8398deba1de7a28075dbe8",
+    "third_party\\PSIMVC-PG\\run.m": "144cc2034ad9f8f81567bdd8c9b333b7279a43045a12378aacc41c535758959d",
+    "scripts\\run_psimvc_pg_fixed.m": "badc580550d7d4646815186d4c521bf00bfc857b722940faf927fae3ca22d082",
+    "scripts\\reproduce_psimvc_pg.py": "d9f7e13f8ff5f65f969bca93609a650c755b52de6a3551c208d840fc011a24a7"
+  },
+  "cluster_seeds": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19
+  ],
+  "kmeans_replicates": 20,
+  "max_kmeans_iter": 1000,
+  "solver": "untouched official MATLAB missingalgo_qp.m",
+  "anchors": 7,
+  "latent_dim": 7,
+  "labels": "synthetic dummy labels passed to solver; true labels used only for evaluation",
+  "baseline_permutation_checks": [
+    {
+      "mask_seed": 0,
+      "permutation_seed": -1,
+      "graph_equivariance_error": 0.0,
+      "metrics": {
+        "ACC": 0.7619047619047619,
+        "NMI": 0.631419107272927,
+        "ARI": 0.5582091269051254
+      }
+    },
+    {
+      "mask_seed": 0,
+      "permutation_seed": 0,
+      "graph_equivariance_error": 0.0,
+      "metrics": {
+        "ACC": 0.7619047619047619,
+        "NMI": 0.631419107272927,
+        "ARI": 0.5582091269051254
+      }
+    },
+    {
+      "mask_seed": 0,
+      "permutation_seed": 1,
+      "graph_equivariance_error": 0.0,
+      "metrics": {
+        "ACC": 0.7619047619047619,
+        "NMI": 0.631419107272927,
+        "ARI": 0.5582091269051254
+      }
+    },
+    {
+      "mask_seed": 0,
+      "permutation_seed": 2,
+      "graph_equivariance_error": 0.0,
+      "metrics": {
+        "ACC": 0.7619047619047619,
+        "NMI": 0.631419107272927,
+        "ARI": 0.5582091269051254
+      }
+    },
+    {
+      "mask_seed": 1,
+      "permutation_seed": -1,
+      "graph_equivariance_error": 0.0,
+      "metrics": {
+        "ACC": 0.719047619047619,
+        "NMI": 0.6109888441350649,
+        "ARI": 0.5415715792926741
+      }
+    },
+    {
+      "mask_seed": 1,
+      "permutation_seed": 0,
+      "graph_equivariance_error": 0.0,
+      "metrics": {
+        "ACC": 0.719047619047619,
+        "NMI": 0.6109888441350649,
+        "ARI": 0.5415715792926741
+      }
+    },
+    {
+      "mask_seed": 1,
+      "permutation_seed": 1,
+      "graph_equivariance_error": 0.0,
+      "metrics": {
+        "ACC": 0.719047619047619,
+        "NMI": 0.6109888441350649,
+        "ARI": 0.5415715792926741
+      }
+    },
+    {
+      "mask_seed": 1,
+      "permutation_seed": 2,
+      "graph_equivariance_error": 0.0,
+      "metrics": {
+        "ACC": 0.719047619047619,
+        "NMI": 0.6109888441350649,
+        "ARI": 0.5415715792926741
+      }
+    },
+    {
+      "mask_seed": 2,
+      "permutation_seed": -1,
+      "graph_equivariance_error": 0.0,
+      "metrics": {
+        "ACC": 0.7857142857142857,
+        "NMI": 0.6355917916995284,
+        "ARI": 0.5834753730754333
+      }
+    },
+    {
+      "mask_seed": 2,
+      "permutation_seed": 0,
+      "graph_equivariance_error": 0.0,
+      "metrics": {
+        "ACC": 0.7857142857142857,
+        "NMI": 0.6356848940083752,
+        "ARI": 0.5836964152063101
+      }
+    },
+    {
+      "mask_seed": 2,
+      "permutation_seed": 1,
+      "graph_equivariance_error": 0.0,
+      "metrics": {
+        "ACC": 0.7857142857142857,
+        "NMI": 0.6355917916995284,
+        "ARI": 0.5834753730754333
+      }
+    },
+    {
+      "mask_seed": 2,
+      "permutation_seed": 2,
+      "graph_equivariance_error": 0.0,
+      "metrics": {
+        "ACC": 0.7857142857142857,
+        "NMI": 0.6355917916995284,
+        "ARI": 0.5834753730754333
+      }
+    }
+  ],
+  "runtime": "MATLAB R2020b, native upstream solver; parallel pool auto-creation disabled"
+}

@@ -1,0 +1,710 @@
+% !TEX program = xelatex
+% 中文翻译：基于自适应图学习与谱旋转的一步式多视图聚类
+% 源文件：One-Step Multiview Clustering via Adaptive Graph Learning and Spectral Rotation
+% Chuan Tang, Minhui Wang, Kun Sun, IEEE TNNLS, Vol.36, No.3, March 2025
+% 译文生成日期：2026-12-13；版本 v1.0（首次完整翻译）；审阅状态：待人工复核
+\documentclass[UTF8,twocolumn]{ctexart}
+\usepackage[a4paper,margin=2.5cm]{geometry}
+\usepackage{amsmath,amssymb,amsfonts,amsthm,mathtools}
+\usepackage{graphicx}
+\usepackage{adjustbox}
+\usepackage{booktabs,array,multirow,tabularx}
+\usepackage{algorithm}
+\usepackage{algorithmicx}
+\usepackage{algpseudocode}
+\usepackage[normalem]{ulem}
+\usepackage{float}
+\usepackage{rotating}
+\usepackage[hidelinks]{hyperref}
+
+\graphicspath{{images/}}
+\setlength\emergencystretch{6em}
+
+\newcommand{\fitmath}[1]{\adjustbox{max width=\linewidth,center}{$\displaystyle #1$}}
+\newcommand{\fitrow}[1]{\fitmath{\begin{aligned}#1\end{aligned}}}
+
+\newtheorem{definition}{定义}
+\newtheorem{theorem}{定理}
+\newtheorem{proposition}{命题}
+\newtheorem{corollary}{推论}
+\newtheorem{lemma}{引理}
+\newtheorem{assumption}{假设}
+\theoremstyle{remark}
+\newtheorem*{remark}{注}
+
+% 论文专用记号
+\newcommand{\Ind}{\mathrm{Ind}}
+\newcommand{\Tr}[1]{\mathrm{Tr}\!\left(#1\right)}
+
+\title{基于自适应图学习与谱旋转的一步式多视图聚类}
+\author{Chuan Tang，Minhui Wang，Kun Sun}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+在基于图的多视图聚类方法中，最终的划分结果通常是通过对一致图进行谱嵌入，再使用某种传统聚类方法（如 k-means）得到的。然而，这种多步骤过程无法将图学习与划分生成紧密统一起来，因而会降低最优性能。本文中，我们提出一种基于自适应图学习与谱旋转的一步式多视图聚类方法（AGLSR）。对每个视图，AGLSR 自适应地学习亲和图以捕获样本间的相似关系；随后设计一种谱嵌入，以利用不同视图共享的潜在特征空间；此外，AGLSR 采用谱旋转策略，直接从学习到的谱嵌入中获得离散的聚类标签。我们推导了一种有效的更新算法并证明了其收敛性，用于求解该优化问题。在基准数据集上的充分实验清楚地表明了所提方法在六个度量指标上的有效性。AGLSR 的代码已上传至 https://github.com/tangchuan2000/AGLSR。
+\end{abstract}
+
+\noindent\textbf{关键词（Index Terms）：}多视图聚类、多视图学习、谱聚类、谱旋转。
+
+\section{引言}
+\label{sec:intro}
+
+在大数据领域，我们需要处理数量不断增长的数据，这些数据通常具有多样性与异质性\cite{ref1,ref2}。在实践中，样本往往由不同的特征或模态表示。例如，在图像处理中，直方图\cite{ref3}与纹理特征\cite{ref4}可用于表示同一幅图像；在安全认证中，一个人可以通过面部特征\cite{ref5,ref6}、语音、虹膜\cite{ref7}等被识别。这类数据通常被视为多视图数据，其使用多个特征视图来描述某一场景或对象，通常比单视图数据提供更丰富的信息。除这些静态多视图数据外，也有研究处理在开放环境中随时间出现的连续视图数据，而不局限于具有固定类别的预先准备好的数据集\cite{ref8,ref9}。总之，多视图学习近年来受到越来越多的关注\cite{ref10}，它在数据挖掘\cite{ref11,ref12}、模式识别\cite{ref13,ref14,ref15}以及人工智能\cite{ref16,ref17}中发挥着重要作用。
+
+近年来，研究者们提出了许多多视图聚类方法。根据处理和使用多视图数据方式的不同，这些聚类方法可分为以下几类：1）多视图子空间聚类；2）多视图核聚类；3）多视图图聚类。
+
+第一类方法致力于学习各视图共享的低维表示。例如，Brbić 与 Kopriva\cite{ref18}对每个视图构造的亲和矩阵施加低秩与稀疏约束，以学习联合子空间表示。在方法\cite{ref19}中，一致性与多样性在统一框架中被清晰表达，并使用排他性约束增强不同视图特定表示之间的多样性。Huang 等\cite{ref20}使用深度矩阵分解，以分层方式揭示原始数据的层次语义，能够学习不同属性的隐藏表示。Yan 等\cite{ref21}将结构学习与特征学习统一到一个框架中：特征学习寻找投影方向，以通过数据的伪标签获得数据表示；同时，学习到的判别式数据表示能够通过流形正则项影响子空间结构的构造。
+
+第二类算法首先通过某些核函数将数据映射到高维特征空间，然后以线性或非线性方式组合这些核，在特征空间中聚类。多核 k-means（MKKM）\cite{ref22}与局部化多核 k-means（LMKKM）\cite{ref23}是经典的多核聚类算法，也是对 k-means\cite{ref24}的重要扩展。最近，许多基于图的聚类方法通过核技巧\cite{ref25}将线性假设扩展到非线性对应形式。Huang 等\cite{ref26}在核空间中同时进行多视图聚类与相似图学习，此外还能自动为每个视图分配权重而无需任何参数。
+
+第三类基于图的方法由谱理论\cite{ref27,ref28,ref29,ref30}发展而来，它能从良好利用数据结构的样本相似度图中发现数据划分。与使用欧氏距离作为相似度度量的 k-means 不同，基于图的聚类方法将所有数据视为图节点，节点之间可由边连接。当两点相距较远时，它们之间的边权较低；相反，当两点彼此接近时，边权较高。通过切断由所有数据点构成的亲和图\cite{ref31,ref32}，谱聚类的目标是最小化簇间边权并最大化簇内边权。亲和图可通过不同方式构造，例如 $\epsilon$-邻域、k 近邻和全连接\cite{ref33,ref34}。切割过程通常通过对学习到的亲和图执行谱嵌入与离散化来完成。
+
+在多视图聚类中，充分利用不同视图的丰富信息非常重要，基于图的多视图聚类方法亦是如此。为了获得每个视图最合适的权重，Nie 等\cite{ref10}无需额外参数即可自动学习各视图所对应的每个图的最优权重。在\cite{ref35}中，每个视图的权重可自动加权，视图特定图与融合图的学习过程可以相互增强。通过对融合图的拉普拉斯矩阵施加秩约束，可根据连通分量的数目直接获得聚类结果。考虑到不同视图之间的信息互补性，Tang 等\cite{ref36}提出了一种创新的基于扩散模型的跨视图相似度图融合算法：首先根据每个视图生成独立的相似度图矩阵；然后通过挖掘不同视图间的互补性，构建一个视图加权的迭代扩散模型，并迭代更新每个视图的相似度图矩阵。该算法只涉及相似度图的更新与融合，因此计算复杂度较低。
+
+大多数基于图的聚类方法按以下步骤实现：首先构造每个视图的相似度图，然后学习所有视图的一致相似度图，最后在公共相似度图上运行 k-means。这些基于图的多视图聚类方法已被证明在许多情形下有效，但逐步式过程的缺陷也很明显：1）每个阶段分别优化。特别是，多数基于图的方法在优化之前就学习每个视图的图，因此不可避免地会恶化最终聚类结果。2）得到一致图后，还需要在其上运行 k-means 算法，这也可能降低聚类结果的质量。
+
+为解决上述问题，我们提出一种基于自适应图学习与谱旋转的一步式多视图聚类方法（AGLSR），它将图学习、图融合与图划分整合到一个统一框架中。所提 AGLSR 模型的流程图如图~\ref{fig:f2}~所示。谱旋转的示意图如图~\ref{fig:f1}~所示。
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.62\linewidth]{fig1.png}
+\caption{谱旋转示意图。如内圆所示，$\hat{F}$ 通过正交旋转生成全局最优解的整个族；外圆中 $F^{(0)},\ldots,F^{(t)}$ 与 $K^{(0)},\ldots,K^{(t)}$ 随迭代逐步趋近于 $Z^{(t)}$，说明了旋转矩阵 $R$ 的作用。}
+\label{fig:f1}
+\end{figure}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.9\linewidth]{fig2.png}
+\caption{所提 AGLSR 方法概览。AGLSR 模型首先为每个视图学习 SIG 矩阵，然后通过谱嵌入利用这些 SIG 矩阵划分数据，最后，提出一种改进的谱旋转项以直接获得离散的多视图聚类结果。}
+\label{fig:f2}
+\end{figure}
+
+总之，本文的主要贡献包括：
+
+\begin{enumerate}
+\item 我们提出一种通过自适应图学习与谱旋转实现的一步式多视图聚类方法（AGLSR），将图学习、图融合与图划分纳入统一框架。
+\item 与许多以往以两阶段方式工作的多视图聚类技术不同，所提 AGLSR 可以直接从所得模型中获得最终聚类标签。
+\item 我们设计了一种交替迭代算法来求解 AGLSR 模型。在多个数据集上进行的大量实验表明，AGLSR 算法优于现有方法。
+\end{enumerate}
+
+在本文中，粗体大写字母（如 $M$）、粗体小写字母（如 $\mathbf{m}$）和普通斜体字母（如 $m$）分别表示矩阵、向量和标量。$H\in\mathbb{R}^{n\times d}$ 表示一个矩阵，$\mathbf{h}_j$ 和 $H_{ij}$ 分别表示 $H$ 的第 $j$ 列与第 $(i,j)$ 个元素。$\mathrm{Tr}(H)=\sum_{i=1}^{n}H_{ii}$ 表示 $H$ 的迹，$H^T$ 表示 $H$ 的转置，$I$ 为单位矩阵。$\|H\|_F=(\sum_{ij}H_{ij}^2)^{1/2}$ 为 Frobenius 范数。
+
+本文的结构如下：首先在第二节介绍相关工作，然后在第三节介绍所提方法、优化方案、收敛性分析与复杂度；在第四节，通过大量基准数据集实验验证 AGLSR 模型的有效性；最后在第五节给出结论。
+
+\section{预备知识}
+\label{sec:prelim}
+
+本节介绍与所提方法有关的若干数学知识，包括谱聚类与谱旋转。
+
+\subsection{谱聚类}
+给定从 $v$ 个视图收集的数据集，可表示为 $X=[X^1;X^2;X^3;\cdots;X^v]$，其中 $X^v\in\mathbb{R}^{d\times n}$ 表示数据集的第 $v$ 个视图，$d$ 表示第 $v$ 个视图的特征数，$n$ 为样本数。$x_i^v$ 是第 $v$ 个视图的第 $i$ 个样本。$S_{ij}^v\ge 0$ 表示两个数据点 $x_i^v$ 与 $x_j^v$ 之间的相似度。为简洁起见，本段其余部分省略上标 $v$。多视图聚类的基本目标是将这些样本分为若干类。构造相似度图矩阵 $S$ 最常用的方法是使用 k 近邻图，我们通常称该矩阵为相似度诱导图（SIG）矩阵。当 $x_i$ 属于 $x_j$ 的 k 近邻时，两个数据点 $x_i$ 与 $x_j$ 相连。两点之间的权重可通过欧氏距离 $S_{ij}=\|x_i-x_j\|_2^2$ 或高斯核函数 $S_{ij}=\exp(-\|x_i-x_j\|_2^2/2\sigma^2)$ 计算（$\sigma$ 为两个数据点之间邻域的宽度）。
+
+根据文献\cite{ref37,ref38}的研究，稀疏表示对噪声与离群点表现出良好的鲁棒性。我们也使用该方法构造 SIG 矩阵如下：
+\begin{equation}\label{eq:c1}
+\fitmath{\min_{S}\ \sum_{i,j=1}^{n}\|x_i-x_j\|_2^2 S_{ij}+\sum_{i=1}^{n}\|s_i\|_1,\quad \mathrm{s.t.}\ S_{ii}=0,\ S_{ij}\ge 0.}
+\end{equation}
+由式~\eqref{eq:c1}~可知，当 $x_i$ 与 $x_j$ 之间的距离较大时，它们的相似度 $S_{ij}$ 较小。
+
+我们对 $S$ 的元素施加约束 $\mathbf{1}^T s_i=1$ 进行归一化，则式~(1)~中的第二项变为常数，且该归一化等价于一种稀疏约束，因此式~(1)~可写为
+\begin{equation}\label{eq:c2}
+\fitmath{\min_{S}\ \sum_{i,j=1}^{n}\|x_i-x_j\|_2^2 S_{ij}\quad \mathrm{s.t.}\ S_{ii}=0,\ S_{ij}\ge 0,\ \mathbf{1}^T s_i=1.}
+\end{equation}
+显然，问题~(2)~有平凡解，我们为其添加先验，则式~(2)~变为
+\begin{equation}\label{eq:c3}
+\fitmath{\min_{S}\ \sum_{i,j=1}^{n}\|x_i-x_j\|_2^2 S_{ij}+\beta\sum_{i=1}^{n}\|s_i\|_2^2,\quad \mathrm{s.t.}\ S_{ii}=0,\ S_{ij}\ge 0,\ \mathbf{1}^T s_i=1.}
+\end{equation}
+在式~\eqref{eq:c3}~中，第二项为先验正则化项，其中 $\beta$ 为正则化参数。于是可得到亲和矩阵 $A$ 为
+\begin{equation}\label{eq:c4}
+A=\frac{S+S^T}{2}.
+\end{equation}
+度矩阵 $D$ 可由下式导出
+\begin{equation}\label{eq:c5}
+D_{ii}=\sum_{j=1}^{n}A_{ij}.
+\end{equation}
+当得到 $A$ 与 $D$ 后，拉普拉斯矩阵可由 $L=D-A$ 得到。
+
+谱聚类的目的是实现最优的图割方法\cite{ref34}。RatioCut（RCut）\cite{ref31}与 Normalized Cut（NCut）\cite{ref32}是两种最经典的谱聚类算法。对 RCut，可通过求解下式计算嵌入矩阵 $H\in\mathbb{R}^{n\times c}$：
+\begin{equation}\label{eq:c6}
+\min_{H^TH=I_c}\ \Tr{H^TLH}.
+\end{equation}
+对 NCut，我们有类似的问题：
+\begin{equation}\label{eq:c7}
+\min_{H^TDH=I_c}\ \Tr{H^TLH}.
+\end{equation}
+通过定义 $F=D^{-1/2}H$，式~(7)~变为
+\begin{equation}\label{eq:c8}
+\min_{F^TF=I_c}\ \Tr{F^TD^{-1/2}LD^{-1/2}F}.
+\end{equation}
+可以看出，式~\eqref{eq:c6}~与式~\eqref{eq:c8}~非常相似。式~\eqref{eq:c6}~中 $H$ 的最优解与式~\eqref{eq:c8}~中 $F$ 的最优解分别由 $L$ 与 $D^{-1/2}LD^{-1/2}$ 的 $c$ 个最小特征向量组成。最后，可在 $H$ 或 $F$ 上运行 k-means 获得聚类结果。
+
+\subsection{谱旋转}
+通过定义 $L^{*}=D^{-(1/2)}LD^{-(1/2)}$，用 Ncut\cite{ref39}求解谱聚类的目标函数变为
+\begin{equation}\label{eq:c9}
+\min_{Z\in\Ind,\,F=Z(Z^TDZ)^{-1/2}}\ \Tr{F^TL^{*}F},
+\end{equation}
+其中 $Z\in\mathbb{B}^{n\times c}$ 为聚类结果，它是离散指示矩阵（Ind）。若第 $i$ 个数据属于第 $k$ 个簇，则 $Z_{ik}=1$，否则 $Z_{ik}=0$。由于一个数据点必须属于某个簇，指示矩阵 $Z$ 每行之和为 $1$（$Z\mathbf{1}_c=\mathbf{1}_n$）。我们可以用谱旋转从上述问题中求解 $Z$。
+
+假设 $\hat{F}$ 是式~\eqref{eq:c8}~的解，如下式所示：
+\begin{equation}\label{eq:c10}
+\hat{F}=\arg\min_{F^TF=I_c}\ \Tr{F^TL^{*}F}.
+\end{equation}
+谱旋转的示意图如图~\ref{fig:f1}~所示。
+
+对任意满足约束 $R^TR=I_c$ 的旋转矩阵 $R\in\mathbb{R}^{c\times c}$，基于文献\cite{ref39}中的命题 1，问题~(6)~的最优解由集合 $\{\hat{F}R:R^TR=I_c\}$ 构成。借助旋转矩阵 $R$，我们的目标是从 $\hat{F}$ 的整个集合中获得聚类结果 $Z$，可描述如下：
+\begin{equation}\label{eq:c11}
+\min_{Z\in\Ind,\,R^TR=I_c}\ \|Z-\hat{F}R\|_F^2.
+\end{equation}
+然而，由于 $\hat{F}$ 是在 $L^{*}$ 上运行奇异值分解（SVD）算法得到的近似解，最终结果不可避免地偏离 $Z$ 的真实离散解。
+
+为提供最优解，文献\cite{ref40}提出了一种改进的谱旋转，通过求解以下目标函数直接获得离散解 $Z$：
+\begin{equation}\label{eq:c12}
+\fitmath{\min_{Z\in\Ind}\ \|D^{\frac{1}{2}}Z(Z^TDZ)^{-\frac{1}{2}}-\hat{F}R\|_F^2,\quad \mathrm{s.t.}\ Z\mathbf{1}_c=\mathbf{1}_n,\ R^TR=I_c.}
+\end{equation}
+通过定义 $M\triangleq D^{(1/2)}Z(Z^TDZ)^{-(1/2)}$，由于 $D$ 是对角矩阵，有 $D=D^T$ 且 $Z^TDZ=(Z^TDZ)^T$，于是
+\begin{align}\label{eq:c13}
+M^TM&=\left(D^{\frac{1}{2}}Z(Z^TDZ)^{-\frac{1}{2}}\right)^T\left(D^{\frac{1}{2}}Z(Z^TDZ)^{-\frac{1}{2}}\right)\notag\\
+&=(Z^TDZ)^{-\frac{1}{2}}Z^TD^{\frac{1}{2}}D^{\frac{1}{2}}Z(Z^TDZ)^{-\frac{1}{2}}\notag\\
+&=(Z^TDZ)^{-\frac{1}{2}}(Z^TDZ)(Z^TDZ)^{-\frac{1}{2}}\notag\\
+&=I_c.
+\end{align}
+显然 $M$ 满足式~\eqref{eq:c8}~的约束。通过求解式~\eqref{eq:c12}~，可由指示矩阵 $Z$ 获得聚类结果。
+
+\section{所提公式}
+\label{sec:formulation}
+
+本节阐述我们的 AGLSR 模型及其优化算法。
+
+\subsection{AGLSR}
+由于以往多数基于图的聚类方法遵循“逐步式”方式，无法直接生成聚类结果，导致聚类性能次优。为解决上述缺点，我们提出一种一步式多视图聚类方法，将亲和图学习、谱嵌入与谱旋转组合到一个统一框架中，可直接获得最终聚类结果。
+
+式~(9)~是为解决 Ncut 谱聚类而得到的目标函数。考虑不同视图对聚类结果的贡献，为相应视图分配一组非负权重 $\alpha=\{\alpha^v\}_{v=1}^{m}$，于是问题~(8)~变为
+\begin{equation}\label{eq:c14}
+\fitmath{\min_{F,\{\alpha^v\}}\ \Tr{\left(F^T\sum_{v=1}^{m}\frac{1}{\alpha^v}\left(D^{v-\frac{1}{2}}L^vD^{v-\frac{1}{2}}\right)F\right)},\quad \mathrm{s.t.}\ F^TF=I_c,\ \alpha^v\ge 0,\ \sum_{v=1}^{m}\alpha^v=1.}
+\end{equation}
+对每个单独视图，我们自适应地学习亲和图以捕获样本间的相似关系，从而从不同视图获得更多信息。因此，我们将图学习与谱嵌入联合起来如下：
+\begin{equation}\label{eq:c15}
+\fitmath{\begin{aligned}
+\min_{\{S^v\},F,\{\alpha^v\}}&\ \sum_{v=1}^{m}\sum_{i,j=1}^{n}\|x_i^v-x_j^v\|_2^2 S_{ij}^v+\beta\sum_{v=1}^{m}\sum_{i=1}^{n}\|s_i^v\|_2^2\\
+&+2\lambda_1\Tr{\left(F^T\sum_{v=1}^{m}\frac{1}{\alpha^v}\left(D^{v-\frac{1}{2}}L^vD^{v-\frac{1}{2}}\right)F\right)}\\
+\mathrm{s.t.}&\ S_{ii}^v=0,\ S_{ij}^v\ge 0,\ \mathbf{1}^Ts_i^v=1,\ F^TF=I_c,\\
+&\ \alpha^v\ge 0,\ \sum_{v=1}^{m}\alpha^v=1.
+\end{aligned}}
+\end{equation}
+式~\eqref{eq:c15}~的前两项是式~(3)~的多视图表示。此外，为避免在获得指示矩阵 $F$ 后执行额外的聚类过程（如 k-means），我们将上述公式与改进的谱旋转相结合，得到如下目标函数：
+\begin{equation}\label{eq:c16}
+\fitmath{\begin{aligned}
+\min_{\{S^v\},F,R,Z,\{\alpha^v\}}&\ \sum_{v=1}^{m}\sum_{i,j=1}^{n}\|x_i^v-x_j^v\|_2^2 S_{ij}^v+\beta\sum_{v=1}^{m}\sum_{i=1}^{n}\|s_i^v\|_2^2\\
+&+2\lambda_1\Tr{\left(F^T\sum_{v=1}^{m}\frac{1}{\alpha^v}\left(D^{v-\frac{1}{2}}L^vD^{v-\frac{1}{2}}\right)F\right)}\\
+&+\lambda_2\|D^{\frac{1}{2}}Z(Z^TD^vZ)^{-\frac{1}{2}}-FR\|_F^2\\
+\mathrm{s.t.}&\ S_{ii}^v=0,\ S_{ij}^v\ge 0,\ \mathbf{1}^Ts_i^v=1,\ F^TF=I_c,\ Z\in\Ind,\\
+&\ Z\mathbf{1}_c=\mathbf{1}_n,\ R^TR=I_c,\ \alpha^v\ge 0,\ \sum_{v=1}^{m}\alpha^v=1.
+\end{aligned}}
+\end{equation}
+在上述目标函数中，$\beta$ 是用于学习图的正则化参数。在附录中优化 $S$ 的详细过程里可以看到，该参数无需手动设置。$\lambda_1$ 与 $\lambda_2$ 是用于平衡谱嵌入与改进谱旋转之间权重的超参数。
+
+受文献\cite{ref41}启发，对多视图数据，我们将式~(4)~中的亲和图 $A^v$ 重新定义如下：
+\begin{equation}\label{eq:c17}
+A^v=S^v(\Delta^v)^{-1}S^{vT},
+\end{equation}
+其中 $\Delta^v\in\mathbb{R}^{n\times n}$ 为对角矩阵，其第 $(k,k)$ 个元素定义为 $\Delta_{kk}^v=\sum_{i=1}^{n}S_{ik}^v$。于是有
+\begin{equation}\label{eq:c18}
+A_{ij}^v=\sum_{k=1}^{n}\frac{S_{ik}^vS_{kj}^v}{\Delta_{kk}^v}.
+\end{equation}
+
+\subsection{优化过程}
+由式~\eqref{eq:c18}~可导出度矩阵 $D^v$ 为
+\begin{equation}\label{eq:c19}
+D_{ii}^v=\sum_{j=1}^{n}A_{ij}^v=\sum_{j=1}^{n}\sum_{k=1}^{n}\frac{S_{ik}^vS_{kj}^v}{\Delta_{kk}^v}=1.
+\end{equation}
+因此有 $D^v=I_n$。目标函数~\eqref{eq:c16}~可简化为
+\begin{equation}\label{eq:c20}
+\fitmath{\begin{aligned}
+\min_{\{S^v\},F,R,Z,\{\alpha^v\}}&\ \sum_{v=1}^{m}\sum_{i,j=1}^{n}\|x_i^v-x_j^v\|_2^2 S_{ij}^v+\beta\sum_{v=1}^{m}\sum_{i=1}^{n}\|s_i^v\|_2^2\\
+&+2\lambda_1\Tr{\left(F^T\sum_{v=1}^{m}\frac{L^v}{\alpha^v}F\right)}+\lambda_2\|Z(Z^TZ)^{-\frac{1}{2}}-FR\|_F^2\\
+\mathrm{s.t.}&\ S_{ii}^v=0,\ S_{ij}^v\ge 0,\ \mathbf{1}^Ts_i^v=1,\ F^TF=I_c,\ Z\in\Ind,\\
+&\ Z\mathbf{1}_c=\mathbf{1}_n,\ R^TR=I_c,\ \alpha^v\ge 0,\ \sum_{v=1}^{m}\alpha^v=1.
+\end{aligned}}
+\end{equation}
+式~\eqref{eq:c20}~的前两项旨在为每个视图学习 SIG 矩阵，第三项旨在用学习到的图划分数据，最后一项是改进谱旋转，用于直接获得离散的多视图聚类结果。由式~\eqref{eq:c20}~，自适应图学习、一致谱嵌入以及离散聚类标签生成被整合到一个统一框架中。在优化过程中，四个不同部分可以相互促进以达到最优解。此外，一旦该方程被求解，无需 k-means 即可获得最终聚类结果。
+
+我们将目标函数~\eqref{eq:c20}~分成五个子问题来求解该优化问题。
+
+\textbf{1）求解 $S^v$ 的子问题：}假设只需更新 $S^v$ 而固定其他变量，则式~\eqref{eq:c20}~中仅含变量 $S^v$ 的部分如下：
+\begin{equation}\label{eq:c21}
+\fitmath{\begin{aligned}
+\min_{\{S^v\}}&\ \sum_{v=1}^{m}\sum_{i,j=1}^{n}\|x_i^v-x_j^v\|_2^2 S_{ij}^v+\beta\sum_{v=1}^{m}\sum_{i=1}^{n}\|s_i^v\|_2^2\\
+&+2\lambda_1\Tr{\left(F^T\sum_{v=1}^{m}\frac{L^v}{\alpha^v}F\right)}\\
+\mathrm{s.t.}&\ S_{ii}^v=0,\ S_{ij}^v\ge 0,\ \mathbf{1}^Ts_i^v=1.
+\end{aligned}}
+\end{equation}
+在式~\eqref{eq:c21}~中，每个视图的 $S^v$ 解相互独立，因此可以逐个更新 $S^v$。上式变为
+\begin{equation}\label{eq:c22}
+\fitmath{\begin{aligned}
+\min_{S^v}&\ \sum_{i,j=1}^{n}\|x_i^v-x_j^v\|_2^2 S_{ij}^v+\beta\sum_{i=1}^{n}\|s_i^v\|_2^2\\
+&+2\lambda_1\Tr{\left(F^T\sum_{v=1}^{m}\frac{L^v}{\alpha^v}F\right)}\\
+\mathrm{s.t.}&\ S_{ii}^v=0,\ S_{ij}^v\ge 0,\ \mathbf{1}^Ts_i^v=1.
+\end{aligned}}
+\end{equation}
+注意式~\eqref{eq:c22}~中 $S^v$ 在不同 $i$ 之间相互独立，于是有
+\begin{equation}\label{eq:c23}
+\fitmath{\min_{s_i^v}\ \sum_{j=1}^{n}\left(\|x_i^v-x_j^v\|_2^2+\frac{\lambda_1}{\alpha^v}\|f_{i,:}-f_{j,:}\|_2^2\right)S_{ij}^v+\beta s_i^{vT}s_i^v,\quad \mathrm{s.t.}\ S_{ii}^v=0,\ S_{ij}^v\ge 0,\ \mathbf{1}^Ts_i^v=1.}
+\end{equation}
+其中 $f_{i,:}$ 与 $f_{j,:}$ 分别表示 $F$ 的第 $i$ 行与第 $j$ 行，$s_i^v$ 表示 $S^v$ 的一列。根据 SIG 矩阵 $S^v$ 的定义可知 $s_i^v$ 有 $k$ 个非零值。为简洁起见，此处省略 $S^v$ 的优化过程，直接给出最终结果（详细优化步骤见附录）：
+\begin{equation}\label{eq:c24}
+S_{ij}^v=
+\begin{cases}
+\dfrac{P_{i,k+1}^v-P_{i,j}^v}{kP_{i,k+1}^v-\sum_{h=1}^{k}P_{ih}^v}, & j\le k,\\[2mm]
+0, & j>k,
+\end{cases}
+\end{equation}
+其中 $P_{ij}^v=\|x_i^v-x_j^v\|_2^2+(\lambda_1/\alpha^v)\|f_{i,:}-f_{j,:}\|_2^2$。
+
+\textbf{2）求解 $R$ 的子问题：}假设只需优化 $R$ 而固定其他变量，优化问题变为
+\begin{equation}\label{eq:c25}
+\min_{R}\ \|Z(Z^TZ)^{-\frac{1}{2}}-FR\|_F^2,\quad \mathrm{s.t.}\ R^TR=I_c.
+\end{equation}
+令 $G\triangleq (Z^TZ)^{-(1/2)}Z^TF\in\mathbb{R}^{c\times c}$，问题~\eqref{eq:c25}~可简化为
+\begin{equation}\label{eq:c26}
+\max_{R}\ \Tr(RG),\quad \mathrm{s.t.}\ R^TR=I_c.
+\end{equation}
+上述问题~\eqref{eq:c26}~可通过如下定理 1 中的奇异值分解（SVD）算法高效求解。
+
+\begin{theorem}
+假设 $U\Sigma V^T$ 是 $G$ 的 SVD 结果，则式~\eqref{eq:c26}~的闭式解为
+\begin{equation}\label{eq:c27}
+R=VU^T.
+\end{equation}
+\end{theorem}
+
+\textbf{3）求解 $F$ 的子问题：}固定 $Z$、$S^v$、$R$ 与 $\alpha^v$，问题变为
+\begin{equation}\label{eq:c28}
+\fitmath{\min_{F}\ 2\lambda_1\Tr{\left(F^T\sum_{v=1}^{m}\frac{L^v}{\alpha^v}F\right)}+\lambda_2\|Z(Z^TZ)^{-\frac{1}{2}}-FR\|_F^2,\quad \mathrm{s.t.}\ F^TF=I_c.}
+\end{equation}
+根据 $L=D-A$、$D=I_n$、$F^TF=I_c$，式~\eqref{eq:c28}~可简化为
+\begin{equation}\label{eq:c29}
+\max_{R}\ \Tr{\left(F^TGF+2F^TB\right)},\quad \mathrm{s.t.}\ F^TF=I_c,
+\end{equation}
+其中 $G=\sum_{v=1}^{m}(A^v/\alpha^v)$，$B=(\lambda_2/2\lambda_1)Z(Z^TZ)^{-(1/2)}R^T$。式~\eqref{eq:c29}~的拉格朗日函数可写为
+\begin{equation}\label{eq:c30}
+\fitmath{\mathcal{L}(F,\Psi)=\Tr{\left(F^TGF\right)}+\Tr{\left(2F^TB\right)}-\Tr{\left(\Psi\left(F^TF-I_c\right)\right)}},
+\end{equation}
+其中 $\Psi$ 为拉格朗日乘子。由 KKT 条件\cite{ref42}，有
+\begin{equation}\label{eq:c31}
+\frac{\partial\mathcal{L}(F,\Psi)}{\partial F}=2(GF+B-F\Psi)=0.
+\end{equation}
+然而，直接由式~\eqref{eq:c31}~优化 $F$ 较为困难。这里，我们采用广义幂迭代算法（GPI）\cite{ref43}，在算法 1 中对其进行优化。
+
+\begin{algorithm}[!htbp]
+\caption{GPI 算法}
+\label{alg:a1}
+\begin{algorithmic}[1]
+\State \textbf{输入：}矩阵 $G\in\mathbb{R}^{n\times n}$，$B\in\mathbb{R}^{n\times c}$。
+\State \textbf{输出：}矩阵 $F$。
+\State 初始化：收敛条件 $\epsilon=1e-5$，最大迭代次数 $t$。
+\While{未收敛且未达到 $t$ 步}
+\State 更新 $W=2(GF+B)$。
+\State 对 $W$ 作 SVD 分解 $W=U\Sigma V^T$。
+\State 更新 $F=UV^T$。
+\EndWhile
+\State \Return $F$
+\end{algorithmic}
+\end{algorithm}
+
+\textbf{4）求解 $\alpha^v$ 的子问题：}固定 $Z$、$F$、$S^v$、$R$，$\alpha^v$ 可通过求解以下问题得到：
+\begin{equation}\label{eq:c32}
+\fitmath{\min_{\{\alpha^v\}}\ \sum_{v=1}^{m}\Tr{\left(\frac{F^TL^vF}{\alpha^v}\right)},\quad \mathrm{s.t.}\ \alpha^v\ge 0,\ \sum_{v=1}^{m}\alpha^v=1.}
+\end{equation}
+考虑约束 $\sum_{v=1}^{m}\alpha^v=1$ 与 $\alpha^v\ge 0$，有
+\begin{equation}\label{eq:c33}
+\fitmath{\min_{\{\alpha^v\}}\ \sum_{v=1}^{m}\left(\frac{\sqrt{\Tr{\left(F^TL^vF\right)}}}{\alpha^v}\right)^2,\quad \mathrm{s.t.}\ \alpha^v\ge 0,\ \sum_{v=1}^{m}\alpha^v=1.}
+\end{equation}
+根据柯西–施瓦茨不等式，可得到上述问题~\eqref{eq:c33}~的解为
+\begin{equation}\label{eq:c34}
+\alpha^v=\frac{\sqrt{\Tr{\left(F^TL^vF\right)}}}{\sum_{v=1}^{m}\sqrt{\Tr{\left(F^TL^vF\right)}}}.
+\end{equation}
+
+\textbf{证明：}令 $\{a_m\}$、$\{b_m\}$ 为实数序列。根据柯西–施瓦茨不等式，有
+\begin{equation}\label{eq:c35}
+\fitmath{\left(a_1^2+a_2^2+\cdots+a_m^2\right)\left(b_1^2+b_2^2+\cdots+b_m^2\right)\ge \left(a_1b_1+a_2b_2+\cdots+a_mb_m\right)^2.}
+\end{equation}
+等号成立当且仅当 $(a_i/b_i)=(a_j/b_j)=k$，$i,j\in\{1,2,\ldots,m\}$，其中 $k$ 为常数。令 $a_i=(\alpha^i)^{1/2}$、$b_i=((\Tr(F^TL^iF))^{1/2}/(\alpha^i)^{1/2})$，则式~\eqref{eq:c35}~可重写为
+\begin{equation}\label{eq:c36}
+\fitmath{\sum_{i=1}^{m}\alpha^i\sum_{i=1}^{m}\frac{\Tr{\left(F^TL^iF\right)}}{\alpha^i}\ge \left(\sum_{i=1}^{m}\sqrt{\alpha^i}\frac{\sqrt{\Tr{\left(F^TL^iF\right)}}}{\sqrt{\alpha^i}}\right)^2.}
+\end{equation}
+根据 $\sum_{v=i}^{m}\alpha^i=1$，式~\eqref{eq:c36}~变为
+\begin{equation}\label{eq:c37}
+\sum_{i=1}^{m}\frac{\Tr{\left(F^TL^iF\right)}}{\alpha^i}\ge \left(\sum_{i=1}^{m}\sqrt{\Tr{\left(F^TL^iF\right)}}\right)^2.
+\end{equation}
+如同式~\eqref{eq:c35}~，式~\eqref{eq:c37}~中等号成立当且仅当 $(a_i/b_i)=(\alpha^i/(\Tr(F^TL^iF))^{1/2})=k$，于是有 $\alpha^i=k(\Tr(F^TL^iF))^{1/2}$，进而 $\alpha^1+\alpha^2+\cdots+\alpha^m=k\sum_{i=1}^{m}(\Tr(F^TL^iF))^{1/2}=1$。可得 $k=(1/\sum_{i=1}^{m}(\Tr(F^TL^iF))^{1/2})$。最终得到 $\alpha^v$ 的最优解如式~\eqref{eq:c34}~所示。$\blacksquare$
+
+\textbf{5）求解 $Z$ 的子问题：}固定 $F$、$S^v$、$R$、$\alpha^v$ 并定义 $B\triangleq FR$，可如下优化 $Z$：
+\begin{equation}\label{eq:c38}
+\max_{Z\in\Ind}\ \Tr{\left(Z(Z^TZ)^{-\frac{1}{2}}B^T\right)}.
+\end{equation}
+上式可重写为
+\begin{equation}\label{eq:c39}
+\max_{Z\in\Ind}\ \sum_{j=1}^{c}\frac{\sum_{i=1}^{n}Z_{ij}B_{ij}}{\sqrt{\mathbf{z}_j^T\mathbf{z}_j}}=\sum_{j=1}^{c}\theta_j,
+\end{equation}
+其中 $\theta_j=(\sum_{i=1}^{n}Z_{ij}B_{ij}/\sqrt{\mathbf{z}_j^T\mathbf{z}_j})$，$\mathbf{z}_j$ 为 $Z$ 的一列。$\theta_j$ 可描述为 $\mathbf{z}_j$ 对式~\eqref{eq:c38}~中目标函数值的贡献。在保持其他行不变的情况下，可逐行求解 $Z$。为得到 $Z$ 的第 $i$ 行 $\mathbf{z}_{i,:}$，需要计算将 $Z_{i,j^*}=0$ 置为 $Z_{i,j^*}=1$ 时目标函数值的最大增量。因此，$j^*$ 可计算为
+\begin{equation}\label{eq:c40}
+\fitmath{j^*=\arg\max_{j\in[1,c]}\ \frac{\sum_{i=1}^{n}Z_{ij}B_{ij}+(1-Z_{ij})B_{ij}}{\sqrt{\mathbf{z}_j^T\mathbf{z}_j}+(1-Z_{ij})}-\frac{\sum_{i=1}^{n}Z_{ij}B_{ij}-Z_{ij}B_{ij}}{\sqrt{\mathbf{z}_j^T\mathbf{z}_j}-Z_{ij}}.}
+\end{equation}
+令 $\bar{Z}\triangleq \mathrm{Diag}(FF^T)^{(1/2)}F$，由文献\cite{ref39}可将 $Z$ 初始化为
+\begin{equation}\label{eq:c41}
+Z_{ij^*}=
+\begin{cases}
+1, & j^*=\arg\max_{j\in[1,c]}\bar{Z},\\
+0, & \text{其他}.
+\end{cases}
+\end{equation}
+总之，优化问题~\eqref{eq:c20}~的策略如算法 2 所示。
+
+\begin{algorithm}[!htbp]
+\caption{一步式多视图聚类：自适应图学习与谱旋转（AGLSR）}
+\label{alg:a2}
+\begin{algorithmic}[1]
+\State \textbf{输入：}数据矩阵 $X$、近邻数 $k$、参数 $\lambda_1$ 与 $\lambda_2$。
+\State \textbf{输出：}聚类结果 $Z$。
+\State 对每个视图数据矩阵 $\{X^v\}$ 进行归一化。
+\State 初始化：令 $\alpha^v=1/m$；由式~(3)~初始化 $\{S^v\}$（在附录中令 $\lambda_1=0$ 求解）；由式~\eqref{eq:c41}~初始化 $Z$；用 $\sum_{v=1}^{m}L^v/\alpha^v$ 的 $c$ 个特征向量初始化 $F$；初始化最大迭代次数 $t$。
+\While{未收敛且未达到 $t$ 步}
+\State 由式~\eqref{eq:c24}~更新 $\{S^v\}$。
+\State 由式~\eqref{eq:c27}~更新 $R$。
+\State 由算法 1 更新 $F$。
+\State 由式~\eqref{eq:c34}~更新 $\{\alpha^v\}$。
+\State 为更新 $Z$，根据式~\eqref{eq:c40}~为 $Z$ 的每一行 $i$ 计算 $j^*$，然后令 $Z_{ij^*}=1$。
+\EndWhile
+\State \Return $Z$
+\end{algorithmic}
+\end{algorithm}
+
+\subsection{收敛性分析}
+虽然问题~\eqref{eq:c20}~并非关于所有变量的联合凸问题，但由算法 2 可以看出，在每个子问题中固定其他变量时，每个变量的最优解都能获得。这可以保证目标函数~\eqref{eq:c20}~在整个迭代过程中收敛。此外，下一节将从经验上验证算法 2 的收敛行为。
+
+\subsection{计算复杂度}
+在算法 2 中，有五个子问题用于更新 $\{S^v\}$、$R$、$F$、$\{\alpha^v\}$ 与 $Z$。其时间复杂度分析如下：
+
+\begin{enumerate}
+\item 更新 $\{S^v\}$ 的复杂度为 $O(n^2dm)$，其中 $d$ 为每个视图数据的最大维度。
+\item 更新 $R$ 时，需分解 $G=(Z^TZ)^{-(1/2)}Z^TF\in\mathbb{R}^{c\times c}$，需要 $O(nc^2+c^3)$ 的复杂度；随后对 $G$ 作 SVD 需要 $O(c^3)$ 的计算复杂度，因此更新 $R$ 的时间复杂度为 $O(nc^2+c^3)$。
+\item 更新 $F$ 的复杂度为 $O(n^2c+nc^2)$。
+\item 更新 $\{\alpha^v\}$ 的复杂度为 $O(n^2mc)$。
+\item 更新 $Z$ 的复杂度为 $O(nc)$。
+\end{enumerate}
+因此，算法 2 的时间复杂度为 $O(n^2dm+nc^2+c^3+n^2c+nc^2+n^2mc+nc)$。考虑到 $c\ll n$、$c<d$ 且 $m<c$，总体计算复杂度为 $O(n^2dm)$。
+
+\section{实验}
+\label{sec:exp}
+
+\subsection{数据集}
+实验中采用六个常用数据集（如表~\ref{tab:t1}~所示）来验证 AGLSR 模型的有效性。
+
+\begin{enumerate}
+\item BBC\footnote{http://mlg.ucd.ie/datasets/segment.html} 包含来自 BBC 新闻网站的 685 篇文档。
+\item Caltech101-20\footnote{http://www.vision.caltech.edu/ImageDatasets/Caltech101/} 由来自 Caltech101 的 20 个簇（人脸、摩托车、加菲猫等）中的 2386 幅图像组成。我们提取六种视图特征来描述每幅图像。
+\item BBCSport\footnote{http://mlg.ucd.ie/datasets/segment.html} 由从 BBC Sport 收集的 544 篇文档组成，分为五类（商业、娱乐、体育、科技与政治）。
+\item Scene15 由属于 15 个类别的 4485 幅图像组成。
+\item 3sources\footnote{http://mlg.ucd.ie/datasets/3sources.html} 包含 169 篇文档，分为六类。
+\item MSRC-v1 由分为九个类别的 240 幅图像组成。这里收集属于七个类别的 210 幅图像。
+\end{enumerate}
+
+\begin{table*}[!t]
+\centering
+\caption{实验中使用的多视图数据集详细信息}
+\label{tab:t1}
+\small\setlength{\tabcolsep}{5pt}
+\begin{tabular}{cccccc}
+\toprule
+Dataset & Type & View number & Samples & View Dimension & Cluster number\\
+\midrule
+BBC & text & 4 & 685 & 4659 4633 4665 4684 & 5\\
+Caltech101-20 & image & 6 & 2386 & 48 40 254 1984 512 928 & 20\\
+BBCSport & text & 2 & 544 & 3183 3203 & 5\\
+3sources & text & 3 & 169 & 3560 3631 3068 & 6\\
+Scene15 & image & 3 & 4485 & 20 59 40 & 15\\
+MSRC-v1 & image & 5 & 210 & 24 576 512 256 254 & 7\\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\subsection{对比方法}
+为证明所提方法的优越性，我们将其与若干基线多视图聚类算法进行比较：
+
+\begin{enumerate}
+\item PwMC\cite{ref44}：在将多视图图融合为一致图的过程中使用权重参数。
+\item SwMC\cite{ref44}：通过自加权机制为每个视图分配合适的权重。
+\item MVGL\cite{ref33}：该算法使用秩约束机制直接获得聚类结果。
+\item GBS\cite{ref45}：采用有效方式构造每个视图的相似度图，并以适当权重将其融合为一致图。
+\item AWP\cite{ref46}：这是一种无参数的多视图聚类模型。
+\item GMC\cite{ref35}：通过对一致图施加拉普拉斯秩约束，可直接获得划分结果。
+\item CDMGC\cite{ref47}：在给定多视图初始图的情况下，使用一致性与多样性分离相应的一致部分与分歧部分。
+\item MVC-DFM-PA\cite{ref48}：利用深度矩阵分解获得各视图的特征，并采用改进的融合机制融合各视图信息。
+\item No-SR：为验证谱旋转项的有效性，我们将式~\eqref{eq:c15}~命名为“No-SR”方法，其聚类结果可通过对式~\eqref{eq:c15}~的嵌入结果执行 k-means 获得。
+\end{enumerate}
+
+\subsection{实验设置}
+为使所有算法获得最佳性能，我们首先对原始数据矩阵进行归一化。对于上述方法，根据其文章中的建议精细调整参数。对于我们的方法，有两个参数需要调整：$\lambda_1$ 与 $\lambda_2$，通过网格搜索从 $\{0.01,0.1,1,10,100,1000,10000\}$ 中选取。算法 2 中构造亲和图的近邻数设为 15。
+
+本文采用七个广泛使用的评价指标比较聚类性能：准确率（ACC）、归一化互信息（NMI）、调整兰德指数（ARI）、F-score、纯度（Purity）、精确率（Precision）与召回率（Recall）。这七个指标的值越大，聚类性能越好。
+
+\subsection{学习到的亲和图}
+为验证所提方法学习高质量亲和图的能力，我们随迭代次数增加可视化展示所获亲和图，结果如图~\ref{fig:f3}~与图~\ref{fig:f4}~所示。显然，经过适当迭代，我们的方法能够学习到具有清晰块对角结构的亲和图。其他数据集的结果类似，但受篇幅限制，此处略去。
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\linewidth]{fig3.png}
+\caption{AGLSR 在 BBCSport 视图 1 上随不同迭代次数（$t$）学习到的亲和图。(a) $t=10$；(b) $t=20$；(c) $t=30$。}
+\label{fig:f3}
+\end{figure}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\linewidth]{fig4.png}
+\caption{AGLSR 在 BBCSport 视图 2 上随不同迭代次数（$t$）学习到的亲和图。(a) $t=10$；(b) $t=20$；(c) $t=30$。}
+\label{fig:f4}
+\end{figure}
+
+\subsection{聚类性能}
+表~\ref{tab:t2}~展示了我们的算法与多个对比算法在六个数据集上的实验结果，最优性能值以粗体显示。由结果可见，所提 AGLSR 方法在大多数情况下优于其他对比算法。对评价指标 Recall，虽然 AGLSR 未获得最优性能，但结果也较好。特别是在 BBC 情形下，AGLSR 取得了最优聚类性能，显著优于其他方法：在 ACC、NMI、ARI、F-score、Purity、Precision 与 Recall 方面分别超过第二名（MVC-DFM-PA）近 11\%、20\%、16\%、11\%、11\% 与 21\%。特别地，与“No-SR”方法相比，可以看到 AGLSR 的聚类性能在所有数据集上均有提升，这验证了 AGLSR 谱旋转项的有效性。
+
+\begin{table*}[!t]
+\centering
+\caption{六个数据集上的聚类性能（\%）}
+\label{tab:t2}
+\footnotesize\setlength{\tabcolsep}{3pt}
+\begin{tabular}{llccccccc}
+\toprule
+Datasets & Methods & ACC & NMI & ARI & F-score & Purity & Precision & Recall\\
+\midrule
+BBC & PwMC & 66.39 & 48.79 & 39.01 & 57.23 & 66.39 & 45.01 & 78.75\\
+ & SwMC & 71.23 & 56.08 & 47.08 & 62.58 & 71.23 & 50.12 & 83.28\\
+ & MVGL & 36.19 & 8.06 & 0.01 & 37.22 & 37.40 & 23.47 & \textbf{89.90}\\
+ & GBS & 69.35 & 56.29 & 47.90 & 63.32 & 69.33 & 50.11 & 86\\
+ & AWP & 87.90 & 73.74 & 76.90 & 82.34 & 87.90 & 82.11 & 82.54\\
+ & GMC & 69.35 & 56.29 & 47.90 & 63.34 & 69.35 & 50.13 & 87\\
+ & CDMGC & 35.63 & 7.66 & -0.41 & 37.01 & 36.80 & 23.4 & 89.82\\
+ & MVC-DFM-PA & 80.74 & 60.45 & 61.49 & 70.3 & 80.74 & 72.78 & 67.81\\
+ & NO-SR & 89.20 & 74.69 & 77.86 & 83.36 & 89.20 & 80.55 & 88.61\\
+ & Ours & \textbf{91.68} & \textbf{79.03} & \textbf{81.73} & \textbf{86.15} & \textbf{91.68} & \textbf{83.62} & 88.84\\
+\midrule
+Caltech101-20 & PwMC & 63.31 & 64.67 & 46.95 & 56.28 & 73.98 & 52.03 & 61.30\\
+ & SwMC & 67.44 & 63.34 & 39.79 & 52.38 & 74.89 & 40.75 & \textbf{73.35}\\
+ & MVGL & 64.87 & 62.59 & 35.90 & 48.65 & 76.33 & 39.80 & 62.57\\
+ & GBS & 64.01 & 61.09 & 34.09 & 47.95 & 73.35 & 37.08 & 67.86\\
+ & AWP & 58.73 & 56.83 & 47.32 & 54.84 & 71.66 & 62.62 & 48.78\\
+ & GMC & 45.64 & 48.10 & 12.84 & 34.04 & 55.48 & 22.79 & 67.29\\
+ & CDMGC & 61.45 & 59.73 & 38.89 & 54.45 & 75.57 & 63.06 & 67.76\\
+ & MVC-DFM-PA & 49.76 & 54.90 & 36.25 & 41.92 & \textbf{78.47} & \textbf{76.85} & 28.82\\
+ & NO-SR & 67.76 & 66.90 & 54.25 & 51.92 & 61.47 & 56.85 & \textbf{68.82}\\
+ & Ours & \textbf{68.06} & \textbf{65.01} & \textbf{54.46} & \textbf{62.52} & 77.58 & 57.45 & 68.58\\
+\midrule
+BBCSport & PwMC & 96.90 & 90.22 & 91.12 & 93.22 & 96.88 & 93.95 & 92.5\\
+ & SwMC & 98.52 & 94.96 & 95.9 & 96.89 & 98.53 & 96.12 & \textbf{97.66}\\
+ & MVGL & 42.09 & 17.94 & 5.14 & 40.3 & 44.49 & 25.94 & 90.28\\
+ & GBS & 85.65 & 86.48 & 83.39 & 87.73 & 88.05 & 80.21 & 96.79\\
+ & AWP & 97.80 & 92.84 & 93.84 & 95.3 & 97.79 & 95.82 & 94.78\\
+ & GMC & 73.91 & 79.54 & 60.09 & 72.07 & 76.29 & 57.28 & 97.14\\
+ & CDMGC & 38.24 & 8.4 & 1.9 & 39.16 & 38.6 & 24.59 & 96.08\\
+ & MVC-DFM-PA & 95.4 & 85.76 & 89.11 & 91.66 & 95.4 & 93.28 & 90.09\\
+ & NO-SR & 97.98 & 93.23 & 93.99 & 95.42 & 97.98 & 95.31 & 95.64\\
+ & Ours & \textbf{98.71} & \textbf{95.63} & \textbf{96.22} & \textbf{97.12} & \textbf{98.71} & \textbf{97.39} & 96.86\\
+\midrule
+Scene15 & PwMC & 20.50 & 28.53 & 6.61 & 17.85 & 23.27 & 10.27 & 68.43\\
+ & SwMC & 23.98 & 30.10 & 6.63 & 17.48 & 26.57 & 10.40 & 54.93\\
+ & MVGL & 33.66 & 38.42 & 12.41 & 21.75 & 36.91 & 14.11 & 47.46\\
+ & GBS & 14.01 & 10.17 & 0.43 & 13.18 & 14.66 & 7.12 & \textbf{89.39}\\
+ & AWP & 38.63 & 35.98 & 19.50 & 25.93 & 40.39 & 22.43 & 30.74\\
+ & GMC & 14.01 & 10.17 & 0.43 & 13.18 & 14.66 & 7.12 & \textbf{89.39}\\
+ & CDMGC & 18.45 & 17.99 & 1.02 & 13.56 & 19.92 & 7.40 & 81.12\\
+ & MVC-DFM-PA & 39.06 & 34.02 & 19.54 & 25.09 & 42.9 & 25.15 & 25.05\\
+ & NO-SR & 43.72 & 39.21 & 20.70 & 27.38 & 45.06 & 23.03 & 36.01\\
+ & Ours & \textbf{46.24} & \textbf{42.64} & \textbf{27.85} & \textbf{33.41} & \textbf{48.94} & \textbf{29.92} & 37.83\\
+\midrule
+3sources & PwMC & 76.92 & 69.1 & 56.07 & 68.11 & 80.47 & 57.75 & 82.99\\
+ & SwMC & 76.92 & 71.37 & 58.18 & 69.38 & 81.07 & 60.2 & 81.87\\
+ & MVGL & 35.5 & 12.65 & -0.72 & 35.86 & 40.24 & 22.95 & 82.06\\
+ & GBS & 69.23 & 62.16 & 44.31 & 60.47 & 74.56 & 48.44 & 80.45\\
+ & AWP & 73.96 & 70.82 & 61.44 & 69.33 & 82.84 & \textbf{78.78} & 61.9\\
+ & GMC & 69.23 & 62.16 & 44.31 & 60.47 & 74.56 & 48.44 & 80.45\\
+ & CDMGC & 37.28 & 13.19 & -1.39 & 35.23 & 42.01 & 22.67 & 79.05\\
+ & MVC-DFM-PA & 70.39 & 57.89 & 51.98 & 63.01 & 76.33 & 68.54 & 59.44\\
+ & NO-SR & 81.66 & 70.49 & 69.55 & 77.82 & 84.62 & 68.66 & \textbf{93.57}\\
+ & Ours & \textbf{85.21} & \textbf{77.78} & \textbf{73.47} & \textbf{80.5} & \textbf{85.21} & 70.62 & 93.57\\
+\midrule
+MSRC-v1 & PwMC & 79.06 & 75.76 & 66.22 & 71.34 & 80.49 & 65.16 & 78.83\\
+ & SwMC & 83.82 & 75.85 & 69.22 & 73.74 & 83.82 & 69.87 & 78.07\\
+ & MVGL & 82.39 & 69.36 & 63.13 & 68.36 & 82.39 & 66.8 & 69.99\\
+ & GBS & 83.34 & 78.03 & 70.60 & 74.94 & 83.34 & 70.26 & 80.29\\
+ & AWP & 87.12 & 76.97 & \textbf{73.75} & \textbf{77.45} & 87.14 & \textbf{76.18} & \textbf{80.76}\\
+ & GMC & 74.77 & 77.10 & 64 & 69.69 & 79.05 & 61.22 & 78.90\\
+ & CDMGC & 75.23 & 72.08 & 56.68 & 63.59 & 75.24 & 55.23 & 74.99\\
+ & MVC-DFM-PA & 85.19 & 75.70 & 70.91 & 75.01 & 85.24 & 74.5 & 75.56\\
+ & NO-SR & 86.67 & 76.67 & 71.66 & 75.68 & 86.67 & 74.03 & 78.52\\
+ & Ours & \textbf{87.62} & \textbf{78.43} & 73.16 & 76.96 & \textbf{87.62} & 75.43 & 78.56\\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\subsection{多组学癌症数据集上的聚类}
+所提方法不仅在图像与文本数据集上取得优异聚类结果，在多组学癌症数据集上也是如此。我们使用 BRCA（乳腺腺癌）数据集验证所提方法在多组学癌症数据集上的有效性。数据集 BRCA 来自 The Cancer Genome Atlas（TCGA）（https://cancergenome.nih.gov/），具有四种组学数据类型，即基因表达（RNA）、microRNA 表达（miRNA）、DNA 甲基化（mDNA）与反相蛋白阵列表达（RPPA）。TCGA 已识别出 BRCA 的四种临床相关亚型。表~\ref{tab:t3}~展示了数据集 BRCA 的详细信息。
+
+\begin{table}[!htbp]
+\centering
+\caption{BRCA 数据集详细信息}
+\label{tab:t3}
+\footnotesize\setlength{\tabcolsep}{2pt}
+\begin{tabular}{cccc}
+\toprule
+View number & Samples & View Dimension & Cluster number\\
+\midrule
+4 & 398 & 2000 2000 278 212 & 4\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+我们将 AGLSR 模型与第三节介绍的若干基线多视图聚类方法进行比较。图~\ref{fig:f5}~展示了 AGLSR 与多个对比算法在 BRCA 数据集上的实验结果。由图~\ref{fig:f5}~可见，我们的 AGLSR 模型取得了优异的聚类结果：除 Recall 指标外，所有其他指标均高于基准算法。
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.8\linewidth]{fig5.png}
+\caption{AGLSR 与多个对比算法在 BRCA 数据集上的实验结果。}
+\label{fig:f5}
+\end{figure}
+
+\subsection{参数敏感性}
+AGLSR 模型中有两个参数 $\lambda_1$ 与 $\lambda_2$ 需要调整。为研究 AGLSR 模型对这两个参数的敏感性，我们绘制了 $\lambda_1$ 与 $\lambda_2$ 从 $\{0.01,0.1,1,10,100,1000,10000\}$ 中选取时的 ACC 聚类性能图，如图~\ref{fig:f6}~所示。受篇幅限制，我们仅在图~\ref{fig:f6}~中展示 AGLSR 对参数 $\lambda_1$ 与 $\lambda_2$ 的敏感性。可以看出，当选择 $\lambda_1>\lambda_2$ 时，聚类结果通常具有良好性能；反之，当 $\lambda_1\le\lambda_2$ 时，将参数设置为任意值，结果几乎稳定。由结果可验证所提方法中自适应图学习的重要性。图~\ref{fig:f6}~还告诉我们，将 $\lambda_1$ 与 $\lambda_2$ 分别设为 10000 与 100，可在大多数数据集上获得最优性能。
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\linewidth]{fig6.png}
+\caption{$\lambda_1$ 与 $\lambda_2$ 变化时 ACC 在 (a) BBC、(b) Caltech101-20、(c) BBCSport、(d) Scene15、(e) 3sources 与 (f) MSRC-v1 上的变化。}
+\label{fig:f6}
+\end{figure}
+
+\subsection{收敛性研究}
+这里，我们随着迭代次数增加，在六个数据集上可视化目标函数值。图~\ref{fig:f7}~展示了 AGLSR 算法在六个数据集上的收敛曲线，其中横轴表示迭代次数，纵轴表示目标函数值。可以看出，式~\eqref{eq:c20}~的目标值下降很快，并在几次迭代后趋于稳定，说明我们的算法在大多数数据集上可实现优越的收敛速度。
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\linewidth]{fig7.png}
+\caption{在 (a) BBC、(b) Caltech101-20、(c) BBCSport、(d) Scene15、(e) 3sources 与 (f) MSRC-v1 上的收敛性。}
+\label{fig:f7}
+\end{figure}
+
+\section{结论}
+本文提出一种新颖的“一步式”多视图聚类方法。与在优化之前构造相似图的现有基于图的方法不同，我们的 AGLSR 模型在整个优化过程中为每个单独视图自适应地学习亲和图。与优化前构造相似图相比，这种自适应图学习能更好地利用隐藏的聚类结构信息，并能获得更高质量的各视图划分。此外，我们使用谱旋转策略直接获得聚类结果，无需传统聚类技术（即 k-means）在一致图上操作。许多聚类模型都可以参考这种“一步式”方法。大量实验结果表明 AGLSR 优于以往的聚类方法。尽管取得了优异的聚类性能，但 AGLSR 模型具有较高的时间复杂度。未来我们将提高其计算效率。这可以通过学习更高效的邻接矩阵来解决，其中稀疏化算法可用于提高所提算法的效率。
+
+\section*{附录}
+本节给出求解问题~(23)~的详细过程。现将其抄录如下：
+\begin{equation}\label{eq:c42}
+\fitmath{\min_{S^v}\ \sum_{i,j=1}^{n}\left(\|x_i^v-x_j^v\|_2^2+\frac{\lambda_1}{\alpha^v}\|f_{i,:}-f_{j,:}\|_2^2\right)S_{ij}^v+\beta s_i^{vT}s_i^v,\quad \mathrm{s.t.}\ S_{ii}^v=0,\ S_{ij}^v\ge 0,\ \mathbf{1}^Ts_i^v=1.}
+\end{equation}
+为简化起见，可定义 $P_{ij}^v=\|x_i^v-x_j^v\|_2^2+(\lambda_1/\alpha^v)\|f_{i,:}-f_{j,:}\|_2^2$。现在式~\eqref{eq:c42}~可简化为
+\begin{equation}\label{eq:c43}
+\fitmath{\min_{S^v}\ \frac{1}{2}\|s_i^v+\frac{p_i^v}{2\beta}\|_2^2,\quad \mathrm{s.t.}\ S_{ii}^v=0,\ S_{ij}^v\ge 0,\ \mathbf{1}^Ts_i^v=1.}
+\end{equation}
+在约束 $S_{ii}^v=0$ 与 $S_{ij}^v\ge 0$ 下，问题~\eqref{eq:c43}~的拉格朗日函数可写为
+\begin{equation}\label{eq:c44}
+\fitmath{\mathcal{L}(s_i^v,\omega,\psi)=\min_{S^v}\ \frac{1}{2}\left\|s_i^v+\frac{p_i^v}{2\beta}\right\|_2^2-\omega\left(\mathbf{1}^Ts_i^v-1\right)-\psi^Ts_i^v.}
+\end{equation}
+其中标量 $\omega$ 与向量 $\psi$ 为拉格朗日乘子。对 $s_i^v$ 求导并令其为零，有
+\begin{equation}\label{eq:c45}
+\frac{\partial\mathcal{L}(s_i^v,\omega,\psi)}{\partial s_i^v}=s_i^v+\frac{p_i^v}{2\beta}-\omega\mathbf{1}-\psi=0.
+\end{equation}
+式~\eqref{eq:c45}~中 $s_i^v$ 的第 $j$ 个分量为
+\begin{equation}\label{eq:c46}
+S_{ij}^v+\frac{P_{ij}^v}{2\beta}-\omega-\psi_j=0.
+\end{equation}
+根据 KKT 互补松弛条件\cite{ref42}，对任意 $j$，$S_{ij}^v\psi_j=0$ 成立，由此可得 $S_{ij}^v$ 为
+\begin{equation}\label{eq:c47}
+S_{ij}^v=\left(-\frac{P_{ij}^v}{2\beta}+\omega\right)_+,
+\end{equation}
+其中 $(a)_+=\max(a,0)$。假设 $P_{i1}^v,P_{i2}^v\cdots P_{in}^v$ 按升序排列，$k$ 为算法 2 中定义的近邻数，则以下不等式成立：
+\begin{equation}\label{eq:c48}
+\begin{cases}
+-\dfrac{P_{ik}^v}{2\beta}+\omega>0,\\[2mm]
+-\dfrac{P_{i,k+1}^v}{2\beta}+\omega\le 0.
+\end{cases}
+\end{equation}
+基于约束 $\mathbf{1}^Ts_i^v=1$ 与式~\eqref{eq:c47}，可导出拉格朗日乘子 $\omega$ 为
+\begin{equation}\label{eq:c49}
+\omega=\frac{1}{k}\left(\frac{1}{2\beta}\sum_{h=1}^{k}P_{ih}^v+1\right).
+\end{equation}
+根据式~\eqref{eq:c48}~与式~\eqref{eq:c49}~，可得
+\begin{equation}\label{eq:c50}
+\begin{cases}
+\beta>\dfrac{1}{2}\left(kP_{ik}^v-\sum\limits_{h=1}^{k}P_{ih}^v\right),\\[2mm]
+\beta\le\dfrac{1}{2}\left(kP_{i,k+1}^v-\sum\limits_{h=1}^{k}P_{ih}^v\right).
+\end{cases}
+\end{equation}
+为使 $S_{ij}^v$ 的最优解具有 $k$ 个非零元素，可由下式得到 $\beta$：
+\begin{equation}\label{eq:c51}
+\beta=\frac{1}{2}\left(kP_{i,k+1}^v-\sum_{h=1}^{k}P_{ih}^v\right).
+\end{equation}
+结合式~\eqref{eq:c47}~、式~\eqref{eq:c49}~与式~\eqref{eq:c51}~，可得最优解
+\begin{equation}\label{eq:c52}
+S_{ij}^v=
+\begin{cases}
+\dfrac{P_{i,k+1}^v-P_{i,j}^v}{kP_{i,k+1}^v-\sum_{h=1}^{k}P_{ih}^v}, & j\le k,\\[2mm]
+0, & j>k.
+\end{cases}
+\end{equation}
+
+\section*{致谢}
+作者感谢匿名审稿人对本文提出的建设性意见。
+
+\begin{thebibliography}{99}
+\bibitem{ref1} X. Yang, T. Zhang, and C. Xu, ``Cross-domain feature learning in multimedia,'' IEEE Trans. Multimedia, vol. 17, no. 1, pp. 64--78, Jan. 2015.
+\bibitem{ref2} C. Kang, S. Xiang, S. Liao, C. Xu, and C. Pan, ``Learning consistent feature representation for cross-modal multimedia retrieval,'' IEEE Trans. Multimedia, vol. 17, no. 3, pp. 370--381, Mar. 2015.
+\bibitem{ref3} T. Ahonen, J. Matas, H. Chu, and M. Pietikainen, ``Rotation invariant image description with local binary pattern histogram Fourier features,'' in Proc. Image Anal., 16th Scand. Conf., 2009, pp. 1--12.
+\bibitem{ref4} M. Ghahremani, Y. Zhao, B. Tiddeman, and Y. Liu, ``Interwoven texture-based description of interest points in images,'' Pattern Recognit., vol. 113, 2021, Art. no. 107821.
+\bibitem{ref5} S. Jia, C. Hu, X. Li, and Z. Xu, ``Face spoofing detection under super-realistic 3D wax face attacks,'' Pattern Recognit. Lett., vol. 145, pp. 103--109, May 2021.
+\bibitem{ref6} M. Fang, N. Damer, F. Kirchbuchner, and A. Kuijper, ``Real masks and spoof faces: On the masked face presentation attack detection,'' Pattern Recognit., vol. 123, Mar. 2022, Art. no. 108398.
+\bibitem{ref7} Y. Chen, ``An effective iris recognition system based on combined feature extraction and enhanced support vector machine classifier,'' J. Inf. Comput. Sci., vol. 10, no. 17, pp. 5505--5519, Nov. 2013.
+\bibitem{ref8} D. Li, T. Wang, J. Chen, K. Kawaguchi, C. Lian, and Z. Zeng, ``Multi-view class incremental learning,'' Inf. Fusion, vol. 102, Feb. 2024, Art. no. 102021.
+\bibitem{ref9} C. Tang et al., ``Cross-view locality preserved diversity and consensus learning for multi-view unsupervised feature selection,'' IEEE Trans. Knowl. Data Eng., vol. 34, no. 10, pp. 4705--4716, Oct. 2022.
+\bibitem{ref10} F. Nie, J. Li, and X. Li, ``Parameter-free auto-weighted multiple graph learning: A framework for multiview clustering and semi-supervised classification,'' IJCAI, vol. 9, pp. 1881--1887, Jul. 2016.
+\bibitem{ref11} R. Wang et al., ``Review on mining data from multiple data sources,'' Pattern Recognit. Lett., vol. 109, pp. 120--128, Jul. 2018.
+\bibitem{ref12} C. Tang et al., ``Spatial and spectral structure preserved self-representation for unsupervised hyperspectral band selection,'' IEEE Trans. Geosci. Remote Sens., vol. 61, 2023, Art. no. 3331236.
+\bibitem{ref13} F. Boutros, N. Damer, F. Kirchbuchner, and A. Kuijper, ``Self-restrained triplet loss for accurate masked face recognition,'' Pattern Recognit., vol. 124, Apr. 2022, Art. no. 108473.
+\bibitem{ref14} D. K. Jain, Z. Zhang, and K. Huang, ``Multi angle optimal pattern-based deep learning for automatic facial expression recognition,'' Pattern Recognit. Lett., vol. 139, pp. 157--165, Nov. 2020.
+\bibitem{ref15} C. Tang, X. Zheng, W. Zhang, X. Liu, X. Zhu, and E. Zhu, ``Unsupervised feature selection via multiple graph fusion and feature weight learning,'' Sci. China Inf. Sci., vol. 66, no. 5, pp. 1--17, May 2023.
+\bibitem{ref16} C.-H. Cheng, A. W. Fu, and Y. Zhang, ``Entropy-based subspace clustering for mining numerical data,'' in Proc. 5th ACM SIGKDD Int. Conf. Knowl. Discovery Data Mining, Aug. 1999, pp. 1--15.
+\bibitem{ref17} Z. Zhang, Z. Zhai, and L. Li, ``Uniform projection for multi-view learning,'' IEEE Trans. Pattern Anal. Mach. Intell., vol. 39, no. 8, pp. 1675--1689, Aug. 2017.
+\bibitem{ref18} M. Brbi\'c and I. Kopriva, ``Multi-view low-rank sparse subspace clustering,'' Pattern Recognit., vol. 73, pp. 247--258, Jan. 2018.
+\bibitem{ref19} X. Si, Q. Yin, X. Zhao, and L. Yao, ``Consistent and diverse multi-view subspace clustering with structure constraint,'' Pattern Recognit., vol. 121, Jan. 2022, Art. no. 108196.
+\bibitem{ref20} S. Huang, Z. Kang, and Z. Xu, ``Auto-weighted multi-view clustering via deep matrix decomposition,'' Pattern Recognit., vol. 97, Jan. 2020, Art. no. 107015.
+\bibitem{ref21} W. Yan et al., ``Collaborative structure and feature learning for multi-view clustering,'' Inf. Fusion, vol. 98, Oct. 2023, Art. no. 101832.
+\bibitem{ref22} S. Yu et al., ``Optimized data fusion for kernel K-means clustering,'' IEEE Trans. Pattern Anal. Mach. Intell., vol. 34, no. 5, pp. 1031--1039, May 2012.
+\bibitem{ref23} M. G\"onen and A. A. Margolin, ``Localized data fusion for kernel k-means clustering with application to cancer biology,'' in Proc. Adv. Neural Inf. Process. Syst., 2014, pp. 1305--1313.
+\bibitem{ref24} J. A. Hartigan and M. A. Wong, ``A K-means clustering algorithm,'' Appl. Statist., vol. 28, no. 1, pp. 100--108, 1979.
+\bibitem{ref25} X. Liu, ``Hyperparameter-free localized simple multiple kernel K-means with global optimum,'' IEEE Trans. Pattern Anal. Mach. Intell., vol. 45, no. 7, pp. 8566--8576, 2023.
+\bibitem{ref26} S. Huang, Z. Kang, I. W. Tsang, and Z. Xu, ``Auto-weighted multi-view clustering via kernelized graph learning,'' Pattern Recognit., vol. 88, pp. 174--184, Apr. 2019.
+\bibitem{ref27} J. Wen, Y. Xu, and H. Liu, ``Incomplete multiview spectral clustering with adaptive graph learning,'' IEEE Trans. Cybern., vol. 50, no. 4, pp. 1418--1429, Apr. 2020.
+\bibitem{ref28} J. Wen et al., ``Adaptive graph completion based incomplete multi-view clustering,'' IEEE Trans. Multimedia, vol. 23, pp. 2493--2504, 2021.
+\bibitem{ref29} C. Tang, Z. Li, J. Wang, X. Liu, W. Zhang, and E. Zhu, ``Unified one-step multi-view spectral clustering,'' IEEE Trans. Knowl. Data Eng., vol. 35, no. 6, pp. 6449--6460, Jun. 2023.
+\bibitem{ref30} J. Wang, C. Tang, Z. Wan, W. Zhang, K. Sun, and A. Y. Zomaya, ``Efficient and effective one-step multiview clustering,'' IEEE Trans. Neural Netw. Learn. Syst., early access, pp. 1--12, 2023, doi: 10.1109/TNNLS.2023.3253246.
+\bibitem{ref31} L. Hagen and A. B. Kahng, ``New spectral methods for ratio cut partitioning and clustering,'' IEEE Trans. Comput.-Aided Design Integr. Circuits Syst., vol. 11, no. 9, pp. 1074--1085, Aug. 1992.
+\bibitem{ref32} A. Y. Ng, M. I. Jordan, and Y. Weiss, ``On spectral clustering: Analysis and an algorithm,'' in Proc. 14th Int. Conf. Neural Inf. Process. Syst. Natural Synth., 2001, pp. 1--17.
+\bibitem{ref33} K. Zhan, C. Zhang, J. Guan, and J. Wang, ``Graph learning for multiview clustering,'' IEEE Trans. Cybern., vol. 48, no. 10, pp. 2887--2895, Oct. 2018.
+\bibitem{ref34} U. von Luxburg, ``A tutorial on spectral clustering,'' Statist. Comput., vol. 17, no. 4, pp. 395--416, Dec. 2007.
+\bibitem{ref35} H. Wang, Y. Yang, and B. Liu, ``GMC: Graph-based multi-view clustering,'' IEEE Trans. Knowl. Data Eng., vol. 32, no. 6, pp. 1116--1129, Jun. 2020.
+\bibitem{ref36} C. Tang et al., ``CGD: Multi-view clustering via cross-view graph diffusion,'' in Proc. AAAI Conf. Artif. Intell., vol. 34, no. 4, 2020, pp. 5924--5931.
+\bibitem{ref37} J. Wright, A. Yang, A. Ganesh, S. Sastry, and Y. Ma, ``Robust face recognition via sparse representation,'' IEEE Trans. Pattern. Anal. Mach. Intell., vol. 31, no. 2, pp. 210--227, Feb. 2009.
+\bibitem{ref38} E. Elhamifar and R. Vidal, ``Sparse subspace clustering: Algorithm, theory, and applications,'' IEEE Trans. Pattern Anal. Mach. Intell., vol. 35, no. 11, pp. 2765--2781, Nov. 2013.
+\bibitem{ref39} S. K. Yu and J. Shi, ``Multiclass spectral clustering,'' in Proc. 9th IEEE Int. Conf. Comput. Vis., Jul. 2003, pp. 1--13.
+\bibitem{ref40} X. Chen, F. Nie, J. Z. Huang, and M. Yang, ``Scalable normalized cut with improved spectral rotation,'' in Proc. 26th Int. Joint Conf. Artif. Intell., Aug. 2017, pp. 1518--1524.
+\bibitem{ref41} Z. Kang, W. Zhou, Z. Zhao, J. Shao, M. Han, and Z. Xu, ``Large-scale multi-view subspace clustering in linear time,'' in Proc. AAAI Conf. Artif. Intell., 2019, pp. 1--16.
+\bibitem{ref42} S. P. Boyd and L. Vandenberghe, Convex Optimization. Cambridge, U.K.: Cambridge Univ. Press, 2014.
+\bibitem{ref43} F. Nie, R. Zhang, and X. Li, ``A generalized power iteration method for solving quadratic problem on the Stiefel manifold,'' Sci. China Inf. Sci., vol. 60, no. 11, pp. 146--155, 2017.
+\bibitem{ref44} F. Nie, J. Li, and X. Li, ``Self-weighted multiview clustering with multiple graphs,'' in Proc. 26th Int. Joint Conf. Artif. Intell., Aug. 2017, pp. 1--19.
+\bibitem{ref45} H. Wang, Y. Yang, B. Liu, and H. Fujita, ``A study of graph-based system for multi-view clustering,'' Knowl.-Based Syst., vol. 163, pp. 1009--1019, Jan. 2019.
+\bibitem{ref46} F. Nie, L. Tian, and X. Li, Multiview Clustering via Adaptively Weighted Procrustes. New York, NY, USA: Association for Computing Machinery, 2018, pp. 2022--2030.
+\bibitem{ref47} S. Huang, I. W. Tsang, Z. Xu, and J. Lv, ``Measuring diversity in graph learning: A unified framework for structured multi-view clustering,'' IEEE Trans. Knowl. Data Eng., vol. 34, no. 12, pp. 5869--5883, Dec. 2022.
+\bibitem{ref48} C. Zhang et al., ``Multi-view clustering via deep matrix factorization and partition alignment,'' in Proc. 29th ACM Int. Conf. Multimedia, Oct. 2021, pp. 1--11.
+\end{thebibliography}
+
+\end{document}

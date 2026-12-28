@@ -1,0 +1,92 @@
+[
+  {
+    "permutation_seed": 0,
+    "ACC": 42.2,
+    "NMI": 19.240060645386496,
+    "ARI": 15.283610143319684,
+    "agreement_ARI": 1.0,
+    "converged": true,
+    "iterations": 30,
+    "last": {
+      "iteration": 30,
+      "RE": 2.8833762510394045e-06,
+      "AME": 1.1413693116516486e-06,
+      "TME": 0.0
+    }
+  },
+  {
+    "permutation_seed": 1,
+    "ACC": 38.4,
+    "NMI": 16.24719269007688,
+    "ARI": 12.24267208295318,
+    "agreement_ARI": 0.6091902945892446,
+    "converged": true,
+    "iterations": 30,
+    "last": {
+      "iteration": 30,
+      "RE": 2.790495958806973e-06,
+      "AME": 1.0785252238485225e-06,
+      "TME": 0.0
+    }
+  },
+  {
+    "permutation_seed": 2,
+    "ACC": 40.0,
+    "NMI": 17.442555666621328,
+    "ARI": 14.2101454774849,
+    "agreement_ARI": 0.6732502106113936,
+    "converged": true,
+    "iterations": 30,
+    "last": {
+      "iteration": 30,
+      "RE": 2.848618496478547e-06,
+      "AME": 1.1210837964460088e-06,
+      "TME": 0.0
+    }
+  },
+  {
+    "permutation_seed": 3,
+    "ACC": 38.6,
+    "NMI": 15.420155427184648,
+    "ARI": 11.506202608894384,
+    "agreement_ARI": 0.5372590931247119,
+    "converged": true,
+    "iterations": 30,
+    "last": {
+      "iteration": 30,
+      "RE": 2.6528544764129913e-06,
+      "AME": 1.083493852899062e-06,
+      "TME": 0.0
+    }
+  },
+  {
+    "permutation_seed": 4,
+    "ACC": 44.2,
+    "NMI": 21.03049156279566,
+    "ARI": 17.76568190075527,
+    "agreement_ARI": 0.6573947375672006,
+    "converged": true,
+    "iterations": 30,
+    "last": {
+      "iteration": 30,
+      "RE": 3.0983330241753633e-06,
+      "AME": 1.1588864128739604e-06,
+      "TME": 0.0
+    }
+  },
+  {
+    "permutation_seed": 5,
+    "ACC": 39.4,
+    "NMI": 14.69241744248118,
+    "ARI": 11.310492603551413,
+    "agreement_ARI": 0.6069276643963297,
+    "converged": true,
+    "iterations": 30,
+    "last": {
+      "iteration": 30,
+      "RE": 2.544138069719141e-06,
+      "AME": 1.067134063659881e-06,
+      "TME": 0.0
+    }
+  }
+]

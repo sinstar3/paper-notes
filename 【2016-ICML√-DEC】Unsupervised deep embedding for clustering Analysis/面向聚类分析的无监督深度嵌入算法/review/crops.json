@@ -1,0 +1,25 @@
+{
+  "assets": [
+    {
+      "file": "table1.png",
+      "page": 4,
+      "bbox": [115, 72, 480, 150],
+      "label": "Table 1",
+      "description": "数据集统计信息（样本数、类别数、维度、最大类别占比）"
+    },
+    {
+      "file": "table2.png",
+      "page": 5,
+      "bbox": [138, 250, 456, 342],
+      "label": "Table 2",
+      "description": "四个数据集上各算法聚类精度对比主结果"
+    },
+    {
+      "file": "table3.png",
+      "page": 7,
+      "bbox": [145, 350, 452, 430],
+      "label": "Table 3",
+      "description": "自编码器（AE）特征上各算法聚类精度"
+    }
+  ]
+}

@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>具有周期激活函数的隐式神经表示</title>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="katex/katex.min.css">
+<style>
+.content{min-width:0;overflow-wrap:anywhere}
+.content img{max-width:100%;height:auto}
+.content .table-scroll{max-width:100%;overflow-x:auto}
+.content .katex-display{max-width:100%;overflow-x:auto;overflow-y:hidden;padding-bottom:.25em}
+.content h2{scroll-margin-top:54px}
+</style>
+<script defer src="katex/katex.min.js"></script>
+<script defer src="katex/contrib/auto-render.min.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  renderMathInElement(document.querySelector('main'), {
+    delimiters: [{left:'$$',right:'$$',display:true},{left:'\\(',right:'\\)',display:false}],
+    throwOnError: false
+  });
+  const button = document.getElementById('navtoggle');
+  const sidebar = document.getElementById('sidebar');
+  function setOpen(open) {
+    sidebar.classList.toggle('open',open);
+    button.setAttribute('aria-expanded',String(open));
+  }
+  button.addEventListener('click',()=>setOpen(!sidebar.classList.contains('open')));
+  sidebar.querySelectorAll('a').forEach(link=>link.addEventListener('click',()=>setOpen(false)));
+  document.addEventListener('keydown',event=>{if(event.key==='Escape')setOpen(false)});
+});
+</script>
+</head>
+<body>
+<button id="navtoggle" aria-controls="sidebar" aria-expanded="false">☰ 目录</button>
+<nav id="sidebar" aria-label="文章目录"><div class="brand">论文阅读笔记</div><ul><li><a href="#一-主要研究内容">一、主要研究内容</a></li><li><a href="#二-主要贡献">二、主要贡献</a></li><li><a href="#三-主要动机">三、主要动机</a></li><li><a href="#四-具体算法">四、具体算法</a></li><li><a href="#五-实验与结果分析">五、实验与结果分析</a></li><li><a href="#六-总结">六、总结</a></li><li><a href="#来源">来源</a></li></ul></nav>
+<main class="content"><h1>具有周期激活函数的隐式神经表示</h1>
+<h2 id="一-主要研究内容">一、主要研究内容</h2>
+<p>这篇论文研究<strong>如何用神经网络连续地表示一个信号，并且同时精确表示该信号的导数</strong>。传统的离散表示（图像网格、体素、采样波形）把信号存成有限的格点，分辨率一旦确定就难以提高，导数和二阶导数也只能在格点上做离散近似。隐式神经表示把信号写成以坐标为输入的函数 \(\Phi: x\mapsto \Phi(x)\)，用网络权重作为参数，天然是连续、可微、内存与分辨率解耦的。论文关注的一类问题是满足如下形式方程的函数：</p>
+<p>$$
+F\!\left(x,\Phi,\nabla_x\Phi,\nabla_x^2\Phi,\ldots\right)=0,\qquad \Phi:x\mapsto\Phi(x). \tag{1}
+$$</p>
+<p>其中 \(x\in\mathbb R^m\) 是空间或时空坐标，约束 \(F\) 可能同时涉及 \(\Phi\) 及其各阶导数。<strong>具体困难在于</strong>：现有的 ReLU、Tanh 等架构虽然能把图像、形状拟合得不错，却<strong>拟合不出信号的导数场</strong>——ReLU 的二阶导数处处为零，Tanh 与位置编码（positional encoding）在高频处衰减或产生“颗粒状”伪影。而很多物理信号本身就是偏微分方程（Poisson、Helmholtz、波动方程）的解，其约束恰恰落在导数上，因此“能拟合值、拟合不出导数”成为核心障碍。</p>
+<p>论文提出<strong>正弦表示网络（Sinusoidal Representation Networks, SIREN）</strong>：用正弦函数作周期激活的全连接网络，并配套一套基于激活分布分析的原理化初始化方案。作者证明 SIREN 的任意阶导数仍是 SIREN（正弦的导数是相位平移的正弦），因此可以用“复杂”信号监督其导数而保持函数本身良态。在此架构上，论文把多个看似不同的任务统一写成式 (1) 的约束求解：图像/梯度的泊松重建、有向点云的符号距离函数（Eikonal 方程）、Helmholtz 与波动方程的边值问题与全波形反演、原始音频波形表示，以及通过超网络学习一族 SIREN 函数的先验用于图像补全。作者报告 SIREN 在图像拟合、导数拟合与 PDE 求解上比 ReLU/Tanh/位置编码/RBF 基线高出一个数量级的精度，并保持更快的收敛。</p>
+<h2 id="二-主要贡献">二、主要贡献</h2>
+<ol>
+<li>
+<p><strong>以正弦为周期激活的隐式表示架构。</strong> 第 \(i\) 层为 \(x_i\mapsto \varphi_i(x_i)=\sin(W_i x_i+b_i)\)，整体为 \(\Phi(x)=W_n(\varphi_{n-1}\circ\cdots\circ\varphi_0)(x)+b_n\)（式 (4)）。由于 \(\sin&#x27;=\cos\) 只是相位平移的正弦，SIREN 的导数继承同样的表示性质，使“监督导数、函数良态”成为可能；作者据此用几百次迭代、GPU 上几秒即可拟合单幅图像，且保真度更高（原文 Fig.1）。</p>
+</li>
+<li>
+<p><strong>原理化初始化方案。</strong> 论文分析正弦神经元的输出分布：当权重取自 \(w_i\sim \mathcal U(-\sqrt{6/n},\sqrt{6/n})\)（即 \(c=\sqrt6\)）时，进入每个正弦激活的输入呈标准差为 1 的正态分布，网络中频率只缓慢增长，深层激活分布保持稳定、初始化输出不随层数变化；第一层权重取 \(\omega_0=30\) 使正弦在 \([-1,1]\) 上跨越多个周期（补充材料第 1 节给出引理 1.1–1.6 与定理的完整证明）。此方案配合 ADAM 带来快速而稳健的收敛。</p>
+</li>
+<li>
+<p><strong>用导数监督求解边值问题与逆问题。</strong> 论文用统一的约束损失框架（式 (2)(3)）处理：泊松方程的直接导数监督（式 (5)）、SDF 的单位范数 Eikonal 约束（式 (6)）、Helmholtz 方程（式 (7)）与全波形反演（式 (8)）。在这些任务上 SIREN 是唯一能给出高保真波场的网络表示，其速度模型优于基于 ADMM 的原理化 FWI 求解器（原文 Fig.5）。</p>
+</li>
+<li>
+<p><strong>在隐式函数空间上学习先验。</strong> 假设同类函数的参数 \(\theta_j\in\mathbb R^l\) 位于 \(k\) 维子空间，用编码器 \(C:O_j\mapsto z_j\)（式 (9)）与 ReLU 超网络 \(\Psi:z_j\mapsto\theta_j\)（式 (10)）把部分观测映射为 SIREN 权重，实现图像补全；在 32×32 CelebA 上与条件神经过程（CNP）相当或更优（原文 Table 1）。</p>
+</li>
+</ol>
+<h2 id="三-主要动机">三、主要动机</h2>
+<ol>
+<li>
+<p><strong>离散表示受限于分辨率，导数难以精确获得。</strong> 网格表示的内存随分辨率增长，细节被格点限制；隐式神经表示定义在连续域上，梯度与高阶导数可由自动微分解析求出。但前提是网络本身能表示高频细节，否则“连续可微”只是名义上的。作者由此追问：何种激活函数适合表示自然信号及其导数？</p>
+</li>
+<li>
+<p><strong>ReLU 与位置编码在导数上失效。</strong> ReLU 分段线性，二阶导恒为零，无法表示拉普拉斯等二阶量；带位置编码的 ReLU 虽能拟合图像值，却难以拟合梯度与拉普拉斯图像，即使直接监督这些导数也出现“颗粒”伪影（原文补充材料 Table 1、Fig.3 与相关讨论）。Tanh 在高频处衰减。作者据此把设计选择落到周期激活：正弦的任意阶导数仍为正弦的平移，天然支持多阶导数监督。</p>
+</li>
+<li>
+<p><strong>随意初始化的正弦网络难以训练。</strong> 正弦网络对权重尺度敏感：权重过小近似线性、频率不增长，过大则频率失控。作者指出未精心选择的正弦网络在精度与收敛速度上都很差，由此引出保持各层激活分布不变的初始化理论——让深层输出分布在初始化时不依赖层数。</p>
+</li>
+<li>
+<p><strong>物理信号是 PDE 的解，约束天然落在导数上。</strong> 泊松、Helmholtz、波动方程与 Eikonal 方程都以 \(\Phi\) 的导数进入方程。若表示无法精确给出导数，求解这些边值问题就无从谈起。这直接驱动作者把 SIREN 定位为“能监督任意导数”的表示，并在多类 PDE 与逆问题上验证。</p>
+</li>
+</ol>
+<h2 id="四-具体算法">四、具体算法</h2>
+<p><strong>输入与输出</strong>：输入为任务相关的坐标 \(x\)（图像像素坐标、点云位置、波场网格点、音频采样点或部分观测像素），以及约束中出现的量 \(a(x)\)（图像值、梯度/拉普拉斯、法向、源项、接收器数据）；输出为满足约束的函数 \(\Phi\)，即重建的图像/导数场、SDF、波场与速度模型、音频波形或补全图像。</p>
+<h3 id="1-模型">1 模型</h3>
+<h4 id="1-1-核心符号">1.1 核心符号</h4>
+<div class="table-scroll"><table>
+<thead>
+<tr>
+<th>符号</th>
+<th>含义与维度</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>\(x\in\mathbb R^m\)</td>
+<td>空间或时空坐标；\(m\) 随任务取 2（图像/波场）、3（SDF）或 1（音频）</td>
+</tr>
+<tr>
+<td>\(\Phi:\mathbb R^m\to\mathbb R^n\)</td>
+<td>待学的隐式函数，输出维度随任务取 RGB 3、波场实/虚 2 或标量 1</td>
+</tr>
+<tr>
+<td>\(F,C_m\)</td>
+<td>式 (1) 的函数约束；\(C_m\) 是第 \(m\) 个约束，涉及 \(a(x),\Phi(x),\nabla\Phi(x)\) 等</td>
+</tr>
+<tr>
+<td>\(\Omega_m,\mathcal D\)</td>
+<td>第 \(m\) 个约束的定义域；训练集 \(\mathcal D=\{(x_i,a_i(x_i))\}\) 为坐标与其约束量的样本</td>
+</tr>
+<tr>
+<td>\(W_i,b_i\)</td>
+<td>第 \(i\) 层权重与偏置；\(W_i\in\mathbb R^{N_i\times M_i}\)，\(b_i\in\mathbb R^{N_i}\)</td>
+</tr>
+<tr>
+<td>\(\omega_0,c\)</td>
+<td>第一层频率缩放 \(\omega_0=30\)；初始化权重范围参数 \(c=\sqrt6\)</td>
+</tr>
+</tbody>
+</table></div>
+<h4 id="1-2-从约束到损失">1.2 从约束到损失</h4>
+<p>把式 (1) 的每个约束在其定义域上的偏离写成惩罚损失（原文式 (2)(3)）：</p>
+<p>$$
+\mathcal L=\sum_{m=1}^{M}\int_{\Omega_m}\mathbf 1_{\Omega_m}(x)\,\big\|C_m\!\left(a(x),\Phi(x),\nabla\Phi(x),\ldots\right)\big\|\,\mathrm dx. \tag{3}
+$$</p>
+<p>其中 \(\mathbf 1_{\Omega_m}(x)\) 在 \(x\in\Omega_m\) 时为 1、否则为 0。实践中在 \(\Omega\) 上采样施加损失，得到经验形式 \(\tilde{\mathcal L}=\sum_{i\in\mathcal D}\sum_{m=1}^{M}\|C_m(a(x_i),\Phi(x_i),\nabla\Phi(x_i),\ldots)\|\)；数据集 \(\mathcal D\) 在训练时动态重采样，样本增多时以蒙特卡洛方式逼近 \(\mathcal L\)。用参数 \(\theta\) 的全连接网络参数化 \(\Phi\)，以梯度下降求解。</p>
+<h4 id="1-3-SIREN-架构与初始化理论">1.3 SIREN 架构与初始化理论</h4>
+<p>网络结构为（式 (4)）：</p>
+<p>$$
+\Phi(x)=W_n\big(\varphi_{n-1}\circ\cdots\circ\varphi_0\big)(x)+b_n,\qquad
+x_i\mapsto\varphi_i(x_i)=\sin(W_i x_i+b_i). \tag{4}
+$$</p>
+<p>关键性质是导数封闭：\(\sin&#x27;(y)=\cos(y)=\sin(y+\pi/2)\)，相位平移 \(\pi/2\) 可被吸收进偏置，故 \(\nabla_x\Phi\) 仍是 SIREN，可作任意阶微分。</p>
+<p>初始化理论（补充材料第 1 节）分三步：其一，若 \(X\sim\mathcal U(-1,1)\)，则 \(Y=\sin(\pi X/2)\) 服从反正弦分布 \(\mathcal{A}\!\mathrm{rcsin}(-1,1)\)（引理 1.1）；其二，反正弦变量的线性组合 \(w^{\mathsf T}x\) 在 \(w_i\sim\mathcal U(-c/\sqrt n,c/\sqrt n)\) 时随 \(n\) 增大收敛到正态 \(\mathcal N(0,c^2/6)\)（中心极限定理，见原文引理 1.5 与 Lindeberg 条件），其中用到 \(\operatorname{Var}(aX+b)=a^2\operatorname{Var}(X)\) 与反正弦分布 \(\operatorname{Var}[X]=(b-a)^2/8\)；其三，正态分布再经正弦又回到反正弦分布（当 \(c&gt;\sqrt6\)），于是各层激活分布一致。取 \(c=\sqrt6\) 使正弦输入为标准正态（标准差 1），且只有少数权重幅值超过 \(\pi\)，频率沿网络缓慢增长；第一层取 \(\omega_0=30\) 让基函数在 \([-1,1]\) 覆盖多个周期。这一推导解释了为何该初始化能保证深层可训练与快速收敛。</p>
+<h3 id="2-求解步骤与任务实例化">2 求解步骤与任务实例化</h3>
+<p><strong>（1）通用训练</strong>：以 \(w_i\sim\mathcal U(-\sqrt{6/n},\sqrt{6/n})\) 初始化各层、\(\omega_0=30\) 初始化第一层；每轮从 \(\Omega\) 动态采样坐标，按任务对应的约束损失（式 (3) 的具体形式）计算，用 ADAM 更新 \(\theta\)，直至收敛；输出训练好的 \(\Phi\) 及其导数。</p>
+<p><strong>（2）泊松方程</strong>：仅用梯度或拉普拉斯监督，模型从未见到函数值：</p>
+<p>$$
+\mathcal L_{\mathrm{grad.}}=\int_\Omega\big\|\nabla_x\Phi(x)-\nabla_x f(x)\big\|\,\mathrm dx,\qquad
+\mathcal L_{\mathrm{lapl.}}=\int_\Omega\big\|\Delta\Phi(x)-\Delta f(x)\big\|\,\mathrm dx. \tag{5}
+$$</p>
+<p><strong>（3）SDF 的 Eikonal 约束</strong>：约束梯度范数为 1，并在零水平集 \(\Omega_0\) 上要求 \(\Phi=0\) 且法向匹配，\(\psi(x)=\exp(-\alpha|\Phi(x)|)\)、\(\alpha\gg1\) 惩罚离面点的近零 SDF 值：</p>
+<p>$$
+\mathcal L_{\mathrm{sdf}}=\int_\Omega\big\||\nabla_x\Phi(x)|-1\big\|\,\mathrm dx
++\int_{\Omega_0}\Big(\|\Phi(x)\|+\big(1-\langle\nabla_x\Phi(x),n(x)\rangle\big)\Big)\,\mathrm dx
++\int_{\Omega\setminus\Omega_0}\psi\big(\Phi(x)\big)\,\mathrm dx. \tag{6}
+$$</p>
+<p><strong>（4）Helmholtz 方程</strong>：\(H(m)\Phi(x)=-f(x)\)，其中 \(H(m)=-\Delta+m(x)w^2\)（式 (7)），\(m(x)=1/c(x)^2\) 为平方慢度；网络输出两个值对应实部与虚部，损失 \(\mathcal L_{\mathrm{Helmholtz}}=\int_\Omega\|\lambda(x)(H(m)\Phi(x)+f(x))\|\,\mathrm dx\)，齐次与非齐次部分分别取 \(\lambda=1\) 与 \(\lambda=k\)。全波形反演则联合优化波场与慢度（式 (8)）：</p>
+<p>$$
+\argmin_{m,\Phi}\ \sum_{i=1}^{N}\int_\Omega\big|X_r\big(\Phi_i(x)\big)-r_i(x)\big|^2\,\mathrm dx
+\quad\mathrm{s.t.}\quad H(m)\Phi_i(x)=f_i(x),\ 1\le i\le N,\ \forall x\in\Omega. \tag{8}
+$$</p>
+<p><strong>（5）函数空间先验</strong>：设同类 SIREN 参数 \(\theta_j\in\mathbb R^l\) 位于 \(k\) 维子空间（\(k&lt;l\)），用编码器与超网络把部分观测 \(O_j\in\mathbb R^m\) 映射为权重（式 (9)(10)）：\(C:O_j\mapsto z_j\)、\(\Psi:z_j\mapsto\theta_j\)，训练后在测试时由稀疏像素补全图像。</p>
+<h2 id="五-实验与结果分析">五、实验与结果分析</h2>
+<h3 id="图像与视频拟合">图像与视频拟合</h3>
+<p>在单幅自然图像拟合中，Fig.1显示 ReLU 加位置编码与 SIREN 都能拟合图像值，但<strong>只有 SIREN 同时拟合出梯度与拉普拉斯</strong>，且几百次迭代、GPU 上数秒即收敛。视频拟合实验（300 帧、512×512，原文 Fig.2，p.4）报告全帧 PSNR 均值（标准差）：<strong>SIREN 29.90（1.08）dB 对 ReLU 25.12（1.16）dB，约高 5 dB</strong>，能重建胡须等细节。</p>
+<h3 id="泊松图像重建与编辑">泊松图像重建与编辑</h3>
+<p>Fig.3显示仅用梯度或拉普拉斯监督即可重建图像并融合两幅图的梯度域。补充材料 Table 1在归一化着色图像的 PSNR 上给出：重建图像一栏，SIREN 在梯度/拉普拉斯监督下分别为 <strong>32.91 / 14.95</strong>，高于 Tanh 25.79 / 7.11 与 ReLU P.E. 26.35 / 11.14；重建梯度一栏 SIREN 达 <strong>46.85 / 23.45</strong>。作者据此指出：ReLU P.E. 即使直接监督梯度与拉普拉斯也难以拟合这些高频量，出现颗粒伪影。</p>
+<p><img src="note_images/table1_supp.png" alt="补充材料 Table 1：泊松重建的定量 PSNR 对照" /></p>
+<h3 id="符号距离函数与形状">符号距离函数与形状</h3>
+<p>Fig.4在泰国雕像与整个房间上对比，SIREN SDF 显著提升物体细节与场景复杂度，<strong>单个五层全连接网络即可参数化整个房间</strong>；补充材料比较了 ReLU 位置编码基线，后者在零水平集出现高频伪影而细节仍低。训练采用 50,000 次迭代（作者指出 SIREN 约 5,000–7,000 次已收敛良好），每批等量取面内外点。</p>
+<p><img src="note_images/figure4.png" alt="原文 Fig.4：ReLU 与 SIREN 的 SDF 形状对比" /></p>
+<h3 id="Helmholtz-波场与全波形反演">Helmholtz 波场与全波形反演</h3>
+<p>Fig.5在二维均匀速度、单点源场景比较：SIREN 的波场 MSE 为 <strong>7.9×10⁻⁶</strong>，与原理化网格求解器接近，而 RBF 为 2.6×10⁻⁵、Tanh 8.6×10⁻³、ReLU 1.0×10⁻⁴；SIREN 是唯一给出高保真波场的网络。在全波形反演中（5 个源、30 个接收器、3.2 Hz 单频率），SIREN 的速度模型优于基于 ADMM 的原理化 FWI 求解器，并能准确预测波场。作者指出网络使用与 SIREN 相同层数、仅换激活，RBF 网络前置 1024 单元 RBF 层并用 Tanh。</p>
+<p><img src="note_images/figure5.png" alt="原文 Fig.5：Helmholtz 求解与全波形反演结果" /></p>
+<h3 id="音频波形">音频波形</h3>
+<p>补充材料 Table 3在缩放至 \([-1,1]\) 的原始波形上报告 10 次独立运行的 MSE 均值与标准差（各架构训练 5,000 次迭代）：Bach 上 <strong>SIREN 1.101×10⁻⁵（std 2.539×10⁻⁶）</strong> 对 ReLU 2.504×10⁻²、ReLU P.E. 2.380×10⁻²；Counting 上 <strong>SIREN 3.816×10⁻⁴（std 1.632×10⁻⁵）</strong> 对 ReLU 7.466×10⁻³。SIREN 比 ReLU 在 Bach 上低约三个数量级，且收敛稳定。</p>
+<p><img src="note_images/table3_supp.png" alt="补充材料 Table 3：原始音频波形的 MSE 对照" /></p>
+<h3 id="图像与视频的纹理先验">图像与视频的纹理先验</h3>
+<p>补充材料 Table 2报告不同先验下 PSNR 均值/标准差（10 次独立运行）：Tiles 纹理 <strong>无先验 15.45、TV 先验 17.40、FH 先验 17.68</strong>；Art 纹理 <strong>无先验 32.41、TV 先验 34.44、FH 先验 27.18</strong>，说明先验对不同纹理的作用不同（TV 在 Art 上最优，FH 在 Tiles 上最优）。</p>
+<p><img src="note_images/table2_supp.png" alt="补充材料 Table 2：不同先验下的纹理 PSNR" /></p>
+<h3 id="隐式函数空间与图像补全">隐式函数空间与图像补全</h3>
+<p>在主文 Table 1（32×32 CelebA 测试集，像素级 MSE），上下文像素数为 10/100/1000 时：CNP 为 0.039/0.016/0.009，Set Encoder+Hypernet. 为 0.035/0.013/0.009，<strong>CNN Encoder+Hypernet. 为 0.033/0.009/0.008</strong>，即在全部三档上不劣于 CNP、在 10 与 100 像素时更优；Fig.6 显示同一模型在不同上下文像素数下的补全结果。补充材料 Table 4加入 512（半幅）与 1024 列的完整对照，CNN Encoder+Hypernet. 在 512 处为 0.020、在 1024 处为 0.008，Sine Set Encoder 对应为 0.022 与 0.009。作者据此称 SIREN 函数空间上的泛化至少与图像空间上的泛化同样强大。</p>
+<p><img src="note_images/table1_main.png" alt="原文 Table 1：CelebA 补全与 CNP 的定量对比" /></p>
+<p><img src="note_images/table4_supp.png" alt="补充材料 Table 4：CelebA 补全完整对照" /></p>
+<p><img src="note_images/figure6.png" alt="原文 Fig.6：不同上下文像素数下的补全结果" /></p>
+<h3 id="实验条件小结">实验条件小结</h3>
+<p>补充材料报告：泊松实验用 BSDS500（中心裁 321×321 再缩至 256×256）、5 层 SIREN、10,000 次迭代、Adam 学习率 1×10⁻⁴，单次拟合与评估约 90 分钟；SDF 用 Stanford 泰国雕像与 Turbosquid 房间模型（细分至 1000 万点及法向），50,000 次迭代；硬件为 24 GB 的 NVIDIA Quadro RTX 6000。这些设置限定了上述数值结论的适用范围。</p>
+<h2 id="六-总结">六、总结</h2>
+<p>论文把“如何表示信号”这一基础问题落到隐式神经表示上，指出关键缺口是现有架构无法表示信号的高阶导数，而许多物理信号恰是 PDE 的解。解法是用正弦作周期激活的 SIREN：其导数仍是 SIREN，配合保持激活分布不变的初始化（\(w_i\sim\mathcal U(-\sqrt{6/n},\sqrt{6/n})\)、\(\omega_0=30\)）即可稳定训练深层网络并精确监督导数。统一的约束损失框架使同一表示覆盖泊松重建、SDF、Helmholtz 波场与全波形反演、音频与图像补全。作者报告的主要结论均有对应实验支撑：图像/波场的精度优势见 Fig.1、Fig.5 与补充 Table 1；视频约 5 dB 的 PSNR 优势见 Fig.2；数量级级的音频 MSE 下降见补充 Table 3；与 CNP 相当或更优的补全见主文 Table 1。代价与边界也由原文给出：泊松与波场实验需要上万次迭代与较长训练时间，部分结论依赖单频率或特定先验设置。</p>
+<h2 id="来源">来源</h2>
+<p>Sitzmann, V., Martel, J. N. P., Bergman, A. W., Lindell, D. B., &amp; Wetzstein, G. (2020). Implicit Neural Representations with Periodic Activation Functions. <em>Advances in Neural Information Processing Systems</em> (NeurIPS 2020). arXiv:2006.09661. https://doi.org/10.48550/arXiv.2006.09661</p>
+
+</main>
+</body>
+</html>

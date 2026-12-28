@@ -1,0 +1,68 @@
+{
+  "source_pdf": "Gaussian regression-driven tensorized incomplete multi-view clustering with dual manifold regulariza.pdf",
+  "source_sha256": "8127de27b50ec57917897cdbf5c7848409fc5e7978012c579fcfd15eb536b40e",
+  "coordinate_system": "displayed-page PDF points, one-based page numbers",
+  "scale": 3.5,
+  "assets": [
+    {
+      "file": "note-tab1.png",
+      "page": 8,
+      "bbox": [
+        106,
+        74,
+        507,
+        365
+      ],
+      "label": "Table 1",
+      "description": "聚类性能对比（不同缺失率，均值±标准差）",
+      "width": 1404,
+      "height": 1019,
+      "sha256": "505c8dbff0aad773f2ffe84bbd31dadcc0607b2de9bee20781f64a6026a465f5"
+    },
+    {
+      "file": "note-tab2.png",
+      "page": 10,
+      "bbox": [
+        108,
+        378,
+        505,
+        488
+      ],
+      "label": "Table 2",
+      "description": "GUITAR 消融实验结果（Yale3/MSRC_v1/EYaleB10）",
+      "width": 1390,
+      "height": 385,
+      "sha256": "7456000893869426f708db4c279e3ca52cc3f3174091e85ff642892a18afdfca"
+    },
+    {
+      "file": "note-tab3.png",
+      "page": 15,
+      "bbox": [
+        123,
+        630,
+        489,
+        711
+      ],
+      "label": "Table 3",
+      "description": "不同张量秩近似方法对比（ACC 均值±标准差）",
+      "width": 1282,
+      "height": 284,
+      "sha256": "95aa64a70939f4de796f85280b44c5f04605c6b551753fc251e1491bfc15c6a2"
+    },
+    {
+      "file": "note-tab4.png",
+      "page": 21,
+      "bbox": [
+        109,
+        518,
+        505,
+        706
+      ],
+      "label": "Table 4",
+      "description": "GUITAR 消融实验结果（其余数据集）",
+      "width": 1387,
+      "height": 658,
+      "sha256": "d6613a9148347c4ab633f934da785744dbef599d4261a45ff1205ff7d4a71269"
+    }
+  ]
+}

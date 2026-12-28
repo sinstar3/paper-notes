@@ -1,0 +1,889 @@
+% !TEX program = xelatex
+% Chinese translation of "Adaptively Topological Tensor Network for Multi-view Subspace Clustering"
+% Source: arXiv:2305.00716 (2023-05-02 preprint, 5 authors); published version: IEEE TKDE 36(11):5562-5575, 2024.
+% Body translated from the supplied PDF. Equation labels eq:cN match source equation numbers.
+\documentclass[UTF8,twocolumn]{ctexart}
+\usepackage[a4paper,margin=2.5cm]{geometry}
+\usepackage{amsmath,amssymb,amsfonts,amsthm,mathtools}
+\usepackage{graphicx}
+\usepackage{adjustbox}
+\usepackage{booktabs,array,multirow,tabularx}
+\usepackage{algorithm}
+\usepackage{algorithmicx}
+\usepackage{algpseudocode}
+\usepackage[normalem]{ulem}
+\usepackage{float}
+\usepackage{rotating}
+\usepackage[hidelinks]{hyperref}
+
+\graphicspath{{images/}}
+\setlength\emergencystretch{6em}
+
+\newcommand{\fitmath}[1]{\adjustbox{max width=\linewidth,center}{$\displaystyle #1$}}
+\newcommand{\fitrow}[1]{\fitmath{\begin{aligned}#1\end{aligned}}}
+
+\newtheorem{definition}{定义}
+\newtheorem{theorem}{定理}
+\newtheorem{proposition}{命题}
+\newtheorem{corollary}{推论}
+\newtheorem{lemma}{引理}
+\newtheorem{assumption}{假设}
+\theoremstyle{remark}
+\newtheorem*{remark}{注}
+
+\newcommand{\TC}{\mathrm{TC}}
+\newcommand{\RSE}{\mathrm{RSE}}
+\newcommand{\errA}{\mathrm{RecErr}}
+\newcommand{\errB}{\mathrm{MatErr}}
+
+\title{面向多视图子空间聚类的自适应拓扑张量网络}
+\author{Yipeng Liu, Yingcong Lu, Weiting Ou, Zhen Long, Ce Zhu}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+多视图子空间聚类方法利用来自不同张量分解的学习得到的自表示张量来挖掘低秩信息。然而，嵌入自表示张量的数据结构在不同多视图数据集中可能各不相同。因此，预先设定的张量分解可能无法针对某一特定数据集充分挖掘低秩信息，从而导致次优的多视图聚类性能。为缓解上述问题，我们提出自适应拓扑张量网络（adaptively topological tensor network, ATTN），它根据自表示张量的结构信息来确定边的秩（edge rank），并能够以数据驱动的策略给出更好的张量表示。具体而言，在多视图张量聚类中，我们分析自表示张量不同模态之间的高阶相关性，并从全连接张量网络中剪除弱相关模态之间的连接。由此得到的新的张量网络能够针对具有不同张量结构的各种数据集，高效地利用自表示中本质的聚类信息。进一步采用基于贪心算法的自适应秩递增策略，以提升对低秩结构的捕获能力。我们将 ATTN 应用于多视图子空间聚类，并使用交替方向乘子法（alternating direction method of multipliers）求解。实验结果表明，基于 ATTN 的多视图子空间聚类在六个多视图数据集上优于对比方法。
+\end{abstract}
+
+\noindent\textbf{关键词（Index Terms）：}多视图子空间聚类，张量网络，自适应拓扑，低秩表示，图像重构。
+
+\section{引言}\label{sec:intro}
+
+聚类是一种重要的机器学习技术，被应用于计算机视觉、数据挖掘、生物医学工程等多个领域\cite{ref29,ref32,ref45}。它旨在根据数据样本之间的相似度将其划分为不同的组。由于特征采集设备日益廉价，同一对象可以从不同视图加以描述\cite{ref52}。例如，某一事件由不同媒体机构以不同新闻加以报道；同一场景由不同种类的摄像机获取多个视频；一幅图像可以由多种类型的特征描述\cite{ref52}。这些多视图数据同时提供互补且一致的信息，从而提升聚类性能\cite{ref16,ref18}。已有大量多视图子空间聚类（multi-view subspace clustering, MSC）模型被提出，以充分利用本质信息\cite{ref7,ref28,ref39}。
+
+大多数 MSC 方法通过生成潜在的子空间表示并将其输入谱聚类算法来完成\cite{ref45}。矩阵或张量分解是子空间表示的关键技术之一\cite{ref32}。文献\cite{ref4,ref12,ref27}采用非负矩阵分解（NMF）来利用多视图数据。Zheng 等人\cite{ref59}提出一种新的双线性分解，旨在有效获取跨不同视图的潜在共识信息。由于基于矩阵表示的 MSC 方法总是分别处理各视图特有的数据矩阵，缺乏捕获视图间信息的能力，我们主要关注基于张量的多视图子空间聚类（tensor based multi-view subspace clustering, TMSC）方法，这类方法将多个自表示矩阵堆叠为三阶张量。通过对所得表示张量施加不同的低秩张量约束，TMSC 在捕获跨视图的高阶信息方面具有优势，从而取得可观的性能\cite{ref8,ref17}。在张量分解方面，CANDECOMP/PARAFAC（CP）分解与 Tucker 分解是两种经典方法，已被应用于 TMSC 模型以发现嵌入自表示张量中的低秩信息\cite{ref9,ref33,ref51}。然而，CP 秩的计算通常是 NP 难的，这带来病态性与计算问题。此外，大量前期工作表明，在高阶张量分解中，CP 分解与 Tucker 分解往往迅速退化，无法充分利用自表示张量的高阶信息\cite{ref53}。由于凸性以及利用三阶张量低秩信息的良好能力，基于张量奇异值分解的张量核范数（t-SVD-TNN）被引入 TMSC\cite{ref23,ref40,ref44}。尽管基于 t-SVD 的 MSC 方法通过旋转自表示张量来探索视图间相关性，但高阶张量中的高维相关信息仍未得到充分挖掘，因为 t-SVD 操作无法同时捕获视图间与视图内的信息。由于数据量不断增长，张量网络模型的发展受到推动\cite{ref32}。为捕获张量数据的局部特征与几何信息，图正则化非负张量环（GNTR）分解被用于 MSC\cite{ref54}。与聚类任务中最先进的基于张量的方法相比，它取得了更好的聚类结果。此外，He 等人\cite{ref44}采用 TR 分解并提出多模态张量子空间聚类算法（MMTSC），用于有或缺失条目情形下的张量空间聚类。然而，与一般张量网络相比，张量环只在两个因子之间建立连接，导致对高阶张量相关性的刻画能力有限。
+
+一般而言，上述 TMSC 方法在某些应用中可以获得有竞争力的聚类性能，但仍存在一些挑战。首先，现有模型所涉及的张量分解的拓扑结构与因子计算会带来问题。例如，基于 Tucker 分解的张量核范数本质上是一个秩和范数，其相关矩阵是通过沿单一模态将张量矩阵化得到的，因此高度不平衡\cite{ref3}。而且，它在基于矩阵 SVD 的空间中描述低秩信息，导致次优的表示\cite{ref49}。对于 t-SVD，它存在旋转敏感性，并且在挖掘自表示张量第三模态的信息方面存在缺陷\cite{ref31}，这使得基于 t-SVD 的 TMSC 方法无法同时捕获视图内与视图间的信息。由于 TR 分解只考虑相邻模态的相关性，并且对张量模态的置换高度敏感\cite{ref60}，所得自表示张量在高阶情形下可能不灵活且不充分。其次，基于张量分解的 MSC 方法需要预先确定秩。如在文献\cite{ref9}中，额外进行了多次秩拟合实验以获得不同表示张量的最优秩，这对处理多视图聚类任务而言效率低且繁琐。第三，多视图数据集来自不同应用领域，其自表示张量可能为获得最优聚类而具有不同的低秩结构。这意味着通过某一特定张量约束来捕获本质聚类信息可能导致次优的子空间表示与聚类性能。
+
+为弥补上述问题，我们提出自适应拓扑张量网络（adaptively topological tensor network, ATTN）框架，用于从自表示张量中搜索近似最优的张量拓扑，并将其用于求解 TMSC 任务。该模型能够基于原始多视图数据，从相应的自表示张量中自适应地找出几乎最契合其自身结构的拓扑网络架构。我们的算法并非简单地将网络秩从 1 开始增加以搜索合适的网络结构，而是利用相关性信息，通过从全连接张量网络（fully connected tensor network, FCTN）\cite{ref60}中移除冗余连接来搜索合适的网络结构。随后，我们提出基于贪心算法的秩递增算法，自动学习网络的最优秩，从而提升其表示能力并更好地捕获相关的视图内与视图间信息。在六个多视图数据集上的实验结果表明，所提出的数据驱动张量网络在聚类任务中的六项聚类指标上优于现有方法。整体流程如图~\ref{fig:f1}~所示。主要贡献总结如下：
+
+\begin{itemize}
+  \item 我们提出自适应拓扑张量网络（ATTN）框架。它能够通过从已有张量网络中剪除冗余连接，为特定的实例张量自适应地搜索合适的拓扑。若两个相邻因子之间不存在或几乎没有相关性，则连接它们的边将被剪除。
+  \item 我们构造优化模型并开发相应的求解算法，称为自适应拓扑张量网络算法（adaptively topological tensor network algorithm, ATTNA）。它根据相对标准误差（relative standard error）恰当地依据相关性选择冗余连接，并额外采用基于贪心算法的秩递增策略。图像重构实验证明了所提出模型的有效性。
+  \item 我们将 ATTN 应用于多视图子空间聚类，并提出基于自适应拓扑张量网络的多视图子空间聚类（ATTN-MSC）。在六个基准多视图数据集上的数值实验表明，与最先进方法相比，所提出方法在六项常用指标上具有优越性。
+\end{itemize}
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.85\textwidth]{fig1.png}
+\caption{所提出的 ATTN-MSC 的流程。给定多视图数据集 $\{X_v\}, v=1,\cdots,V$，得到其相应的自表示矩阵 $\{Z_v\}, v=1,\cdots,V$，并将它们堆叠为三阶表示张量 $\mathcal{Z}\in\mathbb{R}^{I\times I\times V}$。样本数 $I$ 可进一步分解为 $I_1$ 与 $I_2$，其中 $I=I_1\times I_2$，$I_1$ 为每个簇中的样本数，$I_2$ 为组数。为更好地利用低秩信息，将 $\mathcal{Z}$ 重塑为大小为 $(I_1\times I_2\times I_3\times I_4\times I_5)$ 的五阶张量，其中 $I_1\times I_2=I$，$I_3\times I_4=I$，$I_5=V$，且 $I_d\,(d=1,\cdots,4)$ 中有两个为簇数。进一步地，应用张量网络架构学习框架来挖掘 $\mathcal{Z}$ 中的低秩性质与高阶相关性。最终聚类结果由谱聚类利用亲和矩阵 $\mathbf{M}=\frac{1}{V}\sum_{v=1}^{V}\left(|Z_v|+|Z_v^{T}|\right)$ 得到。}
+\label{fig:f1}
+\end{figure*}
+
+本文其余部分组织如下。第 2 节简要介绍符号与相关工作。第 3 节详细描述最优拓扑张量网络框架及其相应学习算法。第 4 节介绍 ATTN-MSC 模型及求解它的相应优化算法，并在第 4 节讨论该算法的存储复杂度与计算复杂度。此外，第 5 节给出实验结果与综合分析。最后，第 6 节给出结论。
+
+\section{符号与预备知识}\label{sec:not}
+
+本节首先简要介绍本文中使用的张量运算的若干符号与预备知识，然后讨论基于张量的多视图子空间聚类的相关工作。
+
+\subsection{符号}
+
+全文中使用小写字母、粗体小写字母、粗体大写字母与花体字母分别表示标量、向量、矩阵与张量，例如 $g$、$\mathbf{g}$、$\mathbf{G}$ 与 $\mathcal{G}$。常用符号列于表~\ref{tab:t1}，其中 $\mathcal{G}$ 为三阶张量。
+
+\begin{table}[!t]
+\centering
+\caption{本文符号汇总。}
+\label{tab:t1}
+\small\setlength{\tabcolsep}{3pt}
+\begin{tabular}{ll}
+\toprule
+符号 & 定义 \\
+\midrule
+$\mathcal{G}_i$ & $\mathcal{G}_i=\mathcal{G}(:,:,i)$ \\
+$g_{i_1,i_2,i_3}$ & 张量 $\mathcal{G}$ 的第 $(i_1,i_2,i_3)$ 个元素 \\
+$\mathcal{G}(i_1,i_2,i_3)$ & 张量 $\mathcal{G}$ 的第 $(i_1,i_2,i_3)$ 个元素 \\
+$\mathrm{tr}(\mathbf{G})$ & $\mathrm{tr}(\mathbf{G})=\sum_{i=1}^{I}g_{i,i}$ \\
+$\|\mathbf{G}\|_1$ & $\|\mathbf{G}\|_1=\sum_{i_1,i_2}|g_{i_1,i_2}|$ \\
+$\|\mathbf{G}\|_F$ & $\|\mathbf{G}\|_F=\sqrt{\sum_{i_1,i_2}g_{i_1,i_2}^2}$ \\
+$\|\mathbf{G}\|_*$ & $\mathbf{G}$ 的奇异值之和 \\
+$\|\mathbf{G}\|_\infty$ & $\|\mathbf{G}\|_\infty=\max_{i_1,i_2}|G_{i_1,i_2}|$ \\
+$\|\mathbf{G}\|_{2,1}$ & $\|\mathbf{G}\|_{2,1}=\sum_j\|\mathbf{G}(:,j)\|_2$ \\
+$\|\mathcal{G}\|_F$ & $\|\mathcal{G}\|_F=\sqrt{\sum_{i_1,i_2,i_3}|g_{i_1,i_2,i_3}|^2}$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{预备知识}
+
+\begin{definition}（模态-$n$ 展开）\cite{ref20} 对于张量 $\mathcal{G}\in\mathbb{R}^{I_1\times\cdots\times I_N}$，其沿第 $n$ 个模态的矩阵化记为 $\mathbf{G}_{(n)}\in\mathbb{R}^{I_n\times I_1I_2\cdots I_{n-1}I_{n+1}\cdots I_N}$。
+\end{definition}
+
+\begin{definition}（张量收缩）\cite{ref30} 对于张量 $\mathcal{A}\in\mathbb{R}^{I_1\times\cdots\times I_N\times J_1\times\cdots\times J_L}$ 与 $\mathcal{B}\in\mathbb{R}^{J_1\times\cdots\times J_L\times K_1\times\cdots\times K_M}$，张量收缩指将它们的公共指标 $J_1,\cdots,J_L$ 收缩，得到 $\mathcal{C}=\TC(\mathcal{A},\mathcal{B})\in\mathbb{R}^{I_1\times\cdots\times I_N\times K_1\times\cdots\times K_M}$，其元素计算为
+\end{definition}
+
+\begin{equation}\label{eq:c1}\tag{1}
+\fitmath{c_{i_1,\ldots,i_N,k_1,\ldots,k_M}=\sum_{j_1,\cdots,j_L}a_{i_1,\cdots,i_N,j_1,\cdots,j_L}\,b_{j_1,\cdots,j_L,k_1,\cdots,k_M}.}
+\end{equation}
+
+\subsection{基于张量的多视图子空间聚类}
+
+大多数基于张量的多视图子空间聚类模型基于自表示假设，即每个样本可以表示为所有样本的线性组合\cite{ref32}。给定多视图数据 $\mathbf{X}_v\in\mathbb{R}^{C_v\times I}\,(v=1,\cdots,V)$，其中 $C_v$ 为特征维数，$I$ 为样本数，$V$ 为视图数。因此，TMSC 模型的一般形式可写为
+
+\begin{equation}\label{eq:c2}\tag{2}
+\fitmath{\begin{aligned}
+\min_{Z_v,E_v}\quad & \lambda L(\mathbf{E})+R(\mathcal{Z})\\
+\mathrm{s.\ t.}\quad & \mathbf{X}_v=\mathbf{X}_v Z_v+\mathbf{E}_v,\ v=1,\cdots,V,\\
+& \mathcal{Z}=\Omega(Z_1,Z_2,\cdots,Z_V),\\
+& \mathbf{E}=[\mathbf{E}_1;\mathbf{E}_2;\cdots;\mathbf{E}_V],
+\end{aligned}}
+\end{equation}
+
+其中 $\lambda$ 表示权衡参数，$L(\cdot)$ 表示损失函数，$R(\cdot)$ 为正则化项，函数 $\Omega(Z_1,Z_2,\cdots,Z_V)$ 通过合并所有自表示矩阵 $Z_v\,(v=1,\cdots,V)$ 构造三阶张量 $\mathcal{Z}$。不同方法采用不同的正则化项，以更好地利用表示张量 $\mathcal{Z}$ 的低秩性质。Tucker 分解已被广泛用于 TMSC 中约束自表示张量\cite{ref9,ref10}。在文献\cite{ref33}中，采用基于 Tucker 分解与 CP 分解的 Kronecker 基表示张量稀疏度量。基于 t-SVD-TNN 的超拉普拉斯正则化非凸低秩表示（HNLR）方法\cite{ref44}被用于挖掘不同视图间的互补信息。为同时考虑非线性子空间聚类的全局共识约束与局部视图特有的几何正则化，提出超拉普拉斯正则化多线性多视图自表示（HLR-M2VS）\cite{ref50}。在文献\cite{ref40}中，基于 t-SVD-TNN 的张量对数正则化器能更好地逼近张量秩，以提升聚类性能。在文献\cite{ref44}中，用非凸拉普拉斯函数替代式~\eqref{eq:c2}中的 t-SVD-TNN，以改进全局低秩结构的逼近性能。通过额外施加超拉普拉斯正则化器，文献\cite{ref44}提出超拉普拉斯正则化非凸低秩表示（HNLR）。由于张量网络具有更紧凑、更灵活的结构来捕获低秩信息\cite{ref32}，非负张量环（NTR）分解与图正则化非负张量环（GNTR）分解被引入 TMSC，并取得了可观的聚类性能。然而，张量环只连接相邻模态，缺乏探索非相邻模态之间关系的能力。
+
+\subsection{张量分解}
+
+张量分解旨在将高维数据有效表示为稀疏互连的小因子矩阵与核心张量。它大致可分为两类：人工设计型与数据依赖型。CP 分解\cite{ref14}是经典的人工设计型张量分解模型之一，其思想是将高阶张量表示为有限个秩一因子之和。Tucker 分解\cite{ref42}将张量表示为核心张量沿每个模态乘以一个矩阵。此外，t-SVD 框架\cite{ref19}可视为矩阵奇异值分解的另一种推广。张量列车（Tensor Train, TT）分解在量子物理中也称为矩阵乘积态（MPS）\cite{ref36}，是最简单且最著名的张量网络态。TT 的主要思想是将 $N$ 阶张量分解为 $N$ 个因子，其中头尾因子为矩阵，其余为三阶张量。TR 模型\cite{ref58}将 TT 因子中的两个矩阵替换为三阶张量，并在它们之间建立额外运算，是 TT 的一种扩展形式。由于 TT 与 TR 分解只在两个相邻因子之间建立运算，提出一种新的张量分解——全连接张量网络（Fully Connected Tensor Network, FCTN）分解\cite{ref60}。它将 $N$ 阶张量分解为一系列低维的 $(N-1)$ 阶因子，并在任意两个因子之间建立运算。
+
+对于数据依赖型张量分解模型，已有一些工作开始探索张量补全、图像去噪与神经网络压缩中的最优张量网络拓扑\cite{ref1,ref13,ref22,ref35}。Ballani 等人提出一种凝聚策略并结合秩自适应交叉逼近技术，以在层次张量格式中实现树自适应逼近\cite{ref1}。文献\cite{ref13}采用逐步增加张量秩的简单贪心方法来提升张量分解模型的性能。通过重构张量网络的图表示，Li 等人\cite{ref22}采用遗传算法获得最优张量网络结构。文献\cite{ref35}定义广义张量秩来刻画张量网络中两个相邻因子之间的相关性，在此基础上提出自适应张量网络分解（ATN）。
+
+\section{自适应拓扑张量网络}\label{sec:attn}
+
+本节介绍广义张量网络及其相关概念，进一步给出所提出张量网络的细节及其相应算法。
+
+\subsection{表示}
+
+为适配聚类中来自多视图数据的各种表示张量，我们提出自适应拓扑张量网络（ATTN）框架。本文中，为更好地确定对于具有不同可能自表示张量的张量网络而言哪些边的秩是重要的，我们采用 FCTN 架构。因此，在介绍模型之前，先在本节给出 FCTN 的数学模型及若干相关概念。
+
+\begin{definition}（全连接张量网络（FCTN））\cite{ref60} FCTN 通过对 $N$ 个张量因子的多重线性运算来表示 $N$ 阶张量。给定 $N$ 阶张量 $\mathcal{X}\in\mathbb{R}^{I_1\times I_2\times\cdots\times I_N}$，FCTN 分解可写为
+\end{definition}
+
+\begin{equation}\label{eq:c3}\tag{3}
+\fitmath{\begin{aligned}
+\mathcal{X}(i_1,i_2,\cdots,i_N)=&\TC(\{\mathcal{G}^{(n)}\}_{n=1}^{N})(i_1,\cdots,i_n,\cdots,i_N)\\
+=&\sum_{r_{1,2}=1}^{R_{1,2}}\sum_{r_{1,3}=1}^{R_{1,3}}\cdots\sum_{r_{1,N}=1}^{R_{1,N}}\sum_{r_{2,3}=1}^{R_{2,3}}\cdots\sum_{r_{N-1,N}=1}^{R_{N-1,N}}\\
+&\Big\{\mathcal{G}^{(1)}(i_1,r_{1,2},r_{1,3},\cdots,r_{1,N})\cdots\\
+&\mathcal{G}^{(n)}(i_n,r_{1,n},r_{2,n},\cdots,r_{n-1,n},r_{n,n+1},\cdots,r_{n,N})\cdots\\
+&\mathcal{G}^{(N)}(i_N,r_{1,N},r_{2,N},\cdots,r_{N-1,N})\Big\},
+\end{aligned}}
+\end{equation}
+
+注意每个核心张量中只有一个独立维度，因此第 $n$ 个张量中的指标 $i_1$ 可简写为 $i_n$，$1\leq n\leq N$。于是 FCTN 的边秩 $\mathbf{R}_{\mathrm{FCTN}}$ 可表示为一个 $(N-1)\times(N-1)$ 矩阵：
+
+\begin{equation}\label{eq:c4}\tag{4}
+\mathbf{R}_{\mathrm{FCTN}}=
+\begin{pmatrix}
+R_{1,2} & R_{1,3} & \cdots & R_{1,N}\\
+R_{2,1} & R_{2,3} & \cdots & R_{2,N}\\
+\vdots & \vdots & \ddots & \vdots\\
+R_{N-1,1} & R_{N-1,2} & \cdots & R_{N-1,N}
+\end{pmatrix},
+\end{equation}
+
+其中 $R_{i,j}$ 表示 $\mathcal{G}^{(i)}$ 与 $\mathcal{G}^{(j)}$ 之间公共模态的维度，并满足 $R_{i,j}=R_{j,i}\,(1\leq i<j\leq N,\,i,j\in\mathbb{N}_+)$。
+
+\begin{definition}（冗余连接）给定由张量网络 $\mathcal{X}=\Psi(\mathcal{G}^{(1)},\mathcal{G}^{(2)},\cdots,\mathcal{G}^{(N)})$ 表示的 $N$ 阶张量，该张量网络中连接数为 $B$，$N$ 为张量因子数。$\Psi$ 中的冗余连接由所涉及的模态对之间的相关性决定，这种相关性可由如下定义的相对标准误差（RSE）反映：
+\end{definition}
+
+\begin{equation}\label{eq:c5}\tag{5}
+\fitmath{\RSE=\frac{\|\mathcal{X}-\mathcal{X}_{\mathrm{new}}\|_F}{\|\mathcal{X}\|_F},}
+\end{equation}
+
+其中 $\mathcal{X}_{\mathrm{new}}$ 为重构张量，$\mathcal{X}$ 为原始张量。$\RSE_{\Psi}$ 表示由张量网络 $\Psi$ 重构张量的 RSE，$\RSE_{\Psi-R_{i,j}}\,(R_{i,j}=R_{j,i},\,1\leq i<j\leq N,\,i,j\in\mathbb{N}_+)$ 表示由去掉 $R_{i,j}$ 连接的张量网络 $\Psi$ 重构张量的 RSE。这些值的变化计算为 $\delta(b)=\RSE_{\Psi-R_{i,j}}-\RSE_{\Psi},\,b=1,\cdots,B$，其中 $B$ 为边连接数。与“有价值的”连接（其消失会使 $\RSE_{\Psi-R_{i,j}}$ 迅速上升）不同，无意义连接的丢失总是导致很小的 $\delta(b)$。如此，冗余连接记为 $\{R_{i,j}\}\in\mathbb{R}^{C}$，其中 $C$ 为冗余连接数，其 $\delta(b)$ 值远小于其他连接。
+
+给定 $N$ 阶张量 $\mathcal{X}$，所提出的 ATTN 将获得具有如下三个特征的最优拓扑 $\Psi(\mathcal{G}^{(1)},\cdots,\mathcal{G}^{(N)})$。首先，在能够充分利用每个模态上本质信息的前提下，$\Psi$ 保证张量因子的数量最少，即不存在内部张量因子。此外，$\Psi$ 中的冗余连接均被剪除，剩余的边秩 $R_{i,j}^{\mathrm{OA}}$ 均为最有希望的连接。
+
+\subsection{优化模型与算法}
+
+现有大多数张量网络是模型驱动的。然而，一些近期应用拥有来自不同来源的海量数据。使用具有预定义架构的张量网络来逼近这些不同的高阶数据张量，可能导致次优性能并浪费数据结构信息。因此，我们希望以数据驱动的方式获得能够很好拟合不同数据的自表示张量的张量网络架构，而 FCTN 能够满足这一要求。因此，ATTN 分解的优化问题可表述为 FCTN 分解：
+
+\begin{equation}\label{eq:c6}\tag{6}
+\fitmath{\min_{\mathcal{G}^{(1)},\cdots,\mathcal{G}^{(N)}}\ \left\|\mathcal{X}-\TC(\{\mathcal{G}^{(n)}\}_{n=1}^{N})\right\|_F.}
+\end{equation}
+
+为与所获得的自适应网络扩展 $\Psi$ 相区分，将初始张量网络结构 FCTN 记为 $\widetilde{\Psi}$，其边连接数为 $B=N(N-1)/2$。ATTNA 的详细算法流程如下。
+
+\subsubsection{初始化 $\widetilde{\Psi}$ 并用 ALS 算法更新 $\widetilde{\Psi}$}
+
+用较小的秩随机初始化 $\widetilde{\Psi}$（但不小于 2 以保证全连接），例如 $R_{i,j}^{(\widetilde{\Psi})}=r=2,\,1\leq i<j\leq N,\,i,j\in\mathbb{N}_+$。由于式~\eqref{eq:c6}所得问题包含 $N$ 个变量 $\{\mathcal{G}^{(n)}\}_{n=1}^{N}$，可采用交替最小二乘（ALS）算法求解。ALS 算法的原理是在固定其他变量的同时依次更新每个变量，直到所有变量满足收敛准则\cite{ref20}。因此，每个子问题的闭式解为
+
+\begin{equation}\label{eq:c7}\tag{7}
+\fitmath{\mathcal{G}^{(n)}=\arg\min_{\mathcal{G}^{(n)}_{(1)}}\left\|\mathbf{X}-\mathcal{G}^{(n)}_{(1)}\mathbf{A}_{(n)}^{\neq n}\right\|_F,}
+\end{equation}
+
+其中 $\mathcal{A}^{\neq n}=\TC(\mathcal{G}^{(1)},\cdots,\mathcal{G}^{(n-1)},\mathcal{G}^{(n+1)},\cdots,\mathcal{G}^{(N)})$，$\mathbf{A}_{(n)}^{\neq n}$ 是 $\mathcal{A}^{\neq n}$ 的模态-$n$ 展开。
+
+\subsubsection{剪除冗余连接}
+
+剪除冗余连接的过程可进一步分为两部分。首先，参照定义 4 选择冗余连接。$\RSE_{\widetilde{\Psi}}$ 与 $\RSE_{\widetilde{\Psi}-R_{i,j}}\,(1\leq i<j\leq N,\,i,j\in\mathbb{N}_+)$ 分别表示由 $N$ 阶网络 $\widetilde{\Psi}$ 重构张量的相对标准误差，以及去掉 $\widetilde{\Psi}$ 中 $R_{i,j}\in\mathbf{R}_{\widetilde{\Psi}}$ 这条边（即令 $R_{i,j}=1$）后重构张量的相对标准误差。其次，通过依次计算 $\delta(b)=\RSE_{\widetilde{\Psi}-R_{i,j}}-\RSE_{\widetilde{\Psi}},\,b=1,\cdots,B$（$B$ 为边连接数），获得大小为 $C$ 的冗余连接集合 $\{R_{i,j}\}\,(1\leq i<j\leq N,\,i,j\in\mathbb{N}_+)$。除此之外，所选秩 $\{R_{i,j}\}$ 的值将被置为 1。
+
+\subsubsection{基于贪心算法的秩递增策略}
+
+式~\eqref{eq:c6}的一个关键问题是自动确定边的秩。本文采用一种逻辑启发式算法，即贪心搜索\cite{ref2,ref38}，来选择最有希望的秩。贪心算法的主要思想是在每个阶段做出局部最优选择，期望由此得到全局最优解\cite{ref11}。对于具有 $C$ 条冗余连接的 $N$ 阶张量网络，每次迭代有 $B-C$ 种选择来逐步增加秩。
+
+将去掉冗余连接后的边秩放入矩阵 $\mathbf{R}_{\mathrm{OA}}\in\mathbb{R}^{(N-1)\times(N-1)}$ 中。在每次迭代中，$\mathbf{R}_{\mathrm{OA}}$ 中的每个 $R_{i,j}\in\mathbf{R}_{\mathrm{OA}}\,(1\leq i<j\leq N,\,i,j\in\mathbb{N}_+)$ 依次按步长 $a$ 增加。于是 $R_{i,j}=R_{i,j}+a$，涉及的核 $\mathcal{G}^{(i)}$ 与 $\mathcal{G}^{(j)}$ 相应增加一个新切片，记为 $\widetilde{\mathcal{G}}^{(i)}$ 与 $\widetilde{\mathcal{G}}^{(j)}$。此外，对每个可能的边秩 $R_{i,j}$，再经过少量迭代优化如下 $\RSE(b_1)$：
+
+\begin{equation}\label{eq:c8}\tag{8}
+\fitmath{\RSE(b_1)=\frac{\left\|\TC(\{\mathcal{G}^{(1)},\cdots,\widetilde{\mathcal{G}}^{(j)},\cdots,\mathcal{G}^{(N)}\})-\TC(\{\mathcal{G}^{(n)}\}_{n=1}^{N})\right\|_F}{\left\|\TC(\{\mathcal{G}^{(n)}\}_{n=1}^{N})\right\|_F},}
+\end{equation}
+
+其中 $b_1=1,\cdots,(B-C)$。基于此，选择使 $\RSE(b_1)$ 下降最陡的边秩 $R_{i,j}$ 最终增加。ALS 估计与秩递增步骤反复进行，直到误差 $\|\mathcal{X}-\mathcal{X}_{\mathrm{new}}\|_F/\|\mathcal{X}\|_F$ 小于预定义阈值 $\varepsilon$，或迭代次数达到最大值。
+
+注意秩-1 连接意味着在张量收缩之前它已被移除，因为这样的边是不必要的且不会影响计算一致性。因此，两个相连的因子表明相应边秩大于 1，反之亦然。由于篇幅限制，这些策略的优化过程细节在补充材料中说明。由于所提出方法在剪除冗余连接的同时增强新张量网络的表示能力，ATTNA 能够针对不同输入张量自动搜索最优架构。
+
+\subsection{复杂度分析}
+
+由于 ATTNA 严重依赖 ALS 算法，其计算复杂度主要来自两部分，即 $\mathcal{A}^{\neq n}$ 的张量收缩与计算 $\mathcal{G}^{(n)}_{(1)}$ 的矩阵求逆。前者包含 $(N-2)$ 次矩阵乘法，其复杂度为 $O(NrBIN^{-1})$。此外，矩阵求逆的计算代价为 $O(NrBIN)$。ATTNA 中边秩数为 $B$ 且其值均预定义为相同的较小值 $r$，而基于贪心算法的秩递增策略中的边秩数等于 $(B-C)$，其秩记为 $R_{\mathrm{OA}}$。因此，根据上述讨论，其复杂度为 $O(NR_{\mathrm{OA}}B^{-C}IN)$。不考虑迭代次数时，ATTNA 的整体计算复杂度为 $O(NIN(R_{\mathrm{OA}}^{B-C}+r^{B}))$。
+
+另一方面，ATTNA 的存储代价由 $\{\mathcal{G}^{(n)}\}_{n=1}^{N}$ 的大小构成。设每个因子 $\mathcal{G}^{(n)}$ 所含连接的平均数为 $c$，则整体存储代价为 $O(NIR_{\mathrm{OA}}^{c})$。
+
+\section{面向多视图子空间聚类的自适应拓扑张量网络}\label{sec:attnmsc}
+
+\subsection{问题表述}
+
+给定多视图数据集 $\mathbf{X}_v\in\mathbb{R}^{C_v\times I},\,v=1,\cdots,V$，其中 $C_v$ 为特征维数，$V$ 与 $I$ 分别为视图数与样本数。施加最优拓扑张量网络约束后，基于自表示的多视图子空间聚类（MSC）模型可改写为
+
+\begin{equation}\label{eq:c9}\tag{9}
+\fitmath{\begin{aligned}
+\min_{Z_v,E_v,\{\mathcal{G}^{(n)}\}_{n=1}^{N}}\ & \lambda\|\mathbf{E}\|_{2,1}+\left\|\mathcal{Z}-\Phi\!\left(\Psi(\{\mathcal{G}^{(n)}\}_{n=1}^{N}),[I,I,V]\right)\right\|_F^2\\
+\mathrm{s.\ t.}\ & \mathbf{X}_v=\mathbf{X}_v Z_v+\mathbf{E}_v,\ v=1,\cdots,V,\\
+& \mathcal{Z}=\Omega(Z_1,Z_2,\cdots,Z_V),\\
+& \mathbf{E}=[\mathbf{E}_1;\mathbf{E}_2;\cdots;\mathbf{E}_V],
+\end{aligned}}
+\end{equation}
+
+其中函数 $\Omega(Z_1,Z_2,\cdots,Z_V)$ 通过合并所有自表示矩阵 $Z_v\,(v=1,\cdots,V)$ 构造三阶张量 $\mathcal{Z}$。进一步地，函数 $\Phi(\mathcal{T},\mathbf{s})$ 以尺寸向量 $\mathbf{s}$ 重构张量 $\mathcal{T}$，$N$ 为张量因子数。$\Psi(\{\mathcal{G}^{(n)}\}_{n=1}^{N})$ 表示所提出的最优张量网络。
+
+由于 MSC 中样本总数为 $I=I_1\times I_2$，其中 $I_1$ 为簇数，$I_2$ 等于每个簇中的样本数。考虑到在更高阶张量中利用低秩信息的性能更有吸引力，将自表示张量 $\mathcal{Z}\in\mathbb{R}^{I\times I\times V}$ 重组为大小为 $I_1\times I_2\times I_3\times I_4\times V$ 的五阶张量，其中 $I_1\times I_2=I$，$I_3\times I_4=I$，且 $I_d\,(d=1,\cdots,4)$ 中有两个为簇数。同时，$N=5$。
+
+\subsection{求解}
+
+上述问题可通过增广拉格朗日乘子法（ALM）\cite{ref25}求解。额外引入变量 $\mathbf{S}$ 后，式~\eqref{eq:c9}中的优化问题可改写为如下项的极小化：
+
+\begin{equation}\label{eq:c10}\tag{10}
+\fitmath{\begin{aligned}
+&L(Z_1,\cdots,Z_V;\mathbf{E}_1,\cdots,\mathbf{E}_V;\mathbf{S})\\
+=&\lambda\|\mathbf{E}\|_{2,1}+\left\|\mathbf{S}-\Phi\!\left(\Psi(\{\mathcal{G}^{(n)}\}_{n=1}^{N}),[I,I,V]\right)\right\|_F^2\\
+&+\sum_{v=1}^{V}\Big(\langle \mathbf{Y}_v,\mathbf{X}_v-\mathbf{X}_v Z_v-\mathbf{E}_v\rangle
++\frac{\mu}{2}\|\mathbf{X}_v-\mathbf{X}_v Z_v-\mathbf{E}_v\|_F^2\Big)\\
+&+\langle \mathbf{W},\mathcal{Z}-\mathbf{S}\rangle+\frac{\rho}{2}\|\mathcal{Z}-\mathbf{S}\|_F^2\\
+\mathrm{s.\ t.}\ &\mathcal{Z}=\Omega(Z_1,Z_2,\cdots,Z_V).
+\end{aligned}}
+\end{equation}
+
+其中 $\mu$ 与 $\rho$ 为惩罚参数，$\mathbf{Y}_v$ 与 $\mathbf{W}$ 为拉格朗日乘子。固定其他变量并交替更新每个变量以优化上述项。因此，式~\eqref{eq:c10}中的问题可转化为交替求解以下四个子问题，其相应解详述如下。
+
+\subsubsection{关于 $Z_v$ 的子问题}
+
+保持其他参数 $\mathbf{E}$、$\mathbf{S}$、$\mathbf{Y}_v$ 与 $\mathbf{W}$ 的值不变，$Z_v$ 的子问题为
+
+\begin{equation}\label{eq:c11}\tag{11}
+\fitmath{\begin{aligned}
+\min_{Z_v}\ &\langle \mathbf{Y}_v,\mathbf{X}_v-\mathbf{X}_v Z_v-\mathbf{E}_v\rangle
++\frac{\mu}{2}\|\mathbf{X}_v-\mathbf{X}_v Z_v-\mathbf{E}_v\|_F^2\\
+&+\langle \mathbf{W}_v,Z_v-S_v\rangle+\frac{\rho}{2}\|Z_v-S_v\|_F^2.
+\end{aligned}}
+\end{equation}
+
+将式~\eqref{eq:c11}中目标函数关于 $Z_v$ 的导数置零，可得
+
+\begin{equation}\label{eq:c12}\tag{12}
+\fitmath{Z_v^{t+1}=\Big(\mathbf{I}+\frac{\mu}{\rho}\mathbf{X}_v^{T}\mathbf{X}_v\Big)^{-1}\!\left(\frac{\mathbf{X}_v^{T}\mathbf{Y}_v+\mu\mathbf{X}_v^{T}\mathbf{X}_v-\mu\mathbf{X}_v^{T}\mathbf{E}_v-\mathbf{W}_v}{\rho}+S_v\right).}
+\end{equation}
+
+\subsubsection{关于 $\mathbf{E}_v$ 的子问题}
+
+固定其他变量，为更新 $\mathbf{E}_v\,(v=1,\cdots,V)$ 求解如下问题：
+
+\begin{equation}\label{eq:c13}\tag{13}
+\fitmath{\begin{aligned}
+\mathbf{E}_v^{t+1}=&\arg\min_{\mathbf{E}}\lambda\|\mathbf{E}\|_{2,1}
++\sum_{v=1}^{V}\Big(\langle \mathbf{Y}_v^{t},\mathbf{X}_v-\mathbf{X}_v Z_v^{t+1}-\mathbf{E}_v\rangle\\
+&+\frac{\mu}{2}\|\mathbf{X}_v-\mathbf{X}_v Z_v^{t+1}-\mathbf{E}_v\|_F^2\Big)\\
+=&\arg\min_{\mathbf{E}}\frac{\lambda}{\mu}\|\mathbf{E}\|_{2,1}+\frac{1}{2}\|\mathbf{E}-\mathbf{D}\|_F^2,
+\end{aligned}}
+\end{equation}
+
+其中 $\mathbf{D}$ 由矩阵 $\mathbf{X}_v-\mathbf{X}_v Z_v^{t+1}+(1/\mu)\mathbf{Y}_v^t\,(v=1,\cdots,V)$ 沿列方向垂直拼接构造。根据文献\cite{ref41}，上述问题具有如下闭式解：
+
+\begin{equation}\label{eq:c14}\tag{14}
+\mathbf{E}_{:,i}^{t+1}=
+\begin{cases}
+\displaystyle\left(1-\frac{\lambda/\mu}{\|\mathbf{D}_{:,i}\|_2}\right)\mathbf{D}_{:,i}, & \|\mathbf{D}_{:,i}\|_2>\dfrac{\lambda}{\mu},\\[2mm]
+0, & \text{其他}.
+\end{cases}
+\end{equation}
+
+\subsubsection{关于 $\mathbf{S}$ 的子问题}
+
+当 $\mathbf{E}$、$Z_v$、$\mathbf{Y}_v$ 与 $\mathbf{W}$ 固定时，$\mathbf{S}^{t+1}$ 可通过求解如下极小化问题获得：
+
+\begin{equation}\label{eq:c15}\tag{15}
+\fitmath{\mathbf{S}^{t+1}=\arg\min_{\mathbf{S}}\left\|\mathbf{S}-\Phi\!\left(\Psi(\{\mathcal{G}^{(n)}\}_{n=1}^{N}),[I,I,V]\right)\right\|_F^2
++\frac{\rho}{2}\left\|\mathbf{S}-\left(Z^{t+1}+\frac{1}{\rho}\mathbf{W}^{t}\right)\right\|_F^2.}
+\end{equation}
+
+可以清楚看出，当 $\mathbf{S}=\Phi(\Psi(\{\mathcal{G}^{(n)}\}_{n=1}^{N}),[I,I,V])\approx Z^{t+1}+\frac{1}{\rho}\mathbf{W}^{t}$ 时，上述问题的最小值可无限趋近于 0。基于此，将其转化为如下形式：
+
+\begin{equation}\label{eq:c16}\tag{16}
+\fitmath{\begin{aligned}
+\min_{\mathbf{S}}\ &\frac{\rho}{2}\left\|\mathbf{S}-\left(Z^{t+1}+\frac{1}{\rho}\mathbf{W}^{t}\right)\right\|_F^2\\
+\mathrm{s.\ t.}\ &\mathbf{S}=\Phi\!\left(\Psi(\{\mathcal{G}^{(n)}\}_{n=1}^{5}),[I,I,V]\right).
+\end{aligned}}
+\end{equation}
+
+在此基础上，通过额外使用 ATTNA 可轻松求解式~\eqref{eq:c16}的问题。通过将张量 $(Z+\frac{1}{\rho}\mathbf{W})$ 重构为大小为 $I_1\times I_2\times I_3\times I_4\times V$ 的五阶张量 $\mathcal{F}$，将 $\mathcal{F}$ 送入 ATTNA 即可得到核心张量 $\widetilde{\mathcal{G}}^{(1)},\cdots,\widetilde{\mathcal{G}}^{(5)}$。随后，低秩表示张量 $\mathbf{S}^{t+1}$ 更新为
+
+\begin{equation}\label{eq:c17}\tag{17}
+\mathbf{S}^{t+1}=\Phi\!\left(\TC(\{\widetilde{\mathcal{G}}^{(n)}\}_{n=1}^{5}),[I,I,V]\right).
+\end{equation}
+
+注意，$\mathcal{F}$ 的 ATTN 拓扑 $\Psi$ 在第 $t$ 次迭代时每隔一定间隔学习一次，例如间隔 $t=5$。在后续迭代中，应用已学到的 $\Psi$ 通过 ATTNA 中第 4--17 步来逼近张量 $\mathcal{F}$。
+
+\subsubsection{更新拉格朗日乘子}
+
+在更新其他参数之后，拉格朗日乘子可按如下方式更新：
+
+\begin{equation}\label{eq:c18}\tag{18}
+\fitmath{\begin{aligned}
+\mathbf{Y}_v^{t+1}&=\mathbf{Y}_v^{t}+\mu\left(\mathbf{X}_v-\mathbf{X}_v Z_v^{t+1}-\mathbf{E}_v^{t+1}\right),\\
+\mathbf{W}^{t+1}&=\mathbf{W}^{t}+\rho\left(Z^{t+1}-\mathbf{S}^{t+1}\right).
+\end{aligned}}
+\end{equation}
+
+反复更新上述变量，可相应得到表示矩阵 $Z_v\,(v=1,\cdots,V)$。进一步地，使用 $\mathbf{M}=\frac{1}{V}\sum_{v=1}^{V}\left(|Z_v|+|Z_v^{T}|\right)$ 作为亲和矩阵，将其输入谱聚类算法以获得最终聚类结果。面向多视图子空间聚类的自适应拓扑张量网络（ATTN-MSC）方法的整个优化过程在算法~\ref{alg:a1}中简要总结。此外，为便于理解，ATTN-MSC 流程的图示已在图~\ref{fig:f1}中给出。
+
+\begin{algorithm}[!t]
+\caption{面向多视图子空间聚类的 ATTN（ATTN-MSC）}
+\label{alg:a1}
+\begin{algorithmic}[1]
+\State \textbf{输入：}多视图数据 $\{\mathbf{X}_v\},v=1,\cdots,V$，张量尺寸 $[I_1,I_2,I_3,I_4,V]$，$\varepsilon$，$B=10$；
+\State \textbf{初始化：}$\mathbf{S}=\mathbf{W}=0$，$Z_v=0$，$\mathbf{E}_v=0$；$\rho=10^{-4}$，$\mu=10^{-5}$，$\mathrm{tol}=10^{-7}$，$\eta=2$，$t=0$，$\mu_{\max}=\rho_{\max}=10^{10}$；
+\While{$t\leq \mathrm{iter}_{\max}$}
+  \For{$v=1$ to $V$}
+    \State 由式~\eqref{eq:c12}更新 $Z_v^{t+1}$；
+  \EndFor
+  \State 由式~\eqref{eq:c14}更新 $\mathbf{E}^{t+1}$；
+  \For{$v=1$ to $V$}
+    \State 由式~\eqref{eq:c18}更新 $\mathbf{Y}_v^{t+1}$；
+  \EndFor
+  \State 得到 $Z^{t+1}=\Phi(\Omega(Z_1^{t+1},\cdots,Z_V^{t+1}),[I_1,I_2,I_3,I_4,V])$；
+  \State 通过 ATTNA 更新 $\mathbf{S}^{t+1}$；
+  \State 得到 $Z^{t+1}=\Phi(Z^{t+1},[I,I,V])$；
+  \State 由式~\eqref{eq:c18}更新 $\mathbf{W}^{t+1}$；
+  \State $\mu=\min(\eta\mu,\mu_{\max})$，$\rho=\min(\eta\rho,\rho_{\max})$；
+  \State 令 $c_{\max}=\max\left(\errA,\errB\right)$；
+  \If{$c_{\max}\leq \mathrm{tol}$}
+    \State \textbf{break;}
+  \EndIf
+  \State $t=t+1$；
+\EndWhile
+\State 计算亲和矩阵：$\mathbf{M}=\frac{1}{V}\sum_{v=1}^{V}\left(|Z_v|+|Z_v^{T}|\right)$；
+\State 以亲和矩阵 $\mathbf{M}$ 应用谱聚类方法；
+\State \textbf{输出：}聚类结果。
+\end{algorithmic}
+\end{algorithm}
+
+其中收敛判据里的 $\mathrm{RecErr}$ 与 $\mathrm{MatErr}$ 分别指式~\eqref{eq:c19}定义的重构误差 $\max_v\|\mathbf{X}_v-\mathbf{X}_v\mathbf{S}_v-\mathbf{E}_v\|_\infty$ 与匹配误差 $\max_v\|Z_v-\mathbf{S}_v\|_\infty$。
+
+\subsection{计算复杂度分析}
+
+ATTN-MSC 算法整体复杂度主要来自三部分。计算自表示张量 $Z$ 的代价为 $O(VI^3)$。至于求解关于 $\mathbf{E}$ 的子问题，它包含矩阵求逆与矩阵乘法，代价为 $O(VI^2)$。ATTN 算法中更新 $\mathbf{S}$ 的计算复杂度为 $O(VI^2(r^{10}+R^{10-C}))$。因此，TNAL-MSC 的总复杂度为 $O(TVI^3+VI^2r^{10}+TVI^2R^{10-C}+TVI^2)$，其中 $T$ 为 ATTN-MSC 的迭代次数，$r$ 为预定义边秩，$R$ 为 $\mathbf{S}$ 的秩。（注：原文此处将方法记为 ``TNAL-MSC''，系 ATTN-MSC 的笔误。）
+
+\section{实验与分析}\label{sec:exp}
+
+本节通过图像重构实验说明 ATTNA 在挖掘低秩性质方面的优势。此外，为证明所提出模型 ATTN-MSC 的优越性，在六个不同应用上将其与两种单视图方法、七种基于矩阵的多视图模型以及四种基于张量的多视图方法进行比较。
+
+\subsection{低秩分析}
+
+使用五幅真实世界图像\footnote{http://sipi.usc.edu/database/database.php?volume=misc}进行图像重构实验以证明 ATTNA 的优势。本文将其分别命名为 ``Lena''、``Peppers''、``House''、``Sailboat'' 与 ``Baboon''，尺寸均为 $256\times256\times3$。其图示见补充材料中的图 1。由于后续将进一步用于多视图子空间聚类中的五阶张量，本节将其原始形式转换为 $16\times16\times16\times16\times3$ 的张量。
+
+本节比较各算法在图像重构上的有效性与低秩性质。在几乎相同的 RSE 下，分别采用 Tucker 分解、TT-ALS、TR-ALS、FCTN-ALS、ATN 与 ATTNA 对应的算法来表示图像张量。不同张量分解的存储代价已计算并列于表~\ref{tab:t2}。除预处理图像与计算存储代价所需时间外，表~\ref{tab:t2}中的运行时间仅包含分解与重构的主体部分。考虑到迭代算法的速度主要影响这些方法的运行时间，实验中除 ATN 外所有方法的最大迭代次数设为 300。此外，这些方法的实际迭代次数汇总于表~\ref{tab:t3}。
+
+如表~\ref{tab:t2}的结果所示，在相同条件下，ATTNA 的运行时间几乎为第二优，但存储代价性能达到最优。由此可见，与其他分解相比，所提出模型能更好地利用低秩信息。
+
+\begin{table*}[!t]
+\centering
+\caption{基于五幅真实世界图像的 Tucker、TT、TR、FCTN、ATN 与 ATTN 算法图像重构实验结果比较。}
+\label{tab:t2}
+\small\setlength{\tabcolsep}{6pt}
+\begin{tabular}{llccc}
+\toprule
+数据集 & 方法 & RSE & 时间(s) & 存储代价 \\
+\midrule
+Lena    & Tucker & 0.137 & 35.37  & 30649 \\
+        & TT     & 0.137 & 2.89   & 4047 \\
+        & TR     & 0.136 & 119.20 & 1668 \\
+        & FCTN   & 0.137 & 14.43  & 2064 \\
+        & ATN    & 0.137 & 23.17  & 2438 \\
+        & ATTN   & 0.135 & 9.91   & 1356 \\
+\midrule
+Peppers & Tucker & 0.148 & 74.33  & 21785 \\
+        & TT     & 0.150 & 10.84  & 7439 \\
+        & TR     & 0.150 & 310.31 & 3352 \\
+        & FCTN   & 0.149 & 28.40  & 3852 \\
+        & ATN    & 0.147 & 49.49  & 3116 \\
+        & ATTN   & 0.150 & 14.91  & 2610 \\
+\midrule
+House   & Tucker & 0.103 & 28.83  & 16739 \\
+        & TT     & 0.098 & 6.86   & 6095 \\
+        & TR     & 0.098 & 223.72 & 2591 \\
+        & FCTN   & 0.097 & 25.44  & 3228 \\
+        & ATN    & 0.100 & 51.31  & 3116 \\
+        & ATTN   & 0.098 & 20.66  & 2130 \\
+\midrule
+Sailboat& Tucker & 0.138 & 56.16  & 32741 \\
+        & TT     & 0.138 & 20.03  & 9295 \\
+        & TR     & 0.138 & 10.23  & 8766 \\
+        & FCTN   & 0.138 & 31.23  & 4428 \\
+        & ATN    & 0.137 & 54.97  & 5190 \\
+        & ATTN   & 0.138 & 24.06  & 3708 \\
+\midrule
+Baboon  & Tucker & 0.161 & 47.49  & 21721 \\
+        & TT     & 0.161 & 14.66  & 7439 \\
+        & TR     & 0.160 & 302.93 & 3528 \\
+        & FCTN   & 0.160 & 33.42  & 4194 \\
+        & ATN    & 0.161 & 38.95  & 7302 \\
+        & ATTN   & 0.161 & 20.17  & 3058 \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{table}[!t]
+\centering
+\caption{图像重构实验中 TT、TR、FCTN、ATN 与 ATTN 算法的实际迭代次数。}
+\label{tab:t3}
+\small\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lccccc}
+\toprule
+方法 & TT & TR & FCTN & ATN & ATTN \\
+\midrule
+迭代次数 & 2 & 2/300 & 300 & 5000 & 300 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{多视图数据集与对比聚类算法}
+
+在六个覆盖不同应用的多视图数据集上评估 ATTN-MSC 的有效性，包括文本聚类、通用物体聚类、人脸聚类、树木图像聚类与场景聚类。统计信息汇总于表~\ref{tab:t4}，详情参见补充材料。注意 Caltech101-7 中七类的样本数严重不平衡，从 34 到 798 不等，且样本量 1474 不能被类别数整除，这给将三阶自表示张量重塑为五阶张量带来挑战。为解决这些问题，选择 $22\times67\times22\times67\times6$ 的尺寸以平衡张量重塑与多视图信息挖掘。
+
+\begin{table*}[!t]
+\centering
+\caption{不同多视图数据集的统计信息。}
+\label{tab:t4}
+\small\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lcccccc}
+\toprule
+数据集 & 样本数($I$) & 视图数($V$) & 簇数 & 目标 & 五维尺寸($I_1,\cdots,I_4,V$) \\
+\midrule
+Yale       & 165  & 3 & 15  & 人脸 & (11,15,11,15,3) \\
+UCIDigits  & 2000 & 3 & 10  & 数字 & (200,10,200,10,3) \\
+Reuters    & 1200 & 5 & 6   & 文本 & (200,6,200,6,5) \\
+100leaves  & 1600 & 3 & 100 & 树木 & (100,16,100,16,3) \\
+Caltech101-7 & 1474 & 6 & 7  & 物体 & (22,67,22,67,6) \\
+MSRCV1     & 210  & 6 & 7   & 场景 & (30,7,30,7,6) \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\subsection{评价指标}
+
+实验中使用六个广泛应用的指标评价聚类性能：F-score、Precision、Recall、归一化互信息（NMI）、调整兰德指数（AR）与准确率（ACC）。详细信息请参见文献\cite{ref15,ref24,ref37,ref57}。显然，这些指标值越大表示聚类性能越好。
+
+\subsection{聚类性能比较}
+
+由于不同初始化可能导致不同性能，本文报告对比算法的平均性能及其标准差，即均值（标准差），每个实验运行 10 次。此外，最佳结果以粗体突出显示，次优结果以下划线标出。六个多视图数据集上的详细聚类结果见表~\ref{tab:t5}与补充材料。由这些实验结果可得出如下观察。
+
+\begin{table*}[!t]
+\centering
+\caption{Yale 数据集上的聚类结果。对 ATTN-MSC，设定 $\lambda=0.5$。}
+\label{tab:t5}
+\footnotesize\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lcccccc}
+\toprule
+方法 & F-score & Precision & Recall & NMI & AR & ACC \\
+\midrule
+SPC$_{\mathrm{best}}$ & 0.138(0.003) & 0.078(0.002) & 0.571(0.011) & 0.319(0.015) & 0.034(0.004) & 0.216(0.008) \\
+LRR$_{\mathrm{best}}$ & 0.554(0.025) & 0.510(0.030) & 0.606(0.019) & 0.741(0.014) & 0.522(0.027) & 0.731(0.022) \\
+Co-reg      & 0.520(0.066) & 0.487(0.073) & 0.558(0.057) & 0.699(0.043) & 0.486(0.071) & 0.642(0.066) \\
+DiMSC       & 0.564(0.002) & 0.543(0.001) & 0.586(0.003) & 0.727(0.010) & 0.535(0.001) & 0.709(0.003) \\
+RMSC        & 0.510(0.086) & 0.489(0.092) & 0.535(0.079) & 0.686(0.060) & 0.477(0.092) & 0.638(0.097) \\
+LMSC        & 0.519(0.003) & 0.475(0.006) & 0.572(0.000) & 0.717(0.002) & 0.484(0.004) & 0.679(0.007) \\
+ECMSC       & 0.460(0.008) & 0.407(0.010) & 0.530(0.014) & 0.685(0.006) & 0.420(0.009) & 0.679(0.028) \\
+LTMSC       & 0.620(0.009) & 0.599(0.011) & 0.643(0.006) & 0.764(0.006) & 0.594(0.009) & 0.736(0.004) \\
+t-SVD-MSC   & 0.902(0.066) & 0.891(0.075) & 0.915(0.058) & 0.946(0.036) & 0.896(0.071) & 0.934(0.053) \\
+ETLMSC      & 0.542(0.055) & 0.509(0.053) & 0.580(0.061) & 0.706(0.043) & 0.510(0.059) & 0.654(0.044) \\
+HLR-M2VS    & 0.695(0.010) & 0.673(0.011) & 0.718(0.010) & 0.817(0.006) & 0.674(0.011) & 0.772(0.012) \\
+CoMSC       & 0.627(0.000) & 0.607(0.000) & 0.953(0.000) & 0.762(0.000) & 0.602(0.000) & 0.739(0.000) \\
+JSMC        & 0.631(0.000) & 0.581(0.000) & 0.691(0.000) & 0.787(0.000) & 0.605(0.000) & 0.752(0.000) \\
+\textbf{ATTN-MSC} & \textbf{1.000(0.000)} & \textbf{1.000(0.000)} & \textbf{1.000(0.000)} & \textbf{1.000(0.000)} & \textbf{1.000(0.000)} & \textbf{1.000(0.000)} \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+总体而言，所提出的 ATTN-MSC 算法在六个多视图数据集上的六项评价指标均取得最佳结果。具体而言，所提出的 ATTN-MSC 与 t-SVD-MSC 在 Yale、UCI Digits 与 100leaves 数据集上几乎在所有指标中取得前两名。然而，在 Yale 数据集上，ATTN-MSC 相比 t-SVD-MSC 在六项指标上分别提升了 10.86\%、12.23\%、9.29\%、5.71\%、11.61\% 与 7.07\%。在 UCI Digits 数据集上，ATTN-MSC 在六项指标上均达到 1，与 ETLMSC 相同，并相比 t-SVD-MSC 在六项指标上分别提升 5.26\%、5.26\%、5.15\%、5.60\%、5.82\% 与 2.56\%。对于 100leaves 数据集，ATTN-MSC 相比 t-SVD-MSC 在 F-score、Precision、Recall、NMI、AR 与 ACC 上分别提升 4.13\%、7.27\%、1.04\%、0.61\%、4.24\% 与 4.98\%。此外，在 Caltech101-7 与 MSRCV1 数据集上最具竞争力的模型是 HLR-M2VS。尽管如此，在这两个数据集上我们的结果平均而言分别比 HLR-M2VS 高 8.73\% 与 0.96\%。进一步地，在 Reuters 数据集上，ATTN-MSC 相比 ETLMSC 方法在六项指标上分别提升约 11.36\%、12.23\%、10.25\%、11.61\%、14.03\% 与 8.70\%。特别地，CoMSC 在 100leaves 与 Caltech101-7 数据集的 Recall 指标上取得了良好性能。然而，结合其他五项聚类指标，ATTN-MSC 在这两个数据集上总计分别比 CoMSC 高 4.82\% 与 24.61\%，在不平衡数据集上表现出先进性。因此，得益于 ATTNA 数据依赖框架捕获低秩信息的有前景能力，所提出的 ATTN-MSC 模型能够呈现更好的性能。
+
+\begin{equation}\label{eq:c19}\tag{19}
+\fitmath{\begin{aligned}
+\mathrm{Reconstruction\ Error}&=\max_v\left\{\|\mathbf{X}_v-\mathbf{X}_v\mathbf{S}_v-\mathbf{E}_v\|_\infty\right\},\\
+\mathrm{Match\ Error}&=\max_v\left\{\|Z_v-\mathbf{S}_v\|_\infty\right\},\ v=1,\cdots,V.
+\end{aligned}}
+\end{equation}
+
+模型有两个主要自由参数：平衡参数 $\lambda$ 与 $\varepsilon$。由于篇幅限制，仅展示不同 $\lambda$ 下 100leaves、MSRCV1 与 Reuters 数据集上的聚类性能结果，如图~\ref{fig:f5}所示。可以容易看出，当 $\lambda=\{0.01,0.05,0.1,1,10,50,100\}$、$\lambda=\{0.01,1,10,50,100\}$ 与 $\lambda=\{0.01,0.05,0.1\}$ 时，ATTN-MSC 在 100leaves、MSRCV1 与 Reuters 数据集上分别保持稳定。此外，Caltech101-7 数据集上不同 $\varepsilon$ 调节的评估结果如图~\ref{fig:f6}所示。因此，可以观察到当预定义 $\varepsilon$ 设为 0.76 时，ATTN-MSC 能取得有前景的性能。
+
+多视图聚类模型，如 Co-reg、DiMSC、RMSC、LMSC、ECMSC、CoMSC 与 JMSC，旨在利用跨多个视图的互补信息。因此，与基于单视图的聚类方法 SPC$_{\mathrm{best}}$ 与 LRR$_{\mathrm{best}}$ 相比，多视图方法均取得了显著改进。进一步地，LTMSC、t-SVD-MSC、ETLMSC、HLR-M2VS 与 ATTN-MSC 是基于张量的方法，其聚类性能几乎都高于其他基于矩阵的方法。此外，可以清楚看出，ATTN-MSC 在大多数真实世界数据集上优于现有基于张量的方法，这表明搜索数据依赖的最优张量网络架构是必要的。
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\linewidth]{fig2.png}
+\caption{Yale 数据集上性能前两位的 ATTN-MSC 与 t-SVD-MSC 的混淆矩阵图示。}
+\label{fig:f2}
+\end{figure}
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\linewidth]{fig3.png}
+\caption{LTMSC、HLR-M$^2$SC 与 ATTN-MSC 模型在 Reuters 数据集上捕获的亲和矩阵可视化。}
+\label{fig:f3}
+\end{figure}
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\linewidth]{fig4.png}
+\caption{Yale、MSRCV1 与 100leaves 数据集上的收敛结果。}
+\label{fig:f4}
+\end{figure}
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\linewidth]{fig5.png}
+\caption{100leaves、MSRCV1 与 Reuters 数据集上关于 $\lambda$ 的参数调节。}
+\label{fig:f5}
+\end{figure}
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\linewidth]{fig6.png}
+\caption{Caltech101-7 数据集上关于 $\varepsilon$ 的参数调节。}
+\label{fig:f6}
+\end{figure}
+
+此外，在图~\ref{fig:f2}中，给出 Yale 数据集上性能前两位方法的混淆矩阵。与 t-SVD-MSC 相比，ATTN-MSC 在几乎所有类别的准确率上都有提升，这可归因于最优张量网络约束的有效性。此外，图~\ref{fig:f3}可视化了 LTMSC、HLR-M$^2$VC、ATTN-MSC 方法在 Reuters 数据集上捕获的亲和矩阵。
+
+\subsection{模型讨论}
+
+在图~\ref{fig:f4}中，绘制 ATTN-MSC 在 Yale、MSRCV1 与 100leaves 数据集上的收敛曲线，其中 X 轴为迭代次数，Y 轴表示每次迭代步中重构误差与匹配误差（定义于式~\eqref{eq:c19}）的值。根据经验，该方法的优化迭代次数通常位于 40--150 范围内。
+
+\section{结论}\label{sec:conc}
+
+我们提出最优拓扑张量网络，用于描述来自各种多视图数据集的自表示张量的不同低秩信息。具体而言，基于一般张量网络，自动识别弱相关或不相关的连接并将其剪除。将相应的新结构送入基于贪心的秩递增算法，最终获得最优张量网络。为证明所提出模型的显著性能，将其应用于一个流行应用，即多视图子空间聚类。在六个真实世界数据集上的大量实验结果表明，与多种最先进的聚类方法相比，所提出的 ATTN-MSC 模型具有优越性。未来，将其应用于高阶张量补全、图像恢复等其他应用是有前景的。
+
+\section*{致谢}
+
+本工作得到国家自然科学基金（NSFC）项目 62171088、6220106011 与 U19A2052 的资助。
+
+\begin{thebibliography}{99}
+\bibitem{ref1} Jonas Ballani and Lars Grasedyck. Tree adaptive approximation in the hierarchical tensor format. SIAM Journal on Scientific Computing, 36(4):A1415--A1431, 2014.
+\bibitem{ref2} Andrew R Barron, Albert Cohen, Wolfgang Dahmen, and Ronald A DeVore. Approximation and learning by greedy algorithms. The Annals of Statistics, 36(1):64--94, 2008.
+\bibitem{ref3} Johann A Bengua, Ho N Phien, Hoang Duong Tuan, and Minh N Do. Efficient tensor completion for color image and video recovery: Low-rank tensor train. IEEE Transactions on Image Processing, 26(5):2466--2479, 2017.
+\bibitem{ref4} Maria Brbi\'c and Ivica Kopriva. Multi-view low-rank sparse subspace clustering. Pattern Recognition, 73:247--258, 2018.
+\bibitem{ref5} Xiaosha Cai, Dong Huang, Guang-Yu Zhang, and Chang-Dong Wang. Seeking commonness and inconsistencies: A jointly smoothed approach to multi-view subspace clustering. Information Fusion, 91:364--375, 2023.
+\bibitem{ref6} Xiaochun Cao, Changqing Zhang, Huazhu Fu, Si Liu, and Hua Zhang. Diversity-induced multi-view subspace clustering. In Proceedings of the IEEE Conference on Computer Vision and Pattern Recognition, pages 586--594, 2015.
+\bibitem{ref7} Huazhu Chen, Xuecheng Tai, and Weiwei Wang. Multi-view subspace clustering with inter-cluster consistency and intra-cluster diversity among views. Applied Intelligence, pages 1--17, 2022.
+\bibitem{ref8} Man-Sheng Chen, Chang-Dong Wang, and Jian-Huang Lai. Low-rank tensor based proximity learning for multi-view clustering. IEEE Transactions on Knowledge and Data Engineering, 2022.
+\bibitem{ref9} Yongyong Chen, Xiaolin Xiao, Chong Peng, Guangming Lu, and Yicong Zhou. Low-rank tensor graph learning for multi-view subspace clustering. IEEE Transactions on Circuits and Systems for Video Technology, 2021.
+\bibitem{ref10} Miaomiao Cheng, Liping Jing, and Michael K Ng. Tensor-based low-dimensional representation learning for multi-view clustering. IEEE Transactions on Image Processing, 28(5):2399--2414, 2018.
+\bibitem{ref11} Thomas H Cormen, Charles E Leiserson, Ronald L Rivest, and Clifford Stein. Introduction to Algorithms. MIT Press, 2022.
+\bibitem{ref12} Shengxiang Gao, Zhengtao Yu, Taisong Jin, and Ming Yin. Multi-view low-rank matrix factorization using multiple manifold regularization. Neurocomputing, 335:143--152, 2019.
+\bibitem{ref13} Meraj Hashemizadeh, Michelle Liu, Jacob Miller, and Guillaume Rabusseau. Adaptive tensor learning with tensor networks. arXiv preprint arXiv:2008.05437, 2020.
+\bibitem{ref14} Frank L Hitchcock. The expression of a tensor or a polyadic as a sum of products. Journal of Mathematics and Physics, 6(1-4):164--189, 1927.
+\bibitem{ref15} Dong Huang, Chang-Dong Wang, Jian-Sheng Wu, Jian-Huang Lai, and Chee-Keong Kwoh. Ultra-scalable spectral clustering and ensemble clustering. IEEE Transactions on Knowledge and Data Engineering, 32(6):1212--1226, 2019.
+\bibitem{ref16} Ling Huang, Hong-Yang Chao, and Chang-Dong Wang. Multi-view intact space clustering. Pattern Recognition, 86:344--353, 2019.
+\bibitem{ref17} Yuheng Jia, Hui Liu, Junhui Hou, Sam Kwong, and Qingfu Zhang. Multi-view spectral clustering tailored tensor low-rank representation. IEEE Transactions on Circuits and Systems for Video Technology, 31(12):4784--4797, 2021.
+\bibitem{ref18} Zhao Kang, Liangjian Wen, Wenyu Chen, and Zenglin Xu. Low-rank kernel learning for graph-based clustering. Knowledge-Based Systems, 163:510--517, 2019.
+\bibitem{ref19} Misha E Kilmer, Carla D Martin, and Lisa Perrone. A third-order generalization of the matrix SVD as a product of third-order tensors. Tufts University, Department of Computer Science, Tech. Rep. TR-2008-4, 2008.
+\bibitem{ref20} Tamara G Kolda and Brett W Bader. Tensor decompositions and applications. SIAM Review, 51(3):455--500, 2009.
+\bibitem{ref21} Abhishek Kumar, Piyush Rai, and Hal Daume. Co-regularized multi-view spectral clustering. Advances in Neural Information Processing Systems, 24:1413--1421, 2011.
+\bibitem{ref22} Chao Li and Zhun Sun. Evolutionary topology search for tensor network decomposition. In International Conference on Machine Learning, pages 5947--5957. PMLR, 2020.
+\bibitem{ref23} Zhenglai Li, Chang Tang, Xiao Zheng, Xinwang Liu, Wei Zhang, and En Zhu. High-order correlation preserved incomplete multi-view subspace clustering. IEEE Transactions on Image Processing, 31:2067--2080, 2022.
+\bibitem{ref24} Kun-Yu Lin, Ling Huang, Chang-Dong Wang, and Hong-Yang Chao. Multi-view proximity learning for clustering. In International Conference on Database Systems for Advanced Applications, pages 407--423. Springer, 2018.
+\bibitem{ref25} Zhouchen Lin, Minming Chen, and Yi Ma. The augmented Lagrange multiplier method for exact recovery of corrupted low-rank matrices. arXiv preprint arXiv:1009.5055, 2010.
+\bibitem{ref26} Guangcan Liu, Zhouchen Lin, Shuicheng Yan, Ju Sun, Yong Yu, and Yi Ma. Robust recovery of subspace structures by low-rank representation. IEEE Transactions on Pattern Analysis and Machine Intelligence, 35(1):171--184, 2012.
+\bibitem{ref27} Jialu Liu, Chi Wang, Jing Gao, and Jiawei Han. Multi-view clustering via joint nonnegative matrix factorization. In Proceedings of the 2013 SIAM International Conference on Data Mining, pages 252--260. SIAM, 2013.
+\bibitem{ref28} Jiyuan Liu, Xinwang Liu, Yuexiang Yang, Xifeng Guo, Marius Kloft, and Liangzhong He. Multiview subspace clustering via co-training robust data representation. IEEE Transactions on Neural Networks and Learning Systems, 2021.
+\bibitem{ref29} Si Liu, Xiaodan Liang, Luoqi Liu, Xiaohui Shen, Jianchao Yang, Changsheng Xu, Liang Lin, Xiaochun Cao, and Shuicheng Yan. Matching-CNN meets KNN: Quasi-parametric human parsing. In Proceedings of the IEEE Conference on Computer Vision and Pattern Recognition, pages 1419--1427, 2015.
+\bibitem{ref30} Yipeng Liu. Tensors for Data Processing: Theory, Methods, and Applications. Academic Press, 2021.
+\bibitem{ref31} Yipeng Liu, Longxi Chen, and Ce Zhu. Improved robust tensor principal component analysis via low-rank core matrix. IEEE Journal of Selected Topics in Signal Processing, 12(6):1378--1389, 2018.
+\bibitem{ref32} Yipeng Liu, Jiani Liu, Zhen Long, and Ce Zhu. Tensor subspace cluster. In Tensor Computation for Data Analysis, pages 219--239. Springer, 2022.
+\bibitem{ref33} Gui-Fu Lu, Hua Li, Yong Wang, and Ganyi Tang. Multi-view subspace clustering with kronecker-basis-representation-based tensor sparsity measure. Machine Vision and Applications, 32(6):1--12, 2021.
+\bibitem{ref34} Andrew Y Ng, Michael I Jordan, and Yair Weiss. On spectral clustering: Analysis and an algorithm. In Advances in Neural Information Processing Systems, pages 849--856, 2002.
+\bibitem{ref35} Chang Nie, Huan Wang, and Le Tian. Adaptive tensor networks decomposition. 2021.
+\bibitem{ref36} Ivan V Oseledets. Tensor-train decomposition. SIAM Journal on Scientific Computing, 33(5):2295--2317, 2011.
+\bibitem{ref37} Hinrich Sch\"utze, Christopher D Manning, and Prabhakar Raghavan. Introduction to Information Retrieval, volume 39. Cambridge University Press, 2008.
+\bibitem{ref38} Shai Shalev-Shwartz, Alon Gonen, and Ohad Shamir. Large-scale convex minimization with a low-rank constraint. arXiv preprint arXiv:1106.1622, 2011.
+\bibitem{ref39} Mengjing Sun, Pei Zhang, Siwei Wang, Sihang Zhou, Wenxuan Tu, Xinwang Liu, En Zhu, and Changjian Wang. Scalable multi-view subspace clustering with unified anchors. In Proceedings of the 29th ACM International Conference on Multimedia, pages 3528--3536, 2021.
+\bibitem{ref40} Xiaoli Sun, Youjuan Wang, and Xiujun Zhang. Multi-view subspace clustering via non-convex tensor rank minimization. In 2020 IEEE International Conference on Multimedia and Expo (ICME), pages 1--6. IEEE, 2020.
+\bibitem{ref41} Chang Tang, Xinzhong Zhu, Xinwang Liu, Miaomiao Li, Pichao Wang, Changqing Zhang, and Lizhe Wang. Learning a joint affinity graph for multiview subspace clustering. IEEE Transactions on Multimedia, 21(7):1724--1736, 2018.
+\bibitem{ref42} Ledyard R Tucker. Implications of factor analysis of three-way matrices for measurement of change. Problems in Measuring Change, 15(122-137):3, 1963.
+\bibitem{ref43} Hao Wang, Yan Yang, Bing Liu, and Hamido Fujita. A study of graph-based system for multi-view clustering. Knowledge-Based Systems, 163:1009--1019, 2019.
+\bibitem{ref44} Shuqin Wang, Yongyong Chen, Linna Zhang, Yigang Cen, and Viacheslav Voronin. Hyper-laplacian regularized nonconvex low-rank representation for multi-view subspace clustering. IEEE Transactions on Signal and Information Processing over Networks, 2022.
+\bibitem{ref45} Siwei Wang, Xinwang Liu, Xinzhong Zhu, Pei Zhang, Yi Zhang, Feng Gao, and En Zhu. Fast parameter-free multi-view subspace clustering with consensus anchor guidance. IEEE Transactions on Image Processing, 31:556--568, 2021.
+\bibitem{ref46} Xiaobo Wang, Xiaojie Guo, Zhen Lei, Changqing Zhang, and Stan Z Li. Exclusivity-consistency regularized multi-view subspace clustering. In Proceedings of the IEEE Conference on Computer Vision and Pattern Recognition, pages 923--931, 2017.
+\bibitem{ref47} Jianlong Wu, Zhouchen Lin, and Hongbin Zha. Essential tensor learning for multi-view spectral clustering. IEEE Transactions on Image Processing, 28(12):5910--5922, 2019.
+\bibitem{ref48} Rongkai Xia, Yan Pan, Lei Du, and Jian Yin. Robust multi-view spectral clustering via low-rank and sparse decomposition. In Proceedings of the AAAI Conference on Artificial Intelligence, volume 28, 2014.
+\bibitem{ref49} Yuan Xie, Dacheng Tao, Wensheng Zhang, Yan Liu, Lei Zhang, and Yanyun Qu. On unifying multi-view self-representations for clustering by tensor multi-rank minimization. International Journal of Computer Vision, 126(11):1157--1179, 2018.
+\bibitem{ref50} Yuan Xie, Wensheng Zhang, Yanyun Qu, Longquan Dai, and Dacheng Tao. Hyper-laplacian regularized multilinear multiview self-representations for clustering and semisupervised learning. IEEE Transactions on Cybernetics, 50(2):572--586, 2020.
+\bibitem{ref51} Bo Yang, Xiao Fu, and Nicholas D Sidiropoulos. Learning from hidden traits: Joint factor analysis and latent clustering. IEEE Transactions on Signal Processing, 65(1):256--269, 2016.
+\bibitem{ref52} Yan Yang and Hao Wang. Multi-view clustering: A survey. Big Data Mining and Analytics, 1(2):83--107, 2018.
+\bibitem{ref53} Jinshi Yu, Tao Zou, and Guoxu Zhou. Online subspace learning and imputation by tensor-ring decomposition. Neural Networks, 153:314--324, 2022.
+\bibitem{ref54} Yuyuan Yu, Guoxu Zhou, Ning Zheng, Yuning Qiu, Shengli Xie, and Qibin Zhao. Graph-regularized non-negative tensor-ring decomposition for multiway representation learning. IEEE Transactions on Cybernetics, 2022.
+\bibitem{ref55} Changqing Zhang, Huazhu Fu, Si Liu, Guangcan Liu, and Xiaochun Cao. Low-rank tensor constrained multiview subspace clustering. In Proceedings of the IEEE International Conference on Computer Vision, pages 1582--1590, 2015.
+\bibitem{ref56} Changqing Zhang, Qinghua Hu, Huazhu Fu, Pengfei Zhu, and Xiaochun Cao. Latent multi-view subspace clustering. In Proceedings of the IEEE Conference on Computer Vision and Pattern Recognition, pages 4279--4287, 2017.
+\bibitem{ref57} Guang-Yu Zhang, Yu-Ren Zhou, Chang-Dong Wang, Dong Huang, and Xiao-Yu He. Joint representation learning for multi-view subspace clustering. Expert Systems with Applications, 166:113913, 2021.
+\bibitem{ref58} Qibin Zhao, Guoxu Zhou, Shengli Xie, Liqing Zhang, and Andrzej Cichocki. Tensor ring decomposition. arXiv preprint arXiv:1606.05535, 2016.
+\bibitem{ref59} Qinghai Zheng, Jihua Zhu, Zhiqiang Tian, Zhongyu Li, Shanmin Pang, and Xiuyi Jia. Constrained bilinear factorization multi-view subspace clustering. Knowledge-Based Systems, 194:105514, 2020.
+\bibitem{ref60} Yu-Bang Zheng, Ting-Zhu Huang, Xi-Le Zhao, Qibin Zhao, and Tai-Xiang Jiang. Fully-connected tensor network decomposition and its application to higher-order tensor completion. In Proc. AAAI, volume 35, pages 11071--11078, 2021.
+\end{thebibliography}
+
+\newpage
+\section*{补充材料：面向多视图子空间聚类的自适应拓扑张量网络}
+
+\subsection*{A  ATTN 示例}
+
+五阶张量搜索特定张量网络拓扑的过程示例如图~\ref{fig:f7}所示。具体而言，首先用已有的复杂张量网络（例如 FCTN）表示自表示张量。在此基础上，根据连接的相关性判断 FCTN 中的连接是否为冗余。若张量网络相邻因子之间不存在或仅有弱相关性，则这些因子之间的连线（图~\ref{fig:f7}中的红线）将被剪除。
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\linewidth]{fig7.png}
+\caption{为五阶张量 $\mathcal{X}^{I_1\times I_2\times I_3\times I_4\times I_5}$ 生成张量网络拓扑的图示。}
+\label{fig:f7}
+\end{figure}
+
+\subsection*{B  ATTN 算法概览}
+
+ATTN 的优化过程在算法~\ref{alg:a2}与算法~\ref{alg:a3}中概述。
+
+\begin{algorithm}[!t]
+\caption{ATTN 算法（ATTNA）}
+\label{alg:a2}
+\begin{algorithmic}[1]
+\State \textbf{输入：$N$ 阶数据张量 $\mathcal{X}\in\mathbb{R}^{I_1\times I_2\times\cdots\times I_N}$，初始秩 $r=2$，最大迭代次数 $\mathrm{iter}_{\max}$，算法停止阈值 $\mathrm{tol}_{\mathrm{als}}=10^{-6}$，预定义精度 $\varepsilon$，$\mathrm{iter}=1$，$B$；}
+\State \textbf{初始化：}随机初始化 $\mathcal{G}^{(1)},\cdots,\mathcal{G}^{(N)}$；
+\State $\mathcal{X}_{\mathrm{new}}=\TC(\mathcal{G}^{(1)},\cdots,\mathcal{G}^{(N)})$；
+\While{$\mathrm{iter}\leq \mathrm{iter}_{\max}$}
+  \State $\mathcal{X}_{\mathrm{last}}=\mathcal{X}_{\mathrm{new}}$；
+  \For{$n=1,\cdots,N$}
+    \State $\mathcal{A}^{\neq n}=\TC(\mathcal{G}^{(1)},\cdots,\mathcal{G}^{(n-1)},\mathcal{G}^{(n+1)},\cdots,\mathcal{G}^{(N)})$；
+    \State $\mathbf{A}^{\neq n}_{(n)}=\mathrm{reshape}(\mathcal{A}^{\neq n},[I_n,I_1\cdots I_N/I_n])$；
+    \State $\mathcal{G}^{(1)}_{(n)}\leftarrow\arg\min\|\mathbf{X}_{(n)}-\mathcal{G}^{(1)}_{(n)}\mathbf{A}^{\neq n}_{(n)}\|_F$；
+    \State $\mathcal{G}^{(n)}=\mathrm{reshape}(\mathcal{G}^{(n)}_{(1)},\mathrm{size}(\mathcal{G}^{(n)}))$；
+  \EndFor
+  \State $\mathcal{X}_{\mathrm{new}}=\TC(\mathcal{G}^{(1)},\cdots,\mathcal{G}^{(N)})$；
+  \If{$\|\mathcal{X}_{\mathrm{new}}^{t}-\mathcal{X}_{\mathrm{last}}^{t}\|_F/\|\mathcal{X}_{\mathrm{last}}^{t}\|_F\leq \mathrm{tol}_{\mathrm{als}}$}
+    \State \textbf{break;}
+  \EndIf
+  \State $\mathrm{iter}=\mathrm{iter}+1$；
+\EndWhile
+\For{$b=1,\cdots,B$}
+  \State 计算 $\delta(b)=\RSE_{\Psi-R_{i,j}}-\RSE_{\Psi}$；
+\EndFor
+\State 选择冗余连接，并将相应边秩置为 1；
+\State 通过基于贪心算法的秩递增策略进一步优化新张量网络，即算法~\ref{alg:a3}；
+\State \textbf{输出：}$\mathcal{G}^{(1)},\cdots,\mathcal{G}^{(N)}$，$\mathcal{X}_{\mathrm{new}}$。
+\end{algorithmic}
+\end{algorithm}
+
+\begin{algorithm}[!t]
+\caption{基于贪心算法的秩递增算法}
+\label{alg:a3}
+\begin{algorithmic}[1]
+\State \textbf{输入：}$\mathcal{G}^{(1)},\cdots,\mathcal{G}^{(N)}$，$\mathcal{X}\in\mathbb{R}^{I_1\times I_2\times\cdots\times I_N}$，边秩 $\mathbf{R}_{\mathrm{OA}}$，阈值 $\varepsilon$，$\mathrm{iter}_{\max}$，$i=1$，步长 $a$；
+\While{$i\leq \mathrm{iter}_{\max}$}
+  \State 重复 ATTNA 中第 6--12 行；
+  \If{$\|\mathcal{X}_{\mathrm{new}}-\mathcal{X}\|_F/\|\mathcal{X}\|_F>\varepsilon$}
+    \State 选择边秩 $R_{i,j}$；
+    \State $R_{i,j}=R_{i,j}+1$；
+    \State 向 $\mathcal{G}^{(i)}$ 添加一个新切片；
+    \State 向 $\mathcal{G}^{(j)}$ 添加一个新切片；
+  \EndIf
+  \State $i=i+a$；
+\EndWhile
+\State \textbf{输出：}$\mathcal{G}^{(1)},\cdots,\mathcal{G}^{(N)}$。
+\end{algorithmic}
+\end{algorithm}
+
+\subsection*{C  实验相关材料}
+
+\subsubsection*{C.1 图像重构中的图像样本}
+
+使用五幅真实世界图像进行图像重构实验，以证明所提出张量网络框架的优越性。如图~\ref{fig:f8}所示，本文将其命名为 ``Lena''、``Peppers''、``House''、``Sailboat'' 与 ``Baboon''。
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\linewidth]{fig8.png}
+\caption{图像重构实验中的五幅图像。}
+\label{fig:f8}
+\end{figure}
+
+\subsubsection*{C.2 多视图数据集描述}
+
+Yale\footnote{http://cvc.cs.yale.edu/cvc/projects/yalefaces/yalefaces.html} 人脸数据集包含 15 个个体的 165 幅灰度图像。每类 11 幅图像，其中每幅对应不同的面部表情或配置。提取维度为 4096 的原始像素、维度为 3304 的 LBP 特征与维度为 6750 的 Gabor 特征作为三个视图。
+
+UCI Digit\footnote{http://archive.ics.uci.edu/ml} 数据集包含 2000 幅 0 到 9 手写数字的灰度图像。每个数字包含 200 个样本。选取三种特征，包括维度为 240 的 $2\times3$ 窗口像素均值（PIX）、维度为 76 的傅里叶系数与维度为 6 的形态学特征（MOR）。
+
+Reuters\footnote{http://lig-membres.imag.fr/grimal/data.html} 包含来自六类的 2000 篇文档，每篇以五种语言描述，包括英语、法语、德语、意大利语与西班牙语。这些视图的维度分别为 4819、4810、4892、4858 与 4777。
+
+一百种植物叶片数据集（100leaves）\footnote{https://archive.ics.uci.edu/ml/datasets/One-hundred+plant+species+leaves+data+set} 来自 UCI 仓库。该多视图数据集包含 1600 个样本，具有三个视图，包括形状描述子、细尺度边界与纹理信息。这些视图的维度均为 64。每个样本属于一百种植物之一\cite{ref43}。
+
+Caltech101-7\footnote{http://www.vision.caltech.edu/Image Datasets/Caltech101/} 是 Caltech101 的子集，每类约含 40 至 800 幅图像。该数据集中选取七个流行类别，包括人脸、摩托车、美元纸币、加菲猫、史努比、停车标志与温莎椅\cite{ref28}。选取六个视图，包括 48 维 Gabor 特征、40 维小波矩（Wm）、254 维 centrist 特征、1984 维 HOG 特征、512 维 Gist 特征与 928 维 LBP 特征。
+
+MSRCV1\footnote{http://research.microsoft.com/en-us/projects/objectclassrecognition/} 是一个场景数据集，由来自 7 个簇的 210 幅图像样本组成，具有 6 个视图，包括 1302 维 CENTRIST、48 维 CMT、512 维 GIST、100 维 HOG、256 维 LBP 与 210 维 DoG-SIFT。
+
+\subsubsection*{C.3 十种对比方法描述}
+
+SPC$_{\mathrm{best}}$\cite{ref34}：在所有视图中通过标准谱聚类获得最佳聚类划分。
+LRR$_{\mathrm{best}}$\cite{ref26}：在所有视图中通过低秩表示获得最佳聚类划分。
+Co-reg\cite{ref21}：提出共正则化方案，将其用于谱聚类算法以获得聚类结果。
+DiMSC\cite{ref6}：利用 Hilbert-Schmidt 独立性准则作为多样性项，促使学到的自表示彼此不同。
+RMSC\cite{ref48}：一种新的马尔可夫链方法，通过恢复共享的低秩转移概率矩阵实现鲁棒多视图谱聚类。
+LMSC\cite{ref56}：一种潜在多视图子空间聚类模型，寻求潜在表示并同时利用跨多视图的互补信息。
+ECMSC\cite{ref46}：一种新颖的多视图子空间聚类方法，引入位置感知的排他性项与一致性项以提升聚类性能。
+LTMSC\cite{ref55}：对表示矩阵采用低秩张量约束进行多视图子空间聚类。
+t-SVD-MSC\cite{ref49}：使用基于 t-SVD 的张量核范数，在自表示假设下学习最优子空间。
+ETLMSC\cite{ref47}：一种基于马尔可夫链的本质张量学习方法，用于探索多视图表示中的高阶相关性。
+HLR-M2VS\cite{ref50}：基于 t-SVD 处理多视图非线性子空间表示问题。
+CoMSC\cite{ref28}：提出一种优雅的 MSC 模型，在数据分组的同时去除冗余信息。
+JSMC\cite{ref5}：专注于在子空间表示学习中寻求跨不同视图的共性与不一致性。
+
+\subsubsection*{C.4 多视图子空间聚类实验结果}
+
+UCI Digits、Reuters、100leaves、Caltech101-7 与 MSRCV1 数据集上的聚类结果见表~\ref{tab:t6}至表~\ref{tab:t10}。最佳结果以粗体突出显示，次优结果以下划线标出。
+
+\begin{table*}[!t]
+\centering
+\caption{UCI Digits 数据集上的聚类结果。对 ATTN-MSC，设定 $\lambda=0.1$。}
+\label{tab:t6}
+\footnotesize\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lcccccc}
+\toprule
+方法 & F-score & Precision & Recall & NMI & AR & ACC \\
+\midrule
+SPC$_{\mathrm{best}}$ & 0.517(0.001) & 0.508(0.001) & 0.902(0.000) & 0.576(0.000) & 0.462(0.001) & 0.644(0.002) \\
+LRR$_{\mathrm{best}}$ & 0.441(0.003) & 0.434(0.003) & 0.449(0.004) & 0.507(0.003) & 0.378(0.004) & 0.571(0.002) \\
+Co-reg      & 0.705(0.033) & 0.694(0.040) & 0.715(0.027) & 0.732(0.023) & 0.671(0.037) & 0.804(0.048) \\
+DiMSC       & 0.308(0.009) & 0.276(0.009) & 0.346(0.009) & 0.391(0.011) & 0.221(0.010) & 0.453(0.026) \\
+RMSC        & 0.845(0.050) & 0.842(0.055) & 0.848(0.046) & 0.850(0.031) & 0.828(0.056) & 0.903(0.055) \\
+LMSC        & 0.744(0.001) & 0.742(0.001) & 0.746(0.001) & 0.776(0.001) & 0.716(0.001) & 0.846(0.001) \\
+ECMSC       & 0.709(0.004) & 0.661(0.003) & 0.764(0.006) & 0.781(0.003) & 0.674(0.005) & 0.719(0.006) \\
+LTMSC       & 0.740(0.015) & 0.727(0.014) & 0.753(0.016) & 0.765(0.012) & 0.710(0.017) & 0.794(0.011) \\
+t-SVD-MSC   & 0.950(0.000) & 0.950(0.000) & 0.951(0.000) & 0.947(0.000) & 0.945(0.000) & 0.975(0.000) \\
+ETLMSC      & 1.000(0.000) & 1.000(0.000) & 1.000(0.000) & 1.000(0.000) & 1.000(0.000) & 1.000(0.000) \\
+HLR-M2VS    & 0.996(0.000) & 0.996(0.000) & 0.996(0.000) & 0.995(0.000) & 0.996(0.000) & 0.998(0.000) \\
+CoMSC       & 0.660(0.000) & 0.648(0.000) & 0.931(0.000) & 0.707(0.000) & 0.622(0.000) & 0.748(0.001) \\
+JSMC        & 0.762(0.000) & 0.726(0.000) & 0.802(0.000) & 0.804(0.000) & 0.734(0.000) & 0.796(0.000) \\
+\textbf{ATTN-MSC} & \textbf{1.000(0.000)} & \textbf{1.000(0.000)} & \textbf{1.000(0.000)} & \textbf{1.000(0.000)} & \textbf{1.000(0.000)} & \textbf{1.000(0.000)} \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{table*}[!t]
+\centering
+\caption{Reuters 数据集上的聚类结果。对 ATTN-MSC，设定 $\lambda=0.1$。}
+\label{tab:t7}
+\footnotesize\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lcccccc}
+\toprule
+方法 & F-score & Precision & Recall & NMI & AR & ACC \\
+\midrule
+SPC$_{\mathrm{best}}$ & 0.344(0.003) & 0.317(0.017) & 0.379(0.032) & 0.267(0.008) & 0.199(0.010) & 0.473(0.021) \\
+LRR$_{\mathrm{best}}$ & 0.297(0.000) & 0.241(0.000) & 0.387(0.000) & 0.184(0.000) & 0.116(0.000) & 0.376(0.000) \\
+Co-reg      & 0.347(0.004) & 0.319(0.013) & 0.383(0.020) & 0.275(0.007) & 0.203(0.009) & 0.466(0.003) \\
+DiMSC       & 0.352(0.000) & 0.309(0.000) & 0.408(0.000) & 0.285(0.000) & 0.201(0.000) & 0.462(0.000) \\
+RMSC        & 0.398(0.007) & 0.382(0.012) & 0.416(0.012) & 0.348(0.013) & 0.272(0.010) & 0.542(0.024) \\
+LMSC        & 0.407(0.000) & 0.374(0.000) & 0.447(0.000) & 0.342(0.000) & 0.276(0.000) & 0.562(0.000) \\
+ECMSC       & 0.279(0.000) & 0.200(0.000) & 0.461(0.000) & 0.130(0.000) & 0.061(0.000) & 0.315(0.000) \\
+LTMSC       & 0.304(0.000) & 0.253(0.000) & 0.380(0.000) & 0.196(0.001) & 0.130(0.000) & 0.382(0.001) \\
+t-SVD-MSC   & 0.792(0.001) & 0.784(0.000) & 0.800(0.001) & 0.779(0.001) & 0.750(0.001) & 0.882(0.000) \\
+ETLMSC      & 0.898(0.114) & 0.891(0.128) & 0.907(0.098) & 0.896(0.087) & 0.877(0.138) & 0.920(0.118) \\
+HLR-M2VS    & 0.714(0.001) & 0.704(0.001) & 0.724(0.001) & 0.708(0.001) & 0.656(0.001) & 0.831(0.001) \\
+CoMSC       & 0.407(0.000) & 0.349(0.000) & 0.764(0.000) & 0.330(0.000) & 0.264(0.000) & 0.547(0.000) \\
+JSMC        & 0.369(0.000) & 0.290(0.000) & 0.507(0.000) & 0.290(0.000) & 0.200(0.000) & 0.463(0.000) \\
+\textbf{ATTN-MSC} & \textbf{1.000(0.000)} & \textbf{1.000(0.000)} & \textbf{1.000(0.000)} & \textbf{1.000(0.000)} & \textbf{1.000(0.000)} & \textbf{1.000(0.000)} \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{table*}[!t]
+\centering
+\caption{100leaves 数据集上的聚类结果。对 ATTN-MSC，设定 $\lambda=0.1$。}
+\label{tab:t8}
+\footnotesize\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lcccccc}
+\toprule
+方法 & F-score & Precision & Recall & NMI & AR & ACC \\
+\midrule
+SPC$_{\mathrm{best}}$ & 0.215(0.008) & 0.128(0.007) & 0.674(0.006) & 0.777(0.002) & 0.203(0.008) & 0.483(0.014) \\
+LRR$_{\mathrm{best}}$ & 0.315(0.010) & 0.274(0.007) & 0.371(0.008) & 0.715(0.018) & 0.307(0.011) & 0.488(0.013) \\
+Co-reg      & 0.757(0.025) & 0.702(0.034) & 0.823(0.017) & 0.926(0.008) & 0.755(0.026) & 0.801(0.069) \\
+DiMSC       & 0.580(0.005) & 0.647(0.001) & 0.882(0.002) & 0.713(0.003) & 0.611(0.002) & 0.857(0.004) \\
+RMSC        & 0.733(0.022) & 0.687(0.024) & 0.785(0.020) & 0.919(0.007) & 0.730(0.022) & 0.782(0.022) \\
+LMSC        & 0.649(0.013) & 0.608(0.011) & 0.695(0.012) & 0.869(0.009) & 0.645(0.012) & 0.738(0.017) \\
+ECMSC       & 0.521(0.011) & 0.459(0.007) & 0.602(0.006) & 0.823(0.013) & 0.516(0.013) & 0.670(0.012) \\
+LTMSC       & 0.637(0.015) & 0.605(0.013) & 0.672(0.018) & 0.868(0.007) & 0.633(0.015) & 0.732(0.013) \\
+t-SVD-MSC   & 0.921(0.013) & 0.880(0.019) & 0.966(0.008) & 0.984(0.003) & 0.920(0.013) & 0.924(0.013) \\
+ETLMSC      & 0.843(0.026) & 0.773(0.039) & 0.927(0.009) & 0.966(0.005) & 0.841(0.027) & 0.847(0.027) \\
+HLR-M2VS    & 0.912(0.012) & 0.870(0.015) & 0.958(0.009) & 0.982(0.003) & 0.911(0.012) & 0.911(0.010) \\
+CoMSC       & 0.895(0.000) & 0.865(0.000) & 0.998(0.000) & 0.968(0.000) & 0.894(0.000) & 0.921(0.000) \\
+JSMC        & 0.667(0.000) & 0.607(0.000) & 0.741(0.000) & 0.883(0.000) & 0.664(0.000) & 0.731(0.000) \\
+\textbf{ATTN-MSC} & \textbf{0.929(0.007)} & \textbf{0.905(0.011)} & \textbf{0.956(0.004)} & \textbf{0.984(0.001)} & \textbf{0.929(0.007)} & \textbf{0.943(0.008)} \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{table*}[!t]
+\centering
+\caption{Caltech101-7 数据集上的聚类结果。对 ATTN-MSC，设定 $\lambda=0.01$。}
+\label{tab:t9}
+\footnotesize\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lcccccc}
+\toprule
+方法 & F-score & Precision & Recall & NMI & AR & ACC \\
+\midrule
+SPC$_{\mathrm{best}}$ & 0.447(0.021) & 0.764(0.025) & 0.316(0.017) & 0.429(0.035) & 0.286(0.024) & 0.447(0.035) \\
+LRR$_{\mathrm{best}}$ & 0.551(0.001) & 0.796(0.001) & 0.422(0.000) & 0.540(0.000) & 0.388(0.001) & 0.568(0.001) \\
+Co-reg      & 0.329(0.017) & 0.511(0.015) & 0.243(0.016) & 0.180(0.010) & 0.108(0.015) & 0.339(0.007) \\
+DiMSC       & 0.365(0.003) & 0.639(0.006) & 0.255(0.002) & 0.262(0.004) & 0.185(0.004) & 0.384(0.003) \\
+RMSC        & 0.452(0.018) & 0.797(0.028) & 0.316(0.014) & 0.469(0.004) & 0.299(0.021) & 0.427(0.016) \\
+LMSC        & 0.350(0.001) & 0.633(0.002) & 0.242(0.001) & 0.248(0.001) & 0.174(0.001) & 0.350(0.001) \\
+ECMSC       & 0.533(0.011) & 0.756(0.008) & 0.411(0.010) & 0.539(0.010) & 0.358(0.012) & 0.536(0.011) \\
+LTMSC       & 0.562(0.004) & 0.877(0.003) & 0.414(0.003) & 0.591(0.007) & 0.418(0.004) & 0.567(0.000) \\
+t-SVD-MSC   & 0.695(0.001) & 0.977(0.000) & 0.540(0.001) & 0.762(0.001) & 0.580(0.001) & 0.663(0.000) \\
+ETLMSC      & 0.504(0.043) & 0.863(0.024) & 0.357(0.040) & 0.605(0.006) & 0.361(0.045) & 0.424(0.061) \\
+HLR-M2VS    & 0.707(0.000) & 0.972(0.000) & 0.555(0.000) & 0.764(0.000) & 0.593(0.000) & 0.690(0.000) \\
+CoMSC       & 0.660(0.000) & 0.717(0.000) & 0.757(0.000) & 0.524(0.000) & 0.473(0.000) & 0.675(0.000) \\
+JSMC        & 0.624(0.000) & 0.884(0.000) & 0.483(0.000) & 0.569(0.000) & 0.484(0.000) & 0.615(0.000) \\
+\textbf{ATTN-MSC} & \textbf{0.728(0.015)} & \textbf{0.694(0.015)} & \textbf{0.765(0.015)} & \textbf{0.864(0.007)} & \textbf{0.713(0.016)} & \textbf{0.774(0.022)} \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{table*}[!t]
+\centering
+\caption{MSRCV1 数据集上的聚类结果。对 ATTN-MSC，设定 $\lambda=0.1$。}
+\label{tab:t10}
+\footnotesize\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lcccccc}
+\toprule
+方法 & F-score & Precision & Recall & NMI & AR & ACC \\
+\midrule
+SPC$_{\mathrm{best}}$ & 0.598(0.062) & 0.592(0.066) & 0.605(0.060) & 0.626(0.053) & 0.533(0.073) & 0.710(0.078) \\
+LRR$_{\mathrm{best}}$ & 0.537(0.006) & 0.530(0.007) & 0.544(0.005) & 0.571(0.004) & 0.462(0.007) & 0.676(0.006) \\
+Co-reg      & 0.674(0.035) & 0.659(0.046) & 0.690(0.030) & 0.694(0.027) & 0.619(0.042) & 0.791(0.058) \\
+DiMSC       & 0.731(0.016) & 0.755(0.015) & 0.827(0.019) & 0.661(0.018) & 0.743(0.016) & 0.751(0.021) \\
+RMSC        & 0.677(0.029) & 0.668(0.031) & 0.686(0.026) & 0.682(0.020) & 0.624(0.034) & 0.804(0.026) \\
+LMSC        & 0.656(0.081) & 0.646(0.081) & 0.667(0.080) & 0.677(0.065) & 0.600(0.094) & 0.783(0.086) \\
+ECMSC       & 0.879(0.007) & 0.876(0.008) & 0.883(0.006) & 0.870(0.005) & 0.860(0.008) & 0.937(0.001) \\
+LTMSC       & 0.727(0.001) & 0.714(0.001) & 0.742(0.000) & 0.750(0.000) & 0.682(0.001) & 0.829(0.000) \\
+t-SVD-MSC   & 0.962(0.000) & 0.961(0.000) & 0.963(0.000) & 0.960(0.000) & 0.955(0.000) & 0.981(0.000) \\
+ETLMSC      & 0.934(0.079) & 0.924(0.099) & 0.946(0.056) & 0.946(0.055) & 0.923(0.092) & 0.950(0.077) \\
+HLR-M2VS    & 0.990(0.000) & 0.990(0.000) & 0.990(0.000) & 0.989(0.000) & 0.989(0.000) & 0.995(0.000) \\
+CoMSC       & 0.861(0.000) & 0.856(0.000) & 0.961(0.000) & 0.863(0.000) & 0.838(0.000) & 0.929(0.000) \\
+JSMC        & 0.667(0.000) & 0.652(0.000) & 0.682(0.000) & 0.692(0.000) & 0.612(0.000) & 0.762(0.000) \\
+\textbf{ATTN-MSC} & \textbf{1.000(0.000)} & \textbf{1.000(0.000)} & \textbf{1.000(0.000)} & \textbf{1.000(0.000)} & \textbf{1.000(0.000)} & \textbf{1.000(0.000)} \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\end{document}

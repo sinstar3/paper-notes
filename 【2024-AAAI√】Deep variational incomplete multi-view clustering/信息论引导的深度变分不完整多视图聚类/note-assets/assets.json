@@ -1,0 +1,53 @@
+{
+  "source_pdf": "Deep variational incomplete multi-view clustering.pdf",
+  "source_sha256": "5efd6fccb296bdc50d048cf0a1da6adaed2e090591b46990b1309d7c2a94de2a",
+  "coordinate_system": "displayed-page PDF points, one-based page numbers",
+  "scale": 3.0,
+  "assets": [
+    {
+      "file": "original-table1.png",
+      "page": 7,
+      "bbox": [
+        50,
+        82,
+        524,
+        668
+      ],
+      "label": "Table 1",
+      "description": "Clustering performance comparison across six datasets under four missing rates",
+      "width": 1422,
+      "height": 1758,
+      "sha256": "3c49c70df41ba69d92694b65d71175f97c4a6d77daaeecd3a99a30bc04c39763"
+    },
+    {
+      "file": "original-table2.png",
+      "page": 8,
+      "bbox": [
+        50,
+        268,
+        520,
+        370
+      ],
+      "label": "Table 2",
+      "description": "Ablation study of modules on clustering accuracy across missing rates",
+      "width": 1410,
+      "height": 306,
+      "sha256": "562b81c20e4f76fb0946178aab3e577a456cf965225bdde94406d4cf6e304903"
+    },
+    {
+      "file": "original-fig2.png",
+      "page": 8,
+      "bbox": [
+        88,
+        118,
+        472,
+        262
+      ],
+      "label": "Figure 2",
+      "description": "t-SNE visualizations on Handwritten at missing rate 0.7",
+      "width": 1152,
+      "height": 432,
+      "sha256": "8c64ddf6542b2e8decfe30ca3c2cabae0c7872d1bc2303f7b2f35498e2c4cc62"
+    }
+  ]
+}

@@ -1,0 +1,145 @@
+{
+  "pdf_sha256": "dc918e1bd0c4d35abb3aa4ac707f37101aff02b2bf049326fbee53a72561132a",
+  "assets": [
+    {
+      "file": "_orig-table-3-complexity.png",
+      "page": 8,
+      "bbox": [
+        30,
+        52,
+        290,
+        175
+      ],
+      "label": "Table 3 (complexity)",
+      "w": 780,
+      "h": 369,
+      "sha256_16": "5b2e21062ca988d5"
+    },
+    {
+      "file": "_orig-table-4-datasets.png",
+      "page": 8,
+      "bbox": [
+        305,
+        52,
+        565,
+        612
+      ],
+      "label": "Table 4 (datasets)",
+      "w": 780,
+      "h": 1680,
+      "sha256_16": "fd7ad26e97495f9b"
+    },
+    {
+      "file": "_orig-table-5-params.png",
+      "page": 9,
+      "bbox": [
+        55,
+        52,
+        265,
+        198
+      ],
+      "label": "Table 5 (params)",
+      "w": 630,
+      "h": 438,
+      "sha256_16": "7a91d41855b1c52f"
+    },
+    {
+      "file": "_orig-table-6-yalea-yale.png",
+      "page": 9,
+      "bbox": [
+        30,
+        448,
+        570,
+        745
+      ],
+      "label": "Table 6 (YaleA/Yale)",
+      "w": 1620,
+      "h": 891,
+      "sha256_16": "f52e4069993d4d30"
+    },
+    {
+      "file": "_orig-table-7-derm-ngs.png",
+      "page": 10,
+      "bbox": [
+        30,
+        52,
+        570,
+        345
+      ],
+      "label": "Table 7 (Dermatology/NGs)",
+      "w": 1620,
+      "h": 879,
+      "sha256_16": "bb3a702d904c8129"
+    },
+    {
+      "file": "_orig-table-8-prok-wiki.png",
+      "page": 10,
+      "bbox": [
+        30,
+        348,
+        570,
+        642
+      ],
+      "label": "Table 8 (Prokaryotic/Wikipedia)",
+      "w": 1620,
+      "h": 882,
+      "sha256_16": "1a7b583613d4df99"
+    },
+    {
+      "file": "_orig-table-9-pascal-coil20.png",
+      "page": 11,
+      "bbox": [
+        30,
+        52,
+        570,
+        345
+      ],
+      "label": "Table 9 (Pascal/COIL20)",
+      "w": 1620,
+      "h": 879,
+      "sha256_16": "06fc9c060634cda0"
+    },
+    {
+      "file": "_orig-table-10-100leaves-aloi.png",
+      "page": 11,
+      "bbox": [
+        30,
+        348,
+        570,
+        642
+      ],
+      "label": "Table 10 (100leaves/ALOI)",
+      "w": 1620,
+      "h": 882,
+      "sha256_16": "cb858ee000b22950"
+    },
+    {
+      "file": "_orig-table-11-cifar.png",
+      "page": 12,
+      "bbox": [
+        30,
+        52,
+        570,
+        345
+      ],
+      "label": "Table 11 (Cifar10/Cifar100)",
+      "w": 1620,
+      "h": 879,
+      "sha256_16": "596ee15b9de1fbde"
+    },
+    {
+      "file": "_orig-table-12-ablation.png",
+      "page": 15,
+      "bbox": [
+        30,
+        52,
+        570,
+        249
+      ],
+      "label": "Table 12 (ablation)",
+      "w": 1620,
+      "h": 591,
+      "sha256_16": "94bf7cd75f5c33d6"
+    }
+  ]
+}

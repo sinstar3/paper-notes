@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>自监督图补全的不完整多视图聚类</title>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="katex/katex.min.css">
+<style>
+.content{min-width:0;overflow-wrap:anywhere}
+.content img{max-width:100%;height:auto}
+.content .table-scroll{max-width:100%;overflow-x:auto}
+.content .katex-display{max-width:100%;overflow-x:auto;overflow-y:hidden;padding-bottom:.25em}
+.content h2{scroll-margin-top:54px}
+</style>
+<script defer src="katex/katex.min.js"></script>
+<script defer src="katex/contrib/auto-render.min.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  renderMathInElement(document.querySelector('main'), {
+    delimiters: [{left:'$$',right:'$$',display:true},{left:'\\(',right:'\\)',display:false}],
+    throwOnError: false
+  });
+  const button = document.getElementById('navtoggle');
+  const sidebar = document.getElementById('sidebar');
+  function setOpen(open) {
+    sidebar.classList.toggle('open',open);
+    button.setAttribute('aria-expanded',String(open));
+  }
+  button.addEventListener('click',()=>setOpen(!sidebar.classList.contains('open')));
+  sidebar.querySelectorAll('a').forEach(link=>link.addEventListener('click',()=>setOpen(false)));
+  document.addEventListener('keydown',event=>{if(event.key==='Escape')setOpen(false)});
+});
+</script>
+</head>
+<body>
+<button id="navtoggle" aria-controls="sidebar" aria-expanded="false">☰ 目录</button>
+<nav id="sidebar" aria-label="文章目录"><div class="brand">论文阅读笔记</div><ul><li><a href="#一-主要研究内容">一、主要研究内容</a></li><li><a href="#二-主要贡献">二、主要贡献</a></li><li><a href="#三-主要动机">三、主要动机</a></li><li><a href="#四-具体算法">四、具体算法</a></li><li><a href="#五-实验与结果分析">五、实验与结果分析</a></li><li><a href="#六-总结">六、总结</a></li><li><a href="#来源">来源</a></li></ul></nav>
+<main class="content"><h1>自监督图补全的不完整多视图聚类</h1>
+<h2 id="一-主要研究内容">一、主要研究内容</h2>
+<p>论文研究<strong>不完整多视图聚类（IMVC）</strong>：现实中多视图数据常因采集缺失而在部分视图中丢失某些实例，使得难以直接对多视图建模。现有方法多在<strong>实例层面</strong>处理缺失——基于矩阵分解学习共享子空间，或用误差矩阵、生成对抗网络推断缺失样本——但作者指出这些方法大多只利用一致性结构，在缺失程度较高时不足；基于图的 IMVC 方法虽通过补全相似图处理不完整数据，却多以可用权重的均值估计缺失权重，或忽略了特征学习与自监督信息[4,7,19–22]。</p>
+<p>SGC-IMVC 的核心转换是<strong>把实例层面的数据缺失改写为相似图中的条目缺失</strong>：为每个视图学习一个不完整相似图 \(\mathbf{Q}^k\)（只在观测样本之间有权重），再把缺失的相似权重看作矩阵补全问题。论文提出的自监督图补全在视图特有低秩约束 \(\xi\|\mathbf{A}^k\|_*\) 与跨视图自监督正则 \(-\gamma\operatorname{tr}(\mathbf{V}^\top\mathbf{A}^k\mathbf{V})\) 下推断补全图 \(\mathbf{A}^k\)，其中 \(\mathbf{V}\) 是由全部视图融合得到的统一相似图 \(\mathbf{L}\) 的最小割向量（前 \(K\) 个最小特征向量）。推导表明，在补全图上进行的特征学习等价于一个<strong>自回归低通图滤波器</strong> \((\mathbf I+\alpha\mathbf L)^{-1}\)，可产生更紧凑的簇结构；图补全与特征学习在同一目标中联合优化、互为条件。最终在 \(\mathbf{V}\) 上做 K-means 得到聚类结果[3,15]。</p>
+<h2 id="二-主要贡献">二、主要贡献</h2>
+<ol>
+<li><strong>图补全视角。</strong> 把 IMVC 中的缺失数据问题重新表述为不完整相似图的缺失条目问题，并提出自监督图推断来补全各视图的相似图；不同于在实例层面插补缺失样本，该方法直接在图结构上恢复样本关系[1,2]。</li>
+<li><strong>统一的自监督图补全框架。</strong> 每个视图的补全图 \(\mathbf{A}^k\) 同时受两项正则：视图特有的低秩约束 \(\xi\|\mathbf{A}^k\|_*\) 挖掘视图内结构；跨视图自监督正则 \(\operatorname{tr}(\mathbf{V}^\top\mathbf{A}^k\mathbf{V})\) 用统一相似图 \(\mathbf{L}=\frac1m\sum_k(\mathbf{D}^k)^{-1/2}(\mathbf{A}^k)^\top(\mathbf{D}^k)^{-1/2}\) 的最小割向量 \(\mathbf{V}\) 指导补全，从而同时利用视图特有结构与全局一致性结构[2,3]。</li>
+<li><strong>特征学习即图滤波。</strong> 证明相关特征学习步骤诱导出自回归滤波器 \(p_{ar}(\lambda_i)=\frac{1}{1+\alpha\lambda_i}\)，是低通滤波器；据此将其推广为由所推断公共图编码的通用低通图卷积滤波器 \(G(\mathbf X^k)=(\mathbf I+\alpha\mathbf L_{\mathbf\Omega^k})^{-1}\mathbf X^k\)，并联合优化图学习与特征学习[3,11]。</li>
+<li><strong>实验与扩展应用。</strong> 在天然不完整与人工生成不完整数据集上验证 IMVC 性能，与深度方法比较，并在数据不完整的 TCGA 多组学癌症亚型识别任务上展示识别出存活曲线分离更清晰的亚型簇[5]。</li>
+</ol>
+<h2 id="三-主要动机">三、主要动机</h2>
+<ol>
+<li><strong>高缺失率下仅靠一致性结构不够。</strong> 大多数 IMVC 方法依赖矩阵分解或实例插补，在缺失程度较高时性能受限；作者认为补充来自视图特有内在结构的外部信息可作为互补信息，进一步提升性能[1,7]。</li>
+<li><strong>自监督在聚类中有效。</strong> 近期自监督方法在聚类任务中取得进展（如对比学习、双重自监督子空间聚类），因此把自监督信息用于 IMVC 是有益的；本文用统一相似图的最小割向量 \(\mathbf{V}\) 刻画的簇结构来监督图补全[9,10,26]。</li>
+<li><strong>已有基于图的 IMVC 方法补全方式粗糙。</strong> 已有方法或仅用可用相似权重的平均值估计缺失权重，或忽略特征学习与自监督信息；作者选择把低秩视图内结构与跨视图自监督结构联合起来做图补全[19–22]。</li>
+<li><strong>图滤波能给出可解释的判别性特征。</strong> 图滤波器通过编码图结构使同一簇样本靠近；这样特征学习与图学习可以相互强化，而不是各做各的[3,11]。</li>
+</ol>
+<h2 id="四-具体算法">四、具体算法</h2>
+<p><strong>输入</strong>：\(m\) 个视图的数据矩阵 \(\{X^1,\ldots,X^m\}\)，每个视图有一个索引集 \(\omega^k\) 指示被观测的样本（缺失位置置 0 或 NaN），总样本数 \(n\)，簇数 \(K\)，参数 \(\xi,\gamma,\mu,\alpha,N\)。<br />
+<strong>输出</strong>：在统一相似图 \(\mathbf{L}\) 的最小割向量 \(\mathbf{V}\) 上执行 K-means 得到的簇划分。</p>
+<h3 id="1-模型">1 模型</h3>
+<h4 id="1-1-核心符号">1.1 核心符号</h4>
+<div class="table-scroll"><table>
+<thead>
+<tr>
+<th>符号</th>
+<th>含义与维度</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>\(X^k\)</td>
+<td>第 \(k\) 个视图的数据矩阵，\(n\times d_k\)</td>
+</tr>
+<tr>
+<td>\(\omega^k\)</td>
+<td>第 \(k\) 个视图中被观测样本的索引集，\(n_k=|\omega^k|\le n\)</td>
+</tr>
+<tr>
+<td>\(\mathbf Q^k\)</td>
+<td>第 \(k\) 个视图的不完整相似图，仅在 \(\omega^k\times\omega^k\) 上有值</td>
+</tr>
+<tr>
+<td>\(\mathbf A^k\)</td>
+<td>第 \(k\) 个视图补全后的完整相似图，\(n\times n\)</td>
+</tr>
+<tr>
+<td>\(\mathbf U^k\)</td>
+<td>第 \(k\) 个视图的特征表示</td>
+</tr>
+<tr>
+<td>\(\mathbf L\)</td>
+<td>统一相似图，\(\mathbf L=\frac1m\sum_k(\mathbf D^k)^{-1/2}(\mathbf A^k)^\top(\mathbf D^k)^{-1/2}\)</td>
+</tr>
+<tr>
+<td>\(\mathbf V\)</td>
+<td>\(\mathbf L\) 的前 \(K\) 个最小特征向量（最小割向量）</td>
+</tr>
+<tr>
+<td>\(\Gamma_{\omega^k}\)</td>
+<td>掩码函数，仅保留 \(\omega^k\times\omega^k\) 内元素，其余置 0</td>
+</tr>
+<tr>
+<td>\(\mathbf L_{\mathbf Q^k}\)</td>
+<td>图拉普拉斯，\(\mathbf D_{\mathbf Q^k}-((\mathbf Q^k)^\top+\mathbf Q^k)/2\)</td>
+</tr>
+</tbody>
+</table></div>
+<h4 id="1-2-自监督图补全目标">1.2 自监督图补全目标</h4>
+<p>每个视图先学习一个只定义在观测样本上的相似图（式（1））：在观测集合 \(\omega^k\) 上，最小化特征重构误差、相似图加权的特征平滑项与 \(\mu\|\mathbf Q^k\|_F^2\)，并要求 \(\mathbf Q^k\) 每行和为 1、非负。但 \(\mathbf Q^k\) 对缺失样本没有定义，这正是要补全的部分。引入补全图 \(\mathbf A^k\in\mathbb R^{n\times n}\) 后，整体目标为（式（2））：</p>
+<p>$$
+\begin{aligned}
+\min_{\mathbf A^k,\mathbf Q^k} \quad
+&amp;\sum_{i,j\in\omega^k}\|\mathbf A^k_{i,j}-\mathbf Q^k_{i,j}\|_2^2
++\xi\|\mathbf A^k\|_*
++\sum_{i,j\in\omega^k}\|[G(\mathbf X^k)]_i-[G(\mathbf X^k)]_j\|_2^2\mathbf Q^k_{i,j}
++\mu\|\mathbf Q^k\|_F^2
+-\gamma\operatorname{tr}(\mathbf V^\top\mathbf A^k\mathbf V),
+\end{aligned}
+\tag{2}
+$$</p>
+<p>其中 \(\xi\|\mathbf A^k\|_*\) 是视图特有的低秩约束，\(\operatorname{tr}(\mathbf V^\top\mathbf A^k\mathbf V)\) 借助跨全部视图的一致性自监督信息；\(\mathbf V\) 由式（3）的 \(\mathbf L\) 给出，\(\mathbf D^k_{i,i}=\sum_j\mathbf A^k_{i,j}\)：</p>
+<p>$$
+\mathbf L=\frac1m\sum_{k=1}^{m}(\mathbf D^k)^{-1/2}(\mathbf A^k)^\top(\mathbf D^k)^{-1/2}.
+\tag{3}
+$$</p>
+<p>理想的 \(\mathbf V\) 是簇标签的 one-hot 矩阵，因此 \(\operatorname{tr}(\mathbf V^\top\mathbf A^k\mathbf V)\) 把补全图中本应属于同一簇的条目权重抬高，从而构成跨视图的自监督约束[2,3]。</p>
+<h4 id="1-3-低通图滤波特征学习">1.3 低通图滤波特征学习</h4>
+<p>当 \(\mathbf Q^k\) 固定，特征表示的最优解是（式（4）–（5））</p>
+<p>$$
+\min_{\mathbf U^k}\ \|\mathbf U^k-\mathbf X^k\|_2^2+\alpha\operatorname{tr}\!\big((\mathbf U^k)^\top\mathbf L_{\mathbf Q^k}\mathbf U^k\big),
+\qquad
+\mathbf U^k=(\mathbf I+\alpha\mathbf L_{\mathbf Q^k})^{-1}\mathbf X^k .
+\tag{4,5}
+$$</p>
+<p>作者证明该矩阵对应一个自回归滤波器（式（6））：\(p_{ar}(\mathbf L_{\mathbf Q^k})=(\mathbf I+\alpha\mathbf L_{\mathbf Q^k})^{-1}\)，其频率响应 \(p_{ar}(\lambda_i)=\frac1{1+\alpha\lambda_i}\) 随 \(\lambda_i\) 单调下降，因此是低通滤波。于是把滤波推广为由补全图 \(\mathbf{\Omega}^k\) 导出的拉普拉斯 \(\mathbf L_{\mathbf{\Omega}^k}\) 上的通用图滤波函数（式（7））：</p>
+<p>$$
+G(\mathbf X^k)=(\mathbf I+\alpha\mathbf L_{\mathbf{\Omega}^k})^{-1}\mathbf X^k .
+\tag{7}
+$$</p>
+<p>把 \(G(\mathbf X^k)\) 代回原目标，即得只含 \(\mathbf A^k\)、\(\mathbf Q^k\) 的联合目标（式（8））；图滤波器编码了所学图结构，使同簇样本彼此接近，为聚类产生判别性表示[3,11]。</p>
+<h3 id="2-求解步骤">2 求解步骤</h3>
+<p>算法 2（优化算法）交替迭代以下三步，直至收敛：</p>
+<p><strong>（1）更新特征表示与 \(\mathbf Q^k\)。</strong> 对每个视图计算 \(G(\mathbf X^k)=(\mathbf I+\alpha\mathbf L_{\mathbf\Omega^k})^{-1}\mathbf X^k\)，再用近似闭式解（式（10））逐列估计 \(\mathbf Q^k\)：</p>
+<p>$$
+\mathbf Q^k_i=\Big(\frac{1+\sum_{j=1}^{N}\hat\Delta_{i,j}}{N}\mathbf 1-\mathbf\Delta_i\Big)_+,
+\qquad
+\Delta_{i,j}=\frac{1}{1+\mu}\Big(\big\|[G(\mathbf X^k)]_i-[G(\mathbf X^k)]_j\big\|_2^2-2\mathbf A^k_{i,j}\Big),
+\tag{10}
+$$</p>
+<p>其中 \(\hat\Delta_i\) 是 \(\mathbf\Delta_i\) 升序排列后的向量，\(N\in(1,n^k)\) 是预设的邻居数，\((\cdot)_+\) 为正部函数。该近似闭式解来自自适应邻居聚类。</p>
+<p><strong>（2）更新补全图 \(\mathbf A^k\)。</strong> 以掩码形式重写目标（式（12））：</p>
+<p>$$
+\min_{\mathbf A^k}\ \big\|\Gamma_{\omega^k}(\mathbf A^k-\hat{\mathbf Q}^k)\big\|_2^2+\xi\|\mathbf A^k\|_*-\gamma\operatorname{tr}(\mathbf V^\top\mathbf A^k\mathbf V),
+$$</p>
+<p>其中 \(\hat{\mathbf Q}^k\) 是 \(\mathbf Q^k\) 的增广矩阵（缺失条目置 0）。用不动点延拓算法（算法 1）求解：迭代 \(\mathbf G^k=\mathbf Q^k-\Gamma_{\omega^k}(\mathbf A^k-\hat{\mathbf Q}^k)+\gamma\mathbf V\mathbf V^\top\)，对 \(\mathbf G^k\) 做 SVD 并软阈值 \(\hat D_{ii}=\max(D_{ii}-\xi,0)\)，得 \(\mathbf A^k=\mathbf U\hat{\mathbf D}\mathbf Y^\top\)。该式等价于把 \(\operatorname{tr}(\mathbf V^\top\mathbf A^k\mathbf V)=\sum_{i,j}\Theta_{i,j}\mathbf A^k_{i,j}\)（\(\Theta=\mathbf V\mathbf V^\top\)）看作对 \(\mathbf A^k_{i,j}\) 逼近 \(\Theta_{i,j}\) 的强制项（式（15））。</p>
+<p><strong>（3）更新统一图与 \(\mathbf V\)。</strong> 按式（3）融合各视图 \(\mathbf A^k\) 得到 \(\mathbf L^{(t)}\)，对 \(\mathbf L^{(t)}\) 做 SVD 取前 \(K\) 个最小特征向量得到 \(\mathbf V^{(t)}\)，\(t\leftarrow t+1\)。</p>
+<p><strong>（4）输出与复杂度。</strong> 收敛后在 \(\mathbf V\) 上运行 K-means。各步骤代价为：\(\mathbf Q^k\) 约 \(\mathcal O(n^2)\)，\(\mathbf A^k\) 的 SVD 与 \(\mathbf L\) 的 SVD 各 \(\mathcal O(n^3)\)，图滤波 \(\mathcal O(nd)\)；总复杂度 \(\mathcal O((m+1)n^3+mn^2+mnd)\)，因 \(m\ll n\) 可简化为 \(\mathcal O(n^3)\)，与多数竞争方法同阶[15]。</p>
+<h2 id="五-实验与结果分析">五、实验与结果分析</h2>
+<h3 id="1-实验设置">1 实验设置</h3>
+<p>论文使用<strong>三个天然不完整多视图数据集</strong>（3Source、BBC、BBCSport）和<strong>五个由完整数据集随机生成的不完整数据集</strong>（100Leaves、Caltech7、MSRC、SUNRGBD、Caltech101）。生成方式：随机选一个视图保持完整，对其余视图按缺失率 \(p\%\) 随机移除样本；100Leaves、MSRC、Caltech7 的 \(p\) 取 10%–50%（间隔 10%），SUNRGBD 与 Caltech101 固定 50%。每种设置随机运行 10 次报告均值[5]。比较方法为 PVC、IMG、MIC、DAIMC、PIC、UEAF、IMVTSC、IMSR，均用原论文代码与最优参数；另有三种深度 IMVC 方法 CASEN、COMPLETER、SURE（CASEN 结果取自其原论文，COMPLETER 与 SURE 用发布代码调最优超参数）。指标为 ACC、NMI、ARI[5,7]。</p>
+<p><a href="note/images/original-table-ii.png"><img src="note/images/original-table-ii.png" alt="表 2 · 八个多视图数据集的视图数、簇数与观测样本数" /></a></p>
+<p><em>表 2 · 八个多视图数据集的视图数、簇数与观测样本数。</em></p>
+<h3 id="2-与浅层-IMVC-方法的比较">2 与浅层 IMVC 方法的比较</h3>
+<p>在三个天然不完整数据集上（表 3），SGC 取得最佳 ACC/NMI/ARI：3Source 为 89.66/76.06/77.48，BBC 为 92.90/79.90/83.41，BBCSport 为 94.17/84.75/84.34；BBC 的 ACC 行中 IMSR 的 90.06 在原文中被加粗而 SGC 的 92.90 未加粗，属原文加粗标记的异常[5]。</p>
+<p><a href="note/images/original-table-iii.png"><img src="note/images/original-table-iii.png" alt="表 3 · 三个天然不完整多视图数据集上各方法的平均 ACC、NMI 与 ARI" /></a></p>
+<p><em>表 3 · 三个天然不完整多视图数据集上各方法的平均 ACC、NMI 与 ARI。</em></p>
+<p>在 50% 缺失率的 SUNRGBD 与 Caltech101 上（表 4），SGC 仍最佳：SUNRGBD 为 18.44/25.83/9.01，Caltech101 为 24.95/46.98/17.94。作者报告：总体而言 SGC、IMVTSC、IMSR 与 PIC 优于基于矩阵分解的传统方法（PVC、IMG、MIC）；不同于以均值填充缺失数据，SGC 通过挖掘数据结构推断缺失数据；缺失率增大时所有方法性能下降，但 SGC 下降较小、相对稳定[5]。</p>
+<p><a href="note/images/original-table-iv.png"><img src="note/images/original-table-iv.png" alt="表 4 · SUNRGBD 与 Caltech101 上各方法的平均 ACC、NMI 与 ARI" /></a></p>
+<p><em>表 4 · SUNRGBD 与 Caltech101 上各方法的平均 ACC、NMI 与 ARI。</em></p>
+<h3 id="3-与深度-IMVC-方法的比较">3 与深度 IMVC 方法的比较</h3>
+<p>表 5 在 BBC 与 Caltech20 的不同缺失率及 LandUse-21 上比较 SGC 与 SURE、COMPLETER、CASEN。在 BBC 上 SGC 四种缺失率均为最优（如 BBC-10% 为 91.81/76.18，CASEN 为 75.48/63.54）；在 Caltech20 上 CASEN 在多数 ACC 行最优，SGC 并非最优（如 Caltech20-10% ACC 58.23、NMI 62.31，CASEN 为 64.66/65.05）；在 LandUse-21 上 SURE 的 ACC 24.42 最高，SGC 的 NMI 30.09 最高。作者总结：作为一种浅层方法，SGC 能取得与深度 IMVC 相当的性能；在小规模数值数据（BBC）上显著优于深度方法[5]。</p>
+<p><a href="note/images/original-table-v.png"><img src="note/images/original-table-v.png" alt="表 5 · SGC 与三种深度 IMVC 方法在 BBC、Caltech20 与 LandUse-21 上的 ACC 与 NMI" /></a></p>
+<p><em>表 5 · SGC 与三种深度 IMVC 方法在 BBC、Caltech20 与 LandUse-21 上的 ACC 与 NMI。</em></p>
+<h3 id="4-消融研究">4 消融研究</h3>
+<p>表 6 比较完整模型与三个变体：w\o GFL（去掉基于图滤波的特征学习，直接作用于原始特征）、w\o SC（去掉自监督图补全，用不完整图 \(\mathbf Q^k\) 的平均相似值计算统一图 \(\mathbf L\)）、w\o SR（去掉自监督正则，式（2）中 \(\gamma=0\)，各视图的不完整图单独补全）。完整模型在 3Source、BBCSport 与 MSRC 上全部指标最优；例如 3Source 完整模型 ACC 89.66，w\o GFL 68.27、w\o SC 75.00、w\o SR 66.35；BBCSport 上 w\o SC 的 ACC 仅 57.53（ARI 35.39），说明自监督图补全的作用显著。作者据此认为图滤波特征学习与自监督图补全均能提升聚类性能[5]。</p>
+<p><a href="note/images/original-table-vi.png"><img src="note/images/original-table-vi.png" alt="表 6 · SGC 各变体在三个数据集上的聚类结果" /></a></p>
+<p><em>表 6 · SGC 各变体在三个数据集上的聚类结果。</em></p>
+<h3 id="5-模型分析">5 模型分析</h3>
+<ul>
+<li><strong>统一相似图可视化</strong>：在 100Leaves 上将 SGC 的统一相似图与 IMSR 比较，作者报告 SGC 的图中噪声点更少、簇结构更清晰，表明图补全能有效提升相似图质量[5]。</li>
+<li><strong>相似图补全效果</strong>：在 100Leaves 缺失率 30% 与 50% 下，即使只观测到少量样本权重，补全后的相似矩阵仍能恢复样本之间的组结构[5]。</li>
+<li><strong>特征学习</strong>：t-SNE 可视化显示，与原始特征空间相比，SGC 所学特征表示在 BBC 与 BBCSport 上呈现清晰的簇结构[5]。</li>
+<li><strong>参数分析</strong>：在缺失率 30% 的 100Leaves 上，\(\gamma\) 与 \(\alpha\) 在较宽范围内都能取得理想结果，而 \(\gamma=0\) 且 \(\alpha=0\) 时结果不理想[5]。</li>
+<li><strong>极端缺失率</strong>：在 100Leaves 与 Caltech7 上以 70%、80%、90% 缺失率评估（与 IMSR、IMVTSC、DAIMC 比较），所有方法性能随缺失率增大而下降，SGC 下降幅度小于竞争方法；作者指出 100Leaves 每类仅 16 个实例，高缺失率时所有方法都显著低于各缺失率平均 ACC，说明高缺失率下每类可用数据很少仍是 IMVC 的关键挑战[5]。</li>
+</ul>
+<h3 id="6-癌症亚型识别">6 癌症亚型识别</h3>
+<p>在五个 TCGA 多组学癌症数据集（Leukemia、Glioblastoma、Breast、Lung、Skin，各含 miRNA 表达、mRNA 表达、DNA 甲基化三个视图）上，以缺失率 10%–50% 模拟不完整组学数据，评价指标为生存分析 log-rank 检验 \(P\) 值的 \(-\ln\) 值（\(\chi^2=\sum_k(O_k-E_k)^2/E_k\)，期望事件数 \(E_k=\sum_i D_iR_i/R_i^k\)）。与 PIC、UEAF、IMSR、IMVTSC 及完整数据下的 SNF、Subspace Merging 比较（表 8）：在所列方法与设置下，SGC 在五个数据集全部取得最高的 \(-\ln P\) 均值（Leukemia 5.83、Glioblastoma 6.99、Breast 6.84、Lung 5.75、Skin 5.57），且优于完整数据上的 SNF 与 Subspace Merging；Kaplan-Meier 曲线显示 SGC 识别的亚型之间生存概率分离更清晰[5]。</p>
+<p><a href="note/images/original-table-vii.png"><img src="note/images/original-table-vii.png" alt="表 7 · 五个 TCGA 多组学癌症数据集的样本数与特征数" /></a></p>
+<p><em>表 7 · 五个 TCGA 多组学癌症数据集的样本数与特征数。</em></p>
+<p><a href="note/images/original-table-viii.png"><img src="note/images/original-table-viii.png" alt="表 8 · 各方法在五个 TCGA 癌症数据集上的 log-rank 检验 P 值负对数均值" /></a></p>
+<p><em>表 8 · 各方法在五个 TCGA 癌症数据集上的 log-rank 检验 P 值负对数均值。</em></p>
+<h2 id="六-总结">六、总结</h2>
+<ol>
+<li><strong>把缺失数据改写为缺失相似权重是核心思路。</strong> SGC 不做实例层插补，而是在每个视图的相似图上直接推断缺失条目，从而在 IMVC 与图补全之间建立对应关系[1,2]。</li>
+<li><strong>两类正则分别承担不同职责。</strong> 低秩项 \(\xi\|\mathbf A^k\|_*\) 保留视图特有结构，自监督项 \(\operatorname{tr}(\mathbf V^\top\mathbf A^k\mathbf V)\) 把跨视图统一相似图的最小割向量作为伪标签约束补全方向；消融实验显示去掉任一方面性能都下降[2,5]。</li>
+<li><strong>特征学习与图学习互相强化。</strong> 特征学习被证明是低通图滤波，闭式解由补全图直接给出；补全后的图反过来给出更干净的特征表示用于更新 \(\mathbf Q^k\)，形成闭环[3,15]。</li>
+<li><strong>实验结论需按设置理解。</strong> 在天然不完整数据集与 50% 缺失的 SUNRGBD/Caltech101 上 SGC 在所列方法中最佳；在 Caltech20 与 LandUse-21 上则并非所有指标最优。癌症任务中 SGC 的 \(-\ln P\) 高于比较方法，但 SNF 与 Subspace Merging 仅在完整数据上运行[5]。</li>
+<li><strong>局限与展望。</strong> 作者在结论中承认高缺失率、每类可用数据很少时 IMVC 仍难取得满意结果，且需降低计算复杂度 \(\mathcal O(n^3)\) 以用于大规模多视图聚类[6]。</li>
+</ol>
+<h2 id="来源">来源</h2>
+<ul>
+<li>Cheng Liu, Si Wu, Rui Li, Dazhi Jiang, and Hau-San Wong. 2023. <em>Self-Supervised Graph Completion for Incomplete Multi-View Clustering</em>. IEEE Transactions on Knowledge and Data Engineering 35, 9 (Sept. 2023), 9394–9407. DOI: 10.1109/TKDE.2023.3238416.</li>
+</ul>
+
+</main>
+</body>
+</html>

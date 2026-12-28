@@ -1,0 +1,56 @@
+{
+  "source_pdf": "Global Graph Propagation with Hierarchical Information Transfer for Incomplete.pdf",
+  "source_sha256": "2d63ca265732c4770e6f85038f6f5b98da87491572e69586be3e54449597d360",
+  "coordinate_system": "displayed-page PDF points, one-based page numbers",
+  "scale": 3.0,
+  "assets": [
+    {
+      "file": "original-table-1.png",
+      "page": 5,
+      "bbox": [
+        52,
+        478,
+        298,
+        560
+      ],
+      "label": "Table 1",
+      "description": "五个数据集的统计信息，左栏单栏表格",
+      "span": "single",
+      "width": 738,
+      "height": 246,
+      "sha256": "dfa0c4cb1f654f34ff2c1c8ec01de3f2eeb7cea814f118f048badbea92694235"
+    },
+    {
+      "file": "original-table-2.png",
+      "page": 6,
+      "bbox": [
+        55,
+        50,
+        558,
+        288
+      ],
+      "label": "Table 2",
+      "description": "九种方法在五个数据集完整/η=0.5 不完整场景下的聚类结果，跨双栏全宽表格",
+      "span": "full",
+      "width": 1509,
+      "height": 714,
+      "sha256": "6470ac9944dfd16450cc3eece6d890ee3d4a63eb701d1160b4a62e9b339a62c5"
+    },
+    {
+      "file": "original-table-3.png",
+      "page": 6,
+      "bbox": [
+        55,
+        415,
+        298,
+        507
+      ],
+      "label": "Table 3",
+      "description": "MSRC-V1 缺失率 0.5 的消融实验，左栏单栏表格",
+      "span": "single",
+      "width": 729,
+      "height": 276,
+      "sha256": "9826853afaeacf6e4e0cfd4aca2a68b3abcf03ee2db9f9d441e2284cdb236414"
+    }
+  ]
+}

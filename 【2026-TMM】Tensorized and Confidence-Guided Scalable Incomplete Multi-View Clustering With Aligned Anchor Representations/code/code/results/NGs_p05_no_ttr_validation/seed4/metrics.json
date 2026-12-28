@@ -1,0 +1,26 @@
+{
+  "ACC": 35.8,
+  "NMI": 11.928220724797562,
+  "ARI": 8.681984339707347,
+  "converged": true,
+  "iterations": 44,
+  "seconds": 15.213818311691284,
+  "last": {
+    "iteration": 44,
+    "RE": 5.907305684477176e-06,
+    "AME": 1.4772738627404005e-07,
+    "TME": 0.0
+  },
+  "arguments": {
+    "data": "E:\\Paper\\\u7ec4\u4f1a\\TCSIMVC\\reference\\ATTMVC-main\\dataset\\NGs.mat",
+    "missing": 0.5,
+    "seed": 4,
+    "anchors": 10,
+    "lam": 0.01,
+    "mu": 100.0,
+    "tau": 0.3,
+    "max_iter": 200,
+    "prox": "none",
+    "output": "E:\\Paper\\\u7ec4\u4f1a\\TCSIMVC\\code\\results\\NGs_p05_no_ttr_validation\\seed4"
+  }
+}

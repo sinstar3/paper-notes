@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>基于自适应图学习与谱旋转的一步式多视图聚类</title>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="katex/katex.min.css">
+<style>
+.content{min-width:0;overflow-wrap:anywhere}
+.content img{max-width:100%;height:auto}
+.content .table-scroll{max-width:100%;overflow-x:auto}
+.content .katex-display{max-width:100%;overflow-x:auto;overflow-y:hidden;padding-bottom:.25em}
+.content h2{scroll-margin-top:54px}
+</style>
+<script defer src="katex/katex.min.js"></script>
+<script defer src="katex/contrib/auto-render.min.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  renderMathInElement(document.querySelector('main'), {
+    delimiters: [{left:'$$',right:'$$',display:true},{left:'\\(',right:'\\)',display:false}],
+    throwOnError: false
+  });
+  const button = document.getElementById('navtoggle');
+  const sidebar = document.getElementById('sidebar');
+  function setOpen(open) {
+    sidebar.classList.toggle('open',open);
+    button.setAttribute('aria-expanded',String(open));
+  }
+  button.addEventListener('click',()=>setOpen(!sidebar.classList.contains('open')));
+  sidebar.querySelectorAll('a').forEach(link=>link.addEventListener('click',()=>setOpen(false)));
+  document.addEventListener('keydown',event=>{if(event.key==='Escape')setOpen(false)});
+});
+</script>
+</head>
+<body>
+<button id="navtoggle" aria-controls="sidebar" aria-expanded="false">☰ 目录</button>
+<nav id="sidebar" aria-label="文章目录"><div class="brand">论文阅读笔记</div><ul><li><a href="#一-主要研究内容">一、主要研究内容</a></li><li><a href="#二-主要贡献">二、主要贡献</a></li><li><a href="#三-主要动机">三、主要动机</a></li><li><a href="#四-具体算法">四、具体算法</a></li><li><a href="#五-实验与结果分析">五、实验与结果分析</a></li><li><a href="#六-总结">六、总结</a></li><li><a href="#来源">来源</a></li></ul></nav>
+<main class="content"><h1>基于自适应图学习与谱旋转的一步式多视图聚类</h1>
+<h2 id="一-主要研究内容">一、主要研究内容</h2>
+<p>这篇论文解决<strong>基于图的多视图聚类中&quot;分步式&quot;流程带来的次优性</strong>问题：现有方法通常按三步走——先为各视图构造相似度图，再融合成一致图，最后在一致图上跑 k-means。论文指出两处具体缺陷。其一，<strong>各阶段分别优化</strong>：多数方法在优化之前就固定了每个视图的图，图一旦构造得不好，后续聚类无法补救。其二，<strong>谱嵌入与离散划分割裂</strong>：即便学到一致图，还要在嵌入结果上额外运行 k-means，这一步与前面的图学习彼此独立，无法反向促进。</p>
+<p>论文提出<strong>基于自适应图学习与谱旋转的一步式多视图聚类（AGLSR）</strong>。它在统一框架里同时做三件事：对每个视图自适应学习相似度诱导图（SIG）矩阵 \(S^v\)，通过带视图权重的谱嵌入利用所有视图共享的潜在空间，并用<strong>改进的谱旋转</strong>直接从嵌入得到离散聚类标签 \(Z\)。关键结构包括：把图学习式 (3) 与谱嵌入式 (8) 合并为式 (15)，再叠加谱旋转项得到式 (16)；利用 \(A^v=S^v(\Delta^v)^{-1}S^{vT}\) 使度矩阵 \(D^v=I_n\)，把式 (16) 简化为式 (20)；最后用交替迭代求解五个子问题。作者证明了收敛性，分析了复杂度 \(O(n^2dm)\)，并在六个基准数据集、BRCA 多组学数据集上报告了聚类结果、参数敏感性、亲和图可视化与收敛曲线。</p>
+<h2 id="二-主要贡献">二、主要贡献</h2>
+<ol>
+<li><strong>一步式统一框架。</strong> 提出 AGLSR，把亲和图学习、图融合（谱嵌入）与图划分（谱旋转）纳入同一个目标函数式 (20)。不同于&quot;先建图再划分&quot;，图在整个优化过程中随聚类结果一起更新。这使得三块可以相互促进：谱嵌入的 \(F\) 通过 \(P_{ij}^v\) 进入 \(S^v\) 的更新式 (24)，\(S^v\) 又进入 \(L^v\) 反过来塑造 \(F\)。</li>
+<li><strong>直接产出离散标签。</strong> 引入改进谱旋转项 \(\lambda_2\|Z(Z^TZ)^{-1/2}-FR\|_F^2\)（源文式 (12)、(16)），把离散指示矩阵 \(Z\) 与连续嵌入 \(F\) 直接对齐，优化结束即得聚类结果，无需 k-means。消融方法&quot;NO-SR&quot;（式 (15) 加 k-means）用于验证该项作用。</li>
+<li><strong>闭式子问题与收敛性。</strong> 五个子问题各有闭式解或成熟算法：\(S^v\) 由 KKT 条件得式 (24)，\(R\) 由 SVD 得式 (27)（定理 1），\(F\) 用广义幂迭代（算法 1），\(\alpha^v\) 由柯西–施瓦茨不等式得式 (34)，\(Z\) 逐行最大化目标增量得式 (40)。每个子问题在其他变量固定时取最优，保证目标函数单调下降。</li>
+<li><strong>多数据集实验验证。</strong> 在 BBC、Caltech101-20、BBCSport、Scene15、3sources、MSRC-v1 与 BRCA 上比较 9 种方法。以 BBC 为例，AGLSR 的 ACC 为 91.68%，NO-SR 为 89.20%，MVC-DFM-PA 为 80.74%（表 2）。</li>
+</ol>
+<h2 id="三-主要动机">三、主要动机</h2>
+<ol>
+<li><strong>固定图会把初始误差锁死。</strong> 先构造、后聚类的做法让 \(S^v\) 在优化开始前就固定，无法利用聚类结构信息修正。AGLSR 把 \(S^v\) 作为变量，让 \(F\)、\(Z\) 通过式 (24) 的距离项 \(P_{ij}^v\) 参与图的更新——谱嵌入的行差 \(\|f_{i,:}-f_{j,:}\|^2\) 直接改变样本对的相似度，使图朝有利于聚类的方向演化。</li>
+<li><strong>k-means 与图学习目标不一致。</strong> 谱嵌入 \(F\) 满足 \(F^TF=I_c\)，是连续正交矩阵；k-means 在其行上做离散划分，与前面的图学习目标脱节。论文改用谱旋转：由 \(\hat F\) 的正交不变性（\(\hat F R\)，\(R^TR=I_c\)）引出 \(Z\) 的求解，再用 \(\min\|Z(Z^TZ)^{-1/2}-\hat F R\|_F^2\) 把离散 \(Z\) 与连续端对齐（式 (9)–(12)），从而让划分直接服务于同一目标。</li>
+<li><strong>多视图需要自适应视图权重。</strong> 不同视图贡献不同，论文引入 \(\alpha^v\ge0,\sum\alpha^v=1\)（式 (14)–(16)），并证明其最优值为 \(\sqrt{\mathrm{Tr}(F^TL^vF)}/\sum_u\sqrt{\mathrm{Tr}(F^TL^uF)}\)（式 (34)）——&quot;信息量大的视图权重更高&quot;，且无需手工设定。</li>
+</ol>
+<h2 id="四-具体算法">四、具体算法</h2>
+<p><strong>输入</strong>：多视图数据矩阵 \(\{X^v\}_{v=1}^m\)、近邻数 \(k\)、簇数 \(c\)、参数 \(\lambda_1,\lambda_2\)。
+<strong>输出</strong>：离散聚类指示矩阵 \(Z\in\{0,1\}^{n\times c}\)（每行恰有一个 1）。</p>
+<h3 id="1-模型">1 模型</h3>
+<h4 id="1-1-核心符号">1.1 核心符号</h4>
+<div class="table-scroll"><table>
+<thead>
+<tr>
+<th>符号</th>
+<th>含义与维度</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>\(n,m,c\)</td>
+<td>样本数、视图数、簇数</td>
+</tr>
+<tr>
+<td>\(X^v\in\mathbb R^{d\times n}\)</td>
+<td>第 \(v\) 个视图的特征矩阵，\(x_i^v\) 为第 \(i\) 个样本</td>
+</tr>
+<tr>
+<td>\(S^v\in\mathbb R^{n\times n}\)</td>
+<td>第 \(v\) 个视图的相似度诱导图（SIG）矩阵，每列和为 1、\(k\) 个非零元</td>
+</tr>
+<tr>
+<td>\(A^v,D^v,L^v\)</td>
+<td>第 \(v\) 个视图的亲和矩阵、度矩阵、拉普拉斯矩阵 \(L^v=D^v-A^v\)</td>
+</tr>
+<tr>
+<td>\(F\in\mathbb R^{n\times c}\)</td>
+<td>谱嵌入，\(F^TF=I_c\)</td>
+</tr>
+<tr>
+<td>\(Z\in\{0,1\}^{n\times c}\)</td>
+<td>聚类指示矩阵，\(Z\mathbf1_c=\mathbf1_n\)</td>
+</tr>
+<tr>
+<td>\(R\in\mathbb R^{c\times c}\)</td>
+<td>旋转矩阵，\(R^TR=I_c\)</td>
+</tr>
+<tr>
+<td>\(\alpha^v\)</td>
+<td>第 \(v\) 个视图的权重，非负且和为 1</td>
+</tr>
+<tr>
+<td>\(\beta,\lambda_1,\lambda_2\)</td>
+<td>图正则化参数（附录式 (51) 自动确定）、谱嵌入与谱旋转的权衡系数</td>
+</tr>
+</tbody>
+</table></div>
+<h4 id="1-2-目标函数">1.2 目标函数</h4>
+<p>原始联合目标为式 (16)，其中用 \(D^{1/2}Z(Z^TDZ)^{-1/2}\) 的旋转端。论文由 \(A^v=S^v(\Delta^v)^{-1}S^{vT}\)（式 (17)，\(\Delta^v_{kk}=\sum_i S^v_{ik}\)）导出 \(D^v=I_n\)（式 (19)），于是式 (16) 简化为式 (20)：</p>
+<p>$$
+\min_{\{S^v\},F,R,Z,\{\alpha^v\}}\ \sum_{v=1}^m\sum_{i,j=1}^n\|x_i^v-x_j^v\|_2^2 S_{ij}^v+\beta\sum_{v=1}^m\sum_{i=1}^n\|s_i^v\|_2^2+2\lambda_1\mathrm{Tr}\!\left(F^T\sum_{v=1}^m\frac{L^v}{\alpha^v}F\right)+\lambda_2\|Z(Z^TZ)^{-1/2}-FR\|_F^2
+$$</p>
+<p>$$
+\mathrm{s.t.}\ S_{ii}^v=0,\ S_{ij}^v\ge0,\ \mathbf1^Ts_i^v=1,\ F^TF=I_c,\ Z\in\mathrm{Ind},\ Z\mathbf1_c=\mathbf1_n,\ R^TR=I_c,\ \alpha^v\ge0,\ \sum_v\alpha^v=1.
+\tag{20}
+$$</p>
+<p>前两项学习各视图 SIG，第三项做加权一致谱嵌入，末项用谱旋转直接给出离散标签。</p>
+<h3 id="2-求解步骤">2 求解步骤</h3>
+<p>算法 2 交替更新五个变量：</p>
+<ul>
+<li>
+<p><strong>（1）更新 \(S^v\)</strong>：固定其余变量，式 (21) 按样本 \(i\) 解耦。定义 \(P_{ij}^v=\|x_i^v-x_j^v\|_2^2+\frac{\lambda_1}{\alpha^v}\|f_{i,:}-f_{j,:}\|_2^2\)（源式 (23)）。由 KKT 与 \(\beta=\frac12(kP_{i,k+1}^v-\sum_{h=1}^kP_{ih}^v)\)（附录式 (51)）得闭式解（式 (24)）：
+$$
+S_{ij}^v=\begin{cases}\dfrac{P_{i,k+1}^v-P_{ij}^v}{kP_{i,k+1}^v-\sum_{h=1}^kP_{ih}^v},&amp;j\le k,\\0,&amp;j&gt;k.\end{cases}
+\tag{24}
+$$
+其中 \(j\le k\) 表示样本 \(i\) 的 \(k\) 个近邻（按 \(P^v\) 升序）。</p>
+</li>
+<li>
+<p><strong>（2）更新 \(R\)</strong>：固定其余变量，令 \(G=(Z^TZ)^{-1/2}Z^TF\in\mathbb R^{c\times c}\)，问题变为 \(\max_{R^TR=I_c}\mathrm{Tr}(RG)\)（式 (26)）。定理 1 给出闭式解：若 \(G=U\Sigma V^T\)，则 \(R=VU^T\)（式 (27)）。</p>
+</li>
+<li>
+<p><strong>（3）更新 \(F\)</strong>：固定其余变量，目标化为 \(\max_{F^TF=I_c}\mathrm{Tr}(F^TGF+2F^TB)\)，其中 \(G=\sum_v A^v/\alpha^v\)，\(B=\frac{\lambda_2}{2\lambda_1}Z(Z^TZ)^{-1/2}R^T\)（式 (29)）。KKT 条件为 \(GF+B=F\Psi\)（式 (31)）；用广义幂迭代（算法 1）：\(W=2(GF+B)\)，\(W=U\Sigma V^T\)，\(F=UV^T\)，迭代至收敛（\(\epsilon=10^{-5}\)）。</p>
+</li>
+<li>
+<p><strong>（4）更新 \(\alpha^v\)</strong>：由柯西–施瓦茨不等式得闭式解（式 (34)）：
+$$
+\alpha^v=\frac{\sqrt{\mathrm{Tr}(F^TL^vF)}}{\sum_{u=1}^m\sqrt{\mathrm{Tr}(F^TL^uF)}}.
+\tag{34}
+$$</p>
+</li>
+<li>
+<p><strong>（5）更新 \(Z\)</strong>：固定 \(F,R\)，令 \(B=FR\)，目标为 \(\max_{Z\in\mathrm{Ind}}\sum_{j=1}^c\theta_j\)，\(\theta_j=\frac{\sum_i Z_{ij}B_{ij}}{\sqrt{\mathbf z_j^T\mathbf z_j}}\)（式 (39)）。逐行为每行 \(i\) 计算使目标增量最大的 \(j^*\)（式 (40)），并置 \(Z_{ij^*}=1\)。初始化用 \(\bar Z=\mathrm{Diag}(FF^T)^{1/2}F\) 的每行 argmax（式 (41)）。</p>
+</li>
+<li>
+<p><strong>初始化与停止</strong>：\(X^v\) 归一化，\(\alpha^v=1/m\)，\(S^v\) 用式 (3) 在 \(\lambda_1=0\) 下求得，\(Z\) 由式 (41) 初始化，\(F\) 取 \(\sum_v L^v/\alpha^v\) 的前 \(c\) 个特征向量；循环至收敛或达最大迭代次数，返回 \(Z\)。</p>
+</li>
+<li>
+<p><strong>收敛与复杂度</strong>：每个子问题在其他变量固定时取最优，目标单调下降；经验上目标值几次迭代后趋稳（图 7）。总复杂度 \(O(n^2dm+n^2mc+nc^2+c^3)\)，在 \(c\ll n,\ c&lt;d,\ m&lt;c\) 下为 \(O(n^2dm)\)。</p>
+</li>
+</ul>
+<h2 id="五-实验与结果分析">五、实验与结果分析</h2>
+<h3 id="1-数据集与设置">1 数据集与设置</h3>
+<p>六个基准数据集来自文本与图像：BBC（4 视图，685 样本，5 类）、Caltech101-20（6 视图，2386 样本，20 类）、BBCSport（2 视图，544 样本，5 类）、Scene15（3 视图，4485 样本，15 类）、3sources（3 视图，169 样本，6 类）、MSRC-v1（5 视图，210 样本，7 类）。另有 BRCA 多组学数据集（4 种组学：RNA、miRNA、mDNA、RPPA；398 样本，4 类）。参数 \(\lambda_1,\lambda_2\) 从 \(\{0.01,0.1,1,10,100,1000,10000\}\) 网格搜索，近邻数 \(k=15\)。指标：ACC、NMI、ARI、F-score、Purity、Precision、Recall（越大越好）。基线：PwMC、SwMC、MVGL、GBS、AWP、GMC、CDMGC、MVC-DFM-PA，以及消融 NO-SR。</p>
+<p><a href="images/original-table-1.png"><img src="images/original-table-1.png" alt="表 1 · 实验中使用的多视图数据集详细信息" /></a></p>
+<p><em>表 1 · 实验中使用的多视图数据集详细信息（原表含 Dataset / Type / View number / Samples / View Dimension / Cluster number 六列）。</em></p>
+<p><a href="images/original-table-3.png"><img src="images/original-table-3.png" alt="表 3 · BRCA 数据集详细信息" /></a></p>
+<p><em>表 3 · BRCA 数据集详细信息（原表含 View number / Samples / View Dimension / Cluster number 四列）。</em></p>
+<h3 id="2-聚类性能">2 聚类性能</h3>
+<p><a href="images/original-table-2.png"><img src="images/original-table-2.png" alt="表 2 · 六个数据集上的聚类性能（%）" /></a></p>
+<p><em>表 2 · 六个数据集上的聚类性能（%，原表含 ACC/NMI/ARI/F-score/Purity/Precision/Recall 七列；加粗为最优）。</em></p>
+<p>表 2 中，AGLSR（Ours）在多数数据集多数指标上取得最优：BBC 的 ACC 91.68%、NMI 79.03%、ARI 81.73%（NO-SR 对应为 89.20%、74.69%、77.86%）；Caltech101-20 的 ACC 68.06%、ARI 54.46%；BBCSport 的 ACC 98.71%、NMI 95.63%；Scene15 的 ACC 46.24%、NMI 42.64%；3sources 的 ACC 85.21%、NMI 77.78%；MSRC-v1 的 ACC 87.62%。在 Recall 指标上 AGLSR 并非总最优（如 BBC 的 88.84% 低于 MVGL 的 89.90%，Caltech101-20 的 68.58% 低于 NO-SR 的 68.82%），作者据此说明该项存在权衡。NO-SR 在多数数据集上低于 AGLSR，支持谱旋转项的有效性。</p>
+<h3 id="3-亲和图与参数-收敛行为">3 亲和图与参数/收敛行为</h3>
+<p>图 3、图 4 展示 AGLSR 在 BBCSport 两个视图上随迭代（\(t\)=10、20、30）学到的亲和图，块对角结构逐渐清晰，说明自适应图学习确实捕获到簇结构。图 6 的 ACC 参数曲面显示：当 \(\lambda_1&gt;\lambda_2\) 时结果通常较好；\(\lambda_1\le\lambda_2\) 时结果趋于稳定；作者在多数数据集上取 \(\lambda_1=10000\)、\(\lambda_2=100\)。图 7 六个数据集上的目标函数曲线在前几次迭代快速下降后趋稳，与收敛性分析一致。BRCA 数据集（图 5）上，AGLSR 除 Recall 外各项指标均高于对比算法。</p>
+<h2 id="六-总结">六、总结</h2>
+<ol>
+<li><strong>时间复杂度偏高。</strong> 作者在结论中明确指出 AGLSR 具有较高的时间复杂度，未来将通过学习更高效的邻接矩阵（如稀疏化算法）提升效率。</li>
+<li><strong>Recall 非全面最优。</strong> 表 2 显示 AGLSR 在多个数据集的 Recall 上不是第一，作者承认这一指标的权衡但未深入分析原因。</li>
+<li><strong>收敛为_BLOCK_COORDINATE_意义。</strong> 论文只证明&quot;每个子问题在其变量固定时取最优，从而目标单调下降&quot;，并未给出全局最优保证；整体是非联合凸问题。</li>
+<li><strong>\(\beta\) 自动确定的前提。</strong> 附录式 (51) 要求 \(P^v\) 按升序排列且 \(S^v\) 恰有 \(k\) 个非零元，依赖近邻数 \(k\) 的设定。</li>
+</ol>
+<h2 id="来源">来源</h2>
+<ul>
+<li>Chuan Tang, Minhui Wang, and Kun Sun. &quot;One-Step Multiview Clustering via Adaptive Graph Learning and Spectral Rotation.&quot; <em>IEEE Transactions on Neural Networks and Learning Systems</em>, vol. 36, no. 3, pp. 5442–5453, March 2025. DOI: 10.1109/TNNLS.2024.3381223. https://ieeexplore.ieee.org/document/10502071</li>
+</ul>
+
+</main>
+</body>
+</html>

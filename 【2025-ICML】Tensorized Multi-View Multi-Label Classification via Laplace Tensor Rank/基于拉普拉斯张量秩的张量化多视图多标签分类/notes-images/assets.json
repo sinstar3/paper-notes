@@ -1,0 +1,53 @@
+{
+  "source_pdf": "Tensorized Multi-View Multi-Label Classification via Laplace Tensor Rank.pdf",
+  "source_sha256": "5896e1d15ec5b8f50df8f3c6ee56b3d2f046754872db56693ad6bae743f10af5",
+  "coordinate_system": "displayed-page PDF points, one-based page numbers",
+  "scale": 3.0,
+  "assets": [
+    {
+      "file": "table1.png",
+      "page": 6,
+      "bbox": [
+        53,
+        338,
+        292,
+        466
+      ],
+      "label": "Table 1",
+      "description": "数据集特征：样本数(n)、视图数(v)、类别数(q)及各视图最大/最小维度",
+      "width": 717,
+      "height": 384,
+      "sha256": "0b8a78f031c0f3acc683317f8bedc9be02c2b4c5755a2d1f8ee8d9ca56caaeb9"
+    },
+    {
+      "file": "table2.png",
+      "page": 7,
+      "bbox": [
+        75,
+        74,
+        542,
+        506
+      ],
+      "label": "Table 2",
+      "description": "六个数据集上七种方法的五项指标结果(mean±std)，跨双栏全宽表格",
+      "width": 1401,
+      "height": 1296,
+      "sha256": "679f1ddeb6491e2541273edfbec8882bcf60f9b72c804dc6efbd8e559938d087"
+    },
+    {
+      "file": "table3.png",
+      "page": 7,
+      "bbox": [
+        55,
+        533,
+        292,
+        613
+      ],
+      "label": "Table 3",
+      "description": "各评价指标的 Friedman 统计量与临界值",
+      "width": 711,
+      "height": 240,
+      "sha256": "affee9d297d82dbe7337cbfa114bcb4082e3b5ce51fb611db766564ef4e9f1ad"
+    }
+  ]
+}

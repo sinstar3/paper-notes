@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>基于扩散模型的缺失视图生成及其在不完整多视图聚类中的应用</title>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="katex/katex.min.css">
+<style>
+.content{min-width:0;overflow-wrap:anywhere}
+.content img{max-width:100%;height:auto}
+.content .table-scroll{max-width:100%;overflow-x:auto}
+.content .katex-display{max-width:100%;overflow-x:auto;overflow-y:hidden;padding-bottom:.25em}
+.content h2{scroll-margin-top:54px}
+</style>
+<script defer src="katex/katex.min.js"></script>
+<script defer src="katex/contrib/auto-render.min.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  renderMathInElement(document.querySelector('main'), {
+    delimiters: [{left:'$$',right:'$$',display:true},{left:'\\(',right:'\\)',display:false}],
+    throwOnError: false
+  });
+  const button = document.getElementById('navtoggle');
+  const sidebar = document.getElementById('sidebar');
+  function setOpen(open) {
+    sidebar.classList.toggle('open',open);
+    button.setAttribute('aria-expanded',String(open));
+  }
+  button.addEventListener('click',()=>setOpen(!sidebar.classList.contains('open')));
+  sidebar.querySelectorAll('a').forEach(link=>link.addEventListener('click',()=>setOpen(false)));
+  document.addEventListener('keydown',event=>{if(event.key==='Escape')setOpen(false)});
+});
+</script>
+</head>
+<body>
+<button id="navtoggle" aria-controls="sidebar" aria-expanded="false">☰ 目录</button>
+<nav id="sidebar" aria-label="文章目录"><div class="brand">论文阅读笔记</div><ul><li><a href="#一-主要研究内容">一、主要研究内容</a></li><li><a href="#二-主要贡献">二、主要贡献</a></li><li><a href="#三-主要动机">三、主要动机</a></li><li><a href="#四-具体算法">四、具体算法</a></li><li><a href="#五-实验与结果分析">五、实验与结果分析</a></li><li><a href="#六-总结">六、总结</a></li><li><a href="#来源">来源</a></li></ul></nav>
+<main class="content"><h1>基于扩散模型的缺失视图生成及其在不完整多视图聚类中的应用</h1>
+<h2 id="一-主要研究内容">一、主要研究内容</h2>
+<p>这篇论文解决<strong>不完整多视图数据中的缺失视图生成</strong>问题：多视图数据从同一对象的不同视角刻画对象，但实际应用里部分样本的部分视图常常缺失。作者指出，已有不完整多视图聚类（IMVC）方法大多只利用可用视图的信息，很少研究缺失视图的恢复。生成式 IMVC 方法（如 AIMC、GP-MVC、COMPLETER、DCP [6]）把&quot;缺失视图恢复&quot;和&quot;聚类&quot;整合进单一框架，作者认为这会带来更大不确定性，甚至使两项任务都表现很差；更合理的做法是把不完整多视图学习拆成两个相互独立的子任务：<strong>缺失视图生成</strong>与<strong>多视图学习（MVL）</strong>，这样任意缺失视图生成方法都能与任意 MVL 方法组合。</p>
+<p>论文指出已有缺失视图生成方法的具体局限。VIGAN [4] 只能对双视图数据做相互生成，模型由多个子网络组成、结构较复杂，训练困难且容易模型坍缩。CRA [5] 由多个重复的残差自编码器（RA）构成，虽然恢复缺失视图灵活，但训练过程复杂且不稳定。</p>
+<p>为此，论文提出<strong>基于扩散模型的缺失视图生成（Diffusion-based Missing-view Generation, DMVG）网络</strong>。作为无监督学习方法，DMVG 学习视图之间的内在联系，并从可用视图生成缺失视图。具体做法是把待生成的视图当作<strong>目标视图</strong>，其他视图当作<strong>条件视图</strong>；对目标视图逐步加噪直到其被编码为标准高斯噪声，再借助条件视图的信息从带噪目标视图逐步恢复原始数据。针对高缺失率场景，作者进一步设计<strong>数据增强策略 DA-DMVG</strong>（Data-Augmentation DMVG），通过从已有样本构造缺失率更高的训练样本对来提升恢复质量。论文在缺失视图生成与后续聚类两类任务上验证：DMVG 不仅能准确预测缺失视图，还能在多数情况下提升后续 IMVC 性能，缺失率高时尤为明显。</p>
+<h2 id="二-主要贡献">二、主要贡献</h2>
+<ol>
+<li><strong>首个将扩散模型用于缺失视图生成的方法 DMVG。</strong> 论文明确把 DMVG 定位为首个面向缺失视图生成任务的扩散模型工作。与多数只能对双视图做相互生成的方法不同，DMVG 充分利用<strong>所有可用视图</strong>的信息来引导缺失视图生成；它把缺失视图视为生成目标、其余视图视为条件，通过条件扩散实现从可用视图到目标视图的映射 [1][2]。</li>
+<li><strong>面向高缺失率的多视图数据增强方法 DA-DMVG。</strong> 作者提出的数据增强策略从已有样本构造缺失率更高的补充训练样本：若一条训练样本有 \(m\) 个可用视图（即条件视图中有 \(m-1\) 个可用视图），可额外构造 \(2^{m-1}-2\) 条训练样本。用这些增强的不完整数据训练，能增强 DMVG 从有限条件信息中学习目标视图内在联系的能力，提升高缺失率下的缺失视图预测效果。</li>
+<li><strong>统一的条件建模与三类条件场景。</strong> 论文定义了条件的三种实际缺失情形：FullCondition（存在全观测样本，用除目标视图外全部可用视图作条件）、NoCondition（只有目标视图可见，其余缺失，条件为空集，借鉴无分类器引导 CFG [2] 的思想）、PartialCondition（至少两个视图可见且含目标视图，是训练生成模型最关键的样本）。三类场景无需刻意区分，训练时把条件视图的缺失部分置为 \(\varnothing\) 即可；此外还以一定概率 \(p\) 主动把条件视图置空作为正则，防止模型过度依赖条件。</li>
+<li><strong>下游任务的实证验证。</strong> 论文在 Multi-Modal CelebA-HQ、Carl、NH-face 上验证缺失视图生成质量，并在 Caltech7、BBCSport、Handwritten、Animal 等数据集上验证填充后对 IMVC 的增益，覆盖四类共十二种对比方法 [7][8][9][10][11][12][13][14][15][16][17]。</li>
+</ol>
+<h2 id="三-主要动机">三、主要动机</h2>
+<h3 id="相关工作">相关工作</h3>
+<p><strong>缺失视图生成。</strong> VIGAN [4] 用生成对抗网络做缺失视图填补，但只能处理双视图相互生成且模型复杂；CRA [5] 用级联残差自编码器填补缺失模态，训练复杂且不稳定；DCP [6] 把缺失视图生成与聚类结合，生成质量较差。DMVG 的差异在于用条件扩散模型显式学习视图间内在联系，并利用所有可用视图作为条件 [1][2]。</p>
+<p><strong>生成式不完整多视图聚类。</strong> AIMC、GP-MVC、COMPLETER 等工作把恢复与聚类整合进单一框架；论文的论点是这种耦合会增加不确定性，因此主张把缺失视图生成与 MVL 解耦，使任意生成方法可与任意 MVL 方法组合。</p>
+<p><strong>扩散模型。</strong> DDPM [1] 建立加噪—去噪的扩散框架；条件扩散模型 [2] 通过条件 \(c\) 引导生成；无分类器引导（CFG）[2] 指出用无条件样本训练可降低损失、改善生成效果，论文据此设计三类条件场景、以概率 \(p\) 置空条件的正则，以及 \(\omega=1\) 的采样引导。UNet [3] 是 DMVG 的骨干网络。</p>
+<p><strong>不完整多视图聚类方法。</strong> 论文对比的四类 IMVC 思路包括：基于矩阵分解的 DAIMC [10]、OPIMC [11]；基于核方法的 EEIMVC [12]、OSLF-IMVC [13]；基于图学习的 PIC [14]、IMSR [15]、SRLC [16]；以及基于投影学习的代表工作 PIMVC [17]。此外，常规 MVC 方法包括 BSV、Concat [7]、MultiNMF [8]、CCR-MVSC [9]。</p>
+<h2 id="四-具体算法">四、具体算法</h2>
+<h2 id="五-实验与结果分析">五、实验与结果分析</h2>
+<h2 id="六-总结">六、总结</h2>
+<p>论文提出 DMVG，称其为首个基于扩散模型的缺失视图生成工作；并提出数据增强策略 DA-DMVG 以提升高缺失率下 DMVG 的缺失视图生成质量。IMVC 任务上的实验表明，用该方法生成并填充缺失视图后，大多数情况下能获得更好结果，缺失视图率高时尤为明显。</p>
+<p>作者同时明确指出局限与未来方向：<strong>填充缺失视图并不总能提升聚类性能，因为生成的数据会引入噪声</strong>。因此，开发能最小化数据噪声的更高效缺失视图生成模型，以及设计对带噪数据更鲁棒的聚类方法，是重要的未来研究方向。附录实验进一步支持这一两面性判断：生成带来的收益与噪声带来的损害此消彼长，当噪声的不利影响超过收益时聚类性能可能下降。</p>
+<h2 id="来源">来源</h2>
+<p>Jie Wen, Shijie Deng, Waikeung Wong, Guoqing Chao, Chao Huang, Lunke Fei, and Yong Xu. 2024. <em>Diffusion-based Missing-view Generation With the Application on Incomplete Multi-view Clustering</em>. In Proceedings of the 41st International Conference on Machine Learning (ICML 2024), PMLR Vol. 235. https://proceedings.mlr.press/v235/wen24c.html</p>
+<p><strong>文中引用编号对应：</strong></p>
+<p>[1] Ho, Jain, and Abbeel. Denoising Diffusion Probabilistic Models. NeurIPS, 2020.
+[2] Ho and Salimans. Classifier-Free Diffusion Guidance. NeurIPS, 2021.
+[3] Ronneberger, Fischer, and Brox. U-Net: Convolutional Networks for Biomedical Image Segmentation. MICCAI, 2015.
+[4] Shang et al. VIGAN: Missing View Imputation with Generative Adversarial Networks. IEEE BigData, 2017.
+[5] Tran et al. Missing Modalities Imputation via Cascaded Residual Autoencoder. CVPR, 2017.
+[6] Lin et al. Dual Contrastive Prediction for Incomplete Multi-view Representation Learning. IEEE TPAMI, 2023.
+[7] Zhao, Liu, and Fu. Incomplete Multi-modal Visual Data Grouping. IJCAI, 2016.
+[8] Liu et al. Multi-view Clustering via Joint Nonnegative Matrix Factorization. SDM, 2013.
+[9] Kumar, Rai, and Daume. Co-regularized Multi-view Spectral Clustering. NeurIPS, 2011.
+[10] Hu and Chen. Doubly Aligned Incomplete Multi-view Clustering. IJCAI, 2018.
+[11] Hu and Chen. One-Pass Incomplete Multi-view Clustering. AAAI, 2019.
+[12] Liu et al. Efficient and Effective Incomplete Multi-view Clustering. AAAI, 2019.
+[13] Zhang et al. One-stage Incomplete Multi-view Clustering via Late Fusion. ACM MM, 2021.
+[14] Wang et al. Spectral Perturbation Meets Incomplete Multi-view Data. IJCAI, 2019.
+[15] Liu et al. Self-representation Subspace Clustering for Incomplete Multi-view Data. ACM MM, 2021.
+[16] Zhuge et al. Simultaneous Representation Learning and Clustering for Incomplete Multi-view Data. IJCAI, 2019.
+[17] Deng et al. Projective Incomplete Multi-view Clustering. IEEE TNNLS, 2023.
+[18] Li et al. Caltech 101. data.caltech.edu/records/20086, 2022.
+[19] Cao et al. Constrained Multi-view Video Face Clustering. IEEE TIP, 2015.
+[20] Xia et al. Towards Open-world Text-guided Face Image Generation and Manipulation. arXiv:2104.08910, 2021.
+[21] Espinosa-Duro et al. A New Face Database Simultaneously Acquired in Visible, Near-Infrared and Thermal Spectrums. Cognitive Computation, 2013.</p>
+
+</main>
+</body>
+</html>

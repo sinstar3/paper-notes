@@ -1,0 +1,570 @@
+% !TEX program = xelatex
+% 中文译文：Towards Learnable Anchor for Deep Multi-View Clustering (AAAI 2025, arXiv:2503.12427v1)
+% 依据英文原文逐节翻译，保留公式、图表编号与参考文献顺序。
+\documentclass[UTF8,twocolumn]{ctexart}
+\usepackage[a4paper,margin=2.5cm]{geometry}
+\usepackage{amsmath,amssymb,amsfonts,amsthm,mathtools}
+\usepackage{graphicx}
+\usepackage{booktabs,array,multirow,tabularx}
+\usepackage{algorithm}
+\usepackage{algorithmicx}
+\usepackage{algpseudocode}
+\usepackage[normalem]{ulem}
+\usepackage{float}
+\usepackage{rotating}
+\usepackage[hidelinks]{hyperref}
+
+\graphicspath{{images/}}
+
+\newtheorem{definition}{定义}
+\newtheorem{theorem}{定理}
+\newtheorem{proposition}{命题}
+\newtheorem{corollary}{推论}
+\newtheorem{lemma}{引理}
+\newtheorem{assumption}{假设}
+\theoremstyle{remark}
+\newtheorem*{remark}{注}
+
+\title{面向深度多视图聚类的可学习锚点方法}
+\author{Bocheng Wang$^{1}$，Chusheng Zeng$^{1}$，Mulin Chen$^{1}$$^{*}$，Xuelong Li$^{2}$\\
+\small $^{1}$西北工业大学 人工智能学院，OPtics and ElectroNics（iOPEN），中国\\
+\small $^{2}$中国电信 人工智能研究院（TeleAI），中国\\
+\small wangbocheng@mail.nwpu.edu.cn，zcs@mail.nwpu.edu.cn，chenmulin@nwpu.edu.cn，xuelong\_li@ieee.org}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+融合图学习的深度多视图聚类已展现出巨大潜力。然而，大多数方法随数据规模增长面临高昂的平方级时间开销。从理论上讲，基于锚点的图学习能够缓解这一限制，但相关深度模型主要依赖人工离散化方法来选择锚点，这意味着：1）锚点在模型训练过程中保持固定；2）锚点可能偏离真实的簇分布。因此，不可靠的锚点可能破坏聚类结果。本文提出深度多视图锚点聚类（Deep Multi-view Anchor Clustering，DMAC）模型，能够以线性时间完成聚类。具体而言，初始锚点受到从高斯分布采样的正激励噪声的干预，从而可通过新设计的锚点学习损失加以优化，该损失促进样本与锚点之间形成清晰的关系。随后，设计锚点图卷积来建模由锚点形成的簇结构，并构建互信息最大化损失以提供跨视图聚类指导。通过这种方式，学习到的锚点能够更好地表示簇。借助最优锚点，计算全样本图以导出用于聚类的判别性嵌入。在多个数据集上的大量实验表明，与当前先进的竞争方法相比，DMAC 具有更优的性能与效率。
+\end{abstract}
+
+\noindent\textbf{关键词：}多视图聚类；深度聚类；锚点图学习；互信息最大化；线性时间复杂度。
+
+\section{引言}
+\label{sec:intro}
+
+在现实数据采集场景中，一个样本往往由不同视图或不同来源记录\cite{cui2024novel}，由此构成多视图数据。例如，一幅图像可以通过多种特征描述子（如颜色、形状和空间关系）来提取，一篇文档可以从多个角度（如主题分布、词序列和词频）来解读。为适应实际应用环境，已涌现出多种无监督多视图聚类（Multi-View Clustering，MVC）方法。其中，深度多视图聚类充分继承了神经网络在表示学习方面的巨大优势，在真实场景中表现出卓越的性能。
+
+一般而言，深度多视图聚类为每个视图建立独立的自编码器，随后将学到的多个视图特有的嵌入融合为一个共识以推断簇。为缓解视图间冲突并感知多视图一致性，许多表示对齐策略被采用，例如对比学习\cite{MFLVC,hu2023joint}和标签分布对齐\cite{MAGCN,SDMVC,liu2024deep}。总体而言，大多数深度多视图聚类模型强调输出嵌入的判别性以提升聚类效果。
+
+近期，一些工作将图学习理论引入深度多视图聚类，在学习判别性嵌入的同时考虑样本间的结构关系\cite{DealMVC,GCFAgg,SURER}。这类新方法通过构建数据相似度图来捕获拓扑结构，进而基于图数据挖掘技术（如图卷积网络和结构保持机制\cite{wang2023multi,DFP-GNN}）优化表示学习。然而，这些方法通常需要计算任意两个样本之间的边权重以构建全样本图，从而导致代价高昂的时间复杂度 $O(n^2)$，其中 $n$ 为样本数量。解决该问题的一种理论方案是锚点图学习，它能够将训练加速至关于 $n$ 的线性时间\cite{CTCC,DMCAG}。锚点图学习与最终聚类的性能在很大程度上取决于锚点质量。然而，大多数深度模型采用不可微的人工流程（如随机选择和 $k$-means）来确定最终锚点，这意味着锚点不可学习。理想情况下，每个样本应由某个锚点表示，且锚点应反映簇分布。若所选锚点不能很好地表示原始样本与簇中心，聚类结果将受到不利影响。
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.98\textwidth]{fig1_flowchart.png}
+\caption{DMAC 的整体流程。注意图中省略了编码器。对于第 $a$ 个视图，$\mathbf{Z}^{(a)}$ 为数据嵌入，$\mathbf{A}^{(a)}$ 为锚点图，$\mathrm{AGCN}_{a}$ 为对应的锚点图卷积网络，$\mathbf{F}^{(a)}$ 为锚点聚类分布，记录一个锚点属于各簇的概率。$\mathbf{Z}$ 为各视图之间共享的融合嵌入。$\mathbf{U}$ 表示注入扰动后的可学习锚点。整体框架通过最小化式\eqref{eq:c16}进行更新。最终结果通过对收敛后的 $\mathbf{Z}$ 执行 $k$-means 获得。}
+\label{fig:f1}
+\end{figure*}
+
+为解决上述问题，本文建立了深度多视图锚点聚类（DMAC）模型。如图~\ref{fig:f1} 所示，DMAC 的流程可分为三个主要部分。首先，向初始锚点注入正激励扰动，为锚点赋予可学习机制。其次，利用锚点图卷积为每个视图生成锚点的簇指示，并通过所提出的互信息最大化损失获得跨视图一致性。最后，利用学习到的锚点揭示样本间的结构关系，以推动判别性嵌入的生成。本文的主要贡献如下。
+
+\begin{itemize}
+  \item 将锚点图学习融入深度多视图聚类框架。与大多数竞争方法相比，所提模型能够以高效的线性时间、借助可学习锚点捕获结构信息，从而改善嵌入学习。
+  \item 提出一种扰动驱动机制，在模型训练过程中自适应提升锚点质量。通过注入有益的扰动，学习到的锚点被调整为与样本形成鲜明的相似度关系，从而更全面地表示原始数据。
+  \item 设计锚点图卷积网络以推断每个视图的锚点聚类分布。通过最大化多个分布之间的互信息来探索一致的锚点聚类分布，从而产生面向聚类的锚点。
+\end{itemize}
+
+\section{相关工作}
+\label{sec:related}
+
+\subsection{深度多视图聚类}
+
+得益于神经网络强大的表示学习能力，深度多视图聚类在实际应用中取得了主导性的聚类性能\cite{DMVC_survey2}。一般而言，深度多视图聚类利用自编码器学习一系列视图特有的嵌入，随后执行表示融合以推断共识簇指示。众多模型被提出以生成聚类友好的深度嵌入。DAMC\cite{DAMC}引入对抗训练机制以提升所学习嵌入的判别性。DEMVC\cite{DEMVC}追求视图间一致的簇结构，以利用跨视图互补信息。在文献\cite{alignment}中，从理论上分析了表示对齐对多视图聚类的重要性，并建立了一种基于对比学习的深度多视图聚类方法。MFLVC\cite{MFLVC}同时执行特征级与簇级对比学习，以抑制视图私有信息的不利影响。CVCL\cite{CVCL}主张通过多视图对比学习统一簇分配。
+
+上述代表性方法在实验中展现出良好的聚类能力。然而，大多数模型关注内在特征，却忽略了样本间对于发现簇分布至关重要的结构关系\cite{MvSCN,structure_importance,DCGL}。近期，一些学者将图学习理论引入深度多视图聚类，以显式挖掘结构信息。CMGEC\cite{CMGEC}采用图融合网络将多个结构图整合为共识图。DFP-GNN\cite{DFP-GNN}将图神经网络与自编码器并行，以同时学习特征级与结构级嵌入。DealMVC\cite{DealMVC}构建数据相似度图以引导面向聚类的对比学习。GCFAggMVC\cite{GCFAgg}利用嵌入之间的相似度关系改进表示融合。SURER\cite{SURER}将多个视图特有的图拼接为异质图，通过异质图神经网络探索视图间的互补关系。这些融入图结构信息的深度多视图聚类模型展现出巨大的发展潜力。然而，现有方法通常需要计算全样本图，从而面临 $O(n^2)$ 的平方复杂度，其中 $n$ 为样本数。本文计划引入锚点理论，以实现线性时间的深度多视图聚类。
+
+\subsection{基于锚点的多视图聚类}
+
+锚点（也称为地标）广泛应用于基于图和基于子空间的多视图聚类\cite{anchor_widely2}。锚点是局部数据的代表\cite{landmark}。通过学习记录样本与锚点之间邻接关系的锚点图，样本间的相似度可被近似估计，进而导出簇。SFMC\cite{SFMC}在秩约束下将多个锚点图融合为一个共识二部图。MSGL\cite{MSGL}利用数据自表达特性实现自适应锚点选择与图优化。FDAGF\cite{FDAGF}允许多种锚点组合作为输入，以提升灵活性与泛化能力。E$^{2}$OMVC\cite{EOMVC}计算锚点图的谱嵌入，并将其融合为最终簇表示。CAMVC\cite{CAMVC}利用估计的标签来优化逐簇锚点。
+
+由于锚点数量远小于样本规模，基于锚点的多视图聚类具有突出的效率。然而，多数相关算法受限于浅层图学习——锚点图直接由原始特征计算得到。针对锚点式深度多视图聚类的探索还很少\cite{CTCC,DMCAG}，这些工作忽视了模型训练过程中锚点质量的优化。受正激励噪声\cite{PNoise}启发，本文计划生成正噪声扰动以引导高质量锚点学习，并设计锚点图卷积模块以捕获跨视图锚点聚类一致性。
+
+\section{方法}
+\label{sec:method}
+
+本节详细阐述所提出的 DMAC。DMAC 生成正扰动以改善各视图共享的锚点，并利用锚点图卷积提取锚点的聚类分布。
+
+\textbf{记号：}矩阵与向量分别用大写和小写字母表示。对于矩阵 $\mathbf{X}$，$\mathbf{X}_{i}$ 与 $\mathbf{x}_{i}$ 均表示其第 $i$ 行。$\|\mathbf{x}_{i}\|_{1}$、$\|\mathbf{x}_{i}\|_{2}$ 与 $\|\mathbf{X}\|_{\mathrm{F}}$ 分别表示 $\ell_{1}$ 范数、$\ell_{2}$ 范数与 Frobenius 范数。
+
+\subsection{预备工作}
+
+记 $\{\mathbf{X}^{(1)},\mathbf{X}^{(2)},\cdots,\mathbf{X}^{(v)}\}$ 为具有 $n$ 个样本、$v$ 个视图和 $c$ 个簇的多视图数据。DMAC 遵循主流的深度多视图聚类框架，由视图特有的嵌入学习与嵌入融合组成。本节简要介绍该框架，为后续创新模块做铺垫。
+
+具体而言，采用不共享的编码器学习视图特有的深度嵌入
+\begin{equation}
+\label{eq:c1}
+\mathbf{Z}^{(a)}=\mathrm{Encoder}_{a}(\mathbf{X}^{(a)}).
+\end{equation}
+
+基于所得到的嵌入 $\{\mathbf{Z}^{(1)},\mathbf{Z}^{(2)},\cdots,\mathbf{Z}^{(v)}\}$，采用简单而有效的平均加权\cite{SURER}计算融合嵌入
+\begin{equation}
+\label{eq:c2}
+\mathbf{Z}=\frac{1}{v}\sum_{i}^{v}\mathbf{Z}^{(i)},
+\end{equation}
+将其输入聚类算法以获得标签。
+
+近来，图学习理论被引入上述框架，旨在提取样本空间的拓扑结构以增强嵌入学习。多数相关模型面临昂贵的时间复杂度 $O(n^2)$。与之不同，本文将锚点图学习融入深度多视图聚类，将复杂度降至线性时间。
+
+\subsection{扰动驱动的锚点学习}
+
+锚点图学习需要事先估计多个锚点。现有模型通常采用人工设定策略选择锚点，这抑制了锚点的可学习性。因此，本文构造一个生成器来学习扰动以调整锚点，并设计锚点学习损失以获得能够提升锚点质量的正扰动。
+
+\subsubsection{扰动生成网络}
+
+记 $\widehat{\mathbf{U}}$ 为通过在 $\mathbf{Z}$ 上执行 $k$-means 得到的 $m$ 个初始共享锚点，生成网络产生可学习扰动 $\varepsilon$ 并注入 $\widehat{\mathbf{U}}$。如此，锚点可通过反向传播更新 $\varepsilon$ 而得到优化。
+
+首先，初始扰动 $\epsilon$ 从标准多元高斯分布中采样
+\begin{equation}
+\label{eq:c3}
+\epsilon\sim N(0,\mathbf{I}),
+\end{equation}
+其中 $\mathbf{I}$ 为单位矩阵，$\epsilon$ 与 $\widehat{\mathbf{U}}$ 具有相同的维度。
+
+随后，使用一个伪孪生感知机来模拟扰动的均值 $\mu$ 与偏差 $\sigma$，其表达式为
+\begin{equation}
+\label{eq:c4}
+\mu=\mathrm{MLP}_{\mu}(\widehat{\mathbf{U}}),\qquad \sigma=\mathrm{MLP}_{\sigma}(\widehat{\mathbf{U}}).
+\end{equation}
+
+于是，扰动 $\varepsilon$ 更新为
+\begin{equation}
+\label{eq:c5}
+\varepsilon=\mu+\sigma\odot\epsilon,
+\end{equation}
+其中 $\odot$ 表示 Hadamard 积。式\eqref{eq:c5}满足重参数化技巧\cite{trick}，可通过反向传播优化 $\varepsilon$。最后，锚点矩阵更新为
+\begin{equation}
+\label{eq:c6}
+\mathbf{U}=\widehat{\mathbf{U}}+\varepsilon.
+\end{equation}
+由于 $\varepsilon$ 在训练过程中被逐步优化，锚点矩阵 $\mathbf{U}$ 的可学习性得以实现。
+
+\subsubsection{锚点学习损失}
+
+给定可学习锚点后，通过探索样本与锚点之间的关系来提升锚点质量。直观上，理想锚点可视为分布适度分散的子中心，且每个样本与对应锚点强相关。因此，样本与锚点的相似度对于评估锚点质量至关重要。记 $q_{i}^{(a)}\in\mathbb{R}^{1\times m}$ 为样本 $\mathbf{Z}_{i}^{(a)}$ 与 $m$ 个锚点 $\mathbf{U}$ 之间的相似度向量，则 $q_{ij}^{(a)}$ 计算为
+\begin{equation}
+\label{eq:c7}
+q_{ij}^{(a)}=
+\frac{\left(1+\|\mathbf{Z}_{i}^{(a)}-\mathbf{U}_{j}\|_{2}^{2}\right)^{-1}}
+{\sum_{k}^{m}\left(1+\|\mathbf{Z}_{i}^{(a)}-\mathbf{U}_{k}\|_{2}^{2}\right)^{-1}}.
+\end{equation}
+
+随后，引入正激励噪声理论以构建锚点学习损失。换言之，扰动 $\varepsilon$ 被视为潜在的正噪声，满足文献\cite{PNoise}中的定义。
+\begin{definition}
+\label{def:pi}
+从数学上讲，正噪声 $\epsilon_{\pi}$ 满足
+\begin{equation}
+\label{eq:c8}
+E(\mathcal{T}\mid\epsilon_{\pi})<E(\mathcal{T}),
+\end{equation}
+其中 $\mathcal{T}$ 表示某个具体的下游任务，$E(\cdot)$ 计算信息熵。
+\end{definition}
+
+根据定义~\ref{def:pi}，正激励噪声旨在降低特定下游任务的不确定性。考虑到锚点是原始数据的代表，锚点选择任务的不确定性主要体现在 $q_{i}^{(a)}$ 的分布上。具体而言，对于样本 $\mathbf{Z}_{i}^{(a)}$，若 $q_{i}^{(a)}$ 中所有取值非常接近，则样本与锚点之间的关系模糊，表明不确定性很高。也就是说，我们需要学习一个极度不平衡的 $q_{i}^{(a)}$，其中一个元素远大于其他元素。
+
+因此，对于第 $a$ 个视图，式\eqref{eq:c8}中的任务熵 $E(\mathcal{T}\mid\epsilon_{\pi})$ 可量化为
+\begin{equation}
+\label{eq:c9}
+{\cal L}_{AL}^{(a)}=\frac{1}{n}\sum_{i}^{n}E\left(q_{i}^{(a)}\right)
+=-\frac{1}{n}\sum_{i}^{n}\sum_{j}^{m}q_{ij}^{(a)}\log\left(q_{ij}^{(a)}\right).
+\end{equation}
+通过最小化式\eqref{eq:c9}，每个样本倾向于拥有高度相关的锚点，从而锚点能够很好地表示数据分布。下文旨在使锚点与簇分布对齐。
+
+\subsection{锚点聚类一致性最大化}
+
+为学习面向聚类的锚点，本文设计锚点图卷积以推断每个视图的锚点聚类分布，并引入互信息来捕获跨视图锚点聚类一致性，从而为锚点学习提供训练指导。
+
+\subsubsection{锚点图学习}
+
+由于所提出的锚点图卷积网络需要图数据作为输入，首先介绍锚点图学习。
+
+锚点图记录样本与锚点之间的结构依赖关系。对第 $a$ 个视图，理想锚点图 $\mathbf{S}^{(a)}$ 满足如下假设。
+\begin{assumption}
+\label{ass:agl}
+边 $s_{ij}^{(a)}$ 与对应节点 $\mathbf{Z}_{i}^{(a)}$ 和 $\mathbf{U}_{j}$ 之间的距离负相关。
+\end{assumption}
+假设~\ref{ass:agl}同样反映了基本的聚类场景，即距离较近的点更可能属于同一簇。因此，对第 $a$ 个视图，锚点图学习问题可表示为
+\begin{equation}
+\label{eq:c10}
+\begin{aligned}
+\min_{\mathbf{S}^{(a)}}\quad &\sum_{i}^{n}\sum_{j}^{m}\|\mathbf{Z}_{i}^{(a)}-\mathbf{U}_{j}\|_{2}^{2}s_{ij}^{(a)}
++\gamma\|\mathbf{S}^{(a)}\|_{\mathrm{F}}^{2},\\
+\mathrm{s.t.}\quad &\forall i\ \|\mathbf{s}_{i}^{(a)}\|_{1}=1,\ 0\le\mathbf{s}_{i}^{(a)}\le1,
+\end{aligned}
+\end{equation}
+其中 $\mathbf{s}_{i}^{(a)}$ 为锚点图 $\mathbf{S}^{(a)}\in\mathbb{R}^{n\times m}$ 的第 $i$ 行；第二项避免每个样本只与最近的锚点相连；约束 $\mathbf{S}^{(a)}$ 每行元素之和为 1 旨在逼近假设~\ref{ass:agl}。根据文献\cite{ULGE}，问题\eqref{eq:c10}可由高效的闭式解求得，该解还回避了参数 $\gamma$ 的选择。
+
+\subsubsection{锚点图卷积}
+
+基于视图特有的锚点图 $\mathbf{S}^{(a)}$ 与共享锚点 $\mathbf{U}$，引入图卷积\cite{GCN}来计算锚点聚类分布，由此得到锚点图卷积网络（Anchor Graph Convolution Network，AGCN）。
+
+对第 $a$ 个视图，锚点聚类分布 $\mathbf{F}^{(a)}\in\mathbb{R}^{m\times c}$ 的每一行记录一个锚点属于各簇的概率。具体而言，$\mathrm{AGCN}_{a}$ 中第 $l$ 个隐藏层的前向传播为
+\begin{equation}
+\label{eq:c11}
+\mathbf{F}^{(a)(l+1)}=
+\varphi\left(\mathbf{D}_{\mathbf{S}^{(a)}}^{-1}\left(\mathbf{S}^{(a)}\right)^{\mathrm{T}}
+\mathbf{S}^{(a)}\mathbf{F}^{(a)(l)}\mathbf{W}^{(l)}\right),
+\end{equation}
+其中 $\mathbf{D}_{\mathbf{S}^{(a)}}\in\mathbb{R}^{m\times m}$ 为 $\mathbf{S}^{(a)}$ 的对角度矩阵，其第 $j$ 个元素为 $\sum_{i}^{n}s_{ij}^{(a)}$；$\left(\mathbf{D}_{\mathbf{S}^{(a)}}^{-1}\left(\mathbf{S}^{(a)}\right)^{\mathrm{T}}\mathbf{S}^{(a)}\right)\in\mathbb{R}^{m\times m}$ 为满足 GCN 准则的对称双随机锚点相似度图\cite{zhang2022non}；$\mathbf{W}^{(l)}$ 为参数矩阵；$\varphi(\cdot)$ 为某激活函数。注意 $\mathbf{F}^{(a)(0)}=\mathbf{U}$。
+
+AGCN 最后一层的神经元数为簇数 $c$，并采用 softmax 函数激活。多个 AGCN 不共享参数，以分别学习各视图的锚点簇结构。
+
+\subsubsection{一致性最大化损失}
+
+采用互信息（Mutual Information，MI）来度量 $\{\mathbf{F}^{(1)},\mathbf{F}^{(2)},\cdots,\mathbf{F}^{(v)}\}$ 之间的差异。与广泛使用的 KL 散度相比，MI 满足对称性，可提升计算效率。MI 越大，两个分布越相似。基于 MI，第 $a$ 个视图的一致性最大化损失为
+\begin{equation}
+\label{eq:c12}
+{\cal L}_{CM}^{(a)}=-\frac{1}{m}\sum_{b=a+1}^{v}\sum_{i}^{m}
+MI\left(\mathbf{F}_{i}^{(a)},\mathbf{F}_{i}^{(b)}\right),
+\end{equation}
+其中
+\begin{equation}
+\label{eq:c13}
+MI\left(\mathbf{F}_{i}^{(a)},\mathbf{F}_{i}^{(b)}\right)=
+\sum_{x\sim\mathbf{F}_{i}^{(a)}}\sum_{y\sim\mathbf{F}_{i}^{(b)}}
+p(x,y)\log\left(\frac{p(x,y)}{p(x)p(y)}\right).
+\end{equation}
+通过最小化式\eqref{eq:c12}，多个锚点聚类分布被对齐，从而缓解视图冲突与视图私有信息的不利影响。与现有深度多视图聚类不同，该模块从锚点而非样本的视角实现跨视图共识，有助于推动形成显式的锚点簇结构。
+
+\subsection{基于锚点图的结构保持}
+
+本节通过学到的锚点图计算样本的结构图，在此基础上构建结构保持损失以促进判别性多视图嵌入。
+
+基于锚点图 $\mathbf{S}^{(a)}$，第 $a$ 个视图的全样本图可表示为
+\begin{equation}
+\label{eq:c14}
+\mathbf{G}^{(a)}=\mathbf{S}^{(a)}\mathbf{D}_{\mathbf{S}^{(a)}}^{-1}\left(\mathbf{S}^{(a)}\right)^{\mathrm{T}}.
+\end{equation}
+显然，所得 $\mathbf{G}^{(a)}\in\mathbb{R}^{n\times n}$ 是对称且双随机的图\cite{FDAGF}。
+
+给定第 $a$ 个全样本图 $\mathbf{G}^{(a)}$，结构保持损失为
+\begin{equation}
+\label{eq:c15}
+{\cal L}_{SP}^{(a)}=\sum_{i,j}^{n}\|\mathbf{Z}_{i}-\mathbf{Z}_{j}\|_{2}^{2}g_{ij}^{(a)},
+\end{equation}
+它可由式\eqref{eq:c19}替代以加速矩阵乘法。有人担心式\eqref{eq:c15}可能平凡地导致所有样本被映射为同一嵌入，这被称为表示坍缩（representation collapse）。在定理~\ref{the:trivial}中，本文推导证明锚点学习损失可视为惩罚平凡解的正则化项。
+
+通过最小化式\eqref{eq:c15}，学到的融合嵌入 $\mathbf{Z}$ 被促使保留各视图的内部数据结构，即同类样本保持紧凑。跨视图的互补结构信息被挖掘，以改善判别性融合嵌入，从而提升聚类性能。
+
+\subsection{联合损失与优化器}
+
+结合式\eqref{eq:c9}、式\eqref{eq:c12}与式\eqref{eq:c15}，联合损失为
+\begin{equation}
+\label{eq:c16}
+{\cal L}=\sum_{a}^{v}\left({\cal L}_{AL}^{(a)}+\alpha{\cal L}_{CM}^{(a)}+\beta{\cal L}_{SP}^{(a)}\right),
+\end{equation}
+其中 $\alpha$ 与 $\beta$ 均为权衡参数。
+
+采用经典的 RMSprop 优化器\cite{RMSprop}训练 DMAC。最终结果通过对融合表示 $\mathbf{Z}$ 执行 $k$-means\cite{kmeans}获得。
+
+\section{讨论与分析}
+\label{sec:discussion}
+
+\subsection{锚点学习损失的理论优势}
+
+本节讨论所提出的锚点学习损失（式\eqref{eq:c9}）有助于缓解表示坍缩。锚点学习损失可视为结构保持损失（式\eqref{eq:c15}）的正则化项，以提升判别性融合嵌入 $\mathbf{Z}$。
+
+\begin{theorem}
+\label{the:trivial}
+最小化式\eqref{eq:c9}等价于惩罚式\eqref{eq:c15}的平凡解（即表示坍缩）。
+\end{theorem}
+\begin{proof}
+不失一般性，从第 $a$ 个视图的视角展开证明。与该定理对应的逆否命题为
+\begin{equation}
+\label{eq:c17}
+\left(\mathbf{Z}\rightarrow\mathbf{Z}^{*}\right)\Rightarrow
+\left({\cal L}_{AL}^{(a)}\not\rightarrow0\right),
+\end{equation}
+其中 $\mathbf{Z}^{*}$ 为式\eqref{eq:c15}的平凡解，即 $\mathbf{Z}$ 中所有行趋于相同。
+
+因为 $\mathbf{U}\sim\mathbf{Z}$（即 $\mathbf{U}$ 采样自 $\mathbf{Z}$），当 $\mathbf{Z}=\mathbf{Z}^{*}$ 时所有锚点也趋于相同。于是，样本 $\mathbf{Z}_{i}^{(a)}$ 与锚点矩阵 $\mathbf{U}$ 之间的概率分布 $q_{i}^{(a)}$ 非常平滑，锚点学习损失达到上界。上述推导可形式化为
+\begin{equation}
+\label{eq:c18}
+\begin{aligned}
+\left(\mathbf{Z}\rightarrow\mathbf{Z}^{*}\right)\Rightarrow
+\left(\mathbf{U}\rightarrow\mathbf{U}^{*}\right)\Rightarrow
+\left(\forall i\ \forall j\ q_{ij}^{(a)}\rightarrow\frac{1}{m}\right)\\
+&\Rightarrow\left({\cal L}_{AL}^{(a)}\rightarrow\log(m)\not\rightarrow0\right).
+\end{aligned}
+\end{equation}
+
+原命题与逆否命题具有相同的真假性。命题\eqref{eq:c17}为真，故定理得证。该证明可轻易推广到任意视图。
+\end{proof}
+
+\subsection{线性计算复杂度}
+
+DMAC 能够以线性时间复杂度 $O(n)$ 完成多视图聚类。为避免过多符号定义并提升可读性，仅分析样本数 $n$ 与锚点数 $m$ 的影响。
+
+在每次前向传播中，嵌入学习与融合的计算复杂度为 $O(n)$。随后，通过 $k$-means 进行初始锚点选择需要 $O(nm)$，生成器输出扰动矩阵需要 $O(m)$。最后，考虑到 $\mathbf{D}_{\mathbf{S}^{(a)}}^{-1}$ 为对角矩阵，锚点图卷积的开销为 $O(nm)$。
+
+在每次反向传播中，锚点学习损失需要 $O(nm)$ 来计算 $\mathbf{Q}$ 中所有行的熵。结构保持损失可写为迹形式
+\begin{equation}
+\label{eq:c19}
+\mathrm{Tr}\left(\mathbf{Z}^{\mathrm{T}}\mathbf{D}_{\mathbf{G}}^{(a)}\mathbf{Z}
+-\mathbf{Z}^{\mathrm{T}}\mathbf{S}^{(a)}\mathbf{D}_{\mathbf{S}^{(a)}}^{-1}
+\left(\mathbf{S}^{(a)}\right)^{\mathrm{T}}\mathbf{Z}\right),
+\end{equation}
+其中 $\mathbf{D}_{\mathbf{G}}^{(a)}\in\mathbb{R}^{n\times n}$ 为式\eqref{eq:c14}中 $\mathbf{G}^{(a)}$ 的度矩阵。由于 $\mathbf{G}^{(a)}$ 为双随机矩阵，$\mathbf{D}_{\mathbf{G}}^{(a)}\in\mathbb{R}^{n\times n}$ 为单位矩阵。借助式\eqref{eq:c19}，结构保持损失的计算开销同样为 $O(nm)$。最后，一致性最大化损失需要 $O(m)$。
+
+综上，DMAC 的时间复杂度为 $O(nm)$。通常，锚点数量远小于样本规模（即 $m\ll n$），因此每次迭代的平均复杂度可视为 $O(n)$。
+
+\section{实验}
+\label{sec:exp}
+
+本节将所提出的 DMAC 与先进的竞争方法进行比较，并开展消融分析。
+
+\subsection{真实数据集}
+
+\begin{table}[!htbp]
+\centering
+\small
+\begin{tabular}{ccccc}
+\toprule
+数据集 & 样本数 & 视图数 & 类别数 & 维度 \\
+\midrule
+\textbf{Yale} & 165 & 3 & 15 & 4096, 3304, 6750 \\
+\textbf{PIE} & 680 & 3 & 68 & 484, 256, 279 \\
+\textbf{BBC} & 685 & 4 & 5 & 4659, 4633, 4665, 4684 \\
+\textbf{NUS} & 2400 & 6 & 10 & 64, 144, 73, 128, 225, 500 \\
+\textbf{CCV} & 6773 & 3 & 20 & 4000, 5000, 5000 \\
+\textbf{ALOI} & 10800 & 4 & 100 & 77, 13, 64, 125 \\
+\bottomrule
+\end{tabular}
+\caption{真实数据集描述。}
+\label{tab:t1}
+\end{table}
+
+收集了六个广泛应用于聚类研究的公开真实数据集作为基准，包括图像类型的 Yale\cite{Yale}、PIE\cite{PIE} 和 ALOI\cite{ALOI}，文本类型的 BBC\cite{BBC} 和 NUS\cite{NUSWIDE}，以及视频类型的 CCV\cite{CCV}。每个样本均经过 $\ell_{2}$ 范数归一化预处理。表~\ref{tab:t1}展示了各数据集的基本信息。
+
+\subsection{评价指标}
+
+采用两个广泛使用的指标来量化聚类结果，包括准确率（Accuracy，ACC）和归一化互信息（Normalized Mutual Information，NMI）。ACC 与 NMI 均与聚类性能正相关，其数学表达式可参见文献\cite{metric}。
+
+\subsection{与竞争方法的比较}
+
+\subsubsection{竞争方法}
+
+选取九种当前先进的方法作为竞争方法，包括四种浅层算法 GMC\cite{GMC}、MSGL\cite{MSGL}、LMVSC\cite{LMVSC} 和 UDBGL\cite{UDBGL}，以及五种深度模型 CMGEC\cite{CMGEC}、DealMVC\cite{DealMVC}、GCFAggMVC\cite{GCFAgg}、DFP-GNN\cite{DFP-GNN} 和 SURER\cite{SURER}。其中，MSGL、LMVSC 和 UDBGL 为基于锚点的方法，所有深度模型均融入了图结构信息。
+
+\subsubsection{实验设置}
+
+采用网格搜索为每种算法探索最优参数设置。竞争方法的参数网格按其原文推荐设置。例如，MSGL 的参数 $\alpha$ 从 $\{0.001,0.01,0.1,1,10,50\}$ 中选取。对于所提出的 DMAC，锚点数 $m$ 依据文献\cite{KMM}自动设定，即取 $\sqrt{n\times c}$ 的下界。$\alpha$ 与 $\beta$ 的搜索网格均为 $\{10^{-3},10^{-2},10^{-1},1,10^{1},10^{2},10^{3}\}$，最大迭代次数为 100。
+
+传统方法在 Matlab 2019a 上运行，使用 Intel i9-12900HX CPU；所有深度模型通过 PyTorch 实现，并在 NVIDIA RTX-3090 GPU 上训练。为保证客观性，每种算法重复运行 10 次。
+
+\subsubsection{性能比较}
+
+\begin{table*}[!t]
+\centering
+\small
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{c|cc|cc|cc|cc|cc|cc|cc}
+\toprule
+\multirow{2}{*}{方法} & \multicolumn{2}{c|}{Yale} & \multicolumn{2}{c|}{PIE} & \multicolumn{2}{c|}{BBC} & \multicolumn{2}{c|}{NUS} & \multicolumn{2}{c|}{CCV} & \multicolumn{2}{c|}{ALOI} & \multicolumn{2}{c}{Avg} \\
+\cmidrule{2-15}
+ & ACC & NMI & ACC & NMI & ACC & NMI & ACC & NMI & ACC & NMI & ACC & NMI & ACC & NMI \\
+\midrule
+GMC & 69.70 & 70.06 & 21.18 & 44.24 & 69.05 & 47.87 & 18.24 & 9.96 & 10.66 & 0.43 & 57.05 & 73.50 & 40.98 & 41.01 \\
+MSGL & 40.61 & 47.32 & 15.74 & 46.08 & 46.28 & 23.15 & 15.25 & 5.27 & 12.42 & 7.11 & 15.81 & 39.66 & 24.35 & 28.10 \\
+LMVSC & 57.58 & 58.10 & \underline{36.32} & 63.33 & 66.42 & 53.92 & 20.67 & 8.58 & 18.29 & 14.09 & \underline{58.51} & \textbf{76.37} & 42.97 & 45.73 \\
+UDBGL & 53.33 & 58.76 & 24.26 & 52.72 & 72.85 & 50.94 & 24.08 & 13.11 & 25.57 & 20.83 & 52.44 & 61.02 & 42.09 & 42.90 \\
+\midrule
+CMGEC & 36.36 & 42.60 & 14.77 & 45.33 & \underline{87.37} & \underline{71.44} & 24.87 & 10.83 & 22.21 & 23.67 & 56.42 & 72.89 & 40.33 & 44.46 \\
+DealMVC & \underline{75.18} & \underline{76.81} & 23.82 & 52.14 & 64.75 & 41.20 & 20.04 & 9.49 & 13.95 & 6.87 & 17.50 & 44.50 & 35.87 & 38.50 \\
+GCFAggMVC & 66.06 & 66.51 & 27.94 & 59.15 & 63.65 & 48.87 & 23.42 & 10.69 & \underline{35.43} & \underline{32.92} & 54.52 & 72.21 & \underline{45.17} & 48.39 \\
+DFP-GNN & 56.36 & 63.39 & 24.26 & 56.88 & 75.09 & 58.73 & \textbf{29.42} & 16.12 & 21.33 & 19.36 & 49.15 & 66.12 & 42.60 & 46.77 \\
+SURER & 61.82 & 67.68 & 30.29 & \underline{64.16} & 79.85 & 64.24 & 27.33 & \underline{16.17} & 24.91 & 26.86 & 43.94 & 64.03 & 44.69 & \underline{50.52} \\
+\midrule
+DMAC & \textbf{78.18} & \textbf{78.06} & \textbf{43.24} & \textbf{68.16} & \textbf{88.61} & \textbf{74.49} & \underline{29.29} & \textbf{16.20} & \textbf{36.18} & \textbf{33.17} & \textbf{60.35} & \underline{74.29} & \textbf{55.98} & \textbf{57.40} \\
+\bottomrule
+\end{tabular}
+\caption{十种方法在六个数据集上的聚类性能。加粗与下划线数值分别表示最优与次优结果。Avg 列展示各方法的平均 ACC 与 NMI。}
+\label{tab:t2}
+\end{table*}
+
+表~\ref{tab:t2}记录了所有算法的聚类性能。为便于比较，还计算了每种算法在所有数据集上的平均 ACC 与 NMI。总体而言，DMAC 展现出最佳的聚类能力。DMAC 的成功证明了将锚点图学习应用于深度多视图聚类的可行性。DMAC 通过所提出的扰动驱动锚点学习方案学到高质量锚点，随后借助锚点图卷积与互信息最大化挖掘多视图锚点聚类一致性，进一步加速面向聚类的锚点，从而准确揭示用于聚类改进的结构图。根据实验结果，本文还总结如下观点。首先，与传统浅层方法相比，深度模型取得更好的聚类得分，表明神经网络在改进多视图聚类方面具有巨大潜力。其次，GCFAggMVC 与 SURER 的性能较其他深度方法更为突出。SURER 与 GCFAggMVC 分别利用数据相似度图引导异质图嵌入学习与特征聚合，反映了结构信息对深度多视图聚类两个关键步骤（视图特有表示学习与多视图表示融合）的积极作用。
+
+\subsubsection{效率比较}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.9\linewidth]{fig2_speed.png}
+\caption{深度模型在四个数据集上的运行时间（秒）。注意所有记录均以 2 为底的对数转换。}
+\label{fig:f2}
+\end{figure}
+
+图~\ref{fig:f2}展示了深度模型的聚类效率。可以看出，DMAC 的运行时间最短。与融入图结构学习的先进深度多视图聚类模型相比，DMAC 避免了低效的全样本图学习与图卷积。新的锚点学习机制与锚点图卷积网络在理论上具有线性时间复杂度，从而加速了训练过程。
+
+\subsection{消融实验与可视化}
+
+\begin{table}[!htbp]
+\centering
+\small
+\begin{tabular}{c|c|ccc}
+\toprule
+数据集 & 指标 & wo/PD & wo/CM & DMAC \\
+\midrule
+\multirow{2}{*}{Yale} & ACC & 66.02 & 72.73 & \textbf{78.18} \\
+ & NMI & 66.90 & 75.15 & \textbf{78.06} \\
+\midrule
+\multirow{2}{*}{PIE} & ACC & 34.12 & 33.82 & \textbf{43.24} \\
+ & NMI & 62.94 & 62.97 & \textbf{68.16} \\
+\midrule
+\multirow{2}{*}{BBC} & ACC & 87.15 & 88.47 & \textbf{88.61} \\
+ & NMI & 70.68 & 73.99 & \textbf{74.49} \\
+\midrule
+\multirow{2}{*}{NUS} & ACC & 24.53 & 27.67 & \textbf{29.29} \\
+ & NMI & 14.29 & 15.35 & \textbf{16.20} \\
+\midrule
+\multirow{2}{*}{CCV} & ACC & 32.28 & 34.26 & \textbf{36.18} \\
+ & NMI & 29.96 & 31.72 & \textbf{33.17} \\
+\midrule
+\multirow{2}{*}{ALOI} & ACC & 44.45 & 54.79 & \textbf{60.35} \\
+ & NMI & 65.86 & 70.10 & \textbf{74.29} \\
+\bottomrule
+\end{tabular}
+\caption{DMAC 主要模块的消融结果。加粗数值强调最优结果。}
+\label{tab:t3}
+\end{table}
+
+在消融实验中，基于完整 DMAC 设计了两个变体。具体而言，wo/PD 移除扰动生成网络与锚点学习损失，wo/CM 暂停一致性最大化损失。表~\ref{tab:t3}展示了消融对比。DMAC 仍保持最佳聚类性能，证明了所提出模块的积极作用。
+
+\begin{figure}[!htbp]
+\centering
+\begin{minipage}[t]{0.30\linewidth}
+\centering
+\includegraphics[width=\linewidth]{fig3_anchor_woPD.png}
+\centerline{wo/PD}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.30\linewidth}
+\centering
+\includegraphics[width=\linewidth]{fig3_anchor_woCM.png}
+\centerline{wo/CM}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.30\linewidth}
+\centering
+\includegraphics[width=\linewidth]{fig3_anchor_DMAC.png}
+\centerline{DMAC}
+\end{minipage}
+\caption{BBC 数据集上的锚点相似度矩阵 $\mathbf{U}\mathbf{U}^{\mathrm{T}}$。}
+\label{fig:f3}
+\end{figure}
+
+为直观展示新模块的效果，在图~\ref{fig:f3}中可视化了锚点相似度矩阵（即 $\mathbf{U}\mathbf{U}^{\mathrm{T}}$）。结果表明，由 DMAC 学到的锚点相似度矩阵具有最清晰的对角线，这意味着锚点较为分散，能够充分表示样本簇。wo/PD 相较 DMAC 的显著退化进一步证明了可学习锚点的优势。wo/CM 与 DMAC 之间的差异表明，挖掘跨视图锚点聚类信息有利于引导面向聚类的锚点学习，从而提升性能。
+
+\begin{figure}[!htbp]
+\centering
+\begin{minipage}[t]{0.30\linewidth}
+\centering
+\includegraphics[width=\linewidth]{fig4_fuse_woPD.png}
+\centerline{wo/PD}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.30\linewidth}
+\centering
+\includegraphics[width=\linewidth]{fig4_fuse_woCM.png}
+\centerline{wo/CM}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.30\linewidth}
+\centering
+\includegraphics[width=\linewidth]{fig4_fuse_DMAC.png}
+\centerline{DMAC}
+\end{minipage}
+\caption{BBC 数据集上融合嵌入 $\mathbf{Z}$ 的可视化。每个点按其真实标签值绘制。}
+\label{fig:f4}
+\end{figure}
+
+此外，利用 UMAP\cite{umap}在 BBC 上可视化学到的融合嵌入 $\mathbf{Z}$。如图~\ref{fig:f4}所示，DMAC 得到的结果具有更明显的类间分离，这意味着类间相似度较小。消融对比再次表明，新模块有助于学习高质量且聚类友好的锚点，以实现精确的结构学习，从而通过结构保持损失提升融合嵌入的判别能力。DMAC 相对 wo/PD 的优势反映了定理~\ref{the:trivial}的实用性，即所提出的锚点学习损失能够抑制表示坍缩。
+
+\subsection{参数敏感性}
+
+\begin{figure}[!htbp]
+\centering
+\begin{minipage}[t]{0.45\linewidth}
+\centering
+\includegraphics[width=\linewidth]{fig5_sens_Yale.png}
+\centerline{Yale}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.45\linewidth}
+\centering
+\includegraphics[width=\linewidth]{fig5_sens_PIE.png}
+\centerline{PIE}
+\end{minipage}
+
+\vspace{4pt}
+\begin{minipage}[t]{0.45\linewidth}
+\centering
+\includegraphics[width=\linewidth]{fig5_sens_BBC.png}
+\centerline{BBC}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.45\linewidth}
+\centering
+\includegraphics[width=\linewidth]{fig5_sens_NUS.png}
+\centerline{NUS}
+\end{minipage}
+\caption{不同参数 $\alpha$ 与 $\beta$ 下 DMAC 的 ACC。}
+\label{fig:f5}
+\end{figure}
+
+最后，探究了 DMAC 对权衡参数 $\alpha$ 与 $\beta$ 的敏感性。图~\ref{fig:f5}展示了预定义参数网格下 DMAC 的 ACC。可以看出，$\beta$ 的影响比 $\alpha$ 更显著，因为 $\beta$ 与直接导出最终结果的融合表示 $\mathbf{Z}$ 直接相关。初步观察表明，较大的 $\alpha$ 与 $\beta$ 组合更有可能促成良好的聚类结果。总体而言，在适当范围内性能波动较为平缓。
+
+\section{结论}
+\label{sec:conclusion}
+
+本文提出了一种基于锚点的深度多视图聚类模型，称为 DMAC。不同于传统的手工锚点选择方式，DMAC 引入扰动驱动的锚点学习机制，使锚点具备可学习性。具体而言，受正激励噪声理论启发，建立了一个噪声生成网络以自适应地产生扰动，并在锚点学习损失的指导下将其注入锚点。此外，设计锚点图卷积模块以提取各视图内锚点的簇结构，并通过互信息最大化感知多视图锚点聚类一致性。通过这种方式，DMAC 能够在训练过程中优化锚点，并追求有利于聚类的理想锚点分布。理论分析表明 DMAC 具有线性时间复杂度 $O(n)$。实验验证了 DMAC 的优越性能与效率。
+
+\section{致谢}
+
+本工作得到国家重点研发计划（项目编号：2022ZD0160803）和国家自然科学基金（项目编号：61871470）的资助。
+
+\begin{thebibliography}{99}
+\bibitem{Yale} Belhumeur, P. N.; Hespanha, J. P.; and Kriegman, D. J. 1997. Eigenfaces vs. fisherfaces: Recognition using class specific linear projection. \emph{IEEE Transactions on Pattern Analysis and Machine Intelligence}, 19(7): 711--720.
+\bibitem{NUSWIDE} Bryant, C.; and Ng, H. T. 2015. How far are we from fully automatic high quality grammatical error correction. In \emph{Proceedings of the Annual Meeting of the Association for Computational Linguistics}, 697--707.
+\bibitem{CVCL} Chen, J.; Mao, H.; Woo, W. L.; and Peng, X. 2023. Deep multiview clustering by contrasting cluster assignments. In \emph{Proceedings of the IEEE/CVF International Conference on Computer Vision}, 16752--16761.
+\bibitem{DCGL} Chen, M.; Wang, B.; and Li, X. 2024. Deep Contrastive Graph Learning with Clustering-Oriented Guidance. In \emph{Proceedings of the AAAI Conference on Artificial Intelligence}, 11364--11372.
+\bibitem{landmark} Chen, X.; and Cai, D. 2011. Large scale spectral clustering with landmark-based representation. In \emph{Proceedings of the AAAI Conference on Artificial Intelligence}, 313--318.
+\bibitem{MAGCN} Cheng, J.; Wang, Q.; Tao, Z.; Xie, D.; and Gao, Q. 2021. Multi-view attribute graph convolution networks for clustering. In \emph{Proceedings of the International Joint Conferences on Artificial Intelligence}, 2973--2979.
+\bibitem{cui2024novel} Cui, C.; Ren, Y.; Pu, J.; Li, J.; Pu, X.; Wu, T.; Shi, Y.; and He, L. 2024. A novel approach for effective multi-view clustering with information-theoretic perspective. \emph{Advances in Neural Information Processing Systems}, 36.
+\bibitem{DMCAG} Cui, C.; Ren, Y.; Pu, J.; Pu, X.; and He, L. 2023. Deep Multi-view Subspace Clustering with Anchor Graph. In \emph{Proceedings of the International Joint Conference on Artificial Intelligence}, 3577--3585.
+\bibitem{CTCC} Dong, Z.; Wang, S.; Jin, J.; Liu, X.; and Zhu, E. 2023. Cross-view topology based consistent and complementary information for deep multi-view clustering. In \emph{Proceedings of the IEEE/CVF International Conference on Computer Vision}, 19440--19451.
+\bibitem{UDBGL} Fang, S.-G.; Huang, D.; Cai, X.-S.; Wang, C.-D.; He, C.; and Tang, Y. 2023a. Efficient multi-view clustering via unified and discrete bipartite graph learning. \emph{IEEE Transactions on Neural Networks and Learning Systems}.
+\bibitem{DMVC_survey2} Fang, U.; Li, M.; Li, J.; Gao, L.; Jia, T.; and Zhang, Y. 2023b. A comprehensive survey on multi-view clustering. \emph{IEEE Transactions on Knowledge and Data Engineering}, 35(12): 12350--12368.
+\bibitem{BBC} Greene, D.; and Cunningham, P. 2006. Practical solutions to the problem of diagonal dominance in kernel document clustering. In \emph{Proceedings of the International Conference on Machine Learning}, 377--384.
+\bibitem{PIE} Gross, R.; Matthews, I.; Cohn, J.; Kanade, T.; and Baker, S. 2010. Multi-pie. \emph{Image and Vision Computing}, 28(5): 807--813.
+\bibitem{kmeans} Hartigan, J. A.; and Wong, M. A. 1979. Algorithm AS 136: A k-means clustering algorithm. \emph{Journal of the Royal Statistical Society: Series C (applied statistics)}, 28(1): 100--108.
+\bibitem{ALOI} Houle, M. E.; Kriegel, H.-P.; Kröger, P.; Schubert, E.; and Zimek, A. 2010. Can shared-neighbor distances defeat the curse of dimensionality. In \emph{Proceedings of the Scientific and Statistical Database Management}, 482--500.
+\bibitem{hu2023joint} Hu, S.; Zou, G.; Zhang, C.; Lou, Z.; Geng, R.; and Ye, Y. 2023. Joint contrastive triple-learning for deep multi-view clustering. \emph{Information Processing and Management}, 60(3): 103284.
+\bibitem{MvSCN} Huang, Z.; Zhou, J. T.; Peng, X.; Zhang, C.; Zhu, H.; and Lv, J. 2019. Multi-view Spectral Clustering Network. In \emph{Proceedings of the International Joint Conference on Artificial Intelligence}, 2563--2569.
+\bibitem{CCV} Jiang, Y.-G.; Ye, G.; Chang, S.-F.; Ellis, D.; and Loui, A. C. 2011. Consumer video understanding: A benchmark database and an evaluation of human and machine performance. In \emph{Proceedings of the ACM International Conference on Multimedia Retrieval}, 1--8.
+\bibitem{MSGL} Kang, Z.; Lin, Z.; Zhu, X.; and Xu, W. 2021. Structured graph learning for scalable subspace clustering: From single view to multiview. \emph{IEEE Transactions on Cybernetics}, 52(9): 8976--8986.
+\bibitem{LMVSC} Kang, Z.; Zhou, W.; Zhao, Z.; Shao, J.; Han, M.; and Xu, Z. 2020. Large-scale multi-view subspace clustering in linear time. In \emph{Proceedings of the AAAI conference on artificial intelligence}, 4412--4419.
+\bibitem{trick} Kingma, D. P.; and Welling, M. 2014. Auto-Encoding Variational Bayes. In \emph{International Conference on Learning Representations}.
+\bibitem{GCN} Kipf, T. N.; and Welling, M. 2016. Semi-supervised classification with graph convolutional networks. \emph{arXiv preprint arXiv:1609.02907}.
+\bibitem{PNoise} Li, X. 2022. Positive-incentive noise. \emph{IEEE Transactions on Neural Networks and Learning Systems}.
+\bibitem{SFMC} Li, X.; Zhang, H.; Wang, R.; and Nie, F. 2020. Multiview clustering: A scalable and parameter-free bipartite graph fusion method. \emph{IEEE Transactions on Pattern Analysis and Machine Intelligence}, 44(1): 330--344.
+\bibitem{DAMC} Li, Z.; Wang, Q.; Tao, Z.; Gao, Q.; Yang, Z.; et al. 2019. Deep adversarial multi-view clustering network. In \emph{Proceedings of the International Joint Conference on Artificial Intelligence}, 2952--2958.
+\bibitem{liu2024deep} Liu, J.; Cao, F.; Jing, X.; and Liang, J. 2024. Deep multi-view graph clustering network with weighting mechanism and collaborative training. \emph{Expert Systems with Applications}, 236: 121298.
+\bibitem{umap} McInnes, L.; Healy, J.; and Melville, J. 2018. Umap: Uniform manifold approximation and projection for dimension reduction. \emph{arXiv preprint arXiv:1802.03426}.
+\bibitem{KMM} Nie, F.; Wang, C.-L.; and Li, X. 2019. K-multiple-means: A multiple-means clustering method with specified k clusters. In \emph{Proceedings of the ACM SIGKDD International Conference on Knowledge Discovery and Data Mining}, 959--967.
+\bibitem{ULGE} Nie, F.; Zhu, W.; and Li, X. 2017. Unsupervised large graph embedding. In \emph{Proceedings of the AAAI Conference on Artificial Intelligence}, 2422--2428.
+\bibitem{alignment} Trosten, D. J.; Lokse, S.; Jenssen, R.; and Kampffmeyer, M. 2021. Reconsidering representation alignment for multi-view clustering. In \emph{Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition}, 1255--1265.
+\bibitem{GMC} Wang, H.; Yang, Y.; and Liu, B. 2019. GMC: Graph-based multi-view clustering. \emph{IEEE Transactions on Knowledge and Data Engineering}, 32(6): 1116--1129.
+\bibitem{structure_importance} Wang, H.; Yang, Y.; Liu, B.; and Fujita, H. 2019. A study of graph-based system for multi-view clustering. \emph{Knowledge-Based Systems}, 163: 1009--1019.
+\bibitem{SURER} Wang, J.; Feng, S.; Lyu, G.; and Yuan, J. 2024. SURER: Structure-Adaptive Unified Graph Neural Network for Multi-View Clustering. In \emph{Proceedings of the AAAI Conference on Artificial Intelligence}, volume 38, 15520--15527.
+\bibitem{EOMVC} Wang, J.; Tang, C.; Wan, Z.; Zhang, W.; Sun, K.; and Zomaya, A. Y. 2023a. Efficient and effective one-step multiview clustering. \emph{IEEE Transactions on Neural Networks and Learning Systems}.
+\bibitem{wang2023multi} Wang, J.; Wu, B.; Ren, Z.; Zhang, H.; and Zhou, Y. 2023b. Multi-scale deep multi-view subspace clustering with self-weighting fusion and structure preserving. \emph{Expert Systems with Applications}, 213: 119031.
+\bibitem{metric} Wang, Q.; He, X.; Jiang, X.; and Li, X. 2020. Robust bi-stochastic graph regularized matrix factorization for data clustering. \emph{IEEE Transactions on Pattern Analysis and Machine Intelligence}, 44(1): 390--403.
+\bibitem{CMGEC} Wang, Y.; Chang, D.; Fu, Z.; and Zhao, Y. 2021. Consistent multiple graph embedding for multi-view clustering. \emph{IEEE Transactions on Multimedia}, 25: 1008--1018.
+\bibitem{DFP-GNN} Xiao, S.; Du, S.; Chen, Z.; Zhang, Y.; and Wang, S. 2023. Dual fusion-propagation graph neural network for multi-view clustering. \emph{IEEE Transactions on Multimedia}, 25: 9203--9215.
+\bibitem{DEMVC} Xu, J.; Ren, Y.; Li, G.; Pan, L.; Zhu, C.; and Xu, Z. 2021. Deep embedded multi-view clustering with collaborative training. \emph{Information Sciences}, 573: 279--290.
+\bibitem{SDMVC} Xu, J.; Ren, Y.; Tang, H.; Yang, Z.; Pan, L.; Yang, Y.; Pu, X.; Philip, S. Y.; and He, L. 2022a. Self-supervised discriminative feature learning for deep multi-view clustering. \emph{IEEE Transactions on Knowledge and Data Engineering}, 35(7): 7470--7482.
+\bibitem{MFLVC} Xu, J.; Tang, H.; Ren, Y.; Peng, L.; Zhu, X.; and He, L. 2022b. Multi-level feature learning for contrastive multi-view clustering. In \emph{Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition}, 16051--16060.
+\bibitem{GCFAgg} Yan, W.; Zhang, Y.; Lv, C.; Tang, C.; Yue, G.; Liao, L.; and Lin, W. 2023. Gcfagg: Global and cross-view feature aggregation for multi-view clustering. In \emph{Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition}, 19863--19872.
+\bibitem{anchor_widely2} Yang, B.; Wu, J.; Zhang, X.; Zheng, X.; Nie, F.; and Chen, B. 2024. Discrete correntropy-based multi-view anchor-graph clustering. \emph{Information Fusion}, 103: 102097.
+\bibitem{DealMVC} Yang, X.; Jiaqi, J.; Wang, S.; Liang, K.; Liu, Y.; Wen, Y.; Liu, S.; Zhou, S.; Liu, X.; and Zhu, E. 2023. Dealmvc: Dual contrastive calibration for multi-view clustering. In \emph{Proceedings of the ACM International Conference on Multimedia}, 337--346.
+\bibitem{RMSprop} Zhang, B.; and Sennrich, R. 2019. Root mean square layer normalization. \emph{Advances in Neural Information Processing Systems}, 32.
+\bibitem{CAMVC} Zhang, C.; Jia, X.; Li, Z.; Chen, C.; and Li, H. 2024. Learning Cluster-Wise Anchors for Multi-View Clustering. In \emph{Proceedings of the AAAI Conference on Artificial Intelligence}, 16696--16704.
+\bibitem{zhang2022non} Zhang, H.; Shi, J.; Zhang, R.; and Li, X. 2022. Non-Graph Data Clustering via O(n) Bipartite Graph Convolution. \emph{IEEE Transactions on Pattern Analysis and Machine Intelligence}, 45(7): 8729--8742.
+\bibitem{FDAGF} Zhang, P.; Wang, S.; Li, L.; Zhang, C.; Liu, X.; Zhu, E.; Liu, Z.; Zhou, L.; and Luo, L. 2023. Let the data choose: Flexible and diverse anchor graph fusion for scalable multi-view clustering. In \emph{Proceedings of the AAAI Conference on Artificial Intelligence}, 11262--11269.
+\end{thebibliography}
+
+\end{document}

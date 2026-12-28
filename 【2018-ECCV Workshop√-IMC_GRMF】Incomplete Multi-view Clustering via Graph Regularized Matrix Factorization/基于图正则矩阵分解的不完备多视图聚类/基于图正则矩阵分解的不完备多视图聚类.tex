@@ -1,0 +1,500 @@
+% !TEX program = xelatex
+\documentclass[UTF8,twocolumn]{ctexart}
+\usepackage[a4paper,margin=2.5cm]{geometry}
+\usepackage{amsmath,amssymb,amsfonts,amsthm,mathtools}
+\usepackage{adjustbox}
+\usepackage{graphicx}
+\usepackage{booktabs,array,multirow,tabularx}
+\usepackage{algorithm}
+\usepackage{algorithmicx}
+\usepackage{algpseudocode}
+\usepackage[normalem]{ulem}
+\usepackage{float}
+\usepackage{rotating}
+\usepackage[hidelinks]{hyperref}
+\setlength\emergencystretch{12em}
+
+\graphicspath{{images/}}
+
+\newtheorem{lemma}{引理}
+\newtheorem{theorem}{定理}
+\theoremstyle{remark}
+\newtheorem*{remark}{注}
+\newtheorem*{property}{性质}
+
+\title{基于图正则矩阵分解的不完备多视图聚类}
+\author{Jie Wen, Zheng Zhang, Yong Xu, Zuofeng Zhong}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+不完备视图下的聚类是多视图聚类中的一项挑战。本文提出一种新颖而简单的方法来解决该问题。具体而言，所提方法同时利用每个视图的局部信息与视图间的互补信息，为所有样本学习公共的潜在表示，从而显著提升所得表示的紧致性与判别性。与传统的图嵌入方法相比，所提方法无需引入任何额外的正则项及相应的惩罚参数即可保持数据的局部结构，因此不增加额外参数选择的负担。通过对每个视图的基矩阵施加正交约束，所提方法能够处理样本外（out-of-sample）情形。此外，所提方法可视为一个统一的多视图学习框架，因为它既能处理不完备也能处理完备的多视图聚类与分类任务。在若干多视图数据集上的大量实验表明，所提方法能够显著提升聚类性能。
+\end{abstract}
+
+\noindent\textbf{关键词：}多视图聚类；不完备视图；公共潜在表示；样本外。
+
+\section{引言}
+\label{sec:intro}
+
+多视图聚类已取得长足发展，并成功应用于诸多场景，如图像检索\cite{Key9}、网页分类\cite{Key1,Key25}以及语音识别\cite{Key12}。近年来，众多方法被相继提出，例如多视图 $k$-means 聚类\cite{Key2}、基于二部图的多视图谱聚类\cite{Key10}以及协同正则化的多视图谱聚类\cite{Key8}等。与单视图聚类相比，多视图聚类能够利用多个视图之间的互补信息，因而有潜力获得更优的性能\cite{Key29}。
+
+对于传统的多视图聚类，通常要求可用样本具备所有视图。然而在现实应用中，部分样本的某些视图缺失的情况时有发生\cite{Key18}。例如，血液检测获得的数据与磁共振扫描的图像可视为诊断疾病的两个必要视图，但现实中某些个体往往只有其中一个视图的结果，因为个体可能不愿进行全部检查。在此情形下，传统多视图聚类方法无法直接应用，因为缺失视图会使多数方法失效。因此，不完备多视图聚类近来受到越来越多关注\cite{Key5,Key17}。
+
+部分多视图聚类（Partial Multi-view Clustering, PVC）\cite{Key30}是不完备多视图聚类的代表性方法，它借助非负矩阵分解技术为所有样本学习公共潜在表示。然而，PVC 仅保证配对样本在不同视图下的表示一致，并未显式挖掘每个视图的局部几何结构，因而难以学到紧致且具判别性的表示。为解决上述问题并提升性能，本文提出一种基于图正则矩阵分解的不完备多视图聚类（Incomplete Multi-view Clustering via Graph Regularized Matrix Factorization, IMC GRMF）。与 PVC 类似，该方法利用矩阵分解技术学习公共潜在表示，其中具备所有视图的配对样本所对应的表示被约束为一致的。此外，一个最近邻图被巧妙地施加于矩阵分解的重构误差之上，以挖掘数据的局部几何结构，使方法能够为聚类学到更紧致、更具判别性的表示。与其他方法相比，本方法不引入任何额外正则项及相应惩罚参数来保持数据的局部结构。大量实验结果证明了所提方法在不完备多视图聚类中的有效性。
+
+\section{符号与相关工作}
+\label{sec:notations}
+
+\subsection{符号记法}
+令 $X^{(k)}=[\,X^{c(k)T};\bar{X}^{(k)T}\,]^{T}\in\mathbb{R}^{(n_c+n_k)\times m_k}$ 为数据的第 $k$ 个视图，其中相应视图中的每个样本以行向量表示，含 $m_k$ 个特征，$n_c$ 为配对样本（即这些样本不存在视图缺失）的数量。$x_i^{(k)}$ 表示第 $i$ 个样本在第 $k$ 个视图下的特征，记第 $k$ 个视图为 $V^{(k)}$。$\bar{X}^{(k)}\in\mathbb{R}^{n_k\times m_k}$ 表示有 $n_k$ 个样本仅含 $V^{(k)}$ 的特征而其他视图特征缺失。数据总样本数为 $n=n_c+\sum_{k=1}^{v}n_k$。对矩阵 $A\in\mathbb{R}^{m\times n}$，其 $F$ 范数与 $\ell_1$ 范数定义分别为 $\|A\|_F=\sqrt{\sum_{j=1}^{n}\sum_{i=1}^{m}a_{i,j}^{2}}$ 与 $\|A\|_1=\sum_{j=1}^{n}\sum_{i=1}^{m}|a_{i,j}|$，其中 $a_{i,j}$ 为矩阵 $A$ 第 $i$ 行第 $j$ 列的元素\cite{Key14,Key23}。$\mathrm{Tr}(\cdot)$ 为求迹运算，$A^{T}$ 表示矩阵 $A$ 的转置\cite{Key15}，$I$ 为单位矩阵，$A\ge 0$ 表示矩阵 $A$ 中所有元素均不小于零。
+
+\subsection{部分多视图聚类（PVC）}
+对于含两个不完备视图的数据，PVC 寻求为两个视图学习一个公共潜在子空间，其中同一样本的不同视图应具有相同的表示\cite{Key14}。其学习模型表述为
+\begin{equation}
+\label{eq:c1}
+\adjustbox{max width=\linewidth}{$\displaystyle
+\begin{aligned}
+\min_{P^{c},\bar{P}^{(1)},\bar{P}^{(2)},U^{(1)},U^{(2)}}\ &\Big\|\begin{bmatrix}X^{c}\\ \bar{X}^{(1)}\end{bmatrix}-\begin{bmatrix}P^{c}\\ \bar{P}^{(1)}\end{bmatrix}U^{(1)}\Big\|_{F}^{2}+\lambda\Big\|\begin{bmatrix}P^{c}\\ \bar{P}^{(1)}\end{bmatrix}\Big\|_{1}\\
+&+\Big\|\begin{bmatrix}X^{c}\\ \bar{X}^{(2)}\end{bmatrix}-\begin{bmatrix}P^{c}\\ \bar{P}^{(2)}\end{bmatrix}U^{(2)}\Big\|_{F}^{2}+\lambda\Big\|\begin{bmatrix}P^{c}\\ \bar{P}^{(2)}\end{bmatrix}\Big\|_{1}\\
+\mathrm{s.t.}\ &U^{(1)}\ge 0,\ U^{(2)}\ge 0,\ P^{c}\ge 0,\\
+&\bar{P}^{(1)}\ge 0,\ \bar{P}^{(2)}\ge 0.
+\end{aligned}
+$}
+\end{equation}
+其中 $\lambda$ 为惩罚参数。$U^{(1)}\in\mathbb{R}^{K\times m_1}$ 与 $U^{(2)}\in\mathbb{R}^{K\times m_2}$ 为两个视图的潜在空间基矩阵；$P^{c}\in\mathbb{R}^{n_c\times K}$、$\bar{P}^{(1)}\in\mathbb{R}^{n_1\times K}$、$\bar{P}^{(2)}\in\mathbb{R}^{n_2\times K}$ 为原始数据的潜在表示，$K$ 为潜在空间的特征维度。
+
+对 PVC 而言，所有样本对应的新表示可写为 $P=[\,P^{cT};\bar{P}^{(1)T};\bar{P}^{(2)T}\,]^{T}\in\mathbb{R}^{n\times K}$，随后在其上执行传统 $k$-means 即可得到最终聚类结果。
+
+\section{所提方法}
+\label{sec:method}
+对多视图数据而言，为所有视图学习公共潜在表示是多视图聚类领域最受青睐的思路之一。然而，如何为不完备多视图数据学到紧致且具判别性的公共表示仍是一项挑战。本节提出一个如图~\ref{fig:f1} 所示的新多视图聚类框架，它联合整合了每个视图的局部信息与不同视图间的互补信息。
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\linewidth]{fig1.png}
+\caption{IMC GRMF 的描述。本文中假设仅有 $n_c$ 个样本（配对样本）具备所有视图的特征。}
+\label{fig:f1}
+\end{figure}
+
+\subsection{所提方法的模型}
+近年来，挖掘数据的局部几何结构已被证明是表示学习的有效手段，它不仅能提升所学表示的判别性与紧致性，还能避免过拟合\cite{Key3,Key13,Key16,Key20,Key22,Key26,Key27}。例如，文献\cite{Key13,Key16} 引入最近邻图来约束不完备多视图聚类的新表示或基。尽管目的得以实现，但复杂度随之增加，因为它们通常至少向模型中引入一个可调惩罚参数。由于一些基础模型本身已有两个或更多待调参数，再引入任何额外可调参数都会大幅增加参数选择的负担。因此，传统图嵌入方法并非引导表示学习的理想选择。本节基于如下引理\cite{Key21}提出一种新颖而简单的方法，将每个视图的局部信息嵌入学习模型。
+
+\begin{lemma}[引理 1]
+给定三个样本 $\{x_1,x_2,x_3\}\in\mathbb{R}^{m}$，假设 $x_1$ 与 $x_2$ 互为最近邻，而 $x_3$ 不是 $x_1$、$x_2$ 的最近邻。若存在完备字典 $U\in\mathbb{R}^{k\times m}$ 满足 $x_i=p_iU\,(i=\{1,2,3\})$，其中 $p_i\in\mathbb{R}^{k}$ 可视为重构系数，则有如下结论：重构样本 $p_2U$（$p_1U$）仍是原始样本 $x_1$（$x_2$）的最近邻，且仍不是样本 $x_3$ 的最近邻。
+\end{lemma}
+
+引理 1 的证明很简单，此处略去。由引理 1 可知，重构操作不会破坏原始数据的局部几何结构。受此启发，设计如下目标函数以利用数据的局部信息进行公共表示学习：
+\begin{equation}
+\label{eq:c2}
+\adjustbox{max width=\linewidth}{$\displaystyle
+\begin{aligned}
+\min_{P^{(k)},U^{(k)}}\ &\sum_{k=1}^{v}\sum_{j=1}^{n_c+n_k}\sum_{i=1}^{n_c+n_k}\big\|x_i^{(k)}-p_j^{(k)}U^{(k)}\big\|_{2}^{2}\,w_{i,j}^{(k)}+\lambda_1\sum_{k=1}^{v}\big\|P^{(k)}\big\|_{1}\\
+\mathrm{s.t.}\ &U^{(k)}U^{(k)T}=I.
+\end{aligned}
+$}
+\end{equation}
+其中 $\lambda_1$ 为惩罚参数，$p_j^{(k)}$ 为第 $k$ 个视图中第 $j$ 个样本的新表示。$w_{i,j}^{(k)}$ 为二值权重，简单定义如下：
+\begin{equation}
+\label{eq:c3}
+\adjustbox{max width=\linewidth}{$\displaystyle
+w_{i,j}^{(k)}=
+\begin{cases}
+1, & \text{若 } x_i^{(k)}\in\Phi(x_j^{(k)})\ \text{或}\ x_j^{(k)}\in\Phi(x_i^{(k)}),\\
+0, & \text{否则},
+\end{cases}
+$}
+\end{equation}
+其中 $\Phi(x_j^{(k)})$ 表示样本 $x_j^{(k)}$ 的最近邻样本集合。通过引入该二值权重来正则化数据重构，每个视图中原始数据的局部结构得以良好保持。同时，由式~\eqref{eq:c2} 可见，本方法不引入任何额外正则项及相应可调参数来保持该局部性质，因而与其他图正则化的不完备多视图方法（如 DCNMF\cite{Key13} 与 GPMVC\cite{Key16}，二者均至少引入一个额外可调参数来保持局部性质）相比，大幅降低了惩罚参数选择的复杂度。
+
+对于跨视图的配对样本，其新表示应当是一致的。为此，进一步基于不同视图的配对信息加入一个正则项：
+\begin{equation}
+\label{eq:c4}
+\adjustbox{max width=\linewidth}{$\displaystyle
+\begin{aligned}
+\min_{P^{(k)},P^{c},U^{(k)}}\ &\sum_{k=1}^{v}\sum_{j=1}^{n_c+n_k}\sum_{i=1}^{n_c+n_k}\big\|x_i^{(k)}-p_j^{(k)}U^{(k)}\big\|_{2}^{2}\,w_{i,j}^{(k)}\\
+&+\lambda_1\sum_{k=1}^{v}\big\|G^{(k)}P^{(k)}-P^{c}\big\|_{F}^{2}+\lambda_2\sum_{k=1}^{v}\big\|P^{(k)}\big\|_{1}\\
+\mathrm{s.t.}\ &U^{(k)}U^{(k)T}=I.
+\end{aligned}
+$}
+\end{equation}
+其中 $\lambda_1$ 为惩罚参数。$P^{c}\in\mathbb{R}^{n_c\times K}$ 为不同视图配对样本的公共潜在表示。$G^{(k)}\in\mathbb{R}^{n_c\times(n_c+n_k)}$ 可视为一个索引矩阵，用于从 $P^{(k)}=[\,P^{c};\,P^{(k')}\,]$ 中剔除未配对的表示 $\bar{P}^{(k)}$。由于每个视图的前 $n_c$ 个样本被视为配对样本，矩阵 $G^{(k)}$ 可简单定义为
+\begin{equation}
+\label{eq:c5}
+\adjustbox{max width=\linewidth}{$\displaystyle
+G_{i,j}^{(k)}=
+\begin{cases}
+1, & i=j,\\
+0, & \text{否则}.
+\end{cases}
+$}
+\end{equation}
+
+对模型~\eqref{eq:c4} 而言，$P=[\,P^{cT},\bar{P}^{(1)T},\ldots,\bar{P}^{(v)T}\,]^{T}$ 可视为所有样本的新表示。获得新表示后，使用 $k$-means 算法将样本划分到各自的组中。所提模型~\eqref{eq:c4} 的若干良好性质总结如下。
+
+\begin{property}[性质 1]
+所提方法不仅是一种聚类算法，也是一种无监督分类算法，因为它能处理样本外情形。本质上，对第 $k$ 个视图中的任意样本 $x_i^{(k)}$，其新表示由矩阵分解 $x_i^{(k)}=p_i^{(k)}U^{(k)}$ 得到，由于 $U^{(k)}U^{(k)T}=I$，这等价于 $x_i^{(k)}U^{(k)T}=p_i^{(k)}$。因此，当获得基矩阵 $U^{(k)}$ 后，可先将任意新样本 $y^{(k)}$ 投影到基矩阵上得到其判别性表示 $p_{y^{(k)}}=y^{(k)}U^{(k)T}$，再使用传统的无监督分类方法（如 $k$ 近邻分类）预测其标签。
+\end{property}
+
+\begin{property}[性质 2]
+所提模型~\eqref{eq:c4} 是一个统一的多视图学习框架，通过定义不同的索引矩阵 $G^{(k)}$，可同时适用于不完备与完备两种情形。
+\end{property}
+
+\begin{property}[性质 3]
+所提方法同时利用每个视图的局部信息与跨视图的互补信息，有利于学到更紧致、更具判别性的表示用于聚类，因而有潜力取得更优性能。此外，将局部信息嵌入模型可避免在处理新样本时发生过拟合。
+\end{property}
+
+\begin{property}[性质 4]
+最重要的是，本方法不引入任何额外正则项来保持数据的局部几何结构。换言之，与传统图嵌入方法相比，本方法不增加参数调优的负担。
+\end{property}
+
+\begin{property}[性质 5]
+所提方法具有补全缺失视图的潜力。具体而言，对一个仅有第 $k$ 个视图 $x^{(k)}$ 的样本，当通过所提方法获得其新表示 $p_{x^{(k)}}$ 后，可通过 $x^{(f)}=p_{x^{(k)}}U^{(f)}$ 重构其第 $f$ 个缺失视图。
+\end{property}
+
+\subsection{IMC GRMF 的求解}
+式~\eqref{eq:c4} 的第一项可改写为如下等价形式：
+\begin{equation}
+\label{eq:c6}
+\adjustbox{max width=\linewidth}{$\displaystyle
+\begin{aligned}
+\sum_{k=1}^{v}\sum_{j=1}^{n_c+n_k}\sum_{i=1}^{n_c+n_k}\big\|x_i^{(k)}-p_j^{(k)}U^{(k)}\big\|_{2}^{2}\,w_{i,j}^{(k)}
+={}&\sum_{k=1}^{v}\Big[\mathrm{Tr}\!\left(X^{(k)T}D^{(k)}X^{(k)}\right)+\mathrm{Tr}\!\left(U^{(k)T}P^{(k)T}D^{(k)}P^{(k)}U^{(k)}\right)\\
+&-2\,\mathrm{Tr}\!\left(X^{(k)T}W^{(k)}P^{(k)}U^{(k)}\right)\Big].
+\end{aligned}
+$}
+\end{equation}
+其中 $D^{(k)}$ 为对角矩阵，其对角元素 $D_{i,i}^{(k)}=\sum_{j=1}^{n_c+n_k}W_{i,j}^{(k)}$。
+
+考虑到式~\eqref{eq:c6} 的第一项为常数，且条件 $U^{(k)}U^{(k)T}=I$ 成立，据式~\eqref{eq:c6} 可将式~\eqref{eq:c4} 简化为
+\begin{equation}
+\label{eq:c7}
+\adjustbox{max width=\linewidth}{$\displaystyle
+\begin{aligned}
+\mathcal{L}\!\left(P^{(k)},P^{c},U^{(k)}\right)
+={}&\lambda_1\sum_{k=1}^{v}\big\|G^{(k)}P^{(k)}-P^{c}\big\|_{F}^{2}+\lambda_2\sum_{k=1}^{v}\big\|P^{(k)}\big\|_{1}\\
+&+\sum_{k=1}^{v}\mathrm{Tr}\!\left(P^{(k)T}D^{(k)}P^{(k)}\right)-2\sum_{k=1}^{v}\mathrm{Tr}\!\left(X^{(k)T}W^{(k)}P^{(k)}U^{(k)}\right).
+\end{aligned}
+$}
+\end{equation}
+于是所有变量可交替计算如下。
+
+\textbf{步骤 1：计算 $U^{(k)}$。} 每个视图的基矩阵 $U^{(k)}$ 可通过求解如下问题得到：
+\begin{equation}
+\label{eq:c8}
+\adjustbox{max width=\linewidth}{$\displaystyle
+\min_{U^{(k)}:\,U^{(k)}U^{(k)T}=I}\ -2\,\mathrm{Tr}\!\left(X^{(k)T}W^{(k)}P^{(k)}U^{(k)}\right).
+$}
+\end{equation}
+$U^{(k)}$ 的最优值可由文献\cite{Key19,Key31}给出：
+\begin{equation}
+\label{eq:c9}
+\adjustbox{max width=\linewidth}{$\displaystyle
+U^{(k)}=J^{(k)}B^{(k)T},
+$}
+\end{equation}
+其中 $J^{(k)}$ 与 $B^{(k)}$ 分别为 $X^{(k)T}W^{(k)}P^{(k)}$ 的右、左奇异矩阵，即 $X^{(k)T}W^{(k)}P^{(k)}=B^{(k)}\Sigma^{(k)}J^{(k)T}$。
+
+\textbf{步骤 2：计算 $P^{(k)}$。} 固定其他变量，变量 $P^{(k)}$ 可通过最小化如下问题计算：
+\begin{equation}
+\label{eq:c10}
+\adjustbox{max width=\linewidth}{$\displaystyle
+\begin{aligned}
+\min_{P^{(k)}}\ &\lambda_1\big\|G^{(k)}P^{(k)}-P^{c}\big\|_{F}^{2}+\lambda_2\big\|P^{(k)}\big\|_{1}\\
+&+\mathrm{Tr}\!\left(P^{(k)T}D^{(k)}P^{(k)}\right)-2\,\mathrm{Tr}\!\left(X^{(k)T}W^{(k)}P^{(k)}U^{(k)}\right).
+\end{aligned}
+$}
+\end{equation}
+定义 $A^{(k)}=U^{(k)}X^{(k)T}W^{(k)}+\lambda_1 P^{cT}G^{(k)}$，$M^{(k)}=D^{(k)}+\lambda_1 G^{(k)T}G^{(k)}$。显然 $M^{(k)}$ 仍为对角矩阵，且所有对角元素 $M_{i,i}^{(k)}>0$。因此式~\eqref{eq:c10} 可改写为如下等价问题：
+\begin{equation}
+\label{eq:c11}
+\adjustbox{max width=\linewidth}{$\displaystyle
+\begin{aligned}
+\min_{P^{(k)}}\ &\Big\|\big(M^{(k)}\big)^{\frac{1}{2}}P^{(k)}
+-A^{(k)}\big(M^{(k)}\big)^{-\frac{1}{2}}\Big\|_{F}^{2}\\
+&+\lambda_2\big\|P^{(k)}\big\|_{1}.
+\end{aligned}
+$}
+\end{equation}
+定义 $C^{(k)}=\big(A^{(k)}\big(M^{(k)}\big)^{-\frac{1}{2}}\big)^{T}$，问题~\eqref{eq:c11} 可改写如下：
+\begin{equation}
+\label{eq:c12}
+\adjustbox{max width=\linewidth}{$\displaystyle
+\begin{aligned}
+\min_{P^{(k)}}\ &\sum_{i=1}^{n_c+n_k}\Big\|\big(M_{i,i}^{(k)}\big)^{\frac{1}{2}}P_{i,:}^{(k)}-C_{i,:}^{(k)}\big(M_{i,i}^{(k)}\big)^{\frac{1}{2}}\Big\|_{2}^{2}\\
+&+\frac{\lambda_2}{2}\big\|P_{i,:}^{(k)}\big\|_{2}^{2},
+\end{aligned}
+$}
+\end{equation}
+其中 $P_{i,:}^{(k)}$ 与 $C_{i,:}^{(k)}$ 分别表示矩阵 $P^{(k)}$ 与 $C^{(k)}$ 的第 $i$ 个行向量。对问题~\eqref{eq:c12}，其解可由传统的收缩算子逐行独立计算\cite{Key19}：
+\begin{equation}
+\label{eq:c13}
+\adjustbox{max width=\linewidth}{$\displaystyle
+P_{i,:}^{(k)}=\Theta_{\frac{\lambda_2}{2M_{i,i}^{(k)}}}\!\left(C_{i,:}^{(k)}\big(M_{i,i}^{(k)}\big)^{\frac{1}{2}}\right),
+$}
+\end{equation}
+其中 $\Theta$ 表示收缩算子。
+
+\textbf{步骤 3：计算 $P^{c}$。} 固定其他变量，公共潜在表示 $P^{c}$ 可通过求解如下最小化问题计算：
+\begin{equation}
+\label{eq:c14}
+\adjustbox{max width=\linewidth}{$\displaystyle
+\min_{P^{c}}\ \sum_{k=1}^{v}\big\|G^{(k)}P^{(k)}-P^{c}\big\|_{F}^{2}.
+$}
+\end{equation}
+问题~\eqref{eq:c14} 具有如下闭式解：
+\begin{equation}
+\label{eq:c15}
+\adjustbox{max width=\linewidth}{$\displaystyle
+P^{c}=\sum_{k=1}^{v}G^{(k)}P^{(k)}/v.
+$}
+\end{equation}
+
+算法~\ref{alg:a1} 总结了 IMC GRMF 的计算过程。
+
+\begin{algorithm}[!htbp]
+\caption{IMC GRMF（求解问题~\eqref{eq:c4}）}
+\label{alg:a1}
+\begin{algorithmic}[1]
+\State \textbf{输入：}多视图数据 $X^{(k)}$、索引矩阵 $G^{(k)}$，$k\in[1,v]$，参数 $\lambda_1,\lambda_2$。
+\State \textbf{初始化：}以随机值初始化 $P^{(k)}$ 与 $U^{(k)}$，构造最近邻图 $W^{(k)}$，$P^{c}=\sum_{k=1}^{v}G^{(k)}P^{(k)}/v$。
+\While{未收敛}
+  \For{$k=1$ to $v$}
+    \State 用式~\eqref{eq:c9} 更新 $U^{(k)}$。
+    \State 用式~\eqref{eq:c13} 更新 $P^{(k)}$。
+  \EndFor
+  \State 用式~\eqref{eq:c15} 更新 $P^{c}$。
+\EndWhile
+\State \textbf{输出：}$P^{c},P^{(k)},U^{(k)}$。
+\end{algorithmic}
+\end{algorithm}
+
+\subsection{计算复杂度与收敛性质}
+对算法~\ref{alg:a1} 而言，最大的计算开销来自步骤 1 中的奇异值分解（SVD）。由于矩阵乘法与加法的计算代价远小于 SVD，此处忽略其复杂度，仅考虑步骤 1 的复杂度。一般而言，对 $m\times n$ 矩阵，SVD 的计算复杂度为 $O(mn^{2})$\cite{Key11}。因此步骤 1 的复杂度约为 $O(vmK^{2})$，$v$ 为视图数，$K$ 为降维维度或簇数。故算法~\ref{alg:a1} 所列方法的计算复杂度约为 $O(\tau vmK^{2})$，其中 $\tau$ 为迭代次数。
+
+由上述分析可知，优化问题~\eqref{eq:c7} 分别关于变量 $P^{(k)}$、$P^{c}$、$U^{(k)}$ 是凸的。于是有如下定理 1。
+
+\begin{theorem}[定理 1]
+问题~\eqref{eq:c4} 的目标函数值在迭代过程中单调递减。
+\end{theorem}
+
+\textbf{证明.} 记 $\Upsilon\!\left(P_{t}^{(k)},P_{t}^{c},U_{t}^{(k)}\right)$ 为第 $t$ 次迭代的目标函数值。由于关于变量 $P^{(k)}$、$P^{c}$、$U^{(k)}$ 的所有子问题均为凸的且具有闭式解，满足如下不等式：
+\begin{equation}
+\label{eq:c16}
+\adjustbox{max width=\linewidth}{$\displaystyle
+\begin{aligned}
+\Upsilon\!\left(P_{t}^{(k)},P_{t}^{c},U_{t}^{(k)}\right)&\ge \Upsilon\!\left(P_{t}^{(k)},P_{t}^{c},U_{t+1}^{(k)}\right)\ge \Upsilon\!\left(P_{t+1}^{(k)},P_{t}^{c},U_{t+1}^{(k)}\right)\\
+&\ge \Upsilon\!\left(P_{t+1}^{(k)},P_{t+1}^{c},U_{t+1}^{(k)}\right).
+\end{aligned}
+$}
+\end{equation}
+该不等式表明问题~\eqref{eq:c4} 的目标函数值在迭代过程中单调递减，定理得证。同时可见问题~\eqref{eq:c4} 具有下界，因为它至少满足条件 $\Upsilon\!\left(P_{t}^{(k)},P_{t}^{c},U_{t}^{(k)}\right)\ge 0$。因此定理 1 保证所提方法将在若干次迭代后收敛到局部最优解。
+
+\section{实验与分析}
+\label{sec:exp}
+\subsection{实验设置}
+
+\textbf{数据集：}
+(1) 手写数字数据集\cite{Key2}：由 2000 个样本组成，涵盖 10 个数字（0--9）。每个样本由两个视图表示，其一为对 $2\times3$ 窗口内像素求平均得到的 240 维特征向量，其二为含 76 个特征的傅里叶系数向量。
+(2) BUAA-visnir 人脸数据集（BUAA）\cite{Key7}：遵循文献\cite{Key28} 的实验设置，在前 10 个人上评估不同方法，每人含 90 幅可见光图像与 90 幅近红外图像。每幅图像先调整为 $10\times10$ 矩阵再转为向量。
+(3) Cornell 数据集\cite{Key1,Key6}：包含从康奈尔大学采集的 195 个网页，划分为 5 类，每个网页由两个视图（内容视图与引用视图）表示。
+(4) Caltech101 数据集\cite{Key4}：原始 Caltech101 含 101 类共 8677 幅图像。实验中使用名为 Caltech7 的子集\cite{Key10}，由 7 类共 1474 幅图像组成，从每幅图像提取两种常用特征 GIST 与 LBP 作为两个视图。上述数据集汇总于表~\ref{tab:t1}。
+
+\begin{table*}[!htbp]
+\centering
+\caption{所用基准数据集的描述}
+\label{tab:t1}
+\small
+\begin{tabular}{lccccc}
+\toprule
+数据库 & 类别数 & 视图数 & 样本数 & $V^{(1)}$ 特征数 & $V^{(2)}$ 特征数 \\
+\midrule
+手写数字 & 10 & 2 & 2000 & 240 & 76 \\
+BUAA & 10 & 2 & 90 & 100 & 100 \\
+Cornell & 5 & 2 & 195 & 195 & 1703 \\
+Caltech7 & 7 & 2 & 1474 & 512 & 928 \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\textbf{评价指标：}采用三种常用指标评估不同方法的性能：聚类准确率（ACC）、归一化互信息（NMI）与纯度（purity）\cite{Key2}。对上述数据集，随机选取 10\%、30\%、50\%、70\% 与 90\% 的样本作为具备所有视图的配对样本，其余样本作为不完备样本，其中一半样本仅有一个视图。所有方法重复运行 5 次，报告其平均值（\%）用于比较。
+
+\textbf{对比方法：}遵循文献\cite{Key17,Key28} 的实验设置，将所提方法与如下基线比较：
+(1) BSV（Best Single View）：先用相应视图中样本的均值填补缺失视图，再对每个视图分别执行 $k$-means，最终报告两个视图中最好的聚类结果。
+(2) Concat：先用相应视图中样本的均值填补所有缺失视图，再将每个样本的所有视图拼接为一个特征向量，随后执行 $k$-means 得到聚类结果。
+(3) PVC\cite{Key30}：使用非负矩阵分解技术为不完备多视图聚类学习公共潜在表示。
+(4) IMG\cite{Key28}：通过嵌入自适应学习的拉普拉斯图对 PVC 进行扩展。
+(5) 双重约束 NMF（DCNMF）\cite{Key13}：PVC 的扩展，进一步向 PVC 引入拉普拉斯图正则项。
+(6) 图正则部分多视图聚类（GPMVC）\cite{Key16}：可视为 DCNMF 的改进，在共识表示学习项中使用尺度归一化技术。
+所提方法的代码可从 http://www.yongxu.org/lunwen.html 获取。
+
+\subsection{实验结果与分析}
+
+\begin{table*}[!htbp]
+\centering
+\caption{手写数字数据集上不同方法的 ACC/NMI（\%）}
+\label{tab:t2}
+\small
+\begin{tabular}{lccccc}
+\toprule
+方法/比率 & 0.1 & 0.3 & 0.5 & 0.7 & 0.9 \\
+\midrule
+BSV    & 43.08/37.04 & 50.46/44.48 & 57.39/51.50 & 64.44/58.61 & 69.29/66.26 \\
+Concat & 46.01/47.71 & 57.46/54.43 & 66.45/61.12 & 78.64/70.30 & 86.63/79.34 \\
+PVC    & 63.81/55.13 & 70.90/60.85 & 73.44/64.88 & 75.20/68.54 & 77.82/72.83 \\
+IMG    & 69.22/58.04 & 75.41/62.38 & 76.36/64.91 & 77.54/68.21 & 81.78/73.57 \\
+DCNMF  & 51.21/54.23 & 76.63/65.56 & 80.61/74.41 & 86.16/78.14 & 89.16/80.90 \\
+GPMVC  & 65.60/60.99 & 74.04/63.99 & 76.94/72.23 & 79.06/73.68 & 81.08/75.24 \\
+Ours   & \textbf{72.70/66.48} & \textbf{79.67/71.28} & \textbf{86.22/77.27} & \textbf{88.98/80.48} & \textbf{90.77/83.55} \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{table*}[!htbp]
+\centering
+\caption{BUAA 数据集上不同方法的 ACC/NMI（\%）}
+\label{tab:t3}
+\small
+\begin{tabular}{lccccc}
+\toprule
+方法/比率 & 0.1 & 0.3 & 0.5 & 0.7 & 0.9 \\
+\midrule
+BSV    & 48.33/43.10 & 56.96/53.03 & 64.26/61.78 & 70.81/69.91 & 80.16/82.56 \\
+Concat & 45.62/51.22 & 46.61/51.95 & 47.46/52.43 & 52.34/56.51 & 57.58/62.66 \\
+PVC    & 57.41/61.35 & 66.46/67.07 & 70.01/71.97 & 75.92/78.70 & 80.73/84.22 \\
+IMG    & 53.95/54.72 & 67.39/67.53 & 76.14/76.74 & 79.36/82.83 & 80.78/85.90 \\
+DCNMF  & 58.36/61.78 & 67.58/68.75 & 72.15/72.05 & 76.58/79.66 & 82.42/86.42 \\
+GPMVC  & 58.98/62.12 & 68.75/70.25 & 74.28/74.33 & 78.28/81.63 & 84.24/86.78 \\
+Ours   & \textbf{63.82/64.64} & \textbf{76.72/76.04} & \textbf{82.76/81.35} & \textbf{86.20/85.77} & \textbf{92.62/91.20} \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{table*}[!htbp]
+\centering
+\caption{Cornell 数据集上不同方法的 ACC/NMI（\%）}
+\label{tab:t4}
+\small
+\begin{tabular}{lccccc}
+\toprule
+方法/比率 & 0.1 & 0.3 & 0.5 & 0.7 & 0.9 \\
+\midrule
+BSV    & 42.41/8.66  & 43.93/8.19  & 44.84/8.89  & 46.32/12.69 & 47.66/19.34 \\
+Concat & 38.80/8.07  & 38.06/7.56  & 36.96/8.30  & 36.79/10.21 & 38.48/13.47 \\
+PVC    & 42.56/15.76 & 42.56/16.00 & 43.79/18.21 & 42.56/19.76 & 43.03/21.03 \\
+IMG    & 45.13/12.56 & 45.79/16.62 & 47.08/19.24 & 45.51/20.89 & 44.76/22.98 \\
+DCNMF  & 39.94/13.59 & 43.29/17.72 & 43.18/19.17 & 45.74/21.69 & 45.52/23.98 \\
+GPMVC  & 40.39/13.90 & 43.86/16.07 & 46.53/18.99 & 44.56/15.03 & 44.35/17.07 \\
+Ours   & \textbf{46.99/17.23} & \textbf{47.40/18.36} & \textbf{49.03/21.01} & \textbf{48.78/22.11} & \textbf{49.20/25.02} \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{table*}[!htbp]
+\centering
+\caption{Caltech7 数据集上不同方法的 ACC/NMI（\%）}
+\label{tab:t5}
+\small
+\begin{tabular}{lccccc}
+\toprule
+方法/比率 & 0.1 & 0.3 & 0.5 & 0.7 & 0.9 \\
+\midrule
+BSV    & 42.66/29.04 & 40.97/32.11 & 39.83/35.13 & 42.92/38.83 & 46.99/44.16 \\
+Concat & 36.83/33.82 & 31.74/34.44 & 36.36/34.56 & 43.38/38.15 & 47.08/45.44 \\
+PVC    & 43.46/38.99 & 43.96/40.26 & 44.46/40.17 & 44.76/41.60 & 44.34/41.94 \\
+IMG    & 42.05/32.38 & 42.36/33.29 & 42.23/35.05 & 41.17/35.96 & 43.23/37.64 \\
+DCNMF  & 40.63/33.86 & 44.53/38.19 & 45.62/41.40 & 48.50/41.24 & 50.74/44.04 \\
+GPMVC  & 45.57/40.05 & 47.19/40.96 & 46.99/41.83 & 46.99/42.61 & 49.10/46.02 \\
+Ours   & \textbf{50.88/41.01} & \textbf{51.15/42.74} & \textbf{51.40/45.69} & \textbf{51.79/46.78} & \textbf{51.88/48.28} \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+上述四个数据集上的聚类结果列于表~\ref{tab:t2}--表~\ref{tab:t5}。图~\ref{fig:f2} 绘制了不同方法在上述四个数据集上的纯度（purity）。
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\linewidth]{fig2.png}
+\caption{上述四个数据集上不同方法的纯度（\%）。}
+\label{fig:f2}
+\end{figure}
+
+由这些结果可以得出如下观察：
+(1) 一般而言，随着缺失视图比率下降（配对样本比率上升），所有方法的聚类性能均提升。这表明配对样本越多，越有利于学习高质量公共表示。
+(2) 多数情形下，BSV 与 Concat 的表现远差于其他方法。这说明简单地用均值填补缺失视图并不能有效利用多视图的互补信息。
+(3) 多数情形下，DCNMF、GPMVC 与所提方法优于 PVC，说明图正则带来的局部结构信息有助于提升聚类性能。
+(4) 所提方法在几乎所有数据集与几乎所有缺失比率下均取得最优或次优的 ACC 与 NMI，验证了同时利用局部信息与跨视图互补信息的有效性。
+
+\subsection{参数分析}
+图~\ref{fig:f3} 绘制了所提方法在手写数字、BUAA 与 Cornell 数据集上 ACC 随参数 $\lambda_1$ 与 $\lambda_2$ 的变化。可以看出，方法的 ACC 在某些局部区域内相对稳定，说明其在一定程度上对参数选择不敏感。此外，当两个参数从候选范围 $([10^{0},10^{2}],[10^{-5},10^{-1}])$ 中选取适当值时，方法可取得令人满意的性能，这表明相对较大的 $\lambda_1$ 有助于获得更好的性能。本文采用网格搜索从由 $([10^{0},10^{2}],[10^{-5},10^{-1}])$ 构成的二维网格中寻找两个参数的最优组合\cite{Key24}。
+
+图~\ref{fig:f4} 绘制了所提方法在配对样本为 50\% 与 70\% 时，在手写数字与 BUAA 数据集上 ACC 随最近邻个数的变化。由这些图可得如下结论：(1) 当最近邻数位于适当范围内时，聚类性能在一定程度上对最近邻数的选择不敏感，例如手写数字数据集为 $[8,18]$，BUAA 数据集为 $[2,6]$。(2) 一般而言，最近邻数最好小于每类样本数。例如由图 3(b) 可见，当最近邻数大于每类样本数（即 $N>10$）时，ACC 急剧下降。然而在实际应用中无法获得真实的每类样本数，本文采用如下准则选择最近邻数：设将含 $n$ 个样本的多视图数据划分为 $c$ 组，$m=n/c$；若 $m\le 10$，则根据经验选 10 作为最近邻数，否则选 $\min(m-4,2)$ 作为最近邻数。
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\linewidth]{fig3.png}
+\caption{所提方法在 (a) 手写数字、(b) BUAA 与 (c) Cornell 数据集上 ACC（\%）随参数 $\lambda_1$ 与 $\lambda_2$ 的变化。}
+\label{fig:f3}
+\end{figure}
+
+图~\ref{fig:f4} 绘制了所提方法在配对样本为 50\% 与 70\% 时，在手写数字与 BUAA 数据集上 ACC 随最近邻个数的变化。结果表明，方法在不同近邻数下表现相对稳定。
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\linewidth]{fig4.png}
+\caption{在配对样本为 50\% 与 70\% 时，(a) 手写数字与 (b) BUAA 数据集上所提方法 ACC（\%）随最近邻个数的变化。}
+\label{fig:f4}
+\end{figure}
+
+\subsection{实验收敛性研究}
+图~\ref{fig:f5} 绘制了配对样本为 70\% 时，所提方法在手写数字与 BUAA 数据集上目标函数值与 ACC 随迭代步数的变化。由图可见，目标函数值在最初几次迭代（20 次迭代以内）内急剧下降，随后趋于稳定。两幅图中的实验结果证明了所提方法良好的收敛性质。
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\linewidth]{fig5.png}
+\caption{在配对样本为 70\% 时，(a) 手写数字与 (b) BUAA 数据集上所提方法目标函数值与 ACC（\%）随迭代步数的变化。}
+\label{fig:f5}
+\end{figure}
+
+\section{结论}
+本文提出一种新的多视图学习框架，它不仅能够处理不完备与完备的多视图聚类，还能处理样本外情形。此外，所提方法具有为任意样本补全缺失视图的潜力。同时，本文提出了一种在不引入任何额外正则项与惩罚参数的情况下利用数据局部信息的新途径，不增加复杂度与计算负担。大量实验结果证明了所提方法的有效性。
+
+\section*{致谢}
+本研究部分得到深圳市经济贸易和信息化委员会（项目编号 20170504160426188）的资助。
+
+\begin{thebibliography}{99}
+\bibitem{Key1} Blum, A., Mitchell, T.: Combining labeled and unlabeled data with co-training. In: COLT, pp. 92--100. ACM (1998).
+\bibitem{Key2} Cai, X., Nie, F., Huang, H.: Multi-view k-means clustering on big data. In: IJCAI, pp. 2598--2604 (2013).
+\bibitem{Key3} Fei, L., Xu, Y., Zhang, B., Fang, X., Wen, J.: Low-rank representation integrated with principal line distance for contactless palmprint recognition. Neurocomputing 218, 264--275 (2016).
+\bibitem{Key4} Fei-Fei, L., Fergus, R., Perona, P.: Learning generative visual models from few training examples: an incremental bayesian approach tested on 101 object categories. Comput. Vis. Image Underst. 106(1), 59--70 (2007).
+\bibitem{Key5} Gao, H., Peng, Y., Jian, S.: Incomplete multi-view clustering. In: Shi, Z., Vadera, S., Li, G. (eds.) IIP 2016. IAICT, vol. 486, pp. 245--255. Springer, Cham (2016).
+\bibitem{Key6} Guo, Y.: Convex subspace representation learning from multi-view data. In: AAAI, vol. 1, pp. 387--393 (2013).
+\bibitem{Key7} Huang, D., Sun, J., Wang, Y.: The buaa-visnir face database instructions. Technical report IRIP-TR-12-FR-001, School of Computational Science and Engineering, Beihang University, Beijing, China (2012).
+\bibitem{Key8} Kumar, A., Rai, P., Daume, H.: Co-regularized multi-view spectral clustering. In: NIPS, pp. 1413--1421 (2011).
+\bibitem{Key9} Li, M., Xue, X.B., Zhou, Z.H.: Exploiting multi-modal interactions: a unified framework. In: IJCAI, pp. 1120--1125 (2009).
+\bibitem{Key10} Li, Y., Nie, F., Huang, H., Huang, J.: Large-scale multi-view spectral clustering via bipartite graph. In: AAAI, pp. 2750--2756 (2015).
+\bibitem{Key11} Liu, G., Lin, Z., Yan, S., Sun, J., Yu, Y., Ma, Y.: Robust recovery of subspace structures by low-rank representation. IEEE TPAMI 35(1), 171--184 (2013).
+\bibitem{Key12} Ngiam, J., Khosla, A., Kim, M., Nam, J., Lee, H., Ng, A.Y.: Multimodal deep learning. In: ICML, pp. 689--696 (2011).
+\bibitem{Key13} Qian, B., Shen, X., Gu, Y., Tang, Z., Ding, Y.: Double constrained NMF for partial multi-view clustering. In: DICTA, pp. 1--7. IEEE (2016).
+\bibitem{Key14} Qin, J., et al.: Binary coding for partial action analysis with limited observation ratios. In: CVPR, pp. 146--155 (2017).
+\bibitem{Key15} Qin, J., et al.: Zero-shot action recognition with error-correcting output codes. In: CVPR, pp. 2833--2842 (2017).
+\bibitem{Key16} Rai, N., Negi, S., Chaudhury, S., Deshmukh, O.: Partial multi-view clustering using graph regularized NMF. In: ICPR, pp. 2192--2197. IEEE (2016).
+\bibitem{Key17} Shao, W., He, L., Yu, P.S.: Multiple incomplete views clustering via weighted non-negative matrix factorization with $L_{2,1}$ regularization. In: Appice, A., Rodrigues, P.P., Santos Costa, V., Soares, C., Gama, J., Jorge, A. (eds.) ECML PKDD 2015. LNCS (LNAI), vol. 9284, pp. 318--334. Springer, Cham (2015).
+\bibitem{Key18} Trivedi, A., Rai, P., Daum\'e III, H., DuVall, S.L.: Multiview clustering with incomplete views. In: NIPSW, pp. 1--7 (2010).
+\bibitem{Key19} Wen, J., et al.: Robust sparse linear discriminant analysis. In: IEEE TCSVT (2018).
+\bibitem{Key20} Wen, J., Fang, X., Xu, Y., Tian, C., Fei, L.: Low-rank representation with adaptive graph regularization. Neural Netw. 108, 83--96 (2018).
+\bibitem{Key21} Wen, J., Han, N., Fang, X., Fei, L., Yan, K., Zhan, S.: Low-rank preserving projection via graph regularized reconstruction. In: IEEE TCYB, vol. 99, pp. 1--13 (2018).
+\bibitem{Key22} Zhang, Y., Zhang, Z., Qin, J., Zhang, L., Li, B., Li, F.: Semi-supervised local multi-manifold isomap by linear embedding for feature extraction. Pattern Recogn. 76, 662--678 (2018).
+\bibitem{Key23} Zhang, Z., Zhao, M., Chow, T.W.: Binary-and multi-class group sparse canonical correlation analysis for feature extraction and classification. IEEE TKDE 25(10), 2192--2205 (2013).
+\bibitem{Key24} Zhang, Z., Lai, Z., Xu, Y., Shao, L., Wu, J., Xie, G.S.: Discriminative elastic-net regularized linear regression. IEEE TIP 26(3), 1466--1481 (2017).
+\bibitem{Key25} Zhang, Z., et al.: Highly-economized multi-view binary compression for scalable image clustering. In: Ferrari, V., Hebert, M., Sminchisescu, C., Weiss, Y. (eds.) ECCV 2018, Part XII. LNCS, vol. 11216, pp. 731--748. Springer, Cham (2018).
+\bibitem{Key26} Zhang, Z., Shao, L., Xu, Y., Liu, L., Yang, J.: Marginal representation learning with graph structure self-adaptation. IEEE TNNLS (2017).
+\bibitem{Key27} Zhang, Z., Xu, Y., Shao, L., Yang, J.: Discriminative block-diagonal representation learning for image recognition. IEEE TNNLS 29(7), 3111--3125 (2018).
+\bibitem{Key28} Zhao, H., Liu, H., Fu, Y.: Incomplete multi-modal visual data grouping. In: IJCAI, pp. 2392--2398 (2016).
+\bibitem{Key29} Zhao, J., Xie, X., Xu, X., Sun, S.: Multi-view learning overview: recent progress and new challenges. Inf. Fusion 38, 43--54 (2017).
+\bibitem{Key30} Zhi, S.Y., Zhou, H.: Partial multi-view clustering. In: AAAI, pp. 1968--1974 (2014).
+\bibitem{Key31} Zou, H., Hastie, T., Tibshirani, R.: Sparse principal component analysis. J. Comput. Graph. Stat. 15(2), 265--286 (2006).
+\end{thebibliography}
+
+\end{document}

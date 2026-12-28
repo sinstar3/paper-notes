@@ -1,0 +1,23 @@
+{
+  "source_pdf": "A_Survey_on_Incomplete_Multiview_Clustering.pdf",
+  "source_sha256": "8790049504452dbb29d248aa97622e91c35a244156eaa729b7fbd95de44b7166",
+  "coordinate_system": "displayed-page PDF points, one-based page numbers",
+  "scale": 3.0,
+  "assets": [
+    {
+      "file": "original-table1.png",
+      "page": 11,
+      "bbox": [
+        50,
+        50,
+        562,
+        368
+      ],
+      "label": "Table I",
+      "description": "ACC/NMI/Purity results on BUAA and BDGP",
+      "width": 1536,
+      "height": 954,
+      "sha256": "b742f771bbc0cef1c0d3829689608022e66834d2ba6a09b8f55be0340efb086d"
+    }
+  ]
+}

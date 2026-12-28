@@ -1,0 +1,1248 @@
+% !TEX program = xelatex
+\documentclass[UTF8,twocolumn]{ctexart}
+\usepackage[a4paper,margin=2.5cm]{geometry}
+\usepackage{amsmath,amssymb,amsfonts,amsthm,mathtools}
+\usepackage{graphicx}
+\usepackage{booktabs,array,multirow,tabularx}
+\usepackage{algorithm}
+\usepackage{algorithmicx}
+\usepackage{algpseudocode}
+\usepackage[normalem]{ulem}
+\usepackage{float}
+\usepackage{rotating}
+\usepackage{adjustbox}
+\usepackage[hidelinks]{hyperref}
+\usepackage[section]{placeins}
+\graphicspath{{images/}}
+\hypersetup{unicode=true}
+\setlength{\columnsep}{0.7cm}
+\setlength{\emergencystretch}{2em}
+\raggedbottom
+\makeatletter
+\setlength{\@fptop}{0pt}
+\setlength{\@fpsep}{12pt}
+\setlength{\@fpbot}{0pt plus 1fil}
+\setlength{\@dblfptop}{0pt}
+\setlength{\@dblfpsep}{12pt}
+\setlength{\@dblfpbot}{0pt plus 1fil}
+\makeatother
+
+\theoremstyle{definition}
+\newtheorem{theorem}{定理}[section]
+\newtheorem{definition}[theorem]{定义}
+\newtheorem{proposition}[theorem]{命题}
+\newtheorem{lemma}{引理}
+\newtheorem{corollary}[theorem]{推论}
+\newtheorem{assumption}[theorem]{假设}
+\theoremstyle{remark}
+\newtheorem*{remark}{注}
+\floatname{algorithm}{算法}
+\algrenewcommand\algorithmicrequire{\textbf{输入：}}
+\algrenewcommand\algorithmicensure{\textbf{输出：}}
+\title{收缩锚预解扩散：面向不完整多视图聚类的可扩展框架}
+\author{Tongzheng Zhao \quad Yangyang Wen \quad Yukai Shi \quad Xinyan Liang\\Feijiang Li \quad Peng Zhou \quad Liang Du}
+\date{}
+\begin{document}
+\maketitle
+
+\begin{center}
+	\vspace{-1.2em}{\small 山西大学，太原，中国 \quad 安徽大学，合肥，中国}
+\end{center}
+
+\begin{abstract}
+	不完整多视图聚类（IMVC）不仅受到缺失特征值的影响，还受到缺失视图所导致的关系结构退化的影响。许多基于图的方法要么依赖代价高昂的数据插补，要么采用一阶融合机制；后者可被视为谱选择性有限的浅层低通滤波器。因此，这些方法难以将潜在的共识结构与视图特定的结构变化区分开来。为克服该局限，本文从谱滤波的视角重新表述 IMVC，并提出收缩锚预解扩散（CARD）——一个无需显式视图插补即可完成结构精化的可扩展框架。CARD 由观测到的“样本—锚”关系构建统一的锚诱导超图，并导出作为有理谱滤波器的高阶预解扩散算子。该算子增强了共识主导模态的相对响应，同时抑制视图特定的变化。本文进一步给出一个紧致的隐式求解器，它在不显式生成稠密矩阵的前提下将相似度学习与聚类耦合在一起；并在谱隙与局部稳定性假设下给出条件性的局部精化分析。在包括大规模数据集在内的八个基准数据集上的大量实验表明，CARD 在固定锚预算下以关于 $N$ 的线性代价取得有竞争力的性能。本文方法的代码已公开于 \url{https://github.com/Whale-Waves/CARD}。
+\end{abstract}
+
+\noindent\textbf{关键词（Index Terms）：} 不完整多视图聚类；谱滤波；锚图；预解算子；超图学习；可扩展聚类。
+
+\section{引言}
+\label{sec:intro}
+
+多视图聚类通过整合来自多个领域的异构信息来揭示潜在的数据结构。在真实应用中，由于传感器故障、隐私限制或异步采集，数据不完整现象普遍存在。缺失视图不仅删除了部分特征条目，还会扭曲视图间的关系结构、向相似度图注入噪声，并削弱准确聚类所需的连通模式。
+
+不完整多视图聚类（IMVC）的标准方法可分为两类：恢复驱动方法与免插补方法。恢复驱动方法\cite{lin2023,zhang2025}通过预测或生成机制恢复缺失数据或其表示，但可能带来额外开销并引入扭曲流形的伪影；与之相邻的半监督张量插补方法\cite{jiang2025b}处理的是相关但不同的设定。免插补方法\cite{xu2024,wen2021,wen2023a,liu2025,jiang2025a,guo2025,dai2025}绕过显式恢复，直接从已观测视图中学习共识图，但往往依赖加权平均或协同正则化等一阶融合方式。
+
+从图信号处理（GSP）的角度看，这些一阶融合操作可解释为浅层低通滤波器。其有限的谱选择性使得潜在共识结构与缺失视图所引入或放大的视图特定变化难以分离。这促使我们从谱滤波的角度看待 IMVC：目标不再是显式重建缺失特征，而是在部分观测下对退化的关系结构进行精化。
+
+受此启发，本文提出收缩锚预解扩散（CARD），一个将 IMVC 重新表述为高阶谱滤波问题的可扩展框架。CARD 在结构层面进行推断：由观测到的“样本—锚”关系构建统一的锚诱导超图，并利用高阶预解算子在该关系图上扩散由聚类诱导的相似度。由此得到的算子提供了超越标准一阶融合的可调谱选择性。我们进一步将预解扩散与聚类诱导的相似度目标耦合起来：对每个固定的聚类划分，相似度更新具有闭式的预解解；对每个固定的相似度核，划分更新通过紧致的隐式分解被精确地约化为欧氏 $K$-means 问题。此外，在谱隙与局部稳定性假设下，我们还给出了面向共识子空间的条件性局部精化分析。
+
+本文的主要贡献总结如下：
+\begin{itemize}
+	\item \textbf{谱视角的重新表述与建模。} 我们将结构退化视为 IMVC 的核心挑战，并把聚类诱导的相似度学习表述为观测“样本—锚”关系上的高阶谱滤波问题，由此得到一个免插补的预解扩散精化框架。
+	\item \textbf{可扩展的隐式优化。} 我们为高阶预解更新导出了一个紧致的隐式求解器。该求解器避免生成稠密的 $N\times N$ 矩阵，并在每个固定核的 $\boldsymbol{Y}$ 更新中给出精确的欧氏 $K$-means 等价形式，从而在固定锚预算下实现关于 $N$ 的线性扩展。
+	\item \textbf{分析与实证验证。} 我们给出了谱滤波解释、半正定紧致分解，以及在谱隙与局部稳定性假设下的条件性局部精化分析。在八个基准数据集上的实验表明，CARD 在大多数测试设定（包括大规模不完整场景）中取得了有竞争力或最优的性能。
+\end{itemize}
+
+\section{相关工作}
+\label{sec:related}
+
+\subsection{不完整多视图聚类}
+
+不完整多视图聚类（IMVC）的核心挑战在于从部分观测的多视图数据中推断可靠的共识结构。现有方法大致可分为两类。
+
+恢复驱动方法利用生成或预测机制显式估计缺失视图或缺失表示，例如跨视图补全\cite{lin2021}与原型引导合成\cite{yuan2024}。近期亦有深度生成模型或扩散启发式模型\cite{zhang2025}被用于提升恢复质量，相邻的半监督张量插补也已有研究\cite{jiang2025b}。这类方法能够利用跨视图相关性，但当恢复出的视图含有人工伪影或离群点时，容易出现误差传播\cite{wang2024a}；此外，深度恢复模块的计算开销也限制了其在大规模数据集上的适用性。
+
+免插补方法避免显式重建，直接从已观测条目中学习统一的表示或相似度结构\cite{xu2024}，从而降低了重建伪影的风险。然而，基于相似度的方法\cite{liu2024d,jiang2025a}往往需要操作稠密的成对图，导致 $O(N^2)$ 瓶颈；同时，许多免插补方法依赖一阶融合机制，例如对视图特定图进行加权平均或协同正则化。这类操作提供了有用的局部平滑，但其有限的谱选择性可能限制其在高缺失率下跨弱连通区域传播结构信息的能力。
+
+\subsection{高阶结构建模}
+
+大多数基于图的 IMVC 方法构建成对亲和度，这种亲和度是局部的，且对缺失或不可靠的连边较为敏感\cite{guo2025,jiang2025a}。正则化扩散也已被用于在张量积图上学习高阶亲和度以完成目标检索\cite{bai2019}。为刻画更复杂的依赖关系，张量约束、高阶邻近图与超图模型也得到研究\cite{yao2025}。超图尤其适合表示组级关系，因为锚点或原型可视为连接多个样本的超边。然而，现有许多高阶模型使用预定义或弱自适应的拓扑，其在不完整观测下作为谱传播算子的作用尚未被充分探讨。CARD 沿这一方向展开，但在锚诱导关系图上定义高阶预解扩散算子，使聚类诱导的相似度能够超越局部成对邻域进行传播，而无需显式的视图插补。
+
+\subsection{可扩展的基于锚的多视图聚类}
+
+基于锚的多视图聚类通过以“样本—锚”二部图替代稠密的“样本—样本”图来提升可扩展性\cite{qin2025,xu2025,zhao2026a,zhao2026b}。在固定锚预算下，这类方法可随样本数线性扩展。然而，当锚点在不同视图间发生漂移或语义失配时，其在不完整设定下的性能可能退化\cite{liu2024c,wang2025b}。近期的可扩展方法如 RISE\cite{wang2025c}提升了鲁棒性，但其传播机制仍建立在相对浅层的锚级结构学习之上。AHMvC\cite{pan2023}等高阶框架挖掘了更丰富的交互，但并未显式采用预解型谱机制来精化由缺失视图导致的退化共识结构。CARD 将可扩展的锚关系与高阶预解扩散结合起来，弥补了这一空白。
+
+\subsection{跨视图关系传播}
+
+当视图之间的对应关系含噪或不完整时，跨视图关系建模尤为重要。近期研究探索了选择性拓扑学习\cite{dong2025}、鲁棒对比对齐\cite{guo2024}与灵活的锚学习\cite{qin2025}。这些工作表明，跨视图的传播拓扑与表示本身同等重要。CARD 正源于这一观察：它并不只依赖视图之间直接的身份级耦合，而是在观测到的“样本—锚”关系上构建锚诱导的扩散拓扑。该拓扑使观测不完整的样本能够从更广泛的锚介导邻域获得结构支撑，同时聚类诱导的相似度与扩散算子被联合优化。
+
+\section{方法}
+\label{sec:method}
+
+本节介绍收缩锚预解扩散（CARD）框架。与把缺失视图主要视为部分观测特征向量的传统不完整多视图聚类方法不同，CARD 将问题表述为从部分关系证据中学习。CARD 在观测到的锚诱导关系上进行高阶谱扩散，而不显式插补缺失视图。在每个样本至少有一个观测视图这一标准 IMVC 假设下，该构造可处理一般的缺失视图模式，同时保持基于锚的可扩展表示。
+
+\subsection{问题表述与预备知识}
+
+设 $\mathcal{X}=\{\boldsymbol{x}_i^{(v)}: i=1,\dots,N,\ v=1,\dots,V\}$ 表示含 $N$ 个样本、$V$ 个异构视图的多视图数据集，其中 $\boldsymbol{x}_i^{(v)}$ 仅在样本 $i$ 于视图 $v$ 中被观测时可用。视图可用性由 $\boldsymbol{\Pi}\in\{0,1\}^{N\times V}$ 编码：$\Pi_{iv}=1$ 表示样本 $i$ 在视图 $v$ 中可观测，否则 $\Pi_{iv}=0$。我们遵循标准 IMVC 设定，假设每个样本至少有一个观测视图，即对 $i=1,\dots,N$ 有 $\sum_{v=1}^{V}\Pi_{iv}>0$。
+
+我们的目标是从观测到的多视图关系与聚类诱导的语义一致性中，联合学习统一的相似度矩阵 $\boldsymbol{C}\in\mathbb{R}^{N\times N}$ 与簇分配矩阵 $\boldsymbol{Y}\in\{0,1\}^{N\times c}$。关系证据由可用性门控的“样本—锚”关联编码。因此，缺失的“样本—视图”对不会向扩散算子贡献任何关系边，而不是被填充以人为特征值或合成相似度。
+
+\subsection{锚诱导的关系构建}
+
+为避免构建稠密且不完整的“样本—样本”图，我们用稀疏的“样本—锚”关联表示已观测关系。对每个视图 $v$，令 $\mathcal{I}_v=\{i:\Pi_{iv}=1\}$ 为观测样本索引集，$n_v=|\mathcal{I}_v|$。我们在视图 $v$ 的观测样本上用 $K$-means 选取 $m_v$ 个锚点，并在观测子集上构建非负二部亲和矩阵 $\boldsymbol{B}^{(v)}\in\mathbb{R}^{n_v\times m_v}$。
+
+对观测样本 $i\in\mathcal{I}_v$，其到各锚点的亲和度按 $H_{ij}^{(v)}=B_{ij}^{(v)}/(\sum_{k=1}^{m_v}B_{ik}^{(v)}+\epsilon)$ 归一化，$j=1,\dots,m_v$，其中 $\epsilon>0$ 为用于数值稳定的小常数。实际实现中，每个观测样本仅与其 $\delta$ 个最近锚点相连，从而使“样本—锚”关联矩阵稀疏。随后，我们把视图特定的关联矩阵嵌入到 $N\times m_v$ 矩阵 $\hat{\boldsymbol{H}}^{(v)}$ 中：若 $\Pi_{iv}=1$ 则 $\hat{H}_{ij}^{(v)}=H_{ij}^{(v)}$，否则 $\hat{H}_{ij}^{(v)}=0$。等价地，未观测的“样本—视图”对不会向锚诱导图贡献任何边。我们将所有视图特定的门控关联矩阵拼接为 $\tilde{\boldsymbol{H}}=[\hat{\boldsymbol{H}}^{(1)},\dots,\hat{\boldsymbol{H}}^{(V)}]\in\mathbb{R}^{N\times M}$，其中 $M=\sum_{v=1}^{V}m_v$。
+
+令 $\boldsymbol{W}\in\mathbb{R}^{M\times M}$ 表示对角元为正的锚权重对角矩阵。顶点度矩阵与锚度矩阵分别定义为 $D_{ii}=\sum_{k=1}^{M}\tilde{H}_{ik}W_{kk}$ 与 $(D_e)_{kk}=\sum_{i=1}^{N}\tilde{H}_{ik}$。若存在零度锚点，则在归一化之前将其删除。在上述视图可用性假设下，所构建的关联图为每个样本至少分配一个观测锚连接，因此对所有参与聚类的样本有 $D_{ii}>0$。
+
+\subsection{锚—超图扩散算子}
+
+基于统一的锚诱导超图，我们定义归一化二部扩散算子
+\begin{equation}
+\label{eq:c1}
+\begin{adjustbox}{max width=0.92\columnwidth}$\displaystyle \boldsymbol{Q}=\boldsymbol{D}^{-1/2}\tilde{\boldsymbol{H}}\boldsymbol{W}^{1/2}\boldsymbol{D}_e^{-1/2}.$\end{adjustbox}
+\tag{1}
+\end{equation}
+由此诱导的“样本—样本”算子为 $\boldsymbol{A}=\boldsymbol{Q}\boldsymbol{Q}^{\top}$。由于 $\boldsymbol{A}$ 对称且半正定，它可作为观测关系结构上的锚诱导平滑算子。我们使用归一化算子，或在必要时对其等价地重新缩放，使得 $\|\boldsymbol{A}\|_2\leq 1$，从而保证下文所用的预解算子在 $\alpha\in(0,1)$ 上良定义。
+
+该扩散算子仅使用由观测“样本—锚”证据支撑的路径。未观测的“样本—视图”对在相应视图特定关联矩阵中贡献零行，因此不会向 $\tilde{\boldsymbol{H}}$ 引入任何人为连边。尽管如此，缺失某些视图的样本仍可通过其观测视图及其锚介导邻域获得结构支撑。因此，CARD 是通过观测到的锚骨架、而非插补特征或合成相似度来传播信息的。
+
+在部分观测下，扩散正则鼓励高阶关系一致性。直观上，当对应的样本对通过相似的锚诱导关系模式相连时，相似度条目 $C_{ij}$ 与 $C_{i'j'}$ 会被拉近。若某个“样本—视图”关系未被观测，则相应关联权重为零，不会对扩散正则项产生贡献。这一直觉由附录 A.1 讨论的高阶一致性能量形式化，并由此引出式~\eqref{eq:c2} 中的归一化扩散正则项。
+
+\subsection{高阶共识优化}
+
+CARD 通过将锚诱导的结构扩散与聚类诱导的语义一致性耦合，联合优化相似度矩阵 $\boldsymbol{C}$ 与簇分配矩阵 $\boldsymbol{Y}$。我们不用一阶图融合，而是采用高阶扩散正则，使相似度矩阵在锚诱导平滑下保持稳定。对固定的聚类分配 $\boldsymbol{Y}$，相似度更新具有由正则化高阶 Dirichlet 能量导出的闭式预解解；对固定的相似度核，分配更新精确等价于在动态构造的特征空间中执行欧氏 $K$-means；实际实现中，我们用标准 Lloyd 迭代求解该等价的 $K$-means 问题。
+
+优化问题表述为
+\begin{equation}
+\label{eq:c2}
+\begin{adjustbox}{max width=0.92\columnwidth}$\displaystyle \begin{aligned}
+		\min_{\boldsymbol{C},\boldsymbol{Y}}\ & \mathrm{Tr}\big(\boldsymbol{C}^{\top}\boldsymbol{C}-\boldsymbol{C}^{\top}\boldsymbol{A}\boldsymbol{C}\boldsymbol{A}^{\top}\big)
+		+\mu\|\boldsymbol{C}-\boldsymbol{S}(\boldsymbol{Y})\|_F^2\\
+		\text{s.t.}\ & \boldsymbol{Y}\in\{0,1\}^{N\times c},\quad \boldsymbol{Y}\mathbf{1}_c=\mathbf{1}_N .
+	\end{aligned}$\end{adjustbox}
+\tag{2}
+\end{equation}
+其中 $\boldsymbol{S}(\boldsymbol{Y})=\boldsymbol{Y}(\boldsymbol{Y}^{\top}\boldsymbol{Y})^{-1}\boldsymbol{Y}^{\top}$ 为聚类诱导的相似度矩阵，其元素 $S_{ij}(\boldsymbol{Y})$ 仅当样本 $i$ 与 $j$ 被分到同一簇时为正，并按相应簇规模归一化。我们考虑各簇非空的分配，从而使 $\boldsymbol{Y}^{\top}\boldsymbol{Y}$ 可逆。相似度矩阵 $\boldsymbol{C}$ 在无约束实矩阵空间中优化。对固定 $\boldsymbol{Y}$，$\boldsymbol{A}$ 与 $\boldsymbol{S}(\boldsymbol{Y})$ 均对称；由于 $\mu>0$ 且 $\|\boldsymbol{A}\|_2\leq1$，关于 $\boldsymbol{Y}$ 固定的子问题具有唯一极小点，且所得最优解对称。因此，无需把 $\boldsymbol{C}$ 的对称性作为显式约束引入。
+
+\subsection{优化求解}
+
+式~\eqref{eq:c2} 的目标耦合了连续相似度矩阵 $\boldsymbol{C}$ 与离散簇分配矩阵 $\boldsymbol{Y}$。直接在完整的 $N\times N$ 空间中优化 $\boldsymbol{C}$ 在计算上不可行，而朴素的核 $K$-means 更新则需要生成稠密的核矩阵。我们将说明：固定 $\boldsymbol{Y}$ 的相似度更新具有紧致闭式解，而固定核的 $\boldsymbol{Y}$ 子问题精确等价于显式特征空间中的欧氏 $K$-means。
+
+\subsubsection{闭式谱求解}
+
+对固定的簇分配 $\boldsymbol{Y}$，关于 $\boldsymbol{C}$ 的优化化为
+\begin{equation}
+\label{eq:c3}
+\begin{adjustbox}{max width=0.92\columnwidth}$\displaystyle \min_{\boldsymbol{C}}\ \mathrm{Tr}\big(\boldsymbol{C}^{\top}\boldsymbol{C}-\boldsymbol{C}^{\top}\boldsymbol{A}\boldsymbol{C}\boldsymbol{A}^{\top}\big)+\mu\|\boldsymbol{C}-\boldsymbol{S}\|_F^2,$\end{adjustbox}
+\tag{3}
+\end{equation}
+其中 $\boldsymbol{S}=\boldsymbol{S}(\boldsymbol{Y})$。利用 $\boldsymbol{A}$ 的对称性，关于 $\boldsymbol{C}$ 的驻点条件给出
+\begin{equation}
+\label{eq:c4}
+\begin{adjustbox}{max width=0.92\columnwidth}$\displaystyle (1+\mu)\boldsymbol{C}-\boldsymbol{A}\boldsymbol{C}\boldsymbol{A}^{\top}=\mu\boldsymbol{S}.$\end{adjustbox}
+\tag{4}
+\end{equation}
+由于 $\boldsymbol{A}=\boldsymbol{Q}\boldsymbol{Q}^{\top}$ 由紧致锚表示诱导，式~\eqref{eq:c4} 可在锚诱导的谱子空间中求解，而无需稠密的 Sylvester 求解器。令 $\alpha=1/(1+\mu)\in(0,1)$，式~\eqref{eq:c4} 等价写为
+\begin{equation}
+\label{eq:c5}
+\begin{adjustbox}{max width=0.92\columnwidth}$\displaystyle \boldsymbol{C}-\alpha\boldsymbol{A}\boldsymbol{C}\boldsymbol{A}^{\top}=(1-\alpha)\boldsymbol{S},$\end{adjustbox}
+\tag{5}
+\end{equation}
+它对应于与 $\boldsymbol{A}\otimes\boldsymbol{A}$ 相关联的预解算子。参数映射与算子解释详见附录 A.2。
+
+\begin{theorem}[紧致谱滤波与分解]\label{thm:c31}假设归一化锚诱导算子满足 $\boldsymbol{A}=\boldsymbol{Q}\boldsymbol{Q}^{\top}\succeq0$ 且 $\|\boldsymbol{A}\|_2\leq1$。令 $r=\mathrm{rank}(\boldsymbol{Q})=\mathrm{rank}(\boldsymbol{A})\leq M$，并考虑紧致 SVD
+\begin{equation}
+\label{eq:c6}
+\begin{adjustbox}{max width=0.92\columnwidth}$\displaystyle \boldsymbol{Q}=\boldsymbol{U}_r\boldsymbol{\Sigma}_r\boldsymbol{V}_r^{\top}.$\end{adjustbox}
+\tag{6}
+\end{equation}
+由此可得
+\begin{equation}
+\label{eq:c7}
+\begin{adjustbox}{max width=0.92\columnwidth}$\displaystyle \boldsymbol{A}=\boldsymbol{Q}\boldsymbol{Q}^{\top}=\boldsymbol{U}_r\boldsymbol{\Sigma}_r^2\boldsymbol{U}_r^{\top}.$\end{adjustbox}
+\tag{7}
+\end{equation}
+因此 $\boldsymbol{A}$ 的非零特征值为 $\lambda_i=\sigma_i^2$，且 $0\leq\lambda_i=\sigma_i^2\leq1$。式~\eqref{eq:c4} 的固定 $\boldsymbol{Y}$ 最优解具有紧致表示
+\begin{equation}
+\label{eq:c8}
+\begin{adjustbox}{max width=0.92\columnwidth}$\displaystyle \boldsymbol{C}^{*}=(1-\alpha)\boldsymbol{S}+\boldsymbol{U}_r\Big(\boldsymbol{\Omega}_r\circ(\boldsymbol{U}_r^{\top}\boldsymbol{S}\boldsymbol{U}_r)\Big)\boldsymbol{U}_r^{\top},$\end{adjustbox}
+\tag{8}
+\end{equation}
+其中 $\circ$ 表示 Hadamard 积，$\boldsymbol{\Omega}_r\in\mathbb{R}^{r\times r}$ 按元素定义为
+\begin{equation}
+\label{eq:c9}
+\begin{adjustbox}{max width=0.92\columnwidth}$\displaystyle [\Omega_r]_{ij}=\frac{\alpha(1-\alpha)\sigma_i^2\sigma_j^2}{1-\alpha\sigma_i^2\sigma_j^2},\qquad 1\leq i,j\leq r .$\end{adjustbox}
+\tag{9}
+\end{equation}
+此外，在相同归一化下，$\boldsymbol{\Omega}_r$ 对任意 $\alpha\in(0,1)$ 均为半正定，因此存在分解 $\boldsymbol{\Omega}_r=\boldsymbol{G}_r\boldsymbol{G}_r^{\top}$，其中 $\boldsymbol{G}_r\in\mathbb{R}^{r\times r}$。式~\eqref{eq:c8} 的推导与半正定性证明分别见附录 A.3 与 A.4。
+\end{theorem}
+
+定理~\ref{thm:c31} 给出了固定 $\boldsymbol{Y}$ 更新的紧致谱滤波解释：与较大锚诱导奇异值相关联的分量通过预解因子获得更强的相对响应，而锚子空间之外的分量保留残差权重 $(1-\alpha)\boldsymbol{S}$。该紧致形式也支撑了分配更新中所用的显式特征构造。
+
+\subsubsection{动态显式特征映射}
+
+下面考虑在核 $\boldsymbol{C}^{(t)}$ 固定时更新簇分配的子问题。令 $\tilde{\boldsymbol{Y}}=\boldsymbol{Y}(\boldsymbol{Y}^{\top}\boldsymbol{Y})^{-1/2}$ 为归一化指示矩阵。由于簇非空时 $\|\boldsymbol{S}(\boldsymbol{Y})\|_F^2=c$，关于 $\boldsymbol{Y}$ 最小化 $\|\boldsymbol{C}^{(t)}-\boldsymbol{S}(\boldsymbol{Y})\|_F^2$ 等价于最大化核 $K$-means 目标
+\begin{equation}
+\label{eq:c10}
+\begin{adjustbox}{max width=0.92\columnwidth}$\displaystyle \max_{\boldsymbol{Y}}\ J_{\boldsymbol{Y}}^{(t)}=\mathrm{Tr}\Big(\tilde{\boldsymbol{Y}}^{\top}\boldsymbol{C}^{(t)}\tilde{\boldsymbol{Y}}\Big)
+	=\sum_{k=1}^{c}\frac{\boldsymbol{y}_k^{\top}\boldsymbol{C}^{(t)}\boldsymbol{y}_k}{\boldsymbol{y}_k^{\top}\boldsymbol{y}_k},$\end{adjustbox}
+\tag{10}
+\end{equation}
+其中 $\boldsymbol{y}_k\in\{0,1\}^{N}$ 为第 $k$ 个簇的指示向量。直接实现式~\eqref{eq:c10} 需要稠密核 $\boldsymbol{C}^{(t)}$，将带来 $O(N^2)$ 的内存开销。
+
+下述结果表明，该固定核子问题可精确表示为动态构造的特征嵌入上的欧氏 $K$-means。
+
+\begin{theorem}[迭代式“核到欧氏”重表述]\label{thm:c32}令 $\boldsymbol{Q}=\boldsymbol{U}_r\boldsymbol{\Sigma}_r\boldsymbol{V}_r^{\top}$ 为 $\boldsymbol{Q}$ 的紧致 SVD。在第 $t$ 次迭代，令 $\boldsymbol{Y}^{(t)}$ 为当前分配，$\boldsymbol{C}^{(t)}$ 为由 $\boldsymbol{Y}^{(t)}$ 依定理~\ref{thm:c31} 计算得到的相似度矩阵。定义 $\tilde{\boldsymbol{Y}}^{(t)}=\boldsymbol{Y}^{(t)}((\boldsymbol{Y}^{(t)})^{\top}\boldsymbol{Y}^{(t)})^{-1/2}$ 与 $\boldsymbol{J}^{(t)}=\boldsymbol{U}_r^{\top}\tilde{\boldsymbol{Y}}^{(t)}$。令 $\boldsymbol{\Omega}_r=\boldsymbol{G}_r\boldsymbol{G}_r^{\top}$，并记 $\boldsymbol{G}_r$ 的列为 $\{\boldsymbol{g}_i\}_{i=1}^{r}$。定义
+\begin{equation}
+\label{eq:c11}
+\begin{adjustbox}{max width=0.92\columnwidth}$\displaystyle \boldsymbol{P}^{(t)}=\Big[\mathrm{diag}(\boldsymbol{g}_1)\boldsymbol{J}^{(t)},\ \dots,\ \mathrm{diag}(\boldsymbol{g}_r)\boldsymbol{J}^{(t)}\Big]\in\mathbb{R}^{r\times rc}.$\end{adjustbox}
+\tag{11}
+\end{equation}
+则 $\boldsymbol{C}^{(t)}$ 具有精确分解 $\boldsymbol{C}^{(t)}=\boldsymbol{Z}^{(t)}(\boldsymbol{Z}^{(t)})^{\top}$，其中
+\begin{equation}
+\label{eq:c12}
+\begin{adjustbox}{max width=0.92\columnwidth}$\displaystyle \boldsymbol{Z}^{(t)}=\Big[\boldsymbol{U}_r\boldsymbol{P}^{(t)},\ \sqrt{1-\alpha}\,\tilde{\boldsymbol{Y}}^{(t)}\Big]\in\mathbb{R}^{N\times(rc+c)}.$\end{adjustbox}
+\tag{12}
+\end{equation}
+因此，式~\eqref{eq:c10} 的固定核目标在相差一个常数意义下等价于在 $\boldsymbol{Z}^{(t)}$ 上最小化欧氏 $K$-means 目标。
+\end{theorem}
+
+定理~\ref{thm:c32} 给出了固定核 $K$-means 子问题的精确重表述。迭代过程利用当前分配 $\boldsymbol{Y}^{(t)}$ 构造 $\boldsymbol{C}^{(t)}$ 及其显式因子 $\boldsymbol{Z}^{(t)}$，再对 $\boldsymbol{Z}^{(t)}$ 施加欧氏 $K$-means 以更新分配。该等价性在子问题层面是精确的；实际实现中该步由 Lloyd 迭代优化，因而具有 $K$-means 通常的局部最优行为。
+
+\subsubsection{算法与复杂度}
+
+在定理~\ref{thm:c32} 的指导下，CARD 在特征构造与离散聚类之间交替。在特征构造步骤中，利用当前分配 $\boldsymbol{Y}^{(t)}$ 形成式~\eqref{eq:c12} 中的嵌入 $\boldsymbol{Z}^{(t)}$，从而把静态锚拓扑与当前聚类结构结合起来，而无需显式构造 $\boldsymbol{C}^{(t)}$。在聚类步骤中，对 $\boldsymbol{Z}^{(t)}$ 施加欧氏 $K$-means 得到下一轮分配。完整流程见附录 A.6 中的算法 1。
+
+初始化阶段通过锚侧计算紧致谱分解，在稠密锚表示下的代价为 $O(NM^2+M^3)$。在稀疏 top-$\delta$ 锚连接下，涉及 $\boldsymbol{Q}$ 的运算通过稀疏“样本—锚”乘法实现。精化阶段的主要操作是构造 $\boldsymbol{Z}^{(t)}$ 并在 $N\times(rc+c)$ 的嵌入上运行 $K$-means，故每轮迭代代价为
+\begin{equation}
+\label{eq:c13}
+\begin{adjustbox}{max width=0.92\columnwidth}$\displaystyle O\big(NV\delta rc+Mr^2c+T_{\mathrm{km}}Nrc^2\big),$\end{adjustbox}
+\tag{13}
+\end{equation}
+其中 $T_{\mathrm{km}}$ 为 Lloyd 迭代次数。在固定锚预算、固定 $\delta$ 与固定簇数 $c$ 时，该代价关于 $N$ 线性增长，且无需生成任何稠密 $N\times N$ 矩阵。在稀疏 top-$\delta$ 锚连接下，除原始特征存储外的内存占用为 $O(NV\delta+Nrc+Mr+M^2+Mrc)$。
+
+\section{理论分析}
+\label{sec:theory}
+
+本节为 CARD 的主要组成部分提供理论支撑。我们关注由所提预解算子直接导出的性质：谱选择性、正的路支撑扩散、条件数，以及对锚扰动的稳定性。该分析并不试图为完整的交替优化问题给出全局恢复或全局收敛保证。
+
+\subsection{算子论基础}
+
+我们以第 3 节定义的统一锚诱导算子 $\boldsymbol{A}$ 为基础展开分析。令 $\boldsymbol{Q}=\boldsymbol{U}_r\boldsymbol{\Sigma}_r\boldsymbol{V}_r^{\top}$ 为 $\boldsymbol{Q}$ 的紧致 SVD，则 $\boldsymbol{A}=\boldsymbol{Q}\boldsymbol{Q}^{\top}=\boldsymbol{U}_r\boldsymbol{\Sigma}_r^2\boldsymbol{U}_r^{\top}$ 即 $\boldsymbol{A}$ 的诱导谱分解，其中 $r=\mathrm{rank}(\boldsymbol{Q})=\mathrm{rank}(\boldsymbol{A})$。等价地，若 $\lambda_i$ 表示 $\boldsymbol{A}$ 的第 $i$ 个非零特征值，则 $\lambda_i=\sigma_i^2$。本节始终假设 $\boldsymbol{A}\succeq0$ 且 $\|\boldsymbol{A}\|_2\leq1$，该条件由第 3 节的归一化构造保证，或在必要时通过等价缩放满足。
+
+为进行谱解释，我们考虑一种分离情形：$\boldsymbol{A}$ 的前导模态对应共识结构，其余活跃模态对应残差变化。具体地，令 $1\geq\lambda_{\mathrm{sig}}>\lambda_{\mathrm{var}}\geq0$ 表示活跃锚子空间中具有代表性的信号特征值与变化特征值。该分离假设仅用于解释预解滤波器的谱响应。
+
+\begin{definition}[高阶预解算子]\label{def:c41}对 $\alpha\in(0,1)$，高阶预解算子 $R_\alpha$ 定义为
+\begin{equation}
+\label{eq:c14}
+\begin{adjustbox}{max width=0.92\columnwidth}$\displaystyle \mathrm{vec}(\boldsymbol{C})=R_\alpha(\boldsymbol{S})\triangleq(1-\alpha)(\boldsymbol{I}-\alpha\boldsymbol{A}\otimes\boldsymbol{A})^{-1}\mathrm{vec}(\boldsymbol{S}).$\end{adjustbox}
+\tag{14}
+\end{equation}
+由于 $\|\boldsymbol{A}\|_2\leq1$ 且 $\alpha\in(0,1)$，式~\eqref{eq:c14} 中的逆良定义。算子 $R_\alpha$ 正是式~\eqref{eq:c2} 高阶扩散目标在固定 $\boldsymbol{Y}$ 下的驻点解。$\mu$ 与 $\alpha$ 之间的映射见附录 A.2。
+\end{definition}
+
+\subsection{预解滤波器的谱选择性}
+
+我们首先说明预解算子如何提供超越浅层一阶平滑的可调谱选择性。对 $\boldsymbol{A}$ 的特征值 $\lambda$ 所对应的特征模态，相应的对角 Kronecker 模态的响应为
+\begin{equation}
+\label{eq:c15}
+\begin{adjustbox}{max width=0.92\columnwidth}$\displaystyle g_\alpha(\lambda)=\frac{1-\alpha}{1-\alpha\lambda^2}.$\end{adjustbox}
+\tag{15}
+\end{equation}
+\begin{proposition}[预解滤波器的谱选择性]\label{prop:c42}在 $1\geq\lambda_{\mathrm{sig}}>\lambda_{\mathrm{var}}\geq0$ 下，定义谱选择性比 $\mathrm{SSR}(R_\alpha)=g_\alpha(\lambda_{\mathrm{sig}})/g_\alpha(\lambda_{\mathrm{var}})$，则
+\begin{equation}
+\label{eq:c16}
+\begin{adjustbox}{max width=0.92\columnwidth}$\displaystyle \mathrm{SSR}(R_\alpha)=\frac{1-\alpha\lambda_{\mathrm{var}}^2}{1-\alpha\lambda_{\mathrm{sig}}^2}>1.$\end{adjustbox}
+\tag{16}
+\end{equation}
+此外，$\mathrm{SSR}(R_\alpha)$ 关于 $\alpha$ 单调不减；若 $\lambda_{\mathrm{sig}}=1$，其量级为 $\Theta((1-\alpha)^{-1})$，否则当 $\alpha\to1^{-}$ 时收敛到 $(1-\lambda_{\mathrm{var}}^2)/(1-\lambda_{\mathrm{sig}}^2)$。
+\end{proposition}
+
+该推导由式~\eqref{eq:c15} 直接得到，见附录 B.1。命题~\ref{prop:c42} 给出了 CARD 的谱解释：当共识模态的特征值大于残差变化模态时，增大 $\alpha$ 会放大二者的相对响应。这解释了预解算子的滤波效应，但并不声称具有标签级恢复保证。
+
+\subsection{正的路支撑扩散贡献}
+
+预解算子可通过多跳锚支撑路径赋予正的结构贡献。下述结果给出固定 $\boldsymbol{S}$ 扩散映射的正性性质。
+
+\begin{proposition}[路支撑的正扩散贡献]\label{prop:c43}假设 $\boldsymbol{A}$ 与 $\boldsymbol{S}$ 逐元素非负且 $\|\boldsymbol{A}\|_2\leq1$。若存在样本 $p,q$、路径长度 $\ell\geq1$ 与常数 $\eta_i,\eta_j,s_{\min}>0$，使得
+\begin{equation}
+\label{eq:c17}
+\begin{adjustbox}{max width=0.92\columnwidth}$\displaystyle (\boldsymbol{A}^{\ell})_{ip}\geq\eta_i,\qquad (\boldsymbol{A}^{\ell})_{jq}\geq\eta_j,\qquad S_{pq}\geq s_{\min},$\end{adjustbox}
+\tag{17}
+\end{equation}
+则预解解满足
+\begin{equation}
+\label{eq:c18}
+\begin{adjustbox}{max width=0.92\columnwidth}$\displaystyle C_{ij}\geq(1-\alpha)\alpha^{\ell}\eta_i\eta_j s_{\min}>0.$\end{adjustbox}
+\tag{18}
+\end{equation}
+证明基于 $R_\alpha$ 的 Neumann 级数展开，见附录 B.2。该结果应理解为扩散算子的正路径贡献性质：锚支撑路径可以贡献正的结构质量，而无需为缺失视图指派人造特征值。它并非显式插补或恢复保证。
+\end{proposition}
+
+\subsection{条件性局部精化解释}
+
+下面给出一个依赖假设的局部精化结果。该结果旨在说明谱选择性如何改善邻近的聚类子空间，而非交替算法的全局收敛定理。
+
+\begin{proposition}[条件性局部子空间精化]\label{prop:c44}令 $\mathcal{V}^{(t)}$ 为由 $\boldsymbol{Y}^{(t)}$ 诱导的子空间，$\mathcal{V}^{*}$ 表示共识子空间。定义 $d(\mathcal{V},\mathcal{V}^{*})=\|\sin\Theta(\mathcal{V},\mathcal{V}^{*})\|_F$。假设当前划分位于 $\mathcal{V}^{*}$ 的局部吸引域内、滤波后的核具有非消失的特征隙，且连续预解更新满足如下形式的局部子空间收缩
+\begin{equation}
+\label{eq:c19}
+\begin{adjustbox}{max width=0.92\columnwidth}$\displaystyle d_{\mathrm{cont}}^{(t+1)}\leq C_{\mathrm{loc}}\,\nu(\alpha)\,d(\mathcal{V}^{(t)},\mathcal{V}^{*}),$\end{adjustbox}
+\tag{19}
+\end{equation}
+其中 $C_{\mathrm{loc}}>0$ 为局部扰动常数，且
+\begin{equation}
+\label{eq:c20}
+\begin{adjustbox}{max width=0.92\columnwidth}$\displaystyle \nu(\alpha)=\frac{1-\alpha\lambda_{\mathrm{sig}}^2}{1-\alpha\lambda_{\mathrm{var}}^2}\in(0,1).$\end{adjustbox}
+\tag{20}
+\end{equation}
+若随后的 $K$-means 离散化引入有界子空间误差 $\xi_{\mathrm{disc}}$，则
+\begin{equation}
+\label{eq:c21}
+\begin{adjustbox}{max width=0.92\columnwidth}$\displaystyle d(\mathcal{V}^{(t+1)},\mathcal{V}^{*})\leq C_{\mathrm{loc}}\,\nu(\alpha)\,d(\mathcal{V}^{(t)},\mathcal{V}^{*})+\xi_{\mathrm{disc}}.$\end{adjustbox}
+\tag{21}
+\end{equation}
+特别地，当 $C_{\mathrm{loc}}\nu(\alpha)<1$ 时，该递推在离散化误差范围内局部收缩。
+\end{proposition}
+
+证明见附录 B.3。命题~\ref{prop:c44} 明确了收缩式解释所需的假设：局部吸引域、滤波后的特征隙以及有界的离散化误差。因子 $\nu(\alpha)<1$ 由 $\lambda_{\mathrm{sig}}>\lambda_{\mathrm{var}}$ 得到，而附加常数 $C_{\mathrm{loc}}$ 刻画了局部扰动几何，从而使该陈述不能被误解为 Davis--Kahan 定理的无条件推论。
+
+\subsection{优化稳定性}
+
+令 $\boldsymbol{L}\triangleq\boldsymbol{I}-\alpha(\boldsymbol{A}\otimes\boldsymbol{A})$ 为预解系统对应的线性算子，其条件数决定了隐式相似度更新的数值稳定性。
+
+\begin{proposition}[稳定性—选择性权衡]\label{prop:c45}令 $\lambda_1=\|\boldsymbol{A}\|_2\leq1$。对 $\boldsymbol{L}=\boldsymbol{I}-\alpha(\boldsymbol{A}\otimes\boldsymbol{A})$，
+\begin{equation}
+\label{eq:c22}
+\begin{adjustbox}{max width=0.92\columnwidth}$\displaystyle \kappa_2(\boldsymbol{L})\leq\frac{1}{1-\alpha\lambda_1^2}\leq\frac{1}{1-\alpha}.$\end{adjustbox}
+\tag{22}
+\end{equation}
+若 $\boldsymbol{A}$ 存在零特征值，则第一个不等式取等号；当 $\lambda_1\approx1$ 时，上界量级为 $O((1-\alpha)^{-1})$。
+\end{proposition}
+
+证明由 $\boldsymbol{A}\otimes\boldsymbol{A}$ 的谱得到，见附录 B.4。结合命题~\ref{prop:c42}，该结果刻画了一种权衡：增大 $\alpha$ 可改善谱选择性，但可能恶化隐式线性系统的条件数。
+
+\subsection{对锚漂移的鲁棒性}
+
+实际中锚点由数据估计得到，可能偏离理想地标点。我们分析固定 $\boldsymbol{S}$ 的预解映射关于锚嵌入 $\boldsymbol{Q}$ 扰动的一阶稳定性。
+
+\begin{proposition}[对锚扰动的一阶稳定性]\label{prop:c46}假设 $\|\boldsymbol{A}\|_2\leq1$、$\|\hat{\boldsymbol{A}}\|_2\leq1$ 且 $\|\hat{\boldsymbol{Q}}-\boldsymbol{Q}\|_2\leq\epsilon$。令 $\boldsymbol{C}^{*}$ 与 $\hat{\boldsymbol{C}}$ 分别为由 $\boldsymbol{Q}$ 与 $\hat{\boldsymbol{Q}}$ 诱导的固定 $\boldsymbol{S}$ 预解解，则当 $\epsilon$ 充分小时，一阶意义下
+\begin{equation}
+\label{eq:c23}
+\begin{adjustbox}{max width=0.92\columnwidth}$\displaystyle \|\hat{\boldsymbol{C}}-\boldsymbol{C}^{*}\|_F\leq\frac{4\alpha\|\boldsymbol{Q}\|_2^3}{1-\alpha}\,\epsilon\,\|\boldsymbol{S}\|_F+O(\epsilon^2).$\end{adjustbox}
+\tag{23}
+\end{equation}
+特别地，若 $\|\boldsymbol{Q}\|_2\leq1$，则主导项由 $4\alpha\epsilon\|\boldsymbol{S}\|_F/(1-\alpha)$ 界定。
+\end{proposition}
+
+证明追踪了 $\boldsymbol{Q}$ 的扰动如何影响 $\boldsymbol{A}=\boldsymbol{Q}\boldsymbol{Q}^{\top}$ 及预解系统，见附录 B.5。命题~\ref{prop:c46} 给出了固定 $\boldsymbol{S}$ 相似度更新的局部一阶稳定性结论，但不涵盖随后离散 $K$-means 分配步骤所引入的不连续性。
+
+\section{实验}
+\label{sec:experiment}
+
+\subsection{实验设置}
+
+数据集（附录 C.1）与对比方法（附录 C.2）的详细描述见附录。我们报告聚类准确率（ACC）\cite{kuhn1955}、归一化互信息（NMI）\cite{strehl2002}与调整 Rand 指数（ARI）\cite{hubert1985}。
+
+\textbf{不完整设定。} 对每个数据集，我们按 IMVC-CBG\cite{wang2022b}的方式，通过随机移除视图生成缺失率 $\rho=(n-n_p)/n\in\{0.1,0.3,0.5,0.7,0.9\}$ 的不完整版本，其中 $n$ 为样本总数，$n_p$ 为成对（即全部视图均被观测）样本数。对每个数据集与每个缺失率，我们生成 10 次独立的不完整划分，所有方法在相同的预定义划分上运行，并报告 10 次运行的平均性能。
+
+\textbf{完整设定。} 我们也在全观测数据（$\rho=0$）上评估所有方法，其中簇数 $c$ 设为真实类别数。
+
+\textbf{参数选择协议。} 为公平比较，包括 CARD 与各基线在内的所有方法均在同一“搜索—报告”协议下评估。对每个基线，我们在官方实现可用时使用官方实现，并在原论文或代码发布所推荐的范围内搜索其参数。对 CARD，我们搜索 $\alpha\in\{0.1,0.3,0.5,0.7,0.9\}$、锚邻域规模 $\delta\in\{5,10\}$ 以及每视图锚数 $m_v\in\{5c,10c,20c,50c,100c\}$。对每种方法与每个评价指标，我们按其对应搜索网格报告最优值，这符合无监督聚类基准中的常见做法。CARD 与所有基线采用完全相同的搜索—报告协议。此处 $m_v$ 按视图指定；例如当 $m_v=5c$ 且数据集有 $V=3$ 个视图时，融合超图包含 $M=15c$ 个锚点。实现中有效锚数为 $m_v^{\mathrm{eff}}=\min(m_v,n_v)$，其中 $n_v$ 为当前划分下视图 $v$ 的观测样本数。
+
+\subsection{不完整设定下的结果}
+
+我们在不同缺失率的不完整设定下评估 CARD。为突出严重缺失视图场景下的鲁棒性与可扩展性，正文报告覆盖小、中、大规模的数据集，更多中小规模数据集的结果见附录表~\ref{tab:incomplete-extra}。表~\ref{tab:incomplete} 汇总了这些数据集上的结果。
+
+总体而言，CARD 在不同缺失率下于大多数“数据集—指标”设定中取得最优或具有竞争力的结果。这一整体优势在中小规模数据集（UCIDigits 与 Scene-15）以及大规模数据集（CCV、SUNRGBD 与 NUSWIDEOBJ）上均有体现，说明其在所测试的严重缺失设定下具有鲁棒性。
+
+就可扩展性而言，CARD 表现出明显的实用优势。在 NUSWIDEOBJ 上，若干对比方法因内存不足而失败，而 CARD 成功完成了所有缺失率设定，并在可运行基线中于大多数报告设定里取得最优或具有竞争力的结果。这些结果表明，CARD 在所评估的大规模不完整设定中兼具实用鲁棒性与可扩展性。
+
+\begin{figure*}[t]
+	\centering
+	\includegraphics[width=\textwidth]{fig1}
+	\caption{CARD 在 NUSWIDEOBJ 上不同缺失率 $\rho\in\{0.1,0.5,0.9\}$ 下的参数敏感性，以搜索的超参数网格上的 ACC 度量。}
+	\label{fig:sensitivity}
+\end{figure*}
+
+\begin{figure*}[t]
+	\centering
+	\includegraphics[width=\textwidth]{fig2}
+	\caption{SUNRGBD 数据集上的单次运行时间（秒）对比，不含超参数搜索。CARD 表现出有竞争力的效率。SSA-MVC 因在实验环境中触发内存不足错误而未报告。}
+	\label{fig:runtime}
+\end{figure*}
+
+\begin{table*}[p]
+	\centering
+	\caption{小、中、大规模数据集在不完整设定（缺失率 $\rho=0.1$--$0.9$）下的聚类性能。数据集按样本数排序；“--”表示该方法在相同计算预算下因内存或时间限制无法运行。}
+	\label{tab:incomplete}
+	\scriptsize
+	\renewcommand{\arraystretch}{1.35}
+	\setlength{\tabcolsep}{2.2pt}
+	\resizebox*{\textwidth}{0.92\textheight}{%
+		\begin{tabular}{llccccccccccccccc}
+			\toprule
+			\multirow{2}{*}{数据集} & \multirow{2}{*}{方法} & \multicolumn{5}{c}{ACC} & \multicolumn{5}{c}{NMI} & \multicolumn{5}{c}{ARI}\\
+			\cmidrule(lr){3-7}\cmidrule(lr){8-12}\cmidrule(lr){13-17}
+			& & 0.1 & 0.3 & 0.5 & 0.7 & 0.9 & 0.1 & 0.3 & 0.5 & 0.7 & 0.9 & 0.1 & 0.3 & 0.5 & 0.7 & 0.9\\
+			\midrule
+						\multirow{11}{*}{UCIDigits} & PIC~[IJCAI 2019] & 0.8625 & 0.8440 & 0.8660 & 0.8675 & 0.8570 & 0.8555 & 0.8319 & 0.8563 & 0.8603 & 0.8495 & 0.8080 & 0.7717 & 0.8125 & 0.8141 & 0.8133 \\
+			 & LFIMVC~[TPAMI 2019] & 0.8805 & 0.8535 & 0.8310 & 0.7885 & 0.8200 & 0.7876 & 0.7518 & 0.7280 & 0.6769 & 0.6827 & 0.7589 & 0.7180 & 0.6820 & 0.6252 & 0.6537 \\
+			 & EEIMVC~[TPAMI 2021] & 0.9430 & 0.9330 & 0.8995 & 0.9020 & 0.8675 & 0.8810 & 0.8628 & 0.8007 & 0.8028 & 0.7517 & 0.8788 & 0.8578 & 0.7921 & 0.7949 & 0.7329 \\
+			 & IMVC-CBG~[CVPR 2022] & 0.8885 & 0.9190 & 0.8905 & 0.8855 & 0.8855 & 0.8070 & 0.8400 & 0.7919 & 0.7872 & 0.7848 & 0.7733 & 0.8309 & 0.7740 & 0.7675 & 0.7635 \\
+			 & SIMVC-SA~[MM 2023] & 0.8780 & 0.8890 & 0.8130 & 0.8200 & 0.8315 & 0.7689 & 0.7936 & 0.6905 & 0.6828 & 0.6982 & 0.7510 & 0.7736 & 0.6438 & 0.6472 & 0.6687 \\
+			 & FCMVC-IVA~[TIP 2024] & 0.7515 & 0.6735 & 0.6230 & 0.4960 & 0.3610 & 0.6254 & 0.5238 & 0.4521 & 0.3530 & 0.2800 & 0.5610 & 0.4452 & 0.3601 & 0.2389 & 0.1559 \\
+			 & FIMVC-VIA~[TNNLS 2024] & 0.9325 & 0.9230 & 0.9115 & 0.8925 & 0.8985 & 0.8591 & 0.8455 & 0.8219 & 0.7899 & 0.8025 & 0.8572 & 0.8392 & 0.8147 & 0.7789 & 0.7904 \\
+			 & FSIMVC-OF~[MM 2024] & 0.9530 & 0.9450 & 0.9330 & 0.9305 & 0.9165 & 0.8999 & 0.8944 & 0.8666 & 0.8573 & 0.8396 & 0.8990 & 0.8875 & 0.8603 & 0.8531 & 0.8287 \\
+			 & PSIMVC-PG~[TNNLS 2024] & 0.8335 & 0.8950 & 0.8445 & 0.8435 & 0.7760 & 0.7810 & 0.8056 & 0.7466 & 0.7406 & 0.6779 & 0.7199 & 0.7849 & 0.7100 & 0.6981 & 0.6184 \\
+			 & CAL~[IJCAI 2025] & 0.8615 & 0.7805 & 0.6825 & 0.5965 & 0.5975 & 0.8850 & 0.7883 & 0.6572 & 0.5698 & 0.5622 & 0.8309 & 0.6664 & 0.3983 & 0.2590 & 0.3154 \\
+			 & \textbf{CARD（本文）} & 0.9580 & 0.9615 & 0.9375 & 0.9410 & 0.9280 & 0.9075 & 0.9144 & 0.8730 & 0.8721 & 0.8547 & 0.9101 & 0.9168 & 0.8837 & 0.8752 & 0.8488 \\
+			\multirow{11}{*}{Scene-15} & PIC~[IJCAI 2019] & 0.4513 & 0.3944 & 0.4475 & 0.4219 & 0.3913 & 0.4331 & 0.3980 & 0.4021 & 0.3760 & 0.3586 & 0.2796 & 0.2352 & 0.2649 & 0.2387 & 0.2183 \\
+			 & LFIMVC~[TPAMI 2019] & 0.3035 & 0.3052 & 0.2843 & 0.2631 & 0.2499 & 0.2419 & 0.2036 & 0.1851 & 0.1840 & 0.1644 & 0.1355 & 0.1144 & 0.0998 & 0.0979 & 0.0845 \\
+			 & EEIMVC~[TPAMI 2021] & 0.4609 & 0.4388 & 0.3924 & 0.3648 & 0.4116 & 0.4250 & 0.3944 & 0.3488 & 0.3395 & 0.3340 & 0.2857 & 0.2681 & 0.2198 & 0.1997 & 0.2114 \\
+			 & IMVC-CBG~[CVPR 2022] & 0.3902 & 0.3833 & 0.3594 & 0.3494 & 0.3021 & 0.3532 & 0.3370 & 0.3012 & 0.2738 & 0.2520 & 0.2066 & 0.2167 & 0.1775 & 0.1802 & 0.1398 \\
+			 & SIMVC-SA~[MM 2023] & 0.3712 & 0.3365 & 0.3070 & 0.3068 & 0.2638 & 0.3199 & 0.2857 & 0.2571 & 0.2387 & 0.2207 & 0.1896 & 0.1627 & 0.1416 & 0.1236 & 0.1087 \\
+			 & FCMVC-IVA~[TIP 2024] & 0.2368 & 0.2488 & 0.2187 & 0.2201 & 0.2252 & 0.1683 & 0.1703 & 0.1521 & 0.1555 & 0.1357 & 0.0796 & 0.0835 & 0.0666 & 0.0727 & 0.0629 \\
+			 & FIMVC-VIA~[TNNLS 2024] & 0.4252 & 0.4109 & 0.3935 & 0.3338 & 0.3262 & 0.3904 & 0.3610 & 0.3369 & 0.2900 & 0.2698 & 0.2508 & 0.2292 & 0.2070 & 0.1618 & 0.1499 \\
+			 & FSIMVC-OF~[MM 2024] & 0.4319 & 0.4241 & 0.4036 & 0.3973 & 0.3788 & 0.4100 & 0.3856 & 0.3783 & 0.3507 & 0.3145 & 0.2518 & 0.2349 & 0.2328 & 0.2149 & 0.1854 \\
+			 & PSIMVC-PG~[TNNLS 2024] & 0.3663 & 0.3527 & 0.3429 & 0.2678 & 0.2812 & 0.3338 & 0.2967 & 0.2909 & 0.2398 & 0.2326 & 0.1921 & 0.1714 & 0.1680 & 0.1243 & 0.1249 \\
+			 & CAL~[IJCAI 2025] & 0.1400 & 0.0912 & 0.0923 & 0.0914 & 0.0916 & 0.0762 & 0.0031 & 0.0036 & 0.0029 & 0.0030 & 0.0171 & 0.0002 & 0.0001 & 0.0001 & 0.0001 \\
+			 & \textbf{CARD（本文）} & 0.4725 & 0.4936 & 0.4762 & 0.4395 & 0.4528 & 0.4551 & 0.4590 & 0.4424 & 0.4063 & 0.3872 & 0.3065 & 0.3100 & 0.3033 & 0.2615 & 0.2656 \\
+			\multirow{11}{*}{CCV} & PIC~[IJCAI 2019] & 0.1581 & 0.2450 & 0.2513 & 0.2174 & 0.1840 & 0.1215 & 0.2100 & 0.1850 & 0.1668 & 0.1329 & 0.0423 & 0.0997 & 0.0889 & 0.0811 & 0.0546 \\
+			 & LFIMVC~[TPAMI 2019] & 0.2035 & 0.2018 & 0.2064 & 0.1792 & 0.1789 & 0.1542 & 0.1336 & 0.1331 & 0.1159 & 0.1102 & 0.0643 & 0.0555 & 0.0564 & 0.0475 & 0.0435 \\
+			 & EEIMVC~[TPAMI 2021] & 0.2469 & 0.2382 & 0.2204 & 0.2142 & 0.1818 & 0.1899 & 0.1786 & 0.1594 & 0.1515 & 0.1285 & 0.0887 & 0.0821 & 0.0711 & 0.0662 & 0.0519 \\
+			 & IMVC-CBG~[CVPR 2022] & 0.2169 & 0.2271 & 0.2107 & 0.1798 & 0.1682 & 0.1758 & 0.1706 & 0.1532 & 0.1324 & 0.1152 & 0.0706 & 0.0692 & 0.0553 & 0.0511 & 0.0421 \\
+			 & SIMVC-SA~[MM 2023] & 0.2410 & 0.2442 & 0.2197 & 0.1950 & 0.1884 & 0.1811 & 0.1721 & 0.1504 & 0.1378 & 0.1297 & 0.0826 & 0.0809 & 0.0656 & 0.0582 & 0.0534 \\
+			 & FCMVC-IVA~[TIP 2024] & 0.1627 & 0.1568 & 0.1671 & 0.1580 & 0.1652 & 0.1153 & 0.1106 & 0.1117 & 0.1047 & 0.1064 & 0.0385 & 0.0333 & 0.0266 & 0.0237 & 0.0209 \\
+			 & FIMVC-VIA~[TNNLS 2024] & 0.2531 & 0.2417 & 0.2311 & 0.2123 & 0.1897 & 0.1886 & 0.1732 & 0.1633 & 0.1513 & 0.1385 & 0.0870 & 0.0804 & 0.0727 & 0.0647 & 0.0552 \\
+			 & FSIMVC-OF~[MM 2024] & 0.2203 & 0.2175 & 0.2100 & 0.1853 & 0.1732 & 0.1637 & 0.1535 & 0.1389 & 0.1285 & 0.1202 & 0.0684 & 0.0647 & 0.0566 & 0.0507 & 0.0440 \\
+			 & PSIMVC-PG~[TNNLS 2024] & 0.2027 & 0.1940 & 0.1882 & 0.1662 & 0.1587 & 0.1591 & 0.1455 & 0.1386 & 0.1193 & 0.1058 & 0.0637 & 0.0583 & 0.0566 & 0.0455 & 0.0400 \\
+			 & CAL~[IJCAI 2025] & 0.2263 & 0.1565 & 0.1398 & 0.1711 & 0.1639 & 0.1484 & 0.0901 & 0.0704 & 0.1065 & 0.0888 & 0.0901 & 0.0455 & 0.0233 & 0.0509 & 0.0463 \\
+			 & \textbf{CARD（本文）} & 0.2752 & 0.2688 & 0.2575 & 0.2345 & 0.2080 & 0.2097 & 0.1965 & 0.1884 & 0.1738 & 0.1572 & 0.1045 & 0.1003 & 0.0907 & 0.0851 & 0.0652 \\
+			\multirow{11}{*}{SUNRGBD} & PIC~[IJCAI 2019] & 0.1653 & 0.1777 & 0.1863 & 0.1524 & 0.1496 & 0.2182 & 0.2356 & 0.2078 & 0.1946 & 0.1787 & 0.0802 & 0.0895 & 0.0881 & 0.0661 & 0.0626 \\
+			 & LFIMVC~[TPAMI 2019] & 0.1796 & 0.1785 & 0.1593 & 0.1429 & 0.1269 & 0.2065 & 0.2045 & 0.1770 & 0.1543 & 0.1325 & 0.0820 & 0.0753 & 0.0666 & 0.0511 & 0.0398 \\
+			 & EEIMVC~[TPAMI 2021] & 0.1916 & 0.1792 & 0.1742 & 0.1532 & 0.1434 & 0.2168 & 0.2073 & 0.1862 & 0.1678 & 0.1578 & 0.0926 & 0.0819 & 0.0734 & 0.0578 & 0.0511 \\
+			 & IMVC-CBG~[CVPR 2022] & 0.2082 & 0.1901 & 0.1953 & 0.1819 & 0.1870 & 0.1600 & 0.1611 & 0.1635 & 0.0788 & 0.0921 & 0.0767 & 0.0833 & 0.0777 & 0.0392 & 0.0374 \\
+			 & SIMVC-SA~[MM 2023] & 0.1867 & 0.1752 & 0.1680 & 0.1501 & 0.1432 & 0.2237 & 0.2027 & 0.1897 & 0.1678 & 0.1561 & 0.0888 & 0.0799 & 0.0705 & 0.0579 & 0.0525 \\
+			 & FCMVC-IVA~[TIP 2024] & 0.1148 & 0.1115 & 0.1041 & 0.1010 & 0.0903 & 0.1366 & 0.1248 & 0.1089 & 0.1010 & 0.0950 & 0.0408 & 0.0372 & 0.0298 & 0.0283 & 0.0232 \\
+			 & FIMVC-VIA~[TNNLS 2024] & 0.1936 & 0.1852 & 0.1712 & 0.1625 & 0.1448 & 0.2254 & 0.2136 & 0.1940 & 0.1675 & 0.1567 & 0.0975 & 0.0876 & 0.0748 & 0.0609 & 0.0511 \\
+			 & FSIMVC-OF~[MM 2024] & 0.1874 & 0.1865 & 0.1728 & 0.1617 & 0.1539 & 0.1924 & 0.1838 & 0.1750 & 0.1639 & 0.1623 & 0.0813 & 0.0819 & 0.0666 & 0.0551 & 0.0444 \\
+			 & PSIMVC-PG~[TNNLS 2024] & 0.1526 & 0.1566 & 0.1425 & 0.1310 & 0.1340 & 0.1865 & 0.1797 & 0.1610 & 0.1498 & 0.1349 & 0.0614 & 0.0637 & 0.0528 & 0.0475 & 0.0410 \\
+			 & CAL~[IJCAI 2025] & 0.2003 & 0.1684 & 0.1489 & 0.1416 & 0.1393 & 0.1604 & 0.1132 & 0.0709 & 0.0431 & 0.0443 & 0.0428 & 0.0310 & 0.0146 & 0.0092 & 0.0138 \\
+			 & \textbf{CARD（本文）} & 0.2171 & 0.1945 & 0.1962 & 0.1870 & 0.1624 & 0.2348 & 0.2117 & 0.2157 & 0.2002 & 0.1838 & 0.1118 & 0.0924 & 0.0938 & 0.0832 & 0.0683 \\
+			\multirow{11}{*}{NUSWIDEOBJ} & PIC~[IJCAI 2019] & -- & -- & -- & -- & -- & -- & -- & -- & -- & -- & -- & -- & -- & -- & -- \\
+			 & LFIMVC~[TPAMI 2019] & 0.1299 & 0.1194 & 0.1221 & 0.1130 & 0.1064 & 0.1005 & 0.0896 & 0.0854 & 0.0810 & 0.0724 & 0.0370 & 0.0299 & 0.0311 & 0.0278 & 0.0230 \\
+			 & EEIMVC~[TPAMI 2021] & 0.1427 & 0.1346 & 0.1369 & 0.1334 & 0.1264 & 0.1136 & 0.1161 & 0.1110 & 0.0979 & 0.0926 & 0.0488 & 0.0458 & 0.0466 & 0.0402 & 0.0369 \\
+			 & IMVC-CBG~[CVPR 2022] & 0.1498 & 0.1554 & 0.1585 & 0.1451 & 0.1427 & 0.1048 & 0.0894 & 0.0660 & 0.0653 & 0.0594 & 0.0299 & 0.0265 & 0.0207 & 0.0223 & 0.0255 \\
+			 & SIMVC-SA~[MM 2023] & 0.1213 & 0.1212 & 0.1190 & 0.1112 & 0.1101 & 0.0953 & 0.0901 & 0.0859 & 0.0794 & 0.0785 & 0.0333 & 0.0335 & 0.0307 & 0.0264 & 0.0265 \\
+			 & FCMVC-IVA~[TIP 2024] & -- & -- & -- & -- & -- & -- & -- & -- & -- & -- & -- & -- & -- & -- & -- \\
+			 & FIMVC-VIA~[TNNLS 2024] & 0.1389 & 0.1335 & 0.1350 & 0.1253 & 0.1203 & 0.1121 & 0.1020 & 0.1012 & 0.0902 & 0.0871 & 0.0430 & 0.0391 & 0.0391 & 0.0345 & 0.0334 \\
+			 & FSIMVC-OF~[MM 2024] & 0.1394 & 0.1357 & 0.1420 & 0.1314 & 0.1242 & 0.1137 & 0.1124 & 0.1091 & 0.1029 & 0.0973 & 0.0481 & 0.0406 & 0.0417 & 0.0394 & 0.0353 \\
+			 & PSIMVC-PG~[TNNLS 2024] & 0.1102 & 0.1133 & 0.1208 & 0.1124 & 0.1162 & 0.0964 & 0.0941 & 0.0919 & 0.0882 & 0.0838 & 0.0294 & 0.0316 & 0.0317 & 0.0280 & 0.0285 \\
+			 & CAL~[IJCAI 2025] & -- & -- & -- & -- & -- & -- & -- & -- & -- & -- & -- & -- & -- & -- & -- \\
+			 & \textbf{CARD（本文）} & 0.1557 & 0.1604 & 0.1480 & 0.1490 & 0.1451 & 0.1520 & 0.1506 & 0.1379 & 0.1313 & 0.1253 & 0.0614 & 0.0682 & 0.0569 & 0.0536 & 0.0533 \\
+			\bottomrule
+		\end{tabular}}
+\end{table*}
+
+\subsection{完整设定下的结果}
+
+我们进一步在完整设定（$\rho=0$）下评估 CARD，以验证全部视图均可观测时的有效性。如表~\ref{tab:complete} 所示，CARD 在大多数数据集与指标上取得最优或具有竞争力的性能，说明所提方法在所有视图完整观测时依然有效。
+
+\subsection{运行时间分析}
+
+\begin{table}[htbp]
+	\centering
+	\caption{完整数据（$\rho=0$）下高阶预解扩散与聚类反馈的消融实验。}
+	\label{tab:ablation}
+	\footnotesize
+	\setlength{\tabcolsep}{4pt}
+	\begin{tabular}{llccc}
+		\toprule
+		数据集 & 度量 & 平均锚核 & +预解扩散 & CARD\\
+		\midrule
+				\multirow{3}{*}{UCIDigits} & ACC & 0.8425 & 0.9330 & 0.9670 \\
+		 & NMI & 0.8705 & 0.8994 & 0.9028 \\
+		 & ARI & 0.7887 & 0.8601 & 0.9201 \\
+		\midrule
+		\multirow{3}{*}{Scene-15} & ACC & 0.4384 & 0.4629 & 0.4908 \\
+		 & NMI & 0.4321 & 0.4420 & 0.4646 \\
+		 & ARI & 0.2496 & 0.2782 & 0.3276 \\
+		\midrule
+		\multirow{3}{*}{CCV} & ACC & 0.1733 & 0.1890 & 0.2984 \\
+		 & NMI & 0.1344 & 0.1560 & 0.2173 \\
+		 & ARI & 0.0402 & 0.0458 & 0.1117 \\
+		\midrule
+		\multirow{3}{*}{SUNRGBD} & ACC & 0.2236 & 0.2394 & 0.2348 \\
+		 & NMI & 0.2171 & 0.2094 & 0.2451 \\
+		 & ARI & 0.0812 & 0.0753 & 0.1131 \\
+		\midrule
+		\multirow{3}{*}{NUSWIDE} & ACC & 0.1727 & 0.1723 & 0.1759 \\
+		 & NMI & 0.1359 & 0.1360 & 0.1504 \\
+		 & ARI & 0.0609 & 0.0606 & 0.0709 \\
+		\bottomrule
+	\end{tabular}
+\end{table}
+
+在计算上，CARD 在固定锚预算下随样本数线性扩展。图~\ref{fig:runtime} 的运行时间评估证实了这一点：CARD 能高效扩展到大规模数据集，显著快于稠密图方法，并且与基于锚的方法相比仍具竞争力。单次运行的计时协议详见附录 C.5。
+
+\subsection{参数敏感性分析}
+
+图~\ref{fig:sensitivity} 展示了 NUSWIDEOBJ 上的 ACC 曲面，其在 $\rho\in\{0.1,0.5,0.9\}$ 下都相对平坦，说明 CARD 在实际锚预算范围内对超参数变化并不过于敏感。
+
+性能曲面在较宽的参数选择范围内保持相对平坦，即使在极端缺失（$\rho=0.9$）下也是如此，说明 CARD 在所测试的实用超参数设定下较为稳定；变化主要出现在锚预算非常小、锚覆盖变得稀疏的情形。更多数据集上的参数敏感性结果见附录 C.6。
+
+\subsection{收敛性研究}
+
+我们追踪式~\eqref{eq:c2} 中目标函数随外层迭代的变化。在所有测试的缺失率下（包括 $\rho=0.9$ 的极端设定），目标函数在最初几轮外层迭代中快速下降，随后趋于稳定。这一经验行为支持了稳定的自一致性精化过程。全部基准数据集与缺失率上的完整收敛曲线见附录 C.7，其中在不同数据规模与不完整程度下均可观察到一致而稳健的收敛行为。
+
+\subsection{消融实验}
+
+我们在完整数据（$\rho=0$）上开展消融实验，以在干净且可解释的设定下分离 CARD 中两个关键优化组件的贡献：高阶预解扩散与 $\boldsymbol{C}\leftrightarrow\boldsymbol{Y}$ 反馈机制。我们从不含高阶扩散的平均锚核变体出发，首先在保持锚核目标固定的情况下加入预解扩散，随后启用 CARD 所用的完整 $\boldsymbol{C}\leftrightarrow\boldsymbol{Y}$ 反馈。这些变体的详细表述见附录 C.8。
+
+结果汇总于表~\ref{tab:ablation}。预解扩散变体在大多数数据集与指标上优于平均锚核变体，说明超越简单核平均的高阶结构传播带来了收益；完整的 CARD 模型进一步把基于扩散的亲和度学习与聚类反馈耦合起来，取得最强的整体性能，验证了联合设计的有效性。
+
+\section{结论}
+\label{sec:conclusion}
+
+本文提出了 CARD，它从谱滤波而非数据插补的视角重新审视不完整多视图聚类。通过在观测到的关系证据上操作，CARD 把缺失视图视为可用扩散路径的缺失，而不指派人为相似度或进行显式补全。我们引入了统一的锚诱导超图与高阶预解扩散算子，后者作为有理谱滤波器，在部分观测下相对于视图特定变化强化共识结构。隐式求解器把高阶扩散建模与可扩展优化连接起来，将每个固定核更新约化为一步欧氏 $K$-means，同时避免稠密 $N\times N$ 矩阵。理论分析阐明了预解更新的谱选择性与稳定性，实验则表明 CARD 在所测试的严重不完整设定下依然有效，并在固定锚预算下保持关于 $N$ 的线性扩展。这些结果表明，在观测到的关系结构上进行有原理支撑的算子设计，为不完整多视图学习提供了一种优于基于插补策略的有效途径。
+
+\section*{致谢}
+本工作得到国家自然科学基金（62376146、U2541227）以及山西省中央引导地方科技发展专项资金项目（YDZJSX20231D003）的资助。
+
+\section*{影响声明}
+本文旨在推进机器学习领域的研究，特别是不确定性下的鲁棒数据分析。所提方法 CARD 为处理不完整数据提供了一种资源高效的方案，且不依赖计算密集的生成模型。在传感器网络不可靠、数据共享受隐私约束或数据质量无法保证的低资源计算环境等场景中，该方法具有潜在的积极影响。除聚类方法普遍可能涉及的群体发现结果被误用等问题外，我们未预见特定的负面社会后果。
+
+\markboth{参考文献}{参考文献}
+\begin{thebibliography}{99}
+\footnotesize
+\setlength{\itemsep}{0pt}
+\bibitem{bai2019} Bai, S., Bai, X., Tian, Q., and Latecki, L. J. Regularized diffusion process on bidirectional context for object retrieval. \emph{IEEE TPAMI}, 41(5):1213--1226, 2019.
+\bibitem{chen2025} Chen, Y., Wang, H., Peng, J., and Wang, Y. Anchor learning with potential cluster constraints for multi-view clustering. In \emph{AAAI}, volume 39, pp. 15939--15947, 2025.
+\bibitem{chua2009} Chua, T., Liu, J., Kumar, S., et al. NUS-WIDE: A real-world web image database from National University of Singapore. In \emph{ACM CIVR}, 2009.
+\bibitem{cope2013} Cope, J., Beghin, T., Remagnino, P., and Barman, S. One-hundred plant species leaves data set, 2013.
+\bibitem{dai2025} Dai, et al. Imputation-free and alignment-free incomplete multi-view clustering driven by consensus semantic learning. In \emph{CVPR}, 2025.
+\bibitem{dong2025} Dong, Z., Hu, D., Jin, J., Wang, S., Liu, X., and Zhu, E. Selective cross-view topology for deep incomplete multi-view clustering. \emph{IEEE TIP}, 34:4792--4805, 2025.
+\bibitem{du2024} Du, L., Shi, Y., Chen, Y., Zhou, P., and Qian, Y. Fast and scalable incomplete multi-view clustering with duality optimal graph filtering. In \emph{ACM MM}, pp. 8893--8902, 2024.
+\bibitem{duin1998} Duin, R. Multiple Features. \emph{UCI Machine Learning Repository}, 1998.
+\bibitem{fang2024} Fang, S.-G., Huang, D., Cai, X.-S., Wang, C.-D., He, C., and Tang, Y. Efficient multi-view clustering via unified and discrete bipartite graph learning. \emph{IEEE TNNLS}, 35(8):11436--11447, 2024.
+\bibitem{georghiades2001} Georghiades, A. S., Belhumeur, P. N., and Kriegman, D. J. From few to many: Illumination cone models for face recognition under variable lighting and pose. \emph{IEEE TPAMI}, 23(6):643--660, 2001.
+\bibitem{guo2024} Guo, R., Yang, M., Lin, Y., Peng, X., and Hu, P. Robust contrastive multi-view clustering against dual noisy correspondence. In \emph{NeurIPS}, 2024.
+\bibitem{guo2025} Guo, W., Che, H., and Leung, M.-F. High-order consensus graph learning for incomplete multi-view clustering. \emph{Applied Intelligence}, 55(7), 2025.
+\bibitem{hubert1985} Hubert, L. and Arabie, P. Comparing partitions. \emph{Journal of Classification}, 2(1):193--218, 1985.
+\bibitem{jiang2025a} Jiang, B., Zhang, C., Liang, X., Zhou, P., Yang, J., Wu, X., Guan, J., Ding, W., and Sheng, W. Collaborative similarity fusion and consistency recovery for incomplete multi-view clustering. In \emph{AAAI}, 39(17):17617--17625, 2025a.
+\bibitem{jiang2011} Jiang, Y., Dai, Q., Lan, X., and Chang, S. Consumer video understanding: A benchmark database and an evaluation of human and machine performance. In \emph{ACM ICMR}, 2011.
+\bibitem{jiang2025b} Jiang, Z., Luo, T., Yang, X., and Liang, X. Adversarial graph fusion for incomplete multi-view semi-supervised learning with tensorial imputation. In \emph{NeurIPS}, 2025b.
+\bibitem{kuhn1955} Kuhn, H. W. The Hungarian method for the assignment problem. \emph{Naval Research Logistics Quarterly}, 2(1--2):83--97, 1955.
+\bibitem{lazebnik2006} Lazebnik, S., Schmid, C., and Ponce, J. Beyond bags of features: Spatial pyramid matching for recognizing natural scene categories. In \emph{CVPR}, 2006.
+\bibitem{li2024a} Li, L., Pan, Y., Liu, J., Liu, Y., Liu, X., Li, K., Tsang, I. W., and Li, K. BGAE: Auto-encoding multi-view bipartite graph clustering. \emph{IEEE TKDE}, 36(8):3682--3696, 2024a.
+\bibitem{li2024b} Li, M., Wang, S., Liu, X., and Liu, S. Parameter-free and scalable incomplete multiview clustering with prototype graph. \emph{IEEE TNNLS}, 35(1):300--310, 2024b.
+\bibitem{lin2021} Lin, Y., Gou, Y., Liu, Z., Li, B., Lv, J., and Peng, X. COMPLETER: Incomplete multi-view clustering via contrastive prediction. In \emph{CVPR}, pp. 11169--11178, 2021.
+\bibitem{lin2023} Lin, Y., Gou, Y., Liu, X., Bai, J., Lv, J., and Peng, X. Dual contrastive prediction for incomplete multi-view representation learning. \emph{IEEE TPAMI}, 45(4):4447--4461, 2023.
+\bibitem{liu2025} Liu, Q., Wang, H., Peng, J., Chen, Y., Yao, M., Fu, X., and Wang, Y. Consensus-guided incomplete multi-view clustering via cross-view affinities learning. In \emph{IJCAI}, pp. 5761--5769, 2025.
+\bibitem{liu2022} Liu, S., Wang, S., Zhang, P., Xu, K., Liu, X., Zhang, C., and Gao, F. Efficient one-pass multi-view subspace clustering with consensus anchors. In \emph{AAAI}, 36:7576--7584, 2022.
+\bibitem{liu2024a} Liu, S., Liang, K., Dong, Z., Wang, S., Yang, X., Zhou, S., Zhu, E., and Liu, X. Learn from view correlation: An anchor enhancement strategy for multi-view clustering. In \emph{CVPR}, pp. 26151--26161, 2024a.
+\bibitem{liu2024b} Liu, S., Liu, X., Wang, S., Niu, X., and Zhu, E. Fast incomplete multi-view clustering with view-independent anchors. \emph{IEEE TNNLS}, 35(6):7740--7751, 2024b.
+\bibitem{liu2024c} Liu, S., Wang, S., Liang, K., Zhang, J., Dong, Z., Liu, T., Zhu, E., He, K., and Liu, X. Alleviate anchor-shift: Explore blind spots with cross-view reconstruction for incomplete multi-view clustering. In \emph{NeurIPS}, volume 37, pp. 87509--87531, 2024c.
+\bibitem{liu2024d} Liu, S., Zhang, J., Wen, Y., Yang, X., Wang, S., Zhang, Y., Zhu, E., Tang, C., Zhao, L., and Liu, X. Sample-level cross-view similarity learning for incomplete multi-view clustering. In \emph{AAAI}, 38(12):14017--14025, 2024d.
+\bibitem{liu2019} Liu, X., Zhu, X., Li, M., Wang, L., Tang, C., Yin, J., Shen, D., Wang, H., and Gao, W. Late fusion incomplete multi-view clustering. \emph{IEEE TPAMI}, 41(10):2410--2423, 2019.
+\bibitem{liu2021} Liu, X., Li, M., Tang, C., Xia, J., Xiong, J., Liu, L., Kloft, M., and Zhu, E. Efficient and effective regularized incomplete multi-view clustering. \emph{IEEE TPAMI}, 43(8):2634--2646, 2021.
+\bibitem{nie2024} Nie, F., Xue, J., Yu, W., and Li, X. Fast clustering with anchor guidance. \emph{IEEE TPAMI}, 46(4):1898--1912, 2024.
+\bibitem{pan2023} Pan, E. and Kang, Z. High-order multi-view clustering for generic data. \emph{Information Fusion}, 100:101947, 2023.
+\bibitem{qin2025} Qin, Y., Feng, G., and Zhang, X. Fast incomplete multi-view clustering by flexible anchor learning. In \emph{ICML}, 2025.
+\bibitem{song2015} Song, S., Lichtenberg, S. P., and Xiao, J. SUN RGB-D: A RGB-D scene understanding benchmark suite. In \emph{CVPR}, 2015.
+\bibitem{strehl2002} Strehl, A. and Ghosh, J. Cluster ensembles---a knowledge reuse framework for combining multiple partitions. In \emph{AAAI}, pp. 93--99, 2002.
+\bibitem{wan2024} Wan, X., Xiao, B., Liu, X., Liu, J., Liang, W., and Zhu, E. Fast continual multi-view clustering with incomplete views. \emph{IEEE TIP}, 33:2995--3008, 2024.
+\bibitem{wang2019} Wang, H., Zong, L., Liu, B., Yang, Y., and Zhou, W. Spectral perturbation meets incomplete multi-view data. In \emph{IJCAI}, pp. 3677--3683, 2019.
+\bibitem{wang2024a} Wang, H., Yao, M., Chen, Y., Xu, Y., Liu, H., Jia, W., Fu, X., and Wang, Y. Manifold-based incomplete multi-view clustering via bi-consistency guidance. \emph{IEEE TMM}, 26:10001--10014, 2024a.
+\bibitem{wang2022a} Wang, J., Ma, Z., Nie, F., and Li, X. Fast self-supervised clustering with anchor graph. \emph{IEEE TNNLS}, 33(9):4199--4212, 2022a.
+\bibitem{wang2024b} Wang, J., Ma, Z., Nie, F., and Li, X. Efficient discrete clustering with anchor graph. \emph{IEEE TNNLS}, 35(10):15012--15020, 2024b.
+\bibitem{wang2025a} Wang, J., Li, Z., Tang, C., Liu, S., Yu, H., Tang, C., Li, M., and Liu, X. Scalable cross-view sample alignment for multi-view clustering with view structure similarity. In \emph{NeurIPS}, 2025a.
+\bibitem{wang2022b} Wang, S., Liu, X., Liu, L., Tu, W., Zhu, X., Liu, J., Zhou, S., and Zhu, E. Highly-efficient incomplete large-scale multi-view clustering with consensus bipartite graph. In \emph{CVPR}, pp. 9776--9785, 2022b.
+\bibitem{wang2022c} Wang, S., Liu, X., Zhu, X., Zhang, P., Zhang, Y., Gao, F., and Zhu, E. Fast parameter-free multi-view subspace clustering with consensus anchor guidance. \emph{IEEE TIP}, 31:556--568, 2022c.
+\bibitem{wang2025b} Wang, S., Liu, X., Liao, Q., Wen, Y., Zhu, E., and He, K. Scalable multi-view graph clustering with cross-view corresponding anchor alignment. \emph{IEEE TKDE}, 37(5):2932--2945, 2025b.
+\bibitem{wang2025c} Wang, X., Zhang, Y., and Zhou, Y. Highly efficient rotation-invariant spectral embedding for scalable incomplete multi-view clustering. In \emph{AAAI}, 2025c.
+\bibitem{wen2021} Wen, J., Zhang, Z., Zhang, Z., Fei, L., and Wang, M. Generalized incomplete multiview clustering with flexible locality structure diffusion. \emph{IEEE TCYB}, 51(1):101--114, 2021.
+\bibitem{wen2023a} Wen, J., Liu, C., Xu, G., Wu, Z., Huang, C., Fei, L., and Xu, Y. Highly confident local structure based consensus graph learning for incomplete multi-view clustering. In \emph{CVPR}, pp. 15712--15721, 2023a.
+\bibitem{wen2023b} Wen, Y., Wang, S., Liang, K., Liang, W., Wan, X., Liu, X., Liu, S., Liu, J., and Zhu, E. Scalable incomplete multi-view clustering with structure alignment. In \emph{ACM MM}, pp. 3031--3040, 2023b.
+\bibitem{xu2025} Xu, D., Zhang, C., Guo, C., Chen, C., and Li, H. Fast incomplete multi-view clustering with adaptive similarity completion and reconstruction. In \emph{AAAI}, 2025.
+\bibitem{xu2024} Xu, G., Wen, J., Liu, C., Hu, B., Liu, Y., Fei, L., and Wang, W. Deep variational incomplete multi-view clustering: Exploring shared clustering structures. In \emph{AAAI}, 2024.
+\bibitem{yao2025} Yao, M., Wang, H., Chen, Y., and Fu, X. Between/within view information completing for tensorial incomplete multi-view clustering. \emph{IEEE TMM}, 27:1538--1550, 2025.
+\bibitem{yuan2024} Yuan, H., Lai, S., Li, X., Dai, J., Sun, Y., and Ren, Z. Robust prototype completion for incomplete multi-view clustering. In \emph{ACM MM}, 2024.
+\bibitem{zhang2025} Zhang, Y., Lin, Y., Yan, W., Yao, L., Wan, X., Li, G., Zhang, C., Ke, G., and Xu, J. Incomplete multi-view clustering via diffusion contrastive generation. In \emph{AAAI}, 2025.
+\bibitem{zhang2019} Zhang, Z., Liu, L., Shen, F., Shen, H. T., and Shao, L. Binary multi-view clustering. \emph{IEEE TPAMI}, 41(7):1774--1782, 2019.
+\bibitem{zhao2026a} Zhao, X., Guo, L., Chang, X., Guo, J., Nie, F., and Zhang, Q. Efficient co-clustering via bipartite graph factorization. \emph{IEEE TKDE}, 38(3):1695--1709, 2026a.
+\bibitem{zhao2026b} Zhao, X., Xie, L., Chang, X., Nie, F., and Zhang, Q. FC2: Fast co-clustering with small-scale similarity graph and bipartite graph learning. \emph{IEEE TPAMI}, 2026b.
+\end{thebibliography}
+
+\markboth{附录}{附录}
+\section*{预备知识：全局记号与低秩结构}
+\textbf{本节目的。} 该预备部分仅用于统一附录中所用的记号与谱约定。此处定义的所有量与正文第 3 节、第 4 节保持一致，且不引入除已述假设之外的新建模假设。特别地，本节形式化了附录 A 推导与附录 B 理论分析中隐式使用的紧致谱表示。
+\begin{itemize}
+	\item \textbf{锚诱导算子。} 考虑归一化锚关联矩阵的紧致 SVD 及诱导谱分解
+	\begin{equation}
+\label{eq:c24}
+\begin{adjustbox}{max width=0.92\columnwidth}$\displaystyle \begin{aligned}
+			\boldsymbol{Q}&=\boldsymbol{U}_r\boldsymbol{\Sigma}_r\boldsymbol{V}_r^{\top},\\
+			\boldsymbol{A}&=\boldsymbol{Q}\boldsymbol{Q}^{\top}=\boldsymbol{U}_r\boldsymbol{\Sigma}_r^2\boldsymbol{U}_r^{\top}.
+		\end{aligned}$\end{adjustbox}
+\tag{24}
+\end{equation}
+	其中 $r=\mathrm{rank}(\boldsymbol{Q})=\mathrm{rank}(\boldsymbol{A})$，$\boldsymbol{U}_r\in\mathbb{R}^{N\times r}$ 包含 $\boldsymbol{A}$ 的 $r$ 个非零特征向量，$\boldsymbol{\Sigma}_r^2=\mathrm{diag}(\sigma_1^2,\dots,\sigma_r^2)$ 汇集相应的非零特征值。讨论 $\boldsymbol{A}$ 的特征值响应时，记 $\lambda_i=\sigma_i^2$。
+	\item \textbf{谱归一化。} 算子 $\boldsymbol{Q}$ 由度归一化的二部锚关联图构造，$\boldsymbol{A}=\boldsymbol{Q}\boldsymbol{Q}^{\top}$ 对称且半正定。我们使用归一化算子，或在必要时等价缩放，使得 $\|\boldsymbol{A}\|_2\leq1$。该条件同时用于紧致预解推导与理论分析。零度锚点在归一化前被移除，并假设每个样本至少有一个观测视图。
+	\item \textbf{谱分离。} 分析允许 $\boldsymbol{A}$ 的秩大于 $c$：其前 $c$ 个特征模态解释为簇级共识模态，其余 $r-c$ 个模态刻画簇内多样性与视图特定差异所引起的残差变化。为便于解释，$\boldsymbol{A}$ 的非零特征值可排序为
+	\begin{equation}
+\label{eq:c25}
+\begin{adjustbox}{max width=0.92\columnwidth}$\displaystyle 1\geq\lambda_1\geq\cdots\geq\lambda_c>\lambda_{c+1}\geq\cdots\geq\lambda_r>0.$\end{adjustbox}
+\tag{25}
+\end{equation}
+	$\lambda_c$ 与 $\lambda_{c+1}$ 之间的间隔刻画了结构分离程度。我们并不假设 $\lambda_c=1$；只有在引用谱选择性解释时，才假设共识模态与残差模态相互分离。
+\end{itemize}
+
+\section*{附录 A：第 3 节方法的证明}
+\setcounter{lemma}{0}
+\renewcommand{\thelemma}{A.\arabic{lemma}}
+\textbf{结构安排。} 附录 A 分四步建立 CARD 框架的数学基础：(i) 由锚诱导证据引出高阶关系一致性能量；(ii) 说明该能量如何导出基于扩散的正则形式；(iii) 在紧致谱空间中用预解算子刻画所得优化；(iv) 证明固定核的分配更新等价于在显式特征上执行的可扩展 $K$-means。
+
+\subsection*{A.1 高阶扩散正则的推导}
+
+\subsubsection*{A.1.1 高阶关系一致性能量}
+
+我们假设所学相似度矩阵 $\boldsymbol{C}$ 对称，即 $C_{ij}=C_{ji}$，这是图聚类表述中的标准假设。令 $B_{ia}^{(v)}$ 表示视图 $v$ 中样本 $i$ 与锚 $a$ 的亲和度，$\Pi_{iv}$ 表示视图可用性，可用性门控亲和度定义为 $\hat{B}_{ia}^{(v)}=\Pi_{iv}B_{ia}^{(v)}$。该未归一化能量仅作为设计动机；正文目标使用的是归一化关联 $\tilde{\boldsymbol{H}}$ 与诱导算子 $\boldsymbol{A}$。
+
+\textbf{设计理由。} 下述能量的构造目的是：当样本对 $(i,i')$ 与 $(j,j')$ 由共享的锚诱导关系支撑时，促使相似度条目对 $(C_{ij},C_{i'j'})$ 保持一致。该形式在不依赖特征插补的前提下，把一阶图平滑推广到高阶情形：
+\begin{equation}
+\label{eq:c26}
+\begin{adjustbox}{max width=0.92\columnwidth}$\displaystyle \mathcal{E}=\frac{1}{2}\sum_{i,j=1}^{N}\sum_{i',j'=1}^{N}\sum_{v,v'=1}^{V}\sum_{a=1}^{m_v}\sum_{b=1}^{m_{v'}}\hat{B}_{ia}^{(v)}\hat{B}_{i'a}^{(v)}\hat{B}_{jb}^{(v')}\hat{B}_{j'b}^{(v')}\big(C_{ij}-C_{i'j'}\big)^2.$\end{adjustbox}
+\tag{26}
+\end{equation}
+因子 $1/2$ 起到避免对称成对平滑展开中重复计数的常规作用。允许 $v\neq v'$ 可引入跨视图关系耦合，这在不完整多视图设定中是有益的。
+
+\subsubsection*{A.1.2 归一化与矩阵形式}
+
+令 $(v,a)$ 索引所有视图拼接后的锚集合，并定义门控关联 $\tilde{H}_{i,(v,a)}=\hat{H}_{ia}^{(v)}$。顶点度与锚度为
+\begin{equation}
+\label{eq:c27}
+\begin{adjustbox}{max width=0.92\columnwidth}$\displaystyle D_{ii}=\sum_{v,a}\tilde{H}_{i,(v,a)}W_{(v,a)(v,a)},$\end{adjustbox}
+\tag{27}
+\end{equation}
+\begin{equation}
+\label{eq:c28}
+\begin{adjustbox}{max width=0.92\columnwidth}$\displaystyle (D_e)_{(v,a)(v,a)}=\sum_{i}\tilde{H}_{i,(v,a)}.$\end{adjustbox}
+\tag{28}
+\end{equation}
+归一化二部算子为
+\begin{equation}
+\label{eq:c29}
+\begin{adjustbox}{max width=0.92\columnwidth}$\displaystyle \boldsymbol{Q}=\boldsymbol{D}^{-1/2}\tilde{\boldsymbol{H}}\boldsymbol{W}^{1/2}\boldsymbol{D}_e^{-1/2},\qquad
+	\boldsymbol{A}=\boldsymbol{Q}\boldsymbol{Q}^{\top}.$\end{adjustbox}
+\tag{29}
+\end{equation}
+在该构造下，$\boldsymbol{A}$ 是对称归一化超图扩散核。在不完整视图情形中，缺失视图只会移除相应项，而不会为未观测视图指派人为关系。
+
+\subsubsection*{A.1.3 约化为扩散正则}
+
+利用 $\boldsymbol{A}$ 诱导的归一化扩散权重，我们采用如下归一化高阶 Dirichlet 替代项：
+\begin{equation}
+\label{eq:c30}
+\begin{adjustbox}{max width=0.92\columnwidth}$\displaystyle \mathcal{E}_A(\boldsymbol{C})=\mathrm{Tr}(\boldsymbol{C}^{\top}\boldsymbol{C})-\mathrm{Tr}(\boldsymbol{C}^{\top}\boldsymbol{A}\boldsymbol{C}\boldsymbol{A}^{\top}).$\end{adjustbox}
+\tag{30}
+\end{equation}
+当扩散权重为随机矩阵时，该形式与标准成对高阶平滑展开一致；在一般归一化情形下，它给出与式~\eqref{eq:c2} 对应的度归一化版本。这一刻画表明：该优化倾向于选择在锚诱导扩散下稳定的相似度矩阵，从而引出下文的预解表述。
+
+\subsection*{A.2 预解算子的推导}
+
+\textbf{在框架中的作用。} 本小节推导式~\eqref{eq:c2} 中正则参数 $\mu$ 与预解表述中扩散参数 $\alpha$ 的关系。该推导支撑定理~\ref{thm:c31} 的闭式解与定理~\ref{thm:c32} 的动态重表述。
+
+\begin{lemma}[参数映射]\label{lem:cA1}式~\eqref{eq:c2} 中的正则参数 $\mu$ 与预解算子中的扩散参数 $\alpha$ 满足 $\alpha=1/(1+\mu)$。\end{lemma}
+
+\textbf{证明。} 固定 $\boldsymbol{Y}$ 的驻点条件为
+\begin{equation}
+\label{eq:c31}
+\begin{adjustbox}{max width=0.92\columnwidth}$\displaystyle (1+\mu)\boldsymbol{C}-\boldsymbol{A}\boldsymbol{C}\boldsymbol{A}^{\top}=\mu\boldsymbol{S}.$\end{adjustbox}
+\tag{31}
+\end{equation}
+两边除以 $1+\mu$ 得
+\begin{equation}
+\label{eq:c32}
+\begin{adjustbox}{max width=0.92\columnwidth}$\displaystyle \boldsymbol{C}-\frac{1}{1+\mu}\boldsymbol{A}\boldsymbol{C}\boldsymbol{A}^{\top}=\frac{\mu}{1+\mu}\boldsymbol{S}.$\end{adjustbox}
+\tag{32}
+\end{equation}
+令 $\alpha\triangleq1/(1+\mu)$，则 $1-\alpha=\mu/(1+\mu)$，于是
+\begin{equation}
+\label{eq:c33}
+\begin{adjustbox}{max width=0.92\columnwidth}$\displaystyle \boldsymbol{C}-\alpha\boldsymbol{A}\boldsymbol{C}\boldsymbol{A}^{\top}=(1-\alpha)\boldsymbol{S}.$\end{adjustbox}
+\tag{33}
+\end{equation}
+施加 $\mathrm{vec}(\cdot)$ 并利用 $\mathrm{vec}(\boldsymbol{A}\boldsymbol{C}\boldsymbol{B})=(\boldsymbol{B}^{\top}\otimes\boldsymbol{A})\mathrm{vec}(\boldsymbol{C})$，可得
+\begin{equation}
+\label{eq:c34}
+\begin{adjustbox}{max width=0.92\columnwidth}$\displaystyle (\boldsymbol{I}-\alpha\boldsymbol{A}\otimes\boldsymbol{A})\mathrm{vec}(\boldsymbol{C})=(1-\alpha)\mathrm{vec}(\boldsymbol{S}).$\end{adjustbox}
+\tag{34}
+\end{equation}
+由于 $\alpha\in(0,1)$ 且 $\|\boldsymbol{A}\|_2\leq1$，逆存在，从而
+\begin{equation}
+\label{eq:c35}
+\begin{adjustbox}{max width=0.92\columnwidth}$\displaystyle \mathrm{vec}(\boldsymbol{C}^{*})=(1-\alpha)(\boldsymbol{I}-\alpha\boldsymbol{A}\otimes\boldsymbol{A})^{-1}\mathrm{vec}(\boldsymbol{S}).$\end{adjustbox}
+\tag{35}
+\end{equation}
+\emph{注记 A.2。} 当 $\mu\to0$ 时 $\alpha\to1$，扩散范围趋于长程。实际中 $\alpha$ 取严格小于 1 的值，以平衡扩散强度与数值条件，这与附录 B.4 一致。
+
+\subsection*{A.3 定理~\ref{thm:c31} 的证明：紧致谱滤波}
+
+\textbf{动机。} 在完整 $N\times N$ 矩阵上求解 Sylvester 方程在计算上不可行。我们说明 $\boldsymbol{A}$ 的低秩结构使解 $\boldsymbol{C}^{*}$ 能在紧致锚诱导谱子空间中表示。
+
+\textbf{证明。} 由式~\eqref{eq:c33} 出发，代入紧致分解 $\boldsymbol{A}=\boldsymbol{U}_r\boldsymbol{\Sigma}_r^2\boldsymbol{U}_r^{\top}$。算子 $\boldsymbol{A}$ 仅在 $\mathrm{span}(\boldsymbol{U}_r)$ 上非平凡作用，而未被 $\mathrm{span}(\boldsymbol{U}_r)$ 在两侧作用到的分量以系数 $1-\alpha$ 直接通过方程。将方程投影到 $\mathrm{span}(\boldsymbol{U}_r)$ 得
+\begin{equation}
+\label{eq:c36}
+\begin{adjustbox}{max width=0.92\columnwidth}$\displaystyle \boldsymbol{U}_r^{\top}\boldsymbol{C}\boldsymbol{U}_r-\alpha\boldsymbol{\Sigma}_r^2(\boldsymbol{U}_r^{\top}\boldsymbol{C}\boldsymbol{U}_r)\boldsymbol{\Sigma}_r^2=(1-\alpha)\boldsymbol{U}_r^{\top}\boldsymbol{S}\boldsymbol{U}_r.$\end{adjustbox}
+\tag{36}
+\end{equation}
+令 $\boldsymbol{X}=\boldsymbol{U}_r^{\top}\boldsymbol{C}\boldsymbol{U}_r$、$\boldsymbol{M}=\boldsymbol{U}_r^{\top}\boldsymbol{S}\boldsymbol{U}_r$，则逐元素有
+\begin{equation}
+\label{eq:c37}
+\begin{adjustbox}{max width=0.92\columnwidth}$\displaystyle X_{ij}-\alpha\sigma_i^2\sigma_j^2X_{ij}=(1-\alpha)M_{ij},$\end{adjustbox}
+\tag{37}
+\end{equation}
+从而
+\begin{equation}
+\label{eq:c38}
+\begin{adjustbox}{max width=0.92\columnwidth}$\displaystyle X_{ij}=\frac{1-\alpha}{1-\alpha\sigma_i^2\sigma_j^2}M_{ij}.$\end{adjustbox}
+\tag{38}
+\end{equation}
+定义 $\boldsymbol{\Omega}_r\in\mathbb{R}^{r\times r}$ 为
+\begin{equation}
+\label{eq:c39}
+\begin{adjustbox}{max width=0.92\columnwidth}$\displaystyle [\Omega_r]_{ij}=\frac{\alpha(1-\alpha)\sigma_i^2\sigma_j^2}{1-\alpha\sigma_i^2\sigma_j^2}.$\end{adjustbox}
+\tag{39}
+\end{equation}
+将锚子空间修正项与残差直通项合并，得
+\begin{equation}
+\label{eq:c40}
+\begin{adjustbox}{max width=0.92\columnwidth}$\displaystyle \boldsymbol{C}^{*}=(1-\alpha)\boldsymbol{S}+\boldsymbol{U}_r\Big(\boldsymbol{\Omega}_r\circ(\boldsymbol{U}_r^{\top}\boldsymbol{S}\boldsymbol{U}_r)\Big)\boldsymbol{U}_r^{\top}.$\end{adjustbox}
+\tag{40}
+\end{equation}
+\emph{注记 A.3。} 该结果把有效谱计算从完整的 $N$ 维空间降到 $r$ 维锚诱导子空间。
+
+\subsection*{A.4 半正定条件与分解存在性的证明}
+
+\textbf{动机。} 算法 1 利用约化谱滤波器 $\boldsymbol{\Omega}_r$ 的分解构造显式特征，这里说明 $\boldsymbol{\Omega}_r$ 半正定。
+
+\textbf{证明。} 回顾
+\begin{equation}
+\label{eq:c41}
+\begin{adjustbox}{max width=0.92\columnwidth}$\displaystyle [\Omega_r]_{ij}=\frac{\alpha(1-\alpha)\sigma_i^2\sigma_j^2}{1-\alpha\sigma_i^2\sigma_j^2},\qquad 1\leq i,j\leq r,$\end{adjustbox}
+\tag{41}
+\end{equation}
+其中 $\alpha\in(0,1)$、$\sigma_i^2\in[0,1]$。由于 $0\leq\alpha\sigma_i^2\sigma_j^2<1$，分母具有绝对收敛展开
+\begin{equation}
+\label{eq:c42}
+\begin{adjustbox}{max width=0.92\columnwidth}$\displaystyle \frac{1}{1-\alpha\sigma_i^2\sigma_j^2}=\sum_{k=0}^{\infty}\big(\alpha\sigma_i^2\sigma_j^2\big)^k .$\end{adjustbox}
+\tag{42}
+\end{equation}
+于是
+\begin{equation}
+\label{eq:c43}
+\begin{adjustbox}{max width=0.92\columnwidth}$\displaystyle [\Omega_r]_{ij}=\sum_{k=0}^{\infty}\alpha(1-\alpha)\alpha^k\sigma_i^{2(k+1)}\sigma_j^{2(k+1)}.$\end{adjustbox}
+\tag{43}
+\end{equation}
+令 $a_i=\sigma_i^2$，并定义 $\boldsymbol{v}^{(k)}\in\mathbb{R}^{r}$ 满足
+\begin{equation}
+\label{eq:c44}
+\begin{adjustbox}{max width=0.92\columnwidth}$\displaystyle v_i^{(k)}=\sqrt{\alpha(1-\alpha)}\,\alpha^{k/2}a_i^{k+1}.$\end{adjustbox}
+\tag{44}
+\end{equation}
+则
+\begin{equation}
+\label{eq:c45}
+\begin{adjustbox}{max width=0.92\columnwidth}$\displaystyle \boldsymbol{\Omega}_r=\sum_{k=0}^{\infty}\boldsymbol{v}^{(k)}(\boldsymbol{v}^{(k)})^{\top}.$\end{adjustbox}
+\tag{45}
+\end{equation}
+每个求和项都半正定，且级数逐元素绝对收敛，因此 $\boldsymbol{\Omega}_r\succeq0$。
+
+\emph{注记 A.4。} 半正定性保证了分解 $\boldsymbol{\Omega}_r=\boldsymbol{G}_r\boldsymbol{G}_r^{\top}$ 的存在。算法无需计算该无穷级数，且与所采用的具体半正定分解无关。
+
+\subsection*{A.5 定理~\ref{thm:c32} 的证明：迭代精确重表述}
+
+\textbf{动机。} 说明稠密相似度矩阵 $\boldsymbol{C}^{(t)}$ 上固定核的迹最大化与显式特征嵌入上的欧氏 $K$-means 精确等价。
+
+\textbf{证明。} 在第 $t$ 次迭代，考虑核 $K$-means 目标
+\begin{equation}
+\label{eq:c46}
+\begin{adjustbox}{max width=0.92\columnwidth}$\displaystyle J^{(t)}(\tilde{\boldsymbol{Y}})=\mathrm{Tr}\Big(\tilde{\boldsymbol{Y}}^{\top}\boldsymbol{C}^{(t)}\tilde{\boldsymbol{Y}}\Big),$\end{adjustbox}
+\tag{46}
+\end{equation}
+其中 $\boldsymbol{C}^{(t)}$ 由前一轮分配 $\tilde{\boldsymbol{Y}}^{(t)}$ 构造，并在关于 $\tilde{\boldsymbol{Y}}$ 优化时固定。由定理~\ref{thm:c31}，
+\begin{equation}
+\label{eq:c47}
+\begin{adjustbox}{max width=0.92\columnwidth}$\displaystyle \boldsymbol{C}^{(t)}=(1-\alpha)\boldsymbol{S}^{(t)}+\boldsymbol{U}_r\Big(\boldsymbol{\Omega}_r\circ(\boldsymbol{U}_r^{\top}\boldsymbol{S}^{(t)}\boldsymbol{U}_r)\Big)\boldsymbol{U}_r^{\top},$\end{adjustbox}
+\tag{47}
+\end{equation}
+其中 $\boldsymbol{S}^{(t)}=\tilde{\boldsymbol{Y}}^{(t)}\tilde{\boldsymbol{Y}}^{(t)\top}$。式~\eqref{eq:c47} 的第一项为 Gram 矩阵：
+\begin{equation}
+\label{eq:c48}
+\begin{adjustbox}{max width=0.92\columnwidth}$\displaystyle (1-\alpha)\boldsymbol{S}^{(t)}=\Big(\sqrt{1-\alpha}\,\tilde{\boldsymbol{Y}}^{(t)}\Big)\Big(\sqrt{1-\alpha}\,\tilde{\boldsymbol{Y}}^{(t)}\Big)^{\top}.$\end{adjustbox}
+\tag{48}
+\end{equation}
+定义 $\boldsymbol{J}^{(t)}=\boldsymbol{U}_r^{\top}\tilde{\boldsymbol{Y}}^{(t)}$。由于 $\boldsymbol{\Omega}_r=\boldsymbol{G}_r\boldsymbol{G}_r^{\top}$ 且 $\boldsymbol{G}_r=[\boldsymbol{g}_1,\dots,\boldsymbol{g}_r]$，有
+\begin{equation}
+\label{eq:c49}
+\begin{adjustbox}{max width=0.92\columnwidth}$\displaystyle (\boldsymbol{g}_i\boldsymbol{g}_i^{\top})\circ(\boldsymbol{J}^{(t)}\boldsymbol{J}^{(t)\top})=\big(\mathrm{diag}(\boldsymbol{g}_i)\boldsymbol{J}^{(t)}\big)\big(\mathrm{diag}(\boldsymbol{g}_i)\boldsymbol{J}^{(t)}\big)^{\top}.$\end{adjustbox}
+\tag{49}
+\end{equation}
+对 $i$ 求和得
+\begin{equation}
+\label{eq:c50}
+\begin{adjustbox}{max width=0.92\columnwidth}$\displaystyle \boldsymbol{\Omega}_r\circ(\boldsymbol{J}^{(t)}\boldsymbol{J}^{(t)\top})=\sum_{i=1}^{r}\big(\mathrm{diag}(\boldsymbol{g}_i)\boldsymbol{J}^{(t)}\big)\big(\mathrm{diag}(\boldsymbol{g}_i)\boldsymbol{J}^{(t)}\big)^{\top}.$\end{adjustbox}
+\tag{50}
+\end{equation}
+定义
+\begin{equation}
+\label{eq:c51}
+\begin{adjustbox}{max width=0.92\columnwidth}$\displaystyle \boldsymbol{P}^{(t)}=\Big[\mathrm{diag}(\boldsymbol{g}_1)\boldsymbol{J}^{(t)},\dots,\mathrm{diag}(\boldsymbol{g}_r)\boldsymbol{J}^{(t)}\Big]\in\mathbb{R}^{r\times rc},$\end{adjustbox}
+\tag{51}
+\end{equation}
+则滤波项为
+\begin{equation}
+\label{eq:c52}
+\begin{adjustbox}{max width=0.92\columnwidth}$\displaystyle \boldsymbol{C}_{\mathrm{filter}}^{(t)}=(\boldsymbol{U}_r\boldsymbol{P}^{(t)})(\boldsymbol{U}_r\boldsymbol{P}^{(t)})^{\top}.$\end{adjustbox}
+\tag{52}
+\end{equation}
+合并两个 Gram 因子，得
+\begin{equation}
+\label{eq:c53}
+\begin{adjustbox}{max width=0.92\columnwidth}$\displaystyle \boldsymbol{C}^{(t)}=\boldsymbol{Z}^{(t)}\boldsymbol{Z}^{(t)\top},\qquad
+	\boldsymbol{Z}^{(t)}=\Big[\boldsymbol{U}_r\boldsymbol{P}^{(t)},\ \sqrt{1-\alpha}\,\tilde{\boldsymbol{Y}}^{(t)}\Big].$\end{adjustbox}
+\tag{53}
+\end{equation}
+因此，在 $\boldsymbol{C}^{(t)}$ 固定时，最大化 $J^{(t)}(\tilde{\boldsymbol{Y}})$ 等价于在 $\boldsymbol{Z}^{(t)}$ 上最小化欧氏 $K$-means 目标（相差一个常数），从而证明了固定核重表述。
+
+\subsection*{A.6 算法细节}
+
+我们在算法 1 中给出 CARD 的完整伪代码。该算法包括一次性初始化阶段与预解自一致性精化循环。实现中，$\boldsymbol{Y}$ 更新被约化为欧氏 $K$-means，并由以上一轮划分热启动的 Lloyd 迭代完成；若出现空簇，则按 $K$-means 的常规做法重新初始化。
+
+使用 $\boldsymbol{V}_r$ 与 $\boldsymbol{\Phi}$ 依据紧致 SVD $\boldsymbol{Q}=\boldsymbol{U}_r\boldsymbol{\Sigma}_r\boldsymbol{V}_r^{\top}$。由于 $\boldsymbol{\Sigma}_r^{-1}$ 仅作用于保留的非零奇异值，故有 $\boldsymbol{Q}\boldsymbol{\Phi}=\boldsymbol{U}_r$，从而使特征构造无需显式形成 $\boldsymbol{U}_r$。
+
+\begin{algorithm}[t]
+	\caption{CARD：可扩展的不完整多视图聚类}
+	\label{alg:card}
+	\begin{algorithmic}[1]
+		\Require 视图特定的门控二部图 $\{\hat{\boldsymbol{H}}^{(v)}\}_{v=1}^{V}$，簇数 $c$，扩散参数 $\alpha$
+		\Statex \textbf{阶段一：一次性初始化}
+		\State 由式~\eqref{eq:c1} 构造 $\boldsymbol{Q}\in\mathbb{R}^{N\times M}$
+		\State 在不形成 $\boldsymbol{Q}^{\top}\boldsymbol{Q}$ 的前提下计算紧致 SVD $\boldsymbol{Q}=\boldsymbol{U}_r\boldsymbol{\Sigma}_r\boldsymbol{V}_r^{\top}$
+		\State 计算 $\boldsymbol{\Omega}_r$ 并分解 $\boldsymbol{\Omega}_r=\boldsymbol{G}_r\boldsymbol{G}_r^{\top}$
+		\State 预计算 $\boldsymbol{\Phi}=\boldsymbol{V}_r\boldsymbol{\Sigma}_r^{-1}$（仅取保留的非零奇异值）
+		\State 初始化 $\boldsymbol{Y}^{(0)}$
+		\Statex \textbf{阶段二：自一致性精化}
+		\Repeat
+		\State 计算 $\boldsymbol{J}\leftarrow\boldsymbol{\Phi}^{\top}(\boldsymbol{Q}^{\top}\tilde{\boldsymbol{Y}}^{(t)})$
+		\State 计算 $\boldsymbol{P}(\boldsymbol{Y})\leftarrow[\mathrm{diag}(\boldsymbol{g}_1)\boldsymbol{J},\dots,\mathrm{diag}(\boldsymbol{g}_r)\boldsymbol{J}]$
+		\State 投影特征：$\boldsymbol{T}\leftarrow\boldsymbol{\Phi}\boldsymbol{P}(\boldsymbol{Y})$
+		\State 构造 $\boldsymbol{Z}^{(t)}\leftarrow[\boldsymbol{Q}\boldsymbol{T},\ \sqrt{1-\alpha}\,\tilde{\boldsymbol{Y}}^{(t)}]$
+		\State 在 $\boldsymbol{Z}^{(t)}$ 上运行 $K$-means 更新 $\boldsymbol{Y}^{(t+1)}$
+		\Until{收敛}
+		\Ensure 最终簇分配 $\boldsymbol{Y}$
+	\end{algorithmic}
+\end{algorithm}
+
+\section*{附录 B：第 4 节理论分析的证明}
+本部分证明第 4 节的理论结论。这些结果刻画固定 $\boldsymbol{S}$ 预解映射的性质、其谱响应与局部稳定性，并不构成完整交替离散优化过程的全局收敛或全局恢复定理。
+
+\subsection*{B.1 命题~\ref{prop:c42} 的证明：谱选择性}
+
+\textbf{动机。} 量化预解算子如何改变共识模态与残差模态的相对增益。
+
+\textbf{证明。} 预解算子在由 $\boldsymbol{A}$ 的特征值 $\lambda$ 诱导的对角 Kronecker 模态上的谱响应为
+\begin{equation}
+\label{eq:c54}
+\begin{adjustbox}{max width=0.92\columnwidth}$\displaystyle g_\alpha(\lambda)=\frac{1-\alpha}{1-\alpha\lambda^2}.$\end{adjustbox}
+\tag{54}
+\end{equation}
+对 $1\geq\lambda_{\mathrm{sig}}>\lambda_{\mathrm{var}}\geq0$，选择性比为
+\begin{equation}
+\label{eq:c55}
+\begin{adjustbox}{max width=0.92\columnwidth}$\displaystyle \mathrm{SSR}(R_\alpha)=\frac{g_\alpha(\lambda_{\mathrm{sig}})}{g_\alpha(\lambda_{\mathrm{var}})}=\frac{1-\alpha\lambda_{\mathrm{var}}^2}{1-\alpha\lambda_{\mathrm{sig}}^2}.$\end{adjustbox}
+\tag{55}
+\end{equation}
+由于 $\lambda_{\mathrm{sig}}>\lambda_{\mathrm{var}}$，该比值大于 1。其对 $\alpha$ 的导数为
+\begin{equation}
+\label{eq:c56}
+\begin{adjustbox}{max width=0.92\columnwidth}$\displaystyle \frac{d}{d\alpha}\mathrm{SSR}(R_\alpha)=\frac{\lambda_{\mathrm{sig}}^2-\lambda_{\mathrm{var}}^2}{(1-\alpha\lambda_{\mathrm{sig}}^2)^2}\geq0.$\end{adjustbox}
+\tag{56}
+\end{equation}
+若 $\lambda_{\mathrm{sig}}=1$，则 $\mathrm{SSR}(R_\alpha)=\Theta((1-\alpha)^{-1})$；否则令 $\alpha\to1^{-}$ 得到有限极限 $(1-\lambda_{\mathrm{var}}^2)/(1-\lambda_{\mathrm{sig}}^2)$。
+
+\subsection*{B.2 命题~\ref{prop:c43} 的证明：路支撑扩散贡献}
+
+\textbf{动机。} 证明锚支撑路径对固定 $\boldsymbol{S}$ 预解相似度具有正贡献。
+
+\textbf{证明。} 预解解具有 Neumann 展开
+\begin{equation}
+\label{eq:c57}
+\begin{adjustbox}{max width=0.92\columnwidth}$\displaystyle \boldsymbol{C}=(1-\alpha)\sum_{k=0}^{\infty}\alpha^k\boldsymbol{A}^{k}\boldsymbol{S}(\boldsymbol{A}^{k})^{\top}.$\end{adjustbox}
+\tag{57}
+\end{equation}
+由于 $\boldsymbol{A}$ 与 $\boldsymbol{S}$ 逐元素非负，级数中每一项逐元素非负。取出 $k=\ell$ 项得
+\begin{equation}
+\label{eq:c58}
+\begin{adjustbox}{max width=0.92\columnwidth}$\displaystyle C_{ij}\geq(1-\alpha)\alpha^{\ell}\big[\boldsymbol{A}^{\ell}\boldsymbol{S}(\boldsymbol{A}^{\ell})^{\top}\big]_{ij}
+	=(1-\alpha)\alpha^{\ell}\sum_{p',q'}(A^{\ell})_{ip'}S_{p'q'}(A^{\ell})_{jq'}.$\end{adjustbox}
+\tag{58}
+\end{equation}
+取满足 $(A^{\ell})_{ip}\geq\eta_i$、$(A^{\ell})_{jq}\geq\eta_j$ 与 $S_{pq}\geq s_{\min}$ 的下标 $p,q$，即得
+\begin{equation}
+\label{eq:c59}
+\begin{adjustbox}{max width=0.92\columnwidth}$\displaystyle C_{ij}\geq(1-\alpha)\alpha^{\ell}\eta_i\eta_j s_{\min}>0.$\end{adjustbox}
+\tag{59}
+\end{equation}
+命题得证。
+
+\subsection*{B.3 命题~\ref{prop:c44} 的证明：条件性局部子空间精化}
+
+\textbf{动机。} 记录所述局部假设如何推出精化递推。该结论是条件性的，不应被解读为全局收敛定理。
+
+\textbf{证明。} 令 $d_t=d(\mathcal{V}^{(t)},\mathcal{V}^{*})=\|\sin\Theta(\mathcal{V}^{(t)},\mathcal{V}^{*})\|_F$。由假设，连续预解更新满足
+\begin{equation}
+\label{eq:c60}
+\begin{adjustbox}{max width=0.92\columnwidth}$\displaystyle d_{\mathrm{cont}}^{(t+1)}\leq C_{\mathrm{loc}}\nu(\alpha)d_t .$\end{adjustbox}
+\tag{60}
+\end{equation}
+随后的 $K$-means 离散化把连续子空间映射为离散划分诱导的子空间。由有界离散化假设，该步至多引入 $\xi_{\mathrm{disc}}$ 的额外子空间误差。因此
+\begin{equation}
+\label{eq:c61}
+\begin{adjustbox}{max width=0.92\columnwidth}$\displaystyle d(\mathcal{V}^{(t+1)},\mathcal{V}^{*})\leq d_{\mathrm{cont}}^{(t+1)}+\xi_{\mathrm{disc}}\leq C_{\mathrm{loc}}\nu(\alpha)d(\mathcal{V}^{(t)},\mathcal{V}^{*})+\xi_{\mathrm{disc}}.$\end{adjustbox}
+\tag{61}
+\end{equation}
+若 $C_{\mathrm{loc}}\nu(\alpha)<1$，则该递推在离散化误差范围内局部收缩。
+
+\emph{注记 B.1。} 因子 $\nu(\alpha)$ 来自残差模态与信号模态之间的增益比；常数 $C_{\mathrm{loc}}$ 吸收了局部扰动几何（包括特征隙与吸引域相关常数）。因此该结论是条件性精化陈述，而不是 Davis--Kahan 定理的直接推论。
+
+\subsection*{B.4 命题~\ref{prop:c45} 的证明：优化稳定性}
+
+\textbf{动机。} 界定预解更新所对应隐式线性系统的条件数。
+
+\textbf{证明。} 隐式解涉及线性算子 $\boldsymbol{L}=\boldsymbol{I}-\alpha(\boldsymbol{A}\otimes\boldsymbol{A})$。由于 $\boldsymbol{A}=\boldsymbol{Q}\boldsymbol{Q}^{\top}\succeq0$，$\boldsymbol{A}\otimes\boldsymbol{A}$ 的特征值为 $\lambda_i\lambda_j$，其中 $0\leq\lambda_i,\lambda_j\leq\lambda_1=\|\boldsymbol{A}\|_2\leq1$。故 $\boldsymbol{L}$ 的特征值位于
+\begin{equation}
+\label{eq:c62}
+\begin{adjustbox}{max width=0.92\columnwidth}$\displaystyle \big[\,1-\alpha\lambda_1^2,\ 1\,\big].$\end{adjustbox}
+\tag{62}
+\end{equation}
+因此
+\begin{equation}
+\label{eq:c63}
+\begin{adjustbox}{max width=0.92\columnwidth}$\displaystyle \kappa_2(\boldsymbol{L})\leq\frac{1}{1-\alpha\lambda_1^2}\leq\frac{1}{1-\alpha}.$\end{adjustbox}
+\tag{63}
+\end{equation}
+若 $\boldsymbol{A}$ 存在零特征值，则 1 是 $\boldsymbol{L}$ 的特征值，第一个不等式取等号。
+
+\emph{注记 B.2。} 该界表明增大 $\alpha$ 可能恶化条件数。若 $\lambda_1=1$，上界在 $\alpha\to1^{-}$ 时发散；若 $\lambda_1<1$，条件数保持有限但仍随 $\alpha$ 增大。
+
+\subsection*{B.5 命题~\ref{prop:c46} 的证明：对锚扰动的稳定性}
+
+\textbf{动机。} 量化锚嵌入 $\boldsymbol{Q}$ 的扰动如何影响固定 $\boldsymbol{S}$ 的预解相似度矩阵。该分析不考虑随后离散分配步骤的不连续性。
+
+\textbf{证明。} 回顾固定 $\boldsymbol{S}$ 的预解解为
+\begin{equation}
+\label{eq:c64}
+\begin{adjustbox}{max width=0.92\columnwidth}$\displaystyle \mathrm{vec}(\boldsymbol{C}^{*})=(1-\alpha)(\boldsymbol{I}-\alpha\boldsymbol{A}\otimes\boldsymbol{A})^{-1}\mathrm{vec}(\boldsymbol{S}),\qquad \boldsymbol{A}=\boldsymbol{Q}\boldsymbol{Q}^{\top}.$\end{adjustbox}
+\tag{64}
+\end{equation}
+设扰动后的锚嵌入为 $\hat{\boldsymbol{Q}}=\boldsymbol{Q}+\Delta\boldsymbol{Q}$，且 $\|\Delta\boldsymbol{Q}\|_2\leq\epsilon$，则
+\begin{equation}
+\label{eq:c65}
+\begin{adjustbox}{max width=0.92\columnwidth}$\displaystyle \hat{\boldsymbol{A}}=\hat{\boldsymbol{Q}}\hat{\boldsymbol{Q}}^{\top}=\boldsymbol{A}+(\Delta\boldsymbol{Q})\boldsymbol{Q}^{\top}+\boldsymbol{Q}(\Delta\boldsymbol{Q})^{\top}+(\Delta\boldsymbol{Q})(\Delta\boldsymbol{Q})^{\top}.$\end{adjustbox}
+\tag{65}
+\end{equation}
+因此一阶意义下
+\begin{equation}
+\label{eq:c66}
+\begin{adjustbox}{max width=0.92\columnwidth}$\displaystyle \Delta\boldsymbol{A}\triangleq\hat{\boldsymbol{A}}-\boldsymbol{A}=(\Delta\boldsymbol{Q})\boldsymbol{Q}^{\top}+\boldsymbol{Q}(\Delta\boldsymbol{Q})^{\top}+O(\epsilon^2),$\end{adjustbox}
+\tag{66}
+\end{equation}
+且
+\begin{equation}
+\label{eq:c67}
+\begin{adjustbox}{max width=0.92\columnwidth}$\displaystyle \|\Delta\boldsymbol{A}\|_2\leq2\|\boldsymbol{Q}\|_2\epsilon+O(\epsilon^2).$\end{adjustbox}
+\tag{67}
+\end{equation}
+定义
+\begin{equation}
+\label{eq:c68}
+\begin{adjustbox}{max width=0.92\columnwidth}$\displaystyle R_\alpha=(1-\alpha)(\boldsymbol{I}-\alpha\boldsymbol{A}\otimes\boldsymbol{A})^{-1},$\end{adjustbox}
+\tag{68}
+\end{equation}
+\begin{equation}
+\label{eq:c69}
+\begin{adjustbox}{max width=0.92\columnwidth}$\displaystyle \hat{R}_\alpha=(1-\alpha)(\boldsymbol{I}-\alpha\hat{\boldsymbol{A}}\otimes\hat{\boldsymbol{A}})^{-1}.$\end{adjustbox}
+\tag{69}
+\end{equation}
+利用预解恒等式的一阶展开，
+\begin{equation}
+\label{eq:c70}
+\begin{adjustbox}{max width=0.92\columnwidth}$\displaystyle \hat{R}_\alpha-R_\alpha=(1-\alpha)(\boldsymbol{I}-\alpha\boldsymbol{A}\otimes\boldsymbol{A})^{-1}\alpha(\Delta\boldsymbol{A}\otimes\boldsymbol{A}+\boldsymbol{A}\otimes\Delta\boldsymbol{A})(\boldsymbol{I}-\alpha\boldsymbol{A}\otimes\boldsymbol{A})^{-1}+O(\epsilon^2).$\end{adjustbox}
+\tag{70}
+\end{equation}
+由于 $\|(\boldsymbol{I}-\alpha\boldsymbol{A}\otimes\boldsymbol{A})^{-1}\|_2\leq(1-\alpha)^{-1}$，可得
+\begin{equation}
+\label{eq:c71}
+\begin{adjustbox}{max width=0.92\columnwidth}$\displaystyle \|\hat{R}_\alpha-R_\alpha\|_2\leq\frac{\alpha}{1-\alpha}\|\Delta\boldsymbol{A}\otimes\boldsymbol{A}+\boldsymbol{A}\otimes\Delta\boldsymbol{A}\|_2+O(\epsilon^2).$\end{adjustbox}
+\tag{71}
+\end{equation}
+利用 $\|\boldsymbol{A}\|_2=\|\boldsymbol{Q}\|_2^2$ 与式~\eqref{eq:c67}，
+\begin{equation}
+\label{eq:c72}
+\begin{adjustbox}{max width=0.92\columnwidth}$\displaystyle \|\Delta\boldsymbol{A}\otimes\boldsymbol{A}+\boldsymbol{A}\otimes\Delta\boldsymbol{A}\|_2\leq2\|\Delta\boldsymbol{A}\|_2\|\boldsymbol{A}\|_2\leq4\|\boldsymbol{Q}\|_2^3\epsilon+O(\epsilon^2).$\end{adjustbox}
+\tag{72}
+\end{equation}
+最终
+\begin{equation}
+\label{eq:c73}
+\begin{adjustbox}{max width=0.92\columnwidth}$\displaystyle \|\hat{\boldsymbol{C}}-\boldsymbol{C}^{*}\|_F\leq\|\hat{R}_\alpha-R_\alpha\|_2\|\boldsymbol{S}\|_F\leq\frac{4\alpha\|\boldsymbol{Q}\|_2^3}{1-\alpha}\epsilon\|\boldsymbol{S}\|_F+O(\epsilon^2).$\end{adjustbox}
+\tag{73}
+\end{equation}
+命题得证。
+
+\section*{附录 C：实验}
+
+\subsection*{C.1 数据集}
+
+我们在八个公开多视图基准数据集（表~\ref{tab:datasets}）上评估 CARD，涵盖图像、视频与 RGB-D 场景。就应用而言，100Leaves 用于叶片识别\cite{cope2013}；CCV 用于消费者视频分类\cite{jiang2011}；UCI Digits 用于手写数字识别\cite{duin1998}；NUSWIDE 用于网络图像检索\cite{chua2009}；NUSWIDEOBJ 用于大规模以物体为中心的网络图像理解与检索\cite{zhang2019}；Scene-15 用于场景类别识别\cite{lazebnik2006}；SUNRGBD 用于 RGB-D 场景理解\cite{song2015}；Yale 用于人脸识别\cite{georghiades2001}。
+
+\begin{table}[htbp]
+	\centering
+	\caption{实验所用数据集。$V$ 为视图数，$n$ 为样本数，$c$ 为簇数。}
+	\label{tab:datasets}
+	\small
+	\begin{tabular}{lccc}
+		\toprule
+		数据集 & $V$ & $n$ & $c$\\
+		\midrule
+		Yale & 3 & 165 & 15\\
+		100Leaves & 3 & 1{,}600 & 100\\
+		NUSWIDE & 5 & 2{,}000 & 31\\
+		UCI Digits & 6 & 2{,}000 & 10\\
+		Scene-15 & 3 & 4{,}485 & 15\\
+		CCV & 3 & 6{,}773 & 20\\
+		SUNRGBD & 2 & 10{,}335 & 45\\
+		NUSWIDEOBJ & 5 & 30{,}000 & 31\\
+		\bottomrule
+	\end{tabular}
+\end{table}
+
+\subsection*{C.2 基线方法}
+
+\textbf{不完整基线。} 我们将 CARD 与十种具有代表性的不完整多视图聚类（IMVC）方法比较：PIC\cite{wang2019}、EEIMVC\cite{liu2021}、IMVC-CBG\cite{wang2022b}、SIMVC-SA\cite{wen2023b}、FCMVC-IVA\cite{wan2024}、FSIMVC-OF\cite{du2024}、LFIMVC\cite{liu2019}、PSIMVC-PG\cite{li2024b}、CAL\cite{liu2025}与 FIMVC-VIA\cite{liu2024b}。这些基线依次涵盖：面向不完整的谱扰动建模、正则化不完整多视图聚类、大规模共识二部图学习、带结构对齐的可扩展锚聚类、含不完整视图的持续式 IMVC、面向快速 IMVC 的对偶最优图滤波、后融合不完整 MVC、无参数原型图可扩展 IMVC、共识引导的跨视图亲和度学习，以及使用视图无关锚的快速 IMVC。
+
+\textbf{完整基线。} 在完整设定下，我们还将 CARD 与十种具有代表性的多视图聚类方法比较：EOMSC-CA\cite{liu2022}、FSSC\cite{wang2022a}、FPMVS-CAG\cite{wang2022c}、FCAG\cite{nie2024}、UDBGL\cite{fang2024}、EDCAG\cite{wang2024b}、BGAE\cite{li2024a}、SSA-MVC\cite{wang2025a}、ALPC\cite{chen2025}与 AEVC\cite{liu2024a}。这些基线依次涵盖：带共识锚的单遍多视图子空间聚类、基于锚图的快速自监督聚类、经共识锚引导的无参数多视图子空间聚类、带锚引导的快速聚类、统一离散二部图学习、基于锚图的高效离散聚类、自编码多视图二部图聚类、带视图结构相似性的可扩展跨视图样本对齐、带潜在簇约束的锚学习，以及视图相关性引导的锚增强。
+
+\subsection*{C.3 不完整设定下的补充结果}
+
+本小节给出不完整设定下的补充实验结果与分析。表~\ref{tab:incomplete-extra} 报告更多中小规模数据集上的聚类性能，表~\ref{tab:incomplete} 则为正文所报告的数据集。在中小规模数据集上，CARD 在较宽的缺失率范围内于大多数报告设定中取得最优或具有竞争力的结果；表~\ref{tab:incomplete-extra} 的结果还表明，即使缺失率达到 $\rho=0.9$，性能仍保持稳定。
+
+这些经验趋势与 CARD 的设计一致。可用性门控会降低局部关系支撑，但不会引入虚假的跨视图亲和度。通过构建统一锚超图并执行高阶扩散，CARD 能在严重缺失下利用多跳锚支撑的关系证据；此外，扩散正则进一步稳定了所学相似度，从而在广泛的缺失设定下带来稳健性能。
+
+\begin{table*}[t]
+	\centering
+	\caption{中小规模数据集在不完整设定（缺失率 $0.1$--$0.9$）下的聚类性能。}
+	\label{tab:incomplete-extra}
+	\scriptsize
+	\renewcommand{\arraystretch}{1.45}
+	\setlength{\tabcolsep}{2.2pt}
+	\resizebox*{\textwidth}{0.92\textheight}{%
+		\begin{tabular}{llccccccccccccccc}
+			\toprule
+			\multirow{2}{*}{数据集} & \multirow{2}{*}{方法} & \multicolumn{5}{c}{ACC} & \multicolumn{5}{c}{NMI} & \multicolumn{5}{c}{ARI}\\
+			\cmidrule(lr){3-7}\cmidrule(lr){8-12}\cmidrule(lr){13-17}
+			& & 0.1 & 0.3 & 0.5 & 0.7 & 0.9 & 0.1 & 0.3 & 0.5 & 0.7 & 0.9 & 0.1 & 0.3 & 0.5 & 0.7 & 0.9\\
+			\midrule
+						\multirow{11}{*}{Yale} & PIC~[IJCAI 2019] & 0.6303 & 0.5939 & 0.6727 & 0.6364 & 0.6242 & 0.6745 & 0.6587 & 0.6749 & 0.6652 & 0.6671 & 0.4577 & 0.4380 & 0.4612 & 0.4496 & 0.4547 \\
+			 & LFIMVC~[TPAMI 2019] & 0.6667 & 0.7212 & 0.6061 & 0.6727 & 0.5697 & 0.6692 & 0.7044 & 0.6146 & 0.6638 & 0.5794 & 0.4579 & 0.4969 & 0.3767 & 0.4523 & 0.3370 \\
+			 & EEIMVC~[TPAMI 2021] & 0.7152 & 0.7091 & 0.6909 & 0.7091 & 0.6545 & 0.7210 & 0.7143 & 0.7086 & 0.7162 & 0.6570 & 0.5381 & 0.5356 & 0.5124 & 0.5183 & 0.4543 \\
+			 & IMVC-CBG~[CVPR 2022] & 0.6606 & 0.6242 & 0.6970 & 0.6545 & 0.6667 & 0.6491 & 0.6576 & 0.6909 & 0.6720 & 0.6582 & 0.4063 & 0.4251 & 0.4787 & 0.4527 & 0.4531 \\
+			 & SIMVC-SA~[MM 2023] & 0.7333 & 0.6667 & 0.6970 & 0.6667 & 0.6364 & 0.6978 & 0.6893 & 0.7028 & 0.6818 & 0.6321 & 0.5051 & 0.4967 & 0.5121 & 0.4765 & 0.4137 \\
+			 & FCMVC-IVA~[TIP 2024] & 0.6909 & 0.5636 & 0.5697 & 0.6121 & 0.4848 & 0.7020 & 0.5824 & 0.6167 & 0.6466 & 0.5011 & 0.5065 & 0.3504 & 0.3586 & 0.4234 & 0.2353 \\
+			 & FIMVC-VIA~[TNNLS 2024] & 0.7273 & 0.7243 & 0.7152 & 0.7152 & 0.6667 & 0.7235 & 0.7296 & 0.7151 & 0.7188 & 0.6576 & 0.5415 & 0.5440 & 0.5442 & 0.5379 & 0.4573 \\
+			 & FSIMVC-OF~[MM 2024] & 0.6242 & 0.6424 & 0.5636 & 0.6545 & 0.5879 & 0.6670 & 0.6697 & 0.6199 & 0.6955 & 0.6213 & 0.4696 & 0.4417 & 0.3978 & 0.4943 & 0.3902 \\
+			 & PSIMVC-PG~[TNNLS 2024] & 0.7030 & 0.5939 & 0.6667 & 0.6667 & 0.6727 & 0.7093 & 0.6178 & 0.6724 & 0.6729 & 0.6675 & 0.5194 & 0.3984 & 0.4674 & 0.4651 & 0.4659 \\
+			 & CAL~[IJCAI 2025] & 0.5394 & 0.4606 & 0.2788 & 0.2182 & 0.1576 & 0.5567 & 0.4251 & 0.2593 & 0.2105 & 0.1100 & 0.2740 & 0.1193 & 0.0241 & 0.0092 & 0.0000 \\
+			 & \textbf{CARD（本文）} & 0.7636 & 0.7273 & 0.7152 & 0.7576 & 0.7030 & 0.7420 & 0.6868 & 0.6872 & 0.7328 & 0.7018 & 0.5521 & 0.4703 & 0.4750 & 0.5423 & 0.4682 \\
+			\multirow{11}{*}{100Leaves} & PIC~[IJCAI 2019] & 0.8369 & 0.7362 & 0.7181 & 0.6300 & 0.5112 & 0.9357 & 0.8516 & 0.8388 & 0.7814 & 0.7274 & 0.8026 & 0.6256 & 0.5955 & 0.4710 & 0.3496 \\
+			 & LFIMVC~[TPAMI 2019] & 0.8475 & 0.7837 & 0.7175 & 0.6338 & 0.5425 & 0.9251 & 0.8761 & 0.8323 & 0.7804 & 0.7257 & 0.7843 & 0.6777 & 0.5817 & 0.4746 & 0.3590 \\
+			 & EEIMVC~[TPAMI 2021] & 0.8425 & 0.8081 & 0.7356 & 0.6694 & 0.5544 & 0.9214 & 0.8889 & 0.8494 & 0.8025 & 0.7357 & 0.7765 & 0.7113 & 0.6139 & 0.5147 & 0.3842 \\
+			 & IMVC-CBG~[CVPR 2022] & 0.6094 & 0.5525 & 0.4256 & 0.3869 & 0.2938 & 0.7783 & 0.6918 & 0.5986 & 0.5453 & 0.5408 & 0.3324 & 0.1742 & 0.1217 & 0.0920 & 0.1124 \\
+			 & SIMVC-SA~[MM 2023] & 0.6919 & 0.5881 & 0.4975 & 0.3887 & 0.3438 & 0.8333 & 0.7706 & 0.7106 & 0.6494 & 0.6266 & 0.5731 & 0.4448 & 0.3332 & 0.2149 & 0.1794 \\
+			 & FCMVC-IVA~[TIP 2024] & 0.4644 & 0.3956 & 0.3731 & 0.2919 & 0.2606 & 0.6959 & 0.6395 & 0.6138 & 0.5717 & 0.5445 & 0.3180 & 0.2318 & 0.2039 & 0.1379 & 0.1035 \\
+			 & FIMVC-VIA~[TNNLS 2024] & 0.7919 & 0.6994 & 0.6138 & 0.4738 & 0.3887 & 0.8926 & 0.8351 & 0.7696 & 0.6890 & 0.6530 & 0.7085 & 0.5776 & 0.4432 & 0.2891 & 0.2151 \\
+			 & FSIMVC-OF~[MM 2024] & 0.7662 & 0.7206 & 0.6744 & 0.6175 & 0.5837 & 0.8526 & 0.8134 & 0.8090 & 0.7515 & 0.7371 & 0.4106 & 0.3763 & 0.4262 & 0.3188 & 0.3010 \\
+			 & PSIMVC-PG~[TNNLS 2024] & 0.4944 & 0.4750 & 0.4144 & 0.3425 & 0.3175 & 0.7312 & 0.7010 & 0.6547 & 0.5986 & 0.5829 & 0.3725 & 0.3223 & 0.2495 & 0.1719 & 0.1486 \\
+			 & CAL~[IJCAI 2025] & 0.1212 & 0.0938 & 0.0806 & 0.0519 & 0.0544 & 0.3450 & 0.2779 & 0.1931 & 0.1155 & 0.1005 & 0.0364 & 0.0232 & 0.0076 & 0.0017 & 0.0022 \\
+			 & \textbf{CARD（本文）} & 0.8763 & 0.8200 & 0.8031 & 0.7981 & 0.6394 & 0.9500 & 0.9090 & 0.8833 & 0.8547 & 0.7997 & 0.8450 & 0.7561 & 0.7162 & 0.6120 & 0.5090 \\
+			\multirow{11}{*}{NUSWIDE} & PIC~[IJCAI 2019] & 0.1560 & 0.1560 & 0.1620 & 0.1525 & 0.1490 & 0.1795 & 0.1840 & 0.1790 & 0.1774 & 0.1595 & 0.0507 & 0.0491 & 0.0493 & 0.0515 & 0.0333 \\
+			 & LFIMVC~[TPAMI 2019] & 0.1425 & 0.1365 & 0.1390 & 0.1365 & 0.1185 & 0.1571 & 0.1440 & 0.1479 & 0.1373 & 0.1284 & 0.0356 & 0.0279 & 0.0334 & 0.0289 & 0.0192 \\
+			 & EEIMVC~[TPAMI 2021] & 0.1575 & 0.1625 & 0.1600 & 0.1510 & 0.1435 & 0.1710 & 0.1762 & 0.1753 & 0.1590 & 0.1515 & 0.0465 & 0.0453 & 0.0436 & 0.0420 & 0.0371 \\
+			 & IMVC-CBG~[CVPR 2022] & 0.1605 & 0.1595 & 0.1590 & 0.1640 & 0.1570 & 0.1401 & 0.0722 & 0.0569 & 0.1114 & 0.0769 & 0.0271 & 0.0078 & 0.0025 & 0.0206 & 0.0178 \\
+			 & SIMVC-SA~[MM 2023] & 0.1370 & 0.1345 & 0.1430 & 0.1350 & 0.1375 & 0.1600 & 0.1484 & 0.1450 & 0.1437 & 0.1441 & 0.0333 & 0.0270 & 0.0323 & 0.0316 & 0.0300 \\
+			 & FCMVC-IVA~[TIP 2024] & 0.1275 & 0.1240 & 0.1155 & 0.1155 & 0.1035 & 0.1433 & 0.1331 & 0.1201 & 0.1189 & 0.1033 & 0.0310 & 0.0234 & 0.0192 & 0.0190 & 0.0119 \\
+			 & FIMVC-VIA~[TNNLS 2024] & 0.1495 & 0.1495 & 0.1485 & 0.1490 & 0.1430 & 0.1732 & 0.1551 & 0.1536 & 0.1513 & 0.1512 & 0.0418 & 0.0376 & 0.0360 & 0.0395 & 0.0342 \\
+			 & FSIMVC-OF~[MM 2024] & 0.1570 & 0.1435 & 0.1380 & 0.1465 & 0.1360 & 0.1674 & 0.1652 & 0.1479 & 0.1445 & 0.1454 & 0.0476 & 0.0328 & 0.0265 & 0.0266 & 0.0207 \\
+			 & PSIMVC-PG~[TNNLS 2024] & 0.1345 & 0.1370 & 0.1305 & 0.1300 & 0.1320 & 0.1588 & 0.1584 & 0.1487 & 0.1489 & 0.1504 & 0.0314 & 0.0328 & 0.0288 & 0.0321 & 0.0275 \\
+			 & CAL~[IJCAI 2025] & 0.1245 & 0.1250 & 0.1170 & 0.1245 & 0.1220 & 0.0166 & 0.0252 & 0.0230 & 0.0162 & 0.0167 & 0.0005 & 0.0005 & 0.0007 & 0.0001 & 0.0002 \\
+			 & \textbf{CARD（本文）} & 0.1625 & 0.1635 & 0.1665 & 0.1760 & 0.1650 & 0.1834 & 0.1919 & 0.1844 & 0.1866 & 0.1742 & 0.0510 & 0.0515 & 0.0515 & 0.0585 & 0.0441 \\
+			\bottomrule
+		\end{tabular}}
+\end{table*}
+
+\subsection*{C.4 完整设定下的详细结果}
+
+表~\ref{tab:complete} 给出八个多视图数据集在完整设定（$\rho=0$）下的比较。CARD 在许多“数据集—指标”组合上取得最优或具有竞争力的性能，说明所提结构扩散设计在全部视图完整观测时依然有效。CARD 在 Yale、100Leaves、UCIDigits、Scene-15 与 CCV 等数据集上取得最佳结果；在 NUSWIDE、SUNRGBD 与 NUSWIDEOBJ 等更具挑战性的数据集上，CARD 保持竞争力，尽管少数“数据集—指标”组合更有利于其他方法。这些结果表明，不完整设定下所观察到的增益并非以牺牲完整视图性能为代价。
+
+\begin{table*}[t]
+	\centering
+	\caption{完整设定（$\rho=0$）下八个数据集上的聚类性能对比。}
+	\label{tab:complete}
+	\scriptsize
+	\setlength{\tabcolsep}{4pt}
+	\resizebox*{\textwidth}{0.92\textheight}{%
+		\begin{tabular}{llcccccccc}
+			\toprule
+			方法 & 度量 & Yale & 100Leaves & NUSWIDE & UCIDigits & Scene-15 & CCV & SUNRGBD & NUSWIDEOBJ\\
+			\midrule
+						\multirow{3}{*}{EOMSC-CA~(AAAI 2022)} & ACC & 0.6485 & 0.5094 & 0.2105 & 0.6635 & 0.3380 & 0.2432 & 0.2370 & 0.1981 \\
+			 & NMI & 0.6541 & 0.7129 & 0.1775 & 0.7320 & 0.3062 & 0.1859 & 0.2203 & 0.1221 \\
+			 & ARI & 0.4296 & 0.2262 & 0.0690 & 0.6097 & 0.1868 & 0.0852 & 0.0966 & 0.0669 \\
+			\multirow{3}{*}{FSSC~(TNNLS 2022)} & ACC & 0.4727 & 0.7413 & 0.1725 & 0.5160 & 0.3010 & 0.2098 & 0.1509 & 0.1649 \\
+			 & NMI & 0.5075 & 0.8796 & 0.1647 & 0.5123 & 0.2785 & 0.1762 & 0.0414 & 0.1287 \\
+			 & ARI & 0.2646 & 0.6511 & 0.0506 & 0.3772 & 0.1684 & 0.0744 & 0.0204 & 0.0513 \\
+			\multirow{3}{*}{FPMVS-CAG~(TIP 2022)} & ACC & 0.4364 & 0.3150 & 0.2070 & 0.7310 & 0.3338 & 0.2255 & 0.2358 & 0.1913 \\
+			 & NMI & 0.4906 & 0.6232 & 0.1761 & 0.7053 & 0.3126 & 0.1491 & 0.2315 & 0.1186 \\
+			 & ARI & 0.2479 & 0.2024 & 0.0588 & 0.6035 & 0.1833 & 0.0702 & 0.0963 & 0.0632 \\
+			\multirow{3}{*}{FCAG~(TPAMI 2024)} & ACC & 0.2485 & 0.0013 & 0.0210 & 0.4120 & 0.1369 & 0.1221 & 0.2151 & 0.0167 \\
+			 & NMI & 0.2496 & 0.8195 & 0.0732 & 0.4112 & 0.0678 & 0.0332 & 0.1648 & 0.0847 \\
+			 & ARI & 0.0525 & 0.4757 & 0.0072 & 0.3108 & 0.0108 & 0.0016 & 0.0775 & 0.0332 \\
+			\multirow{3}{*}{UDBGL~(TNNLS 2024)} & ACC & 0.2909 & 0.1656 & 0.1380 & 0.2385 & 0.3659 & 0.1426 & 0.1328 & 0.1332 \\
+			 & NMI & 0.2959 & 0.2135 & 0.1627 & 0.2188 & 0.3931 & 0.0987 & 0.0244 & 0.1052 \\
+			 & ARI & 0.0630 & 0.0051 & 0.0214 & 0.0751 & 0.2233 & 0.0176 & 0.0000 & 0.0373 \\
+			\multirow{3}{*}{EDCAG~(TNNLS 2024)} & ACC & 0.5030 & 0.7763 & 0.1615 & 0.7275 & 0.3347 & 0.1866 & 0.1535 & 0.1583 \\
+			 & NMI & 0.5647 & 0.9154 & 0.1885 & 0.6856 & 0.3481 & 0.1669 & 0.1908 & 0.1375 \\
+			 & ARI & 0.3318 & 0.7322 & 0.0522 & 0.5818 & 0.1770 & 0.0586 & 0.0690 & 0.0576 \\
+			\multirow{3}{*}{BGAE~(TKDE 2024)} & ACC & 0.6909 & 0.4856 & 0.1825 & 0.4775 & 0.3186 & 0.2182 & 0.2342 & 0.1659 \\
+			 & NMI & 0.7231 & 0.7123 & 0.1689 & 0.5050 & 0.3132 & 0.1792 & 0.2350 & 0.1192 \\
+			 & ARI & 0.5367 & 0.2297 & 0.0570 & 0.4002 & 0.1932 & 0.0775 & 0.0953 & 0.0590 \\
+			\multirow{3}{*}{AEVC~(CVPR 2024)} & ACC & 0.5515 & 0.6025 & 0.1635 & 0.8140 & 0.3906 & 0.2247 & 0.1606 & 0.1393 \\
+			 & NMI & 0.6480 & 0.7582 & 0.1775 & 0.7483 & 0.3782 & 0.1705 & 0.1878 & 0.1343 \\
+			 & ARI & 0.4169 & 0.1575 & 0.0375 & 0.6480 & 0.2088 & 0.0668 & 0.0651 & 0.0460 \\
+			\multirow{3}{*}{ALPC~(AAAI 2025)} & ACC & 0.5879 & 0.0144 & 0.1665 & 0.7365 & 0.4033 & 0.2243 & 0.1724 & 0.1403 \\
+			 & NMI & 0.6105 & 0.0745 & 0.1904 & 0.6483 & 0.4203 & 0.1803 & 0.2132 & 0.1233 \\
+			 & ARI & 0.3847 & 0.0012 & 0.0509 & 0.5481 & 0.2531 & 0.0704 & 0.0755 & 0.0428 \\
+			\multirow{3}{*}{SSA-MVC~(NeurIPS 2025)} & ACC & 0.7212 & 0.8531 & 0.1565 & 0.9385 & 0.4615 & 0.2036 & -- & -- \\
+			 & NMI & 0.7242 & 0.9348 & 0.1693 & 0.8820 & 0.4375 & 0.1656 & -- & -- \\
+			 & ARI & 0.5398 & 0.8078 & 0.0446 & 0.8806 & 0.2768 & 0.0653 & -- & -- \\
+			\multirow{3}{*}{CARD（本文）} & ACC & 0.7712 & 0.8925 & 0.1725 & 0.9670 & 0.4908 & 0.2984 & 0.2348 & 0.1759 \\
+			 & NMI & 0.7485 & 0.9601 & 0.1986 & 0.9028 & 0.4646 & 0.2173 & 0.2451 & 0.1504 \\
+			 & ARI & 0.5698 & 0.8691 & 0.0619 & 0.9201 & 0.3276 & 0.1117 & 0.1131 & 0.0709 \\
+			\bottomrule
+		\end{tabular}}
+\end{table*}
+
+\subsection*{C.5 运行时间分析}
+
+图~\ref{fig:runtime} 报告 SUNRGBD 数据集上的单次运行时间对比（不含超参数搜索）。所有方法在同一运行环境下评估。CARD 在 70 秒内完成聚类任务，在基于锚的方法中效率具有竞争力，并远快于 PIC 与 CAL 等稠密图方法——后者在相同设定下需要超过 $10^4$ 秒。强基线 SSA-MVC 因在本实验环境中触发内存不足错误而未纳入比较。
+
+\subsection*{C.6 补充参数分析}
+\begin{figure*}[t]
+	\centering
+	\includegraphics[width=\textwidth,height=0.72\textheight,keepaspectratio]{fig3}
+	\caption{Yale、100Leaves、NUSWIDE 与 UCI Digits 数据集上的参数敏感性分析。}
+	\label{fig:sens-extra1}
+\end{figure*}
+
+\begin{figure*}[t]
+	\centering
+	\includegraphics[width=\textwidth,height=0.72\textheight,keepaspectratio]{fig4}
+	\caption{Scene-15、CCV、SUNRGBD 与 NUSWIDEOBJ 数据集上的参数敏感性分析。}
+	\label{fig:sens-extra2}
+\end{figure*}
+
+本小节对因篇幅限制未在正文中给出的数据集提供全面的参数敏感性分析。我们在搜索的超参数网格上报告全部基准数据集在缺失率 $\rho\in\{0.1,0.3,0.5,0.7,0.9\}$ 下的 ACC 性能曲面。
+
+在所测试的数据集与缺失设定下，CARD 在搜索的超参数网格上总体表现稳定。多数情况下，ACC 曲面在较宽的锚数与扩散相关参数范围内保持平滑且相对平坦，说明所提方法在测试范围内对超参数选择并不过于敏感。
+
+图~\ref{fig:sens-extra1} 与图~\ref{fig:sens-extra2} 汇总了其余基准数据集上的参数敏感性结果，覆盖了广泛的数据规模、视图数与语义复杂度。对每个数据集，我们在五种缺失率下报告性能曲面，以评估不同程度不完整下的鲁棒性。
+
+在 Yale、100Leaves、NUSWIDE 与 UCIDigits 等中小规模数据集上，CARD 对参数变化总体敏感性较低，且不同缺失率下趋势相似。在 Scene-15、CCV、SUNRGBD 与 NUSWIDEOBJ 等更具挑战性的数据集上，方法在较宽的参数范围内仍相对稳定，变化主要出现在高缺失率下锚预算非常小的情形。
+
+总体而言，这些结果表明 CARD 在不同规模数据集与不同程度不完整下数值稳定，且对超参数选择并不过于敏感。结合正文报告的代表性结果，该补充分析进一步支持了所提方法的实用稳定性。
+
+\subsection*{C.7 补充收敛性研究}
+\begin{figure*}[t]
+	\centering
+	\includegraphics[width=\textwidth,height=0.72\textheight,keepaspectratio]{fig5}
+	\caption{Yale、100Leaves、NUSWIDE 与 UCI Digits 数据集上的收敛性分析。}
+	\label{fig:conv1}
+\end{figure*}
+
+\begin{figure*}[t]
+	\centering
+	\includegraphics[width=\textwidth,height=0.72\textheight,keepaspectratio]{fig6}
+	\caption{Scene-15、CCV、SUNRGBD 与 NUSWIDEOBJ 数据集上的收敛性分析。}
+	\label{fig:conv2}
+\end{figure*}
+
+本小节提供全面的收敛性分析，以支撑正文中的观察。我们报告式~\eqref{eq:c2} 中目标函数在全部基准数据集、缺失率 $\rho\in\{0.1,0.3,0.5,0.7,0.9\}$ 下的收敛曲线。
+
+在所有数据集与缺失设定下，CARD 均表现出稳定一致的收敛行为。所有情形中，目标函数在前几轮外层迭代内快速下降，随后进入平稳阶段，未出现明显震荡。
+
+图~\ref{fig:conv1} 与图~\ref{fig:conv2} 汇总了八个特性各异（数据规模、视图数与语义复杂度不同）的基准数据集上的收敛行为。对每个数据集，我们在五种缺失率下报告收敛曲线，以验证 CARD 在不同不完整程度下的稳定性。
+
+在 Yale、100Leaves、NUSWIDE、UCIDigits 与 Scene-15 等中小规模数据集上，CARD 通常在少数几轮外层迭代内趋于稳定，且这种快速稳定对缺失率基本不敏感。在 CCV、SUNRGBD 与 NUSWIDEOBJ 等规模更大、更具挑战性的数据集上，尽管数据规模与结构复杂度提高，目标函数仍稳步下降并达到稳定解，没有明显波动。
+
+总体而言，这些结果为 CARD 在所测试设定下的稳定数值行为提供了经验证据，补充了正文中的收敛性讨论。
+
+\subsection*{C.8 消融实验细节}
+
+本小节给出正文表~\ref{tab:ablation} 中消融变体的详细表述与实现细节。所有消融实验均在完整数据（$\rho=0$）上进行，以保证受控且可解释的比较，使性能差异可归因于结构组件而非缺失视图效应。
+
+消融变体旨在考察 CARD 的两个关键组件：(i) 统一锚超图上的高阶预解扩散；(ii) 通过 $\boldsymbol{C}\leftrightarrow\boldsymbol{Y}$ 耦合实现的聚类反馈。下面逐一描述各变体。
+
+\textbf{平均锚核。} 该变体同时移除高阶预解扩散与聚类反馈。每个视图独立构造其锚诱导核，再对视图特定核取平均：
+\begin{equation}
+\label{eq:c74}
+\begin{adjustbox}{max width=0.92\columnwidth}$\displaystyle \boldsymbol{P}_{\mathrm{intra}}=\frac{1}{V}\sum_{v=1}^{V}\boldsymbol{Q}_v\boldsymbol{Q}_v^{\top},$\end{adjustbox}
+\tag{74}
+\end{equation}
+其中 $\boldsymbol{Q}_v$ 表示按与 $\boldsymbol{Q}$ 相同方式构造、但仅使用视图 $v$ 的归一化视图特定“样本—锚”关联矩阵。该变体在保持相同归一化原则的同时移除了跨视图锚耦合，随后直接对 $\boldsymbol{P}_{\mathrm{intra}}$ 施加核 $K$-means 得到聚类分配。
+
+\textbf{+预解扩散。} 为考察不含聚类反馈时高阶扩散的作用，我们保留 CARD 所用的统一锚扩散算子，同时固定锚核目标，即求解
+\begin{equation}
+\label{eq:c75}
+\begin{adjustbox}{max width=0.92\columnwidth}$\displaystyle \min_{\boldsymbol{C}}\ \mathrm{Tr}\big(\boldsymbol{C}^{\top}\boldsymbol{C}-\boldsymbol{C}^{\top}\boldsymbol{A}\boldsymbol{C}\boldsymbol{A}^{\top}\big)+\mu\|\boldsymbol{C}-\boldsymbol{P}_{\mathrm{intra}}\|_F^2,$\end{adjustbox}
+\tag{75}
+\end{equation}
+其中 $\boldsymbol{A}=\boldsymbol{Q}\boldsymbol{Q}^{\top}$ 是由拼接的多视图锚关联矩阵构造的归一化统一锚—超图扩散算子，$\boldsymbol{P}_{\mathrm{intra}}$ 为上述固定锚核目标。收敛后，对 $\boldsymbol{C}$ 施加核 $K$-means 得到聚类分配，但不把所得划分回馈用于更新 $\boldsymbol{C}$。
+
+\textbf{CARD。} 最后，完整 CARD 模型以聚类诱导的投影算子 $\boldsymbol{S}(\boldsymbol{Y})$ 替代固定锚核目标，并执行正文第 3.5 节描述的自一致性精化。该 $\boldsymbol{C}\leftrightarrow\boldsymbol{Y}$ 反馈使亲和度学习与聚类相互精化。
+
+总体而言，这些消融变体在受控设定下逐步引入高阶扩散与聚类反馈。该表述使表~\ref{tab:ablation} 能够反映预解扩散与 $\boldsymbol{C}\leftrightarrow\boldsymbol{Y}$ 耦合的贡献，而无需依赖视图特定锚之间的一一对应假设。
+
+\end{document}

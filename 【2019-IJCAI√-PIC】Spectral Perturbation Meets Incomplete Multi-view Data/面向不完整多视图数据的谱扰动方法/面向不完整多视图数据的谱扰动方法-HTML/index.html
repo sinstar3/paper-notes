@@ -1,0 +1,318 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>面向不完整多视图数据的谱扰动方法</title>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="katex/katex.min.css">
+<style>
+.content{min-width:0;overflow-wrap:anywhere}
+.content img{max-width:100%;height:auto}
+.content .table-scroll{max-width:100%;overflow-x:auto}
+.content .katex-display{max-width:100%;overflow-x:auto;overflow-y:hidden;padding-bottom:.25em}
+.content h2{scroll-margin-top:54px}
+</style>
+<script defer src="katex/katex.min.js"></script>
+<script defer src="katex/contrib/auto-render.min.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  renderMathInElement(document.querySelector('main'), {
+    delimiters: [{left:'$$',right:'$$',display:true},{left:'\\(',right:'\\)',display:false}],
+    throwOnError: false
+  });
+  const button = document.getElementById('navtoggle');
+  const sidebar = document.getElementById('sidebar');
+  function setOpen(open) {
+    sidebar.classList.toggle('open',open);
+    button.setAttribute('aria-expanded',String(open));
+  }
+  button.addEventListener('click',()=>setOpen(!sidebar.classList.contains('open')));
+  sidebar.querySelectorAll('a').forEach(link=>link.addEventListener('click',()=>setOpen(false)));
+  document.addEventListener('keydown',event=>{if(event.key==='Escape')setOpen(false)});
+});
+</script>
+</head>
+<body>
+<button id="navtoggle" aria-controls="sidebar" aria-expanded="false">☰ 目录</button>
+<nav id="sidebar" aria-label="文章目录"><div class="brand">论文阅读笔记</div><ul><li><a href="#一-主要研究内容">一、主要研究内容</a></li><li><a href="#二-主要贡献">二、主要贡献</a></li><li><a href="#三-主要动机">三、主要动机</a></li><li><a href="#四-具体算法">四、具体算法</a></li><li><a href="#五-实验与结果分析">五、实验与结果分析</a></li><li><a href="#六-总结">六、总结</a></li><li><a href="#来源">来源</a></li></ul></nav>
+<main class="content"><h1>面向不完整多视图数据的谱扰动方法</h1>
+<h2 id="一-主要研究内容">一、主要研究内容</h2>
+<p>这篇论文解决<strong>部分实例缺失下的多视图聚类</strong>问题：某些样本在某些视图中没有观测值，直接做谱聚类会因相似度图被破坏而性能下降。论文的核心主张是<strong>把缺失从数据矩阵转移到相似度矩阵</strong>：先从每个视图观测到的样本学习一张 \(n\times n\) 的相似度矩阵，缺失位置记为 \(\mathrm{NaN}\)，再用其他有效视图的平均相似度补全这些 \(\mathrm{NaN}\)；这样补的是幅值有界的相似度（被约束在 \([0,1]\) 内），而不是无界或带估计偏差的特征。论文指出已有路线的三处局限：其一，<strong>先填补缺失特征再建图</strong>会把填补偏差带入邻接关系，且用平均特征值填补在高缺失率下偏差很大；其二，简单加权平均式融合缺少对谱扰动的显式控制，而拉普拉斯矩阵条目的小扰动会经特征向量放大成聚类结构的大扰动；其三，已有基于谱扰动的加权多视图方法只处理完整数据。</p>
+<p>论文提出<strong>面向扰动的不完整多视图聚类（PIC）</strong>。它把四个任务耦合进一个框架：相似度矩阵生成、相似度矩阵补全、一致性拉普拉斯学习、基于典范角的扰动风险控制。一致性表示取各视图拉普拉斯矩阵的凸组合 \(L^*=\sum_v\omega_v L^v\)，权重不是人为给定，而是通过最小化各视图特征子空间相对共识子空间的扰动上界并加入流形正则自动学出。最终在 \(L^*\) 上运行标准谱聚类（NgSC）得到分组。理论部分用矩阵补全定理、典范角定理与推论说明补全方案的稳定性及权重目标的合理性；实验在四个玩具不完整数据集和三个自然不完整数据集上，与 BSV、PVC、IMG、MIC、DAIMC 五个基线比较，并做参数研究。</p>
+<h2 id="二-主要贡献">二、主要贡献</h2>
+<ol>
+<li><strong>缺失从特征层转移到相似度层。</strong> 用缺失算子 \(P_M\) 为每个视图生成相似度矩阵 \(A^v\in\mathbb R^{n\times n}\)，涉及缺失样本的位置置为 \(\mathrm{NaN}\)。由于约束 \(0\le a_{ij}^v\le1\)，有效相似度是 \(O(1)\) 有界量，因而可以用其他视图的对应相似度均值补全 \(\mathrm{NaN}\)，误差由矩阵补全定理控制。这避免了&quot;估计缺失特征→用估计值建图&quot;的误差传递链[5]。</li>
+<li><strong>以谱扰动为 fusible 判据的一致性学习。</strong> 将学习一致性划分 \(Y^*\) 转化为学习一致性拉普拉斯 \(L^*=\sum_v\omega_v L^v\)（式(4)）。根据矩阵扰动理论，拉普拉斯扰动经特征向量放大[9,18]，论文用<strong>典范角</strong>度量各视图特征子空间与共识子空间的接近程度，把&quot;降低扰动风险&quot;写成最小化 \(\sum_v\|L^*U^v-U^v\Sigma^v\|_F^2\)（式(5)）。</li>
+<li><strong>流形正则自动确定视图权重。</strong> 具有相似聚类能力的视图应获得相近权重：以 \(s_{ij}=\pi-\theta_{ij}\) 构造相似度并加入 \(\beta\omega^\top H\omega\)（式(6)–(7)），使目标最终化为一个标准二次规划（式(8)），可闭式/QP 求解，并给出复杂度 \(O(m^3n^2k+m^3)\)（\(m\ll n,\ k\ll n\)）。</li>
+<li><strong>理论与实验双重验证。</strong> 给出补全稳定性定理[5]、典范角扰动界[9]及推论，并在玩具与自然不完整数据上验证：PIC 在所有 PER 设置和三个自然不完整数据集上取得最佳 ACC 与 NMI。以 3Sources 为例，PIC 的 ACC/NMI 为 \(88.08\pm1.22\) / \(73.50\pm1.45\)，而表现最好的对比方法 DAIMC 为 \(58.68\pm8.12\) / \(48.80\pm7.27\)。</li>
+</ol>
+<h2 id="三-主要动机">三、主要动机</h2>
+<ol>
+<li><strong>特征缺失会直接破坏建图证据。</strong> 如果样本 \(x_i\) 在视图 \(v\) 中不可见，那么它与其他样本的距离以及由距离导出的邻接都无法计算。传统做法先用平均特征值填补再用填补值建图，误差会沿&quot;填补→相似度→谱分解→划分&quot;链式传播，PER 越大偏差越明显。论文选择不重建特征，而是在每张视图相似度矩阵中把缺失位置显式标成 \(\mathrm{NaN}\)，只补相似度。</li>
+<li><strong>补相似度比补特征更稳。</strong> 相似度被约束 \(0\le a_{ij}\le1\)，是 \(O(1)\) 有界量，噪声水平 \(\delta\) 很小；矩阵补全定理[5]保证恢复误差随 \(\delta\) 线性有界。因此可以用有效视图的平均相似度向量 \(\overline{a^{\mathrm{ave}}}=\sum_j a^j/N_v\) 填充 \(\mathrm{NaN}\)，把这个补全看成对有界矩阵的稳定恢复。</li>
+<li><strong>单纯平均式融合不控制谱扰动。</strong> 谱聚类的划分由拉普拉斯矩阵的前 \(k\) 个特征向量决定；文献[9]的定理 4.2 指出拉普拉斯条目的小扰动会造成特征向量的大扰动。因此不能只把各视图&quot;平均&quot;起来，而应显式约束各视图特征子空间相对共识子空间的偏离，用典范角把扰动量化并纳入权重学习。</li>
+<li><strong>聚类能力相近的视图应权重相近。</strong> 若两视图的前 \(k\) 特征向量张成的子空间之间的最大典范角很小，说明它们表达的聚类结构相近。将其转成相似度 \(s_{ij}=\pi-\theta_{ij}\) 并用流形正则[3]约束权重差异，可使权重分配由数据自身决定，而非手工设定。</li>
+</ol>
+<h2 id="四-具体算法">四、具体算法</h2>
+<p><strong>输入</strong>：\(m\) 个视图的数据矩阵 \(X_1,\ldots,X_m\)（每个样本至少在一个视图可用）、簇数 \(c\)、参数 \(\beta\)。
+<strong>输出</strong>：\(c\) 个簇的聚类结果（在 \(L^*\) 上运行谱聚类）。</p>
+<h3 id="1-模型">1 模型</h3>
+<h4 id="1-1-核心符号与维度">1.1 核心符号与维度</h4>
+<div class="table-scroll"><table>
+<thead>
+<tr>
+<th>符号</th>
+<th>含义与维度</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>\(n,m,c\)</td>
+<td>样本总数、视图数、簇数</td>
+</tr>
+<tr>
+<td>\(X^v\in\mathbb R^{d_v\times n_v}\)</td>
+<td>第 \(v\) 个视图的特征矩阵，\(d_v\) 为特征维，\(n_v\le n\) 为观测样本数</td>
+</tr>
+<tr>
+<td>\(A^v\in\mathbb R^{n\times n}\)</td>
+<td>第 \(v\) 个视图学习出的相似度矩阵，缺失位置为 \(\mathrm{NaN}\)</td>
+</tr>
+<tr>
+<td>\(P_M\) / \(P_\Omega\)</td>
+<td>缺失算子 / 补全算子</td>
+</tr>
+<tr>
+<td>\(D^v,L^v\in\mathbb R^{n\times n}\)</td>
+<td>第 \(v\) 个视图的度矩阵与归一化拉普拉斯，\(L^v=(D^v)^{-1/2}(A^v)^\top(D^v)^{-1/2}\)</td>
+</tr>
+<tr>
+<td>\(U^v\in\mathbb R^{n\times k},\ \Sigma^v\in\mathbb R^{k\times k}\)</td>
+<td>\(L^v\) 的前 \(k\) 个特征向量与前 \(k\) 个特征值组成的矩阵</td>
+</tr>
+<tr>
+<td>\(L^*\in\mathbb R^{n\times n},\ \omega\in\mathbb R^{m}\)</td>
+<td>一致性拉普拉斯与视图权重（\(\sum_v\omega_v=1,\ \omega_v\ge0\)）</td>
+</tr>
+<tr>
+<td>\(\theta_i,\gamma\)</td>
+<td>典范角与特征值间隙</td>
+</tr>
+<tr>
+<td>\(Q^v\in\mathbb R^{m\times m},\ f^v\in\mathbb R^{m}\)</td>
+<td>二次型矩阵与线性项，\(Q^v_{ij}=\mathrm{Tr}(L_iU^v(U^v)^\top(L^v)^\top)\)，\(f_i^v=\mathrm{Tr}(L_iU^v(\Sigma^v)^\top(U^v)^\top)\)</td>
+</tr>
+</tbody>
+</table></div>
+<h4 id="1-2-相似度生成与补全">1.2 相似度生成与补全</h4>
+<p>完整数据上的相似度学习（式(1)）为</p>
+<p>$$
+\min_{A}\ \sum_{i,j=1}^{n}\|x_i-x_j\|_2^2\,a_{ij}+\alpha\sum_{i=1}^{n}\|a_i\|_2^2
+\quad\mathrm{s.t.}\ a_{ii}=0,\ 0\le a_{ij}\le 1,\ \mathbf 1^\top a_i=1.
+\tag{1}
+$$</p>
+<p>定义缺失算子 \(P_M(x_i^v)=x_i^v\)（第 \(v\) 视图观测到 \(x_i\)）或 \(\mathrm{NaN}\)（未观测）。将式(1)中的 \(x_i\) 换成 \(P_M(x_i^v)\) 得到</p>
+<p>$$
+\min_{A^v}\ \sum_{i,j=1}^{n}\|P_M(x_i^v)-P_M(x_j^v)\|_2^2\,a_{ij}^v+\alpha\sum_{i=1}^{n}\|a_i^v\|_2^2
+\quad\mathrm{s.t.}\ a_{ii}^v=0,\ 0\le a_{ij}^v\le 1,\ \mathbf 1^\top a_i^v=1.
+\tag{2}
+$$</p>
+<p>若 \(x_i\) 或 \(x_j\) 在视图 \(v\) 缺失，则 \(a_{ij}^v=\mathrm{NaN}\)，其余位置由闭式解给出。记 \(d_{ij}^v=\|P_M(x_i^v)-P_M(x_j^v)\|_2^2\)（涉及缺失时为 \(\mathrm{NaN}\)），式(2)可写成向量形式（式(3)），用文献[15]的闭式解逐行求解：</p>
+<p>$$
+\min_{a_i^v}\ \left\|a_i^v+\frac{2}{\alpha}d_i^v\right\|_2^2
+\quad\mathrm{s.t.}\ a_{ii}^v=0,\ 0\le a_{ij}^v\le 1,\ \mathbf 1^\top a_i^v=1.
+\tag{3}
+$$</p>
+<p>补全算子为 \(P_\Omega(a_i^v)=a_i^v\)（该行无 \(\mathrm{NaN}\)）或 \(\overline{a^{\mathrm{ave}}}\)（否则），其中 \(\overline{a^{\mathrm{ave}}}=\sum_j a^j/N_v\)，\(a^j\) 是视图 \(j\) 中对应第 \(i\) 个条目的有效相似度向量，\(N_v\) 为这类视图数。其稳定性由定理 1[5]支撑：若观测噪声 \(\|P_\Omega(Z)-Z\|_F\le\delta\)，则以高概率</p>
+<p>$$
+\|Z-\hat Z\|_F\le 4\,\frac{\sqrt{r(2+\rho)\min(t_1,t_2)}}{\rho}\,\delta+2\delta .
+$$</p>
+<p>论文取 \(t_1=t_2=n\)，并指出 \(a_{ij}\in[0,1]\) 保证 \(\delta\) 很小，故补全稳定有效。</p>
+<h4 id="1-3-一致性拉普拉斯与扰动目标">1.3 一致性拉普拉斯与扰动目标</h4>
+<p>一致性拉普拉斯取凸组合（式(4)）：</p>
+<p>$$
+L^*=\sum_{v=1}^{m}\omega_v L^v,\quad \mathrm{s.t.}\ \sum_{v=1}^{m}\omega_v=1,\ \omega_v\ge 0 .
+\tag{4}
+$$</p>
+<p>设 \(U^v=[u_1^v,\ldots,u_k^v]\)、\(U^*=[u_1^*,\ldots,u_k^*]\)，\(\gamma_1\le\cdots\le\gamma_k\) 为 \((U^v)^\top U^*\) 的奇异值，则典范角 \(\theta_i=\arccos(\gamma_i)\)。定理 2[9]：若存在间隙 \(\gamma\) 使 \(|\lambda_k^v-\lambda_k^*|\ge\gamma\) 且 \(\lambda_{k+1}^v\ge\gamma\)，则</p>
+<p>$$
+\frac{1}{k}\|\sin\Theta\|_F\le\frac{1}{\gamma}\|L^*U^v-U^v\Sigma^v\|_F .
+$$</p>
+<p>论文的推论 1 给出 \(\frac{1}{k}\|\sin\Theta\|_F\le\frac{1}{\gamma}n\epsilon\)（<strong>核对说明</strong>：原文证明链末行写为 \(\frac{1}{\gamma}\sqrt k\,n\epsilon\)，与推论陈述差一个 \(\sqrt k\)，此处如实记录该不一致）。由于 \(\gamma\) 可视为常数，降低扰动风险等价于（式(5)）</p>
+<p>$$
+\min_{L^*,\omega}\ \sum_{v=1}^{m}\|L^*U^v-U^v\Sigma^v\|_F^2
+\quad\mathrm{s.t.}\ L^*=\sum_{v=1}^{m}\omega_v L^v,\ \sum_{v}\omega_v=1,\ \omega_v\ge 0 .
+\tag{5}
+$$</p>
+<p>令 \(s_{ij}=\pi-\theta_{ij}\)、\(H=D^u-S\)（\(S=(s_{ij})\)，\(D^u_{ii}=\sum_j s_{ij}\)），加入流形正则（式(6)）：</p>
+<p>$$
+\min_{\omega}\ \frac12\sum_{i,j=1}^{m}s_{ij}(\omega_i-\omega_j)^2\ \widehat{=}\ m\,\omega^\top H\omega .
+\tag{6}
+$$</p>
+<p>合并得式(7)：</p>
+<p>$$
+\min_{L^*,\omega}\ \sum_{v=1}^{m}\|L^*U^v-U^v\Sigma^v\|_F^2+\beta\,\omega^\top H\omega
+\quad\mathrm{s.t.}\ L^*=\sum_{v=1}^{m}\omega_v L^v,\ \sum_v\omega_v=1,\ \omega_v\ge0 .
+\tag{7}
+$$</p>
+<p>代入 \(L^*=\sum_v\omega_v L^v\) 并展开二次型，得到关于 \(\omega\) 的标准二次规划（式(8)）：</p>
+<p>$$
+\min_{\omega}\ \omega^\top\Big(\sum_{v=1}^{m}Q^v+\beta I\Big)\omega-2\,\omega^\top\Big(\sum_{v=1}^{m}f^v\Big)
+\quad\mathrm{s.t.}\ \sum_v\omega_v=1,\ \omega_v\ge 0 .
+\tag{8}
+$$</p>
+<p>其中 \(Q^v_{ij}=\mathrm{Tr}\big(L_i U^v (U^v)^\top (L^v)^\top\big)\)、\(f_i^v=\mathrm{Tr}\big(L_i U^v (\Sigma^v)^\top (U^v)^\top\big)\)（原文在 3.4 节说明其定义将在下一页给出，4.1 节重述）。式(8)是凸二次规划，式(2)关于 \(a_i^v\) 二阶导数为正也是凸问题，故收敛性有保证。</p>
+<h3 id="2-求解步骤">2 求解步骤</h3>
+<p><strong>（1）逐视图生成相似度。</strong> 对每个视图 \(v\)，用式(2)/(3) 的闭式解求 \(A^v\)，缺失位置为 \(\mathrm{NaN}\)。
+<strong>（2）补全相似度。</strong> 对每个 \(A^v\) 中 \(\mathrm{NaN}\) 用 \(P_\Omega\)（其他有效视图的相似度均值）填补。
+<strong>（3）计算归一化拉普拉斯。</strong> 对每个补全后的 \(A^v\) 计算 \(L^v=(D^v)^{-1/2}(A^v)^\top(D^v)^{-1/2}\)。
+<strong>（4）谱分解。</strong> 取 \(L^v\) 的前 \(k\) 个特征向量 \(U^v\) 与特征值 \(\Sigma^v\)。
+<strong>（5）学习视图权重。</strong> 通过式(8) 的二次规划求 \(\omega\)；参数按 \(\beta=\tilde\beta\cdot\big\|\sum_v Q^v\big\|_F/\|I\|_F\) 设置，实验中 \(\tilde\beta=0.1\)。
+<strong>（6）求一致性表示。</strong> 按式(4) 计算 \(L^*=\sum_v\omega_v L^v\)。
+<strong>（7）谱聚类。</strong> 在 \(L^*\) 上运行 NgSC[14]（对 \(U^*\) 逐行归一化得 \(Y\)，再做 K-means）得到 \(c\) 个簇。</p>
+<p><strong>复杂度与收敛。</strong> 相对单视图谱聚类，PIC 的额外开销来自式(8) 的二次规划，为 \(O(m^3n^2k+m^3)\)；因 \(m\ll n\)、\(k\ll n\)，其量级不高于单视图谱聚类的 \(O(n^3)\)。算法不要求迭代优化全部变量，可用磁盘数据实现，适合小内存机器；大规模数据可结合采样加速[2,11]。</p>
+<h2 id="五-实验与结果分析">五、实验与结果分析</h2>
+<h3 id="1-实验设置">1 实验设置</h3>
+<p>数据集见原论文表 1（单栏表，保留完整表头与脚注）。四个由完整数据构造的玩具数据集（100Leaves、Flowers17、Mfeat、ORL）与三个自然不完整数据集（3Sources、BBC、BBCSport）；符号 \(m,c,n,n_v,d_v\) 分别表示视图数、簇数、样本数、各视图样本数与特征维数。</p>
+<p><a href="images/table1.png"><img src="images/table1.png" alt="表 1 · 数据集统计" /></a></p>
+<p><em>表 1 · 数据集统计。（原文表 1，单栏；上标字母对应数据源脚注。）</em></p>
+<p>不完整数据通过 PER（Partial Example Ratio）随机移除部分样本的部分视图生成；额外抽样 PER \(=0\) 表示全部视图可见。基线：BSV（最佳单视图，NgSC[14]）、PVC[10]、IMG[26]（后两者仅支持两视图，报告所有两视图组合中的最好结果）、MIC[17]、DAIMC[7]（多视图）。各算法运行 20 次，报告 ACC 与 NMI 的平均值；PIC 取 \(\tilde\beta=0.1\)。</p>
+<h3 id="2-玩具数据集-随缺失率变化的性能">2 玩具数据集：随缺失率变化的性能</h3>
+<p>PER 取 \(0,0.1,0.3,0.5,0.7,0.9\)。图 1 给出四个玩具数据集上的 ACC/NMI 曲线。</p>
+<p><a href="images/fig1.png"><img src="images/fig1.png" alt="图 1 · 四个玩具不完整数据集上不同 PER 的聚类性能" /></a></p>
+<p><em>图 1 · 四个玩具不完整数据集上不同 PER 设置的聚类性能（原文图 1，跨双栏）。</em></p>
+<p>原文报告：在所有 PER 设置下 PIC 均优于基线；随着 PER 增大所有方法性能下降。作者将基线的劣势归因于用平均特征值填补缺失实例带来的较大偏差，尤其在 PER 较高时；PIC 将特征缺失转为相似度缺失并用有效视图平均相似度补全，因而更稳健。对比方法中 DAIMC 优于其余基线但仍低于 PIC。</p>
+<h3 id="3-自然不完整数据集-主结果">3 自然不完整数据集：主结果</h3>
+<p>表 2 给出三个自然不完整数据集上各方法 20 次运行的 ave\(\pm\)std（跨双栏表）。</p>
+<p><a href="images/table2.png"><img src="images/table2.png" alt="表 2 · 三个自然不完整数据集上的聚类性能" /></a></p>
+<p><em>表 2 · 三个自然不完整数据集上的聚类性能（原文表 2，跨双栏；数值为 ACC/NMI 的 ave±std）。</em></p>
+<p>逐项核对表 2 数值：</p>
+<div class="table-scroll"><table>
+<thead>
+<tr>
+<th>数据集</th>
+<th>指标</th>
+<th>BSV</th>
+<th>PVC</th>
+<th>IMG</th>
+<th>MIC</th>
+<th>DAIMC</th>
+<th>PIC</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>3Sources</td>
+<td>ACC</td>
+<td>22.50±0.63</td>
+<td>26.45±0.39</td>
+<td>25.59±0.13</td>
+<td>43.73±6.28</td>
+<td>58.68±8.12</td>
+<td><strong>88.08±1.22</strong></td>
+</tr>
+<tr>
+<td>3Sources</td>
+<td>NMI</td>
+<td>5.30±0.27</td>
+<td>1.77±0.25</td>
+<td>2.00±0.12</td>
+<td>38.94±5.58</td>
+<td>48.80±7.27</td>
+<td><strong>73.50±1.45</strong></td>
+</tr>
+<tr>
+<td>BBC</td>
+<td>ACC</td>
+<td>40.79±1.02</td>
+<td>37.80±0.97</td>
+<td>29.92±0.01</td>
+<td>57.07±9.74</td>
+<td>51.34±7.44</td>
+<td><strong>87.03±0.05</strong></td>
+</tr>
+<tr>
+<td>BBC</td>
+<td>NMI</td>
+<td>25.99±2.33</td>
+<td>14.72±0.11</td>
+<td>6.24±0.01</td>
+<td>39.19±6.54</td>
+<td>37.74±7.23</td>
+<td><strong>70.12±0.02</strong></td>
+</tr>
+<tr>
+<td>BBCSport</td>
+<td>ACC</td>
+<td>40.99±0.81</td>
+<td>44.33±1.46</td>
+<td>37.86±0.07</td>
+<td>58.66±9.39</td>
+<td>75.16±8.82</td>
+<td><strong>76.02±5.28</strong></td>
+</tr>
+<tr>
+<td>BBCSport</td>
+<td>NMI</td>
+<td>26.60±0.48</td>
+<td>13.77±1.67</td>
+<td>7.55±0.03</td>
+<td>46.26±6.74</td>
+<td>57.80±9.53</td>
+<td><strong>75.12±2.05</strong></td>
+</tr>
+</tbody>
+</table></div>
+<p>PIC 在三个数据集的 ACC 与 NMI 六项指标上均为最高。以 3Sources 的 ACC 为例，对比方法中 DAIMC 的值为 \(58.68\pm8.12\)，MIC 为 \(43.73\pm6.28\)；PIC 比 DAIMC 高 29.40 个百分点。多视图方法（MIC、DAIMC、PIC）整体优于两视图方法（PVC、IMG），但两视图方法并不总是优于单视图 BSV；作者据此认为多视图信息有助于提升聚类结果。</p>
+<h3 id="4-参数研究">4 参数研究</h3>
+<p>图 2 展示 \(\tilde\beta\) 从 \(10^{-4}\) 到 \(10^{3}\) 变化时 PIC 在三个自然不完整数据集上的平均性能。</p>
+<p><a href="images/fig2.png"><img src="images/fig2.png" alt="图 2 · 三个自然不完整数据集上的参数研究" /></a></p>
+<p><em>图 2 · 三个自然不完整数据集上的参数研究（原文图 2，单栏）。</em></p>
+<p>原文报告：三个数据集上 \(\tilde\beta\) 在 \(0.1\)（即 \(10^{-1}\)）附近时 PIC 始终取得良好性能。由于采用归一化 \(\beta=\tilde\beta\cdot\|\sum_v Q^v\|_F/\|I\|_F\)，同一 \(\tilde\beta=0.1\) 可用于所有数据集。</p>
+<h2 id="六-总结">六、总结</h2>
+<ol>
+<li><strong>核心贡献是把缺失问题从数据矩阵搬到相似度矩阵。</strong> 相似度有 \([0,1]\) 约束、幅值 \(O(1)\)，使缺失项可用其他视图的相似度均值稳定补全，并由矩阵补全定理给出误差界[5]。这条路径避开了缺失特征估计误差向图结构的传播。</li>
+<li><strong>一致性表示的选择有扰动理论依据。</strong> 以 \(L^*=\sum_v\omega_v L^v\) 为共识拉普拉斯，以典范角度量各视图特征子空间的偏离，将扰动上界转化为式(5) 的目标；流形正则[3]使聚类能力相近的视图获得相近权重。这是 PIC 相对简单加权融合的关键区别。</li>
+<li><strong>理论与实现均支持小内存部署。</strong> 式(2) 与式(8) 均为凸问题，收敛有保证；额外复杂度 \(O(m^3n^2k+m^3)\) 在 \(m\ll n,\ k\ll n\) 下不高于单视图谱聚类，且无需对所有变量迭代优化。</li>
+<li><strong>实验结论要明确实验口径。</strong> 性能对比在 20 次运行的平均值上进行，PER 从 0 到 0.9；PIC 在玩具数据集的所有 PER 设置及三个自然不完整数据集的六项指标上均取得最高值，这些结果支撑该设置下的聚类表现，而非无条件的最优性声明。</li>
+<li><strong>需保留的原文细节。</strong> 推论 1 陈述与证明末行存在 \(\sqrt k\) 因子不一致；原文表 1 的视图数脚注与上标数据集来源需要区分；图 1/表 2 为跨双栏资产，图 2/表 1 为单栏资产，笔记中按原布局引用。</li>
+</ol>
+<h2 id="来源">来源</h2>
+<ul>
+<li>[1] Hao Wang, Linlin Zong, Bing Liu, Yan Yang, and Wei Zhou. Spectral Perturbation Meets Incomplete Multi-view Data. In <em>Proceedings of the Twenty-Eighth International Joint Conference on Artificial Intelligence (IJCAI 2019)</em>, pages 3514–3520, 2019. DOI: <a href="https://doi.org/10.24963/ijcai.2019/510">10.24963/ijcai.2019/510</a>.</li>
+<li>[2] Deng Cai and Xinlei Chen. Large scale spectral clustering via landmark-based sparse representation. <em>IEEE Trans. Cybern.</em>, 45(8):1669–1680, 2015.</li>
+<li>[3] Deng Cai, Xiaofei He, Xiaoyun Wu, and Jiawei Han. Non-negative matrix factorization on manifold. In <em>ICDM</em>, pages 63–72, 2008.</li>
+<li>[4] Yang Cai, Yuanyuan Jiao, Wenzhang Zhuge, Hong Tao, and Chenping Hou. Partial multi-view spectral clustering. <em>Neurocomputing</em>, 311:316–324, 2018.</li>
+<li>[5] Emmanuel J. Candes and Yaniv Plan. Matrix completion with noise. <em>Proceedings of the IEEE</em>, 98(6):925–936, 2010.</li>
+<li>[6] Guoqing Chao, Shiliang Sun, and Jinbo Bi. A survey on multi-view clustering. <em>arXiv:1712.06246</em>, 2017.</li>
+<li>[7] Menglei Hu and Songcan Chen. Doubly aligned incomplete multi-view clustering. In <em>IJCAI</em>, pages 2262–2268, 2018.</li>
+<li>[8] Shudong Huang, Zhao Kang, Ivor W. Tsang, and Zenglin Xu. Auto-weighted multi-view clustering via kernelized graph learning. <em>Pattern Recognit.</em>, 88:174–184, 2019.</li>
+<li>[9] Blake Hunter and Thomas Strohmer. Performance analysis of spectral clustering on compressed, incomplete and inaccurate measurements. <em>arXiv:1011.0997</em>, 2010.</li>
+<li>[10] Shao-Yuan Li, Yuan Jiang, and Zhi-Hua Zhou. Partial multi-view clustering. In <em>AAAI</em>, pages 1968–1974, 2014.</li>
+<li>[11] Yeqing Li, Feiping Nie, Heng Huang, and Junzhou Huang. Large-scale multi-view spectral clustering via bipartite graph. In <em>AAAI</em>, pages 2750–2756, 2015.</li>
+<li>[12] Xinwang Liu et al. Late fusion incomplete multi-view clustering. <em>IEEE TPAMI</em>, pages 1–14, 2018.</li>
+<li>[13] Bojan Mohar, Y. Alavi, G. Chartrand, and O. R. Oellermann. The Laplacian spectrum of graphs. <em>Graph Theory, Combinatorics, and Applications</em>, 2(12):871–898, 1991.</li>
+<li>[14] Andrew Y. Ng, Michael I. Jordan, and Yair Weiss. On spectral clustering: Analysis and an algorithm. In <em>NIPS</em>, pages 849–856, 2001.</li>
+<li>[15] Feiping Nie, Xiaoqian Wang, Michael I. Jordan, and Heng Huang. The constrained Laplacian rank algorithm for graph-based clustering. In <em>AAAI</em>, pages 1969–1976, 2016.</li>
+<li>[16] Feiping Nie, Lai Tian, and Xuelong Li. Multiview clustering via adaptively weighted procrustes. In <em>KDD</em>, pages 2022–2030, 2018.</li>
+<li>[17] Weixiang Shao, Lifang He, and Philip S. Yu. Multiple incomplete views clustering via weighted nonnegative matrix factorization with \(l_{2,1}\) regularization. In <em>ECML-PKDD</em>, pages 318–334, 2015.</li>
+<li>[18] G. W. Stewart and Jiguang Sun. <em>Matrix perturbation theory</em>. Academic Press, 1990.</li>
+<li>[19] Hong Tao et al. Reliable multi-view clustering. In <em>AAAI</em>, pages 4123–4130, 2018.</li>
+<li>[20] Qianqian Wang et al. Partial multi-view clustering via consistent GAN. In <em>ICDM</em>, pages 1290–1295, 2018.</li>
+<li>[21] Hao Wang, Yan Yang, and Bing Liu. GMC: Graph-based multi-view clustering. <em>IEEE TKDE</em>, pages 1–14, 2019.</li>
+<li>[22] Jie Wen, Yong Xu, and Hong Liu. Incomplete multiview spectral clustering with adaptive graph learning. <em>IEEE Trans. Cybern.</em>, pages 1–12, 2018.</li>
+<li>[23] Chang Xu, Dacheng Tao, and Chao Xu. Multi-view learning with incomplete views. <em>IEEE Trans. Image Process.</em>, 24(12):5812–5825, 2015.</li>
+<li>[24] Yan Yang and Hao Wang. Multi-view clustering: A survey. <em>Big Data Mining and Analytics</em>, 1(2):83–107, 2018.</li>
+<li>[25] Qiyue Yin, Shu Wu, and Liang Wang. Unified subspace learning for incomplete and unlabeled multi-view data. <em>Pattern Recognit.</em>, 67:313–327, 2017.</li>
+<li>[26] Handong Zhao, Hongfu Liu, and Yun Fu. Partial multi-view clustering. In <em>AAAI</em>, pages 1968–1974, 2016.</li>
+<li>[27] Liang Zhao et al. Incomplete multi-view clustering via deep semantic mapping. <em>Neurocomputing</em>, 275:1053–1062, 2018.</li>
+<li>[28] Wei Zhou, Hao Wang, and Yan Yang. Consensus graph learning for incomplete multi-view clustering. In <em>PAKDD</em>, pages 529–540, 2019.</li>
+<li>[29] Xinzhong Zhu et al. Localized incomplete multiple kernel k-means. In <em>IJCAI</em>, pages 3271–3277, 2018.</li>
+<li>[30] Linlin Zong, Xianchao Zhang, Xinyue Liu, and Hong Yu. Weighted multi-view spectral clustering based on spectral perturbation. In <em>AAAI</em>, pages 4621–4628, 2018.</li>
+</ul>
+
+</main>
+</body>
+</html>

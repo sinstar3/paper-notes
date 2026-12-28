@@ -1,0 +1,33 @@
+{
+  "commit": "b21d2507a4dd592b17a9bb0e6a5c2d998b5ebfd2",
+  "public_file_tree": "third_party/OAGL/oagl_capsule_files.json",
+  "AGLSR_files_found": [],
+  "dataset_views_equal": [
+    true,
+    true,
+    true,
+    true,
+    true
+  ],
+  "dataset_labels_equal": true,
+  "dataset_sha256": "407942253a69a5459c93fd017b936df65317fdc9422e3deb27fea70c4c1358ad",
+  "source_sha256": {
+    "code\\data_preprocess.m": "c13d2e8bde92bccf14a0981f9dbf41451367b34d0b1a6481be52ecb45bbdb0f3",
+    "code\\data_preprocess_investigation.m": "26a5cf3b40c6fb6ace3f000d7b89048ccd18b1d0143c8f90df6d8e619ee737a6",
+    "code\\main.m": "6c0eeccdbc876b5717584df65af7ac4c0959db32fc1e21a64f6cd7310af20dd0",
+    "code\\main_convergence.m": "fbdb448cc3f479b284e6a01d273e145e9fe28a6f77ff545cf72ff212e710a990",
+    "code\\main_lr_investigation.m": "5c190ffafb12771651bf7854b6c6fffd05ddfdeda2d7ca556f80f709763e6839",
+    "code\\main_parameters.m": "2b7657c928ae5472a6e44d290b8bed1a0bb274ffee12b548233720c7b8606484",
+    "code\\oagl.m": "322239e19dc93fd880cb052d4ea16fe942d911c1ff6fd90899b286b04cd6aa29",
+    "code\\update_Y.m": "e96e374fc97d21041ffecfbfd85baca18ff92c9d18800cfdfea1087adfcf6b32",
+    "code\\utility\\accuracy.m": "8c1d8b662faeb56363441df2989454bab328ad774b2a0e9b8ea0665c0b8d81bd",
+    "code\\utility\\alrr.m": "13398766502bbcb4f646ef24f8d4e5c1c57d3cb50547cefdd4425d91ef5c7e79",
+    "code\\utility\\calculate_results.m": "cf262771ed08d007c498010b3a79dde3674a777ab648a23adeccbcf12ed4ccec",
+    "code\\utility\\constructW_PKN.m": "8277bcc1a09e8e39f00edce10e7f138204ced010d2ede82b38d3181f156b2e5c",
+    "code\\utility\\f_pca.m": "a274783cec3d79babc335e755707fb761115886e74a2cea251f154cf74e40e41",
+    "code\\utility\\hungarian.m": "c7f42d4196429430c61174bc6f49183704daea67ece321a4b99be58b1030da76",
+    "code\\utility\\normalize_multiview_data.m": "25d4cbc26f9e05daf04bdf7dfe292424edc18e70f00b687ca40df3af6b5fb4e8",
+    "code\\utility\\prox_tnn.m": "4df01a294fc6178c9d07add7676913af311e294082f8ef69bc377a4bb775bade",
+    "code\\utility\\update_Y.m": "995a932d8d1ae08deb5ae4204f7e24f64b3b6a7d0372c9c3627103b907c26345"
+  }
+}

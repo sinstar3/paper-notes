@@ -1,0 +1,9 @@
+[
+  {
+    "index": 2,
+    "phase": "validate",
+    "exit_code": 3221226505,
+    "recovered_by": "resume",
+    "note": "Native process exit before epoch logs; no Python traceback. Original short log was overwritten before archival support was added."
+  }
+]

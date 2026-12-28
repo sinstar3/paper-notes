@@ -1,0 +1,635 @@
+
+========== PAGE 1 ==========
+Towards Learnable Anchor for Deep Multi-View Clustering
+BochengWang1,ChushengZeng1,MulinChen1*,XuelongLi2
+1SchoolofArtificialIntelligence,OPticsandElectroNics(iOPEN),
+NorthwesternPolytechnicalUniversity,China
+2InstituteofArtificialIntelligence(TeleAI),ChinaTelecom,China
+wangbocheng@mail.nwpu.edu.cn,zcs@mail.nwpu.edu.cn,chenmulin@nwpu.edu.cn,xuelong li@ieee.org
+Abstract mitigatetheinter-viewconflictandperceivemulti-viewcon-
+sistency,manyrepresentationalignmentstrategiesarelever-
+Deepmulti-viewclusteringincorporatinggraphlearninghas
+aged,suchascontrastivelearning(Xuetal.2022b;Huetal.
+presented tremendous potential. Most methods encounter
+2023), and label distribution alignment (Cheng et al. 2021; costlysquaretimeconsumptionw.r.t.datasize.Theoretically,
+Xuetal.2022a;Liuetal.2024).Overall,mostdeepMVC
+anchor-basedgraphlearningcanalleviatethislimitation,but
+relateddeepmodelsmainlyrelyonmanualdiscretizationap- modelsemphasizethediscriminabilityoftheoutputembed-
+proachestoselectanchors,whichindicatesthat1)theanchors dingtoimproveclustering.
+arefixedduringmodeltrainingand2)theymaydeviatefrom Recently,someworksintegratethegraphlearningtheory
+thetrueclusterdistribution.Consequently,theunreliablean- into deep MVC, which considers the structure relationship
+chorsmaycorruptclusteringresults.Inthispaper,wepropose between samples while learning the discriminative embed-
+theDeepMulti-viewAnchorClustering(DMAC)modelthat ding (Yang et al. 2023; Yan et al. 2023; Wang et al. 2024).
+performsclusteringinlineartime.Concretely,theinitialan-
+Thesenovelmodelscapturethetopologicalstructurebycon-
+chorsareintervenedbythepositive-incentivenoisesampled
+structingadatasimilaritygraph,andthusoptimizingrepre-
+fromGaussiandistribution,suchthattheycanbeoptimized
+sentation learning based on graph data mining techniques,
+withanewlydesignedanchorlearningloss,whichpromotesa
+such as graph convolution network and structure preserva-
+clearrelationshipbetweensamplesandanchors.Afterwards,
+anchor graph convolution is devised to model the cluster tion scheme (Wang et al. 2023b; Xiao et al. 2023). These
+structureformedbytheanchors,andthemutualinformation methods usually require computing the edge weights be-
+maximization loss is built to provide cross-view clustering tweenanytwosamplestobuildafullsamplegraph,which
+guidance. In this way, the learned anchors can better repre- leadstocostlytimecomplexityO(n2)wherenistheamount
+sentclusters.Withtheoptimalanchors,thefullsamplegraph of samples. One theoretical solution to this problem is an-
+iscalculatedtoderiveadiscriminativeembeddingforcluster- chorgraphlearningthatcanacceleratethetrainingtolinear
+ing. Extensive experiments on several datasets demonstrate
+timew.r.t.n(Dongetal.2023;Cuietal.2023).Theperfor-
+thesuperiorperformanceandefficiencyofDMACcompared
+manceofanchorgraphlearningandfinalclusteringheavily
+tostate-of-the-artcompetitors.
+dependsontheanchorquality.However,mostdeepmodels
+employnon-differentiablemanualprocedures(e.g.,random
+Introduction selectionandk-means)todeterminethefinalanchors,which
+In real-world data acquisition, a sample is often recorded means the anchors are not learnable. Ideally, each sample
+fromdifferentviewsorsources(Cuietal.2024),constitut- should be represented by a certain anchor, and the anchors
+ingmulti-viewdata.Forinstance,animagecanbedistilled shouldreflecttheclusterdistribution.Iftheselectedanchors
+by multiple feature descriptors (e.g., color, shape, and spa- cannot represent the original samples and cluster centroids
+tialrelation),andadocumentcanbeinterpretedfrommulti- well,theclusteringresultmaybeadverselyaffected.
+pleperspectives(e.g.,topicdistribution,wordsequence,and To remedy the problems, we establish the Deep Multi-
+wordfrequency).Toadapttotheactualapplicationenviron- view Anchor Clustering (DMAC) model. As shown in Fig.
+ment, many types of unsupervised Multi-View Clustering 1,thepipelineofDMACcanbepartitionedintothreemain
+(MVC) have emerged. Among them, deep MVC incorpo- items.Firstly,thepositive-incentiveperturbationisinjected
+rates the enormous advantages of neural networks on rep- into the initial anchors to yield a learnable mechanism for
+resentation learning, and has presented outstanding perfor- theanchors.Then,anchorgraphconvolutionisusedtopro-
+manceinreal-worldscenarios. ducetheclusterindicatorofanchorsforeachview,andthe
+In general, deep MVC sets up a separate auto-encoder cross-view agreement is obtained by the proposed mutual
+for each view, and then the learned multiple view-specific informationmaximizationloss.Finally,thelearnedanchors
+embeddingsarefusedintoaconsensustoinferclusters.To are leveraged to reveal the structural relationship between
+samplestoimpeladiscriminativeembedding.Thekeycon-
+*Correspondingauthor. tributionsofthispaperarelistedasfollows.
+Copyright©2025,AssociationfortheAdvancementofArtificial
+Intelligence(www.aaai.org).Allrightsreserved. • Anchor graph learning is incorporated into the deep
+5202
+raM
+61
+]GL.sc[
+1v72421.3052:viXra
+========== PAGE 2 ==========
+Figure 1: Pipeline of DMAC. Note that the encoders are omitted. For the a-th view, Z(a) is the data embedding, A(a) is the
+anchorgraph,AGCN isthecorrespondinganchorgraphconvolutionnetwork,andF(a) istheanchorclusteringdistribution
+a
+thatrecordstheprobabilityofananchorbelongingtoeachcluster.Zisthesharedfusionembeddingamongviews.Urepresents
+thelearnableanchorsinjectedwiththeperturbation.TheoverallframeworkisupdatedbyminimizingEq.(16).Thefinalresult
+isgainedbyperformingk-meansontheconvergentZ.
+multi-view clustering framework. Compared to most verseeffectsofview-privateinformation.CVCL(Chenetal.
+competitors, the proposed model can capture structural 2023) advocates unifying the cluster assignment by multi-
+information with learnable anchors in a high-efficiency viewcontrastivelearning.
+lineartimetoameliorateembeddinglearning. Theabovementionedrepresentativeshavepresentedgood
+• Aperturbation-drivenmechanismisproposedtoimprove clustering capacity in experiments. However, most models
+the anchor quality adaptively during model training. By focus on the intrinsic features while neglecting the struc-
+infusingbeneficialperturbations,thelearnedanchorsare ture relationship among samples that is essential to detect
+adjusted to foster a distinct similarity relationship with the clustering distribution (Huang et al. 2019; Wang et al.
+the samples, thus representing the original data more 2019; Chen, Wang, and Li 2024). Recently, some scholars
+comprehensively. introducethegraphlearningtheoryintodeepMVCtomine
+the structural information explicitly. CMGEC (Wang et al.
+• An anchor graph convolution network is devised to in-
+2021)employsagraphfusionnetworktointegratemultiple
+fer the anchor clustering distribution of each view. The
+structural graphs into a consensus. DFP-GNN (Xiao et al.
+mutualinformationamongmultipledistributionsismax-
+2023)parallelsgraphneuralnetworkswithauto-encodersto
+imizedtoexploretheconsistentanchorclusteringdistri-
+learnthefeature-andstructure-levelembeddingsimultane-
+bution,soastoproduceclustering-orientedanchors.
+ously.DealMVC(Yangetal.2023)constructsthedatasim-
+ilarity graph to guide clustering-oriented contrastive learn-
+RelatedWork
+ing. GCFAggMVC (Yan et al. 2023) utilizes the similarity
+DeepMulti-ViewClustering relationshipamongembeddingstoamelioraterepresentation
+Benefiting from the powerful representation learning abil- fusion. SURER (Wang et al. 2024) concatenates multiple
+ity of neural networks, deep MVC has achieved dominant view-specific graphs into a heterogeneous graph to explore
+clusteringperformanceinpracticalapplications(Fangetal. the complementary relationship among views via the het-
+2023b). Generally, deep MVC leverages auto-encoders to erogeneousgraphneuralnetwork.ThosedeepMVCmodels
+learn a series of view-specific embeddings, and then ex- that incorporate the graph structure information have pre-
+ecutes representation fusion to infer the consensus clus- sented enormous development potential. Nevertheless, ex-
+ter indications. Many models are proposed to promote the isting methods usually require computing the full sample
+clustering-friendlydeepembedding.DAMC(Lietal.2019)
+graph,whichencountersasquaredcomplexityO(n2)where
+introduces the adversarial training mechanism to improve nisthenumberofsamples.Inthispaper,weplantointro-
+thediscriminabilityofthelearnedembedding.DEMVC(Xu ducetheanchortheorytoachievedeepMVCinlineartime.
+et al. 2021) pursues a consistent cluster structure between
+Anchor-BasedMulti-ViewClustering
+viewstoexploitthecross-viewcomplementaryinformation.
+In (Trosten et al. 2021), the importance of representation Anchors, also known as landmarks, are widely used in
+alignment for MVC is analyzed theoretically, and a con- graph-basedandsub-spaceMVC(Yangetal.2024).Anan-
+trastive learning based deep MVC method is established. choristherepresentativeoflocaldata(ChenandCai2011).
+MFLVC(Xuetal.2022b)performsthefeature-andcluster- By learning an anchor graph that records the adjacency re-
+level contrastive learning simultaneously to inhibit the ad- lation between samples and anchors, the similarity among
+========== PAGE 3 ==========
+samplescanbeestimatedapproximatelytoderivetheclus- Perturbation-DrivenAnchorLearning
+ters.SFMC(Lietal.2020)fusesmultipleanchorgraphsinto Anchorgraphlearningrequiresestimatingmultipleanchors
+aconsensusbipartitegraphwiththerankconstraint.MSGL inadvance.Existingmodelsusuallyusethemanualsetting
+(Kangetal.2021)usesthedataself-expressionpropertyto strategytoselectanchors,whichinhibitsthelearnabilityof
+realize the adaptive anchor selection and graph optimiza- anchors.Therefore,weconstructageneratortolearntheper-
+tion. FDAGF (Zhang et al. 2023) allows multiple anchor turbation to adjust anchors, and design the anchor learning
+combinations as inputs to improve the flexibility and gen- losstoobtainthepositiveperturbationthatimprovesanchor
+eralizationability.E2OMVC(Wangetal.2023a)calculates
+quality.
+the spectral embeddings of anchor graphs and fuses them
+into the final cluster representation. CAMVC (Zhang et al. Perturbation Generation Network. Denoting U(cid:98) as the
+2024) utilizes the estimated labels to optimize cluster-wise minitialsharedanchorsobtainedbyperformingk-meanson
+anchors. Z,thegenerationnetworkproduceslearnableperturbationε
+Since the number of anchors is much smaller than the to inject U(cid:98). In this way, the anchors can be optimized by
+samplesize,anchor-basedMVChasoutstandingefficiency. updatingεthroughbackpropagation.
+Nevertheless, most relevant algorithms are limited by shal- To begin with, the initial perturbation ϵ is sampled from
+low graph learning that the anchor graph is calculated via thestandardmultivariateGaussiandistribution
+the original features directly. There is little exploration
+ϵ∼N(0,I), (3)
+(Dong et al. 2023; Cui et al. 2023) of anchor-based deep
+MVC, which neglects the optimization of anchor quality whereIisanidentitymatrix,andϵhasthesamedimension-
+withmodeltraining.Inspiredbythepositive-incentivenoise alityasU(cid:98).
+(Li 2022), we plan to generate positive noise perturbation Then,weuseapseudo-siameseperceptrontosimulatethe
+to guide high-quality anchor learning, and design the an- mean µ and deviation σ of the perturbation, which are for-
+chorgraphconvolutionmoduletocapturecross-viewanchor mulatedas
+clusteringconsistency.
+µ=MLP
+µ
+(U(cid:98)), σ =MLP
+σ
+(U(cid:98)). (4)
+Methodology Consequently,theperturbationεisupdatedas
+In this section, the proposed DMAC is elaborated. DMAC ε=µ+σ⊙ϵ, (5)
+generates positive perturbation to ameliorate the anchors
+where⊙referstotheHadamardproduct.Eq.(5)meetsthe
+sharedamongviews,andutilizesanchorgraphconvolution
+reparameterization trick (Kingma and Welling 2014) that
+toextracttheclusterdistributionofanchors.
+optimizesεbybackpropagation.Finally,theanchormatrix
+Notations: matrices and vectors are expressed as upper-
+isupdatedas
+caseandlowercaseletters,respectively.ForamatrixX,both
+U=U(cid:98) +ε. (6)
+X andx meanthei-throw.||x || ,||x || ,and||X|| de-
+i i i 1 i 2 F
+noteℓ ,ℓ ,andFrobeniusnorm,respectively.
+Sinceεisoptimizedgraduallyduringtraining,thelearn-
+1 2
+abilityoftheanchormatrixUisachieved.
+PreliminaryWork
+AnchorLearningLoss. Giventhelearnableanchors,the
+Denote{X(1),X(2),···,X(v)}asthemulti-viewdatawith relationshipbetweensamplesandanchorsisexploredtoim-
+nsamples,vviews,andcclusters.DMACfollowsthemain- provethequalityofanchors.
+stream deep MVC framework consisting of view-specific Intuitively, the ideal anchors can be considered as sub-
+embeddinglearningandembeddingfusion.Inthispart,the centroids,whichareappropriatelydispersed,andeachsam-
+framework is introduced briefly to pave the subsequent in- ple is strongly associated with a corresponding anchor.
+novativemodules. Therefore, the similarity of the sample and anchors is cru-
+Specifically, the unshared encoder is used to learn view- cial to evaluate the anchor quality. Denoting q(a) ∈ R1×m
+specificdeepembedding i
+asthesimilarityvectorbetweenthesampleZ(a) andman-
+Z(a) =Encoder a (X(a)). (1) chorsU,q(a)iscomputedas i
+ij
+Based on the resultant embeddings {Z(1), Z(2), ···,
+Z(v)}, the simple but effective average weighting (Wang q(a) =
+(cid:16) 1+||Z(
+i
+a)−Uj||2
+2
+(cid:17)−1
+. (7)
+etal.2024)isemployedtocalculatethefusionembedding ij (cid:80)m(cid:16) 1+||Z(
+i
+a)−Uk||2
+2
+(cid:17)−1
+k
+v
+Z= 1(cid:80) Z(i), (2) Then,weintroducethepositive-incentivenoisetheoryto
+v
+i pave the anchor learning loss. In other words, the pertur-
+whichisfedintoaclusteringalgorithmtogainthelabels. bation ε is regarded as the potential positive noise, which
+Very lately, graph learning theory is introduced into the satisfiesthedefinitionin(Li2022).
+above framework, aiming to extract the topological struc- Definition1. Mathematically,thepositivenoiseϵ satisfies
+π
+ture of sample space to enhance embedding learning. Most
+E(T|ϵ )<E(T), (8)
+related models encounter an expensive time complexity π
+O(n2).Differently,weintegrateanchorgraphlearninginto where T represents a specific downstream task, and E(·)
+deepMVCtoreducethecomplexitytolineartime. computestheinformationentropy.
+========== PAGE 4 ==========
+According to Definition 1, the positive-incentive noise Forthea-thview,therowinanchorclusteringdistribution
+aimstoreducetheuncertaintyofaspecificdownstreamtask. F(a) ∈Rm×crecordstheprobabilityofananchorbelonging
+Consideringthattheanchorsarerepresentativesoftheorig- toeachcluster.Specifically,theforwardpropagationofl-th
+inaldata,theuncertaintyofanchorselectiontaskismainly hiddenlayerinAGCN is
+a
+reflectedbythedistributionofq i (a).Tobespecific,forasam- F(a)(l+1) =φ (cid:16) D−1 (cid:0) S(a)(cid:1)T S(a)F(a)(l)W(l) (cid:17) , (11)
+pleZ(a),ifallvaluesinq(a) areveryclose,therelationship S(a)
+i i
+between the sample and anchors is ambiguous, which in- where D ∈ Rm×m is the diagonal degree matrix of
+S(a)
+dicates a high uncertainty. That is to say, we need to learn S(a) thatthej-thitemis (cid:80)ns(a), (cid:16) D−1 (cid:0) S(a)(cid:1)T S(a) (cid:17) ∈
+aextremelyunbalancedq(a),whereinoneelementismuch i ij S(a)
+i Rm×m isthesymmetricanddoublystochasticanchorsimi-
+largerthantheothers.
+laritygraph(Zhangetal.2022)thatconformstothecriterion
+Therefore,forthea-thview,thetaskentropyE(T|ϵ )in
+π ofGCN,W(l) istheparametermatrix,andφ(·)isacertain
+Eq.(8)canbequantifiedas
+activationfunction.NotethatF(a)(0) =U.
+n (cid:16) (cid:17) n m (cid:16) (cid:17)
+L(a) = 1 (cid:80) E q(a) =−1 (cid:80)(cid:80) q(a)log q(a) . TheneuronnumberofthelastlayerinAGCNistheclus-
+AL n i i n i j ij ij ternumberc,andthesoftmaxfunctionisusedforactivation.
+(9) MultipleAGCNsdonotshareparameterstolearntheanchor
+ByminimizingEq.(9),eachsampletendstoholdahighly clusterstructureforeachview.
+correlated anchor, such that the anchors can represent the
+ConsistencyMaximizationLoss. WeadoptMutualInfor-
+datadistributionwell.Inthefollowingpart,weaimtomake
+mation (MI) to measure the difference among {F(1), F(2),
+theanchorsalignedwiththeclusterdistribution.
+···,F(v)}.ComparedtothewidespreadKLdivergence,MI
+AnchorClusteringConsistencyMaximization satisfiessymmetrytoincreasecomputationalefficiency.The
+largeMI,themoresimilarthetwodistributionsis.Basedon
+To learn clustering-oriented anchors, we devise anchor
+MI,theconsistencymaximizationlossforthea-thviewis
+graphconvolutiontoinfertheanchorclusteringdistribution
+of each view, and introduce mutual information to capture L(a) =−1 (cid:80) v (cid:80) m MI (cid:16) F(a),F(b) (cid:17) , (12)
+cross-view anchor clustering consistency, so as to provide CM m i i
+b=a+1 i
+trainingguidanceforanchorlearning.
+where
+Anchor Graph Learning. Since the proposed anchor (cid:16) (cid:17) (cid:16) (cid:17)
+MI F(a),F(b) = (cid:80) (cid:80) p(x,y)log p(x,y) .
+graphconvolutionnetworkrequiresgraphdataasinput,we i i p(x)p(y)
+firstpresentanchorgraphlearning.
+x∼F(
+i
+a)y∼F
+i
+(b)
+(13)
+Anchorgraphrecordsthestructuraldependencebetween
+By minimizing Eq. (12), multiple anchor clustering dis-
+samples and anchors. For the a-th view, an ideal anchor
+tributions are aligned to relieve the adverse effects of view
+graphS(a)respectsthefollowingassumption.
+conflictandview-privateinformation.Unlikeexistingdeep
+Assumption1. Theedges(a) isnegativelycorrelatedwith MVC, the module achieves cross-view consensus from the
+ij
+thedistancebetweenthecorrespondingnodesZ(a)andU . perspective of anchors rather than samples, which is con-
+i j ducivetopropellinganexplicitclusterstructureofanchors.
+Assumption1alsoreflectsthefundamentalclusteringsce-
+nario,thatpointswithsmalldistancesaremorelikelytobe StructurePreservationviaAnchorGraph
+withinthesamecluster.Hence,forthea-thview,theanchor
+Inthispart,thestructuralgraphofsamplesiscalculatedvia
+graphlearningproblemcanbeexpressedas
+thelearnedanchorgraph.Onthisbasis,thestructurepreser-
+n m vation loss is developed to promote a discriminative multi-
+min (cid:80)(cid:80) ||Z(a)−U ||2s(a)+γ||S(a)||2,
+S(a) i j i j 2 ij F (10) vie B w as e e m d b o e n dd th in e g a . nchorgraphS(a),thefullsamplegraphof
+s.t.∀i||s(a)|| =1,0≤s(a) ≤1,
+i 1 i thea-viewcanbemeasuredwith
+wheres(a)isthei-throwoftheanchorgraphS(a) ∈Rn×m, G(a) =S(a)D−1 (cid:0) S(a)(cid:1)T . (14)
+i S(a)
+andthesecondtermevadesthateachsampleonlyconnects
+Obviously, the resultant G(a) ∈ Rn×n is a symmetric and
+withthenearestanchor.Theconstraintthatthesumofeach
+rowinS(a)is1aimstoapproachAssumption1. doublystochasticgraph(Zhangetal.2023).
+According to (Nie, Zhu, and Li 2017), problem (10) can
+Withthea-thfullsamplegraphG(a),thestructurepreser-
+besolvedwithanefficientclosed-formsolution,whichalso vationlossis
+evadestheselectionofparameterγ. L( S a P ) = (cid:80) n ||Z i −Z j ||2 2 g i ( j a), (15)
+AnchorGraphConvolution. Basedontheview-specific i,j
+anchor graph S(a) and shared anchors U, we introduce whichcanbereplacedwithEq.(19)toacceleratethematrix
+graph convolution (Kipf and Welling 2016) to calculate multiplication. There is a concern that Eq. (15) may triv-
+theanchorclusteringdistribution,leadingtoAnchorGraph ially cause all samples to be mapped to the same embed-
+ConvolutionNetwork(AGCN). ding,whichiscalledrepresentationcollapse.InTheorem1,
+========== PAGE 5 ==========
+wededucethattheanchorlearninglosscanbeseenasareg- Dataset Samples Views Classes Dimensions
+ularizationtermtopenalizethetrivialsolution.
+Yale 165 3 15 4096,3304,6750
+By minimizing Eq. (15), the learned fusion embedding
+PIE 680 3 68 484,256,279
+Z is actuated to reserve the internal data structure of each
+BBC 685 4 5 4659,4633,4665,4684
+view,thatis,thesamplesinthesameclassremaincompact. NUS 2400 6 10 64,144,73,128,225,500
+The complementary structural information across views is CCV 6773 3 20 4000,5000,5000
+mined to ameliorate a discriminative fusion embedding for ALOI 10800 4 100 77,13,64,125
+clusteringperformanceimprovement.
+Table1:Descriptionsofreal-worlddatasets.
+JointLossandOptimizer
+CombiningEqs.(9),(12),and(15),thejointlossis
+Ineachforwardpropagation,thecomputationcomplexity
+v (cid:16) (cid:17)
+L= (cid:80) L(a) +αL(a) +βL(a) , (16) ofembeddinglearningandfusionisO(n).Then,theinitial
+AL CM SP
+a anchorselectionneedsO(nm)viak-means,andthegenera-
+torrequiresO(m)tooutputtheperturbationmatrix.Finally,
+wherebothαandβ arethetrade-offparameters.
+consideringthatD−1 isadiagonalmatrix,theconsumption
+The classical RMSprop optimizer (Zhang and Sennrich S(a)
+2019)isadoptedtotrainDMAC.Thefinalresultisobtained ofanchorgraphconvolutionisO(nm).
+by performing k-means (Hartigan and Wong 1979) on the Ineachbackpropagation,theanchorlearninglossneeds
+fusionrepresentationZ. O(nm)tocalculatetheentropiesofallrowsinQ.Thestruc-
+turepreservationlosscanbewrittenasthetraceform
+DiscussionandAnalysis Tr (cid:16) ZTD(a)Z−ZTS(a)D−1 (cid:0) S(a)(cid:1)T Z (cid:17) , (19)
+TheoreticalAdvantageofAnchorLearningLoss G S(a)
+In this part, we discuss that the proposed anchor learning whereD(a) ∈ Rn×n isthedegreematrixofG(a) shownin
+loss shown in Eq. (9) is beneficial for relieving representa- G
+Eq.(14).SinceG(a) isadoublystochasticmatrix,D(a) ∈
+tioncollapse.Theanchorlearninglosscanberegardedasa G
+Rn×n isanidentitymatrix.Thecalculationconsumptionof
+regularizationtermofthestructurepreservationlossshown
+structurepreservationlossisalsoO(nm)withEq.(19).Fi-
+inEq.(15)toboostadiscriminativefusionembeddingZ.
+nally,theconsistencymaximizationlossneedsO(m).
+Theorem1. MinimizingEq.(9)isequivalenttopenalizing
+Inconclusion,thetimecomplexityofDMACisO(nm).
+thetrivialsolution(i.e.,representationcollapse)toEq.(15).
+Normally,thequantityofanchorsismuchsmallerthanthe
+samplesize(i.e.,m≪n),sotheaveragecomplexityofeach
+Proof. Without loss of generality, we develop the proof
+iterationcanbeseenasO(n).
+fromtheperspectiveofthea-thview.Theconverse-negative
+propositioncorrespondingtothetheoremis
+Experiments
+(cid:16) (cid:17)
+(Z→Z∗)⇒ L(a) ̸→0 , (17) In this section, the proposed DMAC is compared with ad-
+AL
+vancedcompetitors.Theablationanalysisisalsoconducted.
+whereZ∗ isthetrivialsolutiontoEq.(15),thatis,allrows
+inZtendtobethesame. Real-WorldDatasets
+BecauseU ∼ Z(i.e.,UissampledfromZ),allanchors
+Six public real-world datasets that are widely used in clus-
+alsotendtobethesamewhenZ=Z∗.Hence,theprobabil-
+tering study are collected as benchmarks, including image-
+itydistributionq i (a)betweensampleZ( i a)andanchormatrix typeYale(Belhumeur,Hespanha,andKriegman1997),PIE
+Uisverysmooth,andthentheanchorlearninglossreaches (Grossetal.2010)andALOI(Houleetal.2010),text-type
+theupperbound.Theabovedeductioncanbeformulizedas BBC(GreeneandCunningham2006)andNUS(Bryantand
+(cid:16) (cid:17) Ng 2015), and video-type CCV (Jiang et al. 2011). Each
+(Z→Z∗) ⇒ ⇒ (cid:16) ( L U (a → ) → U l ∗ o ) g ⇒ (m) ∀ ̸→ i∀ 0 j (cid:17) q . i ( j a) → m 1 (18) s b a le m 1 pl d e is is pl p a r y e s p t r h o e ce b s a s s e i d c w in i f t o h rm th a e ti ℓ o 2 n n o o f rm eac n h or d m at a a l s iz e a t. tion.Ta-
+AL
+EvaluationMetrics
+The original proposition and converse-negative proposi-
+tionpossessthesametruthandfalsehoodproperty.Proposi- Twowidespreadmetricsareadoptedtoquantifythecluster-
+tion(17)istrue,sothetheoremisproven.Theproofcanbe ingresult,includingAccuracy(ACC)andNormalizedMu-
+generalizedtoanyvieweasily. tualInformation(NMI).BothACCandNMIarepositively
+correlatedwiththeclusteringperformance.Themathemati-
+LinearComputationComplexity calexpressioncanbefoundin(Wangetal.2020).
+DMACisabletoaccomplishMVCinthelineartimecom-
+ComparisonwithCompetitors
+plexityO(n).Toavoidexcessivesymboldefinitionandim-
+prove readability, we only analyze the influence of sample Competitors. Nine state-of-the-art methods are selected
+sizenandanchornumberm. as competitors, including four shallow algorithms GMC
+========== PAGE 6 ==========
+Yale PIE BBC NUS CCV ALOI Avg
+Method
+ACC NMI ACC NMI ACC NMI ACC NMI ACC NMI ACC NMI ACC NMI
+GMC 69.70 70.06 21.18 44.24 69.05 47.87 18.24 9.96 10.66 0.43 57.05 73.50 40.98 41.01
+MSGL 40.61 47.32 15.74 46.08 46.28 23.15 15.25 5.27 12.42 7.11 15.81 39.66 24.35 28.10
+LMVSC 57.58 58.10 36.32 63.33 66.42 53.92 20.67 8.58 18.29 14.09 58.51 76.37 42.97 45.73
+UDBGL 53.33 58.76 24.26 52.72 72.85 50.94 24.08 13.11 25.57 20.83 52.44 61.02 42.09 42.90
+CMGEC 36.36 42.60 14.77 45.33 87.37 71.44 24.87 10.83 22.21 23.67 56.42 72.89 40.33 44.46
+DealMVC 75.18 76.81 23.82 52.14 64.75 41.20 20.04 9.49 13.95 6.87 17.50 44.50 35.87 38.50
+GCFAggMVC 66.06 66.51 27.94 59.15 63.65 48.87 23.42 10.69 35.43 32.92 54.52 72.21 45.17 48.39
+DFP-GNN 56.36 63.39 24.26 56.88 75.09 58.73 29.42 16.12 21.33 19.36 49.15 66.12 42.60 46.77
+SURER 61.82 67.68 30.29 64.16 79.85 64.24 27.33 16.17 24.91 26.86 43.94 64.03 44.69 50.52
+DMAC 78.18 78.06 43.24 68.16 88.61 74.49 29.29 16.20 36.18 33.17 60.35 74.29 55.98 57.40
+Table2:Clusteringperformanceoftenmethodsonsixdatasets.Boldandunderlinedvaluesmeantheoptimalandsub-optimal
+resultsrespectively.ThecolumntermedavgdisplaystheaverageACCandNMIofeachmethod.
+wo/PD wo/CM DMAC
+Figure3:AnchorsimilaritymatrixUUTonBBC.
+alsocalculatetheaverageACCandNMIofeachalgorithm
+onalldatasets.Ingeneral,DMACpresentsthebestcluster-
+Figure2:Runtime(s)ofdeepmodelsonfourdatasets.Note
+ing ability. The success of DMAC proves the feasibility of
+thatallrecordsareconvertedbylogarithmicbase2.
+applyinganchorgraphlearningtodeepMVC.DMAClearns
+high-quality anchors with the proposed perturbation-driven
+anchorlearningscheme,andthenminesthemulti-viewan-
+(Wang, Yang, and Liu 2019), MSGL (Kang et al. 2021), chor clustering consistency via anchor graph convolution
+LMVSC (Kang et al. 2020) and UDBGL (Fang et al. and mutual information maximization to further accelerate
+2023a), and five deep models CMGEC (Wang et al. 2021), clustering-oriented anchors, so as to accurately reveal the
+DealMVC (Yang et al. 2023), GCFAggMVC (Yan et al. structural graph for clustering improvement. According to
+2023), DFP-GNN (Xiao et al. 2023) and SURER (Wang the experimental results, we also summarize the following
+et al. 2024). Among them, MSGL, LMVSC and UDBGL viewpoints. Firstly, compared with the traditional shallow
+areanchor-basedMVC,andalldeepmodelsincorporatethe methods, the deep models achieve better clustering scores,
+graphstructureinformation. which indicates the enormous potential of neural networks
+onimprovingMVC.Secondly,theperformanceofGCFAg-
+Setups. The grid search is used to explore the optimal
+gMVC and SURER are more prominent than other deep
+parameter setup for each algorithm. The parameter grid of
+methods.SURERandGCFAggMVCleveragedatasimilar-
+competitors are set as the recommendations in the original
+itygraphstoguideheterogeneousgraphembeddinglearning
+article. For example, the parameter α of MSGL is selected
+andfeatureaggregationrespectively,whichreflectsthepos-
+from{0.001,0.01,0.1,1,10,50}.FortheproposedDMAC,
+itive effects of structural information on the two key steps
+the number of anchors m is set automatically according to
+√
+ofdeepMVC,namely,view-specificrepresentationlearning
+(Nie,Wang,andLi2019),i.e.,thelowerboundof n×c.
+andmulti-viewrepresentationfusion.
+Thegridforbothαandβis{10−3,10−2,10−1,1,101,102,
+103}.Themaximaliterationsare100.
+EfficiencyComparison. Fig.2displaystheclusteringef-
+The traditional methods are executed on Matlab 2019a
+ficiency of deep models. It is observed that DMAC has the
+withanInteli9-12900HXCPU.Alldeepmodelsareimple-
+shortestruntime.ComparedwithadvanceddeepMVCmod-
+mentedviaPyTorch,andtrainedwithaNVIDIARTX-3090
+elsthatincorporategraphstructurelearning,DMACavoids
+GPU.Eachalgorithmisrepeated10timesforobjectivity.
+inefficientfullsamplegraphlearningandgraphconvolution.
+PerformanceComparison. Table2recordstheclustering Thenewanchorlearningmechanismandanchorgraphcon-
+performance of all algorithms. For ease of comparison, we volutionnetworkhavelineartimecomplexitytheoretically,
+========== PAGE 7 ==========
+Dataset Metric wo/PD wo/CM DMAC
+ACC 66.02 72.73 78.18
+Yale
+NMI 66.90 75.15 78.06
+ACC 34.12 33.82 43.24
+PIE
+NMI 62.94 62.97 68.16
+ACC 87.15 88.47 88.61
+BBC
+NMI 70.68 73.99 74.49
+Yale PIE
+ACC 24.53 27.67 29.29
+NUS
+NMI 14.29 15.35 16.20
+ACC 32.28 34.26 36.18
+CCV
+NMI 29.96 31.72 33.17
+ACC 44.45 54.79 60.35
+ALOI
+NMI 65.86 70.10 74.29
+Table3:AblationresultsofmainmodulesinDMAC.Bold
+valuesemphasizetheoptimalresults.
+BBC NUS
+Figure5:ACCofDMACwithdifferentparametersαandβ.
+fusion embedding via the structure preservation loss. The
+advantage of DMAC over wo/PD reflects the practicability
+wo/PD wo/CM DMAC
+ofTheorem1,thatis,theproposedanchorlearninglosscan
+Figure 4: Visualization of fusion embedding Z on BBC. suppressrepresentationcollapse.
+Eachpointisdrawnasitsactuallabelvalue.
+ParameterSensitivity
+soastospeedupthetrainingprocess. Finally,thesensitivityofDMACtothetrade-offparameters
+αandβisexplored.Fig.5exhibitsACCofDMACunderthe
+AblationStudyandVisualization predefined parameter grid. It can be seen that the influence
+ofβ ismoresignificantthanthatofα,becauseβ isdirectly
+Intheablationexperiment,wedesigntwovariantsbasedon
+related to the fusion representation Z that derives the final
+the complete DMAC. Concretely, wo/PD removes the per-
+result. The preliminary observation suggests that the com-
+turbation generation network and anchor learning loss, and
+binationoflargeαandβ ismorelikelytofacilitateagood
+wo/CM suspends the consistency maximization loss. Table
+clusteringresult.Overall,theperformancefluctuationisrel-
+3showstheablationcomparison.DMACstillmaintainsthe
+ativelysmoothwithinanappropriaterange.
+bestclusteringperformance,whichprovesthepositiverole
+oftheproposedmodules.
+Tointuitivelydisplaytheeffectsofnewmodules,wevi- Conclusion
+sualizethesimilaritymatrixofanchors(i.e.,UUT)inFig.
+3. It is exhibited that the anchor similarity matrix learned In this paper, we propose an anchor-based deep multi-
+byDMAChasthemostdistinctdiagonal,whichmeansthe view clustering model termed DMAC. Different from tra-
+anchorsarerelativelydispersivetoadequatelyrepresentthe ditional manual anchor selection ways, DMAC introduces
+sampleclusters.Thesignificantdegradationofwo/PDcom- a perturbation-driven anchor learning mechanism to make
+pared to DMAC further proves the advantages of learnable theanchorslearnable.Specifically,inspiredbythepositive-
+anchors. The disparity between wo/CM and DMAC indi- incentivenoisetheory,anoisegenerationnetworkisestab-
+cates that mining cross-view anchor clustering information lished to produce the perturbation adaptively, which is in-
+isbeneficialtoguideclustering-orientedanchorlearningfor jected into anchors under the guidance of anchor learning
+performanceimprovement. loss. Besides, the anchor graph convolution module is de-
+In addition, we utilize UMAP (McInnes, Healy, and signedtoextracttheclusterstructureofanchorswithineach
+Melville2018)tovisualizethelearnedfusionembeddingZ view,andthenthemulti-viewanchorclusteringconsistency
+on BBC. As shown in Fig. 4, the result derived by DMAC canbeperceivedwithmutualinformationmaximization.In
+has a more obvious inter-class partition, which means a this manner, DMAC is able to optimize the anchors during
+small inter-class similarity. The ablation comparison again thetrainingprocedure,andpursueadesiredanchordistribu-
+indicatesthat,thenewmodulesareconducivetolearnhigh- tion for clustering. Theoretical analysis shows that DMAC
+quality and clustering-friendly anchors for accurate struc- has a linear time complexity O(n). Experiments report the
+ture learning, so as to improve the discriminative ability of superiorperformanceandefficiencyofDMAC.
+========== PAGE 8 ==========
+Acknowledgments Gross,R.;Matthews,I.;Cohn,J.;Kanade,T.;andBaker,S.
+2010. Multi-pie. ImageandVisionComputing,28(5):807–
+This work was supported by the National Key Re-
+813.
+search and Development Program of China (Grant No:
+2022ZD0160803), and the National Natural Science Foun- Hartigan,J.A.;andWong,M.A.1979. AlgorithmAS136:
+dationofChina(GrantNo:61871470). Ak-meansclusteringalgorithm.JournaloftheRoyalStatis-
+ticalSociety:SeriesC(appliedstatistics),28(1):100–108.
+References Houle, M. E.; Kriegel, H.-P.; Kro¨ger, P.; Schubert, E.; and
+Zimek, A. 2010. Can shared-neighbor distances defeat the
+Belhumeur,P.N.;Hespanha,J.P.;andKriegman,D.J.1997.
+curseofdimensionality. InProceedingsoftheScientificand
+Eigenfaces vs. fisherfaces: Recognition using class specific
+StatisticalDatabaseManagement,482–500.
+linear projection. IEEE Transactions on Pattern Analysis
+andMachineIntelligence,19(7):711–720. Hu, S.; Zou, G.; Zhang, C.; Lou, Z.; Geng, R.; and Ye, Y.
+2023. Joint contrastive triple-learning for deep multi-view
+Bryant,C.;andNg,H.T.2015. Howfararewefromfully
+clustering.InformationProcessingandManagement,60(3):
+automatichighqualitygrammaticalerrorcorrection.InPro-
+103284.
+ceedingsoftheAnnualMeetingoftheAssociationforCom-
+Huang,Z.;Zhou,J.T.;Peng,X.;Zhang,C.;Zhu,H.;andLv,
+putationalLinguistics,697–707.
+J. 2019. Multi-view Spectral Clustering Network. In Pro-
+Chen, J.; Mao, H.; Woo, W. L.; and Peng, X. 2023. Deep
+ceedingsoftheInternationalJointConferenceonArtificial
+multiviewclusteringbycontrastingclusterassignments. In
+Intelligence,2563–2569.
+ProceedingsoftheIEEE/CVFInternationalConferenceon
+Jiang, Y.-G.; Ye, G.; Chang, S.-F.; Ellis, D.; and Loui,
+ComputerVision,16752–16761.
+A. C. 2011. Consumer video understanding: A benchmark
+Chen, M.; Wang, B.; and Li, X. 2024. Deep Contrastive database and an evaluation of human and machine perfor-
+GraphLearningwithClustering-OrientedGuidance.InPro- mance. In Proceedings of the ACM International Confer-
+ceedings of the AAAI Conference on Artificial Intelligence, enceonMultimediaRetrieval,1–8.
+11364–11372.
+Kang, Z.; Lin, Z.; Zhu, X.; and Xu, W. 2021. Structured
+Chen,X.;andCai,D.2011. Largescalespectralclustering graph learning for scalable subspace clustering: From sin-
+with landmark-based representation. In Proceedings of the gle view to multiview. IEEE Transactions on Cybernetics,
+AAAIConferenceonArtificialIntelligence,313–318. 52(9):8976–8986.
+Cheng, J.; Wang, Q.; Tao, Z.; Xie, D.; and Gao, Q. 2021. Kang,Z.;Zhou,W.;Zhao,Z.;Shao,J.;Han,M.;andXu,Z.
+Multi-viewattributegraphconvolutionnetworksforcluster- 2020. Large-scale multi-view subspace clustering in linear
+ing. In Proceedings of the International Joint Conferences time. In Proceedings of the AAAI conference on artificial
+onArtificialIntelligence,2973–2979. intelligence,4412–4419.
+Cui, C.; Ren, Y.; Pu, J.; Li, J.; Pu, X.; Wu, T.; Shi, Y.; and Kingma,D.P.;andWelling,M.2014.Auto-EncodingVaria-
+He,L.2024.Anovelapproachforeffectivemulti-viewclus- tionalBayes. InInternationalConferenceonLearningRep-
+tering with information-theoretic perspective. Advances in resentations.
+NeuralInformationProcessingSystems,36. Kipf,T.N.;andWelling,M.2016. Semi-supervisedclassi-
+Cui, C.; Ren, Y.; Pu, J.; Pu, X.; and He, L. 2023. Deep fication with graph convolutional networks. arXiv preprint
+Multi-viewSubspaceClusteringwithAnchorGraph.InPro- arXiv:1609.02907.
+ceedingsoftheInternationalJointConferenceonArtificial Li,X.2022. Positive-incentivenoise. IEEETransactionson
+Intelligence,3577–3585. NeuralNetworksandLearningSystems.
+Dong,Z.;Wang,S.;Jin,J.;Liu,X.;andZhu,E.2023.Cross- Li, X.; Zhang, H.; Wang, R.; and Nie, F. 2020. Multiview
+view topology based consistent and complementary infor- clustering:Ascalableandparameter-freebipartitegraphfu-
+mation for deep multi-view clustering. In Proceedings of sion method. IEEE Transactions on Pattern Analysis and
+the IEEE/CVF International Conference on Computer Vi- MachineIntelligence,44(1):330–344.
+sion,19440–19451. Li, Z.; Wang, Q.; Tao, Z.; Gao, Q.; Yang, Z.; et al. 2019.
+Fang,S.-G.;Huang,D.;Cai,X.-S.;Wang,C.-D.;He,C.;and Deep adversarial multi-view clustering network. In Pro-
+Tang, Y. 2023a. Efficient multi-view clustering via unified ceedingsoftheInternationalJointConferenceonArtificial
+anddiscretebipartitegraphlearning. IEEETransactionson Intelligence,2952–2958.
+NeuralNetworksandLearningSystems. Liu, J.; Cao, F.; Jing, X.; and Liang, J. 2024. Deep multi-
+Fang,U.;Li,M.;Li,J.;Gao,L.;Jia,T.;andZhang,Y.2023b. view graph clustering network with weighting mechanism
+A comprehensive survey on multi-view clustering. IEEE and collaborative training. Expert Systems with Applica-
+TransactionsonKnowledgeandDataEngineering,35(12): tions,236:121298.
+12350–12368. McInnes, L.; Healy, J.; and Melville, J. 2018. Umap: Uni-
+Greene, D.; and Cunningham, P. 2006. Practical solutions formmanifoldapproximationandprojectionfordimension
+to the problem of diagonal dominance in kernel document reduction. arXivpreprintarXiv:1802.03426.
+clustering. In Proceedings of the International Conference Nie,F.;Wang,C.-L.;andLi,X.2019. K-multiple-means:A
+onMachineLearning,377–384. multiple-meansclusteringmethodwithspecifiedkclusters.
+========== PAGE 9 ==========
+InProceedingsoftheACMSIGKDDInternationalConfer- Yang,B.;Wu,J.;Zhang,X.;Zheng,X.;Nie,F.;andChen,B.
+enceonKnowledgeDiscoveryandDataMining,959–967. 2024. Discretecorrentropy-basedmulti-viewanchor-graph
+Nie,F.;Zhu,W.;andLi,X.2017. Unsupervisedlargegraph clustering. InformationFusion,103:102097.
+embedding. InProceedingsoftheAAAIConferenceonAr- Yang, X.; Jiaqi, J.; Wang, S.; Liang, K.; Liu, Y.; Wen, Y.;
+tificialIntelligence,2422–2428. Liu, S.; Zhou, S.; Liu, X.; and Zhu, E. 2023. Dealmvc:
+Trosten, D. J.; Lokse, S.; Jenssen, R.; and Kampffmeyer, Dual contrastive calibration for multi-view clustering. In
+M.2021. Reconsideringrepresentationalignmentformulti- Proceedingsof theACMInternational Conferenceon Mul-
+view clustering. In Proceedings of the IEEE/CVF Confer- timedia,337–346.
+ence on Computer Vision and Pattern Recognition, 1255– Zhang,B.;andSennrich,R.2019. Rootmeansquarelayer
+1265. normalization. AdvancesinNeuralInformationProcessing
+Wang,H.;Yang,Y.;andLiu,B.2019. GMC:Graph-based Systems,32.
+multi-view clustering. IEEE Transactions on Knowledge Zhang,C.;Jia,X.;Li,Z.;Chen,C.;andLi,H.2024. Learn-
+andDataEngineering,32(6):1116–1129. ing Cluster-Wise Anchors for Multi-View Clustering. In
+Wang,H.;Yang,Y.;Liu,B.;andFujita,H.2019. Astudyof Proceedings of the AAAI Conference on Artificial Intelli-
+graph-basedsystemformulti-viewclustering. Knowledge- gence,16696–16704.
+BasedSystems,163:1009–1019.
+Zhang,H.;Shi,J.;Zhang,R.;andLi,X.2022. Non-Graph
+Wang, J.; Feng, S.; Lyu, G.; and Yuan, J. 2024. SURER: DataClusteringviaO(n)BipartiteGraphConvolution.IEEE
+Structure-Adaptive Unified Graph Neural Network for TransactionsonPatternAnalysisandMachineIntelligence,
+Multi-View Clustering. In Proceedings of the AAAI Con- 45(7):8729–8742.
+ferenceonArtificialIntelligence,volume38,15520–15527.
+Zhang, P.; Wang, S.; Li, L.; Zhang, C.; Liu, X.; Zhu, E.;
+Wang, J.; Tang, C.; Wan, Z.; Zhang, W.; Sun, K.; and Liu, Z.; Zhou, L.; and Luo, L. 2023. Let the data choose:
+Zomaya,A.Y.2023a. Efficientandeffectiveone-stepmul- Flexibleanddiverseanchorgraphfusionforscalablemulti-
+tiview clustering. IEEE Transactions on Neural Networks viewclustering. InProceedingsoftheAAAIConferenceon
+andLearningSystems. ArtificialIntelligence,11262–11269.
+Wang,J.;Wu,B.;Ren,Z.;Zhang,H.;andZhou,Y.2023b.
+Multi-scale deep multi-view subspace clustering with self-
+weighting fusion and structure preserving. Expert Systems
+withApplications,213:119031.
+Wang, Q.; He, X.; Jiang, X.; and Li, X. 2020. Robust bi-
+stochastic graph regularized matrix factorization for data
+clustering. IEEETransactionsonPatternAnalysisandMa-
+chineIntelligence,44(1):390–403.
+Wang,Y.;Chang,D.;Fu,Z.;andZhao,Y.2021. Consistent
+multiplegraphembeddingformulti-viewclustering. IEEE
+TransactionsonMultimedia,25:1008–1018.
+Xiao, S.; Du, S.; Chen, Z.; Zhang, Y.; and Wang, S. 2023.
+Dual fusion-propagation graph neural network for multi-
+view clustering. IEEE Transactions on Multimedia, 25:
+9203–9215.
+Xu, J.; Ren, Y.; Li, G.; Pan, L.; Zhu, C.; and Xu, Z. 2021.
+Deep embedded multi-view clustering with collaborative
+training. InformationSciences,573:279–290.
+Xu,J.;Ren,Y.;Tang,H.;Yang,Z.;Pan,L.;Yang,Y.;Pu,X.;
+Philip,S.Y.;andHe,L.2022a. Self-superviseddiscrimina-
+tive feature learning for deep multi-view clustering. IEEE
+Transactions on Knowledge and Data Engineering, 35(7):
+7470–7482.
+Xu, J.; Tang, H.; Ren, Y.; Peng, L.; Zhu, X.; and He, L.
+2022b. Multi-level feature learning for contrastive multi-
+view clustering. In Proceedings of the IEEE/CVF Confer-
+ence on Computer Vision and Pattern Recognition, 16051–
+16060.
+Yan, W.; Zhang, Y.; Lv, C.; Tang, C.; Yue, G.; Liao, L.;
+and Lin, W. 2023. Gcfagg: Global and cross-view feature
+aggregation for multi-view clustering. In Proceedings of
+theIEEE/CVFConferenceonComputerVisionandPattern
+Recognition,19863–19872.

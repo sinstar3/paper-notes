@@ -1,0 +1,74 @@
+{
+  "source": "Generalized_Incomplete_Multiview_Clustering_With_Flexible_Locality_Structure_Diffusion.pdf",
+  "sha256": "095473e0ffac7395f0f7dc8d6f061a4616b178355d0beb79bc0495e52c4efd30",
+  "assets": [
+    {
+      "file": "original-table-1.png",
+      "page": 8,
+      "bbox": [
+        312,
+        50,
+        563,
+        178
+      ],
+      "label": "TABLE I",
+      "size": [
+        753,
+        384
+      ],
+      "sha256": "93214ca1c7e9aafda7f84a6f2aeebdf283992d289ab7d1d79b55d4392abd3d3a",
+      "caption_text_found": true
+    },
+    {
+      "file": "original-table-2.png",
+      "page": 9,
+      "bbox": [
+        49,
+        50,
+        563,
+        400
+      ],
+      "label": "TABLE II",
+      "size": [
+        1542,
+        1050
+      ],
+      "sha256": "efdd4911db0f945dae9ff58ae37ec04197889d3c6125cbc0206037157b397328",
+      "caption_text_found": true
+    },
+    {
+      "file": "original-table-3.png",
+      "page": 10,
+      "bbox": [
+        49,
+        50,
+        563,
+        308
+      ],
+      "label": "TABLE III",
+      "size": [
+        1542,
+        774
+      ],
+      "sha256": "0a5569c73c73755caca20ae0ec32a0bf18ad4d6ff1b44f3ee7e4a1c005bd87e1",
+      "caption_text_found": true
+    },
+    {
+      "file": "original-table-4.png",
+      "page": 11,
+      "bbox": [
+        49,
+        50,
+        563,
+        429
+      ],
+      "label": "TABLE IV",
+      "size": [
+        1542,
+        1137
+      ],
+      "sha256": "b9ee6ea8b5cb21909ebeb980f315d5aa0aae9402d22d53e0d10d6647158b8902",
+      "caption_text_found": true
+    }
+  ]
+}

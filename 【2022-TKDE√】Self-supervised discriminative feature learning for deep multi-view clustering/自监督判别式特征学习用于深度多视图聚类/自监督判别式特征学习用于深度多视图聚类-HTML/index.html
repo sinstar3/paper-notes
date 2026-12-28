@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>自监督判别式特征学习用于深度多视图聚类</title>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="katex/katex.min.css">
+<style>
+.content{min-width:0;overflow-wrap:anywhere}
+.content img{max-width:100%;height:auto}
+.content .table-scroll{max-width:100%;overflow-x:auto}
+.content .katex-display{max-width:100%;overflow-x:auto;overflow-y:hidden;padding-bottom:.25em}
+.content h2{scroll-margin-top:54px}
+</style>
+<script defer src="katex/katex.min.js"></script>
+<script defer src="katex/contrib/auto-render.min.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  renderMathInElement(document.querySelector('main'), {
+    delimiters: [{left:'$$',right:'$$',display:true},{left:'\\(',right:'\\)',display:false}],
+    throwOnError: false
+  });
+  const button = document.getElementById('navtoggle');
+  const sidebar = document.getElementById('sidebar');
+  function setOpen(open) {
+    sidebar.classList.toggle('open',open);
+    button.setAttribute('aria-expanded',String(open));
+  }
+  button.addEventListener('click',()=>setOpen(!sidebar.classList.contains('open')));
+  sidebar.querySelectorAll('a').forEach(link=>link.addEventListener('click',()=>setOpen(false)));
+  document.addEventListener('keydown',event=>{if(event.key==='Escape')setOpen(false)});
+});
+</script>
+</head>
+<body>
+<button id="navtoggle" aria-controls="sidebar" aria-expanded="false">☰ 目录</button>
+<nav id="sidebar" aria-label="文章目录"><div class="brand">论文阅读笔记</div><ul><li><a href="#一-主要研究内容">一、主要研究内容</a></li><li><a href="#二-主要贡献">二、主要贡献</a></li><li><a href="#三-主要动机">三、主要动机</a></li><li><a href="#四-具体算法">四、具体算法</a></li><li><a href="#五-实验与结果分析">五、实验与结果分析</a></li><li><a href="#六-总结">六、总结</a></li><li><a href="#来源">来源</a></li></ul></nav>
+<main class="content"><h1>自监督判别式特征学习用于深度多视图聚类</h1>
+<h2 id="一-主要研究内容">一、主要研究内容</h2>
+<p>这篇论文解决<strong>多视图聚类中视图判别力不均衡</strong>的问题：同一对象的多个视图在维度或输入形式上不同，其聚类结构的清晰程度也不同。若某些视图的聚类结构高度模糊，直接在嵌入特征空间做一致性约束会让低判别力视图拖累高判别力视图，使所有视图的聚类性能下降。论文把这一观察作为出发点（图 1）：颜色视图难以区分红色摩托车与红色自行车，而语义视图可以清楚区分；把各视图嵌入特征拼接为全局特征后，高判别力视图在划分全局特征空间时起主要作用，可产生高置信度的伪标签，再以自监督方式引导所有视图学习更有判别力的特征。</p>
+<p>论文提出<strong>面向深度多视图聚类的自监督判别式特征学习（SDMVC）</strong>。每个视图由独立的深度自编码器学习低维嵌入特征；所有视图嵌入拼接得到全局特征，用 K-means 求全局簇中心并以 Student's t 分布核生成伪软分配，再经平方与归一化<strong>增强</strong>为统一目标分布 \(P\)。在判别式特征学习阶段，用同一个 \(P\) 监督各视图聚类层输出的软分配 \(Q^v\)，最小化 \(\mathrm{KL}(P\|Q^v)\)，使全局判别信息反向传播到各视图编码器，产生更清晰的结构和更准确的伪标签；由于各视图的训练相互独立，特征多样性得以保留。最后聚合各视图软分配给出确定预测，并以无监督的 <strong>Aligned Rate</strong>（所有视图预测一致的样本占比）作为停止条件，保证多视图聚类一致性。</p>
+<p>论文还从假设函数 \(h\) 出发推导了损失的经验风险与期望风险之间的泛化界（定理 1），并从统一目标分布角度证明最小化多个 KL 散度会使多个视图的 \(Q^v\) 趋于一致（定理 2）。在四个数据集上对比 14 种方法，SDMVC 在 ACC/NMI/ARI 上均取得最优，且复杂度关于样本数 \(N\) 线性。</p>
+<h2 id="二-主要贡献">二、主要贡献</h2>
+<ol>
+<li><strong>自监督多视图判别式特征学习框架。</strong> 每个视图用独立自编码器学习嵌入特征，拼接得到全局特征与统一目标分布 \(P\)；以 \(P\) 监督所有视图的聚类损失 \(L_c^v=D_{\mathrm{KL}}(P\|Q^v)\)，全局判别信息被用于引导各视图学习更有判别力的特征，而这些特征反过来更新更准确的目标分布，形成闭环。作者强调这是首次以自监督方式建立统一目标分布来引导多视图判别式特征学习。</li>
+<li><strong>泛化界分析。</strong> 定理 1（式 (16)）表明，在高概率下期望聚类风险由经验风险与依赖样本数的复杂度项界定，为模型在新样本上的聚类性能提供理论保证；证明在附录（式 (28) 起）。</li>
+<li><strong>从簇分配角度实现一致性，同时保留多样性。</strong> 定理 2 证明用统一 \(P\) 最小化多个 KL 散度会使各视图 \(Q^v\) 一致；一致性通过簇分配而非特征本身实现，因此各视图特征空间保持独立，可缓解不同判别力视图间的干扰并保留互补信息。</li>
+<li><strong>少超参数与线性复杂度。</strong> 除权衡系数 \(\gamma\) 外没有过多敏感超参；K-means 与目标分布计算为 \(O(NZK)\)，对齐率统计为 \(O(NK)\)，\(V\) 个自编码器为 \(O(VNH^2)\)，总体复杂度关于样本数 \(N\) 线性；四个数据集上的实验显示其优于近期方法。</li>
+</ol>
+<h2 id="三-主要动机">三、主要动机</h2>
+<ol>
+<li><strong>视图判别力不均衡带来负迁移。</strong> 不同视图的判别程度天然不同（图 1 的颜色视图与语义视图）。已有方法常在嵌入特征空间直接对齐多视图，使结构不清晰的视图限制结构清晰视图的作用，导致所有视图性能下降。作者借式 (7)–(9) 说明：在全局特征上做 K-means 时，判别力高的视图的距离项主导划分，全局样本会被分配到结构清晰视图对应的簇，从而抑制模糊视图的负面影响。</li>
+<li><strong>聚类任务缺少标签来选择超参数。</strong> 真实聚类任务没有标签信息帮助调参，依赖大量敏感超参数的方法难以适用；SDMVC 只用一个权衡系数 \(\gamma\)，且在 \([10^{-1},10^{1}]\) 区间内稳健（图 6），实验中统一取 \(\gamma=0.1\)。</li>
+<li><strong>一致性不应以牺牲特征多样性为代价。</strong> 在特征空间做一致性约束会压缩视图特有信息；SDMVC 让各视图编码器独立训练，只用拼接特征获取伪标签信息，因此既能挖掘互补信息，又能保留各视图特征的多样性。</li>
+<li><strong>深度聚类多为单视图。</strong> DEC/IDEC 等深度嵌入聚类面向单视图；SDMVC 把深度自编码器扩展到多视图场景，并用统一目标分布把全局判别信息送回每个视图。</li>
+</ol>
+<h2 id="四-具体算法">四、具体算法</h2>
+<p><strong>输入</strong>：多视图数据集 \(\{\boldsymbol{x}_i^v\in\mathbb{R}^{D_v}\}_{i=1}^{N},v=1,\ldots,V\)；簇数 \(K\)；权衡系数 \(\gamma\)；停止阈值 \(\delta\)（对齐率阈值）。
+<strong>输出</strong>：聚类分配 \(\{\boldsymbol{y}_i\}\)。</p>
+<h3 id="1-模型">1 模型</h3>
+<h4 id="1-1-核心符号">1.1 核心符号</h4>
+<div class="table-scroll"><table>
+<thead>
+<tr>
+<th>符号</th>
+<th>含义与维度</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>\(N,V,K\)</td>
+<td>样本数、视图数与簇数</td>
+</tr>
+<tr>
+<td>\(\boldsymbol{x}_i^v,\boldsymbol{z}_i^v,\hat{\boldsymbol{x}}_i^v\)</td>
+<td>第 \(v\) 视图第 \(i\) 样本的输入（\(\mathbb R^{D_v}\)）、嵌入特征（\(\mathbb R^{d_v}\)）与重构</td>
+</tr>
+<tr>
+<td>\(f_{\theta_v}^v,g_{\phi_v}^v\)</td>
+<td>第 \(v\) 视图编码器与解码器，参数 \(\theta_v,\phi_v\)</td>
+</tr>
+<tr>
+<td>\(\boldsymbol{z}_i\)</td>
+<td>全局特征 \(\boldsymbol{z}_i=[\boldsymbol{z}_i^1;\ldots;\boldsymbol{z}_i^V]\in\mathbb{R}^{\sum_v d_v}\)</td>
+</tr>
+<tr>
+<td>\(Q^v,q_{ij}^v\)</td>
+<td>第 \(v\) 视图的软簇分配分布，\(q_{ij}^v\) 为样本 \(i\) 属于簇 \(j\) 的 Student's t 概率</td>
+</tr>
+<tr>
+<td>\(\boldsymbol{\mu}_j^v\)</td>
+<td>第 \(v\) 视图第 \(j\) 个可学习簇中心（聚类层参数）</td>
+</tr>
+<tr>
+<td>\(\boldsymbol{c}_j\)</td>
+<td>全局特征上的第 \(j\) 个簇中心，\(\boldsymbol{c}_j=[\boldsymbol{c}_j^1;\ldots;\boldsymbol{c}_j^V]\)</td>
+</tr>
+<tr>
+<td>\(s_{ij},p_{ij}\)</td>
+<td>全局伪软分配与增强后的统一目标分布 \(P\) 的元素</td>
+</tr>
+<tr>
+<td>\(\gamma\)</td>
+<td>聚类损失与重构损失的权衡系数（实验中 0.1）</td>
+</tr>
+<tr>
+<td>\(L_r^v,L_c^v,L^v\)</td>
+<td>第 \(v\) 视图重构损失、聚类损失与总损失 \(L^v=L_r^v+\gamma L_c^v\)</td>
+</tr>
+<tr>
+<td>Aligned Rate</td>
+<td>\(y_i^1=y_i^2=\cdots=y_i^V\) 的样本比例，用作停止条件</td>
+</tr>
+</tbody>
+</table></div>
+<h4 id="1-2-视图内-自编码器与聚类层">1.2 视图内：自编码器与聚类层</h4>
+<p>对每个视图用深度自编码器学习嵌入特征：
+$$
+\boldsymbol{z}_i^v=f_{\theta_v}^v(\boldsymbol{x}_i^v),\qquad
+\hat{\boldsymbol{x}}_i^v=g_{\phi_v}^v(\boldsymbol{z}_i^v)=g_{\phi_v}^v(f_{\theta_v}^v(\boldsymbol{x}_i^v)).
+\tag{1,2}
+$$
+重构损失为
+$$
+L_r^v=\sum_{i=1}^{N}\|\boldsymbol{x}_i^v-g_{\phi_v}^v(f_{\theta_v}^v(\boldsymbol{x}_i^v))\|_2^2 .
+\tag{3}
+$$
+在嵌入特征上叠加聚类层，用 Student's t 分布计算软分配：
+$$
+q_{ij}^v=\frac{(1+\|\boldsymbol{z}_i^v-\boldsymbol{\mu}_j^v\|^2)^{-1}}{\sum_{j}(1+\|\boldsymbol{z}_i^v-\boldsymbol{\mu}_j^v\|^2)^{-1}} .
+\tag{4}
+$$
+式 (4) 的判别力取决于嵌入特征本身，因此需要全局视角的目标分布来监督。</p>
+<h4 id="1-3-全局视角-目标分布的构造">1.3 全局视角：目标分布的构造</h4>
+<p>把所有视图嵌入拼接为全局特征（式 (5)），并在其上做 K-means 求簇中心（式 (6)）。式 (6) 可按视图分解为各视图嵌入到对应中心分量的距离之和（式 (7)）。以两个视图、两个簇为例（式 (8)–(9)）：若视图 1 结构模糊使 \(\boldsymbol{z}_i^1\) 到两个中心等距，而视图 2 结构清晰且 \(\|\boldsymbol{z}_i^2-\boldsymbol{c}_1^2\|^2&lt;\|\boldsymbol{z}_i^2-\boldsymbol{c}_2^2\|^2\)，则 \(\|\boldsymbol{z}_i-\boldsymbol{c}_1\|^2&lt;\|\boldsymbol{z}_i-\boldsymbol{c}_2\|^2\)，全局样本被判给清晰视图对应的簇——这就是全局特征能克服模糊视图负面影响的原因。</p>
+<p>以 Student's t 核度量全局特征与簇中心的相似度，生成伪软分配（伪标签）：
+$$
+s_{ij}=\frac{(1+\|\boldsymbol{z}_i-\boldsymbol{c}_j\|^2)^{-1}}{\sum_{j}(1+\|\boldsymbol{z}_i-\boldsymbol{c}_j\|^2)^{-1}} .
+\tag{10}
+$$
+把高概率分量进一步锐化并归一化，得到统一目标分布：
+$$
+p_{ij}=\frac{s_{ij}^2/\sum_i s_{ij}}{\sum_j\left(s_{ij}^2/\sum_i s_{ij}\right)} .
+\tag{11}
+$$
+判别式特征学习的聚类损失为 KL 散度，各视图总损失为
+$$
+L_c^v=D_{\mathrm{KL}}(P\|Q^v)=\sum_{i=1}^{N}\sum_{j=1}^{K}p_{ij}\log\frac{p_{ij}}{q_{ij}^v},
+\qquad L^v=L_r^v+\gamma L_c^v .
+\tag{12,13}
+$$
+重构损失 \(L_r^v\) 作为嵌入特征的正则项保证表示能力，聚类损失 \(L_c^v\) 驱动第 \(v\) 视图学习更有判别力的特征。优化 \(L^v\) 后，用新特征按式 (5)–(11) 重建更准确的目标分布，反复迭代使所有视图的判别力提升。</p>
+<h4 id="1-4-泛化界与一致性定理">1.4 泛化界与一致性定理</h4>
+<p><strong>定理 1（泛化界，式 (16)）</strong>：设 \(L(h)\) 为经验风险 \(\hat L(h)\) 的期望；若存在 \(M&lt;\infty\) 使 \(\|\boldsymbol{x}^v\|,\|h_x(\boldsymbol{x})\|,\|h_z(\boldsymbol{x})\|,\|h_\mu\|\in[0,M]\)，则以概率 \(1-\delta\)，\(\hat L(h)\le L(h)+c_1\sqrt{\frac{\log(1/\delta)}{N}}+c_2\frac{1}{2N}\)，其中 \(c_1,c_2\) 依赖 \(K,M,\gamma\)。证明见附录（式 (28) 起）。</p>
+<p><strong>定理 2（聚类一致性）</strong>：用统一 \(P\) 最小化多个 KL 散度会使各视图 \(Q^v\) 趋于一致。证明要点（式 (18)–(24)）：设视图 \(a,b\) 的优化误差为 \(\xi_a,\xi_b\)，由 KL 非负得 \(0\le D_{\mathrm{KL}}(P\|Q^a)\le\xi_a\)、\(0\le D_{\mathrm{KL}}(P\|Q^b)\le\xi_b\)；两式相减得 \(-\xi_b\le\sum_{i,j}p_{ij}\log(q_{ij}^a/q_{ij}^b)\le\xi_a\)；当 \(P\) 固定且 \(\xi_a,\xi_b\to0\) 时 \(Q^a\to P\)、\(Q^b\to P\)，故 \(Q^a\to Q^b\)。</p>
+<h4 id="1-5-预测与停止准则">1.5 预测与停止准则</h4>
+<p>第 \(v\) 视图的预测为 \(y_i^v=\arg\max_j(q_{ij}^v)\)（式 (17)）。无标签时无法判断哪个视图更准确，故最终预测取各视图软分配的均值：
+$$
+y_i=\arg\max_j\left(\frac{1}{V}\sum_{v=1}^{V}q_{ij}^v\right).
+\tag{25}
+$$
+若样本满足 \(y_i^1=y_i^2=\cdots=y_i^V\) 则称其为对齐样本；统计所有样本中的对齐比例（Aligned Rate）作为无监督停止条件，建议达到约 90% 时停止训练。</p>
+<h3 id="2-求解步骤-Algorithm-1">2 求解步骤（Algorithm 1）</h3>
+<p><strong>（1）预训练与初始化。</strong> 随机初始化自编码器参数，用式 (3) 预训练每个视图的自编码器；用 K-means 初始化各视图聚类层的可学习簇中心 \(\{\{\boldsymbol{\mu}_j^v\}_{j=1}^K\}_{v=1}^V\)。</p>
+<p><strong>（2）循环体（未达停止条件时）</strong>：</p>
+<ul>
+<li>用式 (5)–(6) 在全局特征上计算簇中心；</li>
+<li>用式 (10)–(11) 更新统一目标分布 \(P\)；</li>
+<li>统计 \(\{\boldsymbol{y}^1,\ldots,\boldsymbol{y}^V\}\) 的 Aligned Rate，若大于阈值 \(\delta\) 则停止；</li>
+<li>固定 \(P\)，对各视图微调（小批量梯度下降 + 反向传播），参数更新为
+\(\mu_j^v\leftarrow\mu_j^v-\lambda\sum_{i=1}^{n}\frac{\partial L_c^v}{\partial\mu_j^v}\)，
+\(\phi_v\leftarrow\phi_v-\lambda\sum_{i=1}^{n}\frac{\partial L_r^v}{\partial\phi_v}\)，
+\(\theta_v\leftarrow\theta_v-\lambda\sum_{i=1}^{n}\left(\frac{\partial L_r^v}{\partial\theta_v}+\gamma\frac{\partial L_c^v}{\partial\theta_v}\right)\)；
+其中簇中心与嵌入特征的梯度分别由式 (26) 与式 (27) 给出：
+\(\frac{\partial L_c^v}{\partial\boldsymbol{\mu}_j^v}=2\sum_{i=1}^{N}(1+\|\boldsymbol{z}_i^v-\boldsymbol{\mu}_j^v\|^2)^{-1}(q_{ij}^v-p_{ij})(\boldsymbol{z}_i^v-\boldsymbol{\mu}_j^v)\)，
+\(\frac{\partial L_c^v}{\partial\boldsymbol{z}_i^v}=2\sum_{j=1}^{K}(1+\|\boldsymbol{z}_i^v-\boldsymbol{\mu}_j^v\|^2)^{-1}(p_{ij}-q_{ij}^v)(\boldsymbol{z}_i^v-\boldsymbol{\mu}_j^v)\)。</li>
+<li>每微调 1000 个 batch 后更新一次目标分布 \(P\)。</li>
+</ul>
+<p><strong>（3）输出。</strong> 按式 (25) 计算最终聚类分配 \(\boldsymbol{y}\)。</p>
+<p><strong>（4）复杂度。</strong> 记 \(K,V,N\) 为簇数、视图数与样本数，\(H\) 为自编码器隐层最大神经元数，\(Z\) 为嵌入特征最大维数，通常 \(V,K,Z\ll H,N\)。K-means 与目标分布计算为 \(O(NZK)\)，统计 Aligned Rate 为 \(O(NK)\)，\(V\) 个自编码器为 \(O(VNH^2)\)，因此算法总复杂度关于样本数 \(N\) 线性。</p>
+<h2 id="五-实验与结果分析">五、实验与结果分析</h2>
+<h3 id="1-实验设置">1 实验设置</h3>
+<p><a href="note_images/original-table-1.png"><img src="note_images/original-table-1.png" alt="表 1 · 四个数据集上的对比结果（原文 Table 1）" /></a></p>
+<p><em>表 1 · 四个数据集上的对比结果，加粗为最优、下划线为次优（原文 Table 1，完整表头与全部方法行）。</em></p>
+<p>四个数据集：MNIST-USPS（2 视图、\(K=10\)、5,000 样本；同类别不同手写体数字构成两个视图）、Fashion-MV（3 视图、\(K=10\)、10,000 样本；每三个同类图像构成一个实例的三视图）、BDGP（2 视图、\(K=5\)、2,500 样本；1,750 维视觉特征与 79 维文本特征）、Caltech101-20（6 视图、\(K=20\)、2,386 样本；Gabor/WM/CENTRIST/HOG/GIST/LBP 六种特征）。图像数据送入卷积自编码器，向量数据送入全连接自编码器；部分算法不能处理原始图像时将其拉直为向量。</p>
+<p>实现细节：嵌入维数统一为 10；ReLU 激活、Adam 优化器（默认学习率 0.001）；自编码器预训练 500 个 epoch；\(\gamma=0.1\)；batch size 256；每微调 1000 个 batch 更新目标分布；停止条件为 Aligned Rate 约 90%；所有输入特征缩放到 \([0,1]\)。运行环境为 Windows PC、GeForce RTX 2060（6GB）、Intel i5-9400F @2.90GHz、16GB RAM。评价指标准确率 ACC、归一化互信息 NMI、调整兰德指数 ARI，报告 10 次运行的平均值。</p>
+<p>对比方法共 14 种：单视图 K-means、SC、DEC、IDEC（输入为所有视图的拼接）；多视图 BMVC、MVC-LFA、GMC、DAMC、SAMVC、CDIMC-net、EAMC、SiMVC、CoMVC、DEMVC。浅层模型含 K-means、SC、BMVC、MVC-LFA、GMC、SAMVC；深度模型含 DEC、IDEC、CDIMC-net、DAMC、EAMC、SiMVC、CoMVC、DEMVC 与 SDMVC。作者采用对比方法的开源代码与建议设置，并对不能处理六视图数据的 DAMC、CDIMC-net 作了扩展。</p>
+<h3 id="2-主结果">2 主结果</h3>
+<p>SDMVC 在四个数据集的全部三项指标上取得最优：MNIST-USPS 的 ACC/NMI/ARI 为 0.9982/0.9947/0.9960（次优 DEMVC 为 0.9976/0.9939/0.9948）；Fashion-MV 为 0.8626/0.9215/0.8405（次优 ACC 为 CoMVC 的 0.8498）；BDGP 为 0.9835/0.9466/0.9551（次优 ACC 为 DAMC 的 0.9822）；Caltech101-20 为 0.7158/0.7176/0.7265，而此前最好 ACC 为 CDIMC-net 的 0.5815，提升幅度最大。作者报告在 5% 显著性水平的 t 检验下提升显著。</p>
+<p>结果还显示：（1）某些方法只在单个数据集上表现好，例如 DAMC 在 BDGP 上优秀但在其他数据集不佳，SiMVC/CoMVC 在 MNIST-USPS 与 Fashion-MV 上良好但在 BDGP 与 Caltech101-20 上较差；（2）一般单视图方法弱于多视图方法，但 BDGP 与 Caltech101-20 上部分多视图方法（如 EAMC、SiMVC）甚至低于 DEC/IDEC，原因是视图间判别力差距大、某些视图聚类结构极不清晰。例如表 2 中 IDEC 在最差视图上的 ACC：BDGP 为 0.4628、Caltech101-20 为 0.2825。SDMVC 仍能取得最优，归因于各视图独立训练且目标分布从全局生成（对应式 (7)–(9) 的分析），以及一致性通过簇分配而非特征实现，从而减轻视图间干扰并保留互补信息。</p>
+<h3 id="3-消融实验">3 消融实验</h3>
+<p><a href="note_images/original-table-2.png"><img src="note_images/original-table-2.png" alt="表 2 · 相对单视图基线 IDEC 的逐视图改进（原文 Table 2）" /></a></p>
+<p><em>表 2 · 各数据集上逐视图对比 SDMVC 与单视图基线 IDEC（原文 Table 2，完整表头与全部视图行）。</em></p>
+<p><strong>相对单视图的改进（5.2.1）。</strong> 表 2 显示 IDEC 最佳视图与最差视图之间差距很大，无标签时无法确定哪个视图的预测更好。作者报告 SDMVC 相对单视图基线约提升：MNIST-USPS 15%、Fashion-MV 30%、BDGP 3%、Caltech101-20 30%；即使是 IDEC 表现最差的视图，SDMVC 对应视图也远优于 IDEC。例如 Fashion-MV 上 IDEC(view1) 的 ACC 为 0.4918，SDMVC(view1) 为 0.8438；Caltech101-20 上 IDEC(view1) 为 0.2825，SDMVC(view1) 为 0.7154。这说明框架既克服了低判别力视图的负面影响，也挖掘了视图间的互补信息。</p>
+<p><a href="images/fig3.png"><img src="images/fig3.png" alt="图 3 · BDGP 上嵌入特征与全局特征的 t-SNE 可视化（原文 Fig. 3）" /></a></p>
+<p><em>图 3 · BDGP 上的 t-SNE 可视化：View 1 为视觉特征 (a–d)，View 2 为文本特征 (e–h)，Global 为全局特征 (i–l)；数字表示后续判别式特征学习训练的 batch 数。</em></p>
+<p><strong>判别式特征学习的作用（5.2.2）。</strong> 图 3 给出 BDGP 上预训练结束（batch 数为 0）及训练 1000/2000/3000 batch 后的特征：View 1 的 NMI 从 0.296 升到 0.946，View 2 从 0.699 升到 0.928，全局特征从 0.774 升到 0.947；簇中心逐渐分离、结构越来越清晰。这验证了机制：先用全局判别信息构造目标分布，再引导各视图学习判别特征，反过来更新目标分布，从而克服模糊视图的负面影响。</p>
+<p><a href="note_images/original-table-3.png"><img src="note_images/original-table-3.png" alt="表 3 · UTD 与 SSM 的消融实验（原文 Table 3）" /></a></p>
+<p><em>表 3 · 统一目标分布（UTD）与自监督方式（SSM）的消融实验（原文 Table 3，完整表头与三个变体）。</em></p>
+<p><strong>UTD 与 SSM 消融（5.2.3）。</strong> 表 3 报告两个变体：“SDMVC (w/o UTD)”仅用式 (25) 平均多视图预测来做一致聚类，不使用统一目标分布，四数据集 ACC 分别为 0.4742/0.4348/0.4624/0.2552，远低于完整模型；“SDMVC (w/o SSM)”不使用视图独立的自监督方式进行特征学习，四数据集 ACC 为 0.8542/0.7163/0.9391/0.4639，相对 IDEC 提升有限。完整模型为 0.9982/0.8626/0.9835/0.7158。两个变体验证了 UTD 与 SSM 各自都有必要贡献。</p>
+<h3 id="4-模型分析">4 模型分析</h3>
+<p><a href="images/fig1.png"><img src="images/fig1.png" alt="图 1 · 研究动机示意（原文 Fig. 1）" /></a></p>
+<p><em>图 1 · 研究动机示意：不同视图判别力不同，拼接全局特征产生高置信伪标签，再引导各视图学习判别特征。</em></p>
+<p><a href="images/fig2.png"><img src="images/fig2.png" alt="图 2 · SDMVC 框架（原文 Fig. 2）" /></a></p>
+<p><em>图 2 · SDMVC 框架：每个视图含一个自编码器与一个聚类层，统一目标分布 P 迭代更新以进行多视图判别式特征学习。</em></p>
+<p><a href="images/fig4.png"><img src="images/fig4.png" alt="图 4 · 判别式特征学习中的 Aligned Rate 与 NMI（原文 Fig. 4）" /></a></p>
+<p><em>图 4 · 多视图判别式特征学习过程中的 Aligned Rate 与 NMI。</em></p>
+<p><a href="images/fig5.png"><img src="images/fig5.png" alt="图 5 · 聚类（KL 散度）损失（原文 Fig. 5）" /></a></p>
+<p><em>图 5 · 聚类损失（KL 散度）随迭代的变化。</em></p>
+<p><strong>收敛性（5.3.1）。</strong> 图 4 显示 Aligned Rate 与聚类性能正相关；图 5 显示每次更新目标分布 \(P\) 后，增强的伪软分配判别力更强，KL 损失突然上升，随后各视图软分配在统一目标分布下趋于一致，Aligned Rate 提升。式 (3) 与式 (12) 的目标均为凸函数，因此每次更新目标分布后算法有良好收敛性质。作者建议用无监督计算的 Aligned Rate 达到较高值（如 90%）作为停止条件。</p>
+<p><a href="images/fig6.png"><img src="images/fig6.png" alt="图 6 · γ 与 NMI 的关系（原文 Fig. 6）" /></a></p>
+<p><em>图 6 · 权衡系数 γ 与 NMI 的关系。</em></p>
+<p><a href="images/fig7.png"><img src="images/fig7.png" alt="图 7 · batch 数与 NMI 的关系（原文 Fig. 7）" /></a></p>
+<p><em>图 7 · batch 数与 NMI 的关系。</em></p>
+<p><strong>超参数分析（5.3.2）。</strong> \(\gamma\) 过大会使聚类损失占主导、损害特征多样性，过小则无法学到有意义簇。图 6（\(\gamma\) 从 \(10^{-3}\) 到 \(10^3\)）显示 SDMVC 在 \([10^{-1},10^{1}]\) 内稳健，故统一取 \(\gamma=0.1\)。图 7 显示目标分布更新过于频繁（batch 数太小）会因未能充分利用伪标签中的特征互补性而性能较差，batch 数较大时表现稳定，因此所有数据集统一为每微调 1000 batch 更新一次 \(P\)。</p>
+<h2 id="六-总结">六、总结</h2>
+<ol>
+<li><strong>全局判别信息是克服视图判别力不均衡的关键。</strong> SDMVC 以拼接特征构造统一目标分布，用它监督各视图判别式特征学习，使低判别力视图也能受益；式 (7)–(9) 与图 3 分别从推导和可视化给出解释，消融中 w/o UTD 的显著下降验证了这一点。</li>
+<li><strong>一致性放在簇分配层、多样性留在特征层。</strong> 各视图自编码器独立训练，只共享由全局信息生成的目标分布；定理 2 保证 \(Q^v\to P\)，最终按式 (25) 平均预测，兼顾一致性与特征多样性。</li>
+<li><strong>理论与实际开销均可控。</strong> 定理 1 给出泛化界；总体复杂度关于样本数 \(N\) 线性（\(O(NZK)+O(NK)+O(VNH^2)\)），不依赖平方级样本关系矩阵。</li>
+<li><strong>实验覆盖四类数据、14 种对比方法。</strong> SDMVC 在四个数据集的 ACC/NMI/ARI 上均最优，Caltech101-20 的 ACC 相对此前最好方法提升约 0.134；消融、t-SNE、收敛与超参数实验分别支撑各模块有效性。作者也指出自编码器的无监督预训练稳定性可能是瓶颈，未来工作将关注深度多视图特征学习与聚类的鲁棒性。</li>
+</ol>
+<h2 id="来源">来源</h2>
+<ul>
+<li>Jie Xu, Yazhou Ren, Huayi Tang, Zhimeng Yang, Lili Pan, Yang Yang, Xiaorong Pu, Philip S. Yu, and Lifang He. 2022. <em>Self-Supervised Discriminative Feature Learning for Deep Multi-View Clustering</em>. IEEE Transactions on Knowledge and Data Engineering (TKDE). 代码：https://github.com/SubmissionsIn/SDMVC</li>
+</ul>
+
+</main>
+</body>
+</html>

@@ -1,0 +1,53 @@
+{
+  "source_pdf": "Towards Learnable Anchor for Deep Multi-View Clustering.pdf",
+  "source_sha256": "628e4fee5cc1953dc0c2bc62b92771fb5c087572efa4c3a0d27134aa62536e25",
+  "coordinate_system": "displayed-page PDF points, one-based page numbers",
+  "scale": 3.0,
+  "assets": [
+    {
+      "file": "original-table-1.png",
+      "page": 5,
+      "bbox": [
+        322,
+        54,
+        555,
+        158
+      ],
+      "label": "Table 1",
+      "description": "Descriptions of real-world datasets",
+      "width": 699,
+      "height": 312,
+      "sha256": "2fd31779ae9db27028977061e82ccdadb5ef6bf8bc1de430207973e3e316a49b"
+    },
+    {
+      "file": "original-table-2.png",
+      "page": 6,
+      "bbox": [
+        52,
+        54,
+        560,
+        236
+      ],
+      "label": "Table 2",
+      "description": "Clustering performance of ten methods on six datasets",
+      "width": 1524,
+      "height": 546,
+      "sha256": "187105d1632723ec839cc86e7fbcd6f30bb3cc7b4e1e98f8b6ba808ba62a826b"
+    },
+    {
+      "file": "original-table-3.png",
+      "page": 7,
+      "bbox": [
+        52,
+        54,
+        295,
+        253
+      ],
+      "label": "Table 3",
+      "description": "Ablation results of main modules in DMAC",
+      "width": 729,
+      "height": 597,
+      "sha256": "41a1ddf55e59941668cefb2c70bdeb030c3b74d19e1205c813771c5c48216d58"
+    }
+  ]
+}

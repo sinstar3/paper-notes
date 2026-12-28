@@ -1,0 +1,957 @@
+
+========== PAGE 1 ==========
+17336 IEEETRANSACTIONSONNEURALNETWORKSANDLEARNINGSYSTEMS,VOL.36,NO.9,SEPTEMBER2025
+Dual-Correlation-Guided Anchor Learning for
+Scalable Incomplete Multi-View Clustering
+Wen-Jue He , Zheng Zhang , Senior Member, IEEE, and Xiaofeng Zhu , Senior Member, IEEE
+Abstract—Efficiently learning informative yet compact rep- and have been recognized to yield superior performances [1],
+resentations from heterogeneous data remains challenging in [2], among which coherence and versatility have been most
+incompletemulti-viewclustering(IMC).Theprevalentresource-
+heatedly discussed. Coherence focuses on identical informa-
+efficient IMC models excel in constructing small-size anchors
+tion;forinstance,thelabelinformationofanobjectisinvariant
+for fast similarity learning and data partition. However, existing
+anchor-based methods still suffer from shared deficiencies: 1) acrossdifferentviews.Versatility,ontheotherhand,considers
+unstable and less informative anchor generation by random the view-specific information that may also contribute to
+anchor selection or clueless learning and 2) imbalanced coher- the overall task. For instance, colors in images and sounds
+ence and versatility capabilities of the learned anchors among
+in audio could also assist object recognition. Many tasks,
+differentviews.Tomitigatetheseissues,weproposeanoveldual-
+such as clustering [3], classification [4], retrieval [5], and
+correlation-guided anchor learning (DCGA) method for scalable
+IMC, which learns informative anchor spaces to simultaneously person reidentification [6], have been extended to the multi-
+incorporate both intra-view and inter-view correlations. Specif- view scenario to fully explore its potential. As a challenging
+ically, the intra-view anchor space is constructed and stabilized unsupervised task, multi-view clustering (MVC) gets rid of
+by compressing the view-specific data under the guidance of
+the onerous data labeling process and gives foundation to
+the conceived anchors as a bottleneck (A3B) strategy, with a
+multiple downstream tasks such as segmentation [7] and
+strict theoretic analysis. Importantly, we, for the first time, build
+an unsupervised anchor learning scheme for incomplete multi- disease diagnosis [8]. Extensive efforts have been devoted to
+view data under the guidance of the bottleneck of information MVC to improve its clustering performance and efficacy on
+flow with the well-defined IB principle. As such, our model can similarity learning with different schemes [9], [10].
+simultaneously eliminate information redundancy and preserve
+However, the popular conventional MVC methods give the
+the versatile knowledge derived from each view. Moreover, to
+default premise that all instances are fully observed in each
+endow the coherence of the learned anchors, an informative
+anchor constraint (IAC) is imposed to align the anchor spaces view, but it is obviously violated in real-world scenarios due
+across different views. Extensive experiments on seven datasets to the inherent uncertainties associated with data collection,
+against11state-of-the-artIMCmethodsvalidatetheeffectiveness
+transition, and storage. The incomplete MVC (IMC) problem
+and efficiency of our method. Code is available at https://
+has arisen and been intensively studied [11], [12]. Current
+github.com/DarrenZZhang/TNNLS25-DCGA
+IMC methods can be categorized based on the methodol-
+IndexTerms—Anchorlearning,incompletemulti-viewcluster- ogy they employ [13]. The matrix factorization (MF)-based
+ing (IMC), unsupervised learning.
+methods [14], [15] factorize the original data space into a
+I. INTRODUCTION basis matrix and a softened label matrix that indicates the
+THE flourishing multimedia and multi-sensory techniques corresponding cluster of each data point. The graph-based
+methods [1], [16] employ graphs to depict the similarities
+have witnessed and stimulated the explosion of multi-
+between instances and group the instances by partitioning the
+view data, where an instance is described in multiple aspects.
+graphs into different isolated subgraphs by measures such as
+For instance, an event may be reported in formats including
+rank constraint and spectral clustering. Multiple incomplete
+text, image, audio, and video, and lesions can be examined
+kernelclustering(MIKC)methods[17],[18]learnaconsensus
+by measures such as X-ray and magnetic resonance imaging
+representation based on the preconstructed kernels and can be
+(MRI),amongothers.Comparedwithsingle-viewdata,multi-
+view data depict different characteristics of the same instance further divided into Laplacian-based [19] and kernel canoni-
+cal correlation analysis-based methods [18] according to the
+Received 24 August 2024; revised 26 January 2025; accepted 4 April techniques employed to deal with the incomplete components
+2025.Dateofpublication6May2025;dateofcurrentversion4September of the kernel matrices.
+2025. This work was supported in part by the National Natural Science
+Nevertheless, these IMC methods are precluded from being
+FoundationofChinaunderGrant62372132,inpartbyShenzhenScienceand
+TechnologyProgramunderGrantRCYX20221008092852077,andinpartby scaled to real-world data due to the involvement of n × n
+the Fundamental Research Funds for the Central Universities under Grant matrices (where n denotes the number of instances), as well
+HITSZ.DZJJ.2023121.(Correspondingauthor:ZhengZhang.)
+as the resulting square or even quadratic time and space
+Wen-JueHeandZhengZhangarewiththeSchoolofComputerScienceand
+Technology, Harbin Institute of Technology, Shenzhen, Guangdong 518055, complexity to process them. Typically, the anchor-based IMC
+China(e-mail:he wenjue@163.com;darrenzz219@gmail.com). hasbeenprovenasoneofthemosteffectivesolutionstofacil-
+Xiaofeng Zhu is with the School of Computer Science and Tech-
+itate resource-efficient IMC problems, and it can somewhat
+nology, Hainan University, Haikou, Hainan 570228, China (e-mail:
+seanzhuxf@gmail.com). alleviate the deficiency of high computational complexity.
+This article has supplementary downloadable material available at Technically, the anchor-based methods generally represent the
+https://doi.org/10.1109/TNNLS.2025.3562297,providedbytheauthors.
+DigitalObjectIdentifier10.1109/TNNLS.2025.3562297 original data distribution with a small number of instances,
+2162-237X©2025IEEE.Allrightsreserved,includingrightsfortextanddatamining,andtrainingofartificialintelligenceand
+similartechnologies.Personaluseispermitted,butrepublication/redistributionrequiresIEEEpermission.
+Seehttps://www.ieee.org/publications/rights/index.htmlformoreinformation.
+Authorized licensed use limited to: SOUTHWEST JIAOTONG UNIVERSITY. Downloaded on November 25,2026 at 15:55:33 UTC from IEEE Xplore. Restrictions apply.
+========== PAGE 2 ==========
+HEetal.:DUAL-CORRELATION-GUIDEDANCHORLEARNINGFORSCALABLEIMC 17337
+Fig.1. Illustrationoftheexistinganchor-learningmethodsandourproposedmethod.Conventionalmethodseither(a)learnananchorsetforeachviewor
+(b)learnacommonanchorsetandprojectittoallviews.Contrarytoexistingmethods,ourDCGAmethod(c)proposestolearntheanchorsunderthedual
+guidanceoftheA3BstrategywithineachviewandtheIACacrossviews,whichcomprehensivelyincorporatesbothcoherentandversatileinformation.
+termed anchors, in the subspace to reduce computation costs. data.Consideringtheunalignedindependentanchorsofviews,
+As such, one more crucial question also emerges: how could i.e., anchors of the same position may correspond to dif-
+we determine the anchor points in a reasonable way? Preva- ferent clusters, Wang et al. [25] matched anchors with the
+lent measures can be categorized into predefined ones and feature and structure similarities, achieving good clustering
+learnable ones. performance.
+The predefined (fixed) anchor-based IMC usually adopts
+Although progress has been made in anchor learning in
+two-stage learning. The first stage is anchor generation, fol-
+IMC, existing methods still share some common deficiencies
+lowed by variable optimization with the given anchors. For
+thatprohibitthemfromyieldingpromisingperformanceunder
+instance, Guo and Ye [20] proposed to take the common resource-efficient settings. First, anchors in these methods
+instances as anchors to construct the bipartite graph using the
+are learned independently and randomly without any external
+Gaussiankernelwithineachviewandthenfusetheintra-view
+guidance, which leads to a lack of flexibility and repre-
+graphs based on the times each instance occurs. Kang et al.
+sentativeness. Second, existing methods generally focus on
+[21]proposedtolearnaconsensusasymmetricbipartitegraph
+either private information or shared information among views
+based on anchors obtained by k-means and employed a fast
+but lack a comprehensive and well-balanced consideration of
+spectral clustering method to partition the bipartite graph into both of them, which results in insufficient exploration of the
+several connected components. However, anchors generated
+heterogeneous multi-view data. In this article, we propose
+by these two-stage methods are generally suboptimal and
+a dual-correlation-guided anchor learning (DCGA) method
+inflexible because they cannot be updated with the training
+to facilitate these issues, as illustrated in Fig. 1(c), which
+process.
+jointly takes the intra-view and inter-view correlations in
+To obtain more feasible anchors, recent research consid- anchor learning into consideration. Specifically, we propose
+ers the anchors as an additional variable and optimizes it the anchors as a bottleneck (A3B) strategy to model the
+during training, whose learning schemes are summarized by information flow from the original data points to the target
+Fig. 1(a) and (b). For instance, Wang et al. [22] proposed to consensus representation based on the information bottleneck
+project the original data of each view to a common subspace (IB) theory, where the view-specific anchors are considered
+and learn a shared anchor set for all views. He et al. [23] as the bottleneck and the projection matrix serves as the
+relaxed the strict one-subspace-constraint by projecting the representation. In addition, unlike existing anchor learning
+consensus anchor set to view-specific anchors. Liu et al. methods that merely consider the cooperation of coherence
+[24] argued that the consensus anchors could weaken the and versatility, our learned anchors are further regulated by a
+intra-view characteristics. They proposed to learn a series novelinformativeanchorconstraint(IAC)sothatthecommon
+of view-specific anchors for each view and use a consensus information and the view-specific characteristics are simulta-
+bipartite graph to maintain the consistency of multi-view neously maintained.
+Authorized licensed use limited to: SOUTHWEST JIAOTONG UNIVERSITY. Downloaded on November 25,2026 at 15:55:33 UTC from IEEE Xplore. Restrictions apply.
+========== PAGE 3 ==========
+17338 IEEETRANSACTIONSONNEURALNETWORKSANDLEARNINGSYSTEMS,VOL.36,NO.9,SEPTEMBER2025
+The main contributions of this article are listed as follows. instance, fast IMC with view-independent anchors (FIMVC-
+1) We propose a novel DCGA framework for IMC that VIA) [24] extends the SMVSC to the incomplete scenario
+simultaneously learns the informative anchors and con- by first extracting the observed instances and corresponding
+sensus representations with joint considerations of the representation with an indicator matrix and then performing
+inter-view and intra-view relationships. Importantly, the same learning scheme on the extracted items.
+instead of learning anchors without any guidance, an
+A3B strategy that learns the anchors as the bottleneck B. Anchor Learning Based on Independent Anchors
+of the information flow is put forward. To the best of
+The other branch of anchor learning focuses on the dis-
+our knowledge, this is one of the first attempts to assist
+crepanciesamongviewsandproposestolearnanindependent
+anchor generation in IMC with the IB principle.
+anchor set from each view. One of the typical methods
+2) A novel IAC is developed to endow the generated
+is anchor-based incomplete multi-view spectral clustering
+anchors with the capability of preserving informative
+(AIMSC) [27], whose framework can be represented as
+and cross-view correlations. Different from the existing
+methods where anchors are either derived from the V
+X
+same set or independent subspaces, our method simul- min (cid:107)Xp− ApZ(cid:107)+α(cid:107)Z(cid:107)2 F , s.t. Z(cid:62)1=1,Z ≥0 (2)
+Ap,Z
+taneously seeks the underlying balanced coherence and p=1
+versatility of multi-view data. where Ap ∈Rdp×k is the anchors of the pth view.
+3) An alternating optimization algorithm is proposed to
+Flexible and diverse anchor graph fusion (FDAGF) [28]
+solve the resulting problem with linear time and space
+deals with the problem that the optimal number of anchors
+complexities. Experiments demonstrate the superiority
+is uncertain by learning multiple anchor sets, i.e.,
+of our DCGA over 11 state-of-the-art methods on seven
+datasets. min X R X V βp (cid:16)(cid:13) (cid:13)Xp− ApZp(cid:13) (cid:13) 2 +α (cid:13) (cid:13)Zp(cid:13) (cid:13) 2 (cid:17) +λ(cid:107)β(cid:107)2
+The rest of this article is organized as follows. Section II Ar p,Zr p,β r=1 p=1 r r r F r F F
+brieflyintroducesexistinganchorlearningandIB-basedmeth-
+s.t. (Ap)(cid:62)Ap = I, Zp ≥0, Zp1=1, β1=1 (3)
+ods in MVC. Section III derives the proposed method from r r r r
+the original definition of IB theory and provides optimization where Ap ∈ Rd×kr and Zp ∈ Rkr×n denote the rth anchor
+r r
+and analysis of our method. Section IV conducts extensive set and representation on the pth view, respectively. In this
+experiments to validate the efficiency and effectiveness of our way,thelearnableparameterβp adjuststheweightofdifferent
+r
+method, followed by conclusion remarks in Section V. anchornumbers,andgreaterimportancewillbegiventomore
+suitable anchor numbers.
+II. RELATEDWORKS Inaddition,scalableIMCwithstructurealignment(SIMVC-
+In this section, we first briefly introduce the anchor-based
+SA)[29]recognizestheriskthattheanchorsofdifferentviews
+MVC algorithms, which could be roughly categorized into may be unaligned in (2) and (3), i.e., anchors of the same
+consensus anchor-based MVC methods and view-specific index may correspond to different clusters, and alleviates it
+anchor-based MVC methods. Then, we introduce the IB by an anchor aligning scheme
+principle and IB-related MVC methods.
+V
+X
+min (α )2(cid:107)XpHp− ApZpHp(cid:107)2
+p F
+α,Ap,Zp,Rp,F
+A. Anchor Learning Based on Consensus Anchors p=1
+Thisbranchaimsatpreservingconsistentinformationacross
++β(cid:107)RpZp−F(cid:107)2
+F
++γ(cid:107)Zp(cid:107)2
+F
+views and obtains the anchors by projecting a consensus s.t. α(cid:62)1=1, (Ap)(cid:62)Ap = I, (Rp)(cid:62)Rp = I
+anchorsettodifferentviews,amongwhichscalablemulti-view
+Zp ≥0, (Zp)(cid:62)1=1, FF(cid:62) = I (4)
+subspace clustering (SMVSC) [26] is one of the pioneering
+works. The framework of SMVSC is given as follows: where Ap ∈ Rdp×k and Zp ∈ Rk×n are the anchors and
+representations,respectively.Theview-specificrepresentations
+V
+min X (αp)2(cid:107)Xp−WpAZ(cid:107)2 +(cid:107)Z(cid:107)2 are projected to a consensus representation F ∈ Rk×n by
+αp,Wp,A,Z F F the rotation matrix Rp ∈ Rk×k. Hp ∈ Rn×np extracts the
+p=1
+observedinstancesineachview,enablingSIMVC-SAtosolve
+V
+s.t. X αp =1, (Wp)(cid:62)(Wp)= I, A(cid:62)A= I incompleteproblems.Inthisway,theanchorsetsacrossviews
+are rectified indirectly by aligning the relationships between
+p=1
+the view-specific anchors and original instances.
+Z ≥0, Z(cid:62)1=1 (1)
+Nevertheless,therepresentativenessoftheprevalentanchor-
+where Xp ∈ Rdp×n denotes the data points, A ∈ Rd×k is learning methods still encounters some challenges since the
+the consensus anchors projected to each view by the rotation anchorsarelearnedwithoutadelicatelearningscheme.More-
+matrix Wp ∈ Rdp×d, Z ∈ Rk×n denotes the learned consensus over, they focus on only the consistency or versatility of
+representation, and αp is a learnable weighting parameter to anchorsacrossviewsbutneglectacomprehensiveanalysisfor
+automatically balance the importance of each view. A series both of them, which leads to insufficient utilization of multi-
+of variants of SMVSC are subsequently put forward. For view data in representative anchor learning.
+Authorized licensed use limited to: SOUTHWEST JIAOTONG UNIVERSITY. Downloaded on November 25,2026 at 15:55:33 UTC from IEEE Xplore. Restrictions apply.
+========== PAGE 4 ==========
+HEetal.:DUAL-CORRELATION-GUIDEDANCHORLEARNINGFORSCALABLEIMC 17339
+C. IB Theory for MVC as h¯ and hp, indicate vectors; regular lowercase characters,
+i i
+such as z and ap, denote instances of random variables; and
+TheIBprinciple[30]wasproposedtocompresstheoriginal
+Greek letters, such as α and β, represent hyperparameters.
+redundant information as much as possible while preserving
+IMC aims at partitioning incomplete multi-view data into
+the meaningful part, which could be theoretically formulated
+clusters without the supervision of label information, where
+by maximizing the following function:
+instances within the same cluster are as similar as possible,
+R= I(T,Y)−αI(T,X) and vice versa. Specifically, X = {Xp ∈ Rdp×n|1 ≤ p ≤ V}
+where X, T, and Y denote the source, target, and relevant is the multi-view data composed of n data points collected
+information, respectively. I(·,·) is the mutual information that fromV differentviews,and Xp denotesthedescriptionofthe
+:,j
+measurestherelevanceofvariables.Bymaximizingthemutual jth instance in the pth view. d p represents the dimension of
+information with Y, the relevant information is preserved features in each view. To tackle the incomplete problem, in
+in T, while minimizing the correlation with X ensures the thisarticle,themissingdataarefilledwith0,andanindicator
+compactness of the target information. In recent years, the IB matrix Wp ∈ Rn×np is defined for each view to indicate
+principle has been widely applied to multi-view learning [31], whether an instance is observed, where n p is the number of
+[32], [33]. observed instances in the pth view
+VariousMVCmethodsalsoseamlesslyintegratetheideaof (
+1, thei-thsampleisthejth observed sample
+IB into the objective function and optimize the parameters to Wp = (5)
+achieve information compression. Yan et al. [34] proposed a ij 0, otherwise.
+normalizedkernelGrammatrix-basedmeasurementtodirectly
+Compared with single-view data, multi-view data describe
+fit the mutual information of high-dimensional spaces with-
+the same instance from different perspectives, which contains
+out a variational approximation. MSCIB [35] simultaneously
+moreabundantinformationforeachobjective.Existingstudies
+learns the view-specific latent representation and consensus
+have intensively studied two important properties of multi-
+representation under the guidance of the IB principle and
+view data, i.e., coherence and versatility, which we formally
+aligns the view-specific representation through contrastive
+define as follows:
+learning. Wang et al. [36] proposed to learn the commonness
+Definition 1 (Coherence of Multi-view Data): Dataset X =
+across views by maximizing the mutual information of the
+{X1,X2,...,Xv} is strictly coherent if it can be obtained from
+representations of the same instance in different views while
+H with a series of projections Fv(·)= fv◦ fv◦···◦ fv(·)
+minimizing the redundant information that the representation 1 2 nv
+captured from the original data. Xv =Fv(H).
+Compared with the existing methods, the advantages of our
+DCGA are twofold. Definition 2 (Versatility of Multi-view Data): Dataset X =
+1) Resource Efficiency: Unlike traditional methods that {X1,X2,...,Xv} is strictly versatile if, for any projection Fv
+employ the IB principle to learn dimension-reduced and common H, Xv cannot be directly represented
+features, our method proposes to eliminate redundancy ∀Fv ∀H ∃Xˆv Xv =Fv(H)+Xˆv , s.t. (cid:107)Xˆv (cid:107)2 >0.
+by reducing the number of instances, i.e., learning an F
+anchorset,topreservethecompressedyetrepresentative Definition 1 stipulates that for any coherent multi-view
+information.Inthisway,then×nmatricesintraditional data, a consensus latent space H that all views are projected
+methods are replaced by much smaller n×k matrices, from could always be found. On the contrary, for versatile
+where k represents the number of anchors, and the data, Definition 2 assumes that there always exists a residual
+squareorevenquadraticcomplexityisreducedtolinear. matrix Xˆv that cannot be perfectly covered when utilizing the
+2) Comprehensiveness: In existing methods, IB usually projection of H to reconstruct Xv. Xˆv could be viewed as
+serves as a simple component and only has local influ- the private information within each view in addition to the
+ence.Onthecontrary,ourproposedmethodderivestwo consensus counterpart. It is evident that strict coherence and
+key questions from the IB-guided learning scheme to versatilityaremutuallyexclusive.Inthisarticle,weproposeto
+further model the problem. In this way, the IB principle findatradeoffbetweenconsensusandprivateinformationand
+successfully guides the whole learning process. efficiently integrate both of them into the well-defined anchor
+set.
+III. PROPOSEDDCGAMETHOD
+In this section, the objective function is rigorously derived
+B. Basic Criterion of Anchor Compression
+from the IB principle, followed by consensus representation
+encoding and informative anchor generation. An iterative Aspreviouslydiscussed,existinganchor-basedmethodsstill
+optimization algorithm is subsequently developed to solve the confront several challenges, including the lack of an efficient
+minimization problem, and a detailed analysis of complexity anchorlearningstrategyandignoranceofthebalancebetween
+and convergence is conducted in the final part of this section. coherence and versatility in anchor learning. To alleviate the
+aforementioned problems, we develop an A3B strategy as
+A. Preliminaries
+an intra-view constraint to learn compact and representative
+In this article, bold-faced uppercase characters, such as Xp anchors. Different from the single-view-based IB principle,
+and H,denotematrices;bold-facedlowercasecharacters,such A3B relaxes the stringent single-anchor-set constraint to a
+Authorized licensed use limited to: SOUTHWEST JIAOTONG UNIVERSITY. Downloaded on November 25,2026 at 15:55:33 UTC from IEEE Xplore. Restrictions apply.
+========== PAGE 5 ==========
+17340 IEEETRANSACTIONSONNEURALNETWORKSANDLEARNINGSYSTEMS,VOL.36,NO.9,SEPTEMBER2025
+seriesofintercorrelatedanchorspacesandbalancesthecoher- 2) Howtolearnintercorrelatedanchorspacesforeachview
+ence and versatility of multi-view data that well balances the view-specific and view-invariant
+information (discussed in Section III-D)?
+V
+max R (θ)= X(cid:2) I(Ap,Z)−αI(Ap,Xp) (cid:3) (6)
+IB
+Ap,Z
+p=1
+C. Consensus Representation Encoding
+where the view-specific anchors Ap maximize its shared
+information with the target consensus representation Z to As discussed in Section III, Xp ∈ Rdp×n is compressed to
+preserveasmuchnecessaryclusterstructureaspossible,while the view-specific anchor set Ap ∈ Rdp×k under the guidance
+the correlation between Ap and Xp is minimized to reduce of the A3B strategy, where k denotes the number of anchors.
+redundancy.Inotherwords,anchorsaretreatedasabottleneck Followingexistingworks[21],[24],weemploytheprojection
+of the information flow, which effectively guides the anchor matrix to serve as the representation matrix Z ∈ Rn×k, as
+learning process. it depicts the correlation between the original space and the
+The following theorem could be derived from (6). latent anchor space. In this way, the joint relationship among
+Theorem1[LowerBoundfortheA3BStrategy]:Letq(z|ap) Ap, Xp, and Z is modeled as
+and r(ap|h¯,hp) be the variational approximations for p(z|ap)
+and p(ap|h¯,hp), respectively, where h¯ and hp represent the q(cid:48)(z n ,ap,x n p,(cid:15) 1 ,(cid:15) 2 )∝e−∆(xn p,apzn), (9)
+view-invariant and view-specific knowledge that will be intro-
+duced in Section III-D. Suppose that Xp, Ap, and Z form a
+where∆(·)isthediscrepancyfunctionmeasuringthedifference
+Markov chain denoted as Xp ↔ Ap ↔ Z. The loss defined in between the original data Xp and its approximation obtained
+by projecting the anchor space to the data space. Following
+(6) has the following lower bound:
+existing works [2], [14], [40], we choose the Frobenius norm
+R IB (θ) (F-norm)asthediscrepancyfunction.Therefore,theencoding
+V (cid:20)Z loss could be rewritten as
+X
+≥ dxpdapdzp(xp)p(z|xp)p(ap|z)logq(z|ap)
+2 3
+p=1
+− α
+Z
+dxpdapp(xp)p(ap|xp)log r(
+p
+a
+(a
+p|
+p
+h¯
+|
+,
+x
+h
+p
+p
+)
+)
+(cid:21)
+=J.
+L enc =E (cid:15)1,(cid:15)2 4 X
+p
+V
+=1
+−logq(cid:48)(cid:0) z n ,ap,x n p,(cid:15) 1 ,(cid:15) 2 (cid:1) 5
+V
+Proof: The detailed proof for Theorem 1 can be found in ∝ X (cid:107)Xp− ApZ(cid:107)2. (10)
+Section A of the Supplementary Material.(cid:4) F
+p=1
+Following existing works [33], [37], we use Monte Carlo
+sampling [38] to approximate the integral over z and x in In addition, we impose an orthogonal constraint on the
+Theorem 1: elements in the anchor space so that they are independent of
+N V (cid:20)Z each other, making the resulting subcluster separated [41] and
+1 XX
+J ≈ dapp(ap|z )logq(z |ap) can represent different aspects of data. Also, a regularization
+N n n
+n=1 p=1 term is added to avoid trivial solutions, which derives the
+Z p(ap|xp) (cid:21) following encoding loss:
+− α dapp(ap|xp)log n . (7)
+n r(ap|h¯,hp)
+V
+Suppose that z = f(ap,(cid:15) 1 ) and xp = g(ap,(cid:15) 2 ), where (cid:15) 1 and L enc = X (cid:107)Xp− ApZ(cid:107)2 F +β(cid:107)Z(cid:107)2 F
+(cid:15) 2 are Gaussian variables, and then, following the reparam- p=1
+eterization trick [39], we can rewrite p(ap|z)dap = p((cid:15) 1 )d(cid:15) 1 s.t. Ap(cid:62)Ap = I. (11)
+and p(ap|xp)dap = p((cid:15) )d(cid:15) . In addition, the number of the
+2 2
+Monte Carlo estimators N could be set to 1 when the number Considering that some instances in Xp may be missing, for
+of samples is large enough [39]. Therefore, the maximization each view, we extract the observed instances to calculate the
+problemin(6)isequivalenttominimizingthefollowingterms: value of the objective function
+2 3
+V
+E (cid:15)1,(cid:15)2 4 X
+p=1
+(cid:16) −logq(cid:48)(z n ,ap,x n p,(cid:15) 1 ,(cid:15) 2 )−αlogr(ap|h¯,hp,(cid:15) 2 ) (cid:17) 5, L
+enc
+= X V (cid:107)(Xp− ApZ)Wp(cid:107)2
+F
++β(cid:107)Z(cid:107)2
+F
+p=1
+(8)
+s.t. Ap(cid:62)Ap = I, (12)
+where we define the joint relationship among the anchors Ap,
+original data points Xp, and consensus representation Z as where Wp is defined by (5), representing the indicator
+logq(cid:48)(z n ,ap,x n p,(cid:15) 1 ,(cid:15) 2 )=αlogp(ap|x n p,(cid:15) 2 )−logq(z n |ap,(cid:15) 1 ). matrix to select the observed instances in each view. In
+Equation (8) reveals two key challenges for our IMC task. this way, the missing instances will not interfere with the
+1) How to bridge the gap between the view-specific learning process, and the coherence among views allows
+data points and the consensus representation under the for the utilization of information from other views to
+interruption of missing instances (discussed in Section make up for the incomplete data and learn a consensus
+III-C)? representation.
+Authorized licensed use limited to: SOUTHWEST JIAOTONG UNIVERSITY. Downloaded on November 25,2026 at 15:55:33 UTC from IEEE Xplore. Restrictions apply.
+========== PAGE 6 ==========
+HEetal.:DUAL-CORRELATION-GUIDEDANCHORLEARNINGFORSCALABLEIMC 17341
+D. Informative Anchor Generation knowledge to be orthogonal to make them self-contained and
+informative.
+To reconstruct the original data representation by anchors
+Discussion:AlthoughtheIACassumptionandthedefinition
+and the projection matrix in a more accurate way, it is neces-
+of versatility share a similar mathematical form that contains
+sary to explore the consensus and heterogeneous information
+amonganchorsfromdifferentviews.Inspiredbythecoherence a series of projections from the shared information and an
+additionalterm,theircoreideasaredifferent:forversatility,the
+and versatility defined in Definitions 1 and 2, we propose to
+additional term could be treated as an error term between the
+learn anchors by jointly considering both view-invariant and
+ground-truthdataandtheprojectedfeatures,while,forIAC,it
+view-specific knowledge, which can be formally described by
+is a linear combination of the view-specific information under
+the following assumption.
+theshared-projectionmatrixconstraint,whichcooperateswith
+Assumption 1 (Informative Anchor Constraint): Sup-
+pose that A = {Ap}V is the anchor set of multi-view the shared knowledge to dynamically balance the coherence
+p=1
+data X = {Xp}V . Given the view-invariant knowledge and versatility.
+H¯ = {h¯ ,h¯ ,...,h¯ p= } 1 and the view-specific knowledge Hp = By combining (12) and (14), the overall objective function
+1 2 q
+{hp,hp,...,hp}, an informative anchor set could always be of the proposed method could be written as
+1 2 r
+represented as the combination of them: V
+min
+X(cid:0)
+(cid:107)(Xp− ApZ)Wp(cid:107)2
+∀p ∀i ∃Q ∃R Ap = X Φ (hp)+λ X φ (h¯ ), args F
+i p j p j p=1
+j∈R j∈Q +α(cid:107)Ap−(1−γ)HpY¯ −γRpH¯Yp(cid:107)2(cid:1) +β(cid:107)Z(cid:107)2
+F F
+where Q = {i|1 ≤ i ≤ q} and R = {i|1 ≤ i ≤ r} are two index s.t. Ap(cid:62)Ap = I, Hp(cid:62)Hp = I, H¯(cid:62) H¯ = I, Rp(cid:62)Rp = I.
+sets, and φ (·) and Φ (·) indicate corresponding combinations
+j j (15)
+ofview-invariantandview-specificinformation.λisatradeoff
+parameter. Equation (15) is derived from the A3B constraint, where
+Accordingly, we can further model the second term of (8) the anchors are confined to be the bottleneck of the infor-
+as follows: mation flow to compress the redundant information while
+preserving the multi-view heterogeneity. The first and third
+r(ap|hˆ,hp,(cid:15)
+2
+)∝e−∆(Ap,Φ p(Hp)+λφp(H¯)) (13)
+termslearnandregularizetheconsensustargetrepresentation,
+where ∆(·) represents the discrepancy function and is also respectively, while the second term constraints the view-
+specific anchors to be flexibly aligned with the proposed IAC
+represented by the F-norm in our model. Moreover, without
+loss of generality, we model φ (·) and Φ (·) as the simplest assumption. Under the dual modulation of A3B and IAC,
+p p
+linear combination and assume that all knowledge in Hp our model successfully obtains informative and constrained
+and H¯ is utilized in anchor generation, which forms the anchors and yields better performance, which will be further
+knowledge matrices Hp and H¯. Referring to the existing illustrated in Section IV.
+anchor generation measures, the knowledge matrices Hp and
+H¯ could also be obtained in multiple ways including k- E. Optimization
+means [21] and random selection. In this article, following
+The proposed objective in (15) can be optimized in an
+the existing anchor learning strategies [26], [28], we treat the
+iterative manner. In each iteration, each variable is optimized
+knowledge matrices as variables and iteratively update them
+with all the other variables fixed.
+during the training process.
+Subproblem-Z:Whenfixingalltheotherirrelevantvariables
+Therefore, the anchor generation loss could be written as
+with respect to Z, the subproblem for updating Z is
+2 3
+L anc =E (cid:15)1,(cid:15)2 4 X V −logr(ap|h¯,hp)5 min X V (cid:107)(Xp− ApZ)Wp(cid:107)2 F +β(cid:107)Z(cid:107)2 F , s.t. Ap(cid:62)Ap = I. (16)
+p=1 Z p=1
+V
+X By removing all the irrelevant terms, (16) is rewritten as
+∝ ∆(Ap,Φ (Hp)+λφ (H¯))
+p p
+p=1
+min
+X V
+tr
+(cid:0) −2XpWpWp(cid:62)Z(cid:62)Ap(cid:62)(cid:1)
+V
+X Z
+= (cid:107)Ap−(1−γ)HpY¯ −γRpH¯Yp(cid:107)2 p=1
+p=1 F +tr (cid:0) Z(cid:62)ZWpWp(cid:62)(cid:1) +βtr(Z(cid:62)Z). (17)
+s.t. Ai(cid:62) Ai = I,Hi(cid:62) Hi = I,H¯(cid:62) H¯ = I,Ri(cid:62) Ri = I, (14) To further reduce memory usage, we rewrite ZWpWp(cid:62) = Z(cid:12)
+where Hp ∈Rdp×kp and H¯ ∈Rd×k¯ represent the view-specific Λp [22], where Λp = 1[w 1 p,w 2 p,...,w n p], wp j = Pn i= p 1 Wp j,i , and
+and view-invariant knowledge, respectively. Y¯ ∈ Rkp×k and (cid:12) denotes the Hadamard product. By setting the derivative to
+Yp ∈ Rk¯×k are the coefficient matrices. γ is a parameter that 0, (17) has the following closed-form solution:
+balances the view-invariant and view-specific knowledge and 0 V 1
+is set to 0.5 in all our experiments. As the dimensions of Z = @ X(cid:0) Ap(cid:62)Xp(cid:1) (cid:12)Λp A(cid:12)Λ˜, (18)
+anchors from different views vary, we employ Rp ∈Rdp×d to p=1
+project the consensus knowledge to the anchor space. Similar
+(cid:16) (cid:17)
+to settings in (12), we also constrain the anchors and the where Λ˜ =1/ PV Λp +β .
+i,j p=1 i,j
+Authorized licensed use limited to: SOUTHWEST JIAOTONG UNIVERSITY. Downloaded on November 25,2026 at 15:55:33 UTC from IEEE Xplore. Restrictions apply.
+========== PAGE 7 ==========
+17342 IEEETRANSACTIONSONNEURALNETWORKSANDLEARNINGSYSTEMS,VOL.36,NO.9,SEPTEMBER2025
+Subproblem-Ap: The subproblem for updating Ap could be TABLEI
+written as DESCRIPTIONOFUSEDDATASETSINOUREXPERIMENT.
+“#”DENOTES“THENUMBEROF”
+min (cid:107)(Xp− ApZ)Wp(cid:107)2 +α(cid:107)Ap−Bp(cid:107)2
+F F
+Ap
+s.t. Ap(cid:62)Ap = I (19)
+where Bp = (1 − γ)HpY¯ + γRpH¯Yp. Minimizing (19) is
+equivalent to maximizing the following equation:
+max tr (cid:0)(cid:0) Z(cid:62)Xp(cid:12)Λp(cid:1) Ap(cid:62)(cid:1) +tr(αBp)Ap(cid:62))
+Ap
+s.t. Ap(cid:62)Ap = I. (20)
+To solve (20), we introduce the following theorem [42]:
+By taking the derivative of (27) and setting it to 0, we arrive
+Theorem 2: Suppose that U ∈ Rp×q has a rank-q singular
+at its closed-form solution
+value decomposition U = SΣV(cid:62), where S ∈ Rp×q, Σ ∈ Rq×q,
+and V ∈Rq×q; then, the following equation holds: Yp = H¯(cid:62) Rp(cid:62)Dp(cid:62). (28)
+argmaxtr(Q(cid:62)U)=SV(cid:62).
+Subproblem-Rp: The subproblem for Rp can be written in
+Q
+the following problem:
+Therefore, (20) has the following closed-form solution:
+min(cid:107)Dp−RpH¯Yp(cid:107)2, s.t. H¯(cid:62) H¯ = I, Rp(cid:62)R¯ = I (29)
+Ap =SpVp, (21) Rp F
+T T
+where Tp = SpΣpVp(cid:62) is the SVD decomposition of Tp = which is equivalent to the following trace form:
+T T T
+Z(cid:62)Xp(cid:12)Λp+αBp. maxtr (cid:16) DpYp(cid:62)H¯(cid:62) Rp(cid:62) (cid:17) , s.t. Rp(cid:62)R¯ = I. (30)
+Subproblem-Hp: Updating Hp is equivalent to solving the Rp
+following problem: Equation (30) can also be solved by performing SVD-
+min(cid:107)Cp−HpY¯(cid:107)2, s.t. Hp(cid:62)Hp = I (22) decomposition on
+DpYp(cid:62)H¯(cid:62)
+following Theorem 2.
+F
+Hp
+where Cp = (1/(1−γ))Ap − (γ/(1−γ))RpH¯Yp. Suppose Algorithm 1 DCGA algorithm
+that CpY¯(cid:62) = SpΣpVp(cid:62) is the SVD-decomposition of CpY¯(cid:62) ;
+C C C
+following Theorem 2, Hp = SpVp is the optimal solution to
+C C
+(22).
+Subproblem-Y¯: Updating Y¯ is equivalent to updating the
+following problem:
+V
+X
+min (cid:107)Cp−HpY¯(cid:107)2, s.t. Hp(cid:62)Hp = I. (23)
+F
+Y¯
+p=1
+Bytakingthederivativeof(23)andsettingitto0,thesolution
+for (23) is
+V
+Y¯ = 1 X HP(cid:62) Cp. (24)
+V
+p=1
+Subproblem-H¯: When keeping invariant variables fixed, the
+subproblem for H¯ can be rewritten as The overall optimization process for (15) is summarized in
+V Algorithm 1.
+min X (cid:107)Dp−RpH¯Yp(cid:107)2, s.t. H¯(cid:62) H¯ = I, Rp(cid:62)R¯ = I (25)
+F
+H¯
+p=1
+F. Complexity Analysis
+where Dp = (1/γ)Ap −((1−γ)/γ)HpY¯. Optimizing (25) is 1) Time Complexity: In each iteration, the time complexity
+(cid:16) (cid:17)
+equivalent to solving the following problem:
+forlearningtheconsensusrepresentationZisO
+PV
+kd n .
+p=1 p
+0 0 11
+V Theintermediatevariables Bp,Cp,and Dp arecalculatedonce
+maxtr@H¯ @ X Rp(cid:62)DpYP(cid:62) AA, s.t. H¯(cid:62) H¯ = I. (26) eachiterationtoavoidrepeatedoperations,whichcorresponds
+H¯ p=1 to time complexities of O(d
+p
+k
+p
+k+d
+p
+dk¯ +d
+p
+k¯k), O(d
+p
+dk¯ +
+d k¯k), and O(d k k), respectively. To optimize Ap, the time
+According to Theorem 2, (26) can be solved by performing p p p
+SVD-decomposition on
+PV Rp(cid:62)DpYP(cid:62)
+.
+costs for calculating Z(cid:62)Xp, performing SVD-decomposition
+Subproblem-Yp: The sub p p = r 1 oblem for Yp is on T, and multiplying S T and V T are O(knd p ), O(d p k2) [26],
+andO(d k2),respectively.Similarly,thetimecostsforlearning
+min(cid:107)Dp−RpH¯Yp(cid:107)2 F , s.t. H¯(cid:62) H¯ = I, Rp(cid:62)R¯ = I. (27) view-inv p ariant information H¯, view-specific information Hp,
+Yp
+Authorized licensed use limited to: SOUTHWEST JIAOTONG UNIVERSITY. Downloaded on November 25,2026 at 15:55:33 UTC from IEEE Xplore. Restrictions apply.
+========== PAGE 8 ==========
+HEetal.:DUAL-CORRELATION-GUIDEDANCHORLEARNINGFORSCALABLEIMC 17343
+TABLEII
+EXPERIMENTAL RESULTS OF TESTED METHODS ON SEVEN DATASETS. THE BEST RESULTS ARE BOLDFACED, WHILE THE SECOND-BEST RESULTS
+AREUNDERLINED.“N/A”INDICATESTHATTHEMETHODENCOUNTERSANERRORONTHECORRESPONDINGDATASET(INCOMPATIBLEARRAY
+SIZESFORSCSLONTHEWIKIDATASETANDOUTOFMEMORYOTHERWISE)
+Fig.2. ACCoftestedmethodsonfivemiddle-sizedatasetswithdifferentmissingrates.
+(cid:16) (cid:17)
+and rotation matrix Rp are O PV
+p=1
+dd
+p
+k+Vdkk¯+2dk¯2 , IV. EXPERIMENTS
+O(d p kk p +2d p k2 p ), and O(d p kk¯+d p k¯d+2d p d2), respectively. Inthissection,experimentsareconductedonsevendatasets
+(cid:16) (cid:17)
+It takes O(k¯dd +k¯d k) to learn Yp and O PV k d k to to compare the performance of our proposed method with 11
+p p p=1 p p
+learnY¯.Tosummarize,ourproposedmethodcanbeoptimized state-of-the-art methods. Analysis of running times, param-
+eters, and visualization further reflects the efficiency and
+within a linear time complexity with respect to the number of
+reliability of our DCGA method.
+data n.
+2) Space Complexity: The memory usage of our proposed
+method comes from original data Xp ∈ Rdp×n and variables A. Dataset Description
+Ap ∈ Rdp×k, Z ∈ Rk×n, Hp ∈ Rdp×kp, H¯ ∈ Rd×k¯, Yp ∈ Rk¯×k, Our proposed method, as well as the compared methods,
+Y¯ ∈ Rkp×k, and Rp ∈ Rdp×d. Therefore, the time complexity is evaluated on seven publicly available datasets includ-
+forourmethodisO(n(d +k)+k(d +k¯+k )+d k +dk¯+d d), ing BBCSport, Caltech101-20, Cifar10, MNIST, MSRC,
+p p p p p p
+which is linear with data size n. NGs, and Wiki. The basic information of the datasets is
+Authorized licensed use limited to: SOUTHWEST JIAOTONG UNIVERSITY. Downloaded on November 25,2026 at 15:55:33 UTC from IEEE Xplore. Restrictions apply.
+========== PAGE 9 ==========
+17344 IEEETRANSACTIONSONNEURALNETWORKSANDLEARNINGSYSTEMS,VOL.36,NO.9,SEPTEMBER2025
+Fig.3. NMIoftestedmethodsonfivemiddle-sizedatasetswithdifferentmissingrates.
+Fig.4. Purityoftestedmethodsonfivemiddle-sizedatasetswithdifferentmissingrates.
+Fig.5. F-scoreoftestedmethodsonfivemiddle-sizedatasetswithdifferentmissingrates.
+summarized in Table I, and more detailed descriptions of the a portion of samples in each view. Specifically speaking, for
+datasets can be found in Section C of the Supplementary a dataset with n instances, we randomly choose n instances
+u
+Material. as unpaired data and randomly delete some views of them
+As all aforementioned datasets are originally complete, we [43]. The ratio of n to n, i.e., (n /n), is denoted as missing
+u u
+manually form the incomplete dataset by randomly removing rate (MR).
+Authorized licensed use limited to: SOUTHWEST JIAOTONG UNIVERSITY. Downloaded on November 25,2026 at 15:55:33 UTC from IEEE Xplore. Restrictions apply.
+========== PAGE 10 ==========
+HEetal.:DUAL-CORRELATION-GUIDEDANCHORLEARNINGFORSCALABLEIMC 17345
+TABLEIII
+RUNNINGTIMECOMPARISONOFTESTEDMETHODSONSEVENDATASETS.THEBEST,SECOND-BEST,ANDTHIRD-BESTRESULTSAREBOLDFACED,
+UNDERLINED, AND ITALICIZED, RESPECTIVELY. “N/A” INDICATES THAT THE RESULT IS NOT AVAILABLE (INCOMPATIBLE ARRAY SIZES FOR
+SCSLONTHEWIKIDATASETANDOUTOFMEMORYOTHERWISE)
+Fig.6. ValueofACCversusthevalueofαandβonfourdatasets.
+B. Compared Methods C. Metrics
+Following existing works [24], [48], we employ accuracy
+To comprehensively illustrate the competitiveness of our
+(ACC), normalized mutual information (NMI), purity, and
+proposed method, we compare our method with 11 state-of-
+F-score to comprehensively evaluate the performances of the
+the-art methods, which can be categorized into the following
+tested methods. For each metric, a higher value indicates a
+three types.
+better performance.
+1) Baseline Method: BSV performs k-means on each view
+independently and chooses the one with the highest
+D. Experimental Results
+accuracy to represent the dataset.
+Wetestallthemethodsonsevenpubliclyavailabledatasets
+2) Methods With Square Space Complexity: MKKM-IK-
+with MR ranging from 0.1 to 0.9. Table II shows the average
+MKC [18], GIMC FLSD [1], EEIMC [44], and SCSL
+resultsofninemissingrates,andFigs.2–5showhowthefour
+[45] construct n×n matrices to depict the relationships
+evaluating metrics change with MR, respectively. From the
+between each pair of instances.
+above table and figures, we make the following observations.
+3) Anchor-Based Methods: FIMVC-VIA [24], AIMSC [27],
+FastMICE [46], AWMVC [47], FDAGF [28], and 1) Our proposed method continuously outperforms the
+CAMVC [48] utilize anchors to reduce the time and other methods most of the time thanks to the effective
+space complexity. Among them, AIMSC and FastMICE anchorlearningstrategyandjointutilizationofcoherent
+arebased onpredefined anchors,whilethe restmethods andversatileinformation.Forinstance,ontheBBCSport
+employ an anchor-learning strategy. dataset, the ACC, NMI, purity, and F-score are 0.0474,
+0.0797, 0.0423, and 0.0592 higher than the second-best
+For all the compared methods, we obtain their source code
+method that merely considers the cooperation of these
+from the corresponding authors and adjust the parameters in
+two properties.
+therecommendedrangebasedontheiroriginalpapers.Forthe
+2) With the increment of the MR, the performances of
+methodsthatdonotconsidertheincompletesituations,wefill
+all tested methods generally degrade, which is intuitive
+the missing instances with the average value of the observed
+since a higher missing rate leads to a larger loss of
+ones.Forafaircomparison,allmethodsarerunonapersonal
+information. Compared with other methods, our DCGA
+computer with Intel1 Core2 i7-10700 CPU @ 2.90 GHz and suffers a relatively moderate degradation. For instance,
+64-GB RAM, MATLAB R2021a.
+on the NGs dataset, the ACC of our method drops from
+0.9780 to 0.8740, while that of CAMVC drops from
+1Registeredtrademark. 0.9160 to 0.3900, which validates that our consensus
+2Trademarked. representation Z could flexibly synthesize information
+Authorized licensed use limited to: SOUTHWEST JIAOTONG UNIVERSITY. Downloaded on November 25,2026 at 15:55:33 UTC from IEEE Xplore. Restrictions apply.
+========== PAGE 11 ==========
+17346 IEEETRANSACTIONSONNEURALNETWORKSANDLEARNINGSYSTEMS,VOL.36,NO.9,SEPTEMBER2025
+1) The running time increases with the dimensions and
+number of instances. For instance, it takes the tested
+methods more time to process Cifar10 and MNIST than
+other datasets. Furthermore, although BBCSport and
+NGsareofcomparablesize,itgenerallyconsumesmore
+time to run on BBCSport as it has a higher dimension.
+2) BSV is fast as it directly performs k-means on the
+raw features of each view without any representation
+learningprocess.However,itspreponderancediminishes
+Fig.7. ValueofACCversusthevalueofγonfivemiddle-sizedatasets. as the number of instances and views increases since it
+repeatedly performs k-means on large-scale data. Our
+methodis2.32×and5.86×fasterthanBSVonCifar10
+and MNIST, respectively.
+3) Anchor-based methods are generally faster than non-
+anchor-based ones. Among these methods, our DCGA
+keepsareasonablespeedandwellbalancesrunningtime
+and clustering performance. To be specific, our method
+is the fastest on the two largest datasets, i.e., Cifar10
+and MNIST, and among the top-three fastest methods
+on other datasets. In addition, the average runtime of
+Fig.8. ValueofACCversusthevalueofkonfivedatasets.
+our method is the shortest of all the tested methods.
+from observed views as coherence is well-preserved by
+F. Parameter Analysis
+the inter-view IAC.
+Inthissection,weanalyzetheeffectofthehyperparameters
+3) Compared with the graph-based or kernel-based meth-
+ods that rely on operations on n × n matrices, on the clustering results, including the weight parameters α,
+β, and γ, as well as the anchor parameters k, k¯, and k .
+including MKKM-IK-MKC, GIMC FLSD, EEIMVC, p
+Fig.6showshowthevalueofACCchangesonfourdatasets
+and SCSL, our method consistently shows supe-
+rior performance, which highlights the effectiveness asthevaluesofαandβchangewhenthemissingrateissetto
+0.5. We could observe that when α and β are within a certain
+of our IB-based anchor learning strategy as it
+effectively reduces redundant information. Further- range, for instance, [0.001,1] for MSRC and [0.001,10] for
+the other three datasets, the fluctuation in ACC according
+more, linear memory usage enables our method to
+to the parameters is relatively minor, which indicates that
+cope with large-scale datasets, where methods with
+our proposed method is not sensitive to parameters within a
+square space complexity encounter an out-of-memory
+certainrangeandcanbereadilyextendedtoanunseendataset.
+problem.
+However,whenαorβistoolarge,theeffectofthefirsttermof
+4) Our proposed DCGA also outperforms other anchor-
+(15),whichlearnstheconsensusrepresentationZ,isweakened
+based methods, such as FastMICE, AIMSC, FIMVC-
+and, consequently, leads to a degradation in the clustering
+VIA,andFDAGF.FastMICEandAIMSCusepredefined
+performance.
+strategies, such as hybrid representative selection [49]
+Fig. 7 shows how the value of γ, which balances the
+and k-means, to select anchors, so the anchors are
+importancebetweentheview-invariantandview-specificinfor-
+not flexible enough. FIMVC-VIA iteratively learns a
+consensus anchor set and projects it to different views. mation, influences the value of ACC on five middle-size
+However,itlackseffectivelearningguidanceandignores datasets when the missing rate is 0.5. It could be observed
+that ACC peaks at different γ’s on different datasets, for
+the versatility among views, which degrades its per-
+instance, a greater γ on Caltech 101-20 and a smaller one
+formance. FDAGF, on the other hand, learns separate
+anchor sets for each view with different numbers, on Wiki, which illustrates the tradeoff between coherence and
+versatility on different datasets. Meanwhile, the fluctuation is
+which weakens the coherence among the multi-view
+relativelymoderate.Thereasonisthatthecoefficientmatrices
+data and leads to inferior results. Contrary to the
+Y¯ and Yp can iteratively adjust the weight of Hp and H¯
+prevalent anchor-based methods, our method employs a
+during the training process, and setting γ to a fixed value
+theoreticallygroundedanchorlearningstrategythatinte-
+is sufficient to yield satisfactory results, which releases the
+grates consensus and view-specific information, thereby
+burden in parameter tuning.
+achieving a better result.
+Figs. 8 and 9 show the impact of anchor numbers on
+the clustering results. Specifically speaking, there are three
+E. Running Time Analysis
+parameters that influence the anchor learning process, i.e., the
+In Table III, we compare and summarize the running times numberofanchorsk,thenumberofinstancesintheconsensus
+of the tested methods on seven benchmark datasets when the information k¯, and that of the view-specific information k .
+p
+missingrateissetto0.5.AccordingtoTableIII,thefollowing Following existing works [24], [26], we set them to be a mul-
+observations could be made. tiple of the cluster numbers c, i.e., k,k¯,k ∈{c,2c,3c,4c,5c}.
+p
+Authorized licensed use limited to: SOUTHWEST JIAOTONG UNIVERSITY. Downloaded on November 25,2026 at 15:55:33 UTC from IEEE Xplore. Restrictions apply.
+========== PAGE 12 ==========
+HEetal.:DUAL-CORRELATION-GUIDEDANCHORLEARNINGFORSCALABLEIMC 17347
+Fig.9. ValueofACCversusthevalueofk¯ andkp onfivedatasets.
+Fig.10. T-SNEvisualizationofdifferentmethodsontheBBCSportdataset.
+the instances from different classes apart, and their cluster-
+ing results are inferior accordingly. AWMVC can somewhat
+distinguish data points into two clusters, i.e., the red one and
+the purple one, but the rest three clusters are not separable.
+In contrast, our DCGA method successfully separates the red,
+blue, and green clusters. Although there are overlaps between
+the purple and yellow ones, their basic cluster structures can
+be observed, which further testifies to the effectiveness of our
+proposed method.
+Fig. 11. Value of the objective function and ACC versus the number of
+iterations.
+H. Convergence Analysis
+In Fig. 8, ACC does not increase with the number of anchors, Inthissection,weexperimentallyverifytheconvergenceof
+indicatingthatarelativelysmallanchorsetcouldcarryenough the objective function on two datasets. As plotted in Fig. 11,
+informationforrepresentationlearning,whichisinaccordance the value of ACC increases sharply in the first few iterations,
+withtheIBprinciple.InFig.9,whenothervariablesarefixed, while the objective function drastically drops and becomes
+the size of the view-specific and view-invariant information smooth within ten iterations. Both curves flatten down in the
+does not necessarily influence the clustering results and can subsequent iterations, which well validates the convergence
+be set to a fixed value during the training process. characteristics of our DCGA within a reasonable number of
+iterations. The theoretical analysis of convergence can be
+found in Section B of the Supplementary Material.
+G. Visualization
+To further illustrate the effectiveness of the proposed V. CONCLUSION
+method, we conduct a T-SNE visualization on the learned In this article, we proposed a novel DCGA method for
+consensus representations of the BBCSport dataset, which is efficient and scalable IMC. Our DCGA simultaneously con-
+showninFig.10.Inthevisualizationresultsofsomemethods, sidered the intra-view and inter-view correlations in anchor
+such as MKKM-IK-MKC, SCSL, CAMVC, and FDAGF, the learning under the guidance of the bottleneck of infor-
+data points of different colors are mixed together, which mation flow. From the intra-view perspective, the anchors
+indicates that the learning process does not effectively tell were regulated to be redundancy-compressed by a proposed
+Authorized licensed use limited to: SOUTHWEST JIAOTONG UNIVERSITY. Downloaded on November 25,2026 at 15:55:33 UTC from IEEE Xplore. Restrictions apply.
+========== PAGE 13 ==========
+17348 IEEETRANSACTIONSONNEURALNETWORKSANDLEARNINGSYSTEMS,VOL.36,NO.9,SEPTEMBER2025
+A3B strategy, yielding stable and representative anchors. To [21] Z. Kang, Z. Lin, X. Zhu, and W. Xu, “Structured graph learning for
+further strengthen the representation capability from the inter- scalable subspace clustering: From single view to multiview,” IEEE
+Trans.Cybern.,vol.52,no.9,pp.8976–8986,Sep.2022.
+view perspective, IAC was conceived to jointly incorporate
+[22] S. Wang et al., “Highly-efficient incomplete large-scale multi-view
+the view-specific and view-invariant knowledge to balance clustering with consensus bipartite graph,” in Proc. IEEE/CVF Conf.
+the versatility and coherence properties. We validated our Comput.Vis.PatternRecognit.,Jul.2022,pp.9776–9785.
+DCGA method on seven benchmark datasets under different [23] W.-J. He, Z. Zhang, and Y. Wei, “Scalable incomplete multi-view
+clusteringwithadaptivedatacompletion,”Inf.Sci.,vol.649,Nov.2023,
+missing rates. Extensive experimental results demonstrated Art.no.119562.
+the efficiency and efficacy of the proposed method with [24] S. Liu, X. Liu, S. Wang, X. Niu, and E. Zhu, “Fast incomplete multi-
+view clustering with view-independent anchors,” IEEE Trans. Neural
+lower computational and memory complexities against 11
+Netw.Learn.Syst.,vol.35,no.6,pp.7740–7751,Jun.2024.
+state-of-the-art IMC methods. [25] S. Wang et al., “Align then fusion: Generalized large-scale multi-view
+clustering with anchor matching correspondences,” in Proc. Int. Conf.
+REFERENCES NeuralInf.Process.Syst.,vol.35,Jan.2022,pp.5882–5895.
+[26] M. Sun et al., “Scalable multi-view subspace clustering with uni-
+[1] J.Wen,Z.Zhang,Z.Zhang,L.Fei,andM.Wang,“Generalizedincom- fied anchors,” in Proc. 29th ACM Int. Conf. Multimedia, Oct. 2021,
+plete multiview clustering with flexible locality structure diffusion,” pp.3528–3536.
+IEEETrans.Cybern.,vol.51,no.1,pp.101–114,Jan.2020. [27] J.Yin,R.Cai,andS.Sun,“Anchor-basedincompletemulti-viewspectral
+[2] C. Zhang, Z. Han, Y. Cui, H. Fu, J. T. Zhou, and Q. Hu, “CPM- clustering,”Neurocomputing,vol.514,pp.526–538,Dec.2022.
+Nets: Cross partial multi-view networks,” in Proc. Int. Conf. Neural [28] P.Zhangetal.,“Letthedatachoose:Flexibleanddiverseanchorgraph
+Inf.Process.Syst.,vol.32,Jan.2019,pp.557–567. fusion for scalable multi-view clustering,” in Proc. AAAI Conf. Artif.
+[3] C.Tang,Z.Li,J.Wang,X.Liu,W.Zhang,andE.Zhu,“Unifiedone-step Intell.,Jun.2023,vol.37,no.9,pp.11262–11269.
+multi-viewspectralclustering,”IEEETrans.Knowl.DataEng.,vol.35, [29] Y.Wenetal.,“Scalableincompletemulti-viewclusteringwithstructure
+no.6,pp.6449–6460,Jun.2023. alignment,”inProc.ACMMM,2023,pp.3031–3040.
+[4] C.Liuetal.,“Attention-inducedembeddingimputationforincomplete [30] N. Tishby, F. C. Pereira, and W. Bialek, “The information bottleneck
+multi-viewpartialmulti-labelclassification,”inProc.AAAIConf.Artif. method,”2000,arXiv:physics/0004057.
+Intell.,Mar.2024,vol.38,no.12,pp.13864–13872. [31] X. Tian et al., “Variational distillation for multi-view learning,” IEEE
+[5] Z.Zhang,H.Luo,L.Zhu,G.Lu,andH.T.Shen,“Modality-invariant Trans. Pattern Anal. Mach. Intell., vol.46, no.7, pp.4551–4566, Jul.
+asymmetric networks for cross-modal hashing,” IEEE Trans. Knowl. 2024.
+DataEng.,vol.35,no.5,pp.5091–5104,May2023. [32] C. Xu, D. Tao, and C. Xu, “Large-margin multi-ViewInformation
+[6] D. Tao, Y. Guo, B. Yu, J. Pang, and Z. Yu, “Deep multi-view feature bottleneck,” IEEE Trans. Pattern Anal. Mach. Intell., vol.36, no.8,
+learning for person re-identification,” IEEE Trans. Circuits Syst. Video pp.1559–1572,Aug.2014.
+Technol.,vol.28,no.10,pp.2657–2666,Oct.2018. [33] Z. Wan, C. Zhang, P. Zhu, and Q. Hu, “Multi-view information-
+[7] T.-W.Ke,J.-J.Hwang,Y.Guo,X.Wang,andS.X.Yu,“Unsupervised bottleneck representation learning,” in Proc. AAAI Conf. Artif. Intell.,
+hierarchicalsemanticsegmentationwithmultiviewcosegmentationand vol.35,no.11,2021,pp.10085–10092.
+clusteringtransformers,”inProc.IEEE/CVFConf.Comput.Vis.Pattern [34] X.Yan,Z.Jin,F.Han,andY.Ye,“Differentiableinformationbottleneck
+Recognit.(CVPR),Jun.2022,pp.2571–2581. for deterministic multi-view clustering,” in Proc. IEEE/CVF Conf.
+[8] Y. Liu et al., “Incomplete multi-modal representation learning for Comput.Vis.PatternRecognit.(CVPR),Jun.2024,pp.27425–27434.
+Alzheimer’s disease diagnosis,” Med. Image Anal., vol.69, pp.1–11, [35] W.Yan,Y.Zhou,Y.Wang,Q.Zheng,andJ.Zhu,“Multi-viewsemantic
+Jan.2021. consistency based information bottleneck for clustering,” Knowledge-
+[9] W.Yan,Y.Zhang,C.Tang,W.Zhou,andW.Lin,“Anchor-sharingand BasedSyst.,vol.288,Mar.2024,Art.no.111448.
+cluster-wisecontrastivenetworkformultiviewrepresentationlearning,”
+[36] S. Wang, C. Li, Y. Li, Y. Yuan, and G. Wang, “Self-supervised
+IEEETrans.NeuralNetw.Learn.Syst.,vol.36,no.2,pp.3797–3807,
+informationbottleneckfordeepmulti-viewsubspaceclustering,”IEEE
+Feb.2025.
+Trans.ImageProcess.,vol.32,pp.1555–1567,2023.
+[10] Y. Zhang et al., “Regularized instance weighting multiview clustering
+[37] A.A.Alemi,I.Fischer,J.V.Dillon,andK.Murphy,“Deepvariational
+vialatefusionalignment,”IEEETrans.NeuralNetw.Learn.Syst.,early
+informationbottleneck,”inProc.Int.Conf.Learn.Represent.,Jan.2016,
+access,Aug.12,2024,doi:10.1109/TNNLS.2024.3434968.
+pp.1–19.
+[11] H.Wang,L.Zong,B.Liu,Y.Yang,andW.Zhou,“Spectralperturbation
+[38] A.Shapiro,“MonteCarlosamplingmethods,”inHandbooksinOper-
+meetsincompletemulti-viewdata,”inProc.28thInt.JointConf.Artif.
+ations Research and Management Science, vol.10. Amsterdam, The
+Intell.,Aug.2019,pp.3677–3683.
+Netherlands:Elsevier,2003,pp.353–425.
+[12] C. Liu, Z. Wu, J. Wen, Y. Xu, and C. Huang, “Localized sparse
+[39] D. P. Kingma and M. Welling, “Auto-encoding variational Bayes,” in
+incomplete multi-view clustering,” IEEE Trans. Multimedia, vol.25,
+Proc.Int.Conf.Learn.Represent.,2014,pp.1–14.
+pp.5539–5551,2022.
+[40] M.HuandS.Chen,“Doublyalignedincompletemulti-viewclustering,”
+[13] J. Wen et al., “A survey on incomplete multiview clustering,”
+in Proc. Twenty-Seventh Int. Joint Conf. Artif. Intell., Jul. 2018,
+IEEE Trans. Syst. Man, Cybern. Syst., vol.53, no.2, pp.1136–1149,
+pp.2262–2268.
+Feb.2023.
+[41] D. Han and J. Kim, “Unsupervised simultaneous orthogonal basis
+[14] S.-Y. Li, Y. Jiang, and Z.-H. Zhou, “Partial multi-view clustering,” in
+clusteringfeatureselection,”inProc.IEEEConf.Comput.Vis.Pattern
+Proc.AAAIConf.Artif.Intell.,vol.28,no.1,2014,pp.1968–1974.
+Recognit.(CVPR),Jun.2015,pp.5016–5023.
+[15] W. Shao, L. He, and P. S. Yu, “Multiple incomplete views clustering
+[42] S. Wang et al., “Multi-view clustering via late fusion alignment
+via weighted nonnegative matrix factorization with regularization,” in
+maximization,” in Proc. 28th Int. Joint Conf. Artif. Intell., Aug. 2019,
+Proc.JointEur.Conf.Mach.Learn.Knowl.DiscoveryDatabases.Cham,
+pp.3778–3784.
+Switzerland:Springer,2015,pp.318–334.
+[43] Z.Li,C.Tang,X.Zheng,X.Liu,W.Zhang,andE.Zhu,“High-order
+[16] Z. Zhang and W.-J. He, “Tensorized topological graph learning for
+correlationpreservedincompletemulti-viewsubspaceclustering,”IEEE
+generalized incomplete multi-view clustering,” Inf. Fusion, vol.100,
+Trans.ImageProcess.,vol.31,pp.2067–2080,2022.
+Dec.2023,Art.no.101914.
+[44] X.Liuetal.,“Efficientandeffectiveregularizedincompletemulti-view
+[17] A.Trivedi,P.Rai,H.Daum’e,andS.L.DuVall,“Multiviewclustering
+clustering,” IEEE Trans. Pattern Anal. Mach. Intell., vol.43, no.8,
+withincompleteviews,”inProc.NIPSWorkshop,2010,pp.1–8.
+pp.2634–2646,Feb.2020.
+[18] X. Liu et al., “Multiple kernel k-means with incomplete kernels,”
+IEEETrans.PatternAnal.Mach.Intell.,vol.42,no.5,pp.1191–1204, [45] S.Liuetal.,“Sample-levelcross-viewsimilaritylearningforincomplete
+May2020. multi-view clustering,” in Proc. AAAI Conf. Artif. Intell., Mar. 2024,
+[19] W. Shao, X. Shi, and P. S. Yu, “Clustering on multiple incomplete vol.38,no.12,pp.14017–14025.
+datasets via collective kernel learning,” in Proc. IEEE 13th Int. Conf. [46] D. Huang, C.-D. Wang, and J.-H. Lai, “Fast multi-view clustering via
+DataMining,Dec.2013,pp.1181–1186. ensembles:Towardsscalability,superiority,andsimplicity,”IEEETrans.
+[20] J. Guo and J. Ye, “Anchors bring ease: An embarrassingly simple Knowl.DataEng.,vol.35,no.11,pp.11388–11402,Nov.2023.
+approach to partial multi-view clustering,” in Proc. AAAI Conf. Artif. [47] X.Wan,“Auto-weightedmulti-viewclusteringforlarge-scaledata,”in
+Intell.,2019,pp.118–125. Proc.AAAIConf.Artif.Intell.,2023,pp.10078–10086.
+Authorized licensed use limited to: SOUTHWEST JIAOTONG UNIVERSITY. Downloaded on November 25,2026 at 15:55:33 UTC from IEEE Xplore. Restrictions apply.
+========== PAGE 14 ==========
+HEetal.:DUAL-CORRELATION-GUIDEDANCHORLEARNINGFORSCALABLEIMC 17349
+[48] C. Zhang, X. Jia, Z. Li, C. Chen, and H. Li, “Learning cluster-wise ZhengZhang(SeniorMember,IEEE)receivedthe
+anchors for multi-view clustering,” in Proc. AAAI Conf. Artif. Intell., Ph.D. degree from Harbin Institute of Technology,
+Mar.2024,vol.38,no.15,pp.16696–16704. Shenzhen,China.
+[49] D. Huang, C.-D. Wang, J.-S. Wu, J.-H. Lai, and C.-K. Kwoh, “Ultra- He was a Post-Doctoral Research Fellow at The
+scalable spectral clustering and ensemble clustering,” IEEE Trans. UniversityofQueensland,St.Lucia,QLD,Australia.
+Knowl.DataEng.,vol.32,no.6,pp.1212–1226,Jun.2020. HeiscurrentlywithHarbinInstituteofTechnology.
+Hehasauthoredorco-authoredover100papersin
+leading international journals and conferences and
+received some prestigious recognitions. His main
+researchinterestsincludemachinelearningandmul-
+timedia.
+Dr.ZhanghasregularlycontributedastheAreaChairofICML,NeurIPS,
+ICLR, CVPR, and ACM MM. He serves as an Associate Editor for IEEE
+TRANSACTIONS ON INFORMATION FORENSICS AND SECURITY, IEEE
+TRANSACTIONS ON AFFECTIVE COMPUTING, and IEEE JOURNAL OF
+BIOMEDICALANDHEALTHINFORMATICS.
+Wen-Jue He received the B.S. degree in computer XiaofengZhu(SeniorMember,IEEE)receivedthe
+science and technology from Harbin Institute of Ph.D.degreeincomputersciencefromTheUniver-
+Technology, Shenzhen, China, in 2022, where she sityofQueensland,St.Lucia,QLD,Australia.
+is currently pursuing the Ph.D. degree in computer Heiscurrently withtheUniversityofElectronic
+scienceandtechnology. ScienceandTechnologyofChina,Chengdu,China,
+Her research interests include incomplete andalsowithHainanUniversity,Haikou,China.His
+multimodallearningandmachinelearning. currentresearchinterestsincludebigdata,artificial
+intelligence,andmedicalimageanalysis.
+Authorized licensed use limited to: SOUTHWEST JIAOTONG UNIVERSITY. Downloaded on November 25,2026 at 15:55:33 UTC from IEEE Xplore. Restrictions apply.

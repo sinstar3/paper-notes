@@ -1,0 +1,459 @@
+% !TEX program = xelatex
+% 中文译文：Multi-VAE: Learning Disentangled View-common and View-peculiar Visual Representations for Multi-view Clustering
+% 原文：Jie Xu et al., ICCV 2021, pp.9234-9243, DOI 10.1109/ICCV48922.2021.00910
+% 生成日期：2026-12-03  版本：v1  审查状态：待人工复核
+\documentclass[UTF8,twocolumn]{ctexart}
+\usepackage[a4paper,margin=2.5cm]{geometry}
+\usepackage{amsmath,amssymb,amsfonts,amsthm,mathtools}
+\usepackage{graphicx}
+\usepackage{booktabs,array,multirow,tabularx}
+\usepackage{algorithm}
+\usepackage{algorithmicx}
+\usepackage{algpseudocode}
+\usepackage[normalem]{ulem}
+\usepackage{float}
+\usepackage{rotating}
+\usepackage[hidelinks]{hyperref}
+
+\graphicspath{{images/}}
+
+\newtheorem{definition}{定义}
+\newtheorem{theorem}{定理}
+\newtheorem{proposition}{命题}
+\newtheorem{corollary}{推论}
+\newtheorem{lemma}{引理}
+\newtheorem{assumption}{假设}
+\theoremstyle{remark}
+\newtheorem*{remark}{注}
+
+\title{面向多视图聚类的解耦视图共有与视图特有视觉表示学习}
+\author{Jie Xu, Yazhou Ren$^*$, Huayi Tang, Xiaorong Pu, Xiaofeng Zhu, Ming Zeng, Lifang He \\[2mm]
+\small $^1$电子科技大学计算机科学与工程学院，成都 611731，中国 \\
+\small $^2$卡内基梅隆大学电气与计算机工程系，宾夕法尼亚 15213，美国 \\
+\small $^3$理海大学计算机科学与工程学院，宾夕法尼亚 18015，美国}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+多视图聚类是一个长期存在且重要的研究问题，其核心在于从不同视图中挖掘互补信息。然而，现有方法往往融合多个视图的表示，或在公共特征空间中执行聚类，这可能导致表示之间的纠缠，尤其对视觉表示而言更是如此。为解决这一问题，本文提出一种新的基于变分自编码器（VAE）的多视图聚类框架（Multi-VAE），通过学习解耦的视觉表示来实现聚类。具体而言，我们在生成模型中定义了一个视图共有变量和多个视图特有变量。视图共有变量的先验近似服从离散的 Gumbel Softmax 分布，用于提取多视图的公共聚类因子；与此同时，视图特有变量的先验服从连续高斯分布，用于表示每个视图特有的视觉因子。通过控制互信息容量来解耦视图共有表示与视图特有表示，多视图中的连续视觉信息得以分离，从而使其公共的离散聚类信息能够被有效挖掘。实验结果表明，Multi-VAE 在学习解耦且可解释视觉表示的同时，相比当前最先进方法取得了更优的聚类性能。
+\end{abstract}
+
+\noindent\textbf{关键词：}多视图聚类，解耦表示学习，变分自编码器，视图共有表示，视图特有表示，互信息。
+
+\section{引言}
+\label{sec:intro}
+
+聚类分析是计算机视觉、机器学习、数据挖掘等众多领域的基础研究课题，其目标是将具有相似模式或特征的数据项划分到同一组中。随着深度学习\cite{ref9,ref37,ref44,ref47}的迅猛发展，深度聚类方法克服了浅层模型的不足，在聚类性能上取得了显著进展。然而，在真实应用场景中，视觉数据往往从多个视图或不同来源采集，例如：（1）同一个数字由不同人书写所形成的多种书写风格；（2）从多个方向摄像机捕获的同一物体的多个视图。因此，相较于单视图聚类，多视图聚类（MVC）能够利用多视图数据中所包含的更全面的特征，因而受到越来越多的关注。现有的多视图聚类方法大致可分为三类：第一类是多视图谱聚类\cite{ref18,ref23,ref32,ref33}，其为聚类构建多个图结构；第二类\cite{ref25,ref52}采用非负矩阵分解对特征矩阵进行分解以获得聚类分配；第三类基于子空间聚类\cite{ref21,ref53}，其在多个视图共享的子空间上进行自表示。更多关于多视图聚类的研究可参见\cite{ref49}。
+
+对许多多视图聚类方法而言，其核心瓶颈在于复杂度过高，使其难以处理大规模数据聚类任务。近期方法通过应用深度模型\cite{ref3,ref7,ref34,ref45,ref50,ref55}取得了鼓舞人心的进展。然而，其中多数方法通过探索公共表示或融合所有视图的特征来学习聚类结构。尽管这种方式能够获取互补信息，但多个视图之间纠缠所引起的干扰也被一并忽略了。
+
+我们受到两点观察的启发：（1）聚类信息是离散的，它是所有视图最大公共视觉信息的抽象；（2）每个视图特有的视觉信息通常是连续的，并对聚类有着不同的影响。例如，从多个侧面观察同一物体有助于更好地描述该物体，但同一个数字的两种书写风格对聚类并无互补作用，反而可能造成干扰。如何将其解耦并学习可解释的多视图视觉表示？这是一个有趣但极具挑战性的问题。幸运的是，解耦表示学习\cite{ref1}已取得了一些进展。诸如变分自编码器（VAE）\cite{ref2}和生成对抗网络（GAN）\cite{ref4}等生成模型被用于学习可解释表示，其中每个单元对应数据的单一变化因子。然而，面向多视图聚类的解耦视觉表示学习至今仍鲜有研究。
+
+本文中，我们提出一种新的基于 VAE 的多视图聚类框架（Multi-VAE），它能够学习解耦且可解释的视觉表示，并解决大规模数据聚类问题。与现有多视图聚类方法不同，如图~\ref{fig:fig1}所示，我们在多重 VAE 架构中引入一个视图共有变量 $c$ 和多个视图特有变量 $\{z^1,z^2,\ldots,z^V\}$。为学习跨视图的公共视觉表示（即聚类信息），视图共有变量 $c$ 由所有视图的嵌入推断得到。与此同时，每个视图特有变量 $z^v$ 仅从相应视图的嵌入中推断，以学习特有的视觉表示（如角度、风格、尺寸等）。对每个视图而言，其潜在变量由 $c$ 与 $z^v$ 共同构成，并用于生成样本。由于聚类信息是离散的而特有视觉信息是连续的，我们为 $c$ 与 $z^v$ 选择的先验分布分别为 Gumbel Softmax 分布和高斯分布。通过控制训练过程中潜在变量后验与其先验之间 KL 散度的互信息容量，多视图的公共表示与特有表示得以解耦，并进一步用于聚类。
+
+具体而言，本文贡献包括：
+\begin{itemize}
+  \item 我们提出了一种新的多视图 VAE 框架 Multi-VAE，其中引入视图共有变量与视图特有变量，分别用于挖掘离散聚类和连续视觉因子。
+  \item 我们的模型能够解耦所有视图的公共聚类表示与每个视图的特有视觉表示。这样，在挖掘用于聚类的互补信息时，多个视图冗余信息所造成的干扰得以降低。
+  \item Multi-VAE 相比其他方法展现出显著更优的聚类性能，而且其复杂度与数据规模呈线性关系。据我们所知，这是首次通过学习解耦且可解释表示来实现多视图聚类的尝试。
+\end{itemize}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.75\linewidth]{fig1.png}
+\caption{Multi-VAE 框架。推断过程：$z^v$ 提取由相应编码器变换所得嵌入中包含的第 $v$ 个视图特有视觉信息，$c$ 表示所有视图嵌入之间的聚类信息。生成过程：第 $v$ 个视图的潜在变量由 $z^v$ 与 $c$ 组成，输入相应解码器以生成样本。}
+\label{fig:fig1}
+\end{figure}
+
+\section{相关工作}
+\label{sec:related}
+
+\textbf{基于自编码器的聚类。}近年来，自编码器（AE）在高维数据表示方面展现出令人瞩目的性能。DEC\cite{ref44}是利用自编码器执行聚类的经典方法，其改进版本 IDEC\cite{ref11}引入重构项以解决嵌入空间失真问题。文献\cite{ref9}采用卷积自编码器处理图像聚类，更多基于自编码器的聚类工作可参见\cite{ref12,ref35}。变分推断与自编码器的结合催生了变分自编码器（VAE）\cite{ref17}。基于 VAE 的深度聚类框架最早在\cite{ref16}中提出，其中数据的生成过程由高斯混合模型\cite{ref29}建模。后续的基于 VAE 的聚类模型也采用高斯先验\cite{ref5,ref22}。Yang 等\cite{ref48}在高斯混合变分自编码器中引入图嵌入。尽管已有若干基于 VAE 的多视图或多模态学习方法\cite{ref8,ref20,ref42,ref50}，本文是首次从视图共有与视图特有表示学习的角度给出解耦的多视图 VAE 框架。
+
+\textbf{多视图聚类。}谱聚类\cite{ref31}是一种流行的传统方法，在\cite{ref18}中被扩展用于多视图聚类。文献\cite{ref33}提出了一种无参数方法，即自动加权多图学习框架。非负矩阵分解（等价于松弛的 $K$-means）也被用于一些多视图聚类方法，例如 Liu 等\cite{ref25}通过矩阵分解探索多视图公共潜在因子，Zhao 等\cite{ref52}提出用于多视图聚类的深度矩阵分解结构。多视图子空间聚类受到广泛关注，其假设多个视图的数据共享一个公共子空间。在\cite{ref21}中，作者采用自表示层分层获取子空间，并利用编码层实现多视图一致性。文献\cite{ref3}同时学习聚类分配与多视图嵌入。近期，多视图聚类还结合了更多技术，如二值编码\cite{ref51}和自步学习\cite{ref36}。基于深度模型的多视图聚类\cite{ref24,ref40,ref45,ref46,ref54}近年来也受到越来越多关注。
+
+\textbf{解耦表示学习。}与普通的表示学习相比，解耦表示学习旨在获取数据中隐含的可解释因子\cite{ref1}。InfoGAN\cite{ref4}和 $\beta$-VAE\cite{ref13}是两种最流行的无监督解耦方法。InfoGAN 能够同时学习离散与连续表示，但存在训练不稳定和生成样本多样性降低的问题。在 $\beta$-VAE 中，ELBO 包含似然项与 KL 散度项（$D_{\mathrm{KL}}$）：
+\begin{equation}
+\label{eq:c1}
+\mathcal{L}_{\mathrm{ELBO}}(x)=\mathbb{E}_{q(z|x)}\!\left[\log p(x|z)\right]-\beta D_{\mathrm{KL}}\!\left(q(z|x)\|p(z)\right),
+\end{equation}
+其中观测样本 $x$ 由潜在变量 $z$ 生成。人们对 KL 散度项赋予更高权重（即 $\beta>1$），以增加后验 $q(z|x)$ 匹配先验 $p(z)$ 的压力，这有助于学习解耦表示。文献\cite{ref6,ref39}提出的 VAE 框架旨在平衡重构质量与解耦程度，其中\cite{ref6}提出在训练过程中逐渐提高 KL 散度项的上界。
+
+\section{提出的方法}
+\label{sec:method}
+
+\textbf{问题陈述。}给定一个多视图图像数据集 $\{x_i^1,x_i^2,\ldots,x_i^V\}_{i=1}^{N}$，每个样本包含 $V$ 个视图，它们携带不同的视觉信息，$N$ 为数据规模。多视图聚类旨在将其划分为 $K$ 个簇。
+
+\subsection{架构}
+\label{sec:arch}
+
+由于我们的动机是通过 VAE 学习多视图的解耦表示，我们引入独立的视图共有变量 $c\in\mathbb{R}^{K}$ 和视图特有变量 $\{z^v\in\mathbb{R}^{Z_v}\}_{v=1}^{V}$ 来建模多视图数据。考虑如下生成模型（即联合概率）：
+\begin{equation}
+\label{eq:c2}
+\begin{aligned}
+p(x^v,z^v,c)&=p(x^v|z^v,c)p(z^v,c)\\
+&=p(x^v|z^v,c)p(z^v)p(c),
+\end{aligned}
+\end{equation}
+其中视图共有变量 $c$ 为所有视图共享，表示它们的聚类信息。对第 $v$ 个视图，视图特有变量 $z^v$ 表示其特有的视觉信息，如角度、尺寸、风格等。不失一般性，聚类信息应从所有视图中获取，而特有信息应仅从第 $v$ 个视图中提取。令 $\{x^v\}$ 表示所有视图的数据，即 $\{x^1,x^2,\ldots,x^V\}$。于是 $c$ 与 $z^v$ 的后验分别记为 $p(c|\{x^v\})$ 与 $p(z^v|x^v)$。由于在 VAE 中计算后验积分是难以处理的，我们采用由 $\phi$ 与 $\phi_v$ 参数化的 $q_\phi(c|\{x^v\})$ 与 $q_{\phi_v}(z^v|x^v)$ 来逼近真实后验。
+
+\textbf{推断过程。}如图~\ref{fig:fig1}所示，在推断过程中，所有视图的嵌入被拼接起来以学习其公共信息。随后设置 $K$ 个神经元（记为 $s=\{s_1,s_2,\ldots,s_K\}$）以获得视图共有变量 $c$。具体而言，为便于表示一个数据点的聚类分配，我们期望 $c$ 为 one-hot 表示。然而，离散随机变量对神经网络参数而言是不可微的，其可微松弛在\cite{ref15,ref28}中已有讨论。基于此，我们为视图共有变量选择的先验是独立均匀 Gumbel Softmax 分布的乘积，即 $p(c)=p(c_1)p(c_2)\ldots p(c_K)$，其中 $p(c_k)\sim \mathrm{Gumbel}(0,1)$。因此，近似后验 $q_\phi(c|\{x^v\})$ 写为
+\begin{equation}
+\label{eq:c3}
+q_\phi(c|\{x^v\})=\prod_{k=1}^{K}q_\phi(c_k|\{x^v\}).
+\end{equation}
+根据 Gumbel-Max 重参数化技巧\cite{ref10}，我们进一步得到如下表达式：
+\begin{equation}
+\label{eq:c4}
+q_\phi(c_k|\{x^v\})=G(s)=\frac{\exp\!\left((\log(s_k)+g_k)/\tau\right)}{\sum\limits_{i=1}^{K}\exp\!\left((\log(s_i)+g_i)/\tau\right)},
+\end{equation}
+其中 $g_k\sim\mathrm{Gumbel}(0,1)$，$\tau$ 为控制松弛程度的温度参数。除聚类信息外，我们假设其他视觉信息是连续的，因此视图特有变量的先验取标准正态分布，即 $p(z^v)\sim\mathcal{N}(0,I)$。此外，视图特有变量的后验 $q_{\phi_v}(z^v,c|\{x^v\})$ 由因子化高斯分布参数化：
+\begin{equation}
+\label{eq:c5}
+q_{\phi_v}(z^v|x^v)=\prod_{i=1}^{Z_v}q_{\phi_v}(z^v_i|x^v).
+\end{equation}
+根据重参数化技巧\cite{ref17,ref38}，我们得到如下逐元素等式：
+\begin{equation}
+\label{eq:c6}
+q_{\phi_v}(z^v_i|x^v)=\mathcal{N}(\mu^v_i,(\sigma^v_i)^2)=\mu^v_i+\sigma^v_i\epsilon^v_i,
+\end{equation}
+其中 $\epsilon^v_i\sim\mathcal{N}(0,1)$，$\mu^v_i$ 与 $\sigma^v_i$ 由神经网络参数化，其输入为第 $v$ 个视图的嵌入。
+
+\textbf{生成过程。}每个视图的潜在变量由视图共有变量 $c$ 与视图特有变量 $z^v$ 构成。在生成过程中，它们被拼接起来以生成样本。进一步地，第 $v$ 个视图的似然（即解码器）可表示为
+\begin{equation}
+\label{eq:c7}
+\hat{x}^v=p_{\theta_v}(x^v|z^v,c).
+\end{equation}
+在架构中，参数 $\phi$、$\{\phi_1,\phi_2,\ldots,\phi_V\}$ 与 $\{\theta_1,\theta_2,\ldots,\theta_V\}$ 是部分共享的，为便于后续推导，推导中将其省略。
+
+\subsection{变分下界}
+\label{sec:elbo}
+
+变分推断的目标是最大化观测多视图数据的似然函数。利用 Jensen 不等式，我们所提出模型的对数似然表述为
+\begin{equation}
+\label{eq:c8}
+\begin{aligned}
+\log p(x^v)&=\sum_{v=1}^{V}\log\int_{z^v}\int_{c}p(x^v,z^v,c)\,dz^v\\
+&\geq\sum_{v=1}^{V}\mathbb{E}_{q(z^v,c|\{x^v\})}\!\left[\log\frac{p(x^v,z^v,c)}{q(z^v,c|\{x^v\})}\right]\\
+&=\sum_{v=1}^{V}\mathcal{L}_{\mathrm{ELBO}}(x^v),
+\end{aligned}
+\end{equation}
+其中 $\mathcal{L}_{\mathrm{ELBO}}(x^v)$ 为第 $v$ 个视图的证据下界（ELBO）。在变分推断中，最大化似然等价于最大化 ELBO。给定 $p(x^v,z^v,c)=p(x^v|z^v,c)p(z^v,c)$，每个视图的 ELBO 可写为
+\begin{equation}
+\label{eq:c9}
+\mathcal{L}_{\mathrm{ELBO}}(x^v)=\mathbb{E}_{q(z^v,c|\{x^v\})}\!\left[\log p(x^v|z^v,c)\right]-D_{\mathrm{KL}}\!\left(q(z^v,c|\{x^v\})\|p(z^v,c)\right).
+\end{equation}
+我们假设视图共有变量与视图特有变量条件独立，即 $q(z^v,c|\{x^v\})=q(z^v|x^v)q(c|\{x^v\})$，且先验 $p(z^v,c)=p(z^v)p(c)$。KL 散度可分解为两部分：
+\begin{equation}
+\label{eq:c10}
+\begin{aligned}
+&D_{\mathrm{KL}}\!\left(q(z^v,c|\{x^v\})\|p(z^v,c)\right)\\
+=&\mathbb{E}_{q(z^v|x^v)}\mathbb{E}_{q(c|\{x^v\})}\!\left[\log\frac{q(z^v|x^v)}{p(z^v)}\right]\\
+&+\mathbb{E}_{q(z^v|x^v)}\mathbb{E}_{q(c|\{x^v\})}\!\left[\log\frac{q(c|\{x^v\})}{p(c)}\right]\\
+=&D_{\mathrm{KL}}\!\left(q(z^v|x^v)\|p(z^v)\right)+D_{\mathrm{KL}}\!\left(q(c|\{x^v\})\|p(c)\right).
+\end{aligned}
+\end{equation}
+这样，$c$ 与 $z^v$ 的 KL 散度项被分离，这一设计旨在解耦视图共有表示与视图特有表示。对第 $v$ 个视图，待最大化的目标变为
+\begin{equation}
+\label{eq:c11}
+\mathcal{L}_{\mathrm{ELBO}}(x^v)=\mathbb{E}_{q(z^v,c|\{x^v\})}\!\left[\log p(x^v|z^v,c)\right]-D_{\mathrm{KL}}\!\left(q(z^v|x^v)\|p(z^v)\right)-D_{\mathrm{KL}}\!\left(q(c|\{x^v\})\|p(c)\right).
+\end{equation}
+
+\subsection{学习解耦表示}
+\label{sec:disentangle}
+
+如\cite{ref6,ref14}所分析，KL 散度项是潜在变量与数据之间互信息的上界。为解耦模型的视图共有表示与视图特有表示，每个潜在变量应编码更多的变化信息。因此，式~\eqref{eq:c11}中 KL 散度项的通道容量应逐渐增大。我们分别为视图共有变量与视图特有变量的 KL 散度项定义受控容量 $C_c$ 与 $C_z$。第 $v$ 个视图的 ELBO 表述为
+\begin{equation}
+\label{eq:c12}
+\begin{aligned}
+\mathcal{L}_{\mathrm{ELBO}}(x^v)=&\mathbb{E}_{q(z^v,c|\{x^v\})}\!\left[\log p(x^v|z^v,c)\right]\\
+&-\beta\left|D_{\mathrm{KL}}\!\left(q(c|\{x^v\})\|p(c)\right)-C_c\right|\\
+&-\beta\left|D_{\mathrm{KL}}\!\left(q(z^v|x^v)\|p(z^v)\right)-C_z\right|,
+\end{aligned}
+\end{equation}
+其中 $\beta$ 为权衡系数。特别地，当 $p(c)$ 为均匀分类分布时，关于视图共有变量的 KL 散度是有界的：
+\begin{equation}
+\label{eq:c13}
+\begin{aligned}
+D_{\mathrm{KL}}\!\left(q(c|\{x^v\})\|p(c)\right)&=\sum_{i=1}^{K}q_i\log\frac{q_i}{p_i}=\sum_{i=1}^{K}q_i\log\frac{q_i}{1/K}\\
+&=-H(q)+\log K\leq\log K,
+\end{aligned}
+\end{equation}
+其中 $H$ 为熵。基于此，我们令 $C_c=\log K$，以控制编码在 $c$ 中的变分信息的最大容量。考虑到不同视图的数据重构损失尺度不同，我们进一步为 $\beta$ 引入权重以平衡所有视图的解耦程度。对第 $v$ 个视图，权重计算为
+\begin{equation}
+\label{eq:c14}
+\beta_v=\beta\,\frac{\mathbb{E}_{q(z^v,c|\{x^v\})}[\log p(x^v|z^v,c)]}{\max\limits_{v}\mathbb{E}_{q(z^v,c|\{x^v\})}[\log p(x^v|z^v,c)]}.
+\end{equation}
+最终，我们的总损失函数包含三个部分：
+\begin{equation}
+\label{eq:c15}
+\begin{aligned}
+\mathcal{L}_{\mathrm{loss}}=&-\sum_{v=1}^{V}\mathcal{L}_{\mathrm{ELBO}}(x^v)\\
+=&\sum_{v=1}^{V}\beta_v\left|D_{\mathrm{KL}}\!\left(q(c|\{x^v\})\|p(c)\right)-C_c\right|\\
+&+\sum_{v=1}^{V}\beta_v\left|D_{\mathrm{KL}}\!\left(q(z^v|x^v)\|p(z^v)\right)-C_z\right|\\
+&-\sum_{v=1}^{V}\mathbb{E}_{q(z^v,c|\{x^v\})}\!\left[\log p(x^v|z^v,c)\right],
+\end{aligned}
+\end{equation}
+其中第一项与第二项被优化以学习解耦的视图共有表示与视图特有表示，第三项为似然项，被优化以维持 VAE 的重构质量。
+
+\textbf{Multi-VAE-C：}回顾图~\ref{fig:fig1}的框架，所有视图的特征被分离为 $\{c,z^1,z^2,\ldots,z^V\}$，随后每一对 $\{c,z^v\}$ 被组合以重构特征。这样，每个视图特有的视觉信息由其视图特有表示（或变量）$z^v$ 提取。反之，所有视图的公共聚类信息由视图共有表示 $c$ 提取。由于 $c$ 是 one-hot 表示的近似，第 $i$ 个样本的聚类预测可通过下式计算：
+\begin{equation}
+\label{eq:c16}
+y_i=\arg\max_j(c_j)=\arg\max_j\!\left(q_\phi(c_j|\{x_i^v\})\right).
+\end{equation}
+
+\textbf{Multi-VAE-CZ：}鉴于多个视图的视觉信息可能对聚类具有互补性，我们将分离后的表示缩放到 $[0,1]$ 并拼接为全局潜在表示（记为 $[c;\{z^v\}]$），将其输入 $K$-means 以获得另一种聚类预测。
+
+\textbf{复杂度分析。}我们定义 $K$、$V$、$N$ 分别为簇数、视图数和数据点数，$M$ 为自编码器中最大神经元数，$Z$ 为视图特有变量的最大维度。通常 $V,K,Z\ll M$ 成立。Multi-VAE 的优化仅在于最小化式~\eqref{eq:c15}，如算法~\ref{alg:a1}所总结。在每次迭代中，生成视图共有变量先验分布的复杂度为 $O(NK)$，生成视图特有变量先验分布的复杂度为 $O(VNZ)$；所有视图自编码器的复杂度为 $O(VNM^2)$。因此，我们方法的总复杂度与数据规模 $N$ 呈线性关系。
+
+\begin{algorithm}[!htbp]
+\caption{Multi-VAE 的优化}
+\label{alg:a1}
+\begin{algorithmic}[1]
+\State \textbf{输入：}多视图数据集 $\{x_i^1,x_i^2,\ldots,x_i^V\}_{i=1}^{N}$；簇数 $K$；权衡系数 $\beta$；最大受控容量 $C_z$；$C_c=\log K$。
+\State 随机初始化参数 $\phi$、$\{\phi_v,\theta_v\}_{v=1}^{V}$。
+\While{未达到最大训练轮数}
+  \State 通过编码器计算 $\{s_k\}_{k=1}^{K}$ 与 $\{\mu^v,\delta^v\}_{v=1}^{V}$。
+  \State 由式~\eqref{eq:c3}与式~\eqref{eq:c5}借助重参数化技巧推断 $q_\phi(c|\{x^v\})$ 与 $\{q_{\phi_v}(z^v|x^v)\}_{v=1}^{V}$。
+  \State 通过解码器生成 $\{p_{\theta_v}(x^v|z^v,c)\}_{v=1}^{V}$。
+  \State 通过最小化式~\eqref{eq:c15}更新 $\phi$ 与 $\{\phi_v,\theta_v\}_{v=1}^{V}$。
+\EndWhile
+\State \textbf{输出：}解耦表示 $c$ 与 $\{z^v\}_{v=1}^{V}$。
+\end{algorithmic}
+\end{algorithm}
+
+\section{实验设置}
+\label{sec:setup}
+
+\subsection{数据集}
+\label{sec:datasets}
+
+MNIST\cite{ref19}是一个流行的手写数字图像数据集（0--9）。Fashion\cite{ref43}包含 10 类时尚产品（如 T 恤、连衣裙、外套等）。COIL\cite{ref30}是另一个关于物体不同姿态的图像数据集（如杯子、鸭子、积木等）。为评估多视图聚类性能与解耦视觉表示，我们构造了 Multi-MNIST、Multi-Fashion、Multi-COIL-10 和 Multi-COIL-20。对这些数据集，每个样本的多个视图从同一类别中随机采样。具体而言，在 Multi-MNIST 中，具有不同视图的样本意味着同一个数字由不同的人书写；在 Multi-Fashion 中，同一类产品不同的时尚款式表示不同视图；在 Multi-COIL-10（$K=10$）与 Multi-COIL-20（$K=20$）中，同一物体的不同视图表现为不同姿态但具有相同的聚类信息。在某些场景下，不同视图的数据可能服从不同分布。为拉大不同视图视觉信息的差距，我们构造了 Digit-Product 与 Object-Digit-Product。具体而言，在 Digit-Product 中，视图 1 为 MNIST，视图 2 为 Fashion；在 Object-Digit-Product 中，视图 1 为 COIL，视图 2 为 MNIST，视图 3 为 Fashion。因此，多视图视觉信息是跨数据集的，但其簇是一一对应的。例如，杯子对应数字 0 和 T 恤；鸭子对应数字 1 和裤子等。
+
+\subsection{对比方法}
+\label{sec:baselines}
+
+我们将 Multi-VAE 与以下流行及最先进的方法进行比较。单视图方法：K-means\cite{ref27}是流行的传统方法；DEC\cite{ref44}与 IDEC\cite{ref11}是基于自编码器的方法；$\beta$-VAE\cite{ref2}与 JointVAE\cite{ref6}是基于 VAE 的方法，其学习到的表示被用于执行聚类。多视图方法：BMVC\cite{ref51}是二值多视图聚类方法；RMSL\cite{ref21}提出互惠多层子空间学习方法；MVC-LFA\cite{ref41}提出后期融合对齐最大化用于多视图聚类；COMIC\cite{ref34}通过跨视图匹配执行聚类；SAMVC\cite{ref36}是带自步学习的自动加权多视图聚类方法；DEMVC\cite{ref45}在深度多视图聚类中引入协同训练技巧。
+
+\subsection{实现细节}
+\label{sec:impl}
+
+我们在 Multi-VAE\footnote{代码见 https://github.com/SubmissionsIn/Multi-VAE} 中采用卷积（Conv）与全连接（Fc）神经网络。编码器为：Input--Conv32$^4$--Conv64$^4$--Conv64$^4$--Fc256，即卷积核尺寸为 4-4-4，通道数为 32-64-64，嵌入维度为 256，步长设为 2；$s$、$\mu^v$ 与 $\sigma^v$ 由线性层参数化。解码器与编码器对称，所有视图特有变量为 10 维。温度参数 $\tau$ 取 0.67，激活函数为 ReLU。在 Multi-MNIST、Multi-Fashion、Multi-COIL-10 与 Multi-COIL-20 上，所有视图共享一个编码器与一个解码器。我们使用 Adam 优化器，学习率 0.0005，训练 500 轮，$\beta$ 设为 30，视图特有变量的最大受控容量设为 5。对于对比方法，我们使用其开源代码并采用作者推荐的参数设置。
+
+\section{实验结果与分析}
+\label{sec:experiments}
+
+\subsection{与最先进方法的对比}
+\label{sec:sota}
+
+我们采用四种定量指标：聚类准确率（ACC）、归一化互信息（NMI）、调整兰德指数（ARI）和纯度（Purity），数值越高表示聚类性能越好。小规模与大规模数据集上的结果分别列于表~\ref{tab:t1}与表~\ref{tab:t2}，由此可得出以下结论：（1）总体而言，多视图方法的性能优于单视图方法，尤其在视觉差距较大的数据集（如 Object-Digit-Product 和 Digit-Product）上更为明显。直观而言，多视图聚类方法旨在处理多视图数据，能够利用更丰富的属性来提升聚类性能。（2）在所有数据集上，我们的方法在大多数指标上持续取得最佳性能。其内在原因在于，通过学习解耦的视觉表示，Multi-VAE 降低了每个视图特有信息与其他所有视图公共聚类信息之间的干扰，因而能更有效地发现多视图的互补信息与公共聚类结构。（3）在全局潜在表示（Multi-VAE-CZ）上的聚类性能优于在视图共有表示（Multi-VAE-C）上的性能。主要原因是视图特有表示中隐含的一些视觉信息对多视图聚类具有互补性。
+
+\begin{table*}[!t]
+\centering
+\caption{小规模数据集上的对比结果。最优与次优值分别以红色和蓝色标出（译文中以加粗表示最优值）。}
+\label{tab:t1}
+\footnotesize
+\setlength{\tabcolsep}{2.5pt}
+\begin{tabular}{@{}l cccc cccc cccc@{}}
+\toprule
+& \multicolumn{4}{c}{Multi-COIL-10} & \multicolumn{4}{c}{Multi-COIL-20} & \multicolumn{4}{c}{Object-Digit-Product} \\
+\cmidrule(lr){2-5}\cmidrule(lr){6-9}\cmidrule(lr){10-13}
+方法 & ACC & NMI & ARI & Purity & ACC & NMI & ARI & Purity & ACC & NMI & ARI & Purity \\
+\midrule
+\multicolumn{13}{@{}l}{\emph{规模：720 样本，3 视图 \quad|\quad 1,440 样本，3 视图 \quad|\quad 720 样本，3 视图}}\\
+\midrule
+\multicolumn{13}{@{}l}{\textbf{单视图方法}}\\
+K-means (1967)  & 0.733 & 0.769 & 0.648 & 0.757 & 0.415 & 0.645 & 0.384 & 0.415 & 0.326 & 0.297 & 0.143 & 0.337 \\
+DEC (2016)      & 0.740 & 0.774 & 0.656 & 0.765 & 0.651 & 0.784 & 0.587 & 0.677 & 0.317 & 0.344 & 0.168 & 0.334 \\
+IDEC (2017)     & 0.736 & 0.772 & 0.651 & 0.763 & 0.657 & 0.784 & 0.591 & 0.679 & 0.327 & 0.343 & 0.167 & 0.337 \\
+$\beta$-VAE (2018) & 0.598 & 0.685 & 0.514 & 0.632 & 0.531 & 0.667 & 0.450 & 0.573 & 0.297 & 0.278 & 0.111 & 0.321 \\
+JointVAE (2018) & 0.649 & 0.724 & 0.553 & 0.681 & 0.537 & 0.678 & 0.456 & 0.548 & 0.320 & 0.254 & 0.126 & 0.331 \\
+\multicolumn{13}{@{}l}{\textbf{多视图方法}}\\
+BMVC (2018)     & 0.678 & 0.681 & 0.530 & 0.678 & 0.834 & 0.900 & 0.813 & 0.881 & 0.810 & 0.661 & 0.634 & 0.810 \\
+RMSL (2019)     & \textbf{0.964} & 0.925 & 0.921 & \textbf{0.964} & 0.665 & 0.763 & 0.587 & 0.691 & 0.950 & 0.917 & 0.906 & 0.953 \\
+MVC-LFA (2019)  & 0.860 & 0.868 & 0.799 & 0.871 & 0.801 & 0.852 & 0.738 & 0.802 & 0.926 & 0.880 & 0.849 & 0.926 \\
+COMIC (2019)    & 0.796 & 0.916 & 0.729 & 0.799 & 0.496 & 0.770 & 0.309 & 0.500 & 0.201 & 0.419 & 0.146 & 0.203 \\
+SAMVC (2020)    & 0.667 & 0.826 & 0.621 & 0.729 & 0.570 & 0.791 & 0.554 & 0.610 & 0.770 & 0.826 & 0.702 & 0.801 \\
+DEMVC (2021)    & 0.891 & 0.948 & 0.897 & 0.900 & 0.850 & 0.965 & 0.860 & 0.850 & 0.801 & 0.901 & 0.784 & 0.801 \\
+Multi-VAE-C (本文)  & 0.900 & 0.967 & 0.897 & 0.900 & 0.845 & 0.943 & 0.842 & 0.876 & 0.897 & 0.942 & 0.873 & 0.897 \\
+Multi-VAE-CZ (本文) & \textbf{0.993} & \textbf{0.989} & \textbf{0.985} & \textbf{0.993} & \textbf{0.980} & \textbf{0.976} & \textbf{0.961} & \textbf{0.980} & \textbf{0.977} & \textbf{0.971} & \textbf{0.954} & \textbf{0.977} \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{table*}[!t]
+\centering
+\caption{大规模数据集上的对比结果。“--”表示由于相应方法复杂度过高而未知的结果。}
+\label{tab:t2}
+\footnotesize
+\setlength{\tabcolsep}{2.5pt}
+\begin{tabular}{@{}l cccc cccc cccc@{}}
+\toprule
+& \multicolumn{4}{c}{Multi-MNIST} & \multicolumn{4}{c}{Multi-Fashion} & \multicolumn{4}{c}{Digit-Product} \\
+\cmidrule(lr){2-5}\cmidrule(lr){6-9}\cmidrule(lr){10-13}
+方法 & ACC & NMI & ARI & Purity & ACC & NMI & ARI & Purity & ACC & NMI & ARI & Purity \\
+\midrule
+\multicolumn{13}{@{}l}{\emph{规模：70,000 样本，2 视图 \quad|\quad 10,000 样本，3 视图 \quad|\quad 30,000 样本，2 视图}}\\
+\midrule
+\multicolumn{13}{@{}l}{\textbf{单视图方法}}\\
+K-means (1967)  & 0.539 & 0.482 & 0.360 & 0.577 & 0.476 & 0.513 & 0.348 & 0.551 & 0.349 & 0.346 & 0.187 & 0.390 \\
+DEC (2016)      & 0.875 & 0.849 & 0.803 & 0.875 & 0.563 & 0.617 & 0.451 & 0.609 & 0.396 & 0.408 & 0.226 & 0.422 \\
+IDEC (2017)     & 0.884 & 0.868 & 0.826 & 0.884 & 0.569 & 0.625 & 0.461 & 0.615 & 0.402 & 0.442 & 0.233 & 0.433 \\
+$\beta$-VAE (2018) & 0.493 & 0.436 & 0.291 & 0.519 & 0.513 & 0.510 & 0.337 & 0.513 & 0.343 & 0.317 & 0.174 & 0.385 \\
+JointVAE (2018) & 0.641 & 0.614 & 0.490 & 0.651 & 0.393 & 0.368 & 0.246 & 0.415 & 0.471 & 0.435 & 0.289 & 0.479 \\
+\multicolumn{13}{@{}l}{\textbf{多视图方法}}\\
+BMVC (2018)     & 0.893 & 0.902 & 0.856 & 0.897 & 0.779 & 0.756 & 0.682 & 0.782 & 0.548 & 0.442 & 0.379 & 0.570 \\
+RMSL (2019)     & -- & -- & -- & -- & 0.376 & 0.342 & 0.204 & 0.391 & -- & -- & -- & -- \\
+MVC-LFA (2019)  & -- & -- & -- & -- & 0.782 & 0.748 & 0.685 & 0.784 & -- & -- & -- & -- \\
+COMIC (2019)    & -- & -- & -- & -- & 0.578 & 0.642 & 0.436 & 0.608 & -- & -- & -- & -- \\
+SAMVC (2020)    & -- & -- & -- & -- & 0.622 & 0.688 & 0.557 & 0.661 & 0.649 & 0.619 & 0.499 & 0.674 \\
+DEMVC (2021)    & 0.982 & 0.989 & 0.986 & 0.982 & 0.786 & 0.903 & 0.772 & 0.791 & 0.798 & 0.896 & 0.833 & 0.798 \\
+Multi-VAE-C (本文)  & 0.989 & \textbf{0.996} & 0.989 & 0.989 & 0.816 & 0.856 & 0.762 & 0.818 & 0.853 & 0.832 & 0.810 & 0.853 \\
+Multi-VAE-CZ (本文) & \textbf{0.999} & 0.998 & \textbf{0.999} & \textbf{0.999} & \textbf{0.907} & \textbf{0.883} & \textbf{0.839} & \textbf{0.907} & \textbf{0.925} & \textbf{0.934} & \textbf{0.907} & \textbf{0.923} \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\subsection{解耦视觉表示分析}
+\label{sec:disentangle-analysis}
+
+Multi-VAE 可通过解码潜在变量 $\{c,z^v\}$ 生成图像。我们展示通过将视图共有变量 $c$（以 one-hot 形式）变化并将 $z^v$ 置零所生成的样本。如算法~\ref{alg:a1}所示，初始化时 $c$ 对多视图聚类信息并无表示能力，视图共有表示与视图特有表示混合在潜在变量中，这对应于较低的聚类性能与表示纠缠，如图~\ref{fig:fig5}(a)所示。如图~\ref{fig:fig2}(a)所示，视图共有变量的每个单元生成某一类的标准样本，这些样本是所有视图的公共特征，能够精确表示其聚类信息。随后，对第 $v$ 个视图固定 $c$ 并随机采样连续的视图特有变量 $z^v$。如图~\ref{fig:fig2}(b)与(c)所示，属于同一类的样本在不同视图中包含不同的视觉特征。进一步地，我们固定 $c$ 中的每个聚类表示，并展示通过遍历视图特有变量 $z^v$ 的某些分量所生成的结果。如图~\ref{fig:fig3}所示，视图特有视觉表示同样是解耦的，例如 MNIST 的笔画粗细、角度、宽度和高度；Fashion 的尺寸和灰度；COIL 的角度和朝向。这些视觉因子是连续的。
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.75\linewidth]{fig2.png}
+\caption{视图共有变量与视图特有变量表示不同的视觉信息。}
+\label{fig:fig2}
+\end{figure}
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.85\linewidth]{fig3.png}
+\caption{不同数据集上解耦的视图特有视觉表示。}
+\label{fig:fig3}
+\end{figure*}
+
+直观地看，如果人们不将每个视图的连续视觉因子与其聚类因子解耦，就很可能产生负面影响。与其他方法（如特征融合或学习公共子空间）不同，在 Multi-VAE 中，所有视图的公共聚类信息被编码在视图共有表示中，而每个视图的特有或冗余信息被编码在相应的视图特有表示中。因此，我们的方法能够学习解耦且可解释的表示，这是其相较于其他方法取得改进的最根本原因。
+
+\subsection{多视图聚类过程分析}
+\label{sec:process}
+
+在 Object-Digit-Product 上的学习过程如图~\ref{fig:fig4}所示。起初，视图共有变量 $c$ 对多视图的聚类信息没有表示能力，视图共有表示与视图特有表示在潜在变量中相互混合。逐渐地，视图共有表示的聚类性能提升，而视图特有表示的性能下降，全局潜在表示也相应地分离，如图~\ref{fig:fig5}(b)--(d)所示。据此，我们可以得出 Multi-VAE 提升聚类性能的机制：（1）视图共有变量捕获多视图的公共聚类信息，其在聚类中发挥主要作用。将视图共有变量从所有潜在变量中解耦，有助于视图共有表示学习更好的聚类结构。（2）除聚类信息外，每个视图的特有视觉信息由其视图特有变量学习。虽然视图特有表示没有清晰的聚类结构，但它可能对其他视图具有互补性，这与第~\ref{sec:sota}节得到的结论（3）一致。
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.75\linewidth]{fig4.png}
+\caption{学习过程。视图共有表示的聚类性能逐渐提升，而视图特有表示则相反。}
+\label{fig:fig4}
+\end{figure}
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.85\linewidth]{fig5.png}
+\caption{全局潜在表示 $[c;\{z^v\}]$ 的 t-SNE\cite{ref26}可视化。}
+\label{fig:fig5}
+\end{figure*}
+
+\subsection{消融研究}
+\label{sec:ablation}
+
+本节测试四个变体以检验所提出框架的效果：（1）Multi-VAE（vanilla VAE）由采用所提出架构的多个普通 VAE 构成；（2）Multi-VAE（$\beta$-VAE）表示采用 $\beta$-VAE 但不设置任何受控容量的变体；（3）Multi-VAE（$C_z$）为仅对视图特有变量设置受控容量的模型；类似地，（4）Multi-VAE（$C_c$）表示仅对视图共有变量设置受控容量。Multi-VAE（$C_c+C_z$）表示完整框架。表~\ref{tab:t3}给出了在 Multi-COIL-10 上的结果，并得到如下有趣验证：与使用普通 VAE 相比，直接提高 KL 散度项的权重（即使用 $\beta$-VAE）对学习多视图聚类信息并无帮助。最差的性能来自仅对视图特有变量应用受控容量，这使得模型的学习聚焦于多视图之间的特有信息。对视图共有变量应用受控容量带来了相当可观的提升，因为视图共有变量强调学习所有视图的公共聚类信息。最优设置是在解耦表示学习时同时采用两种受控容量。因此，模型的不同部分有着不同的贡献，这与我们的动机一致。
+
+\begin{table}[!htbp]
+\centering
+\caption{Multi-VAE 各变体的消融研究（Multi-COIL-10）。}
+\label{tab:t3}
+\begin{tabular}{lccc}
+\toprule
+变体 & ACC & NMI & ARI \\
+\midrule
+Multi-VAE（vanilla VAE） & 0.872 & 0.907 & 0.862 \\
+Multi-VAE（$\beta$-VAE）  & 0.683 & 0.780 & 0.632 \\
+Multi-VAE（$C_z$）        & 0.704 & 0.726 & 0.592 \\
+Multi-VAE（$C_c$）        & 0.902 & 0.959 & 0.880 \\
+Multi-VAE（$C_c+C_z$）    & \textbf{0.993} & \textbf{0.989} & \textbf{0.985} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{参数与收敛分析}
+\label{sec:params}
+
+Multi-VAE 的超参数包括权衡系数 $\beta$ 和视图特有变量的最大受控容量 $C_z$。如图~\ref{fig:fig6}(a)所示，我们采用网格搜索策略并测试其平均聚类性能。尽管多数解耦框架对超参数选择较为敏感\cite{ref6}，但 $\beta$ 与 $C_z$ 对我们方法的聚类性能并不敏感。可能的原因在于，在所提出的多重 VAE 架构中，来自所有视图的推断相比单视图架构提升了鲁棒性。训练损失如图~\ref{fig:fig6}(b)所示，由此可知，尽管不同视图在视觉信息上差距很大，Multi-VAE 仍具有良好的收敛性能。
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.75\linewidth]{fig6.png}
+\caption{（a）$\beta$ 与 $C_z$ 的参数敏感性分析；（b）在 Object-Digit-Product 上的训练损失。}
+\label{fig:fig6}
+\end{figure}
+
+\section{结论}
+\label{sec:conclusion}
+
+本文提出了一种新的生成模型 Multi-VAE，它能够为多视图聚类学习解耦的视觉表示。在 Multi-VAE 中，所有视图的聚类表示与每个视图的特定视觉表示分别通过所提出的视图共有变量与视图特有变量加以解耦。大量实验表明，Multi-VAE 取得了最先进的聚类性能。此外，Multi-VAE 的复杂度与数据规模呈线性关系。其学习解耦且可解释视觉表示的框架对多视图学习具有启发意义。
+
+\section*{致谢}
+本工作部分得到国家自然科学基金（No. 61806043）、四川省科技计划（Nos. 2021YFS0172、2020YFS0119）、中央高校基本科研业务费（No. ZYGX2021YGLH022）、NSF ONR（No. N00014-18-1-2009）以及理海大学加速器基金（No. S00010293）的资助。
+
+\begin{thebibliography}{99}
+\bibitem{ref1} Yoshua Bengio, Aaron Courville, and Pascal Vincent. Representation learning: A review and new perspectives. TPAMI, 35(8):1798--1828, 2013. 2,3
+\bibitem{ref2} Christopher P Burgess, Irina Higgins, Arka Pal, Loic Matthey, Nick Watters, Guillaume Desjardins, and Alexander Lerchner. Understanding disentangling in beta-vae. NeurIPS, 2018. 2,3,5
+\bibitem{ref3} Mansheng Chen, Ling Huang, Chang-Dong Wang, and Dong Huang. Multi-view clustering in latent embedding space. In AAAI, pages 3513--3520, 2020. 1,3
+\bibitem{ref4} Xi Chen, Yan Duan, Rein Houthooft, John Schulman, Ilya Sutskever, and Pieter Abbeel. Infogan: Interpretable representation learning by information maximizing generative adversarial nets. In NIPS, pages 2180--2188, 2016. 2,3
+\bibitem{ref5} Nat Dilokthanakul, Pedro A. M. Mediano, Marta Garnelo, Matthew C. H. Lee, Hugh Salimbeni, Kai Arulkumaran, and Murray Shanahan. Deep unsupervised clustering with gaussian mixture variational autoencoders. arXiv preprint arXiv:1611.02648, 2016. 3
+\bibitem{ref6} Emilien Dupont. Learning disentangled joint continuous and discrete representations. NeurIPS, 2018. 3,4,5,8
+\bibitem{ref7} Shaohua Fan, Xiao Wang, Chuan Shi, Emiao Lu, Ken Lin, and Bai Wang. One2multigraph autoencoder for multi-view graph clustering. In Proceedings of The Web Conference 2020, pages 3070--3076, 2020. 1
+\bibitem{ref8} Marco Federici, Anjan Dutta, Patrick Forr\'e, Nate Kushman, and Zeynep Akata. Learning robust representations via multi-view information bottleneck. ICLR, 2020. 3
+\bibitem{ref9} Kamran Ghasedi Dizaji, Amirhossein Herandi, Cheng Deng, Weidong Cai, and Heng Huang. Deep clustering via joint convolutional autoencoder embedding and relative entropy minimization. In ICCV, pages 5736--5745, 2017. 1,2
+\bibitem{ref10} Emil Julius Gumbel. Statistical theory of extreme values and some practical applications. NBS Applied Mathematics Series, 33, 1954. 3
+\bibitem{ref11} Xifeng Guo, Long Gao, Xinwang Liu, and Jianping Yin. Improved deep embedded clustering with local structure preservation. In IJCAI, pages 1753--1759, 2017. 2,5
+\bibitem{ref12} Xifeng Guo, En Zhu, Xinwang Liu, and Jianping Yin. Deep embedded clustering with data augmentation. In ACML, pages 550--565, 2018. 3
+\bibitem{ref13} Irina Higgins, Loic Matthey, Arka Pal, Christopher Burgess, Xavier Glorot, Matthew Botvinick, Shakir Mohamed, and Alexander Lerchner. beta-VAE: Learning basic visual concepts with a constrained variational framework. ICLR, 2016. 3
+\bibitem{ref14} Matthew D. Hoffman and Matthew J. Johnson. Elbo surgery: yet another way to carve up the variational evidence lower bound. In Workshop in Advances in Approximate Bayesian Inference, NIPS, 2016. 4
+\bibitem{ref15} Eric Jang, Shixiang Gu, and Ben Poole. Categorical reparameterization with gumbel-softmax. ICLR, 2017. 3
+\bibitem{ref16} Zhuxi Jiang, Yin Zheng, Huachun Tan, Bangsheng Tang, and Hanning Zhou. Variational deep embedding: An unsupervised and generative approach to clustering. IJCAI, pages 1965--1972, 2017. 3
+\bibitem{ref17} Diederik P Kingma and Max Welling. Auto-encoding variational bayes. ICLR, 2014. 3,4
+\bibitem{ref18} Abhishek Kumar, Piyush Rai, and Hal Daume. Co-regularized multi-view spectral clustering. NIPS, 24:1413--1421, 2011. 1,3
+\bibitem{ref19} Yann LeCun, L\'eon Bottou, Yoshua Bengio, and Patrick Haffner. Gradient-based learning applied to document recognition. Proceedings of the IEEE, 86(11):2278--2324, 1998. 5
+\bibitem{ref20} Mihee Lee and Vladimir Pavlovic. Private-shared disentangled multimodal vae for learning of hybrid latent representations. arXiv preprint arXiv:2012.13024, 2020. 3
+\bibitem{ref21} Ruihuang Li, Changqing Zhang, Huazhu Fu, Xi Peng, Tianyi Zhou, and Qinghua Hu. Reciprocal multi-layer subspace learning for multi-view clustering. In ICCV, pages 8172--8180, 2019. 1,3,5
+\bibitem{ref22} Xiaopeng Li, Zhourong Chen, Leonard K. M. Poon, and Nevin L. Zhang. Learning latent superstructures in variational autoencoders for deep multidimensional clustering. ICLR, 2019. 3
+\bibitem{ref23} Yeqing Li, Feiping Nie, Heng Huang, and Junzhou Huang. Large-scale multi-view spectral clustering via bipartite graph. In AAAI, pages 2750--2756, 2015. 1
+\bibitem{ref24} Yijie Lin, Yuanbiao Gou, Zitao Liu, Boyun Li, Jiancheng Lv, and Xi Peng. COMPLETER: Incomplete multi-view clustering via contrastive prediction. In CVPR, 2021. 3
+\bibitem{ref25} Jialu Liu, Chi Wang, Jing Gao, and Jiawei Han. Multi-view clustering via joint nonnegative matrix factorization. In SDM, pages 252--260. SIAM, 2013. 1,3
+\bibitem{ref26} Laurens van der Maaten and Geoffrey Hinton. Visualizing data using t-sne. JMLR, 9:2579--2605, 2008. 7
+\bibitem{ref27} James MacQueen. Some methods for classification and analysis of multivariate observations. In Proceedings of the 5th Berkeley Symposium on Mathematical Statistics and Probability, pages 281--297, 1967. 5
+\bibitem{ref28} Chris J Maddison, Andriy Mnih, and Yee Whye Teh. The concrete distribution: A continuous relaxation of discrete random variables. ICLR, 2017. 3
+\bibitem{ref29} Geoffrey J McLachlan, Sharon X Lee, and Suren I. Rathnayake. Finite mixture models. Annual Review of Statistics and Its Application, 2000. 3
+\bibitem{ref30} Sameer A. Nene, Shree K. Nayar, Hiroshi Murase, et al. Columbia object image library (coil-100). 1996. 5
+\bibitem{ref31} Andrew Y. Ng, Michael I. Jordan, and Yair Weiss. On spectral clustering: Analysis and an algorithm. In NIPS, pages 849--856, 2002. 3
+\bibitem{ref32} Feiping Nie, Guohao Cai, and Xuelong Li. Multi-view clustering and semi-supervised classification with adaptive neighbours. In AAAI, pages 2408--2414, 2017. 1
+\bibitem{ref33} Feiping Nie, Jing Li, Xuelong Li, et al. Parameter-free auto-weighted multiple graph learning: a framework for multi-view clustering and semi-supervised classification. In IJCAI, pages 1881--1887, 2016. 1,3
+\bibitem{ref34} Xi Peng, Zhenyu Huang, Jiancheng Lv, Hongyuan Zhu, and Joey Tianyi Zhou. COMIC: Multi-view clustering without parameter selection. In ICML, pages 5092--5101, 2019. 1,6
+\bibitem{ref35} Yazhou Ren, Kangrong Hu, Xinyi Dai, Lili Pan, Steven C. H. Hoi, and Zenglin Xu. Semi-supervised deep embedded clustering. Neurocomputing, 325:121--130, 2019. 3
+\bibitem{ref36} Yazhou Ren, Shudong Huang, Peng Zhao, Minghao Han, and Zenglin Xu. Self-paced and auto-weighted multi-view clustering. Neurocomputing, 383:248--256, 2020. 3,6
+\bibitem{ref37} Yazhou Ren, Ni Wang, Mingxia Li, and Zenglin Xu. Deep density-based image clustering. Knowledge-Based Systems, 197:105841, 2020. 1
+\bibitem{ref38} Danilo Jimenez Rezende, Shakir Mohamed, and Daan Wierstra. Stochastic backpropagation and approximate inference in deep generative models. In ICML, pages 1278--1286. PMLR, 2014. 4
+\bibitem{ref39} Andriy Serdega and Dae-Shik Kim. VMI-VAE: Variational mutual information maximization framework for vae with discrete and continuous priors. arXiv preprint arXiv:2005.13953, 2020. 3
+\bibitem{ref40} Xiukun Sun, Miaomiao Cheng, Chen Min, and Liping Jing. Self-supervised deep multi-view subspace clustering. In ACML, pages 1001--1016, 2019. 3
+\bibitem{ref41} Siwei Wang, Xinwang Liu, En Zhu, Chang Tang, Jiyuan Liu, Jingtao Hu, Jingyuan Xia, and Jianping Yin. Multi-view clustering via late fusion alignment maximization. In IJCAI, pages 3778--3784, 2019. 6
+\bibitem{ref42} Mike Wu and Noah Goodman. Multimodal generative models for scalable weakly-supervised learning. NeurIPS, 2018. 3
+\bibitem{ref43} Han Xiao, Kashif Rasul, and Roland Vollgraf. Fashion-mnist: a novel image dataset for benchmarking machine learning algorithms. arXiv preprint arXiv:1708.07747, 2017. 5
+\bibitem{ref44} Junyuan Xie, Ross Girshick, and Ali Farhadi. Unsupervised deep embedding for clustering analysis. In ICML, pages 478--487, 2016. 1,2,5
+\bibitem{ref45} Jie Xu, Yazhou Ren, Guofeng Li, Lili Pan, Ce Zhu, and Zenglin Xu. Deep embedded multi-view clustering with collaborative training. Information Sciences, 573:279--290, 2021. 1,3,6
+\bibitem{ref46} Jie Xu, Yazhou Ren, Huayi Tang, Zhimeng Yang, Lili Pan, Yang Yang, and Xiaorong Pu. Self-supervised discriminative feature learning for deep multi-view clustering. arXiv preprint arXiv:2103.15069, 2021. 3
+\bibitem{ref47} Bo Yang, Xiao Fu, Nicholas D. Sidiropoulos, and Mingyi Hong. Towards k-means-friendly spaces: Simultaneous deep learning and clustering. In ICML, pages 3861--3870, 2017. 1
+\bibitem{ref48} Linxiao Yang, Ngai-Man Cheung, Jiaying Li, and Jun Fang. Deep clustering by gaussian mixture variational autoencoders with graph embedding. In ICCV, pages 6440--6449, 2019. 3
+\bibitem{ref49} Yan Yang and Hao Wang. Multi-view clustering: A survey. Big Data Mining and Analytics, 1(2):83--107, 2018. 1
+\bibitem{ref50} Ming Yin, Weitian Huang, and Junbin Gao. Shared generative latent representation learning for multi-view clustering. In AAAI, pages 6688--6695, 2020. 1,3
+\bibitem{ref51} Zheng Zhang, Li Liu, Fumin Shen, Heng Tao Shen, and Ling Shao. Binary multi-view clustering. TPAMI, 41(7):1774--1782, 2018. 3,5
+\bibitem{ref52} Handong Zhao, Zhengming Ding, and Yun Fu. Multi-view clustering via deep matrix factorization. In AAAI, pages 2921--2927, 2017. 1,3
+\bibitem{ref53} Qinghai Zheng, Jihua Zhu, Zhongyu Li, Shanmin Pang, Jun Wang, and Yaochen Li. Feature concatenation multi-view subspace clustering. Neurocomputing, 379:89--102, 2020. 1
+\bibitem{ref54} Runwu Zhou and Yi-Dong Shen. End-to-end adversarial-attention network for multi-modal clustering. In CVPR, pages 14619--14628, 2020. 3
+\bibitem{ref55} Pengfei Zhu, Binyuan Hui, Changqing Zhang, Dawei Du, Longyin Wen, and Qinghua Hu. Multi-view deep subspace clustering networks. arXiv preprint arXiv:1908.01978, 2019. 1
+\end{thebibliography}
+
+\end{document}

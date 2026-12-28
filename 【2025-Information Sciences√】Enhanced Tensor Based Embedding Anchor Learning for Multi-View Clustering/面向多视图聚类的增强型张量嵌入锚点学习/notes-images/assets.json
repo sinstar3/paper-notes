@@ -1,0 +1,53 @@
+{
+  "source_pdf": "Enhanced Tensor Based Embedding Anchor Learning for Multi-View Clustering.pdf",
+  "source_sha256": "ebd70c26f667dec3b3c93765ccd042b299417f5a1b069268b7a6c689b90853ef",
+  "coordinate_system": "displayed-page PDF points, one-based page numbers",
+  "scale": 3.0,
+  "assets": [
+    {
+      "file": "table2.png",
+      "page": 10,
+      "bbox": [
+        190,
+        54,
+        350,
+        165
+      ],
+      "label": "Table 2",
+      "description": "Statistics of benchmark datasets",
+      "width": 480,
+      "height": 333,
+      "sha256": "cdc25ae9ffaeca611107369fbe518a5638eacdf06521c02de5c8ab34e64c46d2"
+    },
+    {
+      "file": "table3.png",
+      "page": 11,
+      "bbox": [
+        90,
+        54,
+        450,
+        495
+      ],
+      "label": "Table 3",
+      "description": "Clustering performance on ORL, BBC4view, UCI, Notting-Hill",
+      "width": 1080,
+      "height": 1323,
+      "sha256": "7b4d824778f12d43b32caedf2a8966388fa9df97c3030dc4f518f017b2c5c553"
+    },
+    {
+      "file": "table4.png",
+      "page": 12,
+      "bbox": [
+        90,
+        54,
+        450,
+        495
+      ],
+      "label": "Table 4",
+      "description": "Clustering performance on MNIST-10k, YTF10, YTF20, YTF50",
+      "width": 1080,
+      "height": 1323,
+      "sha256": "e62e0207e73991c885ff672f602e595d04fac1897bc9ecbcc4b15c4217e02fee"
+    }
+  ]
+}

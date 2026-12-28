@@ -1,0 +1,38 @@
+{
+  "index": 3,
+  "phase": "validate",
+  "options": {
+    "epochs": 400,
+    "lr": 0.0003,
+    "neighbors": 5,
+    "cluster_weight": 10,
+    "structure_weight": 10,
+    "temperature": 0.5,
+    "width": 256,
+    "latent_dim": 64,
+    "normalization": "visible_minmax"
+  },
+  "folder": "E:\\Paper\\\u5cad\u56de\u5f52+\u5355\u7eaf\u5f62\u7ea6\u675f\\reproduction\\msrc_ghicmc_compare\\20261006_044818",
+  "mean": {
+    "F1_pairwise": 0.5449255225024413,
+    "precision_pairwise": 0.5403165198759815,
+    "recall_pairwise": 0.5496442255062944,
+    "ACC": 0.673015873015873,
+    "NMI": 0.5687256142886615,
+    "ARI": 0.4708295711453596,
+    "F1": 0.6696719170125619,
+    "precision": 0.671943032730551,
+    "recall": 0.673015873015873
+  },
+  "std": {
+    "F1_pairwise": 0.05334645881452357,
+    "precision_pairwise": 0.055265603548111254,
+    "recall_pairwise": 0.05150900953623531,
+    "ACC": 0.04160426165740052,
+    "NMI": 0.04107174010409402,
+    "ARI": 0.06233299401859864,
+    "F1": 0.03923306265205592,
+    "precision": 0.03430921774294624,
+    "recall": 0.04160426165740053
+  }
+}

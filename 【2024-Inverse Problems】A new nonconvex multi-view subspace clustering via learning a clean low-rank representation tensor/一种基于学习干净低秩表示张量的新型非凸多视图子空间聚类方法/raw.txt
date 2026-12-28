@@ -1,0 +1,2711 @@
+
+========== PAGE 1 ==========
+Inverse Problems
+PAPER You may also like
+A new nonconvex multi-view subspace clustering -Nonconvex multi-view subspace clustering
+via simultaneously learning the
+representation tensor and affinity matrix
+via learning a clean low-rank representation tensor
+Minghui Li, Wen Li and Mingqing Xiao
+-Multi-view Subspace Clustering Based on
+Weighted Tensor Schatten-P Norm
+To cite this article: Xiaoqing Zhang et al 2024 Inverse Problems 40 125007 Shuxin Zheng, Yunjie Zhang and Cuicui
+Peng
+-Nonlocal robust tensor recovery with
+nonconvex regularization
+Duo Qiu, Minru Bai, Michael K Ng et al.
+View the article online for updates and enhancements.
+This content was downloaded from IP address 117.176.189.166 on 13/10/2026 at 12:11
+========== PAGE 2 ==========
+InverseProblems
+InverseProblems40(2024)125007(38pp) https://doi.org/10.1088/1361-6420/ad847a
+A new nonconvex multi-view subspace
+clustering via learning a clean low-rank
+representation tensor
+Xiaoqing Zhang1,∗ , Xiaofeng Guo2 and Jianyu Pan3
+1 SchoolofMathematicalSciences,EastChinaNormalUniversity,Shanghai
+200241,People’sRepublicofChina
+2 SchoolofDataScience,FudanUniversity,Shanghai200000,People’sRepublicof
+China
+3 SchoolofMathematicalSciences,KeyLaboratoryofMathematicsand
+EngineeringApplications(MinistryofEducation)&ShanghaiKeyLaboratoryof
+PMMP,EastChinaNormalUniversity,Shanghai200241,People’sRepublicof
+China
+E-mail:zhangxiaoqingo@163.com,gxfphd@163.comandjypan@math.ecnu.edu.cn
+Received18June2024;revised11September2024
+Acceptedforpublication8October2024
+Published7November2024
+Abstract
+Recently, low-rank tensor representation has achieved impressive results for
+multi-view subspace clustering (MSC). The typical MSC methods utilize the
+tensornuclearnormasaconvexsurrogateofthetensormulti-ranktoobtaina
+low-rankrepresentation,whichexhibitslimitedrobustnesswhendealingwith
+noisy and complex data scenarios. In this paper, we introduce an innovative
+cleanlow-ranktensorrepresentationapproachthatcombinestheideaoftensor
+robustprincipalcomponentanalysiswithanewnonconvextensormulti-rank
+approximationregularization.Thisintegrationenhancestherobustnessofthe
+low-rank representation, resulting in improved performance. Furthermore, to
+bettercapturethelocalgeometricfeatures,weemployahigh-ordermanifold
+regularization term. To effectively address our new model, we develop an
+iterativealgorithmthatcanbeprovedtoconvergetothedesiredKarush-Kuhn-
+Tuckercriticalpoint.Thenumericalexperimentsonwidelyuseddatasetsserve
+todemonstratetheefficacyandeffectivenessofournewmethod.
+Keywords: low-ranktensorrepresentation,multi-viewsubspaceclustering,
+high-ordermanifoldregularization,tensormulti-rank
+∗
+Authortowhomanycorrespondenceshouldbeaddressed.
+©2024IOPPublishingLtd.
+Allrights,includingfortextanddatamining,AItraining,andsimilartechnologies,arereserved. 1
+========== PAGE 3 ==========
+InverseProblems40(2024)125007 XZhangetal
+1. Introduction
+Multimedia data pervade various aspects of everyday life and can be expressed as sounds,
+images,webpages,andsoon.Subspaceclustering,whichaimstopartitiondataintoitsrelevant
+subspacesbyremovinghiddenredundancy,playsanimportantroleinmultimediadataanalysis
+and processing. By exploiting the low-dimensional structures inherent in high-dimensional
+data,subspaceclusteringunveilslatentpatternsandrelationshipsindata,therebysimplifying
+theanalysisofcomplexdata.Asaresult,ithasbeenwidelyusedinimageprocessing,com-
+putervision,socialnetworkanalysis,patternrecognition,machinelearning,andotherdomains
+[1–4].
+Many existing subspace clustering methods are based on the self-representation property
+of linear subspaces [5]. These methods utilize the samples as the foundation of the sub-
+space, known as a dictionary, where each sample is expressed as a linear combination of
+other samples, yielding the self-representation matrix for the dataset. For a given dataset
+X={ x ,x ,...,x }∈Rd×N, where each column represents a sample, the general model of
+1 2 N
+subspaceclusteringcanbeformulatedasfollows:
+min f (Z)+λf (E), s.t.X=XZ+E, diag(Z)=0,
+1 2
+Z,E
+where Z
+∈RN×N
+denotes the subspace representation matrix, E denotes the reconstruction
+error,f
+(·)andf (·)representtheself-representationregularizerandfittingerrorregularizer,
+1 2
+respectively,andλisthebalancingparameterusedtocontroltheinfluenceofthesetworegu-
+larizers.Byenforcingthesparsestructureandlow-rankstructureontherepresentationmatrix
+Z, the sparse subspace clustering (SSC) method [2] and low-rank representation-based sub-
+space clustering (LRR) method [6] have been proposed, respectively. Building upon them,
+numerousvariantsandextensionshavebeenintroduced[7–10].
+However, real-world datasets often stem from diverse sources or are observed from dif-
+ferentperspectives,encompassingvariouscharacteristicfeatures[11].Forinstance,thesame
+face can be captured under different lighting conditions, and the same object can be recor-
+dedbymultiplecameras.Theunderlyingpatternexhibitedbythesehomologousdataunder
+varyingconditionscanbeconsideredmulti-view.Multi-viewdataprovidesrichandgeneral
+informationminingdatahiddenstructure,whilealsopresentingnewchallengesfordataana-
+lysis.Acrucialpointofmulti-viewsubspaceclustering(MSC)isdevisingeffectivestrategies
+tointegratemultiplefeaturesforlearningarecognitionrepresentationandaccomplishingthe
+clusteringtask[12,13].Inrecentyears,manyeffortshavebeenmadetoproposeefficientMSC
+methods[11–19].Foramulti-viewdataset
+{ X(v)}V ,ofwhichX(v)∈Rdv ×N,themajorityof
+v=1
+existingMSCmethodscanbeformulatedasfollows:
+XV (cid:16) (cid:17) (cid:16) (cid:17)
+min f Z(v) +λf E(v)
+1 2
+Z(v),E(v) v=1 (cid:16) (cid:17) (1)
+s.t. X(v)=X(v)Z(v)+E(v), diag Z(v) =0, v=1,...,V,
+whereZ(v)∈RN×N andE(v)∈Rdv ×N
+denotethevthviewsubspacerepresentationmatrixand
+reconstructionerror,respectively.
+Itiswellknownthattensorscanfurnishapowerfulframework,enablingtherepresentation
+andmanipulationofmultidimensionaldatawhilepreciselypreservingthespatialcorrelation
+amongindividualelements[17].Topreservethespatialrelationshipsamongmulti-viewfea-
+tures,bystackingrepresentationmatrices
+{ Z(v)}V
+alongthethirddimensionintoarepres-
+v=1
+entation tensor, numerous MSC methods have extended from matrix space to tensor space.
+2
+========== PAGE 4 ==========
+InverseProblems40(2024)125007 XZhangetal
+In [17], Zhang et al integrated the subspace representation matrices of different views as a
+tensor,andthenequippedwithalow-rankconstrainttocapturethehigh-ordercorrelationand
+crossinformationinmulti-viewdatasets.In[18],Xieetalintroducedatensorsingularvalue
+decomposition(t-SVD)basedMSCmethodutilizingthetensornuclearnorm(TNN)[20]reg-
+ularizationaslow-rankconstrainonrepresentationtensor.Basedonthese,Duetal[21]pro-
+posed a novel tensorized MSC method that applies low-rank and sparsity constraints to the
+representationtensor.However,thesemethodsneglectthefactthatthemultidimensionaldata
+oftentendstoresidewithinmultiplenonlinearsubspaces[22].Undertheassumptionthatall
+datapointsaresituatedonanonlinearmanifoldwhilethelocalneighborsarelinearlyrelated,
+Xieetal[22]proposedanewMSCmethod.Thisapproachincorporateshigh-ordermanifolds
+orhyper-Laplacianregularization,coupledwithTNNregularization,tohandlenonlinearsub-
+spacesandpreservetheinherentlocalgeometricstructuresofmulti-viewdata.Subsequently,
+Chenetal[13]introducedahigh-ordermanifoldregularizedMSCframeworkthatfacilitates
+the joint learning of the low-rank representation tensor and the affinity matrix. In addition,
+considering the t-SVD-based TNN, which sums the nuclear norms of all frontal slices, may
+lead to excessive penalization of certain singular values [23–27]. To address this issue, Guo
+etal[28]employedtheweightedTNNregularizationontherepresentationtensor.Yangetal
+[4] proposed a nonconvex multi-view clustering approach via a tensor log-determinant reg-
+ularization.Morerecently,Caietal[12]proposedahyper-LaplacianregularizedMSCwith
+theweightedTNNregularization.Lietal[19]proposedanonconvexMSCmethodthatcom-
+bines hyper-Laplacian regularization with nonconvex tensor low-rank regularization utiliz-
+ingtheminimaxconcavepenalty(MCP)approximation.Thesemethodscanbebroadlycat-
+egorized into three steps: (i) Learning the representation tensor through a subspace learning
+technique; (ii) Formulating the affinity matrix based on the obtained representation tensor;
+(iii) Employing spectral clustering on the affinity matrix to deduce the ultimate clustering
+outcomes.
+Although the above tensor representation-based MSC methods have achieved impressive
+performance, they still have certain limitations. The representation tensor as well as affinity
+matrixobtainedbythesemethodsarenotcleanandrobustenoughsincetheoriginalmulti-view
+data usually contain noise [29, 30]. Since the performance of subspace clustering is highly
+dependent on the affinity matrix, it results in the degradation of clustering performance. In
+thispaper,weproposeanewnonconvexmulti-viewsubspaceclusteringmethodvialearning
+acleanlow-rankrepresentationtensor(NMSC-CLRT),whichincorporatestheideaoftensor
+robustprincipalcomponentanalysis(TRPCA)techniquewithanewnonconvextensormulti-
+rankapproximationregularizertoobtainacleanlow-rankrepresentationtensorforconstruct-
+ingacleanaffinitymatrix.Moreprecisely,forthemulti-viewfeatures,itsself-representation
+tensorissplitintotwoparts:cleanrepresentationtensorandnoise.Subsequently,anewnon-
+convexlow-rankregularizerisutilizedtocapturetheglobalstructureofthecleanrepresent-
+ation tensor. In particular, the construction of the clean representation tensor also preserves
+the local geometrical structures by the high-order manifold regularization. This integration
+approach enhances the robustness of the model and can effectively capture both linear and
+nonlinearinformationwithinthedata.Finally,weconstructtheaffinitymatrixwiththeclean
+representationtensorandperformspectralclustering.
+Themaincontributionsofourworkcanbesummarizedasfollows:
+(i) We propose a new nonconvex regularizer to approximate the multi-rank of a tensor. In
+contrasttotreatingeachsingularvalueequally,ourapproachemploysaconcavepenalty
+functiontoregulatethesingularvalues,therebymitigatingtheover-penalizedproblem.
+3
+========== PAGE 5 ==========
+InverseProblems40(2024)125007 XZhangetal
+(ii) WeproposeanewNMSC-CLRTmethodthatintegratestheideaoftheTRPCAtechnique
+withthenewlyintroducedregularizertolearnacleanlow-ranktensorrepresentationfor
+constructingacleanaffinitymatrix.Additionally,thehigh-ordermanifoldregularization
+also employed to preserve the local geometrical structures. Compared with the typical
+MSCmethods,ournewmethodhasarobustclusteringcapabilityfordatafrombothlinear
+andnonlinearsubspaces.
+(iii) We propose an iterative algorithm to efficiently solve our proposed model. Despite the
+inherent challenges of nonconvex optimization, we establish the convergence of the
+proposed iterative algorithm to a Karush-Kuhn-Tucker (KKT) critical point. Numerical
+experimentresultsshowthattheproposedmodelcanachievesuperiorperformancecom-
+paredtosomestate-of-the-artmethods.
+Theremainderofthispaperisorganizedasfollows.Section2introducesthefoundational
+conceptsoftensorsandthenotationsthatwillbeutilizedthroughoutthepaper.Insection3,we
+proposeournewmodel,andestablishacorrespondingoptimizationalgorithm.Furthermore,
+we conduct an analysis of the associated computational complexity. To validate the conver-
+gence of the algorithm, detailed proofs are provided in section 4. In section 5, we conduct
+extensiveexperimentstodemonstratetheeffectivenessofourapproach,followedbyconclud-
+ingremarksinsection6.
+2. Notationsandpreliminaries
+We use lowercase letters for vectors (e.g. x), capital letters for matrices (e.g. X), and calli-
+X X
+graphiclettersfortensors(e.g. ).Forathird-ordertensor ,wedenoteitskthfrontalslice
+asX ,anduse
+Xˆ=fft(X,[],3)todenotethefastFouriertransformation(FFT)alongthethird
+k
+dimension.BydenotingtheP(i,j,k)thentryofthethird-ordertensor X as X i,j,k ,itsFrobenius
+normisdefinedas ∥X∥2 F = i,j,k |X i,j,k |2.Foramatrix P X ∈RN1 ×N2,by P denotin P gX:,j asthejth
+columnofX,thel 2,1 normofXisdefinedas ∥ X ∥ 2,1 = N j= 2 1 ∥ X:,j ∥ 2 = N j= 2 1 ( N i= 1 1 X2 i,j )1/2.
+Foratensor
+X ∈RN1 ×N2 ×N3,theblockoperationsbcirc( ·
+),bdiag(
+·
+)andbvec(
+·
+)aredefined
+asfollows
+2 3
+···
+X X X
+6
+1 N3
+···
+2
+7
+bcirc(X)= 6 6
+4
+X
+. .
+.
+2 X
+. .
+.
+1
+...
+X
+. .
+.
+3 7 7
+5
+∈RN1N3 ×N2N3,
+···
+X N3 X N3 −1 X 1
+2 3
+X
+1
+6 7
+bdiag(X)= 6 6
+4
+X 2
+...
+7 7
+5
+∈RN1N3 ×N2N3,
+X
+N3
+2 3
+X
+1
+6 7
+bvec(X)= 6 6
+4
+X
+. .
+2 7 7
+5
+∈RN1N3 ×N2.
+.
+X
+N3
+4
+========== PAGE 6 ==========
+InverseProblems40(2024)125007 XZhangetal
+The inverse operations of bvec(
+·
+), bdiag(
+·
+) are defined as
+bvfold(bvec(X))=X
+,
+bdfold(bdiag(X))=X
+, respectively. Let
+A∈RN1 ×N2 ×N3
+and
+B∈RN2 ×K×N3.
+According to
+[20],thet-productisdefinedas
+C=A∗B=bvfold(bcirc(A)bvec(B))∈RN1 ×K×N3.
+(2)
+The block circulant matrix
+bcirc(A)
+can be block-diagonalized using the Discrete Fourier
+transform(DFT)asfollows
+(cid:16) (cid:17) (cid:0) (cid:1) (cid:0) (cid:1)
+bdiag Aˆ = F ˜ ⊗ I bcirc(A) F ˜∗ ⊗ I ,
+N3 N1 N3 N2
+w tra h n e s r p e o F ˜ se N , 3 ⊗ = d √ e 1 N n 3 o F te N s 3 , th F e N K 3 ∈ ron R e N c 3 k × e N r 3 p r r e o p d r u e c s t e , n a t n s d th I e ∈ DF R T N× m N a d tr e ix n , ot F ˜ e ∗ N s 3 th in e d id ic e a n t t e i s ty it m s a c t o ri n x j . ugate
+N
+Therefore,thet-productin(2)implies
+(cid:0) (cid:1) (cid:16) (cid:17) (cid:16) (cid:17)
+bvec(C)=bcirc(A)bvec(B)= F ˜∗ ⊗ I bdiag Aˆ bvec Bˆ ,
+N3 N1
+thatis,
+(cid:16) (cid:17) (cid:16) (cid:17) (cid:16) (cid:17)
+bvec Cˆ =bdiag Aˆ bvec Bˆ . (3)
+Hence,thet-product(2)canbeefficientlycalculatedbyperformingmatrixmultiplicationon
+thefrontalslicesintheFourierdomain.Inotherwords,
+C ˆ =A ˆ B ˆ , n =1,...,N .
+n3 n3 n3 3 3
+Definition1[20]. Theidentitytensor
+I∈RN1 ×N1 ×N3
+isthetensorwhosefirstfrontalsliceis
+anidentitymatrixandotherfrontalslicesareallzeros.Atensoriscalledf-diagonalifeach
+frontalsliceisadiagonalmatrix.
+Definition2[20]. Let
+X ∈RN1 ×N2 ×N3,itstransposition XT∈RN2 ×N1 ×N3
+isobtainedbytrans-
+X
+posingeachfrontalsliceof andthenreversingtheorderoftransposedfrontalslices2through
+N .
+3
+Atensor
+P ∈RN1 ×N1 ×N3
+isorthogonalifitholdsthat
+P∗PT=PT∗P =I
+.
+Definition3[20]. Let
+X ∈RN1 ×N2 ×N3,itst-SVDisgivenby
+X =U∗D∗VT,
+where
+U ∈RN1 ×N1 ×N3
+and
+V ∈RN2 ×N2 ×N3
+are orthogonal tensors,
+D∈RN1 ×N2 ×N3
+is an f-
+diagonaltensor.
+Definition4[31]. Let
+X ∈RN1 ×N2 ×N3,itsmulti-rankisavectorr ∈RN3
+wheretheithelement
+Xˆ
+istherankoftheithfrontalsliceof .
+Definition5[32]. Let
+X ∈RN1 ×N2 ×N3,itst-SVDbasedTNNisdefinedasthesumofsingular
+Xˆ
+valuesofallthefrontalslicesof ,i.e.
+1
+XN3 min{XN1 ,N2 } (cid:16) (cid:17)
+∥X∥ ∗=
+N
+σ
+i
+X ˆ
+n3
+.
+3 n3 =1 i=1
+whereσ(X ˆ )istheithsingularvalueofthen thfrontalsliceX ˆ .
+i n3 3 n3
+5
+========== PAGE 7 ==========
+InverseProblems40(2024)125007 XZhangetal
+Next,wewillintroducethehypergraphwhichwillbeusedinthehigh-ordermanifold(or
+hyper-Laplacian)regularization.Unlikegraphs,whereedgesconnectonlytwospecificpoints,
+hypergraphsallowedgestoconnectmultiplevertices.
+For a hypergraph G=(V ,E,W), V represents a set of vertices, E is the collection of
+G G
+hyperedgeseofV G suchthat ∪ e∈E =V G ,andWdenotestheweightmatrix,wheretheelement
+w(e) is a positive number. We can represent the incidence matrix of the hypergraph G by a
+| |×| |
+matrixHofsize V E,wheretheentriesofHaredefinedas
+G
+(cid:26)
+1, if v ∈ e,
+h(v,e)= i j (4)
+i j 0, otherwise.
+EachentryofHindicateswhichhyperedgeavertexbelongsto.Thusthevertexdegreeofthe
+∈
+vertexv V canbecalculatedby
+i G
+X
+d(v)= w(e)h(v,e), (5)
+i j i j
+ej ∈E
+∈
+andthehyperedgedegreeofthehyperedgee Ecanbecalculatedby
+j
+X
+d(e)= h(v,e). (6)
+j i j
+vi ∈VG
+By denoting D and D as the diagonal matrices containing the vertex degree d(v) and the
+V E i
+hyperedge degree d(e) respectively, the unnormalized hypergraph Laplacian matrix can be
+j
+definedas
+L =D − HWD −1HT. (7)
+h V E
+Formoredetailsabouthypergraph,onecanreferto[33].
+3. TheNMSC-CLRTmethod
+Inthissection,wepresenttheconstructionprocessofournewNMSC-CLRTmethod,along
+withthecorrespondingsolvingalgorithmandcomputationalcomplexityanalysis.
+3.1. Motivation
+Motivation for the clean low-rank representation. For a multi-view dataset comprising
+V distinct views and N data points, we denote the vth view feature matrix as
+X(v)∈Rdv ×N
+(v=1,...,V)andthevthviewsubspacerepresentationcoefficientmatrixasZ(v)∈RN×N.The
+typicalt-SVD-basedMSCmethod[18]canbeformulatedas
+min λ 1 ∥ E x ∥ 2,1 +∥Z∥ ∗
+Z(v),E(
+x
+v)
+s.t. X(v)=X(v)Z(v)+E(v), v=1,...,V,
+(cid:16) x (cid:17)
+(8)
+Z =Φ Z(1),Z(2),...,Z(V) ,
+h i
+E = E(1);E(2);...;E(V) .
+x x x x
+Here,E
+x
+isconstructedbyverticallyconcatenatingthenoisematricesE
+(
+x
+v)∈Rdv ×N.Thefunc-
+tionΦ(·)stackstherepresentationmatricesZ(v)alongthethirddimension,resultinginatensor
+in
+RN×N×V,andthensubsequentlytransformsittoN ×
+V
+×
+Ndimensionsthroughrotation.By
+6
+========== PAGE 8 ==========
+InverseProblems40(2024)125007 XZhangetal
+Z
+employingdifferentregularizationontherepresentationtensor ,alotofMSCmethodsare
+proposed[4,19,21].
+However,sincethemulti-viewdatafromreal-worldscenesoftencontainnoise,therepres-
+Z
+entationtensor inmodel(8)maycontainnoiseoradditionalinter-classrepresentation[12,
+29].UnlikeexitingMSCmethods,wecombinetheideaofTRPCAtechnique,i.e.
+Z =S+E
+Z
+tocleanuptherepresentationtensor.Inordertofacilitateiteration,westacktherepresentation
+errorintoamatrix,andthemodelcanbeformulatedas
+min λ 1 ∥ E x ∥ 2,1 +∥S∥ ∗+λ 2 ∥ E z ∥ 2,1
+Z(v),S,Ex ,Ez
+s.t. X(v)=X(v)Z(v)+E(v), v=1,...,V,
+x (cid:16) (cid:17)
+(9)
+Z(v)=S(v)+E(v), S=Φ S(1),S(2),...,S(V) ,
+z
+h i h i
+E = E(1);E(2);...;E(V) ,E = E(1);E(2);...;E(V) ,
+x x x x z z z z
+S
+where isthecleanlow-rankrepresentationtensor,E denotesthesample-specificcorruptions
+x
+Z
+of data points, E denotes the noise in the representation tensor , which is constructed by
+z
+verticallyconcatenatingthenoisematricesE
+(v)∈RN×N.Giventhesparsityassumptioninthe
+z
+columnsofE ,theproductX(v)E (v) canapproximatethecluster-specificcorruptions[34].In
+z z
+thismodel,weemploythel 2,1 normtoenforcesparsityinthecolumnsofbothE x andE z .
+Considering that the tensor nuclear norm employed in model (9) aggregates the nuclear
+normsofallfrontalslices,thesingularvaluesofvaryingmagnitudesrepresentdifferentlevels
+ofimportance.Itmayinadvertentlyleadtoexcessivepenalizationofcertainsingularvalues.
+Toaddressthislimitationandenhancetherankapproximationcapability,weintroduceanovel
+nonconvexfunctionfortensormulti-rankapproximation.Thisfunctionisdefinedby
+x
+Ψ θ (x)= x+θe − θ x , where θ>0. (10)
+Infigure1,weplotthefunctionΨ
+θ
+(x)withdifferentθagainstsingularvalues.Observably,
+Ψ θ exhibitscharacteristicsofcontinuity,concavity,andmonotonicallynon-decreasingbeha-
+vioron[0,+∞).Theparameterθservesasacontrolparameterforadjustingthelevelofcon-
+cavity.Inaddition,figure1showsthat,comparedtotensornuclearnorm,ournovelnonconvex
+functionyieldsamorecompactrankapproximation.
+Therefore,weproposeanewnonconvexregularizertoapproximatethemulti-rankofthe
+tensor
+X ∈RN1 ×N2 ×N3,representedas
+0 1
+(cid:16) (cid:17)
+∥X∥ θ = N 1 3 n X 3 N = 3 1 X i= ˜n 1 Ψ θ (cid:16) σ i (cid:16) X ˆ n3 (cid:17)(cid:17) = N 1 3 n X 3 N = 3 1 X i= ˜n 1 B B @ σ i (cid:16) X ˆ n3 σ (cid:17) i + X ˆ θ n e 3 − σi ( θ ˆXn3 ) C C A, (11)
+where ˜n=min { N ,N } , σ(X ˆ ) is the ith singular value of matrix X ˆ . It is evident that the
+∥
+1
+·∥
+2 i n3 n3
+introducednorm θ isapseudonorm,exhibitingthefollowingproperties
+P P P
+(i) θ li → m 0 ∥X∥ θ = θ li → m 0 N 1 3 N n3 3 =1 ˜n i=1 Ψ θ (σ i (X ˆ n3 ))= N 1 3 N n3 3 =1 rank(X ˆ n3 ), where rank(X ˆ n3 )
+ˆ
+representstherankofmatrixX .
+(ii) ∥·∥ θisorthogonalinvariant.Th
+n3
+atis,givenatensor X ∈RN1 ×N2 ×N3,itholdsthat ∥X∥ θ =
+∥Q∗X∥
+θ where
+Q∈RN1 ×N1 ×N3
+isanorthogonaltensor.
+(iii) ∥X∥ θ isnon-negative,and ∥X∥ θ =0ifandonlyif X =0.
+7
+========== PAGE 9 ==========
+InverseProblems40(2024)125007 XZhangetal
+Figure1. TheΨ θfunctionwithdifferentθ.
+Byemployingthenewlyintroducedregularizer,themodel(9)canbemodifiedas
+min λ 1 ∥ E x ∥ 2,1 +∥S∥ θ +λ 2 ∥ E z ∥ 2,1
+Z(v),S,Ex ,Ez
+s.t. X(v)=X(v)Z(v)+E(v), v=1,...,V,
+x (cid:16) (cid:17)
+(12)
+Z(v)=S(v)+E(v), S=Φ S(1),S(2),...,S(V) ,
+z
+h i h i
+E = E(1);E(2);...;E(V) ,E = E(1);E(2);...;E(V) .
+x x x x z z z z
+Motivationforthehigh-ordermanifoldregularization.Inpracticalscenarios,multidimen-
+sionaldataoftenexhibitsatendencytobedistributedacrossmultiplenonlinearsubspaces[22].
+Forinstance,itiswidelyacknowledgedthatfacialimagesaretypicallyobtainedfromanon-
+linearlow-dimensionalmanifold,whichisintricatelyembeddedwithinahigher-dimensional
+ambientspace[35].
+Tohandlenonlinearsubspace,aprevalenttechniqueisutilizingmanifoldregularizationto
+preservethelocalgeometricalstructureembeddedinahigh-dimensionalspace[9,22].This
+ideais based ontwonatural assumptions:firstly,all of thedata points resideon a nonlinear
+manifold while the local neighbors are linearly related, and secondly, if several data points
+are close in the intrinsic geometry of the data distribution, their view-specific mappings in
+theself-representationfeaturespacearealsoclosetoeachother[22].Followingtheapproach
+in [22, 33], we construct multiple view-specific hypergraphs from the clean representation
+tensor,andthenemploythemultiplehypergraphs-basedhigh-ordermanifoldregularizationto
+preservethelocalgeometricalstructureofdata.Thisregularizationtermisdenotedby
+XV (cid:16) (cid:17)
+tr S(v)L (v) S(v)T ,
+h
+v=1
+8
+========== PAGE 10 ==========
+InverseProblems40(2024)125007 XZhangetal
+(v)
+whereL representstheview-specifichyper-Laplacianmatrixdefinedin(7).Formoredetails
+h
+aboutthishigh-ordermanifoldregularization,alsoknownasthehyper-Laplacianregulariza-
+tion term, please refer to [12, 19, 22, 33]. Drawing upon the aforementioned analysis, we
+proposethenewNMSC-CLRTmethodas
+XV (cid:16) (cid:17)
+Z(v) m ,S i , n Ex ,Ez λ 1 ∥ E x ∥ 2,1 +∥S∥ θ +λ 2 ∥ E z ∥ 2,1 +τ
+v=1
+tr S(v)L ( h v) S(v)T
+s.t. X(v)=X(v)Z(v)+E(v), v=1,...,V,
+x (cid:16) (cid:17) (13)
+Z(v)=S(v)+E(v), S=Φ S(1),S(2),...,S(V) ,
+z
+h i h i
+E = E(1);E(2);...;E(V) ,E = E(1);E(2);...;E(V) ,
+x x x x z z z z
+whereλ ,λ andτ arethebalancingparameters.Incomparisonwithpreviousworks,thisnew
+1 2
+modelcansimultaneouslycaptureofglobalstructural(bythetensorlowrankness)andlocal
+geometrical structural (by the high-order manifold regularization) information within multi-
+view datasets, endowing it with a robust clustering capability for data from both linear and
+nonlinearsubspaces.
+3.2. Optimization
+The proposed NMSC-CLRT model can be addressed by the alternating direction method of
+G
+multipliers(ADMM).Byintroducingtheauxiliaryvariable ,theNMSC-CLRTmodel(13)
+canberewrittenas
+XV (cid:16) (cid:17)
+Z(v) m ,S i , n Ex ,Ez λ 1 ∥ E x ∥ 2,1 +∥G∥ θ +λ 2 ∥ E z ∥ 2,1 +τ
+v=1
+tr S(v)L ( h v) S(v)T
+s.t. X(v)=X(v)Z(v)+E(v), v=1,...,V,
+x (cid:16) (cid:17)
+Z(v)=S(v)+E(v), S=Φ S(1),S(2),...,S(V) , S=G,
+z
+h i h i
+E = E(1);E(2);...;E(V) , E = E(1);E(2);...;E(V) ,
+x x x x z z z z
+whichyieldstheaugmentedLagrangianfunctionasfollows
+(cid:16) (cid:17) XV (cid:16) (cid:17)
+Lρ G,S,Z(1,...,V),E x ,E z ;Y,Q,H =∥G∥ θ +λ 1 ∥ E x ∥ 2,1 +τ tr S(v)L ( h v) S(v)T
+(cid:13)
+v=1
+(cid:13)
++λ 2 ∥ E z ∥ 2,1 + ρ 2 (cid:13) (cid:13) (cid:13) S−G+ H ρ (cid:13) (cid:13) (cid:13) 2
+(cid:13) F (cid:13)
++ ρ
+XV (cid:13)
+(cid:13) (cid:13)X(v)− X(v)Z(v)− E(v)+
+Y(v)(cid:13)
+(cid:13) (cid:13)
+2
+2 x ρ
+v=1 F
+(cid:13) (cid:13)
++ ρ
+XV (cid:13)
+(cid:13) (cid:13)Z(v)− S(v)− E(v)+
+Q(v)(cid:13)
+(cid:13) (cid:13)
+2
+, (14)
+2 z ρ
+v=1 F
+9
+========== PAGE 11 ==========
+InverseProblems40(2024)125007 XZhangetal
+(cid:2)where matrices Y,(cid:3)Q and(cid:2)tensor H are Lagra(cid:3)ngian multipliers, ρ is penalty parameter, Y=
+Y(1);Y(2);...;Y(V) ,Q= Q(1);Q(2);...;Q(V) havethesamepartitionasE andE ,respect-
+x z
+ively.Then,theequation(14)canbepartitionedintothefollowingfivesubproblems.
+Z(v)-subproblem.ByfixingallothervariablesbutZ(v),wehave
+(cid:13) (cid:13)
+Z (v) =argmin (cid:13) (cid:13) (cid:13)X(v)− X(v)Z(v)− E (v)+ Y ( k v) (cid:13) (cid:13) (cid:13) 2
+k+1 (cid:13) x,k ρ (cid:13)
+Z(v) k
+(cid:13) (cid:13) F (15)
++ (cid:13) (cid:13) (cid:13)Z(v)− S (v)− E (v)+ Q ( k v) (cid:13) (cid:13) (cid:13) 2 .
+(cid:13) k z,k ρ (cid:13)
+k
+F
+(v)
+Astheobjectivefunctionissmoothandconvex,wecansolveZ bysettingthederivative
+k+1
+of(15)tozero.Itiseasytoget
+(cid:16) (cid:17)
+Z (v) = A (v)
+−1
+B (v), (16)
+k+1 k k
+(cid:16) (cid:17)
+whereA (v)=X(v)T X(v)+IandB (v)=X(v)T X(v)− E (v)+Y (v)/ρ +S (v)+E (v)− Q (v)/ρ .
+k k x,k k k k z,k k k
+S S S
+-subproblem.Byfixingallvariablesexceptfor ,theupdatingfor canbeobtainedby
+(cid:13) (cid:13)
+S k+1 =arg S minτ (cid:13) X v= V 1 tr (cid:16) S(v)L ( h v ,k ) +1 S(v)T (cid:17) + ρ (cid:13) 2 k (cid:13) (cid:13) (cid:13) S−G k + H ρ k k (cid:13) (cid:13) (cid:13) 2 F (17)
++ ρ k XV (cid:13) (cid:13) (cid:13)Z (v) − S(v)− E (v)+ Q ( k v) (cid:13) (cid:13) (cid:13) 2 .
+2 (cid:13) k+1 z,k ρ (cid:13)
+v=1 k F
+ItcanbetransformedintoV independentproblems.Thevthminimizationproblemof(17)is
+asfollows
+(cid:13) (cid:13)
+minτtr (cid:16) S(v)L (v) S(v)T (cid:17) + ρ k (cid:13) (cid:13) (cid:13)S(v)− G (v)+ H ( k v) (cid:13) (cid:13) (cid:13) 2
+S(v) h,k+1 2 (cid:13) k ρ k (cid:13)
+(cid:13) (cid:13) F (18)
++ ρ k (cid:13) (cid:13) (cid:13)Z (v) − S(v)− E (v)+ Q ( k v) (cid:13) (cid:13) (cid:13) 2 ,
+2 (cid:13) k+1 z,k ρ (cid:13)
+k
+F
+whereS(v)=Φ −1(S),G (v)=Φ −1(G ),andΦ −1(·)istheinverseoperatorofΦ(·).Bytaking
+(v) k (v) k (v)
+derivativeof(18)andequatingittozero,wecanobtain
+(cid:16) (cid:17)
+S (v) =C (v) D (v)
+−1
+, (19)
+k+1 k k
+(cid:16) (cid:17)
+whereD (v)=2τL (v) +2ρ IandC (v)=ρ Z (v) − E (v)+G (v) +Q (v)− H (v) .
+k h,k+1 k k k k+1 z,k k k k
+E -subproblem.ToupdateE ,thefollowingoptimizationproblem
+z z
+(cid:13) !(cid:13)
+E z,k+1 =argminλ 2 ∥ E z ∥ 2,1 + ρ 2 k XV (cid:13) (cid:13) (cid:13) (cid:13) E( z v)− Z ( k+ v) 1 − S ( k+ v) 1 + Q ρ ( k v) (cid:13) (cid:13) (cid:13) (cid:13) 2 (20)
+Ez v=1 k F
+10
+========== PAGE 12 ==========
+InverseProblems40(2024)125007 XZhangetal
+h i
+isconsidered.BydenotingP (v)=Z (v) − S (v) +Q( k v) andP = P (1);P (2);...;P (V) ,referring
+k k+1 k+1 ρ k k k k k
+tolemma4.1in[6],wecangetthesolutionofthissubproblemasfollows
+(
+E z,k+1 (:,i)= ∥P ∥ k ( P : k ,i ( ) : ∥ ,i 2 ) − ∥ 2 λ ρk 2 P k (:,i), if ∥ P k (:,i)∥ 2 > λ ρ k 2, (21)
+0, otherwise,
+where E z,k+1 (:,i) and P k (:,i) represent the ith column of the matrices E z,k+1 and P k ,
+respectively.
+G G
+-subproblem.Intheprocessofupdating ,weconsiderthefollowingproblem
+(cid:13) (cid:13)
+G k+1 =arg G min ∥G∥ θ + ρ 2 k (cid:13) (cid:13) (cid:13) S k+1 −G+ H ρ k k (cid:13) (cid:13) (cid:13) 2 F . (22)
+Bydenoting T k =S k+1 + H ρ k,basedon(11),theproblem(22)canberewrittenas
+k
+XN X˜n (cid:16) (cid:16) (cid:17)(cid:17)
+ρ
+XN
+G k+1 =arg G min Ψ θ σ i G ˆ n3 + 2 k ∥ G ˆ n3 − T ˆ n3 ,k ∥2 F ,
+n3 =1i=1 n3 =1
+where˜n=min { N,V } .Now,wecansplitthisproblemintoNmatrixoptimizationproblemsas
+follows
+X˜n (cid:16) (cid:16) (cid:17)(cid:17)
+ρ
+G ˆ n3 ,k+1 =argmin Ψ θ σ i G ˆ n3 + 2 k∥ G ˆ n3 − T ˆ n3 ,k ∥2 F , n 3 =1,2,...,N. (23)
+Gˆ
+n3 i=1
+LetT ˆ n3 ,k =U ˆ n3 ,k Λˆ n3 ,k V ˆT n3 ,k betheSVDofT ˆ n3 ,k .Accordingto[36],theoptimalsolutionofthe
+problem(23)is
+(cid:16) (cid:16) (cid:17) (cid:16) (cid:17)(cid:17)
+G ˆ n3 ,k+1 =U ˆ n3 ,k diag ProxΨθ,ρ k Λˆ n3 ,k (1,1) ,...,ProxΨθ,ρ k Λˆ n3 ,k (˜n,˜n) V ˆT n3 ,k ,
+whereProxΨθ,ρ
+k
+(·)istheMoreau-Yosidaoperatordefinedas
+(cid:16) (cid:17) (cid:16) (cid:17)
+ρ 2
+ProxΨθ,ρ k Λˆ n3 ,k (i,i) =ar σ g ⩾ m 0 inΨ θ (σ)+ 2 k σ−Λˆ n3 ,k (i,i) . (24)
+Theobjectivefunctionin(24)demonstratesacombinationofconcaveandconvexfunctions
+with respect to σ. Consequently, we can leverage the difference of convex (DC) optimiza-
+tion approach [37]. This approach decomposes a nonconvex function into the difference of
+twoconvexfunctions,allowingustoiterativelyoptimize(24)bylinearizingtheconcaveterm
+Ψ
+θ
+(σ)ateachiteration.Specifically,atthe(l+1)thinneriteration,thefollowingproblem
+(cid:16) (cid:17)
+ρ 2
+σ k,l+1 =ar
+σ
+g
+⩾
+m
+0
+in ▽Ψ θ (σ k,l )σ+
+2
+k σ−Λˆ n3 ,k (i,i) (25)
+isconsidered,whichpossessesaclosed-formsolutiongivenby
+(cid:18) (cid:19)
+▽Ψ (σ )
+Λˆ
+n3 ,k
+(i,i)− θ
+ρ
+k,l ,
+k +
+11
+========== PAGE 13 ==========
+InverseProblems40(2024)125007 XZhangetal
+where ▽Ψ θ (σ k,l )= ( ( σ σ k k , , l l + + θ θ e ) − e − σ θ k σ , θ l k, ) l 2 , (x) + =max { x,0 } . Following [38], this iteration con-
+G
+vergestothelocalminimumsolutionofproblem(24).Thesolutionofthe -subproblemcan
+Gˆ
+begivenbyusingtheiffttransformalongthethird-dimensionof k+1 ,thatis
+(cid:16) (cid:17)
+G k+1 =ifft Gˆ k+1 ,[],3 . (26)
+E -subproblem.WhenupdatingE ,thefollowingproblem
+x x
+(cid:13) (cid:13)
+m E i x nλ 1 ∥ E x ∥ 2,1 + ρ 2 k X v= V 1 (cid:13) (cid:13) (cid:13) (cid:13) X(v)− X(v)Z ( k+ v) 1 − E( x v)+ Y ρ ( k k v) (cid:13) (cid:13) (cid:13) (cid:13) 2 F (27)
+i h s taken into i account. By denoting F ( k v)=X(v)− X(v)Z ( k+ v) 1 +Y ρ ( k v k ) and F k =
+F
+(1);F (2);...;F (V)
+,similartotheE -subproblem,thissubproblemhasthefollowingsolution
+k k k z
+(
+E x,k+1 (:,i)= ∥F ∥ k ( F : k ,i ( ) : ∥ ,i 2 ) − ∥ 2 λ ρk 1 F k (:,i), if ∥ F k (:,i)∥ 2 > λ ρ k 1, (28)
+0, otherwise,
+where E x,k+1 (:,i) and F k (:,i) represent the ith column of the matrices E x,k+1 and F k ,
+respectively.
+Multipliers and penalty parameter update. The Lagrangian multipliers
+{
+Y
+(v)}V
+,
+k v=1
+{ Q (v)}V , H andthepenaltyparameterρ areupdatedasfollows
+k v=1 k k
+(cid:16) (cid:17)
+Y (v) =Y (v)+ρ X(v)− X(v)Z (v) − E (v) ,
+k+1 k k (cid:16) k+1 x,k(cid:17) +1
+Q (v) =Q (v)+ρ Z (v) − S (v) − E (v) ,
+k+1 k k k+1 k+1 z,k+1 (29)
+H =H +ρ (S −G ),
+k+1 k k k+1 k+1
+ρ =βρ .
+k+1 k
+Finally,wedepictthewholeoptimizationprocedureofournewmethodinalgorithm1.
+3.3. Complexityanalysis
+In algorithm 1, the computation cost mainly lies in updating
+{
+L
+(v)}V
+,
+G
+, E , E . For con-
+h v=1 x z
+structing the hypergraph Laplacian matrices
+{
+L
+(v)}V
+, the cost is
+O(VN2log(N))
+[19]. For
+h v=1
+updating
+G
+,thecomputationalcomplexityis
+O(2VN2log(N))forcalculatingFFTandinverse
+FFT,and
+O(N2V2)forcalculatingSVDonN
+numberofN
+×
+V matrices.Thecomplexityof
+updatingE andE willbe
+O(VdN)and O(VN2),respectively.Therefore,thetotalcostfork
+x z
+iterationsis
+(cid:0) (cid:1)
+O 3kVN2log(N)+kN2V2+kVN(d+N) .
+12
+========== PAGE 14 ==========
+InverseProblems40(2024)125007 XZhangetal
+Algorithm1.NMSC-CLRTmethod.
+Input:mult-viewfeaturesmatrices{X(v)}V ,parametersλ ,λ ,τ,clusternumberK;
+v=1 1 2
+Initialize:G,S,Z(v),Ex,Ez,Y,Q,Hareinitializedto0,ρ=10 −3,β=1.7,ϵ=10 −7;
+Output:clusteringresultM;
+whilenotconvergedo
+forv=1:Vdo
+ConstructL
+(v)
+byusingtheeight-nearestneighboron
+|S(v)|+|S(v)|T
+,thehyperedgeweight
+h 2
+measurementbasedontheGaussiankernel[39];
+UpdateZ(v)via(16);
+UpdateS(v)via(19);
+end
+UpdateEzvia(21);
+UpdateGvia(22);
+UpdateExvia(28);
+UpdateY(v),Q(v),Handρvia(29);
+Checktheconvergencecondition:
+8 9
+< ∥X(v)−X(v)Z(v)−E (
+x
+v)∥
+∞
+=
+max: ∥Z(v)−S(v)−E ( z v)∥ ∞ ; ⩽ϵ;
+∥S−G∥
+∞
+end (cid:16)(cid:12) (cid:12) (cid:12) (cid:12)(cid:17)
+P (cid:12) (cid:12) (cid:12) (cid:12)
+Obtaintheaffinitymatrix ˆ S= 1 V (cid:12)S(v)T(cid:12)+(cid:12)S(v)(cid:12) ;
+V v=1
+ˆ
+ByutilizingthespectralclusteringalgorithmonS,theclusteringresultMisobtained.
+4. Convergenceanalysis
+Now,wewillgivetheconvergencepropertyofalgorithm1.First,wegivesomelemmas,which
+willbeusedinthesequel.
+{ } { }
+Lemma1. Thesequences Y , Q generatedbyalgorithm1arebounded.
+k k
+Proof. Basedonthefirst-orderoptimalityconditionofE -subproblem,wehave
+z
+0 ∈λ 2 ∂∥ E z,k+1 ∥ 2,1 +ρ k (E z,k+1 − P k ),
+h i
+whereP = P (1);P (2);...;P (V) withP (v)=Z (v) − S (v) +Q( k v) .Since
+k k k k k k+1 k+1 ρ k
+(cid:16) (cid:17)
+Q (v) =Q (v)+ρ Z (v) − S (v) − E (v) ,
+k+1 k k k+1 k+1 z,k+1
+wecandeduce
+0 ∈λ 2 ∂∥ E z,k+1 ∥ 2,1 − Q k+1 , (30)
+whichimpliesthatQ k+1
+(:,i)∈λ
+2
+∂∥
+E z,k+1
+(:,i)∥
+2 .Basedon[40],itholdsthat
+(
+∂∥ E z,k+1 (:,i)∥ 2 = { ∥ g E E z z , | , k k + ∥ + 1 g 1 ( ( ∥ : : , , i 2 i ) ) ∥ ⩽2 , 1 }, E E z z , , k k + + 1 1 ( ( : : , , i i ) )= ̸=0 0 , . (31)
+13
+========== PAGE 15 ==========
+InverseProblems40(2024)125007 XZhangetal
+So
+∥
+Q k+1
+(:,i)∥
+2
+⩽λ
+2 isbounded.Therefore,thesequence
+{
+Q k
+}
+isbounded.Similarly,forthe
+E -subproblem,wehave
+x
+0 ∈λ 1 ∂∥ E x,k+1 ∥ 2,1 −ρ k (F k − E x,k+1 ),
+h i
+whereF = F (1);F (2);...;F (V) withF (v)=X(v)− X(v)Z (v) +Y( k v) .Basedon
+k k k k k k+1 ρ k
+(cid:16) (cid:17)
+Y (v) =Y (v)+ρ X(v)− X(v)Z (v) − E (v) ,
+k+1 k k k+1 x,k+1
+itimpliesthat
+0 ∈λ 1 ∂∥ E x,k+1 ∥ 2,1 − Y k+1 . (32)
+Itiseasytoprovethat
+∥
+Y k+1
+(:,i)∥
+2
+⩽λ
+1 ,andthereby
+{
+Y k
+}
+isbounded.
+{H }
+Lemma2. Thesequence generatedbyalgorithm1isbounded.
+k
+G
+Proof. Forthe -subproblem,wehave
+ρ
+G k+1 =arg G min ∥G∥ θ + 2 k∥T k −G∥2 F ,
+where T k =S k+1 + H ρ k.Byconsideringthefirst-orderoptimalitycondition,weobservethat
+k
+(cid:18) (cid:19)
+H
+0 ∈∂∥G k+1 ∥ θ −ρ k S k+1 + ρ k −G k+1 .
+k
+Consideringthat H k+1 =H k +ρ k (S k+1 −G k+1 ),wecandeducethat
+0 ∈∂∥G k+1 ∥ θ −H k+1 .
+∥·∥
+Fromthedefinitionof θ andthelemma2in[19],wehave
+0 (cid:16) (cid:16) (cid:17)(cid:17) (cid:16) (cid:16) (cid:17)(cid:17)1
+∂∥ ∂ G ˆ G ˆ n n 3 3 , , k k + + 1 1 ∥ θ =U ˆ n3 ,k+1 diag @ ∂Ψ ∂ θ σ 1 σ (cid:16)1 G ˆ G n ˆ 3 , n k 3 + ,k 1 + (cid:17)1 ,..., ∂Ψ ∂ θ σ ˜n σ (cid:16) ˜n G ˆ G n ˆ 3 , n k 3 + ,k 1 + (cid:17)1 A V ˆT n3 ,k+1 .
+Since
+(cid:16) (cid:16) (cid:17)(cid:17) (cid:16) (cid:16) (cid:17) (cid:17)
+∂Ψ θ σ (cid:16)i G ˆ n3 ,k+ (cid:17)1
+= (cid:18)
+σ i
+(cid:16)
+G ˆ n3 ,k+1
+(cid:17)
++θ e − σi ( Gˆ n3 θ ,k+1
+(cid:19)
+)
+∂σ i G ˆ n3 ,k+1 σ i G ˆ n3 ,k+1 +θe − σi ( Gˆ n3 θ ,k+1 ) 2
+(cid:16) (cid:17)
+⩽ (cid:18)
+σ i
+(cid:16)
+G ˆ n3 ,k+1
+(cid:17)
++θe − σi ( Gˆ n3 θ ,k+1 )
+(cid:19)
+σ i G ˆ n3 ,k+1 +θe − σi ( Gˆ n3 θ ,k+1 ) 2
+1
+= (cid:16) (cid:17) , i =1,...,˜n.
+σ i G ˆ n3 ,k+1 +θe − σi ( Gˆ n3 θ ,k+1 )
+14
+========== PAGE 16 ==========
+InverseProblems40(2024)125007 XZhangetal
+Basedon σ i (Gˆ n3,k+1 ) ⩾ 0,wehave σ i (Gˆ n3,k+1 ) +e −σi(Gˆ n3 θ ,k+1) ⩾ 1,whichimpliesthat
+θ θ
+(cid:16) (cid:16) (cid:17)(cid:17)
+(cid:13) (cid:13)
+∂Ψ θ σ (cid:16)i G ˆ n3 ,k+ (cid:17)1 ⩽ 1 , andthereby (cid:13) (cid:13) (cid:13) ∂∥ G ˆ n3 ,k+1 ∥ θ (cid:13) (cid:13) (cid:13) 2 ⩽ ˜n .
+∂σ i G ˆ n3 ,k+1 θ (cid:13) ∂G ˆ n3 ,k+1 (cid:13) F θ2
+Furthermore,from
+Gˆ
+k+1
+=G
+k+1
+×
+3 F
+˜
+N ,wehave
+(cid:13) (cid:13) (cid:13) (cid:13) ∂∥ ∂ G G k k + + 1 1 ∥ θ (cid:13) (cid:13) (cid:13) (cid:13) 2 F = (cid:13) (cid:13) (cid:13) (cid:13) (cid:13) ∂∥ ∂ Gˆ Gˆ k k + + 1 1 ∥ θ × 3 F ˜∗ N (cid:13) (cid:13) (cid:13) (cid:13) (cid:13) 2 F ,
+whichimpliesthat∂∥G
+k+1
+∥
+θ isbounded,andtherebythesequence
+{H
+k
+}
+isbounded.
+(cid:16) (cid:17)
+Lemma3. Letthesequence {Π k } ,whereΠ k = G k ,S k ,Z k (1,...,V),E x,k ,E z,k ;Y k ,Q k ,H k for1 ⩽
+k<+∞
+,begeneratedbyalgorithm1.Then,itisbounded.
+Proof. Accordingto(14),wehave
+(cid:16) (cid:17)
+Lρk G k+1 (cid:16) ,S k+1 ,Z ( k+ 1,. 1 ..,V),E x,k+1 ,E z,k+1 ;Y k ,Q k (cid:17) ,H k
+⩽Lρk G
+k
+,S
+k
+,Z (
+k
+1,...,V),E
+x,k
+,E
+z,k
+;Y
+k
+,Q
+k
+,H
+k
+(cid:13) (cid:13)
+=Lρ k−1 (cid:16) G k ,S k ,Z ( k 1,...,V),E x,k ,E z,k ;Y k−1 ,Q k−1 ,H k−1 (cid:17) + ρ 2 k (cid:13) (cid:13) (cid:13) S k −G k + H ρ k (cid:13) (cid:13) (cid:13) 2
+− ρ k 2 −1 (cid:13) (cid:13) (cid:13) (cid:13) S k (cid:13) −G k + H ρ k k − − 1 1 (cid:13) (cid:13) (cid:13) (cid:13) 2 F + ρ 2 k X v= V 1 (cid:13) (cid:13) (cid:13) (cid:13) (cid:13)X (v (cid:13) )−X (v) Z ( k v)− (cid:13) E ( x, v k )+ Y ρ ( k k v) (cid:13) (cid:13) (cid:13) (cid:13) (cid:13) 2 F k F (cid:13)
+− ρ k 2 −1 X v= V 1 (cid:13) (cid:13) (cid:13) (cid:13) (cid:13) X (v)−X (v) Z ( k v)−E ( x, v k )+ Y ρ (cid:13) k ( k − − v) 1 1 (cid:13) (cid:13) (cid:13) (cid:13) 2 F + ρ 2 k X v= V 1 (cid:13) (cid:13) (cid:13) (cid:13)Z ( k v)−S ( k v)−E z ( , v k )+ Q ρ ( k k v) (cid:13) (cid:13) (cid:13) (cid:13) 2 F
+− ρ k 2 − (cid:16) 1 X v= V 1 (cid:13) (cid:13) (cid:13) (cid:13)Z ( k v)−S ( k v)−E ( z, v k )+ Q ρ k ( k − − v) 1 1 (cid:13) (cid:13) (cid:13) (cid:13) 2 F (cid:17)
+=Lρ k−1 G k ,S k ,Z ( k 1,...,V),E x,k ,E z,k ;Y k−1 ,Q k−1 ,H k−1
+!
++ X v= V 1 ρ k 2 + ρ2 k ρ − k 1 −1∥Q ( k v)−Q ( k − v) 1 ∥2 F + ∥Q 2 ( k ρ v) k ∥2 F − ∥Q 2ρ ( k− v k ) − 1 1 ∥2 F + ρ k 2 + ρ2 k ρ − k 1 −1∥H k − ! H k−1 ∥2 F
++ ∥H
+2ρ
+k
+k
+∥2 F − ∥H
+2ρ
+k−
+k−
+1
+1
+∥2 F + X
+v=
+V
+1
+ρ k
+2
++
+ρ2 k
+ρ
+−
+k
+1
+−1∥Y (
+k
+v)−Y (
+k−
+v)
+1
+∥2
+F
++ ∥Y
+2
+( k
+ρ
+v)
+k
+∥2 F − ∥Y
+2ρ
+( k− v
+k
+)
+−
+1 ∥
+1
+2 F . (33)
+15
+========== PAGE 17 ==========
+InverseProblems40(2024)125007 XZhangetal
+Bytakingthesumoverbothsidesof(33)fortherangeofkfrom1ton,wehave
+(cid:16) (cid:17)
+Lρ n G n+1 (cid:16) ,S n+1 ,Z ( n 1 + ,. 1 ..,V),E x,n+1 ,E z,n+1 ;Y n ,Q n (cid:17) ,H n
+⩽ Lρ 0 G 0 ,S 0 ,Z ( 0 1,...,V ),E x,0 ,E z,0 ;Y 0 ,Q 0 ,H 0 !!
++ X k= n 1 ρ k 2 + ρ2 k ρ − k 1 −1 ∥H k − H k−1 ∥2 F + X v= V 1 (cid:16) ∥ Y ( k v)− Y ( k− v) 1 ∥2 F +∥ Q ( k v)− Q ! ( k− v) 1 ∥2 F (cid:17)
+∥H ∥2 ∥H ∥2 XV ∥
+Y
+(v)∥2 ∥
+Y
+(v)∥2 ∥
+Q
+(v)∥2 ∥
+Q
+(v)∥2
++ n F − 0 F + n F − 0 F + n F − 0 F .
+2ρ 2ρ 2ρ 2ρ 2ρ 2ρ
+n 0 v=1 n 0 n 0
+{ } { } {H }
+Sincesequences Y , Q and arebounded,and
+k k k
+X+∞
+ρ k +ρ k−1 = β(β+1) <+∞,
+k=1
+2ρ2
+k−1
+2ρ
+0
+(β− 1)
+(cid:16) (cid:17)
+wehaveLρ n G n+1 ,S n+1 ,Z ( n 1 + ,. 1 ..,V),E x,n+1 ,E z,n+1 ;Y n ,Q n ,H n isbounded.Consideringthat
+(cid:16) (cid:17)
+Lρ n G n+1 ,S n+1 ,Z ( n 1 + ,. 1 ..,V),E x,n+1 ,E z,n+1 ;Y n ,Q n ,H n
+XV (cid:16) (cid:17)
+=∥G n+1 ∥ θ +λ 1 ∥ E x,n+1 ∥ 2,1 +τ tr S ( n v + ) 1 L ( h v ,n ) +1 S n (v + )T 1 +λ 2 ∥ E z,n+1 ∥ 2,1
++ ρ 2 n (cid:13) (cid:13) (cid:13) (cid:13) S n+1 −G n+1 + H ρ n (cid:13) (cid:13) (cid:13) (cid:13) 2 + v= ρ 1 2 n XV (cid:13) (cid:13) (cid:13) (cid:13) (cid:13) X(v)− X(v)Z ( n v + ) 1 − E ( x, v n ) +1 + Y ρ ( n v) (cid:13) (cid:13) (cid:13) (cid:13) (cid:13) 2
+(cid:13) n F v=1 (cid:13) n F
++ ρ n XV (cid:13) (cid:13) (cid:13)Z (v) − S (v) − E (v) + Q ( n v) (cid:13) (cid:13) (cid:13) 2 ,
+2 (cid:13) n+1 n+1 z,n+1 ρ (cid:13)
+v=1 n F
+where each term is non-negative, we can conclude that each term is bounded. Given the
+∥G ∥ G
+boundednessof n+1 θ,itfollowsthatthesingularvalueof n+1 isbounded.Consequently,
+∥G
+n+1
+∥2
+F isboundedandthus
+{G
+k
+}
+isbounded.Likewise,theboundednessof
+∥
+E x,n+1
+∥
+2,1 and
+∥ ∥ { } { }
+E z,n+1 2,1 impliesthatthesequences E x,k and E z,k arebounded.NotethattheLaplacian
+(v) { }
+matrixL ispositivesemi-definite,wecandeducethat S isalsobounded.Furthermore,
+h,n+1 k
+consideringZ (v) =S (v) +E (v) ,wehave ∥ Z (v) ∥2 ⩽∥ S (v) ∥2+∥ E (v) ∥2,therebyindicat-
+n+1 n+1 z,n+1 n+1 F n+1 F z,n+1 F
+{ (v)}
+ing the boundedness of Z . Consequently, in conjunction with lemmas 1 and 2, we can
+k
+ascertaintheboundednessof
+{Π }
+.
+k
+Theorem 1. Let
+{Π }
+, 1
+⩽ k<+∞
+, be the sequence generated by algorithm 1. It can be
+k
+deducedthatanyaccumulationpointof
+{Π }
+isastationaryKKTpointof(14).
+k
+Proof. Based on lemma 3, the sequence Π generated by algorithm 1 is bounded. By
+k
+applying the Bolzano-Weierstrass theorem, it follows that the sequence
+{Π }+∞
+pos-
+k k=1
+s(cid:0)esses at least one accum(cid:1)ulation point. Without loss of generality, let us assume that Π¯ =
+G¯,S¯,Z ¯(v),E ¯ ,E ¯ ;Y ¯,Q ¯,H¯ isoneoftheaccumulationpoints,andasub-sequenceof {Π }+∞
+x z k k=1
+convergestoΠ¯
+.Byapplyingtheupdatingrule(29),weobtain
+(cid:16) (cid:17)
+Y (v) =Y (v)+ρ X(v)− X(v)Z (v) − E (v) =⇒ X(v)=X(v)Z ¯(v)+E ¯(v),
+k+1 k k k+1 x,k+1 x
+16
+========== PAGE 18 ==========
+InverseProblems40(2024)125007 XZhangetal
+(cid:16) (cid:17)
+Q (v) =Q (v)+ρ Z (v) − S (v) − E (v) =⇒ Z ¯(v)=¯ S(v)+E ¯(v),
+k+1 k k k+1 k+1 z,k+1 z
+H =H +ρ (S −G )=⇒S¯=G¯.
+k+1 k k k+1 k+1
+Bythefirst-orderoptimalityconditionof Z -subproblematk+1step,wehave
+(cid:16) (cid:17)
+0=∇ Z(v) Lρ k G k ,S k ,Z ( k 1,...,V),E x,k ,E z,k ;Y k ,Q k ,H k | Z(v)
+(cid:16) (cid:17) (cid:16) (cid:17) (cid:16)k+1 (cid:17)
+=− X(v) T X(v)− X(v)Z (v) − E (v)+Y (v)/ρ + Z (v) − S (v)− E (v)+Q (v)/ρ ,
+k+1 x,k k k k+1 k z,k k k
+whichmeansthat
+(cid:16) (cid:17)
+T
+− X(v) Y ¯(v)+Q ¯(v)=0.
+Basedonthefirst-orderoptimalityconditionof S -subproblematk+1step,wehave
+(cid:16) (cid:17)
+0=∇ S(v) L (cid:18) ρ k G k ,S k ,Z (cid:16) ( k 1,...,V) (cid:17) ,E (cid:19) x,k ,E z,k ; Y k ,Q k ,H k | S( k+ v) 1 !
+(v)
+=τS (v) L (v) + L (v) T +ρ S (v) − G (v)+ H k
+k+1 h,k+1 h,k+1 k k+1 k ρ
+k
+!
+(v)
+−ρ Z (v) − E (v) − S (v) + Q k ,
+k k+1 z,k+1 k+1 ρ
+k
+andhence
+2τ¯ S(v)L ¯ +H ¯(v)− Q ¯(v)=0.
+h
+G
+Similarly,forthe -subproblem,wehave
+0 ∈∂∥G k+1 ∥ θ −H k+1 ,
+andthereby0
+∈∂∥G¯∥
+θ
+−H¯
+.Inaddition,forE x -subproblem,wehave
+0 ∈λ 1 ∂∥ E x,k+1 ∥ 2,1 − Y k+1 ,
+whichleadsto0
+∈λ
+1
+∂∥
+E
+¯
+x
+∥
+2,1
+−
+Y
+¯
+.ForE z -subproblem,wehave
+0 ∈λ 2 ∂∥ E z,k+1 ∥ 2,1 − Q k+1 ,
+whichimplies0
+∈λ
+2
+∂∥
+E
+¯
+z
+∥
+2,1
+−
+Q
+¯
+.Therefore,theaccumulationpointssatisfytheKKTcon-
+ditionsof(14).
+Theorem 2. In algorithm 1, the sequences {G k } , {S k } , { Z ( k 1,...,V)} , { E x,k } , { E z,k } , 1 ⩽ k<
++∞
+,areCauchysequencesandthusconvergenttothecriticalpointof(14).
+Proof. AccordingtotheLagrangemultipliers’updatingrules,wecanequivalentlydeduce
+(v) − (v)
+E (v)= Y k−1 Y k +X(v)− X(v)Z (v), (34)
+x,k ρ k−1 k
+(v) − (v)
+E (v)= Q k−1 Q k +Z (v)− S (v), (35)
+z,k ρ k−1 k k
+(v) − (v)
+G (v)= H k−1 H k +S (v), v=1,...,V. (36)
+k ρ k−1 k
+17
+========== PAGE 19 ==========
+InverseProblems40(2024)125007 XZhangetal
+{ (1,...,V)}
+Firstly, we demonstrate that the sequence Z is a Cauchy sequence. Utilizing the
+k
+first-orderoptimalityconditionofZ(v)-subproblematk+1step,weobtain
+(cid:16) (cid:17) (cid:16) (cid:17)
+X(v)T X(v)+I Z (v) =X(v)T X(v)− E (v)+Y (v)/ρ +S (v)+E (v)− Q (v)/ρ . (37)
+k+1 x,k k k k z,k k k
+Bysubstituting(34)and(35)into(37)andperformingastraightforwardtransformation,we
+derive
+" ! #
+Z (v) −Z (v) = (cid:16) X (v)T X (v)+I (cid:17) −1 X (v)T Y ( k v) − Y ( k− v) 1 −Y ( k v) + Q ( k− v) 1 −Q ( k v) − Q ( k v)
+k+1 k ρ k ρ k−1 ρ k−1 ρ k
+(cid:16) (cid:17)
+X(v)T X(v)+I
+−1
+h (cid:16) (cid:16) (cid:17)(cid:17) (cid:16) (cid:17) i
+= ρ X (v)T Y ( k v)−β Y ( k− v) 1 −Y ( k v) +β Q ( k− v) 1 −Q ( k v) −Q ( k v) ,
+k
+(38)
+leadingto
+∥
+Z
+(v) −
+Z
+(v)∥2
+k+1 (cid:13)k F (cid:13)
+= ρ 1 2 (cid:13) (cid:13) (cid:13) (cid:16) X(v)T X(v)+I (cid:17) −1 h X(v)T (cid:16) Y ( k v)−β (cid:16) Y ( k− v) 1 − Y ( k v) (cid:17)(cid:17) +β (cid:16) Q ( k− v) 1 − Q ( k v) (cid:17) − Q ( k v) i(cid:13) (cid:13) (cid:13) 2
+⩽ ρ 1 k 2 (cid:13) (cid:13) (cid:13) (cid:13) (cid:16) X(v)T X(v)+I (cid:17) −1 X(v)T (cid:13) (cid:13) (cid:13) (cid:13) 2 (cid:18)(cid:13) (cid:13) (cid:13)Y ( k v) (cid:13) (cid:13) (cid:13) 2 +β2 (cid:13) (cid:13) (cid:13)Y ( k− v) 1 − Y ( k v) (cid:13) (cid:13) (cid:13) 2 (cid:19) F
++ k ρ 1 2 (cid:13) (cid:13) (cid:13) (cid:13) (cid:16) X(v)T X(v)+I (cid:17) −1 (cid:13) (cid:13) (cid:13) (cid:13) 2 (cid:18)2 β2 (cid:13) (cid:13) (cid:13)Q ( k− v) 1 F − Q ( k v) (cid:13) (cid:13) (cid:13) 2 + (cid:13) (cid:13) (cid:13)Q ( k v) (cid:13) (cid:13) (cid:13) 2 (cid:19) F
+(cid:18)k(cid:13) (cid:13) (cid:13) 2 (cid:13) (cid:13) F (cid:13) F (cid:13) (cid:13) (cid:19)
+⩽ ρ 1 2 (cid:13) (cid:13)Y ( k v) (cid:13) (cid:13) 2 +β2 (cid:13) (cid:13)Y ( k− v) 1 − Y ( k v) (cid:13) (cid:13) 2 +β2 (cid:13) (cid:13)Q ( k− v) 1 − Q ( k v) (cid:13) (cid:13) 2 + (cid:13) (cid:13)Q ( k v) (cid:13) (cid:13) 2
+k (cid:18)(cid:13) F (cid:13) (cid:13) F (cid:13) (cid:13) F (cid:13) (cid:13) F (cid:13) (cid:19)
+= ρ2
+0
+1 β2k (cid:13) (cid:13)Y ( k v) (cid:13) (cid:13) 2
+F
++β2 (cid:13) (cid:13)Y ( k− v) 1 − Y ( k v) (cid:13) (cid:13) 2
+F
++β2 (cid:13) (cid:13)Q ( k− v) 1 − Q ( k v) (cid:13) (cid:13) 2
+F
++ (cid:13) (cid:13)Q ( k v) (cid:13) (cid:13) 2
+F
+.
+(39)
+n o
+Notethat { Y } , { Q } arebounded,andthesequence 1 isaconvergentCauchysequence
+k k ρ2β2k
+0
+withβ=1.7.Itiseasytoprovethat,foranyn<m,
+mX−1
+lim ∥ Z(v)− Z(v)∥ ⩽ lim ∥ Z (v) − Z (v)∥ =0
+m,n−→∞ m n F m,n−→∞ k+1 k F
+k=n
+{ (v)}
+holdstrue.Consequently, Z isaCauchysequence.
+k
+{ }
+Subsequently, we show that E x,k is a Cauchy sequence. Analogous to the proof of
+lemma1,wederivethefollowinginequality
+∥ Y k+1 (:,i)∥2 2 ⩽λ2 1 , i =1,...,N, (cid:16) (cid:17)
+where Y k+1 =[Y ( k+ 1) 1 ;Y ( k+ 2) 1 ;...;Y ( k+ V) 1 ] with Y ( k+ v) 1 =Y ( k v)+ρ k X(v)− X(v)Z ( k+ v) 1 − E ( x, v k ) +1 . It
+implies
+(cid:13) ! (cid:13)
+XV (cid:13) (cid:13) (cid:13)E (v) (:,i)− X(v)− X(v)Z (v) + Y ( k v) (:,i) (cid:13) (cid:13) (cid:13) 2 ⩽ λ2 1,
+(cid:13) x,k+1 k+1 ρ (cid:13) ρ2
+v=1 k 2 k
+18
+========== PAGE 20 ==========
+InverseProblems40(2024)125007 XZhangetal
+henceleadingto
+(cid:13) !(cid:13)
+XV (cid:13) (cid:13) (cid:13)E (v) − X(v)− X(v)Z (v) + Y ( k v) (cid:13) (cid:13) (cid:13) 2 ⩽ λ2 1 N . (40)
+(cid:13) x,k+1 k+1 ρ (cid:13) ρ2
+v=1 k F k
+Basedon(40),wededuce
+XV
+∥
+E
+(v) −
+E
+(v)∥2
+x,k+1 x,k F
+v=1
+(cid:13) (cid:13)
+= XV (cid:13) (cid:13) (cid:13)E (v) − X(v)+X(v)Z (v) − Y ( k v) +X(v)− X(v)Z (v) + Y ( k v) − E (v) (cid:13) (cid:13) (cid:13) 2
+(cid:13) x,k+1 k+1 ρ k+1 ρ x,k(cid:13)
+v=1(cid:13) k (cid:13) (cid:13) k F (cid:13)
+⩽ XV (cid:13) (cid:13) (cid:13)E (v) − X(v)+X(v)Z (v) − Y ( k v) (cid:13) (cid:13) (cid:13) 2 + XV (cid:13) (cid:13) (cid:13)X(v)− X(v)Z (v) + Y ( k v) − E (v) (cid:13) (cid:13) (cid:13) 2
+(cid:13) x,k+1 k+1 ρ (cid:13) (cid:13) k+1 ρ x,k(cid:13)
+v=1 (cid:13) k F (cid:13)v=1 k F
+⩽ λ2 1 N + XV (cid:13) (cid:13) (cid:13)X(v)− X(v)Z (v) + Y ( k v) − E (v) (cid:13) (cid:13) (cid:13) 2
+ρ2 (cid:13) k+1 ρ x,k(cid:13)
+k v=1 (cid:13) k F !(cid:13)
+( = 34) λ2 1 N + XV (cid:13) (cid:13) (cid:13)X(v)− X(v)Z (v) + Y ( k v) − Y ( k− v) 1 − Y ( k v) +X(v)− X(v)Z (v) (cid:13) (cid:13) (cid:13) 2
+ρ2 k v=1 (cid:13) k+1 ρ k ρ k−1 k (cid:13) F
+⩽ λ ρ 2 1 2 N +
+XV
+∥ X(v)(Z ( k+ v) 1 − Z ( k v))∥2 F + ρ 1 2 ∥ Y k −β(Y k−1 − Y k )∥2 F
+k v=1 k
+⩽ ρ λ 2 2 1 β N 2k +
+XV
+∥ X(v)(Z ( k+ v) 1 − Z ( k v))∥2 F + ρ2 1 β2k
+(cid:16)
+∥ Y k ∥2 F +β2∥ Y k−1 − Y k ∥2 F
+(cid:17)
+.
+0 v=1 0
+Basedon(38),wehave
+XV (cid:16) (cid:17)
+∥ X(v) Z (v) − Z (v) ∥2
+k+1 k F
+v=1
+⩽ ρ 1 2 XV (cid:13) (cid:13) (cid:13) (cid:13)X(v) (cid:16) X(v)T X(v)+I (cid:17) −1 X(v)T (cid:13) (cid:13) (cid:13) (cid:13) 2 (cid:18)(cid:13) (cid:13) (cid:13)Y ( k v) (cid:13) (cid:13) (cid:13) 2 +β2 (cid:13) (cid:13) (cid:13)Y ( k− v) 1 − Y ( k v) (cid:13) (cid:13) (cid:13) 2 (cid:19)
+k v=1 2 F F (41)
++ ρ 1 2 XV (cid:13) (cid:13) (cid:13) (cid:13)X(v) (cid:16) X(v)T X(v)+I (cid:17) −1 (cid:13) (cid:13) (cid:13) (cid:13) 2 (cid:18) β2 (cid:13) (cid:13) (cid:13)Q ( k− v) 1 − Q ( k v) (cid:13) (cid:13) (cid:13) 2 + (cid:13) (cid:13) (cid:13)Q ( k v) (cid:13) (cid:13) (cid:13) 2 (cid:19)
+k v= (cid:16)1 2 F (cid:17) F
+1
+⩽ ρ2β2k ∥ Y k ∥2 F +β2∥ Y k−1 − Y k ∥2 F +β2∥ Q k−1 − Q k ∥2 F +∥ Q k ∥2 F .
+0
+Therefore,
+XV
+∥
+E
+(v) −
+E
+(v)∥2
+x,k+1 x,k F
+v=1
+(cid:16) (cid:17)
+λ2N 1
+⩽ ρ2 1 β2k + ρ2β2k 2 ∥ Y k ∥2 F +2β2∥ Y k−1 − Y k ∥2 F +β2∥ Q k−1 − Q k ∥2 F +∥ Q k ∥2 F .
+0 0
+19
+========== PAGE 21 ==========
+InverseProblems40(2024)125007 XZhangetal
+n o
+Notably,thesequences { Y } , { Q } arebounded, 1 isaconvergentCauchysequence.It
+k k ρ2β2k
+{ } 0
+isevidentthat E x,k isaCauchysequence.
+{S }
+Next,wedemonstratethat isaCauchysequence.Byemployingthefirst-orderoptim-
+k
+alityconditionofS(v)-subproblematk+1step,wehave
+(cid:16) (cid:17) (cid:16) (cid:17)
+S (v) 2τL (v) +2ρ I =ρ Z (v) − E (v)+G (v) +Q (v)− H (v). (42)
+k+1 h,k+1 k k k+1 z,k k k k
+Substituting (35) and (36) into (42), and performing a straightforward transformation, we
+derive
+(cid:16) (cid:17) (cid:16) (cid:17) (cid:16) (cid:17)
+2ρ k S ( k+ v) 1 − S ( k v) =ρ k Z (cid:16) ( k+ v) 1 − Z ( k v) − (cid:17) β Q ( k− v) 1 − Q ( k v) +Q ( k v)
++β H ( k− v) 1 − H ( k v) − H ( k v)− 2τS ( k+ v) 1 L ( h v ,k ) +1 , (43)
+resultingin
+∥
+S
+(
+k+
+v)
+1
+−
+S
+(
+k
+v)∥2
+F
+⩽
+4
+1
+ρ2
+(β2∥
+Q
+(
+k−
+v)
+1
+−
+Q
+(
+k
+v)∥2
+F
++∥
+Q
+(
+k
+v)∥2
+F
++β2∥
+H
+(
+k−
+v)
+1
+−
+H
+(
+k
+v)∥2
+F
++∥
+H
+(
+k
+v)∥2
+F
+k
++4τ2∥ L (v) ∥2∥ S (v) ∥2)+ 1 ∥ Z (v) − Z (v)∥2 (44)
+h,k+1 F k+1 F 4 k+1 k F
+= C k + 1 ∥ Z (v) − Z (v)∥2.
+4ρ2β2k 4 k+1 k F
+0
+{ } {H } {S } { (v)}
+Consideringthatthesequences Q , and arebounded,andthesequence L
+k k k h,k
+{ (v)} { } ⩽ ˆ
+generatedby S isalsobounded,itfollowsthatthesequence C isbounded.LetC C,
+k k k
+wehave
+ˆ
+∥ S (v) − S (v)∥2 ⩽ C + 1 ∥ Z (v) − Z (v)∥2.
+k+1 k F 4ρ2β2k 4 k+1 k F
+0
+n o
+As
+Cˆ
+and
+{
+Z
+(v)}
+are Cauchy sequences, it is easy to prove that
+{
+S
+(v)}
+is a Cauchy
+ρ2β2k k k
+0 {S }
+sequence,thatis, isaCauchysequence.
+k
+{ } {G }
+Finally,forthesequences E z,k and k ,wehave
+(v) − (v) (v) − (v)
+E (v)= Q k−1 Q k +Z (v)− S (v)= Q k−1 Q k +Z (v)− S (v),
+z,k ρ k−1 k k ρ 0 βk−1 k k
+H −H H −H
+G = k−1 k +S = k−1 k +S .
+k ρ k−1 k ρ 0 βk−1 k
+(cid:26) (cid:27) n o
+Notethat { Q } and {H } arebounded,itiseasytoprovethat Q( k− v) 1 −Q( k v) and H k−1 −H k are
+k k (cid:26) (cid:27) n ρ 0 βk− o 1 ρ 0 βk−1
+Cauchysequences.Since { Z (v)} , {S } , Q( k− v) 1 −Q( k v) and H k−1 −H k areCauchysequences,
+k k ρ 0 βk−1 ρ 0 βk−1
+{ } {G } {G } {S }
+wecanobtain E z,k and k areCauchysequences.Therefore,thesequences k , k ,
+{ (1,...,V)} { } { }
+Z k , E x,k , E z,k areconvergent.Thiscompletestheproof.
+20
+========== PAGE 22 ==========
+InverseProblems40(2024)125007 XZhangetal
+5. Experiments
+In this section, we perform a comprehensive comparative analysis between our proposed
+NMSC-CLRT method and eight state-of-the-art methods on a set of widely adopted multi-
+viewdatasets.AllexperimentsareconductedusingMatlab(R2021a)onacomputerequipped
+withXeonGold6250and128GBofmemory.
+Datasets. We select eight multi-view datasets for performance evaluation, encompassing
+diverse data types such as images, digits, and web pages. Detail descriptions of these data-
+setsareprovidedbelow:
+– Extended YaleB 4 is a face dataset encompassing 38 unique individuals and comprising
+nearly64frontalphotographscapturedundervaryingluminosityconditions[41].Adopted
+tothestudy[18],thefirst10classesareselectedandatotalof640faceimagesaretaken.
+Threetypesoffacecommonfeatures:intensity,localbinarypatterns(LBP)[42]andGabor
+basedwavelets(Gabor)[43]areemployedforclustering.
+– ORL5has400faceimagescomprisingatotalof40distinctindividuals.Eachindividualhas
+10diversefacephotographs,capturedatdifferentinstances,withvariousilluminationsand
+facialmotions.Threefacefeatures:intensity,LBP,Gaborareconstructedforclustering.
+– WebKB6consistsof1051webpagescollectedfromcomputersciencedepartmentwebsites
+atfouruniversities:CornellUniversity,UniversityofWashington,UniversityofWisconsin,
+andUniversityofTexas.Thedatasetcontains230coursepagesand821non-coursepages.
+Twofeatures:Anchor,Contentareconstructedforclustering.
+– Hdigit7contains10000imagesofhandwrittennumbers,organizedinto10categories.These
+handwrittendigitalimagesarederivedfromtwodifferentsources:MNISTandUSPS.
+– 100leaves8isabotanicaldatasetthatencompassesatotalof1600samplescomprisingleaf
+samples from 100 distinct plant species. Three features: SD, FSM, TH are generated for
+clustering.
+– ALOI9isamulti-viewdatasetforobjectdetectionclusteringproblems.Followingthepre-
+viousworkin[44],weselectthefirst100categoriesencompassing10800objectimages.
+Fourfeatures:CS,Haralick,HSV,RGBareemployedforclustering.
+– MITIndoor-6710 comes from a challenging open problem in scene recognition [45]. It
+including67Indoorcategoriesfromthetrainingdatasetwith5360images.Fourfeatures:
+PHOW,PRI-CoLBP,CENTRISTandVGG-VDpre-trainedonILSVRC12areconstructed
+forclustering.
+– Caltech-10111includes101categoriesofatotalof8677images[46].Eachimageisroughly
+×
+a300 200resolutionandeachcategorycontainsabout40to800images.Fourscenefea-
+tures: PHOW, PRI-CoLBP, CENTRIST and Inception V3 pre-trained on ILSVRC12 are
+generatedforclustering.
+4http://cvc.cs.yale.edu/cvc/projects/yalefacesB/yalefacesB.html.
+5www.cl.cam.ac.uk/research/dtg/attarchive/facedatabase.html.
+6www-2.cs.cmu.edu/∼webkb/.
+7https://cs.nyu.edu/roweis/data.html.
+8https://archive.ics.uci.edu/dataset/241/one+hundred+plant+species+leaves+data+set.
+9http://elki.dbs.ifi.lmu.de/wiki/DataSets/MultiView.
+10http://web.mit.edu/torralba/www/indoor.html.
+11www.vision.caltech.edu/Image_Datasets/Caltech101/.
+21
+========== PAGE 23 ==========
+InverseProblems40(2024)125007 XZhangetal
+Table1. Descriptionoftheclusteringdatasets(drepresentsdimension).
+Dataset Samples Clusters View1 View2 View3 View4
+WebKB 1051 2 1840d 3000d — —
+Hdigit 10000 10 784d 256d — —
+ORL 400 40 4096d 3304d 6750d —
+ExtendedYaleB 640 10 2500d 3304d 6750d —
+100leaves 1600 100 64d 64d 64d —
+MITIndoor-67 5360 67 1770d 3600d 1240d 4096d
+Caltech-101 8677 101 3540d 4800d 1240d 2048d
+ALOI 10800 100 77d 13d 64d 125d
+Wesummarizetheinformationofalldatasetsintable1.
+Competitors. We evaluate the effectiveness of our proposed NMSC-CLRT method by con-
+ductingacomparativeevaluationagainsteightstate-of-the-artmethods.
+– LRR([6],2012)isasingle-viewclusteringmethodwhichhandlesmulti-viewfeaturesinde-
+pendentlyviathelowrankmatrixrepresentation.TheparameterλinLRRisselectedfrom
+{ 0.0001,0.001,0.01,0.1,1,2,3 } .
+– LMSC ([47], 2017) is latent MSC method which is designed to uncover the underlying
+latentrepresentationbyassumingthatvariousviewsoriginatefromalatentrepresentation.
+Accordingtothereference,thedimensionofthelatentrepresentationisfixedat100,and
+theparameterλischosenfromtheset { 0.001,0.01,0.1,1,10,100,1000 } .
+– CAMR ([29], 2023) is a MSC method that integrates the idea of robust principal
+component analysis (RPCA) with a set of low-rank matrix inequality constraints to
+learn a clean affinity matrix. The parameters λ and λ are choose from the set of
+1 2
+{ 0.01,0.1,1,10,100,1000,10000 } .
+– t-SVD([18],2018)isat-SVDbasedMSCmethod,wherealow-ranktensorconstrainton
+therotatedtensorisproposedtoensuretheconsensusamongmultipleviews.Theparameter
+λint-SVDischangingfrom0.1to2withstep0.1.
+– WTNNM([28],2020)studiesthet-SVDbasedweightedTNNregularizationtoexploiting
+the high-order correlations embedded in different views. In WTNNM, the parameter λ is
+choosefrom { 0.0001,0.0005,0.001,0.005,0.01,0.05,0.1,0.5,1,5,10,100 } .
+– LogDet([4],2020))isanonconvexMSCmethodviaatensorlog-determinantregulariza-
+tion.Theparameterλisselectfrom { 0.001,0.01,0.05,0.1,0.2,0.5,0.93,1,1.5,2 } orsetas
+(cid:0) (cid:1)
+2VK 2 ,whereN,V,Karethenumberofsamples,featuresandclusters,respectively.
+N
+– HLR-M2VS ([22], 2018) is a MSC method which incorporates high-order manifold reg-
+ularization with TNN regularization to handle nonlinear subspaces and preserve the local
+geometricstructuresofmulti-viewdata.Inthismethod,theparametersλ andλ arevaried
+1 2
+withintherangesof0.01to0.2and0.1to0.9,respectively,withstepsizesof0.01and0.1,
+respectively.
+– NMSC-MCP ([19], 2022) is a nonconvex MSC approach that integrates the hyper-
+LaplacianandnonconvexregularizationwithMCPfunctionminimization.Theparameters
+λ ,λ ,λ ,ζ,andcarechoosefromthesetsof { 0.001,0.005,0.01,0.05,0.1,0.2,0.4,0.5 } ,
+1 2 3
+{ 0.001,0.005,0.01,0.05,0.1,0.2,0.4,0.5,1,2,5,10 } , { 0.01,0.1,0.5,1 } , { 2:1:10 } and
+{ 0.5:0.5:5 } ,respectively.
+22
+========== PAGE 24 ==========
+InverseProblems40(2024)125007 XZhangetal
+– NMSC-CLRTisournewmethodthatintegratestheideaofTRPCAwithanewnonconvex
+tensor low-rank regularizer to capture the clean low-rank representation. In addition, the
+high-ordermanifoldregularizationisemployedtopreservethelocalgeometricalstructure
+ofdata.Intheexperiments,wechooseθfromtherangeof{1,5,20},chooseλ andλ from
+1 2
+therangeof{0.001,0.003,0.005,0.01,0.03,0.05,0.1,0.3,0.5,1},andchooseτ fromthe
+rangeof{0.01,0.1,0.15,...,0.95,1,10,100}.
+Evaluation measures. We exploit six widely adopted metrics to assess the performance of
+clusteringresults[17,18],includingNormalizedMutualInformation(NMI),Accuracy(ACC),
+AdjustedRankIndex(AR),F-score,Precision,andRecall.Generally,thehighervaluesimply
+a better quality of the algorithm. To obtain the final results, the affinity matrix is processed
+using the spectral clustering method based on K-means [48]. To provide reliable and robust
+evaluations,weconduct10independenttrialsforeachmethodandreporttheaverageperform-
+±
+ancealongwiththecorrespondingstandarddeviations(i.e.mean standarddeviation).
+Theclusteringresultsarepresentedintables2–9,wherethebestresultsarehighlightedin
+boldface.Fromtheexperimentalresults,wecandrawthefollowingconclusions.
+TheperformanceofourproposedNMSC-CLRTmethodoutperformsthecompetingmeth-
+odsacrossalldatasets.Thisconclusionissupportedbyacomprehensiveanalysisofsixassess-
+mentmetrics,consistentlyindicatingthesuperiorperformanceoftheNMSC-CLRTmethod.
+Notably,theNMSC-CLRTmethodachievesperfectresultsontheExtendedYaleBandORL
+datasets. For the 100leaves, Hdigit, WebKB, and MITIndoor-67 datasets, our new method
+NMSC-CLRTdemonstrateshighaccuracy,withthemajorityofmetricsexceeding95%.
+Compared to single-view clustering method LRR, the MSC methods, namely LMSC, t-
+SVD,HLR-M2VS,WTNNM,LogDet,NMSC-MCP,CAMRandNMSC-CLRTyieldsuperior
+clusteringresults.Formostdatasets,tensorself-representationbasedMSCmethods,namelyt-
+SVD,HLR-M2VS,WTNNM,LogDet,NMSC-MCP,andNMSC-CLRTmethodsaresuperior
+to LMSC method. Furthermore, the nonconvex MSC methods, including LogDet, NMSC-
+MCPandNMSC-CLRT,outperformt-SVDmethod.
+ComparedwiththenonconvexMSCmethods,namelyLogDetandNMSC-MCP,ourpro-
+posedNMSC-CLRTachievesbetterclusteringresults.ThesuperiorityofNMSC-CLRTcan
+be attributed to its incorporation of TRPCA technology, which effectively separates errors
+withintherepresentationtensor.Additionally,NMSC-CLRTutilizesanewnonconvextensor
+multi-rankapproximationregularization,whichinducesacompactcleanlow-ranktensorrep-
+resentation.Thisintegrationapproachenablestheconstructionofacleanaffinitymatrixbased
+onacleanrepresentationtensor,therebyachievingenhancedclusteringresults.
+Compared with the CAMR method, our proposed NMSC-CLRT yields remarkable
+improvements.UnliketheCAMRmethod,whichlearnsthecleanaffinitymatrixusingclean
+low-rank representation matrices, our NMSC-CLRT method learns the clean affinity matrix
+by utilizing a clean low-rank representation tensor. Additionally, our NMSC-CLRT method
+incorporatesahigh-ordermanifoldregularizationtoenhancetheclusteringcapabilityinnon-
+linearspace.Bysimultaneouslycapturingtheinherentglobalandlocalgeometricstructurein
+themulti-viewdataset,ourNMSC-CLRTmethodachievesbetterclusteringresults.
+Infigure2,wepresentacomparisonoftheCPU(s)timeforthetensorself-representation
+basedMSCmethods,namely,t-SVD,WTNNM,LogDet,HLR-M2VS,NMSC-MCP,andour
+NMSC-CLRT method. The computational cost for t-SVD, WTNNM, LogDet, HLR-M2VS
+andNMSC-CLRTisabout
+O(VN2log(N))periteration,whileNMSC-MCPincursacompu-
+tationalcostabout
+O(VN3).Consequently,althoughNMSC-MCPyieldssuboptimalcluster-
+ingresultsinmostdatasets,itscomputationalcostsaresignificantlyhigh.Thisisparticularly
+23
+========== PAGE 25 ==========
+InverseProblems40(2024)125007 XZhangetal
+.dohtemTRLC-CSMNni100.0=
+2
+λ,5.0=τ,10.0=
+1
+λteseW.tesatadBelaYdednetxEehtnostlusergniretsulcehT
+.2elbaT
+llaceR
+noisicerP
+erocs-F
+IMN
+RA
+CCA
+dohteM
+4100.0±2265.0
+4100.0±5684.0
+3100.0±1025.0
+4100.0±9546.0
+0200.0±7364.0
+2200.0±6936.0
+RRL
+6010.0±2624.0
+2210.0±8223.0
+5010.0±1863.0
+8900.0±2635.0
+2110.0±4782.0
+7800.0±9835.0
+CSML
+5610.0±1774.0
+6920.0±8583.0
+3320.0±0526.0
+1300.0±9186.0
+9300.0±7747.0
+7300.0±5404.0
+RMAC
+4400.0±7306.0
+9500.0±9076.0
+4400.0±2686.0
+2500.0±1576.0
+3500.0±1306.0
+8200.0±9696.0
+DVS-t
+6600.0±7216.0
+4500.0±8196.0
+2600.0±6696.0
+6600.0±3746.0
+4600.0±6175.0
+1600.0±4356.0
+MNNTW
+7130.0±1088.0
+8140.0±7558.0
+8130.0±5768.0
+7120.0±2119.0
+5140.0±8258.0
+4240.0±5119.0
+teDgoL
+7000.0±0306.0
+2100.0±9765.0
+0100.0±0585.0
+8000.0±4107.0
+1100.0±0835.0
+7000.0±3276.0
+SV2M-RLH
+0000.0±0000.1
+0000.0±0000.1
+0000.0±0000.1
+0000.0±0000.1
+0000.0±0000.1
+0000.0±0000.1
+PCM-CSMN
+0000.0±0000.1
+0000.0±0000.1
+0000.0±0000.1
+0000.0±0000.1
+0000.0±0000.1
+0000.0±0000.1
+TRLC-CSMN
+24
+========== PAGE 26 ==========
+InverseProblems40(2024)125007 XZhangetal
+.dohtemTRLC-CSMNni500.0=
+2
+λ,2.0=τ,10.0=
+1
+λteseW.tesatadLROehtnostlusergniretsulcehT
+.3elbaT
+llaceR
+noisicerP
+erocs-F
+IMN
+RA
+CCA
+dohteM
+6210.0±7228.0
+8620.0±1896.0
+8320.0±2457.0
+7600.0±1529.0
+5520.0±8947.0
+0810.0±8897.0
+RRL
+4430.0±5518.0
+6930.0±8407.0
+6030.0±1657.0
+1410.0±5029.0
+1130.0±2947.0
+2620.0±2708.0
+CSML
+5610.0±4187.0
+6920.0±1417.0
+3320.0±2647.0
+6700.0±0409.0
+9320.0±0047.0
+2820.0±5218.0
+RMAC
+4800.0±6089.0
+5720.0±7229.0
+5710.0±7059.0
+3500.0±3989.0
+9020.0±7949.0
+6120.0±6949.0
+DVS-t
+1600.0±2599.0
+2720.0±2479.0
+6610.0±0589.0
+5300.0±3799.0
+1610.0±3489.0
+2610.0±3389.0
+MNNTW
+9600.0±5299.0
+7220.0±2269.0
+8710.0±5779.0
+2400.0±2599.0
+2510.0±8679.0
+1510.0±9679.0
+teDgoL
+3900.0±3099.0
+0320.0±6679.0
+7610.0±4389.0
+2400.0±5599.0
+5610.0±3389.0
+1710.0±9489.0
+SV2M-RLH
+1700.0±2599.0
+1620.0±4489.0
+2710.0±5989.0
+1300.0±8799.0
+0710.0±4989.0
+4710.0±8889.0
+PCM-CSMN
+0000.0±0000.1
+0000.0±0000.1
+0000.0±0000.1
+0000.0±0000.1
+0000.0±0000.1
+0000.0±0000.1
+TRLC-CSMN
+25
+========== PAGE 27 ==========
+InverseProblems40(2024)125007 XZhangetal
+.dohtemTRLC-CSMNni100.0=
+2
+λ,001=τ,100.0=
+1
+λteseW.tesatadIOLAehtnostlusergniretsulcehT
+.4elbaT
+llaceR
+noisicerP
+erocs-F
+IMN
+RA
+CCA
+dohteM
+3430.0±6635.0
+8540.0±3404.0
+2730.0±3064.0
+2130.0±4396.0
+1410.0±9914.0
+6120.0±7276.0
+RRL
+9420.0±9555.0
+4520.0±9974.0
+7420.0±1515.0
+1420.0±5177.0
+7510.0±9905.0
+5720.0±6436.0
+CSML
+6010.0±0885.0
+6510.0±0685.0
+6310.0±0785.0
+9500.0±0667.0
+5310.0±7775.0
+5510.0±7396.0
+RMAC
+5600.0±0546.0
+0210.0±2065.0
+1700.0±5995.0
+2300.0±6328.0
+2700.0±2595.0
+4010.0±0207.0
+DVS-t
+2700.0±7956.0
+2830.0±5924.0
+5720.0±3025.0
+8500.0±4228.0
+1820.0±8415.0
+9700.0±4495.0
+MNNTW
+2310.0±1576.0
+6310.0±0295.0
+4210.0±8036.0
+8500.0±5538.0
+2210.0±9626.0
+2910.0±4047.0
+teDgoL
+1310.0±1527.0
+0110.0±7356.0
+3110.0±2786.0
+4500.0±1868.0
+5110.0±3486.0
+5710.0±8867.0
+SV2M-RLH
+5020.0±2367.0
+0810.0±5196.0
+1910.0±8527.0
+9410.0±4498.0
+3020.0±7227.0
+6900.0±6677.0
+PCM-CSMN
+4110.0±4808.0
+4710.0±3357.0
+6310.0±1278.0
+0400.0±1049.0
+2410.0±7238.0
+7410.0±3608.0
+TRLC-CSMN
+26
+========== PAGE 28 ==========
+InverseProblems40(2024)125007 XZhangetal
+.dohtemTRLC-CSMNni10.0=
+2
+λ,54.0=τ,50.0=
+1
+λteseW.tesatadsevael001ehtnostlusergniretsulcehT
+.5elbaT
+llaceR
+noisicerP
+erocs-F
+IMN
+RA
+CCA
+dohteM
+3910.0±7635.0
+1310.0±3404.0
+6510.0±3064.0
+0700.0±4396.0
+7510.0±9914.0
+5610.0±7276.0
+RRL
+5400.0±1207.0
+9300.0±9436.0
+6300.0±7666.0
+1300.0±3978.0
+7300.0±7366.0
+4600.0±5547.0
+CSML
+6010.0±5797.0
+6910.0±7527.0
+6310.0±8957.0
+6300.0±3029.0
+7310.0±5757.0
+5320.0±5818.0
+RMAC
+2900.0±3719.0
+1610.0±9628.0
+8210.0±8968.0
+9300.0±5569.0
+8210.0±8568.0
+1210.0±5388.0
+DVS-t
+2900.0±4549.0
+2710.0±7268.0
+1310.0±2209.0
+0300.0±5679.0
+2310.0±2109.0
+0610.0±0509.0
+MNNTW
+6700.0±5569.0
+1110.0±1388.0
+0900.0±4229.0
+9200.0±8389.0
+1010.0±7129.0
+2800.0±5429.0
+teDgoL
+7500.0±4569.0
+0710.0±0958.0
+4010.0±1909.0
+9200.0±3779.0
+9210.0±2809.0
+0800.0±2619.0
+SV2M-RLH
+1600.0±2969.0
+6810.0±4898.0
+5210.0±4239.0
+6200.0±9689.0
+7210.0±7139.0
+3310.0±5729.0
+PCM-CSMN
+6510.0±3289.0
+4320.0±9819.0
+4500.0±6949.0
+0200.0±0199.0
+7710.0±0059.0
+3110.0±1949.0
+TRLC-CSMN
+27
+========== PAGE 29 ==========
+InverseProblems40(2024)125007 XZhangetal
+.dohtemTRLC-CSMNni100.0=
+2
+λ,10.0=τ,100.0=
+1
+λteseW.tesatadtigidHehtnostlusergniretsulcehT
+.6elbaT
+llaceR
+noisicerP
+erocs-F
+IMN
+RA
+CCA
+dohteM
+3410.0±6394.0
+8510.0±6764.0
+2720.0±3084.0
+2120.0±9605.0
+1800.0±8024.0
+0620.0±9016.0
+RRL
+4110.0±0818.0
+5110.0±0237.0
+5120.0±6277.0
+4410.0±8218.0
+8110.0±9547.0
+4410.0±3297.0
+CSML
+3000.0±6449.0
+3000.0±4449.0
+3000.0±5449.0
+3000.0±7729.0
+3000.0±4839.0
+2000.0±7179.0
+RMAC
+2000.0±3896.0
+2000.0±6196.0
+2000.0±9496.0
+2000.0±1207.0
+2000.0±9066.0
+1000.0±2718.0
+DVS-t
+8000.0±8557.0
+0100.0±1037.0
+9000.0±3247.0
+7000.0±4267.0
+1100.0±7196.0
+4100.0±1058.0
+MNNTW
+0000.0±0069.0
+0000.0±9959.0
+0000.0±0069.0
+0000.0±6159.0
+0000.0±5559.0
+0000.0±4979.0
+teDgoL
+2000.0±0919.0
+2000.0±6819.0
+2000.0±8819.0
+2000.0±3809.0
+2000.0±8909.0
+1000.0±6759.0
+SV2M-RLH
+5020.0±7899.0
+0810.0±1999.0
+1910.0±2999.0
+9410.0±6989.0
+3020.0±1999.0
+6900.0±2989.0
+PCM-CSMN
+0000.0±8999.0
+0000.0±8999.0
+0000.0±8999.0
+0000.0±7999.0
+0000.0±9999.0
+0000.0±8999.0
+TRLC-CSMN
+28
+========== PAGE 30 ==========
+InverseProblems40(2024)125007 XZhangetal
+.dohtemTRLC-CSMNni100.0=
+2
+λ,10.0=τ,500.0=
+1
+λteseW.tesatad76-roodnITIMehtnostlusergniretsulcehT
+.7elbaT
+llaceR
+noisicerP
+erocs-F
+IMN
+RA
+CCA
+dohteM
+2400.0±5740.0
+7600.0±3540.0
+2400.0±2640.0
+1700.0±2722.0
+1800.0±6140.0
+1400.0±3121.0
+RRL
+8010.0±7952.0
+2510.0±6632.0
+9110.0±1742.0
+7110.0±1105.0
+2210.0±7532.0
+6900.0±8573.0
+CSML
+5400.0±0494.0
+9600.0±5564.0
+7500.0±0974.0
+6300.0±1047.0
+7500.0±7764.0
+5010.0±0126.0
+RMAC
+2400.0±0385.0
+1500.0±5345.0
+2800.0±1365.0
+5700.0±6057.0
+2500.0±4655.0
+1500.0±1586.0
+DVS-t
+6100.0±7956.0
+0100.0±5926.0
+1100.0±3056.0
+9200.0±4228.0
+2100.0±8416.0
+5200.0±4407.0
+MNNTW
+4400.0±3579.0
+2410.0±1539.0
+1800.0±9459.0
+1200.0±7789.0
+4800.0±8359.0
+1900.0±3559.0
+teDgoL
+0310.0±4848.0
+2520.0±4487.0
+1710.0±9418.0
+3700.0±7619.0
+4910.0±2218.0
+0320.0±7948.0
+SV2M-RLH
+4700.0±3479.0
+7910.0±2809.0
+6310.0±1049.0
+5300.0±4489.0
+8310.0±2939.0
+2610.0±1049.0
+PCM-CSMN
+6500.0±9389.0
+4310.0±4269.0
+4800.0±0379.0
+0800.0±0099.0
+7900.0±2879.0
+9800.0±6279.0
+TRLC-CSMN
+29
+========== PAGE 31 ==========
+InverseProblems40(2024)125007 XZhangetal
+.dohtemTRLC-CSMNni10.0=
+2
+λ,57.0=τ,300.0=
+1
+λteseW.tesatadBKbeWehtnostlusergniretsulcehT
+.8elbaT
+llaceR
+noisicerP
+erocs-F
+IMN
+RA
+CCA
+dohteM
+0000.0±3798.0
+0000.0±6959.0
+0000.0±4729.0
+0000.0±2696.0
+0000.0±7008.0
+0000.0±5159.0
+RRL
+2400.0±0509.0
+2100.0±6069.0
+7200.0±0239.0
+8600.0±4407.0
+0700.0±0218.0
+8100.0±5459.0
+CSML
+0000.0±9039.0
+0000.0±2769.0
+0000.0±7849.0
+0000.0±4947.0
+0000.0±4558.0
+0000.0±7569.0
+RMAC
+0000.0±4829.0
+0000.0±0879.0
+0000.0±5259.0
+0000.0±1297.0
+0000.0±9768.0
+0000.0±6869.0
+DVS-t
+0000.0±8839.0
+0000.0±5189.0
+0000.0±7959.0
+0000.0±8418.0
+0000.0±0788.0
+0000.0±4379.0
+MNNTW
+0000.0±0349.0
+0000.0±8289.0
+0000.0±5269.0
+0000.0±4428.0
+0000.0±7498.0
+0000.0±3579.0
+teDgoL
+0000.0±9869.0
+0000.0±9099.0
+0000.0±8979.0
+0000.0±0988.0
+0000.0±2249.0
+0000.0±7689.0
+SV2M-RLH
+0000.0±0199.0
+0000.0±4799.0
+0000.0±2499.0
+0000.0±0959.0
+0000.0±2389.0
+0000.0±2699.0
+PCM-CSMN
+0000.0±5599.0
+0000.0±7899.0
+0000.0±1799.0
+0000.0±9679.0
+0000.0±6199.0
+0000.0±1899.0
+TRLC-CSMN
+30
+========== PAGE 32 ==========
+InverseProblems40(2024)125007 XZhangetal
+.dohtemTRLC-CSMNni100.0=
+2
+λ,10.0=τ,100.0=
+1
+λteseW.tesatad101-hcetlaCehtnostlusergniretsulcehT
+.9elbaT
+llaceR
+noisicerP
+erocs-F
+IMN
+RA
+CCA
+dohteM
+6710.0±2232.0
+2810.0±1826.0
+0210.0±3043.0
+2410.0±8727.0
+1710.0±1503.0
+2110.0±4115.0
+RRL
+3700.0±5672.0
+9900.0±7617.0
+3800.0±5893.0
+7400.0±3328.0
+6800.0±2983.0
+5900.0±6185.0
+CSML
+6110.0±6303.0
+2710.0±2896.0
+6410.0±2324.0
+5500.0±3928.0
+3410.0±1314.0
+0410.0±9875.0
+RMAC
+1010.0±5323.0
+9110.0±8147.0
+1020.0±2044.0
+2400.0±7758.0
+1600.0±1034.0
+9700.0±2016.0
+DVS-t
+1510.0±7753.0
+2420.0±4908.0
+5810.0±5594.0
+6500.0±3409.0
+2810.0±8684.0
+4510.0±7786.0
+MNNTW
+9210.0±9423.0
+9410.0±2797.0
+1310.0±2364.0
+1400.0±7498.0
+9310.0±4454.0
+1310.0±6346.0
+teDgoL
+6510.0±4633.0
+1310.0±6647.0
+0710.0±6364.0
+4400.0±5768.0
+8610.0±0454.0
+4510.0±2616.0
+SV2M-RLH
+5020.0±9163.0
+0810.0±8438.0
+1910.0±9405.0
+9410.0±2609.0
+3020.0±2694.0
+6900.0±1396.0
+PCM-CSMN
+9310.0±9414.0
+4310.0±2478.0
+4410.0±8265.0
+2400.0±2619.0
+3210.0±6455.0
+7410.0±4327.0
+TRLC-CSMN
+31
+========== PAGE 33 ==========
+InverseProblems40(2024)125007 XZhangetal
+Figure2. Comparisonsoft-SVD,WTNNM,LogDet,HLR-M2VS,NMSC-MCPand
+ourNMSC-CLRTmethodinCPU(s)time.
+evident in the case of large datasets such as Caltech-101, ALOI, MITIndoor-67 and Hdigit,
+wheretheCPUtimerequiredbyNMSC-MCPsignificantlyexceedsthatofournewmethod.
+Representationvisualization.Figures3and4showthevisualizationoftheaffinitymatrices
+for the Hdigit and WebKB datasets, obtained through the t-SVD, WTNNM, LogDet, HLR-
+M2VS, NMSC-MCP and NMSC-CLRT methods. From figures 3 and 4, we can see that the
+affinity matrix generated by NMSC-CLRT exhibits a more clean block-diagonal structure,
+whichconsistentwithourquantitativeevaluationresultsshownintables6and8.Thisillus-
+tratesthesuperiorityofourNMSC-CLRTmethodcomparedtothecompetitors.
+Parameter sensitivity analysis. A series of experiments are carried out to investigate the
+parametric sensitivity of the NMSC-CLRT method. Based on algorithm 1, there are three
+essential parameters λ , λ , and τ. For illustration, we show the ACC values of NMSC-
+1 2
+CLRTwithdifferentparametersondatasetsExtendedYaleB,ORLand100leavesinfigure5.
+Firstly,weexplorethesensitivityofNMSC-CLRTtoerrorparametersλ ,λ byfixingpara-
+1 2
+meterτ asastaticvalue.Subsequently,weinvestigatethesensitivityofτ bymaintainingthe
+other two parameters at fixed values. The parameters λ , λ and τ are tuned in the range of
+1 2
+[0.005:0.005:0.1],[0.005:0.005:0.1]and[0.05:0.05:1],respectively.Itcanbeobserved
+fromfigure5thattheNMSC-CLRTmethodhasshownrelativelyconsistentperformancewith
+testparametersettings.Especially,settingthethreeparameters,i.e.λ ,λ andτ,tomoderate
+1 2
+valuescangenerallyleadtofavorableclusteringresultsontheselecteddatasets.
+Ablation Studies. We investigate the effectiveness of different regularizations in NMSC-
+∥S∥
+CLRT, including the newnonconvextensor multi-rank apparoximation regularization θ,
+∥ ∥
+therepresentationerror E z 2,1 andhigh-ordermanifoldregularization.Towardthisend,we
+32
+========== PAGE 34 ==========
+InverseProblems40(2024)125007 XZhangetal
+Figure3. Affinitymatricesin(a)t-SVD,(b)WTNNM,(c)LogDet,(d)HLR-M2VS,
+(e)NMSC-MCP,(f)NMSC-CLRTonHdigitdataset.
+Figure4. Affinitymatricesin(a)t-SVD,(b)WTNNM,(c)LogDet,(d)HLR-M2VS,
+(e)NMSC-MCP,(f)NMSC-CLRTonWebKBdataset.
+33
+========== PAGE 35 ==========
+InverseProblems40(2024)125007 XZhangetal
+Figure5. Sensitivityanalysisofλ 1 ,λ 2 ,τ intermsofACCvaluesover(a)Extended
+YaleBdataset,(b)ORLdatasetand(c)100leavesdataset.
+conduct experiments with the following settings: (a) Consider only the tensor nuclear norm
+(denoteasMSC-TNN);(b)Consideronlythenewnonconvextensormulti-rankapparoxim-
+∥S∥ ∥ ∥
+ation regularization θ (denote as NMSC); (c) Consider the representation error E z 2,1
+(denoteasMSC-TNN );(d)Considerthenewnonconvextensormulti-rankapparoximation
+clear
+∥S∥ ∥ ∥
+regularization θandtherepresentationerror E z 2,1 (denoteasNMSC clear );(e)Includeall
+thethreeregularizations(denoteasNMSC-CLRT).Table10reportstheclusteringresultson
+eightdatasetswithrespecttoNMI,ACC,ARandF-score.
+Fromtable10,wecanseethatthenonconvexMSCmethodwiththenewnonconvextensor
+multi-rankapparoximationregularization(NMSC)achievessuperiorclusteringresultscom-
+paredtotheconvexMSCmethod(MSC-TNN).Itimpliesthatournewtensorlow-rankapprox-
+imatesurrogatecaninduceacompactlow-ranktensorrepresentation.Thenumericalperform-
+ance of the MSC method combined with TRPCA approach (MSC-TNN , NMSC ) is
+clear clear
+superior to that of general MSC method (MSC-TNN, NMSC), as it can learn a clean low-
+rankrepresentationtensortoconstructacleanaffinitymatrix,resultinginimprovedclustering
+results. Additionally, we observe that NMSC-CLRT outperforms NMSC , indicating that
+clear
+∥S∥ ∥ ∥
+theintegrationofthenonconvextensorapparoximation θ,therepresentationerror E z 2,1
+andhigh-ordermanifoldregularizationenhancestherobustnessofthelow-rankrepresentation,
+resultinginimprovedperformance.
+Convergenceverification.ThenumericalconvergenceanalysisforNMSC-CLRTmethodis
+presentedinfigure6acrosseightdatasets.Theconvergenceisevaluatedbasedonthestopping
+criteria,whichconsistofreconstructionerror
+∥ X(v)− X(v)Y(v)−
+E
+(
+x
+v)∥
+∞,representationerror
+∥ Z(v)− S(v)−
+E
+(
+z
+v)∥
+∞andvariableerror
+∥S−G∥
+∞,asfollows
+34
+========== PAGE 36 ==========
+InverseProblems40(2024)125007 XZhangetal
+.snoitaziralugertnereffidhtiwsnosirapmocecnamrofreP
+.01elbaT
+101-hcetlaC
+76-roodnITIM
+IOLA
+tigidH
+sevael001
+BKbeW
+LRO
+BelaYdednetxE
+scirteM
+sdohteM
+7758.0
+6057.0
+6328.0
+1207.0
+5569.0
+1297.0
+4989.0
+8476.0
+IMN
+2016.0
+1586.0
+0207.0
+2718.0
+5388.0
+6869.0
+5949.0
+6696.0
+CCA
+NNT-CSM
+1034.0
+4655.0
+2595.0
+9066.0
+8568.0
+9768.0
+4949.0
+0306.0
+RA
+2044.0
+1365.0
+5995.0
+9496.0
+8968.0
+5259.0
+6059.0
+1686.0
+erocs-F
+4998.0
+7029.0
+9998.0
+2979.0
+3489.0
+3038.0
+1
+6198.0
+IMN
+8946.0
+0739.0
+9497.0
+0989.0
+5729.0
+4189.0
+1
+4519.0
+CCA
+CSMN
+3364.0
+2839.0
+6547.0
+1289.0
+1429.0
+1119.0
+1
+7238.0
+RA
+3274.0
+9129.0
+2847.0
+7779.0
+2429.0
+7879.0
+1
+3948.0
+erocs-F
+5798.0
+9679.0
+3978.0
+6979.0
+6289.0
+0528.0
+9299.0
+3089.0
+IMN
+4646.0
+3019.0
+9487.0
+1399.0
+6289.0
+1089.0
+9299.0
+2989.0
+CCA
+NNT-CSM
+2944.0
+9419.0
+3246.0
+7489.0
+0819.0
+7798.0
+2569.0
+5679.0
+RA
+raelc
+1854.0
+2619.0
+3646.0
+2689.0
+8819.0
+1079.0
+0669.0
+8879.0
+erocs-F
+3109.0
+2789.0
+5509.0
+3999.0
+5789.0
+4109.0
+1
+4689.0
+IMN
+6376.0
+2359.0
+7308.0
+8999.0
+4929.0
+6889.0
+1
+3299.0
+CCA
+CSMN
+8584.0
+8359.0
+5397.0
+6999.0
+4339.0
+2059.0
+1
+1389.0
+RA
+raelc
+5494.0
+5459.0
+6797.0
+6999.0
+0439.0
+7289.0
+1
+8489.0
+erocs-F
+2619.0
+0099.0
+1049.0
+7999.0
+0199.0
+9679.0
+1
+1
+IMN
+4327.0
+6279.0
+3608.0
+8999.0
+1949.0
+1899.0
+1
+1
+CCA
+TRLC-CSMN
+6455.0
+2879.0
+7238.0
+9999.0
+0059.0
+6199.0
+1
+1
+RA
+8265.0
+0379.0
+1278.0
+8999.0
+6949.0
+1799.0
+1
+1
+erocs-F
+35
+========== PAGE 37 ==========
+InverseProblems40(2024)125007 XZhangetal
+Figure6. ConvergencecurvesofNMSC-CLRTovereightdatasets.
+8 (cid:13) (cid:13) 9
+(cid:13) (cid:13)
+>>< (cid:13)
+(cid:13)
+X(v)− X(v)Y(v)−
+(cid:13)
+E (
+x
+v)(cid:13)
+∞
+>>=
+max >>: (cid:13) (cid:13)Z(v)− S(v)− E (
+z
+v) (cid:13) (cid:13)
+∞
+>>; ⩽ϵ.
+∥S−G∥
+∞
+Withinfigure6,thez-axisrepresentsthemaximumvalueoftheerroracrossallV views.The
+resultsshowthattheerrorstabilizesatapproximately10iterationsandconvergencesatapprox-
+imately20iterationsfortheselecteddatasets.Theseconvergencecurvesclearlydemonstrate
+theconvergenceoftheNMSC-CLRTmethod.
+6. Concludingremarks
+Inthispaper,weproposeanewNMSC-CLRTmethodthatincorporatestheideaofTRPCA
+withanewnonconvextensormulti-rankapproximationregularizertoobtainamorecleanand
+robustlow-rankrepresentation.Furthermore,tocapturelocalgeometricfeatures,weemploy
+ahigh-ordermanifoldregularizationterm.Toeffectivelyaddressournewmodel,wedevelop
+aniterativealgorithmthathasbeenproventoconvergetothedesiredKKTcriticalpoint.The
+numericalexperimentresultsdemonstratetheefficacyandeffectivenessofournewmethod.
+However, the NMSC-CLRT method exhibits a relatively high computational cost of about
+O(VN2log(N)).
+Furthermore, the NMSC-CLRT method does not ensure superior clustering
+performance for the incomplete multi-view data in certain real-world scenarios. In future
+work,weaimtoextendtheNMSC-CLRTmethodtoaddressincompletemulti-viewcluster-
+ingchallengesanddevisefasteralgorithmsbyleveragingmethodologiesliketensorrandom
+decomposition.
+Dataavailabilitystatement
+Alldatathatsupportthefindingsofthisstudyareincludedwithinthearticle(andanysupple-
+mentaryfiles)
+36
+========== PAGE 38 ==========
+InverseProblems40(2024)125007 XZhangetal
+Acknowledgment
+This research work is supported in part by the National Key R&D Program of China Grant
+2022YFA1004403, NSFC Grant 11771148 and Science and Technology Commission of
+ShanghaiMunicipalityGrant22DZ2229014
+ORCIDiDs
+XiaoqingZhanghttps://orcid.org/0009-0001-6773-8945
+JianyuPanhttps://orcid.org/0000-0003-2546-8171
+References
+[1] Brbi´c M and Kopriva I 2018 Multi-view low-rank sparse subspace clustering Pattern Recognit.
+73247–58
+[2] ElhamifarEandVidalR2013Sparsesubspaceclustering:algorithm,theoryandapplicationsIEEE
+Trans.PatternAnal.Mach.Intell.352765–81
+[3] ChenY,ChengL,HuaZandYiS2023Laplacianregularizeddeeplow-ranksubspaceclustering
+networkAppl.Intell.5322282–96
+[4] YangM,LuoQ,LiWandXiaoM2020Multi-viewclusteringofimageswithtensorrankminim-
+izationvianonconvexapproachSIAMJ.ImagingSci.132361–92
+[5] TaoH,HouC,QianY,ZhuJandYiD2020Latentcompleterowspacerecoveryformulti-view
+subspaceclusteringIEEETrans.ImageProcess.298083–96
+[6] LiuG,LinZ,YanS,SunJ,YongYandMaY2012Robustrecoveryofsubspacestructuresby
+low-rankrepresentationIEEETrans.PatternAnal.Mach.Intell.35171–84
+[7] GuoX2015Robustsubspacesegmentationbysimultaneouslylearningdatarepresentationsand
+theiraffinitymatrixProc.24thInt.Conf.onArtificialIntelligencepp3547–53
+[8] VidalRandFavaroP2014Lowranksubspaceclustering(LRSC)PatternRecognit.Lett.4347–61
+[9] YinM,GaoJandLinZ2015Laplacianregularizedlow-rankrepresentationanditsapplications
+IEEETrans.PatternAnal.Mach.Intell.38504–17
+[10] ZhuW,LuJandZhouJ2018NonlinearsubspaceclusteringforimageclusteringPatternRecognit.
+Lett.107131–6
+[11] LiuJ,LiuX,YangY,GuoX,KloftMandHeL2021Multi-viewsubspaceclusteringviaco-training
+robustdatarepresentationIEEETrans.NeuralNetw.Learn.Syst.335177–89
+[12] CaiB,LuG,YaoLandLiH2023High-ordermanifoldregularizedmulti-viewsubspaceclustering
+withrobustaffinitymatricesandweightedTNNPatternRecognit.134109067
+[13] ChenY,XiaoXandZhouY2020Multi-viewsubspaceclusteringviasimultaneouslylearningthe
+representationtensorandaffinitymatrixPatternRecognit.106107441
+[14] FuL,YangJ,ChenCandZhangC2022Low-ranktensorapproximationwithlocalstructurefor
+multi-viewintrinsicsubspaceclusteringInf.Sci.606877–91
+[15] Chen C, Wang Y, Hu W and Zheng Z 2020 Robust multi-view k-means clustering with outlier
+removalKnowl.-BasedSyst.210106518
+[16] LuoQ,YangM,LiWandXiaoM2023Hyper-Laplacianregularizedmulti-viewclusteringwith
+exclusive l 2,1 regularization and tensor log-determinant minimization approach ACM Trans.
+Intell.Syst.Technol.141–29
+[17] ZhangC,FuH,LiuS,LiuGandCaoX2015Low-ranktensorconstrainedmulti-viewsubspace
+clusteringProc.IEEEInt.Conf.onComputerVisionpp1582–90
+[18] XieY,TaoD,ZhangW,LiuY,ZhangLandQuY2018Onunifyingmulti-viewself-representations
+forclusteringbytensormulti-rankminimizationInt.J.Comput.Vis.1261157–79
+[19] LiM,LiWandXiaoM2022Nonconvexmulti-viewsubspaceclusteringviasimultaneouslylearn-
+ingtherepresentationtensorandaffinitymatrixInverseProblems38105008
+[20] KilmerMEandMartinCD2011Factorizationstrategiesforthird-ordertensorsLinearAlgebr.
+Appl.435641–58
+37
+========== PAGE 39 ==========
+InverseProblems40(2024)125007 XZhangetal
+[21] DuS,ShiY,ShanG,WangWandMaY2021Tensorlow-ranksparserepresentationfortensor
+subspacelearningNeurocomputing440351–64
+[22] XieY,ZhangW,QuY,DaiLandTaoD2018Hyper-Laplacianregularizedmulti-linearmulti-view
+self-representationsforclusteringandsemisupervisedlearningIEEETrans.Cybern.50572–86
+[23] Zhang F, Wang H, Qin W, Zhao X and Wang J 2023 Generalized nonconvex regularization for
+tensorRPCAanditsapplicationsinvisualinpaintingAppl.Intell.5323124–46
+[24] LiM,LiW,ChenYandXiaoM2021Thenonconvextensorrobustprincipalcomponentanalysis
+approximationmodelviatheweightedlp-normregularizationJ.Sci.Comput.8967
+[25] Duan S, Duan X and Zhao X 2022 A new tensor multi-rank approximation with total variation
+regularizationfortensorcompletionJ.Sci.Comput.9361
+[26] QiuD,BaiM,NgMKandZhangX2021Nonlocalrobusttensorrecoverywithnonconvexregu-
+larizationInverseProblems37035001
+[27] ZhaoX,BaiM,SunDandZhengL2022Robusttensorcompletion:equivalentsurrogates,error
+boundsandalgorithmsSIAMJ.ImagingSci.15625–69
+[28] GaoQ,XiaW,WanZ,XieDandZhangP2020Tensor-svdbasedgraphlearningformulti-view
+subspaceclusteringProc.AAAIConf.onArtificialIntelligence343930–7
+[29] ZhaoJandLuG2023Cleanaffinitymatrixlearningwithrankequalityconstraintformulti-view
+subspaceclusteringPatternRecognit.134109118
+[30] CaiX,HuangD,ZhangGandWangC2023Seekingcommonnessandinconsistencies:ajointly
+smoothedapproachtomulti-viewsubspaceclusteringInf.Fusion91364–75
+[31] KilmerME,BramanK,HaoNandHooverRC2013Third-ordertensorsasoperatorsonmatrices:
+atheoreticalandcomputationalframeworkwithapplicationsinimagingSIAMJ.MatrixAnal.
+Appl.34148–72
+[32] SemerciO,HaoN,KilmerMEandMillerEL2014Tensor-basedformulationandnuclearnorm
+regularizationformultienergycomputedtomographyIEEETrans.ImageProcess.231678–93
+[33] ZhouD,HuangJandSchölkopfB2006Learningwithhypergraphs:clustering,classificationand
+embeddingAdvancesinNeuralInformationProcessingSystems191601–8
+[34] ZhengQ,ZhuJ,LiZ,PangS,WangJandLiY2020Featureconcatenationmulti-viewsubspace
+clusteringNeurocomputing37989–102
+[35] HeX,YanS,HuY,NiyogiPandZhangH2005FacerecognitionusinglaplacianfacesIEEETrans.
+PatternAnal.Mach.Intell.27328–40
+[36] KangZ,PengC,ChengJandChengQ2015Logdetrankminimizationwithapplicationtosubspace
+clusteringComput.Intell.Neurosci.2015824289
+[37] Pham Dinh T and Le Thi H A 1997 Convex analysis approach to DC programming: theory,
+algorithmsandapplicationsActaMath.Vietnamica22289–355
+[38] LuenbergerDGandYeY1984LinearandNonlinearProgrammingvol2(Springer)
+[39] DaiQandGaoY2023HypergraphComputation(Springer)
+[40] BeckA2017First-OrderMethodsinOptimization(SIAM)
+[41] GeorghiadesAS,BelhumeurPNandKriegmanDJ2001Fromfewtomany:illuminationcone
+modelsforfacerecognitionundervariablelightingandposeIEEETrans.PatternAnal.Mach.
+Intell.23643–60
+[42] OjalaT,PietikainenMandMaenpaaT2002Multiresolutiongray-scaleandrotationinvarianttex-
+tureclassificationwithlocalbinarypatternsIEEETrans.PatternAnal.Mach.Intell.24971–87
+[43] LadesM,VorbruggenJC,BuhmannJ,LangeJ,VonDerMalsburgC,WurtzRPandKonenW1993
+Distortion invariant object recognition in the dynamic link architecture IEEE Trans. Comput.
+42300–11
+[44] ZhangG,HuangDandWangC2023Facilitatedlow-rankmulti-viewsubspaceclusteringKnowl.-
+BasedSyst.260110141
+[45] QuattoniAandTorralbaA2009Recognizingindoorscenes2009IEEEConf.onComputerVision
+andPatternRecognition(IEEE)pp413–20
+[46] LiF,FergusRandPeronaP2004Learninggenerativevisualmodelsfromfewtrainingexamples:an
+incrementalBayesianapproachtestedon101objectcategories2004Conf.onComputerVision
+andPatternRecognitionWorkshop(IEEE)pp178
+[47] ZhangC,HuQ,FuH,ZhuPandCaoX2017Latentmulti-viewsubspaceclusteringProc.IEEE
+Conf.onComputerVisionandPatternRecognitionpp4333–41
+[48] NgA,JordanMandWeissY2001Onspectralclustering:analysisandanalgorithmAdvancesin
+NeuralInformationProcessingSystems1414849–56
+38

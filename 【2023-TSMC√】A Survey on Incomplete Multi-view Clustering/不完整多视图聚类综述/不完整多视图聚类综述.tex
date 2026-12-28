@@ -1,0 +1,479 @@
+% !TEX program = xelatex
+% 中文译文：不完整多视图聚类综述
+% 原文：A Survey on Incomplete Multiview Clustering (IEEE TSMC: Systems, 2023, 53(2): 1136-1149)
+\documentclass[UTF8,twocolumn]{ctexart}
+\usepackage[a4paper,margin=2.2cm]{geometry}
+\usepackage{amsmath,amssymb,amsfonts,amsthm,mathtools}
+\usepackage{graphicx}
+\usepackage{adjustbox}
+\usepackage{booktabs,array,multirow,tabularx}
+\usepackage{algorithm}
+\usepackage{algorithmicx}
+\usepackage{algpseudocode}
+\usepackage[normalem]{ulem}
+\usepackage{float}
+\usepackage{rotating}
+\usepackage{enumitem}
+\usepackage[hidelinks]{hyperref}
+
+\graphicspath{{images/}}
+\setlength\emergencystretch{6em}
+
+\newcommand{\fitmath}[1]{\adjustbox{max width=\linewidth,center}{$\displaystyle #1$}}
+\newcommand{\fitrow}[1]{\fitmath{\begin{aligned}#1\end{aligned}}}
+
+\newcommand{\R}[1]{\mathbb{R}^{#1}}
+\newcommand{\topm}{^{\top}}
+\newcommand{\bP}{\bar{P}}
+\newcommand{\hX}{\widehat{X}}
+\newcommand{\Zs}{Z^{*}}
+
+\title{不完整多视图聚类综述}
+\author{Jie Wen$^1$, Zheng Zhang$^1$, Lunke Fei$^2$, Bob Zhang$^3$, Yong Xu$^1$,\\[0.5mm]
+Zhao Zhang$^4$, Jinxing Li$^1$}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+传统的多视图聚类基于所有视图均被完整观测的假设，试图将数据划分到各自的组别中。然而，在疾病诊断、多媒体分析和推荐系统等实际应用中，常常会出现并非样本的所有视图都可获得的情况，这导致传统多视图聚类方法失效。对这种不完整多视图数据进行聚类被称为不完整多视图聚类（incomplete multiview clustering, IMC）。鉴于其广阔的应用前景，IMC 的研究近年来取得了显著进展。然而，目前尚无综述文献总结当前的研究进展并指出未来的研究方向。为此，本文回顾了 IMC 的近期研究。重要的是，我们提供了若干框架来统一相应的 IMC 方法，并从理论和实验两个角度对一些代表性方法进行了深入的比较分析。最后，我们为研究者提出了 IMC 领域中的一些开放问题。相关代码发布于 https://github.com/DarrenZZhang/Survey\_IMC。
+\end{abstract}
+
+\noindent\textbf{索引词：}数据挖掘；不完整多视图聚类（IMC）；缺失视图；多视图学习。
+
+\section{引言}
+\label{sec:intro}
+
+近年来，从 diverse 来源采集的多视图数据随处可见\cite{ref1,ref2,ref3,ref4}。如 图~\ref{fig:f1} 所示，医生通常结合磁共振成像（MRI）、正电子发射断层扫描（PET）和脑脊液（CSF）的信息来诊断阿尔茨海默病\cite{ref1}。由不同特征提取器获得的特征，如纹理、颜色和局部二值模式，也可被视为同一图像的不同视图\cite{ref5}。一般而言，不同视图不仅包含互补信息和一致信息，还包含大量冗余信息和不一致信息\cite{ref6,ref7}。这表明，在实际应用中，将不同视图堆叠成一个长向量或分别单独处理这些视图都不是好方法。为解决这一问题，多视图学习应运而生，其目标是针对不同的任务联合挖掘多个视图的信息\cite{ref8,ref9}。
+
+作为一种无监督的多视图学习方法，多视图聚类在计算机视觉、生物信息学和自然语言处理等领域受到了广泛关注\cite{ref10,ref11,ref12,ref13}。它侧重于根据多个视图的潜在信息将一组数据样本划分到不同的组中。在过去的几十年里，大量多视图聚类方法被提出，它们都基于一个共同假设——所有视图均被完整观测，其中一些方法总结于文献\cite{ref10,ref14,ref15,ref16,ref17}。然而，在当今许多实际应用中，待处理的多视图数据通常是不完整的，即某些样本并不具备所有视图。例如，如文献\cite{ref18}所述，由于患者退出和数据质量差，某些个体的 PET 和 CSF 对应的图像不可用，从而产生了阿尔茨海默病的不完整多视图数据。当某些视图缺失时，多视图之间的自然对齐性质会被严重破坏，这不利于挖掘互补信息和一致信息。此外，视图的缺失会导致一系列信息损失，并加剧不同视图之间的信息不平衡。这些都表明不完整学习问题具有挑战性。在多视图聚类领域，对这种不完整多视图数据进行聚类被称为不完整多视图聚类（IMC）。
+
+对于 IMC，两种朴素的方法是：1）删除具有缺失视图的样本，然后对剩余的完整观测视图样本进行聚类；2）将缺失视图设为 0 或平均样本，然后用传统的多视图聚类方法处理数据\cite{ref19,ref20}。第一种方法违背了聚类的目的——聚类旨在将所有数据点划分到各自的簇中\cite{ref19}。对于第二种方法，填充的缺失样本会在聚类过程中起负面作用，因为所有填入相同向量的缺失样本会自然地被划分到同一个簇中。除此之外，第 VII 节的实验结果也表明第二种方法性能很差，尤其是在缺失视图率较高的情况下。近年来，许多先进方法被提出用于缺失视图恢复，例如级联残差自编码器（cascaded residual autoencoder, CRA）\cite{ref21}和基于生成对抗网络的缺失视图插补（missing view imputation with generative adversarial networks, VIGANs）\cite{ref22}。CRA 堆叠多个残差自编码器（AE），通过最小化预测与原始数据之间的残差来恢复缺失视图。VIGAN 结合了去噪自编码器与生成对抗网络（GAN），其中去噪自编码器用于根据 GAN 的输出重建缺失视图。VIGAN 的一个局限是它不适用于处理超过三个视图的不完整数据。此外，恢复缺失视图是解决不完整学习问题的一种有前景的途径，但其性能高度依赖于恢复数据的质量。
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.9\linewidth]{fig1.png}
+\caption{多视图数据的若干示例\cite{ref10}。}
+\label{fig:f1}
+\end{figure*}
+
+\textbf{动机与目标：}近年来，IMC 受到越来越多的关注，许多有效方法被提出以应对这一挑战性问题\cite{ref23,ref24,ref25,ref26,ref27,ref28,ref29,ref30,ref31,ref32}。然而，目前尚无综述系统地总结 IMC 的最新进展。本文的主要目的是对 IMC 进行全面研究，并为对 IMC 及其相关领域感兴趣的新手提供一个良好的起点。本文总结了几乎所有现有的先进 IMC 方法。除此之外，我们选取了一些代表性的 IMC 方法进行公平比较，使读者能够直观地观察这些方法的聚类性能。最后，我们为研究者提出了一些尚未很好解决的开放问题。
+
+\textbf{现有方法的分类：}现有 IMC 方法可以从不同角度进行分类。例如，从"缺失视图恢复"的角度来看，现有 IMC 方法可分为两类：一类侧重于通过恢复缺失视图或样本之间缺失的连接来解决不完整学习问题；另一类不恢复与缺失视图相关的缺失信息，而只关注可用视图之间部分对齐的信息。从这些方法所采用的主要方法论和学习模型的角度来看，我们可以将现有 IMC 方法分为四类，即基于矩阵分解（matrix factorization, MF）的 IMC、基于核学习的 IMC、基于图学习的 IMC 和基于深度学习的 IMC。为了总结更多的 IMC 方法并提供直观的比较，本文将按照第二种分类方案分析现有 IMC 方法。具体而言，在我们的工作中，我们将所有利用深度网络的 IMC 方法都归为基于深度学习的 IMC，因为与其他方法相比，这类方法非常少。基于 MF 的 IMC 通常试图将多视图数据分解为所有视图共享的共识表示。基于核学习的 IMC 试图从不完整的核数据中获得共识表示。基于图学习的 IMC 基于谱聚类，旨在从不完整多视图数据中获得共识图（或若干个视图特定的图），或者直接从不完整图中计算共识表示。
+
+\textbf{本文的组织结构：}本文结构如 图~\ref{fig:f2} 所示。我们在第 II 节介绍一些预备概念；在第 III--VI 节分别总结和分析四类 IMC 方法；在第 VII 节进行若干实验以比较和分析代表性的 IMC 方法；在第 VIII 节给出结论和一些开放问题。更多实验见补充材料。
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.62\linewidth]{fig2.png}
+\caption{本文的结构。}
+\label{fig:f2}
+\end{figure*}
+
+\section{基础与预备概念}
+\label{sec:prelim}
+
+\subsection{符号说明}
+由于篇幅限制，我们将本文使用的详细符号移至补充文件的表 V。对于矩阵 $A\in\R{m\times n}$，其 $l_1$ 范数、$F$ 范数和 $l_{2,1}$ 范数分别定义为 $\|A\|_1=\sum_{i=1}^{m}\sum_{j=1}^{n}|A_{i,j}|$、$\|A\|_F^2=\sum_{j=1}^{n}\sum_{i=1}^{m}A_{i,j}^2$ 和 $\|A\|_{2,1}=\sum_{i=1}^{m}\big(\sum_{j=1}^{n}A_{i,j}^2\big)^{1/2}$。$A\ge 0$ 表示矩阵 $A$ 的所有元素均非负。$A^{\top}$ 表示 $A$ 的转置矩阵。$\mathrm{Tr}(A)=\sum_{i=1}^{n}A_{i,i}$ 表示矩阵 $A\in\R{n\times n}$ 的迹。$|Z|$ 表示 $Z$ 的逐元素绝对值矩阵，其所有元素为 $|Z_{i,j}|$。
+
+\subsection{单视图/多视图聚类的基本背景}
+考虑到许多 IMC 方法源自基于 MF 的多视图聚类和多视图谱聚类，我们简要介绍一些相关知识。
+
+\textbf{基于 MF 的多视图聚类：}对于多视图数据 $T^{(v)}\in\R{m_v\times n}$，一个基本假设是不同视图具有相同的标签分布，这也被称为多视图的语义一致性。一种朴素的基于 MF 的方法获得共识表示 $P$ 如下\cite{ref33}：
+\begin{equation}\label{eq:c1}
+\fitmath{\min_{\{U^{(v)},\bP^{(v)}\}_{v=1}^{l},P}\ \sum_{v=1}^{l}\Big\|T^{(v)}-U^{(v)}\bP^{(v)}\Big\|_F^2+\beta_v\Big\|\bP^{(v)}-P\Big\|_F^2+\phi}
+\tag{1}
+\end{equation}
+\begin{equation}\label{eq:c1b}
+\fitmath{\mathrm{s.t.}\quad \{U^{(v)},\bP^{(v)},P\}\in\varphi}
+\end{equation}
+其中 $\varphi$ 和 $\phi(U^{(v)},\bP^{(v)},P)$ 分别为边界约束和正则化约束。
+
+\textbf{多视图谱聚类：}与基于 MF 的方法类似，多视图谱聚类也旨在获得多视图数据的共识表示。它们的区别在于，多视图谱聚类试图通过联合挖掘所有图的信息来实现这一目标，一个朴素的框架可表述如下\cite{ref34}：
+\begin{equation}\label{eq:c2}
+\fitmath{\min_{\{\bP^{(v)}\}_{v=1}^{l},P}\ \sum_{v=1}^{l}\mathrm{Tr}\Big(\bP^{(v)}L_{Z^{(v)}}\bP^{(v)\top}\Big)+\beta_v\phi\Big(\bP^{(v)},P\Big)}
+\tag{2}
+\end{equation}
+\begin{equation}\label{eq:c2b}
+\fitmath{\mathrm{s.t.}\quad \{\bP^{(v)},P\}\in\varphi}
+\end{equation}
+其中 $\varphi$ 通常定义为正交约束。正则化约束 $\phi(\bP^{(v)},P)$ 可以选择共正则化项 $\mathrm{Tr}(\bP^{(v)\top}P P^{\top}\bP^{(v)})$，它通过最小化各表示之间的分歧，将所有个体表示推向共识表示 $P$。
+
+\subsection{不完整多视图数据的分类}
+本文将不完整多视图数据分为如 图~\ref{fig:f3}--\ref{fig:f5} 所示的三种情形，其中 图~\ref{fig:f3} 和 图~\ref{fig:f4} 分别展示了具有两个视图和超过两个视图的特殊不完整多视图数据。对于这两类不完整数据，仅包含一个视图的样本和包含所有视图的样本分别被视为单视图样本和配对样本。图~\ref{fig:f5} 展示了具有任意缺失视图的不完整多视图数据。
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\linewidth]{fig3.png}
+\caption{具有两个视图的数据的不完整情形。}
+\label{fig:f3}
+\end{figure}
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\linewidth]{fig4.png}
+\caption{超过两个视图的不完整数据的特殊情形，其仅包含配对样本和单视图样本。}
+\label{fig:f4}
+\end{figure}
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\linewidth]{fig5.png}
+\caption{具有任意缺失样本的不完整多视图数据。}
+\label{fig:f5}
+\end{figure}
+
+
+\section{基于矩阵分解的 IMC}
+\label{sec:mf}
+
+从传统的基于 MF 的多视图聚类框架 (1) 可以看出，当某些视图缺失时，不可能通过这样的模型直接获得共识表示。对于不完整多视图数据，关键问题是如何设计一个 IMC 模型，使其能够从不完整多视图数据中获得公共的簇指示矩阵或共识表示。
+
+在过去的几年里，基于 MF 理论设计此类 IMC 模型通常考虑两种方法：一种方法旨在挖掘部分对齐视图之间的一致信息，另一种方法侧重于通过恢复缺失视图来挖掘完全对齐的信息。在本文中，我们从应用场景的角度将现有基于 MF 的 IMC 方法分为两类，即针对 图~\ref{fig:f3}--\ref{fig:f4} 所示特殊部分多视图数据的基于 MF 的方法，以及针对 图~\ref{fig:f5} 所示任意不完整数据的基于加权 MF 的方法。
+
+\subsection{针对特殊部分多视图数据的基于 MF 的方法}
+最早的一些研究，如部分多视图聚类（partial multi-view clustering, PMVC）\cite{ref19}、不完整多模态分组（incomplete multimodal grouping, IMG）\cite{ref20} 和部分多视图子空间聚类（partial multiview subspace clustering, PMSC）\cite{ref35}，都以 图~\ref{fig:f3} 所示的不完整多视图数据为例来设计其模型。在这些方法中，PMVC 是一项开创性工作，它试图为配对样本 $\{X_c^{(v)}\}_{v=1}^{2}$ 和单视图样本 $\hX^{(1)}$、$\hX^{(2)}$ 分别获得潜在公共表示 $P_c$、$P_s^{(1)}$ 和 $P_s^{(2)}$。然而，它忽略了数据的几何结构，而几何结构对无监督表示学习至关重要。IMG\cite{ref20} 和 PMSC\cite{ref35} 是 PMVC 的两个扩展，它们进一步引入图嵌入技术来捕获几何结构。特别地，上述三种方法可以统一为以下广义模型，称为 PMVC 框架（PMVCF）：
+\begin{equation}\label{eq:c3}
+\fitmath{\min_{P_c,\{U^{(v)},P_s^{(v)}\}_{v=1}^{l},\Zs}\ \sum_{v=1}^{l}\Big\|\big[X_c^{(v)},\hX^{(v)}\big]-U^{(v)}\big[P_c,P_s^{(v)}\big]\Big\|_F^2}
+\end{equation}
+\begin{equation}\label{eq:c3b}
+\fitmath{+\ \psi(P,\Zs)+\phi\big(U^{(v)},P_s^{(v)},P_c\big)}
+\end{equation}
+\begin{equation}\label{eq:c3c}
+\fitmath{\mathrm{s.t.}\quad \big\{P_c,\{U^{(v)},P_s^{(v)}\}_{v=1}^{l},\Zs\big\}\in\varphi}
+\tag{3}
+\end{equation}
+其中 $X_c^{(v)}\in\R{m_v\times n_c}$ 表示第 $v$ 个视图中配对样本的实例集合；$\hX^{(v)}\in\R{m_v\times n_{vs}}$ 表示仅存在于第 $v$ 个视图中的样本实例集合，$n_{vs}$ 表示相应的实例数量。$P=[P_c,P_s^{(1)},\ldots,P_s^{(l)}]\in\R{c\times n}$ 表示所有样本的共识表示，$P_s^{(v)}$ 表示 $\hX^{(v)}$ 的新表示。$U^{(v)}\in\R{m_v\times c}$ 是第 $v$ 个视图的基矩阵，$\Zs$ 表示数据的嵌入图。$\psi(P,\Zs)$ 和 $\phi(U^{(v)},P_s^{(v)},P_c)$ 是相应变量的约束，$\varphi$ 表示变量的边界约束。
+
+PMVCF、PMVC、IMG 和 PMSC 之间的联系如 图~\ref{fig:f6} 所示，主要包括以下几点。
+\begin{enumerate}
+  \item PMVC、IMG 和 PMSC 都基于部分多视图 MF 模型，即 $\min\sum_{v=1}^{l}\|[X_c^{(v)},\hX^{(v)}]-U^{(v)}[P_c,P_s^{(v)}]\|_F^2$。它们解决不完整学习问题的动机相同，即利用配对样本的部分对齐信息作为约束，以获得所有视图共享的共识表示。它们的主要区别在于约束 $\psi(P,\Zs)$、$\phi(U^{(v)},P_s^{(v)},P_c)$ 和边界约束 $\varphi$ 的定义。
+  \item 与 PMVC 相比，IMG 和 PMSC 通过引入不同的约束 $\psi(P,\Zs)$ 进一步挖掘不同类型的结构信息。一般而言，由于引入了流形约束，IMG 和 PMSC 有潜力获得比 PMVC 更好的性能，但它们的计算复杂度远高于 PMVC。
+\end{enumerate}
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\linewidth]{fig6.png}
+\caption{PMVCF、PMVC、IMG 和 PMSC 之间的联系。}
+\label{fig:f6}
+\end{figure}
+
+Wen 等人\cite{ref23}提出了一种图正则化的基于 MF 的方法，称为 IMC\_GRMF，它将图正则化与 MF 整合为一项：
+\begin{equation}\label{eq:c4}
+\fitmath{\min_{\Upsilon}\ \sum_{v=1}^{l}\sum_{j=1}^{n_c+n_v}\sum_{i=1}^{n_c+n_v}\Big\|x_i^{(v)}-U^{(v)}P_{:,j}^{(v)}\Big\|_2^2 Z_{i,j}^{(v)}}
+\end{equation}
+\begin{equation}\label{eq:c4b}
+\fitmath{+\ \sum_{v=1}^{l}\Big(\lambda_1\big\|P^{(v)}H^{(v)}-P_c\big\|_F^2+\lambda_2\big\|P^{(v)}\big\|_1\Big)}
+\end{equation}
+\begin{equation}\label{eq:c4c}
+\fitmath{\mathrm{s.t.}\quad U^{(v)\top}U^{(v)}=I}
+\tag{4}
+\end{equation}
+其中 $\Upsilon=\{P_c,\{P^{(v)},U^{(v)}\}_{v=1}^{l}\}$。$Z^{(v)}\in\R{n_v\times n_v}$ 表示由第 $v$ 个视图的可用实例预构建的 $k$ 近邻图。$H^{(v)}\in\R{n_v\times n_c}$ 是根据视图配对信息预构建的二值矩阵，当 $n_c$ 个样本为配对样本时，$H_{i,i}^{(v)}=1\ (i=1,\ldots,n_c)$；否则 $H_{i,j}^{(v)}=0$。
+
+与 PMVC、IMG 和 PMSC 相比，IMC\_GRMF 提供了一个更通用的模型来处理 图~\ref{fig:f4} 所示的超过两个视图的数据。除此之外，IMC\_GRMF 采用间接方式从所有视图的潜在表示中获得共识表示，这为表示学习提供了更大的自由度。然而，IMC\_GRMF 不灵活，因为基矩阵的正交约束要求特征维度 $c\le\min(m_1,\ldots,m_l)$。
+
+\subsection{针对具有任意缺失视图数据的基于 MF 的方法}
+为了处理 图~\ref{fig:f5} 所示的具有任意缺失视图的不完整数据，许多基于加权 MF 的 IMC 方法被提出，它们通过对 MF 项施加由所有视图的视图缺失信息预构建的权重矩阵，来降低缺失视图的负面影响。代表性工作包括多重不完整视图聚类（multiple incomplete views clustering, MIC）\cite{ref6}、在线多视图聚类（online multiview clustering, OMVC）\cite{ref36}、双重对齐 IMC（doubly aligned IMC, DAIMC）\cite{ref37} 和 one-pass IMC（OPIMC）\cite{ref39}。除此之外，Rai 等人提出的图正则化 PMVC（GPMVC）\cite{ref38} 也可视为基于加权 MF 的 IMC 方法的一种变体。
+
+在本文中，从获得共识表示的策略角度出发，我们可以将现有的基于加权 MF 的 IMC 方法统一为以下两个框架，称为 WMF\_IMCF1 和 WMF\_IMCF2：
+\begin{equation}\label{eq:c5}
+\fitmath{\mathrm{WMF\_IMCF1:}\ \min_{\Upsilon}\ \sum_{v=1}^{l}\Big\|\big(Y^{(v)}-U^{(v)}\bP^{(v)}\big)W^{(v)}\Big\|_F^2+\gamma_v\Big\|\big(Q^{(v)}\bP^{(v)}-P\big)W^{(v)}\Big\|_F^2}
+\end{equation}
+\begin{equation}\label{eq:c5b}
+\fitmath{+\ \phi\big(U^{(v)},\bP^{(v)},P\big)}
+\end{equation}
+\begin{equation}\label{eq:c5c}
+\fitmath{\mathrm{s.t.}\quad \big\{P,\{U^{(v)},\bP^{(v)}\}_{v=1}^{l}\big\}\in\varphi}
+\tag{5}
+\end{equation}
+\begin{equation}\label{eq:c6}
+\fitmath{\mathrm{WMF\_IMCF2:}\ \min_{P,\{U^{(v)}\}_{v=1}^{l}}\ \sum_{v=1}^{l}\Big\|\big(Y^{(v)}-U^{(v)}P\big)W^{(v)}\Big\|_F^2+\phi\big(U^{(v)},P\big)}
+\end{equation}
+\begin{equation}\label{eq:c6b}
+\fitmath{\mathrm{s.t.}\quad \big\{P,\{U^{(v)}\}_{v=1}^{l}\big\}\in\varphi}
+\tag{6}
+\end{equation}
+其中 $\Upsilon=\{P,\{U^{(v)},\bP^{(v)}\}_{v=1}^{l}\}$。$U^{(v)}$ 和 $\bP^{(v)}\in\R{c\times n}$ 分别是第 $v$ 个视图所有实例（即包括可用实例和缺失实例）的基矩阵和潜在表示。$Q^{(v)}\in\R{c\times c}$ 是对角权重矩阵，在 MIC 和 OMVC 中定义为 $I$，在 GPMVC 中定义为 $Q_{i,i}^{(v)}=\sum_{j=1}^{m_v}U_{j,i}^{(v)}$。$W^{(v)}$ 是用于降低缺失视图负面影响的对角权重矩阵。在上述两个框架中，$\varphi$ 表示边界约束，例如 MIC 和 OMVC 中的非负约束。$\phi(U^{(v)},\bP^{(v)},P)$ 和 $\phi(U^{(v)},P)$ 表示这些变量的正则化约束。
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\linewidth]{fig7.png}
+\caption{基于加权 MF 的 IMC 框架。}
+\label{fig:f7}
+\end{figure}
+
+\textbf{两个框架的分析：}MIC、OMVC 和 GPMVC 是 WMF\_IMCF1 最具代表性的工作。WMF\_IMCF2 最具代表性的方法是 DAIMC\cite{ref37} 和 OPIMC\cite{ref39}。从模型 (5) 和 (6) 可以看出，WMF\_IMCF1 从所有视图导出的潜在表示中获得共识表示，而 WMF\_IMCF2 直接将原始多视图数据分解为共识表示和若干基矩阵。直观上，与 WMF\_IMCF2 相比，WMF\_IMCF1 在学习共识表示时提供了更大的自由度。然而，WMF\_IMCF1 至少引入了一个额外的可调超参数 $\gamma_v$，这增加了最优参数选择的复杂度。
+
+\textbf{现有基于加权 MF 方法的联系：}从 图~\ref{fig:f7} 可以看出，这些基于加权 MF 的方法通常对基矩阵或共识表示施加不同的约束，以捕获不同的性质。在这些方法中，MIC、OMVC 和 OPIMC 分别对潜在表示或基矩阵施加基于 $l_{2,1}$、$l_1$ 和 $F$ 范数的约束。这些方法可以避免平凡解，但不利于提高判别性。与这些方法相比，DAIMC 和 GPMVC 试图通过施加近似正交约束或图约束从数据中挖掘更多信息，这有利于获得更好的性能。尽管如此，OMVC 和 OPIMC 在效率和内存开销方面有其优势，因为它们的目标函数可以以分块（chunk-by-chunk）方式优化。除上述联系外，这些方法之间还存在许多差异。
+\begin{enumerate}
+  \item \textbf{缺失实例的填充}（$Y^{(v)}\in\R{m_v\times n}$ 的定义）：某些方法（如 MIC 和 OMVC）使用平均实例来填充缺失实例；其他方法（如 DAIMC 和 OPIMC）则将缺失实例的所有元素设为 0。
+  \item \textbf{对角权重矩阵 $\{W^{(v)}\}_{v=1}^{l}$ 的定义}：一般而言，如果第 $i$ 个样本具有第 $v$ 个视图，则对角元素 $W_{i,i}^{(v)}$ 设为 1；但如果第 $i$ 个样本缺失第 $v$ 个视图，则 $W_{i,i}^{(v)}$ 在 MIC 中设为 $n_v/n$，在 DAIMC 中设为 0。需要注意的是，当缺失实例的 $W_{i,i}^{(v)}$ 设为 $n_v/n$ 时，填充的虚拟实例会影响共识表示的学习。
+\end{enumerate}
+
+将 PMVCF、WMF\_IMCF1、WMF\_IMCF2 的模型与传统基于 MF 的多视图聚类模型 (1) 进行比较，可以发现 PMVCF、WMF\_IMCF1 和 WMF\_IMCF2 通常专注于挖掘可用实例的部分对齐信息来解决不完整学习问题，其中 PMVCF 设计了部分 MF 模型，另外两个框架引入了加权约束。然而，这些方法存在以下问题：1）它们忽略了缺失视图的隐藏信息；2）这些方法都基于平方欧氏距离或 Frobenius 范数，可能不足以捕获不完整多视图数据的内在结构。为解决第一个问题，从缺失视图恢复的角度提出了两种改进方法。例如，Xu 等人\cite{ref40}基于所有视图均由共享子空间生成的假设，提出了一个非常简单的缺失视图恢复与公共表示联合学习模型。此外，Wen 等人\cite{ref26}提出了一种称为统一嵌入对齐框架（unified embedding alignment framework, UEAF）的缺失视图恢复方法。UEAF 可视为文献\cite{ref40}所提方法的改进版本，后者的学习模型恰好是 UEAF 的第一项。与文献\cite{ref40}的方法相比，UEAF 进一步考虑了数据和特征的几何结构，因此在缺失视图恢复和聚类方面具有更好的性能潜力。然而，UEAF 的一个缺点是计算复杂度相对较高。对于第二个问题，文献\cite{ref41}和\cite{ref42}提出的基于 kmeans 的共识 IMC 方法提供了一些新思路，其中不同的距离度量（如 KL 散度和余弦距离）被统一到其框架中。这两种方法可视为多视图 kmeans 的变体。此外，这两种方法与前述基于 MF 的框架的一个共同点是，它们采用与 WMF\_IMCF1 和 WMF\_IMCF2 类似的加权策略来降低缺失视图的负面影响。更具体地说，当选择平方欧氏距离来度量矩阵分解误差时，文献\cite{ref41}提出的学习模型可统一到 WMF\_IMCF1 中。
+
+
+\section{基于核学习的 IMC}
+\label{sec:kernel}
+
+与基于 MF 的方法不同，基于核学习的方法旨在通过隐式高维映射解决不完整学习问题。一方面，它们可以处理非线性可分的数据；另一方面，它们可以对核矩阵中的缺失值进行插补，这有利于从具有任意缺失视图的数据中获得全局一致的信息。
+
+\subsection{基于拉普拉斯矩阵补全和核典型相关的 IMC}
+基于核学习的方法通常涉及核矩阵补全，即从不完整核数据中恢复缺失的核相似性。一种代表性的核补全方法是基于拉普拉斯矩阵补全的核补全（kernel completion via Laplacian matrix completion, KCMC）\cite{ref53}，其核心思想是通过最小化图拉普拉斯矩阵的迹来补全核矩阵。对于成对视图 $\{X^{(v)},X^{(v+1)}\}_{v=1}^{l-1}$，其目标函数可表示为：
+\begin{equation}\label{eq:c7}
+\fitmath{\min_{K^{(2)}\ge 0}\ \mathrm{Tr}\big(L^{(1)}K^{(2)}\big)}
+\tag{7}
+\end{equation}
+\begin{equation}\label{eq:c7b}
+\fitmath{\mathrm{s.t.}\quad K^{(2)}_{i,j}=k\big(x_i^{(2)},x_j^{(2)}\big),\ \forall i,j=1,2,\ldots,n_2}
+\end{equation}
+其中 $L^{(1)}$ 表示第一个无缺失实例视图的核矩阵 $K^{(1)}\in\R{n\times n}$ 的拉普拉斯矩阵，$k(x_i^{(2)},x_j^{(2)})$ 是由核函数 $k(\ast,\ast)$ 计算得到的值。随后，Trivedi 等人在完整核 $K^{(1)}$ 和恢复的完整核 $K^{(2)}$ 上执行 KCCA，得到两个视图的潜在表示，然后进行 kmeans 聚类。本文将 Trivedi 等人提出的方法称为具有一个完整核的多视图不完整核聚类（MIKC with one complete kernel, MIKC\_OCK）。为了解决 MIKC\_OCK 要求存在完整视图的问题，文献\cite{ref44}提出了集体核学习（collective kernel learning, CoKL），它通过在多个视图之间优化与式 (7) 类似的问题，以交互方式恢复不完整的核矩阵。CoKL 的一个局限性是它仅适用于具有两个视图的不完整数据。
+
+综上，基于拉普拉斯正则化和 KCCA 的 IMC 方法不适用于实际应用，因为这些方法只能处理一种不完整情形。此外，其两步式方法（即分别进行核矩阵补全和潜在表示学习）无法保证获得全局最优的核矩阵和潜在表示。
+
+\subsection{基于多核 kmeans 的 IMC}
+与基于拉普拉斯正则化和 KCCA 的方法相比，基于多核 kmeans 的 IMC 方法试图在一个联合框架中同时恢复核矩阵并学习共识表示或簇指示矩阵。文献\cite{ref45}提出的一个基本而直观的多不完整核 kmeans 聚类模型如下：
+\begin{equation}\label{eq:c8}
+\fitmath{\min_{\{\alpha^{(v)},K^{(v)}\}_{v=1}^{l},P}\ \mathrm{Tr}\Big(\sum_{v=1}^{l}\big(\alpha^{(v)}\big)^2K^{(v)}\big(I-PP^{\top}\big)\Big)}
+\end{equation}
+\begin{equation}\label{eq:c8b}
+\fitmath{\mathrm{s.t.}\quad P^{\top}P=I,\ \sum_{v=1}^{l}\alpha^{(v)}=1,\ \alpha^{(v)}\ge 0,\ K^{(v)}_{(s_v,s_v)}=K^{(v)}_{SV},\ K^{(v)}\ge 0}
+\tag{8}
+\end{equation}
+其中 $P\in\R{n\times c}$ 表示共识表示。$s_v$ 表示第 $v$ 个视图中可观测实例的样本索引，$K^{(v)}_{SV}$ 是由这些可用实例预构建的子核矩阵。$K^{(v)}\in\R{n\times n}$ 是待恢复的第 $v$ 个视图的核矩阵，$K^{(v)}_{(s_v,s_v)}$ 表示与可观测实例对应的元素。为方便起见，本文将文献\cite{ref45}提出的方法称为不完整多核 kmeans 聚类（incomplete multiple kernel k-means, IMKKC）。
+
+从式 (8) 可以看出，IMKKC 的主要思想是使融合核 $\sum_{v=1}^{l}(\alpha^{(v)})^2K^{(v)}$ 与理想核 $PP^{\top}$ 对齐。与 IMKKC 不同，文献\cite{ref46}提出的另一种类似的基本模型，称为基于共识核 kmeans 的 IMC（consensus kernel kmeans-based IMC, CKK-IMC），它通过引入基于相异度的正则化项，从潜在表示 $\{P^{(v)}\in\R{n\times c}\}_{v=1}^{l}$ 中获得共识 $P$。IMKKC 和 CKK-IMC 的主要问题是这两种方法忽略了数据的局部结构，且没有充分考虑视图的互补信息。除此之外，IMKKC 的计算复杂度较高，为 $O(n^3)$。基于 IMKKC，许多改进方法被提出，如局部化 IMKKC（LIMKKC）\cite{ref32}和具有互核补全的不完整多核 kmeans（MKKM-IK-MKC）\cite{ref28}。特别地，LIMKKC 主要向 IMKKC 引入一些邻域指示矩阵以保持数据的局部信息。为了更好地恢复核矩阵中缺失的行和列，MKKM-IK-MKC 向模型 (8) 引入了一种基于稀疏重建的约束，以从核中捕获更多互补信息。
+
+一般而言，上述基于核补全的方法需要为第 $v$ 个视图恢复 $(1/2)(n-n_v)(n+n_v+1)$ 个元素（其中 $n_v$ 为可观测实例数）。然而，恢复如此大量的元素可能使模型陷入局部极小值，从而影响聚类性能\cite{ref29}。Liu 等人\cite{ref29}提出了另一种基于多核的方法，称为高效有效的 IMC（efficient and effective IMC, EE-IMVC），以解决 IMC 问题。与上述基于多核 kmeans 的方法不同，EE-IMVC 不关注核矩阵的恢复，而是试图联合计算与各视图缺失实例对应的潜在表示并获得共识表示 $P\in\R{n\times c}$：
+\begin{equation}\label{eq:c9}
+\fitmath{\max_{\Upsilon}\ \mathrm{Tr}\Big(P^{\top}\sum_{v=1}^{l}\alpha^{(v)}\big[\bP_o^{(v)};\bP_u^{(v)}\big]Q^{(v)}\Big)}
+\end{equation}
+\begin{equation}\label{eq:c9b}
+\fitmath{\mathrm{s.t.}\quad P^{\top}P=I,\ Q^{(v)\top}Q^{(v)}=I,\ \bP_u^{(v)\top}\bP_u^{(v)}=I,\ \sum_{v=1}^{l}\big(\alpha^{(v)}\big)^2=1}
+\tag{9}
+\end{equation}
+其中 $\Upsilon=\{P,\{Q^{(v)},\bP_u^{(v)},\alpha^{(v)}\}_{v=1}^{l}\}$。置换矩阵 $Q^{(v)}\in\R{c\times c}$ 用于匹配 $\bP^{(v)}=[\bP_o^{(v)};\bP_u^{(v)}]$ 与 $P$。$\bP_o^{(v)}$ 和 $\bP_u^{(v)}$ 分别表示第 $v$ 个视图的可用实例和缺失实例的潜在表示。与其他基于多核 kmeans 的方法相比，EE-IMVC 大大降低了计算复杂度和内存开销。然而，它无法拉近最近的样本对、推远其他样本对。
+
+\textbf{基于核学习方法的分析：}基于核学习的不完整多视图方法的主要优点是能够处理非线性可分的数据，并通过核补全技术从不完整核数据中恢复缺失信息。然而，这类方法通常需要计算并存储 $n\times n$ 的核矩阵，其计算复杂度和内存开销均为 $O(n^2)$，这限制了它们在大规模数据上的应用。此外，核矩阵补全的质量高度依赖于核参数的选择，而这在无监督场景中很难确定。
+
+
+\section{基于图学习的 IMC}
+\label{sec:graph}
+
+与传统的多视图谱聚类类似，基于图学习的 IMC 的目标是从数据构建出的多个不完整图中获得共识图或共识表示，其中几乎所有现有方法都基于预构建的不完整图，并将缺失的相似性元素设为 0 或平均值。特别地，如 图~\ref{fig:f8} 所示，我们可以将现有方法分为三类。
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.9\linewidth]{fig8.png}
+\caption{三类基于图学习的 IMC 方法，其中 (a) 和 (c) 侧重于获得共识表示，(b) 试图从不完整数据中获得共识图\cite{ref25}。}
+\label{fig:f8}
+\end{figure*}
+
+作为 图~\ref{fig:f8}(a) 的代表性方法，基于谱聚类的 IMC（spectral clustering-based IMC, SCIMC）采用一种非常简单的协同训练（co-training）方法来恢复缺失实例的潜在表示并获得共识表示\cite{ref47}。给定每个视图大小为 $n\times n$ 的相似性矩阵 $\{Z^{(v)}\}_{v=1}^{l}$，其中缺失项用与可观测实例对应的列向量的平均值填充，SCIMC 通过依次优化以下四个问题来求取共识表示 $P\in\R{n\times c}$：
+\begin{equation}\label{eq:c10}
+\fitrow{
+&\max_{\bP^{(v)\top}\bP^{(v)}=I}\ \mathrm{Tr}\big(\bP^{(v)\top}L^{(v)}\bP^{(v)}\big);\quad
+\max_{P^{\top}P=I}\ \sum_{v=1}^{l}\lambda_v\mathrm{Tr}\big(P^{\top}P\bP^{(v)}\bP^{(v)\top}\big);\\[1mm]
+&\max_{\bP_m^{(v)}}\ \mathrm{Tr}\Big(\big[\bP_a^{(v)}\ \bP_m^{(v)}\big]\big[\bP_a^{(v)}\ \bP_m^{(v)}\big]^{\top}\big[P_a\ P_m\big]\big[P_a\ P_m\big]^{\top}\Big);\quad
+\max_{P^{\top}P=I}\ \sum_{v=1}^{l}\lambda_v\mathrm{Tr}\big(P^{\top}P\bP^{(v)}\bP^{(v)\top}\big).
+}
+\tag{10}
+\end{equation}
+其中 $L^{(v)}=(D^{(v)})^{-1/2}Z^{(v)}(D^{(v)})^{-1/2}$ 是对称归一化矩阵，对角矩阵 $D^{(v)}_{i,i}=\sum_{j=1}^{n}Z^{(v)}_{i,j}$。第三步中，$P$ 和 $\bP^{(v)}$ 被重排为 $[P_a\ P_m]$ 和 $[\bP_a^{(v)}\ \bP_m^{(v)}]$，其中 $\bP_a^{(v)}$ 和 $\bP_m^{(v)}$ 分别表示第 $v$ 个视图的可用实例和缺失实例的潜在表示。
+
+从式 (10) 和传统多视图谱聚类模型 (2) 可以看出，SCIMC 将传统模型 (2) 拆分为若干独立步骤，并通过借用其他视图的信息，交替恢复缺失视图对应的潜在表示。然后，它通过最小化不同视图之间的分歧来组合所有视图的潜在表示，以获得共识表示。在式 (10) 中，前两步可视为初始化步骤。尽管 SCIMC 可以处理 IMC 问题，但它存在三个问题：1）独立优化四个问题无法获得最优的共识表示；2）将缺失项设为列平均值来初始化相似性图是不合理的；3）SCIMC 对预构建的相似性图 $\{Z^{(v)}\}_{v=1}^{l}$ 敏感。
+
+Wang 等人\cite{ref48}基于谱扰动理论提出了面向扰动的 IMC（perturbation-oriented IMC, PIC）方法，它是 图~\ref{fig:f8}(b) 的代表性工作。对于任意不完整数据，PIC 主要通过以下三个步骤获得用于谱聚类的共识图。
+\begin{enumerate}
+  \item \textbf{最近邻图构建与补全}：PIC 提供一种图学习方法，直接获得若干最近邻图 $\{Z^{(v)}\in\R{n\times n}\}_{v=1}^{l}$，其中 $Z^{(v)}$ 中与缺失实例相关的某些行被设为其他可用视图对应行的平均值。
+  \item \textbf{融合权重计算}：PIC 建立一个面向扰动的模型来学习用于图融合的若干系数。
+  \item \textbf{共识图学习}：PIC 用学到的系数融合这些多个图，获得共识图。PIC 可以处理各种不完整多视图数据。然而，由于图构建、权重计算和共识图学习彼此独立，PIC 也对预构建图的质量敏感。
+\end{enumerate}
+
+最近，Zhou 等人\cite{ref27}提出了一种用于 IMC 的共识图学习方法（consensus graph learning approach for IMC, CGL\_IMC）。与 PIC 不同，CGL\_IMC 提供一种加权图学习方法来构建所有不完整视图的相似性图 $\{Z^{(v)}\in\R{n\times n}\}_{v=1}^{l}$。然后，它通过以下拉普拉斯正则化图学习框架从这些图中获得共识图：
+\begin{equation}\label{eq:c11}
+\fitmath{\min_{\Zs,\alpha^{(v)}}\ \sum_{v=1}^{l}\alpha^{(v)}\big\|\Zs-Z^{(v)}\big\|_F^2+2\beta\mathrm{Tr}\big(F^{\top}L_{\Zs}F\big)}
+\end{equation}
+\begin{equation}\label{eq:c11b}
+\fitmath{\mathrm{s.t.}\quad \alpha^{(v)}\ge 0,\ \sum_{v=1}^{l}\alpha^{(v)}=1,\ F^{\top}F=I,\ \Zs\ge 0,\ {\Zs}^{\top}\mathbf{1}=\mathbf{1}}
+\tag{11}
+\end{equation}
+其中 $\Zs\in\R{n\times n}$ 表示共识图。通过引入秩约束的变体 $\mathrm{Tr}(F^{\top}L_{\Zs}F)$，CGL\_IMC 有潜力为具有 $c$ 个簇的数据学习恰好具有 $c$ 个块的最优共识图。然而，与 PIC 类似，CGL\_IMC 也对预构建图的质量敏感。
+
+Wen 等人\cite{ref25}提出了一种基于谱聚类的方法，称为具有自适应图学习的不完整多视图谱聚类（incomplete multiview spectral clustering with adaptive graph learning, IMSC\_AGL）。如 图~\ref{fig:f8}(c) 所示，IMSC\_AGL 试图直接从由不完整数据自适应学习到的多个图中获得共识表示。特别地，与 SCIMC 和 PIC 不同，IMSC\_AGL 将自适应图构建和基于谱的共识表示学习整合到一个联合优化框架中，这可以自然地解决 PIC 和 SCIMC 的问题。IMSC\_AGL 的学习模型如下：
+\begin{equation}\label{eq:c12}
+\fitmath{\min_{Z^{(v)},E^{(v)},P}\ \sum_{v=1}^{l}\Big(\big\|Z^{(v)}\big\|_*+\frac{\lambda_2}{2}\big\|E^{(v)}\big\|_1\Big)+\lambda_1\sum_{v=1}^{l}\mathrm{Tr}\big(PG^{(v)}L_{Z^{(v)}}G^{(v)\top}P^{\top}\big)}
+\end{equation}
+\begin{equation}\label{eq:c12b}
+\fitmath{\mathrm{s.t.}\quad X^{(v)}=X^{(v)}Z^{(v)}+E^{(v)},\ Z^{(v)}\mathbf{1}=\mathbf{1},\ 0\le Z^{(v)}\le 1,\ Z^{(v)}_{i,i}=0,\ P^{\top}P=I}
+\tag{12}
+\end{equation}
+其中 $P\in\R{c\times n}$ 是共识表示。$L_{Z^{(v)}}$ 是图 $Z^{(v)}$ 的拉普拉斯矩阵。$G^{(v)}$ 定义于补充文件的表 V 中。从学习模型 (12) 的第二项可以看出，IMSC\_AGL 不像 SCIMC 和 PIC 那样引入任何不确定信息来指导共识表示学习，这确保 IMSC\_AGL 获得更合理的共识表示。然而，IMSC\_AGL 存在计算复杂度高的问题，不适用于大规模数据集。
+
+上述所有基于图学习的方法通常将模型优化和聚类分为两个独立步骤，需要将 kmeans 作为后处理来将数据划分到各自的组中。Zhuge 等人\cite{ref49}提出了一个统一的框架，称为同时表示学习与聚类（simultaneous representation learning and clustering, SRLC），它将基于图的表示学习和标签预测整合到一个联合框架中。与以往工作相比，SRLC 有潜力获得全局最优的聚类标签。然而，其性能也对从数据预构建的图的质量敏感。
+
+一般而言，与基于 MF 的方法相比，基于图学习的方法能更好地挖掘数据的几何信息。然而，由于基于图学习的方法需要执行一些相对耗时的操作，如特征值计算、奇异值分解和矩阵求逆操作，这些方法可能不适用于大规模数据集。因此，有必要为 IMC 开发一些高效的图学习算法。此外，鉴于数据中存在大量信息（如全局信息和局部信息），在 IMC 模型中充分考虑这些有价值的信息是更好的选择。
+
+\section{基于深度学习的 IMC}
+\label{sec:deep}
+
+如上一节所述，表示学习在大多数现有 IMC 方法中起着重要作用。学习更具判别性的共识表示对于获得更好的性能至关重要。近年来，深度学习由于其在学习高层特征表示方面的良好性能，已被成功应用于计算机视觉和模式分类的许多领域。为此，研究者试图将深度学习与传统 IMC 方法相结合以提升性能，其中最具代表性的工作是深度语义映射 IMC（IMC via deep semantic mapping, IMC\_DSM）\cite{ref50}、一致 GAN 的 PMVC（PMVC via consistent GANs, PMVC\_CGAN）\cite{ref51}和对抗性 IMC（adversarial IMC, AIMC）\cite{ref52}。
+
+IMC\_DSM 将基于深度神经网络（DNN）的特征提取、PMVC 和局部图正则化整合到一个框架中，如 图~\ref{fig:f9} 所示。IMC\_DSM 的目标函数表示如下：
+\begin{equation}\label{eq:c13}
+\fitmath{\min_{P_c,\{U^{(v)},P_s^{(v)}\}_{v=1}^{l}}\ \sum_{v=1}^{l}\Big\|\big[A_c^{(v)},A_s^{(v)}\big]-U^{(v)}\big[P_c,P_s^{(v)}\big]\Big\|_F^2+\lambda_v\mathrm{Tr}\big(P^{(v)}L_{Z^{(v)}}P^{(v)\top}\big)}
+\end{equation}
+\begin{equation}\label{eq:c13b}
+\fitmath{\mathrm{s.t.}\quad U^{(v)}\ge 0,\ P^{(v)}=\big[P_c,P_s^{(v)}\big]\ge 0}
+\tag{13}
+\end{equation}
+其中 $A^{(v)}=[A_c^{(v)},A_s^{(v)}]=f(\vartheta^{(v)}X^{(v)}+b^{(v)})$ 表示由第 $v$ 个视图的 DNN 产生的特征表示。$L_{Z^{(v)}}$ 是由第 $v$ 个视图的可用实例预构建的最近邻图的拉普拉斯矩阵。$\vartheta^{(v)}$ 和 $b^{(v)}$ 分别是网络权重和偏置。容易看出：1）目标函数 (13) 是我们统一框架 (5) 的一个特例；2）IMC\_DSM 与前一节引入的传统 PMVCF 一样，通过挖掘可用视图之间的部分对齐信息来解决不完整学习问题。在 IMC\_DSM 中，DNN 可以从数据中提取高层特征，而局部图正则化项有利于获得更合理的结构化表示。
+
+PMVC\_CGAN 提供了另一种基于自编码器（AE）和 GAN 的双视图不完整数据聚类方法，主要包含三个部分：1）利用 AE 生成所有视图的潜在表示；2）引入 GAN 生成缺失视图；3）引入基于 KL 散度的损失函数以确保学到的潜在表示适合聚类任务。与包括 IMC\_DSM 在内的现有工作相比，PMVC\_CGAN 有许多有趣之处。例如，现有方法需要对所得表示执行 kmeans 才能获得聚类结果，而 PMVC\_CGAN 可以根据 KL 散度直接产生最终聚类结果；此外，几乎所有现有工作都忽略缺失视图的信息，而 PMVC\_CGAN 可以通过 GAN 充分利用这些信息进行模型训练；最重要的是，PMVC\_CGAN 侧重于聚类本身，而其他工作侧重于学习共识表示或图。为了解决 PMVC\_CGAN 无法处理超过两个视图的不完整数据的问题，Xu 等人提出了 AIMC。AIMC 可视为 PMVC\_CGAN 在超过两个视图情形下的扩展，因为它采用了与 PMVC\_CGAN 相似的框架，但 AIMC 要求某些样本必须具有完整视图。
+
+由上述介绍可以看出：1）利用 DNN 有利于学习更具判别性的表示，从而提高聚类性能；2）由于采用基于批次的训练方式，基于深度学习的方法可以应用于大规模数据集；3）现有基于深度学习的方法最大的缺点是它们不能适用于所有类型的不完整情形。我们在补充材料的表 VI 中总结了上述第 III--VI 节中提到的一些代表性 IMC 方法的主要优缺点。从这些方法的介绍中我们可以得到两点：1）将由视图缺失信息构建的加权矩阵施加到传统多视图聚类方法上，是解决不完整学习问题的一种有效而灵活的方法；2）设计鲁棒模型来恢复缺失视图或核/图中的缺失元素，是解决 IMC 问题的一个有价值的研究方向。在第二种方法中，一个具有挑战性的问题是如何从理论上保证缺失视图或缺失元素恢复的合理性。
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\linewidth]{fig9.png}
+\caption{IMC\_DSM 的框架。为简单起见，本文将目标函数 (13) 称为正则化 PMVC\cite{ref50}。}
+\label{fig:f9}
+\end{figure}
+
+
+\section{实验}
+\label{sec:exp}
+
+在本节中，我们主要进行若干实验，以比较和分析前几节介绍的一些代表性 IMC 方法。参与比较的方法包括最佳单视图（best single view, BSV）\cite{ref20}、Concat\cite{ref20}、多视图非负 MF（MultiNMF）\cite{ref33}、自动加权多图学习（auto-weighted multiple graph learning, AMGL）\cite{ref53}、自适应邻居多视图聚类（multiview clustering with adaptive neighbors, MLAN）\cite{ref54}、基于质心的共正则化多视图谱聚类（centroid-based co-regularized multiview spectral clustering, CCo-MVSC）\cite{ref34}、七种基于 MF 的方法（即 PMVC\cite{ref19}、IMG\cite{ref20}、IMC\_GRMF\cite{ref23}、MIC\cite{ref6}、OMVC\cite{ref36}、DAIMC\cite{ref37} 和 OPIMC\cite{ref39}）、两种基于核学习的方法（即 CoKL\cite{ref44} 和 MKKM-IK-MKC\cite{ref28}），以及两种基于图学习的方法（即 PIC\cite{ref48} 和 IMSC\_AGL\cite{ref25}）。
+
+MultiNMF 是一种流行的非负 MF 多视图聚类方法。CCo-MVSC、AMGL 和 MLAN 是基于图的多视图聚类方法，要求视图被完整观测。对于 CCo-MVSC，图中与缺失视图对应的元素被设为 0。对于 BSV、Concat、MultiNMF、AMGL 和 MLAN，缺失实例用对应视图的平均实例填充。BSV 分别在每个视图上执行 kmeans，然后报告最高的聚类结果。Concat 将样本的所有视图堆叠成一个长向量，然后对其执行 kmeans 以获得聚类结果。对于 CoKL 和 MKKM-IK-MKC，我们采用高斯核来构建核矩阵。
+
+\subsection{数据集}
+我们首先为研究者列出一些公开可用的多视图数据集及其 URL，并将公开数据集分为两类。
+\begin{enumerate}
+  \item \textbf{多特征}：在此类别中，从同一对象（如文档和图像）提取的若干种特征被视为不同视图。具有代表性的公开数据集包括手写数字图像、用于图像检索的 Corel 数据集、用于目标识别的 Caltech101 和 NUSWIDE 数据集、用于动物分类的 AWA 数据集，以及一些文档数据集，如 Cora、CiteSeer、WebKB、Newsgroup 数据集和 BBCSport 数据集。
+  \item \textbf{多模态}：此类别中的数据来自不同领域或由不同传感器采集。具有代表性的数据集包括用于消费视频/音频分析的 CCV 数据集、BUAA 可见光-近红外人脸数据集（BUAA）、用于基因表达分析的 BDGP、用于大规模多语言文本分析的 Reuters 数据集以及 3Sources 数据集。其中，BBCSport 和 3Sources 数据集天然是不完整的。
+\end{enumerate}
+
+在实验中，我们选取以下五个有代表性的公开数据集来比较不同的 IMC 方法。
+\begin{enumerate}
+  \item \textbf{BUAA}\cite{ref55}：BUAA 数据集中的人脸图像由可见光和近红外相机采集，自然可视为同一个人的两种视图。实验中，我们选取文献\cite{ref20}使用的前 10 类的 90 张可见光和近红外图像组成的子集来评估上述代表性 IMC 方法。
+  \item \textbf{BDGP}\cite{ref56,ref57}：BDGP 专为基因表达研究设计。实验中，我们选取 Cai 等人\cite{ref56}收集的多视图 BDGP 数据集，其中每个样本由纹理特征和分别从侧面、背面和腹面图像提取的三种词袋特征表示。
+  \item \textbf{Caltech101}\cite{ref58}：Caltech101 是一个流行的目标数据集，包含来自 102 个类别（包括一个背景类和 101 个目标类，如飞机、蚂蚁、鲈鱼和海狸）的 9144 张图像。实验中，我们选取 Li 等人提取的四种特征集，即 Cenhist、Hog、Gist 和 LBP，作为四个视图\cite{ref59}。
+  \item \textbf{BBCSport}\cite{ref60}：BBCSport 是从 BBC Sport 网站收集的文本数据集，对应五类体育新闻文章（即田径、板球、足球、橄榄球和网球）\cite{ref60}。我们选取一个包含 116 个样本、由四个视图表示的子集进行评估\cite{ref38}。
+  \item \textbf{NUSWIDE}\cite{ref61}：NUSWIDE 是由新加坡国立大学研究人员收集的真实世界 Web 图像数据集。实验中，我们采用一个包含 30000 张图像、31 个类别的多视图子集，其中每张图像由五种低层特征表示，即颜色直方图、颜色相关图、边缘方向直方图、小波纹理和分块颜色矩。
+\end{enumerate}
+
+\subsection{实验设置}
+\textbf{评估指标：}选取四种著名指标来评估上述方法，即聚类准确率（clustering accuracy, ACC）、归一化互信息（normalized mutual information, NMI）、纯度（purity）和调整兰德指数（adjusted rand index, ARI）\cite{ref28,ref62,ref63,ref64}。
+
+\textbf{不完整多视图数据构造：}对于 BUAA 数据集，我们随机选取 $p\%$ 的样本作为具有两个视图的配对样本，其中 $p$ 取 $\{10,30,50\}$。对于剩余的 $(1-p\%)$ 样本，对其中一半移除近红外视图，另一半移除可见光视图。对于其他四个数据集，在所有样本至少具有一个视图的条件下，我们随机从每个视图中删除 $p\%$ 的实例来构造不完整数据。具体而言，对于每个缺失率或配对率 $p\%$，我们在若干组随机构造的不完整数据上运行所有比较方法，然后报告聚类结果的均值和标准差。
+
+\subsection{实验结果与分析}
+不同方法在 BUAA 和 BDGP 上关于 ACC、NMI 和 purity 的实验结果列于表~\ref{tab:table1}。由于篇幅限制，Caltech101、BBCSport 和 NUSWIDE 数据集上不同方法的实验结果列于补充材料的表 II。关于 ARI 的结果如补充材料图 1 所示。需要注意的是，由于四种基于图学习的方法和一种基于核学习的方法（如 AMGL、MLAN、MKKM-IK-MKC、PIC 和 IMSC\_AGL）需要非常大的内存，在我们配备 64 GB RAM 和 Win 10 系统的计算机上报告了"内存不足错误"，因此我们未在补充材料表 II 和图 1 中报告这些方法在大规模 NUSWIDE 数据集上的实验结果。从实验结果中，我们得到以下观察。
+
+\begin{enumerate}
+  \item 在大多数情况下，所有基于多视图学习的 IMC 方法在前四个数据集上都优于 BSV 和 Concat。此外，四种完整多视图聚类方法（即 MultiNMF、CCo-MVSC、AMGL 和 MLAN）的表现差于 DAIMC、IMC\_GRMF、PIC 和 IMSC\_AGL 等 IMC 方法。这两种现象表明：a）所有基于多视图学习的 IMC 方法都有潜力从不完整多视图数据中捕获比 BSV 和 Concat 更多的信息；b）简单地将缺失实例或图设为 0 或平均实例并非解决不完整聚类问题的好选择；c）充分挖掘可用视图之间的对齐信息是解决困难 IMC 任务中不完整学习问题的有效途径。
+  \item 在 BUAA、BBCSport 和 Caltech101 数据集上，PIC 和 IMSC\_AGL 在 ACC、NMI 和 purity 方面普遍优于基于 MF 的 IMC 方法。然而，在 BDGP 数据集上，这两种基于图学习的方法和基于核学习的方法（如 MKKM-IK-MKC）表现差于其他方法。此外，可以观察到 PIC、IMSC\_AGL 和 MKKM-IK-MKC 不适用于在 64 GB 内存的计算机上进行 NUSWIDE 数据集的聚类任务。通过分析数据的原始特征，我们观察到 BDGP 与其他四个数据集非常不同，因为该数据集中的某些原始实例天然不可用并被设为零向量。在这个带有缺失视图的特殊数据集上，通过高斯核或基于距离的图构建方案很难获得高质量的核或图。这是基于核和图的方法性能不佳的主要原因。根据这些现象，我们可以推断：a）在大多数情况下，基于图学习的方法比基于 MF 的 IMC 方法能获得更具判别性的聚类表示；b）捕获数据的正确几何结构信息对于无监督聚类任务非常重要；c）与基于 MF 的方法相比，基于图和基于核的方法需要为 $n$ 个样本的数据计算若干个 $n\times n$ 的图/核矩阵，这需要很大的存储内存。
+\end{enumerate}
+
+此外，从这些观察中我们得到：没有任何一种 IMC 方法能在各种数据集上始终保持良好性能。因此，针对不同的数据集选择合适的算法具有重要意义。
+
+\begin{table*}[!t]
+\centering
+\caption{不同方法在 BUAA 和 BDGP 数据集上关于 ACC (\%)、NMI (\%) 和 Purity (\%) 的实验结果\cite{ref20,ref23}。}
+\label{tab:table1}
+\includegraphics[width=0.92\linewidth]{table1.png}
+\end{table*}
+
+\section{结论}
+\label{sec:conclusion}
+
+不完整学习问题在多视图聚类中具有挑战性，其研究对实际应用具有重要意义。本文回顾了几乎所有代表性的 IMC 方法，并将其分为四类，即基于 MF 的 IMC、基于核学习的 IMC、基于图学习的 IMC 和基于深度学习的 IMC。我们不仅简要介绍了一些代表性的 IMC 方法，还深入讨论了它们之间的联系、差异、优点和缺点。对于基于 MF 的 IMC 方法，我们提供了一些统一框架来整合它们。
+
+尽管在过去几十年中已经提出了许多 IMC 方法，但仍有若干挑战性问题尚未得到很好解决。
+\begin{enumerate}
+  \item \textbf{大规模问题}：在推荐系统和金融数据分析等实际聚类任务中，所收集数据的样本数量通常非常大。然而，大多数 IMC 方法具有很高的计算复杂度和内存开销，尤其是基于核和基于图的方法，因此现有 IMC 方法不适用于大规模数据集。尽管一些方法（如 OMVC 和 OPIMC）提供了逐块处理（chunk-by-chunk）的方式来降低内存需求，但这些方法的性能无法保证。因此，为大规模 IMC 任务设计同时兼顾效率与性能的方法具有重要意义。
+  \item \textbf{信息不平衡问题}：由于视图的随机缺失，不同视图通常具有不同数量的实例。此外，不同视图不仅在特征维度和特征幅度上往往存在巨大差异，而且在不同层次上描述对象。这表明不同视图为聚类携带不同程度的信息。然而，现有 IMC 方法一致地忽略了这一因素，这不利于聚类。因此，考虑信息不平衡特性以设计更鲁棒的聚类模型是 IMC 的一个新研究方向。
+  \item \textbf{混合数据类型问题}\cite{ref10}：据我们所知，现有 IMC 方法都是针对具有向量化数值特征的多视图数据提出的，但不适用于图像、符号和序数等其他特征类型的数据。虽然可以通过预处理获得向量化特征，但数据中隐藏的一些底层信息会丢失。例如，从图像中提取向量化特征可能会丢失一些结构信息。因此，探索更适用、更灵活的混合数据 IMC 模型是值得的。
+  \item \textbf{带噪声的复杂数据}：从对现有 IMC 方法的总结很容易看出，现有方法都忽略了噪声的影响，因为其模型通常将包括噪声样本和干净样本在内的所有样本同等重要地对待。因此，现有方法对噪声不鲁棒。一般而言，在实际应用中不可能收集到没有噪声的干净数据。因此，设计能够降低噪声负面影响的更鲁棒模型非常重要。在单视图学习领域，自步学习（self-paced learning）已被证明是识别噪声样本并提高鲁棒性的有效方法。因此，将自步学习整合进来设计更鲁棒的模型是一个值得研究的方向。
+  \item \textbf{缺失视图恢复}：缺失视图恢复在刑侦等实际应用中具有重要价值，但现有方法（如 UEAF\cite{ref26}）计算复杂度较高，而其他方法\cite{ref40}需要完整视图样本，且性能缺乏实验或理论保证。如何从理论上保证恢复的合理性，并设计高效的恢复方法，是一个开放问题。
+\end{enumerate}
+
+此外，对不完整多视图聚类中的局部极小和多解问题\cite{ref10}、部分视图对齐问题\cite{ref65,ref66}的研究也值得进一步探索。总体而言，IMC 仍处于理论研究阶段，未来在理论分析、高效算法和实际应用方面都有广阔的发展空间。
+
+% 参考文献：原文 66 条，按 PDF 原始编号 [1]-[66] 逐条重录
+\begin{thebibliography}{99}
+
+\bibitem{ref1} C. R. Jack, Jr., et al., ``The Alzheimer's disease neuroimaging initiative (ADNI): MRI methods,'' \emph{J. Magn. Reson. Imag.}, vol. 27, no. 4, pp. 685--691, 2008.
+\bibitem{ref2} K. Yan, X. Fang, Y. Xu, and B. Liu, ``Protein fold recognition based on multi-view modeling,'' \emph{Bioinformatics}, vol. 35, no. 17, pp. 2982--2990, 2019.
+\bibitem{ref3} T. Bhadra, S. Mallik, and S. Bandyopadhyay, ``Identification of multi-view gene modules using mutual information-based hypograph mining,'' \emph{IEEE Trans. Syst., Man, Cybern., Syst.}, vol. 49, no. 6, pp. 1119--1130, Jun. 2019.
+\bibitem{ref4} T. Zhou, C. Zhang, X. Peng, H. Bhaskar, and J. Yang, ``Dual shared-specific multiview subspace clustering,'' \emph{IEEE Trans. Cybern.}, vol. 50, no. 8, pp. 3517--3530, Aug. 2020.
+\bibitem{ref5} X. Cai, F. Nie, W. Cai, and H. Huang, ``Heterogeneous image features integration via multi-modal semi-supervised learning model,'' in \emph{Proc. ICCV}, 2013, pp. 1737--1744.
+\bibitem{ref6} W. Shao, L. He, and P. S. Yu, ``Multiple incomplete views clustering via weighted nonnegative matrix factorization with $L_{2,1}$ regularization,'' in \emph{Proc. ECML PKDD}, 2015, pp. 318--334.
+\bibitem{ref7} Y. Guo, D. Tao, W. Liu, and J. Cheng, ``Multiview cauchy estimator feature embedding for depth and inertial sensor-based human action recognition,'' \emph{IEEE Trans. Syst., Man, Cybern., Syst.}, vol. 47, no. 4, pp. 617--627, Apr. 2017.
+\bibitem{ref8} E. Pan and Z. Kang, ``Multi-view contrastive graph clustering,'' in \emph{Proc. NIPS}, vol. 34, 2021, pp. 2148--2159.
+\bibitem{ref9} Z. Lin, Z. Kang, L. Zhang, and L. Tian, ``Multi-view attributed graph clustering,'' \emph{IEEE Trans. Knowl. Data Eng.}, early access, Aug. 6, 2021, doi: 10.1109/TKDE.2021.3101227.
+\bibitem{ref10} G. Chao, S. Sun, and J. Bi, ``A survey on multi-view clustering,'' 2017, arXiv:1712.06246.
+\bibitem{ref11} H. Liu, J. Wu, T. Liu, D. Tao, and Y. Fu, ``Spectral ensemble clustering via weighted K-means: Theoretical and practical evidence,'' \emph{IEEE Trans. Knowl. Data Eng.}, vol. 29, no. 5, pp. 1129--1143, May 2017.
+\bibitem{ref12} Z. Huang, J. T. Zhou, X. Peng, C. Zhang, H. Zhu, and J. Lv, ``Multi-view spectral clustering network,'' in \emph{Proc. IJCAI}, 2019, pp. 2563--2569.
+\bibitem{ref13} Z. Kang et al., ``Multi-graph fusion for multi-view spectral clustering,'' \emph{Knowl. Based Syst.}, vol. 189, Feb. 2020, Art. no. 105102.
+\bibitem{ref14} Y. Yang and H. Wang, ``Multi-view clustering: A survey,'' \emph{Big Data Min. Anal.}, vol. 1, no. 2, pp. 83--107, Jun. 2018.
+\bibitem{ref15} C. Xu, D. Tao, and C. Xu, ``A survey on multi-view learning,'' 2013, arXiv:1304.5634.
+\bibitem{ref16} Z. Kang, Z. Lin, X. Zhu, and W. Xu, ``Structured graph learning for scalable subspace clustering: From single view to multiview,'' \emph{IEEE Trans. Cybern.}, early access, Mar. 17, 2021, doi: 10.1109/TCYB.2021.3061660.
+\bibitem{ref17} L. Li and H. He, ``Bipartite graph based multi-view clustering,'' \emph{IEEE Trans. Knowl. Data Eng.}, vol. 34, no. 7, pp. 3111--3125, Jul. 2022.
+\bibitem{ref18} M. Liu, J. Zhang, P.-T. Yap, and D. Shen, ``View-aligned hypergraph learning for Alzheimer's disease diagnosis with incomplete multi-modality data,'' \emph{Med. Image Anal.}, vol. 36, pp. 123--134, Feb. 2017.
+\bibitem{ref19} S.-Y. Li, Y. Jiang, and Z.-H. Zhou, ``Partial multi-view clustering,'' in \emph{Proc. AAAI}, 2014, pp. 1969--1974.
+\bibitem{ref20} H. Zhao, H. Liu, and Y. Fu, ``Incomplete multi-modal visual data grouping,'' in \emph{Proc. IJCAI}, 2016, pp. 2392--2398.
+\bibitem{ref21} L. Tran, X. Liu, J. Zhou, and R. Jin, ``Missing modalities imputation via cascaded residual autoencoder,'' in \emph{Proc. CVPR}, 2017, pp. 1405--1414.
+\bibitem{ref22} C. Shang, A. Palmer, J. Sun, K.-S. Chen, J. Lu, and J. Bi, ``VIGAN: Missing view imputation with generative adversarial networks,'' in \emph{Proc. ICBD}, 2017, pp. 766--775.
+\bibitem{ref23} J. Wen, Z. Zhang, Y. Xu, and Z. Zhong, ``Incomplete multi-view clustering via graph regularized matrix factorization,'' in \emph{Proc. ECCV Workshops}, 2019, pp. 593--608.
+\bibitem{ref24} Q. Wang, Z. Ding, Z. Tao, Q. Gao, and Y. Fu, ``Generative partial multi-view clustering,'' 2020, arXiv:2003.13088.
+\bibitem{ref25} J. Wen, Y. Xu, and H. Liu, ``Incomplete multiview spectral clustering with adaptive graph learning,'' \emph{IEEE Trans. Cybern.}, vol. 50, no. 4, pp. 1418--1429, Apr. 2020.
+\bibitem{ref26} J. Wen, Z. Zhang, Y. Xu, B. Zhang, L. Fei, and H. Liu, ``Unified embedding alignment with missing views inferring for incomplete multi-view clustering,'' in \emph{Proc. AAAI}, 2019, pp. 5395--5400.
+\bibitem{ref27} W. Zhou, H. Wang, and Y. Yang, ``Consensus graph learning for incomplete multi-view clustering,'' in \emph{Proc. PAKDD}, 2019, pp. 529--540.
+\bibitem{ref28} X. Liu et al., ``Multiple kernel k-means with incomplete kernels,'' \emph{IEEE Trans. Pattern Anal. Mach. Intell.}, vol. 42, no. 5, pp. 1191--1204, May 2020.
+\bibitem{ref29} X. Liu et al., ``Efficient and effective incomplete multi-view clustering,'' in \emph{Proc. AAAI}, vol. 33, 2019, pp. 4392--4399.
+\bibitem{ref30} J. Wen, Z. Zhang, Z. Zhang, L. Fei, and W. Meng, ``Generalized incomplete multiview clustering with flexible locality structure diffusion,'' \emph{IEEE Trans. Cybern.}, vol. 51, no. 1, pp. 101--114, Jan. 2021.
+\bibitem{ref31} J. Guo and J. Ye, ``Anchors bring ease: An embarrassingly simple approach to partial multi-view clustering,'' in \emph{Proc. AAAI}, vol. 33, 2019, pp. 118--125.
+\bibitem{ref32} X. Zhu et al., ``Localized incomplete multiple kernel k-means,'' in \emph{Proc. IJCAI}, 2018, pp. 3271--3277.
+\bibitem{ref33} J. Liu, C. Wang, J. Gao, and J. Han, ``Multi-view clustering via joint nonnegative matrix factorization,'' in \emph{Proc. SIAM ICDM}, 2013, pp. 252--260.
+\bibitem{ref34} A. Kumar, P. Rai, and H. Daume, ``Co-regularized multi-view spectral clustering,'' in \emph{Proc. NIPS}, 2011, pp. 1413--1421.
+\bibitem{ref35} N. Xu, Y. Guo, X. Zheng, Q. Wang, and X. Luo, ``Partial multi-view subspace clustering,'' in \emph{Proc. ACM MM}, 2018, pp. 1794--1801.
+\bibitem{ref36} W. Shao, L. He, C.-T. Lu, and S. Y. Philip, ``Online multi-view clustering with incomplete views,'' in \emph{Proc. ICBD}, 2016, pp. 1012--1017.
+\bibitem{ref37} M. Hu and S. Chen, ``Doubly aligned incomplete multi-view clustering,'' in \emph{Proc. IJCAI}, 2019, pp. 2262--2268.
+\bibitem{ref38} N. Rai, S. Negi, S. Chaudhury, and O. Deshmukh, ``Partial multi-view clustering using graph regularized NMF,'' in \emph{Proc. ICPR}, 2016, pp. 2192--2197.
+\bibitem{ref39} M. Hu and S. Chen, ``One-pass incomplete multi-view clustering,'' in \emph{Proc. AAAI}, 2019, pp. 3838--3845.
+\bibitem{ref40} C. Xu, D. Tao, and C. Xu, ``Multi-view learning with incomplete views,'' \emph{IEEE Trans. Image Process.}, vol. 24, no. 12, pp. 5812--5825, Dec. 2015.
+\bibitem{ref41} H. Liu and Y. Fu, ``Consensus guided multi-view clustering,'' \emph{ACM Trans. Knowl. Discov. Data}, vol. 12, no. 4, pp. 1--21, 2018.
+\bibitem{ref42} J. Wu, H. Liu, H. Xiong, J. Cao, and J. Chen, ``K-means-based consensus clustering: A unified view,'' \emph{IEEE Trans. Knowl. Data Eng.}, vol. 27, no. 1, pp. 155--169, Jan. 2015.
+\bibitem{ref43} A. Trivedi, P. Rai, H. Daum\\'e, III, and S. L. DuVall, ``Multiview clustering with incomplete views,'' in \emph{Proc. NIPS Workshop}, vol. 224, 2010, pp. 1--7.
+\bibitem{ref44} W. Shao, X. Shi, and S. Y. Philip, ``Clustering on multiple incomplete datasets via collective kernel learning,'' in \emph{Proc. ICDM}, 2013, pp. 1181--1186.
+\bibitem{ref45} X. Liu, M. Li, L. Wang, Y. Dou, J. Yin, and E. Zhu, ``Multiple kernel k-means with incomplete kernels,'' in \emph{Proc. AAAI}, 2017, pp. 2259--2265.
+\bibitem{ref46} Y. Ye, X. Liu, Q. Liu, and J. Yin, ``Consensus kernel k-means clustering for incomplete multiview data,'' \emph{Comput. Intell. Neurosci.}, vol. 2017, pp. 1--11, Oct. 2017.
+\bibitem{ref47} H. Gao, Y. Peng, and S. Jian, ``Incomplete multi-view clustering,'' in \emph{Proc. ICIIP}, 2016, pp. 245--255.
+\bibitem{ref48} H. Wang, L. Zong, B. Liu, Y. Yang, and W. Zhou, ``Spectral perturbation meets incomplete multi-view data,'' in \emph{Proc. IJCAI}, 2019, pp. 3677--3683.
+\bibitem{ref49} W. Zhuge, C. Hou, X. Liu, H. Tao, and D. Yi, ``Simultaneous representation learning and clustering for incomplete multi-view data,'' in \emph{Proc. IJCAI}, 2019, pp. 4482--4488.
+\bibitem{ref50} L. Zhao, Z. Chen, Y. Yang, Z. J. Wang, and V. C. M. Leung, ``Incomplete multi-view clustering via deep semantic mapping,'' \emph{Neurocomputing}, vol. 275, pp. 1053--1062, Jan. 2018.
+\bibitem{ref51} Q. Wang, Z. Ding, Z. Tao, Q. Gao, and Y. Fu, ``Partial multi-view clustering via consistent GAN,'' in \emph{Proc. ICDM}, 2018, pp. 1290--1295.
+\bibitem{ref52} C. Xu, Z. Guan, W. Zhao, H. Wu, Y. Niu, and B. Ling, ``Adversarial incomplete multi-view clustering,'' in \emph{Proc. IJCAI}, 2019, pp. 3933--3939.
+\bibitem{ref53} F. Nie, J. Li, and X. Li, ``Parameter-free auto-weighted multiple graph learning: A framework for multiview clustering and semi-supervised classification,'' in \emph{Proc. IJCAI}, 2016, pp. 1881--1887.
+\bibitem{ref54} F. Nie, G. Cai, and X. Li, ``Multi-view clustering and semi-supervised classification with adaptive neighbours,'' in \emph{Proc. AAAI}, 2017, pp. 2408--2414.
+\bibitem{ref55} D. Huang, J. Sun, and Y. Wang, ``The BUAA-VisNir face dataset instructions,'' Dept. School Comput. Sci. Eng., Beihang Univ., Beijing, China, Rep. IRIP-TR-12-FR-001, 2012.
+\bibitem{ref56} X. Cai, H. Wang, H. Huang, and C. Ding, ``Joint stage recognition and anatomical annotation of drosophila gene expression patterns,'' \emph{Bioinformatics}, vol. 28, no. 12, pp. i16--i24, 2012.
+\bibitem{ref57} P. Tomancak et al., ``Global analysis of patterns of gene expression during drosophila embryogenesis,'' \emph{Genome Biol.}, vol. 8, no. 7, p. R145, 2007.
+\bibitem{ref58} L. Fei-Fei, R. Fergus, and P. Perona, ``Learning generative visual models from few training examples: An incremental Bayesian approach tested on 101 object categories,'' in \emph{Proc. CVPR Workshop}, 2004, pp. 178--178.
+\bibitem{ref59} Y. Li, F. Nie, H. Huang, and J. Huang, ``Large-scale multi-view spectral clustering via bipartite graph,'' in \emph{Proc. AAAI}, 2015, pp. 2750--2756.
+\bibitem{ref60} D. Greene and P. Cunningham, ``Practical solutions to the problem of diagonal dominance in kernel document clustering,'' in \emph{Proc. ICML}, 2006, pp. 377--384.
+\bibitem{ref61} T.-S. Chua, J. Tang, R. Hong, H. Li, Z. Luo, and Y. Zheng, ``NUS-WIDE: A real-world Web image database from national university of Singapore,'' in \emph{Proc. ACM ICIVR}, 2009, pp. 1--9.
+\bibitem{ref62} E. Amig\\'o, J. Gonzalo, J. Artiles, and F. Verdejo, ``A comparison of extrinsic clustering evaluation metrics based on formal constraints,'' \emph{Inf. Retrieval}, vol. 12, no. 4, pp. 461--486, 2009.
+\bibitem{ref63} L. Hubert and P. Arabie, ``Comparing partitions,'' \emph{J. Classification}, vol. 2, no. 1, pp. 193--218, 1985.
+\bibitem{ref64} C. Zhang, H. Fu, S. Liu, G. Liu, and X. Cao, ``Low-rank tensor constrained multiview subspace clustering,'' in \emph{Proc. ICCV}, 2015, pp. 1582--1590.
+\bibitem{ref65} Z. Huang, P. Hu, J. T. Zhou, J. Lv, and X. Peng, ``Partially view-aligned clustering,'' in \emph{Proc. NIPS}, vol. 33, 2020, pp. 1--11.
+\bibitem{ref66} X. Zhang, L. Zong, X. Liu, and H. Yu, ``Constrained NMF-based multi-view clustering on unmapped data,'' in \emph{Proc. AAAI}, 2015, pp. 3174--3180.
+
+\end{thebibliography}
+
+\end{document}

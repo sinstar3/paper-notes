@@ -1,0 +1,128 @@
+{
+  "source_pdf": "Unified Tensor Framework for Incomplete Multi-view Clustering and Missing-view Inferring.pdf",
+  "source_sha256": "622a10f5c72656cf14dcc03a4a7ba5911961be4d762a5f932f97100564a68197",
+  "coordinate_system": "displayed-page PDF points, one-based page numbers",
+  "scale": 3.0,
+  "assets": [
+    {
+      "file": "figure1.png",
+      "page": 3,
+      "bbox": [
+        110,
+        50,
+        502,
+        221
+      ],
+      "label": "Figure 1",
+      "description": "IMVTSC-MVI 整体流程（跨双栏）",
+      "width": 1176,
+      "height": 513,
+      "sha256": "b4031d95484c8e755cd279a14ae50587b30f0d996e4ca98f8df65e01475c28db"
+    },
+    {
+      "file": "table1.png",
+      "page": 6,
+      "bbox": [
+        60,
+        54,
+        292,
+        140
+      ],
+      "label": "Table 1",
+      "description": "五个数据集描述（单栏）",
+      "width": 696,
+      "height": 258,
+      "sha256": "b25e48adcc3e9c510e089bc8990f560062e7a90341e99a9951d9dac21bdd7e8c"
+    },
+    {
+      "file": "figure2.png",
+      "page": 6,
+      "bbox": [
+        53,
+        384,
+        294,
+        516
+      ],
+      "label": "Figure 2",
+      "description": "参数敏感性 λ2/λ3、λ1（单栏）",
+      "width": 723,
+      "height": 396,
+      "sha256": "677b8a04edd5edb04da7683f95ed791f9fcffab5f19605d60ab95915487389c8"
+    },
+    {
+      "file": "figure3.png",
+      "page": 6,
+      "bbox": [
+        319,
+        52,
+        560,
+        259
+      ],
+      "label": "Figure 3",
+      "description": "缺失视图恢复可视化（单栏）",
+      "width": 723,
+      "height": 621,
+      "sha256": "58150a27bb46d4517723c451c13ee3f454ca3358dbb3fa8d0bfa4ae2756ee085"
+    },
+    {
+      "file": "figure4.png",
+      "page": 6,
+      "bbox": [
+        319,
+        320,
+        560,
+        412
+      ],
+      "label": "Figure 4",
+      "description": "恢复的亲和力图块对角结构（单栏）",
+      "width": 723,
+      "height": 276,
+      "sha256": "c631e918d2e6d29d01c08530b2268b554253576d2051afa146d6a82f509d8bed"
+    },
+    {
+      "file": "figure5.png",
+      "page": 6,
+      "bbox": [
+        319,
+        503,
+        560,
+        564
+      ],
+      "label": "Figure 5",
+      "description": "目标函数收敛曲线（单栏）",
+      "width": 723,
+      "height": 183,
+      "sha256": "c6bd9feea501a8493f1ca13fa9b09d9274b3b8d805c4761e805a1643ebfd4f9d"
+    },
+    {
+      "file": "table2.png",
+      "page": 7,
+      "bbox": [
+        54,
+        52,
+        558,
+        318
+      ],
+      "label": "Table 2",
+      "description": "Handwritten/MNIST/NUSWIDE 主结果（跨双栏）",
+      "width": 1512,
+      "height": 798,
+      "sha256": "8c4caab8a51d5593654bcf612de4a2cd61f42d73301b9cd72f741da25b53dc23"
+    },
+    {
+      "file": "table3.png",
+      "page": 7,
+      "bbox": [
+        54,
+        327,
+        558,
+        525
+      ],
+      "label": "Table 3",
+      "description": "Caltech7/NHface 主结果（跨双栏）",
+      "width": 1512,
+      "height": 594,
+      "sha256": "566608ec839e531d3968a950da89caf17b39b05febe61f33a1b66dbf971a1526"
+    }
+  ]
+}
